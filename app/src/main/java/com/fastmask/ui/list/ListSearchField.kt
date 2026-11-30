@@ -18,7 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -28,6 +31,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -70,6 +76,31 @@ internal fun SearchField(
     val shape = RoundedCornerShape(corner.coerceAtLeast(0.dp))
     val searchLabel = stringResource(R.string.email_list_search_placeholder)
 
+    // The query stays hoisted in the ViewModel (Escape, back and the empty state
+    // clear it from outside, and it is length-bounded there), so the field state
+    // mirrors it both ways: edits flow out, outside changes flow back in.
+    // While typing fast, the query comes back a frame late; values the field sent
+    // itself and that have not echoed back yet are remembered, so a late echo is
+    // never mistaken for an outside change (which would drop the newer keystrokes).
+    val state = rememberTextFieldState(query)
+    val currentOnQueryChange by rememberUpdatedState(onQueryChange)
+    val unechoed = remember { ArrayDeque<String>() }
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect { text ->
+            unechoed.addLast(text)
+            currentOnQueryChange(text)
+        }
+    }
+    LaunchedEffect(query) {
+        val echo = unechoed.indexOf(query)
+        if (echo >= 0) {
+            repeat(echo + 1) { unechoed.removeFirst() }
+        } else {
+            unechoed.clear()
+            if (query != state.text.toString()) state.setTextAndPlaceCursorAtEnd(query)
+        }
+    }
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -87,14 +118,13 @@ internal fun SearchField(
         Spacer(Modifier.width(12.dp))
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                singleLine = true,
+                state = state,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 interactionSource = interaction,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+                onKeyboardAction = { focusManager.clearFocus() },
                 // Visual-only placeholder gives TalkBack nothing to announce for
                 // this field — label it explicitly.
                 modifier = Modifier
@@ -102,7 +132,7 @@ internal fun SearchField(
                     .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                     .semantics { contentDescription = searchLabel },
             )
-            if (query.isEmpty()) {
+            if (state.text.isEmpty()) {
                 Text(
                     text = searchLabel,
                     style = MaterialTheme.typography.bodyLarge,
@@ -113,7 +143,7 @@ internal fun SearchField(
             }
         }
         AnimatedVisibility(
-            visible = query.isNotEmpty(),
+            visible = state.text.isNotEmpty(),
             enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) +
                 scaleIn(MaterialTheme.motionScheme.fastSpatialSpec(), initialScale = 0.6f),
             exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
@@ -124,7 +154,7 @@ internal fun SearchField(
                 IconButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                        onQueryChange("")
+                        state.clearText()
                     },
                 ) {
                     Icon(
