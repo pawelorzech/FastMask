@@ -34,7 +34,9 @@ val hasReleaseKeystore: Boolean = releaseKeystorePath != null
 
 android {
     namespace = "com.fastmask"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.fastmask"

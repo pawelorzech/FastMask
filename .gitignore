@@ -82,3 +82,4 @@ journeys/results/
 # Local-only agent notes (private plans)
 CLAUDE.local.md
 docs/FOLDABLE.md
+docs/COMPOSE-1.13.md

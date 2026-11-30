@@ -11,12 +11,9 @@ coreSplashscreen = "1.0.1"
 lifecycle = "2.10.0"
 activityCompose = "1.13.0"
 appcompat = "1.7.1"
-# BOM 2026.09.00 = Compose 1.12.1 stable. material3 is pinned above the BOM
-# (which still maps to 1.4.0) because the Expressive components the UI is built
-# on (ButtonGroup, LoadingIndicator, MaterialShapes, FAB menu) are only public
-# from 1.5.0. Beta = API-frozen; move to 1.5.0 stable when it lands.
-composeBom = "2026.09.00"
-material3 = "1.5.0-beta02"
+# BOM 2026.11.01 = Compose 1.13 + material3 1.5.0 stable (Expressive components
+# public), so material3 comes from the BOM with no pin.
+composeBom = "2026.11.01"
 graphicsShapes = "1.0.1"
 window = "1.5.1"
 navigationCompose = "2.9.8"
@@ -61,7 +58,7 @@ androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling
 androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 androidx-compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
-androidx-compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "material3" }
+androidx-compose-material3 = { module = "androidx.compose.material3:material3" }
 androidx-compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended" }
 androidx-compose-animation = { module = "androidx.compose.animation:animation" }
 androidx-compose-material3-adaptive = { module = "androidx.compose.material3.adaptive:adaptive" }
