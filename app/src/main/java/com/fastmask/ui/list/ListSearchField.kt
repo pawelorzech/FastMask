@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.clearText
@@ -93,7 +95,11 @@ internal fun SearchField(
     }
     LaunchedEffect(query) {
         val echo = unechoed.indexOf(query)
-        if (echo >= 0) {
+        if (query == state.text.toString()) {
+            // Field and query agree: whatever is still queued can only be stale
+            // (conflated emissions), and would swallow the next outside clear.
+            unechoed.clear()
+        } else if (echo >= 0) {
             repeat(echo + 1) { unechoed.removeFirst() }
         } else {
             unechoed.clear()
@@ -120,6 +126,9 @@ internal fun SearchField(
             BasicTextField(
                 state = state,
                 lineLimits = TextFieldLineLimits.SingleLine,
+                // Same bound the ViewModel applies, so a paste over it never leaves the
+                // field longer than the query it filters by.
+                inputTransformation = InputTransformation.maxLength(MaskedEmailListViewModel.MAX_SEARCH_QUERY_LENGTH),
                 interactionSource = interaction,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
