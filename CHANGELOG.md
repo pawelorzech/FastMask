@@ -6,6 +6,18 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.17.0] — 2026-11-30
+
+### Added
+- Dialogs blur the screen behind them (16dp, `DialogProperties.blurBehindRadius`) wherever the device allows cross-window blur; battery saver and devices without it keep the plain scrim. Set once in `HingeAwareDialog`, so every dialog gets it.
+
+### Changed
+- Compose BOM 2026.09.00 → 2026.11.01 (Compose 1.13); `material3` 1.5.0-beta02 → 1.5.0 stable, now supplied by the BOM; `compileSdk` 37 → 37.2.
+- Mask list search field moved from the deprecated value-based `BasicTextField` to `TextFieldState`, keeping the query hoisted in the ViewModel and its 256-character bound.
+
+### Build
+- `versionCode` 39 → 40, `versionName` "1.16.1" → "1.17.0".
+
 ## [1.16.1] — 2026-11-28
 
 ### Added
