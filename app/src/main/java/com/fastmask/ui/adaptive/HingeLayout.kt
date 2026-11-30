@@ -28,6 +28,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.isCrossWindowBlurEnabled
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -47,9 +49,16 @@ fun HingeAwareDialog(
     var windowLeftPx by remember { mutableFloatStateOf(0f) }
     var windowTopPx by remember { mutableFloatStateOf(0f) }
 
+    // Blur the screen behind every dialog (all of them come through here) where the
+    // device allows cross-window blur; battery saver and old releases keep the plain scrim.
+    val blurBehind = LocalWindowInfo.current.isCrossWindowBlurEnabled
+
     Dialog(
         onDismissRequest = onDismissRequest,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            blurBehindRadius = if (blurBehind) 16.dp else 0.dp,
+        ),
     ) {
         BoxWithConstraints(
             modifier = Modifier
