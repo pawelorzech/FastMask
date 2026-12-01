@@ -193,4 +193,33 @@ class SessionRepositoryImplTest {
         repository.completeTutorial()
         assertTrue(repository.tutorialCompleted.value)
     }
+
+    @Test
+    fun `signing in ends a stored demo so the next cold start is the account`() = runTest {
+        storedDemo = true
+
+        assertTrue(repository().signIn("fmu1-token").isSuccess)
+
+        assertFalse(storedDemo)
+        assertEquals(Session.ACCOUNT, repository().current())
+    }
+
+    @Test
+    fun `a rejected sign in leaves a stored demo alone`() = runTest {
+        storedDemo = true
+        coEvery { jmapApi.getSession(any()) } returns Result.failure(java.io.IOException("401"))
+
+        assertTrue(repository().signIn("bad").isFailure)
+
+        assertTrue(storedDemo)
+    }
+
+    @Test
+    fun `entering the demo drops a stored token`() = runTest {
+        hasToken = true
+
+        repository().enterDemo()
+
+        assertFalse(hasToken)
+    }
 }

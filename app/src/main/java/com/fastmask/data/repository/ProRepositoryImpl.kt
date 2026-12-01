@@ -50,11 +50,17 @@ class ProRepositoryImpl @Inject constructor(
 
     private val reconcileMutex = Mutex()
 
+    // What is known to be on disk. Recorded only after a successful write (or read),
+    // never when the in-memory status changes, so a failed write is retried by the
+    // next reconciliation instead of being masked by the already-updated memory state.
     private var lastPersistedToken: String? = null
+    private var lastPersistedStatus: ProStatus? = null
 
     private val seedJob = scope.launch {
-        val cached = runSuspendCatching { store.read() }.getOrDefault(ProStatus.FREE)
+        val read = runSuspendCatching { store.read() }
+        val cached = read.getOrDefault(ProStatus.FREE)
         reconcileMutex.withLock {
+            if (read.isSuccess) lastPersistedStatus = cached
             if (_proStatus.value == ProStatus.FREE) {
                 _proStatus.value = cached
             }
@@ -128,6 +134,8 @@ class ProRepositoryImpl @Inject constructor(
         }
 
     override suspend fun purchase(activity: Activity): PurchaseLaunch {
+        // An early tap must see the cached entitlement, not the FREE placeholder.
+        seedJob.join()
         if (_proStatus.value == ProStatus.PRO) return PurchaseLaunch.ALREADY_OWNED
         analytics.track(MonetizationEvent.PURCHASE_STARTED)
         return when (val response = billing.launchBillingFlow(activity, PRO_LIFETIME)) {
@@ -186,7 +194,7 @@ class ProRepositoryImpl @Inject constructor(
                     // unacknowledged purchase is refunded by Play in ~3 days.
                     when (billing.acknowledge(proPurchase.purchaseToken)) {
                         is BillingResponse.Ok -> ProStatus.PRO
-                            is BillingResponse.Error -> ProStatus.PENDING
+                        is BillingResponse.Error -> ProStatus.PENDING
                     }
                 }
             }
@@ -195,13 +203,14 @@ class ProRepositoryImpl @Inject constructor(
         }
 
         val token = proPurchase?.purchaseToken
-        if (newStatus != previous || token != lastPersistedToken) {
+        if (newStatus != previous || newStatus != lastPersistedStatus || token != lastPersistedToken) {
             _proStatus.value = newStatus
             runSuspendCatching {
                 store.write(newStatus, token)
+                lastPersistedStatus = newStatus
                 lastPersistedToken = token
             }.onFailure {
-                // Retried on the next reconciliation.
+                // Not recorded as persisted: retried on the next reconciliation.
             }
         }
         if (newStatus != previous) {

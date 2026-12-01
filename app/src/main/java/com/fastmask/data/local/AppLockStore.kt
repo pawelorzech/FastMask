@@ -56,7 +56,17 @@ class AppLockStore(
      * that outlives the error still sees the user turn the lock off.
      */
     val appLockEnabled: Flow<Boolean> = dataStore.data
-        .map { preferences -> preferences[APP_LOCK_KEY] ?: false }
+        .map { preferences ->
+            // asMap() rather than the get operator: a value of the wrong type under
+            // this name would make preferences[KEY] a ClassCastException that
+            // escapes retryWhen and the gate. A lock value that cannot be read as
+            // a Boolean fails closed.
+            when (val value = preferences.asMap()[APP_LOCK_KEY]) {
+                null -> false
+                is Boolean -> value
+                else -> true
+            }
+        }
         .retryWhen { cause, attempt ->
             if (cause !is IOException) return@retryWhen false
             emit(true)

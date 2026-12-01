@@ -337,4 +337,35 @@ class ProRepositoryImplTest {
         // that a successful write installs.
         coVerify(exactly = 2) { store.write(ProStatus.PRO, "token-one") }
     }
+
+    // PRO -> FREE used to set the in-memory status before the write, so a failed
+    // write left "nothing changed" on the next refresh and PRO stayed on disk forever.
+    @Test
+    fun `a failed downgrade write is retried on the next refresh`() = runTest {
+        coEvery { store.read() } returns ProStatus.PRO
+        coEvery { store.write(ProStatus.FREE, null) } throws IllegalStateException("disk") andThen Unit
+        billing.purchasesResponse = BillingResponse.Ok(emptyList())
+        val repo = repository()
+        advanceUntilIdle()
+
+        repo.refresh()
+        assertEquals(ProStatus.FREE, repo.proStatus.value)
+        repo.refresh()
+        advanceUntilIdle()
+
+        coVerify(exactly = 2) { store.write(ProStatus.FREE, null) }
+        // Persisted now: a third refresh stays off the store.
+        repo.refresh()
+        coVerify(exactly = 2) { store.write(ProStatus.FREE, null) }
+    }
+
+    // The seed is asynchronous; an early buy tap must not see the FREE placeholder.
+    @Test
+    fun `purchase waits for the cached entitlement before deciding`() = runTest {
+        coEvery { store.read() } returns ProStatus.PRO
+        val repo = repository()
+
+        assertEquals(PurchaseLaunch.ALREADY_OWNED, repo.purchase(mockk(relaxed = true)))
+        assertEquals(0, billing.launchCalls)
+    }
 }

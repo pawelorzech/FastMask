@@ -6,7 +6,10 @@ import com.fastmask.domain.repository.SessionRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -69,5 +72,48 @@ class ReviewPrompterTest {
         assertFalse(asked)
         p.onMaskCreated()
         assertTrue(p.due.value)
+    }
+
+    @Test
+    fun `a mask created while the card is up does not re-arm after it was shown`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        val slow = object : ReviewLauncher {
+            override suspend fun launch(activity: Activity): Boolean = gate.await()
+        }
+        coEvery { session.current() } returns Session.ACCOUNT
+        val p = ReviewPrompter(preferences, session, slow)
+        repeat(3) { p.onMaskCreated() }
+
+        val job = launch { p.launch(mockk(relaxed = true)) }
+        runCurrent()
+        p.onMaskCreated()
+        assertTrue("re-armed while the card was up", p.due.value)
+        gate.complete(true)
+        job.join()
+
+        assertTrue(asked)
+        assertFalse(p.due.value)
+    }
+
+    @Test
+    fun `a second launch while one is in flight does not open a second card`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Boolean>()
+        var launches = 0
+        val slow = object : ReviewLauncher {
+            override suspend fun launch(activity: Activity): Boolean {
+                launches++
+                return gate.await()
+            }
+        }
+        coEvery { session.current() } returns Session.ACCOUNT
+        val p = ReviewPrompter(preferences, session, slow)
+
+        val first = launch { p.launch(mockk(relaxed = true)) }
+        runCurrent()
+        p.launch(mockk(relaxed = true))
+        gate.complete(true)
+        first.join()
+
+        assertEquals(1, launches)
     }
 }

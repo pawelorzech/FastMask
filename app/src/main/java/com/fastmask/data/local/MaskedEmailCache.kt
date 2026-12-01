@@ -10,6 +10,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -75,7 +77,8 @@ class MaskedEmailCache @Inject constructor(
         fetch: suspend () -> Result<List<MaskedEmail>>,
     ): Result<List<MaskedEmail>> {
         val generation = guard.current()
-        return fetch().onSuccess { write(it, owner, now, generation) }
+        val ticket = guard.nextTicket()
+        return fetch().onSuccess { write(it, owner, now, generation, ticket) }
     }
 
     private fun write(
@@ -83,9 +86,11 @@ class MaskedEmailCache @Inject constructor(
         owner: String,
         now: Instant,
         generation: Long,
+        ticket: Long,
     ) {
         synchronized(lock) {
             if (!guard.isCurrent(generation)) return
+            if (!guard.claimWrite(ticket)) return
             runCatching {
                 val payload = MaskedEmailSnapshotCodec.payload(masks, owner, now)
                 // EncryptedFile refuses to overwrite in place, hence temp file + rename.
@@ -94,8 +99,12 @@ class MaskedEmailCache @Inject constructor(
                 encryptedFile(staging).openFileOutput().use { out ->
                     out.write(MaskedEmailSnapshotCodec.encode(payload).toByteArray())
                 }
-                file.delete()
-                if (!staging.renameTo(file)) {
+                // Atomic replace: delete-then-rename loses the last good snapshot
+                // if the process dies between the two.
+                val moved = runCatching {
+                    Files.move(staging.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                }.isSuccess
+                if (!moved) {
                     staging.delete()
                     memoryCache = null
                 } else {

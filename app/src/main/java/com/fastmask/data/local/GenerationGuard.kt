@@ -20,4 +20,20 @@ internal class GenerationGuard {
     fun advance() {
         generation.incrementAndGet()
     }
+
+    private val tickets = AtomicLong(0)
+    private var newestWritten = 0L
+
+    /** Taken when a request STARTS; a later start means newer data. */
+    fun nextTicket(): Long = tickets.incrementAndGet()
+
+    /**
+     * Call inside the store's lock. False when a request that started later has
+     * already written: a slow, older response must not replace a newer snapshot.
+     */
+    fun claimWrite(ticket: Long): Boolean {
+        if (ticket < newestWritten) return false
+        newestWritten = ticket
+        return true
+    }
 }

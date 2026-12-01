@@ -34,9 +34,12 @@ class LanguageSettings @Inject constructor(
                 preferences[languageKey] = code
             }
         }
-        AppCompatDelegate.setApplicationLocales(
+        val locales =
             if (code != null) LocaleListCompat.forLanguageTags(code) else LocaleListCompat.getEmptyLocaleList()
-        )
+        // AppCompatDelegate touches live activities on < API 33, so it belongs on Main.
+        withContext(Dispatchers.Main.immediate) {
+            AppCompatDelegate.setApplicationLocales(locales)
+        }
     }
 
     suspend fun restore() {

@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 
 /**
@@ -54,6 +56,12 @@ class CrashReporting(
     @Volatile
     private var lastKnown: Stored? = null
 
+    /**
+     * Serialises [applyAtStartup] and [setEnabled]: a slow startup read must not
+     * apply the old value to the SDK after the user has already switched it.
+     */
+    private val applyLock = Mutex()
+
     private val stored: Flow<Stored>
         get() = dataStore.data
             .map { preferences ->
@@ -74,8 +82,19 @@ class CrashReporting(
             }
             .onEach { if (it != Stored.Unreadable) lastKnown = it }
 
+    /**
+     * An unreadable store shows the last definite answer when there is one: a
+     * transient read failure must not flip a known opt-out back to "enabled".
+     * With no prior answer it falls back to the default.
+     */
     val enabled: Flow<Boolean>
-        get() = stored.map { it.enabledOrDefault }
+        get() = stored.map { current ->
+            if (current == Stored.Unreadable) {
+                (lastKnown ?: current).enabledOrDefault
+            } else {
+                current.enabledOrDefault
+            }
+        }
 
     fun enabledBlocking(): Boolean =
         lastKnown?.enabledOrDefault
@@ -87,13 +106,15 @@ class CrashReporting(
      * the SDK throws `IllegalStateException` where `FirebaseInitProvider` never ran.
      */
     suspend fun applyAtStartup() {
-        val current = runSuspendCatching { stored.first() }.getOrElse {
-            onFailure(it)
-            return
-        }
-        if (current == Stored.Unreadable) return
+        applyLock.withLock {
+            val current = runSuspendCatching { stored.first() }.getOrElse {
+                onFailure(it)
+                return@withLock
+            }
+            if (current == Stored.Unreadable) return@withLock
 
-        runSuspendCatching { applyToSdk(current.enabledOrDefault) }.onFailure(onFailure)
+            runSuspendCatching { applyToSdk(current.enabledOrDefault) }.onFailure(onFailure)
+        }
     }
 
     /**
@@ -102,9 +123,11 @@ class CrashReporting(
      * turning the opt-out into a silent no-op.
      */
     suspend fun setEnabled(enabled: Boolean) {
-        runSuspendCatching { applyToSdk(enabled) }.onFailure(onFailure)
-        dataStore.edit { preferences -> preferences[KEY] = enabled }
-        lastKnown = Stored.Value(enabled)
+        applyLock.withLock {
+            runSuspendCatching { applyToSdk(enabled) }.onFailure(onFailure)
+            dataStore.edit { preferences -> preferences[KEY] = enabled }
+            lastKnown = Stored.Value(enabled)
+        }
     }
 
     /**

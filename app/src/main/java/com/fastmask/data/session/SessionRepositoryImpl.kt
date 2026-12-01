@@ -62,9 +62,12 @@ class SessionRepositoryImpl @Inject constructor(
         // Cleared before the new account starts, not only on sign-out: a
         // sign-out that never ran (an unreadable token store drops the user on
         // Welcome without one) must not hand the previous account's data on.
-        clearAccountData()
-        jmapApi.getSession(token).map {
+        mutex.withLock { clearAccountData() }
+        jmapApi.getSession(token).mapCatching {
             mutex.withLock {
+                // A real account ends any demo: read() checks the demo first, so a
+                // leftover DEMO mode would boot the next cold start into it.
+                store.endDemo()
                 tokenStorage.saveToken(token)
                 publish(Session.ACCOUNT)
             }
@@ -72,6 +75,9 @@ class SessionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun enterDemo() = mutex.withLock {
+        // The demo and a stored token must not coexist: a cold start would
+        // otherwise find the demo mode cleared later and resurrect the account.
+        runCatching { tokenStorage.clearToken() }
         demoRepository.reset()
         store.startDemo()
         _tutorialCompleted.value = false
@@ -88,7 +94,7 @@ class SessionRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun completeTutorial() {
+    override suspend fun completeTutorial() = mutex.withLock {
         store.completeTutorial()
         _tutorialCompleted.value = true
     }

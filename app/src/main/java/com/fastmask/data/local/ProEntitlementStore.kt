@@ -51,9 +51,12 @@ class ProEntitlementStore @Inject constructor(
     }
 
     suspend fun write(status: ProStatus, purchaseToken: String?) {
+        // PRO without a token has no proof and would read back as FREE: store that
+        // honestly instead of a status/proof pair that contradict each other.
+        val effective = if (status == ProStatus.PRO && purchaseToken == null) ProStatus.FREE else status
         context.proDataStore.edit { preferences ->
-            preferences[statusKey] = status.name
-            if (status == ProStatus.PRO && purchaseToken != null) {
+            preferences[statusKey] = effective.name
+            if (effective == ProStatus.PRO && purchaseToken != null) {
                 preferences[proofKey] = purchaseToken.sha256Hex()
             } else {
                 preferences.remove(proofKey)

@@ -5,9 +5,12 @@ import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.review.ReviewPromptPolicy
 import com.fastmask.domain.review.ReviewTrigger
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -24,6 +27,7 @@ class ReviewPrompter @Inject constructor(
 ) : ReviewTrigger {
 
     private val _due = MutableStateFlow(false)
+    private val launching = AtomicBoolean(false)
 
     /** True when a success moment has earned the prompt and it has not been shown yet. */
     val due: StateFlow<Boolean> = _due.asStateFlow()
@@ -45,9 +49,20 @@ class ReviewPrompter @Inject constructor(
      * Play stays eligible for the day it gets one.
      */
     suspend fun launch(activity: Activity) {
-        _due.value = false
-        if (launcher.launch(activity)) {
-            runSuspendCatching { preferences.markAsked() }
+        // One card at a time: a second launch while Play is still showing the first would
+        // double-ask, and onMaskCreated() may re-arm `due` meanwhile.
+        if (!launching.compareAndSet(false, true)) return
+        try {
+            _due.value = false
+            if (launcher.launch(activity)) {
+                // Not cancellable: the card was shown, so losing the latch to a lifecycle
+                // cancellation here would ask again.
+                withContext(NonCancellable) { runSuspendCatching { preferences.markAsked() } }
+                // A mask created while the card was up re-armed `due`; it was asked now.
+                _due.value = false
+            }
+        } finally {
+            launching.set(false)
         }
     }
 }

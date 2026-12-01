@@ -11,11 +11,16 @@ import com.google.android.gms.tasks.Task
 import com.google.android.play.core.appupdate.AppUpdateInfo
 import com.google.android.play.core.appupdate.AppUpdateManager
 import com.google.android.play.core.appupdate.AppUpdateOptions
+import com.google.android.play.core.install.InstallState
+import com.google.android.play.core.install.InstallStateUpdatedListener
 import com.google.android.play.core.install.model.InstallStatus
 import com.google.android.play.core.install.model.UpdateAvailability
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -170,6 +175,70 @@ class AppUpdateControllerTest {
 
         controller.dismissInstallPrompt()
         controller.checkAndStart(activity, launcher)
+        assertEquals(AppUpdateUiState.Idle, controller.state.value)
+    }
+
+    @Test
+    fun `overlapping checks start an immediate update only once`() = runTest {
+        val listeners = mutableListOf<OnCompleteListener<AppUpdateInfo>>()
+        val info = mockk<AppUpdateInfo> {
+            every { updateAvailability() } returns UpdateAvailability.UPDATE_AVAILABLE
+            every { availableVersionCode() } returns 50
+            every { isUpdateTypeAllowed(com.google.android.play.core.install.model.AppUpdateType.FLEXIBLE) } returns true
+            every { isUpdateTypeAllowed(com.google.android.play.core.install.model.AppUpdateType.IMMEDIATE) } returns true
+            every { updatePriority() } returns AppUpdatePolicy.IMMEDIATE_PRIORITY
+            every { clientVersionStalenessDays() } returns 0
+            every { installStatus() } returns InstallStatus.UNKNOWN
+        }
+        val task = mockk<Task<AppUpdateInfo>> {
+            every { isSuccessful } returns true
+            every { result } returns info
+            every { addOnCompleteListener(any<OnCompleteListener<AppUpdateInfo>>()) } answers {
+                listeners += firstArg<OnCompleteListener<AppUpdateInfo>>()
+                this@mockk
+            }
+        }
+        every { manager.appUpdateInfo } returns task
+        flowStarts(true)
+        val controller = controller()
+
+        val first = launch { controller.checkAndStart(activity, launcher) }
+        val second = launch { controller.checkAndStart(activity, launcher) }
+        runCurrent()
+        listeners.forEach { it.onComplete(task) }
+        first.join()
+        second.join()
+
+        verifyFlowStarted(1)
+    }
+
+    @Test
+    fun `a download finishing after the user said later does not bring the dialog back`() = runTest {
+        offer()
+        flowStarts(true)
+        val listener = slot<InstallStateUpdatedListener>()
+        every { manager.registerListener(capture(listener)) } returns Unit
+        val controller = controller()
+        controller.checkAndStart(activity, launcher)
+        controller.dismissInstallPrompt()
+
+        listener.captured.onStateUpdate(
+            mockk<InstallState> { every { installStatus() } returns InstallStatus.DOWNLOADED },
+        )
+
+        assertEquals(AppUpdateUiState.Idle, controller.state.value)
+    }
+
+    @Test
+    fun `a failed hand-off to Play closes the restart dialog`() = runTest {
+        offer(downloaded = true)
+        every { manager.completeUpdate() } throws IllegalStateException("not downloaded")
+        val controller = controller()
+        controller.checkAndStart(activity, launcher)
+        assertEquals(AppUpdateUiState.ReadyToInstall, controller.state.value)
+
+        controller.completeInstall()
+
         assertEquals(AppUpdateUiState.Idle, controller.state.value)
     }
 

@@ -99,6 +99,16 @@ class AppLockStoreTest {
     }
 
     @Test
+    fun `a value of the wrong type fails closed instead of throwing`() = runBlocking {
+        val backing = FakePreferencesDataStore(preferencesOf(stringPreferencesKey("app_lock_enabled") to "nope"))
+        val store = AppLockStore(backing)
+
+        assertTrue(store.appLockEnabled.first())
+        assertTrue(store.isAppLockEnabled())
+        assertTrue(store.lockAtLaunch())
+    }
+
+    @Test
     fun `an undeterminable lock starts the gate locked`() = runBlocking {
         val backing = FakePreferencesDataStore().apply { readFailure = IllegalStateException("boom") }
 

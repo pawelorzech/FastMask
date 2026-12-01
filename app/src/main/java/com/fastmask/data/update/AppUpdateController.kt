@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.resume
@@ -63,7 +64,8 @@ class AppUpdateController @Inject constructor(
     private val installListener = InstallStateUpdatedListener { installState ->
         when (installState.installStatus()) {
             InstallStatus.DOWNLOADED -> {
-                uiState.value = AppUpdateUiState.ReadyToInstall
+                // Same rule as checkAndStart: "later" is not undone by the download finishing.
+                if (!hasDismissedInstallPrompt) uiState.value = AppUpdateUiState.ReadyToInstall
                 unregisterListener()
             }
             InstallStatus.FAILED, InstallStatus.CANCELED, InstallStatus.INSTALLED -> {
@@ -77,6 +79,10 @@ class AppUpdateController @Inject constructor(
     @Volatile
     private var isListening = false
 
+    // Resumes can overlap (e.g. around a rotation); only one check may be in flight, or an
+    // immediate flow, which never spends hasPromptedThisProcess, could be started twice.
+    private val checkInFlight = AtomicBoolean(false)
+
     suspend fun checkAndStart(
         activity: Activity,
         launcher: ActivityResultLauncher<IntentSenderRequest>,
@@ -86,7 +92,18 @@ class AppUpdateController @Inject constructor(
         // would switch the feature off in exactly the builds that exist to exercise it; conversely
         // a sideloaded release build would otherwise fail this check on every resume for nothing.
         if (!isInstalledFromPlay()) return
+        if (!checkInFlight.compareAndSet(false, true)) return
+        try {
+            checkAndStartLocked(activity, launcher)
+        } finally {
+            checkInFlight.set(false)
+        }
+    }
 
+    private suspend fun checkAndStartLocked(
+        activity: Activity,
+        launcher: ActivityResultLauncher<IntentSenderRequest>,
+    ) {
         val info = requestInfo() ?: return
         val snapshot = snapshotOf(info)
         val decision = AppUpdatePolicy.decide(
@@ -167,7 +184,9 @@ class AppUpdateController @Inject constructor(
 
     /** Hands the finished download back to Play, which restarts FastMask into the new version. */
     fun completeInstall() {
-        runCatching { manager.completeUpdate() }
+        // A failed hand-off must not leave the dialog up with a button that does nothing.
+        runCatching { manager.completeUpdate().addOnFailureListener { uiState.value = AppUpdateUiState.Idle } }
+            .onFailure { uiState.value = AppUpdateUiState.Idle }
     }
 
     /**
