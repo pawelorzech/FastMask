@@ -64,6 +64,21 @@ class QuickMaskRunner @Inject constructor(
      * broadcasts would run `destroy` twice for one id; the second comes back
      * `notFound`, is reported as a failure and overwrites the truthful "Undone".
      */
+    /**
+     * The mask whose "Mask created" notification currently occupies the shared
+     * CREATED slot. A later create overwrites that slot, so an Undo that belongs
+     * to an earlier mask must not dismiss the newer mask's notification.
+     */
+    @Volatile
+    private var shownCreatedId: String? = null
+
+    private fun dismissCreatedFor(id: String) {
+        val shown = shownCreatedId
+        // null: nothing was posted by this process (it may have been recreated
+        // since), so the slot can only hold the notification the tap came from.
+        if (shown == null || shown == id) notifier.cancel(QuickMaskSlot.CREATED)
+    }
+
     private val undoneLock = Any()
     private val undoneIds = LinkedHashMap<String, Unit>(64)
 
@@ -110,6 +125,9 @@ class QuickMaskRunner @Inject constructor(
                         val copied = withContext(Dispatchers.Main) {
                             copyToClipboard(context, result.email)
                         }
+                        // Before posting: an Undo for an older mask that lands in
+                        // between then sees the new owner and leaves it alone.
+                        shownCreatedId = result.id
                         notifier.showCreated(id = result.id, copied = copied)
                     }
                     // Nothing was created on any of these. Signing in, leaving
@@ -133,14 +151,14 @@ class QuickMaskRunner @Inject constructor(
      */
     fun undo(id: String): Job {
         if (!latchUndone(id)) {
-            notifier.cancel(QuickMaskSlot.CREATED)
+            dismissCreatedFor(id)
             return Job().apply { complete() }
         }
         return scope.launch {
             // Dismiss FIRST. The tap is the user's decision; leaving the
             // notification up until the network round-trip returns (or
             // forever, when it fails) reads as "the button did nothing".
-            notifier.cancel(QuickMaskSlot.CREATED)
+            dismissCreatedFor(id)
             val success = try {
                 withTimeout(QuickMaskUndoReceiver.UNDO_TIMEOUT_MS) {
                     quickMaskCreator.undo(id)

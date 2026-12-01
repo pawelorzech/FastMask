@@ -62,13 +62,16 @@ fun LockScreen(
     promptActive: Boolean,
     unlocked: Boolean,
     onUnlockedAnimationFinished: () -> Unit,
+    // False when the gate opens without an authentication (no device lock left): the exit still
+    // plays, but a Confirm buzz would signal a success that never happened.
+    confirmHaptic: Boolean = true,
 ) {
     val haptic = LocalHapticFeedback.current
     val reduced = rememberMotionReduced()
 
     LaunchedEffect(unlocked, reduced) {
         if (unlocked) {
-            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            if (confirmHaptic) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
             if (!reduced) delay(UnlockSuccessMillis)
             onUnlockedAnimationFinished()
         }

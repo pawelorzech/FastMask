@@ -24,6 +24,8 @@ import javax.inject.Singleton
 class QuickMaskNotifier @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
+    // Posted from the runner's IO scope and from Main; the stale-channel cleanup is idempotent, so a benign double run is fine.
+    @Volatile
     private var channelReady = false
 
     /**

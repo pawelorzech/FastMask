@@ -17,7 +17,10 @@ internal class NotificationPrompt(
     private var alreadyAsked = true
 
     suspend fun load() {
-        alreadyAsked = setting.notificationPromptShown()
+        // A failed read keeps the safe answer ("asked") instead of throwing into startup,
+        // where it would be indistinguishable from a failed session read.
+        runSuspendCatching { setting.notificationPromptShown() }
+            .onSuccess { alreadyAsked = it }
     }
 
     fun shouldAsk(

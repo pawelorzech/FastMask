@@ -155,7 +155,7 @@ class MainActivity : AppCompatActivity() {
                 reviewPrompter.due.collect { due ->
                     if (!due) return@collect
                     delay(REVIEW_DELAY_MS)
-                    val blocked = lockGate.locked ||
+                    val blocked = (lockGate.locked && appLockStore.lockAtLaunch()) ||
                         appUpdateController.state.value == AppUpdateUiState.ReadyToInstall
                     if (reviewPrompter.due.value && !blocked) reviewPrompter.launch(this@MainActivity)
                 }
@@ -272,6 +272,7 @@ class MainActivity : AppCompatActivity() {
                                     onUnlockClick = ::requestUnlock,
                                     promptActive = lockGate.promptShowing,
                                     unlocked = lockGate.unlocked || !isLocked,
+                                    confirmHaptic = lockGate.unlocked,
                                     onUnlockedAnimationFinished = lockGate::onUnlockAnimationFinished,
                                 )
                                 val lifecycleOwner = LocalLifecycleOwner.current
@@ -319,8 +320,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
-        pendingShare.onNewIntent(intent)
+        // Only a share replaces the launch intent: a held share (waiting behind the lock) is
+        // re-read from it after a rotation, and a non-share intent must not overwrite it.
+        if (pendingShare.onNewIntent(intent)) setIntent(intent)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

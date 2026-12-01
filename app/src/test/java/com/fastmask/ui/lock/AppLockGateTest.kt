@@ -141,4 +141,47 @@ class AppLockGateTest {
         assertFalse(restored.locked)
         assertFalse(restored.autoPromptPending)
     }
+
+    @Test
+    fun `rotation before restore ran does not write an unlocked state that the next launch trusts`() {
+        // Cold start with the lock enabled; the Activity is recreated while startup reads
+        // are still in flight, so restore() has not run when onSaveInstanceState does.
+        val first = AppLockGate { _, _, _, _, _ -> true }
+        val bundle = fakeBundle()
+        first.save(bundle)
+
+        val second = AppLockGate { _, _, _, _, _ -> true }
+        second.restore(bundle, lockAtLaunch = true)
+
+        assertTrue("a pre-restore save must fall back to lockAtLaunch", second.locked)
+        assertTrue(second.autoPromptPending)
+    }
+
+    @Test
+    fun `save after restore still round-trips the locked state`() {
+        val first = AppLockGate { _, _, _, _, _ -> true }
+        first.restore(savedInstanceState = null, lockAtLaunch = true)
+        val bundle = fakeBundle()
+        first.save(bundle)
+
+        val second = AppLockGate { _, _, _, _, _ -> true }
+        second.restore(bundle, lockAtLaunch = false)
+
+        assertTrue(second.locked)
+    }
+
+    @Test
+    fun `requestUnlock does nothing when the gate is not locked`() {
+        var launches = 0
+        val gate = AppLockGate { _, _, _, _, _ ->
+            launches++
+            true
+        }
+        gate.restore(savedInstanceState = null, lockAtLaunch = false)
+
+        gate.requestUnlock(activity, "Unlock")
+
+        assertEquals(0, launches)
+        assertFalse(gate.promptShowing)
+    }
 }

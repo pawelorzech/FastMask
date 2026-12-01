@@ -36,10 +36,12 @@ class PendingShare {
         request = if (consumed) null else fromIntent(intent)
     }
 
-    fun onNewIntent(intent: Intent) {
-        val share = fromIntent(intent) ?: return
+    /** True when [intent] carried a share and replaced the pending one. */
+    fun onNewIntent(intent: Intent): Boolean {
+        val share = fromIntent(intent) ?: return false
         consumed = false
         request = share
+        return true
     }
 
     fun save(outState: Bundle) {

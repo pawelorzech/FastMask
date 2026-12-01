@@ -216,4 +216,40 @@ class QuickMaskUndoIdempotenceTest {
         coVerify(exactly = 2) { creator.undo("m1") }
         verify(exactly = 1) { notifier.showUndoResult(success = true) }
     }
+
+    // Both masks share one CREATED slot, so the later create owns it. Undo for
+    // the earlier mask must not dismiss the newer mask's notification (and its Undo).
+    @Test
+    fun `undoing an older mask leaves the newer masks notification alone`() = runTest {
+        coEvery { creator.create() } returnsMany listOf(
+            QuickMaskResult.Created(id = "m1", email = "a@b.c"),
+            QuickMaskResult.Created(id = "m2", email = "d@e.f"),
+        )
+        coEvery { creator.undo("m1") } returns true
+        val runner = runner()
+
+        runner.createFromTile { true }
+        advanceUntilIdle()
+        runner.createFromTile { true }
+        advanceUntilIdle()
+        runner.undo("m1")
+        advanceUntilIdle()
+
+        verify(exactly = 0) { notifier.cancel(QuickMaskSlot.CREATED) }
+        coVerify(exactly = 1) { creator.undo("m1") }
+    }
+
+    @Test
+    fun `undoing the mask that owns the slot dismisses its notification`() = runTest {
+        coEvery { creator.create() } returns QuickMaskResult.Created(id = "m1", email = "a@b.c")
+        coEvery { creator.undo("m1") } returns true
+        val runner = runner()
+
+        runner.createFromTile { true }
+        advanceUntilIdle()
+        runner.undo("m1")
+        advanceUntilIdle()
+
+        verify(exactly = 1) { notifier.cancel(QuickMaskSlot.CREATED) }
+    }
 }

@@ -35,12 +35,15 @@ class AppLockGate internal constructor(
     var autoPromptPending by mutableStateOf(false)
         private set
 
+    private var restored = false
+
     /**
      * Only a bundle from this process is trusted: below API 28 onSaveInstanceState runs
      * before onStop, so a bundle from a process that later died in the background still
      * says "unlocked" from before the ON_STOP re-lock.
      */
     fun restore(savedInstanceState: Bundle?, lockAtLaunch: Boolean) {
+        restored = true
         val sameProcess = savedInstanceState?.getString(KEY_PROCESS_TOKEN) == processToken
         locked = if (savedInstanceState != null && sameProcess) {
             savedInstanceState.getBoolean(KEY_LOCKED, lockAtLaunch)
@@ -51,6 +54,11 @@ class AppLockGate internal constructor(
     }
 
     fun save(outState: Bundle) {
+        // Startup is async: until restore() has run, `locked` is only its initial false, not a
+        // decision. Writing it (with this process's token) would let a rotation during the splash
+        // come back trusted and unlocked. Writing nothing makes the next launch fall back to
+        // lockAtLaunch.
+        if (!restored) return
         // Rotating during the unlock success animation must not re-lock the user.
         outState.putBoolean(KEY_LOCKED, locked && !unlocked)
         outState.putString(KEY_PROCESS_TOKEN, processToken)
@@ -67,7 +75,7 @@ class AppLockGate internal constructor(
     }
 
     fun requestUnlock(activity: FragmentActivity, title: String) {
-        if (promptShowing || unlocked) return
+        if (!locked || promptShowing || unlocked) return
         launchPrompt(activity, title)
     }
 

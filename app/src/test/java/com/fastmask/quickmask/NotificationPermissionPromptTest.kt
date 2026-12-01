@@ -213,6 +213,19 @@ class NotificationPermissionPromptTest {
         assertFalse("still latched in memory for this process", prompt.shouldAsk(false, true, false, false))
     }
 
+    @Test
+    fun `a failing flag read does not throw into startup and never asks`() {
+        val setting = object : NotificationPromptSetting {
+            override suspend fun notificationPromptShown(): Boolean = throw java.io.IOException("corrupt store")
+            override suspend fun setNotificationPromptShown(shown: Boolean) = Unit
+        }
+        val prompt = NotificationPrompt(36, setting, CoroutineScope(Dispatchers.Unconfined))
+
+        runBlocking { prompt.load() }
+
+        assertFalse(prompt.shouldAsk(permissionGranted = false, signedIn = true, locked = false, demoMode = false))
+    }
+
     /**
      * The reported bug, as a sequence: the app starts signed out and the user
      * signs in without leaving. The old code answered this question before the
