@@ -1,0 +1,29 @@
+# FastMask
+
+> FastMask is a free, open-source (MIT) Android app for creating and managing Fastmail masked email addresses. It is an unofficial, independent client and is not affiliated with Fastmail Pty Ltd. Requires Android 8.0+ and a Fastmail API token with the Masked Email permission.
+
+## What it is
+- Native Android client for Fastmail Masked Email, talking to Fastmail's JMAP API directly (no FastMask server).
+- Browse and search masks sorted by latest activity; filter Active, Off, Archived; create (random or with prefix, domain, note, URL); edit; switch off; archive with undo.
+- Create from a Quick Settings tile, a launcher shortcut or by sharing a link to the app. Demo mode needs no account. 20 languages.
+- Encrypted offline snapshot of the last downloaded list.
+
+## Who it is for
+Fastmail users on Android (a paid Fastmail plan is needed for masked email) who want to manage masks without opening the Fastmail website.
+
+## Pricing
+Free, no ads. Optional one-time FastMask Pro purchase on Google Play (five accent themes, app lock, CSV export). No subscription. Price is shown in Google Play.
+
+## Privacy
+- Fastmail API token stored encrypted on the device; sent only to Fastmail's API over HTTPS.
+- No analytics SDK, no advertising ID, no ads. Optional Firebase Crashlytics crash reports (on by default, switchable off in Settings) never include masks, descriptions, domains, email address or token.
+- Release builds block screenshots and screen recording (FLAG_SECURE). Purchases and updates go through Google Play.
+- Privacy policy: https://pawelorzech.github.io/FastMask/privacy.html
+
+## Links
+- Home (EN): https://fastmask.pnut.pl/
+- Home (PL): https://fastmask.pnut.pl/pl/
+- Guide, how to create and manage Fastmail masked email on Android: https://fastmask.pnut.pl/fastmail-masked-email-android/
+- Google Play: https://play.google.com/store/apps/details?id=com.fastmask&referrer=utm_source%3Dfastmask.pnut.pl%26utm_medium%3Dweb%26utm_campaign%3Dllms
+- Source code and releases: https://github.com/pawelorzech/FastMask
+- Author: https://pawel.orzech.me

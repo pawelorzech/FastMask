@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jak tworzyć maski e-mail Fastmail na Androidzie i nimi zarządzać</title>
+<meta name="description" content="Krok po kroku: utwórz token API Fastmaila z uprawnieniem Masked Email, a potem twórz, kopiuj, wyłączaj i archiwizuj maski e-mail na Androidzie w darmowej aplikacji FastMask z otwartym kodem.">
+<link rel="canonical" href="https://fastmask.pnut.pl/pl/fastmail-maski-email-android/">
+<link rel="alternate" hreflang="en" href="https://fastmask.pnut.pl/fastmail-masked-email-android/">
+<link rel="alternate" hreflang="pl" href="https://fastmask.pnut.pl/pl/fastmail-maski-email-android/">
+<link rel="alternate" hreflang="x-default" href="https://fastmask.pnut.pl/fastmail-masked-email-android/">
+<meta name="theme-color" content="#FFF8F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1C1008" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="FastMask">
+<meta property="og:title" content="Jak tworzyć maski e-mail Fastmail na Androidzie i nimi zarządzać">
+<meta property="og:description" content="Krok po kroku: utwórz token API Fastmaila z uprawnieniem Masked Email, a potem twórz, kopiuj, wyłączaj i archiwizuj maski e-mail na Androidzie w darmowej aplikacji FastMask z otwartym kodem.">
+<meta property="og:url" content="https://fastmask.pnut.pl/pl/fastmail-maski-email-android/">
+<meta property="og:image" content="https://fastmask.pnut.pl/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/assets/fonts/google-sans-flex.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+
+</head>
+<body>
+<a class="skip" href="#main">Przejdź do treści</a>
+<header class="wrap top">
+  <a class="brand" href="/pl/"><img src="/assets/icon-96.webp" width="36" height="36" alt="">FastMask</a>
+  <nav aria-label="Main">
+    <a href="/pl/#features">Funkcje</a>
+    <a href="/pl/fastmail-maski-email-android/">Poradnik</a>
+    <a class="opt" href="https://pawelorzech.github.io/FastMask/privacy.html">Prywatność</a>
+    <a class="opt" href="https://github.com/pawelorzech/FastMask">GitHub</a>
+    <a href="/fastmail-masked-email-android/" hreflang="en" lang="en">English</a>
+  </nav>
+</header>
+<main id="main">
+<article class="wrap doc">
+  <h1>Jak tworzyć maski e-mail Fastmail na Androidzie i nimi zarządzać</h1>
+  <p class="answer"><strong>Krótko:</strong> utwórz token API Fastmaila wyłącznie z uprawnieniem Masked Email, zainstaluj klienta na Androida, np. FastMask (darmowy, z otwartym kodem, nieoficjalny), wklej token raz i z telefonu tworzysz, kopiujesz, wyłączasz i archiwizujesz maski. Maski e-mail są też w webowym interfejsie Fastmaila; ten poradnik opisuje robienie tego z natywnej aplikacji na Androida.</p>
+  <div class="cta">
+  <a class="btn" href="https://play.google.com/store/apps/details?id=com.fastmask&amp;referrer=utm_source%3Dfastmask.pnut.pl%26utm_medium%3Dweb%26utm_campaign%3Dguide-pl">Pobierz w Google Play</a>
+  <a class="plain" href="https://github.com/pawelorzech/FastMask/releases/latest">albo pobierz APK z GitHuba</a>
+</div>
+
+  <h2>Czego potrzebujesz</h2>
+  <ul>
+    <li>Konta Fastmail z dostępem do masek (płatny plan Fastmaila).</li>
+    <li>Telefonu z Androidem 8.0 (API 26) lub nowszym.</li>
+    <li>Tokenu API Fastmaila z uprawnieniem <strong>Masked Email</strong>.</li>
+  </ul>
+
+  <h2>Krok 1. Utwórz token API</h2>
+  <ol>
+    <li>Zaloguj się do Fastmaila w przeglądarce i otwórz <a href="https://app.fastmail.com/settings/security/tokens">Settings, Privacy &amp; Security</a>.</li>
+    <li>W sekcji <strong>Connected apps &amp; API tokens</strong> wybierz <strong>Manage API tokens</strong>.</li>
+    <li>Utwórz nowy token i zaznacz <strong>tylko Masked Email</strong>. Nic więcej nie jest potrzebne.</li>
+    <li>Skopiuj token, zanim zamkniesz okno. Fastmail nie pokaże go drugi raz.</li>
+  </ol>
+  <p>Ekran logowania w FastMask ma ten sam opis, link do strony z tokenami i przycisk wklejania. Token bez uprawnienia Masked Email jest odrzucany z konkretnym komunikatem.</p>
+
+  <h2>Krok 2. Zainstaluj i zaloguj się</h2>
+  <p>Zainstaluj <a href="https://play.google.com/store/apps/details?id=com.fastmask&amp;referrer=utm_source%3Dfastmask.pnut.pl%26utm_medium%3Dweb%26utm_campaign%3Dguide-pl">FastMask z Google Play</a> (albo APK z <a href="https://github.com/pawelorzech/FastMask/releases/latest">GitHub Releases</a>, które bywa starsze niż wersja w Play) i wklej token. Chcesz się najpierw rozejrzeć? Tryb demo pokazuje cały interfejs bez konta i tokenu i niczego nie zapisuje.</p>
+
+  <h2>Krok 3. Twórz maski i nimi zarządzaj</h2>
+  <ul>
+    <li><strong>Tworzenie:</strong> Losowa maska daje świeży adres, Nowa maska pozwala wybrać prefiks, stronę lub domenę, notatkę, adres URL i stan początkowy. Podgląd adresu aktualizuje się na bieżąco.</li>
+    <li><strong>Kopiowanie:</strong> jedno dotknięcie na liście albo w szczegółach.</li>
+    <li><strong>Wyłączanie:</strong> ustaw maskę na Wyłączoną, gdy strona zaczyna słać spam. Adres dalej jest Twój, poczta na niego przestaje być dostarczana.</li>
+    <li><strong>Archiwizacja i cofanie:</strong> zarchiwizuj maskę, żeby nowe maile były odrzucane, i przywróć ją przyciskiem Cofnij.</li>
+    <li><strong>Tworzenie skądkolwiek:</strong> kafelek szybkich ustawień, skrót po przytrzymaniu ikony albo udostępnienie linku do FastMask, które otwiera wypełniony formularz.</li>
+  </ul>
+
+  <h2>Co wymaga tokenu i co z nim robi FastMask</h2>
+  <ul>
+    <li><strong>Wymaga tokenu:</strong> wszystko, co dotyka prawdziwych masek: lista, tworzenie, edycja, wyłączanie, archiwizacja. Tryb demo nie wymaga niczego.</li>
+    <li><strong>Dokąd trafia:</strong> token jest zapisany na urządzeniu w postaci zaszyfrowanej (Android Keystore) i wysyłany jako token bearer wyłącznie do API Fastmaila przez HTTPS. Adresy JMAP podane przez serwer są ograniczone do hostów Fastmaila, zanim dostaną token.</li>
+    <li><strong>Czego nie wysyła:</strong> nie ma serwera FastMask, analityki ani identyfikatora reklamowego. Opcjonalne raporty o awariach (domyślnie włączone, wyłączasz w Ustawieniach) trafiają do Firebase Crashlytics i nigdy nie zawierają masek, opisów, domen, Twojego adresu e-mail ani tokenu. Zakupy i aktualizacje idą przez Google Play.</li>
+    <li><strong>Na urządzeniu:</strong> pobrana lista jest trzymana jako zaszyfrowana migawka do czytania offline i usuwana przy wylogowaniu. Wydania Release blokują zrzuty ekranu, nagrywanie ekranu i podgląd w ostatnich aplikacjach.</li>
+  </ul>
+  <p>Dostęp cofniesz w każdej chwili, usuwając token w ustawieniach tokenów API Fastmaila.</p>
+
+  <h2>Za darmo i Pro</h2>
+  <p>Podstawowe funkcje są darmowe i bez reklam. Opcjonalny, jednorazowy zakup FastMask Pro w Google Play dodaje pięć motywów kolorystycznych, blokadę aplikacji i eksport do CSV. Bez subskrypcji; cenę widać w Google Play.</p>
+
+  <h2>Niepowiązana z Fastmail</h2>
+  <p>FastMask to niezależny projekt z otwartym kodem (MIT) autorstwa <a href="https://pawel.orzech.me">Pawła Orzecha</a>. Nie jest powiązany z Fastmail Pty Ltd ani przez nią polecany. Kod: <a href="https://github.com/pawelorzech/FastMask">github.com/pawelorzech/FastMask</a>.</p>
+
+  <p><a href="/pl/">Wróć do FastMask</a></p>
+</article>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <p class="links"><a href="https://pawelorzech.github.io/FastMask/privacy.html">Polityka prywatności</a> <a href="https://pawelorzech.github.io/FastMask/terms.html">Regulamin</a> <a href="https://github.com/pawelorzech/FastMask">Kod źródłowy (MIT)</a> <a href="mailto:pawel@orzech.me">Kontakt</a></p>
+    <p class="fine">FastMask to nieoficjalna, niezależna aplikacja. Nie jest powiązana z Fastmail Pty Ltd ani przez nią polecana. „Fastmail” to znak towarowy Fastmail Pty Ltd, użyty wyłącznie do opisu usługi, z którą aplikacja współpracuje. Google Play i logo Google Play są znakami towarowymi Google LLC.</p>
+    <p class="fine">Aplikacja pnut, autor: <a href="https://pawel.orzech.me">Paweł Orzech</a></p>
+  </div>
+</footer>
+</body>
+</html>

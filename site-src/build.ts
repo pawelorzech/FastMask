@@ -1,0 +1,699 @@
+// Generates site/ for https://fastmask.pnut.pl. Run from the repo root: `bun site-src/build.ts`.
+// Static HTML only, no scripts. Facts come from README.md, marketing/copy and the app source.
+import { mkdirSync, writeFileSync, copyFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+const ROOT = join(import.meta.dir, "..");
+const SITE = join(ROOT, "site");
+const ORIGIN = "https://fastmask.pnut.pl";
+const PKG = "com.fastmask";
+const GITHUB = "https://github.com/pawelorzech/FastMask";
+const PRIVACY = "https://pawelorzech.github.io/FastMask/privacy.html";
+const TOKENS = "https://app.fastmail.com/settings/security/tokens";
+
+const play = (campaign: string) =>
+  `https://play.google.com/store/apps/details?id=${PKG}&amp;referrer=utm_source%3Dfastmask.pnut.pl%26utm_medium%3Dweb%26utm_campaign%3D${campaign}`;
+const playRaw = (campaign: string) => play(campaign).replaceAll("&amp;", "&");
+
+type Lang = "en" | "pl";
+type Faq = { q: string; a: string };
+
+// ---------- shapes (same Material 3 Expressive cookie as the in-app mark) ----------
+const cookie = [1, 0.9861, 0.9524, 0.9187, 0.9048, 0.9187, 0.9524, 0.9861];
+function shapePath(): string {
+  const N = 72;
+  const r = Array.from({ length: N }, (_, i) => cookie[i % 8]);
+  const p = r.map((v, i) => {
+    const a = (i / N) * Math.PI * 2 - Math.PI / 2;
+    return [50 + 48 * v * Math.cos(a), 50 + 48 * v * Math.sin(a)];
+  });
+  let s = `M${p[0][0].toFixed(1)},${p[0][1].toFixed(1)}`;
+  for (let i = 0; i < N; i++) {
+    const q0 = p[(i + N - 1) % N], q1 = p[i], q2 = p[(i + 1) % N], q3 = p[(i + 2) % N];
+    s += `C${(q1[0] + (q2[0] - q0[0]) / 6).toFixed(1)},${(q1[1] + (q2[1] - q0[1]) / 6).toFixed(1)} ${(q2[0] - (q3[0] - q1[0]) / 6).toFixed(1)},${(q2[1] - (q3[1] - q1[1]) / 6).toFixed(1)} ${q2[0].toFixed(1)},${q2[1].toFixed(1)}`;
+  }
+  return s + "Z";
+}
+const SHAPE = shapePath();
+const shapeSvg = (cls: string) =>
+  `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><path d="${SHAPE}"/></svg>`;
+
+// ---------- copy ----------
+const T = {
+  en: {
+    htmlLang: "en",
+    home: "/",
+    other: "/pl/",
+    otherName: "Polski",
+    otherLang: "pl",
+    nav: { features: "Features", guide: "Android guide", privacy: "Privacy", github: "GitHub" },
+    skip: "Skip to content",
+    getPlay: "Get it on Google Play",
+    apk: "or download the APK from GitHub",
+    footDisclaimer:
+      "FastMask is an unofficial, independent client. It is not affiliated with or endorsed by Fastmail Pty Ltd. \"Fastmail\" is a trademark of Fastmail Pty Ltd, used only to describe the service this app works with. Google Play and the Google Play logo are trademarks of Google LLC.",
+    footLinks: { privacy: "Privacy policy", terms: "Terms", src: "Source code (MIT)", contact: "Contact" },
+    studio: "A pnut app by",
+  },
+  pl: {
+    htmlLang: "pl",
+    home: "/pl/",
+    other: "/",
+    otherName: "English",
+    otherLang: "en",
+    nav: { features: "Funkcje", guide: "Poradnik", privacy: "Prywatność", github: "GitHub" },
+    skip: "Przejdź do treści",
+    getPlay: "Pobierz w Google Play",
+    apk: "albo pobierz APK z GitHuba",
+    footDisclaimer:
+      "FastMask to nieoficjalna, niezależna aplikacja. Nie jest powiązana z Fastmail Pty Ltd ani przez nią polecana. „Fastmail” to znak towarowy Fastmail Pty Ltd, użyty wyłącznie do opisu usługi, z którą aplikacja współpracuje. Google Play i logo Google Play są znakami towarowymi Google LLC.",
+    footLinks: { privacy: "Polityka prywatności", terms: "Regulamin", src: "Kod źródłowy (MIT)", contact: "Kontakt" },
+    studio: "Aplikacja pnut, autor:",
+  },
+} as const;
+
+const faqEn: Faq[] = [
+  {
+    q: "What is FastMask?",
+    a: "FastMask is a free, open-source Android app for managing Fastmail masked email addresses. You can browse, search, create, edit, switch off, archive and restore masks from your phone, without opening Fastmail in a browser.",
+  },
+  {
+    q: "Is FastMask made by Fastmail?",
+    a: "No. FastMask is an independent, unofficial project by Paweł Orzech. It is not affiliated with or endorsed by Fastmail Pty Ltd. It uses Fastmail's public JMAP API with a token that you create yourself.",
+  },
+  {
+    q: "What do I need to use FastMask?",
+    a: "An Android 8.0 (API 26) or newer phone, a Fastmail account with Masked Email access (a paid Fastmail plan), and a Fastmail API token with the Masked Email permission. Demo mode shows the whole interface without any account or token.",
+  },
+  {
+    q: "What does FastMask do with my API token?",
+    a: "The token is stored encrypted on your device (Android Keystore-backed EncryptedSharedPreferences) and sent as a bearer token only to Fastmail's API over HTTPS. Server-provided JMAP URLs are restricted to Fastmail hosts before they receive the token. There is no FastMask server in between. Signing out removes the account data from the device.",
+  },
+  {
+    q: "Is FastMask free?",
+    a: "Yes. Creating, editing, switching off and archiving masks is free, with no ads. An optional one-time FastMask Pro purchase on Google Play adds five accent themes, an app lock (fingerprint, face or screen lock) and CSV export of your masks. There is no subscription. The price is shown in Google Play.",
+  },
+  {
+    q: "Does FastMask track me?",
+    a: "There is no analytics SDK, no advertising ID and no screen or event tracking. Optional crash reports go to Firebase Crashlytics, are on by default and can be switched off in Settings; they never include your masks, descriptions, domains, email address or token. Purchases and updates go through Google Play.",
+  },
+  {
+    q: "Does it work offline?",
+    a: "You can read the last downloaded list of masks offline. It is kept as an encrypted snapshot on the device, tied to the account that wrote it, and deleted when you sign out.",
+  },
+  {
+    q: "Why can't I take screenshots inside the app?",
+    a: "Release builds mark the app as secure (Android's FLAG_SECURE). That blocks screenshots, screen recording and Recents previews so masked addresses and the token do not leak to other apps or the task switcher.",
+  },
+];
+
+const faqPl: Faq[] = [
+  {
+    q: "Czym jest FastMask?",
+    a: "FastMask to darmowa aplikacja na Androida z otwartym kodem do zarządzania maskami e-mail z Fastmaila. Z telefonu przeglądasz, wyszukujesz, tworzysz, edytujesz, wyłączasz, archiwizujesz i przywracasz maski, bez otwierania Fastmaila w przeglądarce.",
+  },
+  {
+    q: "Czy FastMask robi Fastmail?",
+    a: "Nie. FastMask to niezależny, nieoficjalny projekt Pawła Orzecha. Nie jest powiązany z Fastmail Pty Ltd ani przez nią polecany. Korzysta z publicznego API JMAP Fastmaila i tokenu, który tworzysz sam.",
+  },
+  {
+    q: "Czego potrzebuję, żeby korzystać z FastMask?",
+    a: "Telefonu z Androidem 8.0 (API 26) lub nowszym, konta Fastmail z dostępem do masek (płatny plan Fastmaila) i tokenu API Fastmaila z uprawnieniem Masked Email. Tryb demo pokazuje cały interfejs bez konta i tokenu.",
+  },
+  {
+    q: "Co FastMask robi z moim tokenem API?",
+    a: "Token jest zapisany na urządzeniu w postaci zaszyfrowanej (EncryptedSharedPreferences oparte na Android Keystore) i wysyłany jako token bearer wyłącznie do API Fastmaila przez HTTPS. Adresy JMAP podane przez serwer są ograniczone do hostów Fastmaila, zanim dostaną token. Pośredniego serwera FastMask nie ma. Wylogowanie usuwa z urządzenia dane konta.",
+  },
+  {
+    q: "Czy FastMask jest darmowy?",
+    a: "Tak. Tworzenie, edycja, wyłączanie i archiwizowanie masek jest darmowe i bez reklam. Opcjonalny, jednorazowy zakup FastMask Pro w Google Play dodaje pięć motywów kolorystycznych, blokadę aplikacji (odcisk palca, twarz albo blokada ekranu) i eksport masek do CSV. Bez subskrypcji. Cenę widać w Google Play.",
+  },
+  {
+    q: "Czy FastMask mnie śledzi?",
+    a: "Nie ma SDK analitycznego, identyfikatora reklamowego ani śledzenia ekranów i zdarzeń. Opcjonalne raporty o awariach trafiają do Firebase Crashlytics, są domyślnie włączone i wyłączysz je w Ustawieniach; nigdy nie zawierają masek, opisów, domen, adresu e-mail ani tokenu. Zakupy i aktualizacje idą przez Google Play.",
+  },
+  {
+    q: "Czy działa bez internetu?",
+    a: "Ostatnio pobraną listę masek możesz czytać offline. Jest przechowywana jako zaszyfrowana migawka na urządzeniu, przypisana do konta, które ją zapisało, i usuwana przy wylogowaniu.",
+  },
+  {
+    q: "Dlaczego w aplikacji nie zrobię zrzutu ekranu?",
+    a: "Wydania Release oznaczają aplikację jako zabezpieczoną (FLAG_SECURE w Androidzie). Blokuje to zrzuty ekranu, nagrywanie ekranu i podgląd w ostatnich aplikacjach, żeby adresy masek i token nie wyciekały do innych aplikacji ani przełącznika zadań.",
+  },
+];
+
+const shots = (lang: Lang) =>
+  lang === "en"
+    ? [
+        ["app-01", "FastMask list of masked emails grouped by date, with search and Active, Off and Archived filters", "Every mask at a glance"],
+        ["app-02", "A mask's detail screen with a big Copy email address button and an Active and Off switch", "Copy, switch on or off, edit"],
+        ["app-03", "New mask form with a live preview of the address, and prefix, domain, note and URL fields", "Create a mask with a live preview"],
+        ["app-04", "The list with the add button open, showing Random mask and New mask", "Or tap Random mask"],
+        ["app-05", "Settings with color themes, language, app lock and crash report switch", "Colors, language, app lock"],
+        ["app-06", "The mask list in the dark theme", "Light and dark"],
+      ]
+    : [
+        ["app-01", "Lista masek e-mail w FastMask pogrupowana według dat, z wyszukiwarką i filtrami Aktywne, Wyłączone i Zarchiwizowane", "Wszystkie maski na jednym ekranie"],
+        ["app-02", "Ekran szczegółów maski z dużym przyciskiem kopiowania adresu i przełącznikiem Aktywna/Wyłączona", "Kopiuj, włączaj i wyłączaj, edytuj"],
+        ["app-03", "Formularz nowej maski z podglądem adresu na żywo oraz polami prefiksu, domeny, notatki i adresu URL", "Nowa maska z podglądem na żywo"],
+        ["app-04", "Lista z otwartym przyciskiem dodawania: Losowa maska i Nowa maska", "Albo losowa maska jednym dotknięciem"],
+        ["app-05", "Ustawienia z motywami kolorystycznymi, językiem, blokadą aplikacji i przełącznikiem raportów o awariach", "Kolory, język, blokada aplikacji"],
+        ["app-06", "Lista masek w ciemnym motywie", "Jasny i ciemny motyw"],
+      ];
+
+// ---------- page shell ----------
+type Meta = { lang: Lang; path: string; title: string; desc: string; alt?: string; jsonld?: unknown[]; body: string };
+
+function shell(m: Meta): string {
+  const t = T[m.lang];
+  const url = ORIGIN + m.path;
+  const alt = m.alt ? `<link rel="alternate" hreflang="${t.otherLang}" href="${ORIGIN}${m.alt}">\n<link rel="alternate" hreflang="${m.lang}" href="${url}">\n<link rel="alternate" hreflang="x-default" href="${ORIGIN}${m.lang === "en" ? m.path : m.alt}">` : "";
+  const ld = (m.jsonld ?? []).map((j) => `<script type="application/ld+json">${JSON.stringify(j)}</script>`).join("\n");
+  const switchLink = m.alt ? `<a href="${m.alt}" hreflang="${t.otherLang}" lang="${t.otherLang}">${t.otherName}</a>` : "";
+  return `<!doctype html>
+<html lang="${t.htmlLang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${m.title}</title>
+<meta name="description" content="${m.desc}">
+<link rel="canonical" href="${url}">
+${alt}
+<meta name="theme-color" content="#FFF8F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1C1008" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="FastMask">
+<meta property="og:title" content="${m.title}">
+<meta property="og:description" content="${m.desc}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${ORIGIN}/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/assets/fonts/google-sans-flex.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+${ld}
+</head>
+<body>
+<a class="skip" href="#main">${t.skip}</a>
+<header class="wrap top">
+  <a class="brand" href="${t.home}"><img src="/assets/icon-96.webp" width="36" height="36" alt="">FastMask</a>
+  <nav aria-label="Main">
+    <a href="${t.home}#features">${t.nav.features}</a>
+    <a href="${m.lang === "en" ? "/fastmail-masked-email-android/" : "/pl/fastmail-maski-email-android/"}">${t.nav.guide}</a>
+    <a class="opt" href="${PRIVACY}">${t.nav.privacy}</a>
+    <a class="opt" href="${GITHUB}">${t.nav.github}</a>
+    ${switchLink}
+  </nav>
+</header>
+<main id="main">
+${m.body}
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <p class="links"><a href="${PRIVACY}">${t.footLinks.privacy}</a> <a href="https://pawelorzech.github.io/FastMask/terms.html">${t.footLinks.terms}</a> <a href="${GITHUB}">${t.footLinks.src}</a> <a href="mailto:pawel@orzech.me">${t.footLinks.contact}</a></p>
+    <p class="fine">${t.footDisclaimer}</p>
+    <p class="fine">${t.studio} <a href="https://pawel.orzech.me">Paweł Orzech</a></p>
+  </div>
+</footer>
+</body>
+</html>
+`;
+}
+
+const faqHtml = (faq: Faq[]) =>
+  faq.map((f) => `<details class="faq"><summary>${f.q}</summary><p>${f.a}</p></details>`).join("\n");
+
+const strip = (s: string) => s.replace(/<[^>]+>/g, "").replaceAll("&amp;", "&");
+const faqLd = (faq: Faq[]) => ({
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: faq.map((f) => ({ "@type": "Question", name: strip(f.q), acceptedAnswer: { "@type": "Answer", text: strip(f.a) } })),
+});
+
+const appLd = (lang: Lang, url: string, description: string) => ({
+  "@context": "https://schema.org",
+  "@type": "MobileApplication",
+  name: "FastMask",
+  url,
+  inLanguage: lang,
+  operatingSystem: "Android",
+  applicationCategory: "UtilitiesApplication",
+  description,
+  downloadUrl: playRaw(lang === "en" ? "home" : "home-pl"),
+  installUrl: playRaw(lang === "en" ? "home" : "home-pl"),
+  license: "https://opensource.org/licenses/MIT",
+  codeRepository: GITHUB,
+  isAccessibleForFree: true,
+  image: `${ORIGIN}/assets/og.png`,
+  offers: {
+    "@type": "Offer",
+    price: "0",
+    priceCurrency: "USD",
+    description: lang === "en" ? "Free. Optional one-time FastMask Pro in-app purchase; price shown in Google Play." : "Za darmo. Opcjonalny jednorazowy zakup FastMask Pro w aplikacji; cena w Google Play.",
+  },
+  author: { "@type": "Person", name: "Paweł Orzech", url: "https://pawel.orzech.me" },
+});
+
+const cta = (lang: Lang, campaign: string) => `<div class="cta">
+  <a class="btn" href="${play(campaign)}">${T[lang].getPlay}</a>
+  <a class="plain" href="${GITHUB}/releases/latest">${T[lang].apk}</a>
+</div>`;
+
+function figures(lang: Lang, count: number): string {
+  return shots(lang)
+    .slice(0, count)
+    .map(
+      ([f, alt, cap], i) =>
+        `<figure class="shot"><img src="/assets/${f}.webp" width="540" height="1212" alt="${alt}"${i === 0 ? "" : ' loading="lazy"'} decoding="async"><figcaption>${cap}</figcaption></figure>`,
+    )
+    .join("\n");
+}
+
+// ---------- home ----------
+function home(lang: Lang): string {
+  const en = lang === "en";
+  const faq = en ? faqEn : faqPl;
+  const path = en ? "/" : "/pl/";
+  const title = en ? "FastMask: Fastmail masked email app for Android" : "FastMask: aplikacja do masek e-mail Fastmail na Androida";
+  const desc = en
+    ? "FastMask is a free, open-source Android app to create and manage Fastmail masked email addresses. No ads, no analytics, MIT licensed. Unofficial, not affiliated with Fastmail."
+    : "FastMask to darmowa aplikacja na Androida z otwartym kodem do tworzenia i zarządzania maskami e-mail z Fastmaila. Bez reklam i analityki, licencja MIT. Nieoficjalna, niepowiązana z Fastmail.";
+
+  const body = en
+    ? `<section class="hero wrap">
+  <div class="copy">
+    <h1>FastMask</h1>
+    <p class="lead">Your Fastmail masked emails, one tap away.</p>
+    <p class="answer"><strong>FastMask is a free, open-source Android app that creates and manages Fastmail masked email addresses.</strong> Give every site its own address, copy it in a tap, and switch it off the moment spam starts. It is for Fastmail users on Android 8.0 or newer who would rather not open the Fastmail website for this. Unofficial: not affiliated with Fastmail.</p>
+    ${cta(lang, "home")}
+  </div>
+  <div class="stage">
+    ${shapeSvg("big")}
+    <img class="phone" src="/assets/app-01.webp" width="540" height="1212" alt="${shots(lang)[0][1]}" fetchpriority="high" decoding="async">
+  </div>
+</section>
+
+<section class="band" id="what">
+  <div class="wrap split">
+    <div>
+      <h2>Get in, copy an address, get back to what you were doing.</h2>
+      <p class="kicker">A masked email is a forwarding address that keeps your real inbox private. Use a different one for every website, see which one leaked or got sold, and turn that one off.</p>
+    </div>
+    <ul class="feat" id="features">
+      <li><strong>Every mask at a glance</strong><span>Sorted by latest activity, with search and Active, Off and Archived filters with live counts.</span></li>
+      <li><strong>One-tap copy</strong><span>Copy an address straight from the list or the detail screen. Android 13 and newer is told the copied address is sensitive.</span></li>
+      <li><strong>Create in seconds</strong><span>Random address, or choose a prefix, site or domain, note, URL and initial state.</span></li>
+      <li><strong>Switch off, archive, undo</strong><span>Switch a mask between Active and Off, archive it so new mail bounces, and undo an archive.</span></li>
+      <li><strong>Create from anywhere</strong><span>Quick Settings tile, long-press launcher shortcut, or share a link to FastMask to open a pre-filled form.</span></li>
+      <li><strong>Offline reading</strong><span>The last downloaded list stays readable without a connection, as an encrypted snapshot.</span></li>
+      <li><strong>Try it first</strong><span>Demo mode shows everything with no account or token. Demo changes are never saved.</span></li>
+      <li><strong>20 languages</strong><span>Including right-to-left layouts and an in-app language picker.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="wrap shotsec" aria-labelledby="shots-h">
+  <h2 id="shots-h">The app</h2>
+  <div class="shots">
+${figures(lang, 6)}
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap split">
+    <div>
+      <h2>Free. Pro is optional and one-time.</h2>
+      <p class="kicker">Creating, editing, switching off and archiving masks costs nothing and has no ads. FastMask Pro is a single optional purchase on Google Play, not a subscription. The price is shown in Google Play.</p>
+    </div>
+    <ul class="feat">
+      <li><strong>Five accent themes</strong><span>Amber, Ink, Sage, Plum and Cobalt, on top of wallpaper colors on Android 12 and newer.</span></li>
+      <li><strong>App lock</strong><span>Fingerprint, face or screen lock, using Android's own system prompt.</span></li>
+      <li><strong>CSV export</strong><span>Export all your masks through Android's share sheet, after a privacy confirmation. The file is generated on the device and cleaned up after an hour.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="wrap" id="privacy">
+  <h2>Built so there is little to protect, then protected anyway.</h2>
+  <ul class="points">
+    <li><strong>No ads, no analytics, no server of ours</strong><span>Your masks go between your phone and Fastmail over HTTPS. Cleartext traffic is off, and trust for the Fastmail API is limited to the system certificate store.</span></li>
+    <li><strong>Your token stays on your phone</strong><span>It is encrypted with a key held in Android Keystore. App backup and device transfer are switched off for app data.</span></li>
+    <li><strong>Screenshots blocked in release builds</strong><span>Screen capture, screen recording and Recents previews are blocked, so addresses do not leak into the task switcher.</span></li>
+    <li><strong>Crash reports are optional</strong><span>Firebase Crashlytics, on by default, off in Settings. Reports never include your masks, email address or token.</span></li>
+  </ul>
+  <p><a href="${PRIVACY}">Read the full privacy policy</a></p>
+</section>
+
+<section class="band" id="start">
+  <div class="wrap split">
+    <div>
+      <h2>Start in two minutes.</h2>
+      <p class="kicker">You need a paid Fastmail plan, Android 8.0 or newer, and an API token with only the Masked Email permission.</p>
+      <p><a href="/fastmail-masked-email-android/">Step-by-step guide: Fastmail masked email on Android</a></p>
+    </div>
+    <ol class="steps">
+      <li>Create an API token in <a href="${TOKENS}">Fastmail settings, Privacy &amp; Security</a>. Select only <strong>Masked Email</strong>.</li>
+      <li>Install FastMask from Google Play.</li>
+      <li>Paste the token into FastMask once. The sign-in screen has the same walkthrough and a paste button.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="wrap" id="open">
+  <h2>Open source, MIT licensed.</h2>
+  <p>Read the code, file an issue or send a pull request. FastMask is an independent project and is not affiliated with Fastmail.</p>
+  <p><a class="plain" href="${GITHUB}">FastMask on GitHub</a> · <a class="plain" href="${GITHUB}/issues">Report an issue</a></p>
+</section>
+
+<section class="wrap faqs" id="faq">
+  <h2>Questions</h2>
+${faqHtml(faq)}
+</section>`
+    : `<section class="hero wrap">
+  <div class="copy">
+    <h1>FastMask</h1>
+    <p class="lead">Twoje maski e-mail z Fastmaila pod kciukiem.</p>
+    <p class="answer"><strong>FastMask to darmowa aplikacja na Androida z otwartym kodem do tworzenia i zarządzania maskami e-mail z Fastmaila.</strong> Każda strona dostaje własny adres, kopiujesz go jednym dotknięciem i wyłączasz, gdy tylko zaczyna się spam. Dla użytkowników Fastmaila z Androidem 8.0 lub nowszym, którzy nie chcą do tego otwierać strony Fastmaila. Nieoficjalna: niepowiązana z Fastmail.</p>
+    ${cta(lang, "home-pl")}
+  </div>
+  <div class="stage">
+    ${shapeSvg("big")}
+    <img class="phone" src="/assets/app-01.webp" width="540" height="1212" alt="${shots(lang)[0][1]}" fetchpriority="high" decoding="async">
+  </div>
+</section>
+
+<section class="band" id="what">
+  <div class="wrap split">
+    <div>
+      <h2>Wejdź, skopiuj adres, wróć do tego, co robiłeś.</h2>
+      <p class="kicker">Maska e-mail to adres przekierowujący, który chroni prawdziwą skrzynkę. Dla każdej strony inny adres, widzisz, który wyciekł albo został sprzedany, i wyłączasz właśnie ten.</p>
+    </div>
+    <ul class="feat" id="features">
+      <li><strong>Wszystkie maski na jednym ekranie</strong><span>Posortowane według ostatniej aktywności, z wyszukiwarką i filtrami Aktywne, Wyłączone i Zarchiwizowane z licznikami.</span></li>
+      <li><strong>Kopiowanie jednym dotknięciem</strong><span>Adres kopiujesz z listy albo ze szczegółów. Android 13 i nowszy dostaje informację, że skopiowany adres jest wrażliwy.</span></li>
+      <li><strong>Nowa maska w kilka sekund</strong><span>Losowy adres albo własny prefiks, strona lub domena, notatka, adres URL i stan początkowy.</span></li>
+      <li><strong>Wyłącz, zarchiwizuj, cofnij</strong><span>Przełączasz maskę między Aktywną a Wyłączoną, archiwizujesz ją (nowe maile są odrzucane) i cofasz archiwizację.</span></li>
+      <li><strong>Tworzenie skądkolwiek</strong><span>Kafelek szybkich ustawień, skrót po przytrzymaniu ikony albo udostępnienie linku do FastMask, które otwiera wypełniony formularz.</span></li>
+      <li><strong>Odczyt bez internetu</strong><span>Ostatnio pobrana lista zostaje czytelna bez połączenia, jako zaszyfrowana migawka.</span></li>
+      <li><strong>Najpierw wypróbuj</strong><span>Tryb demo pokazuje wszystko bez konta i tokenu. Zmiany w demo nigdy się nie zapisują.</span></li>
+      <li><strong>20 języków</strong><span>Z układami od prawej do lewej i wyborem języka w aplikacji.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="wrap shotsec" aria-labelledby="shots-h">
+  <h2 id="shots-h">Aplikacja</h2>
+  <div class="shots">
+${figures(lang, 6)}
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap split">
+    <div>
+      <h2>Za darmo. Pro jest opcjonalne i jednorazowe.</h2>
+      <p class="kicker">Tworzenie, edycja, wyłączanie i archiwizowanie masek nic nie kosztuje i obywa się bez reklam. FastMask Pro to jeden opcjonalny zakup w Google Play, nie subskrypcja. Cenę widać w Google Play.</p>
+    </div>
+    <ul class="feat">
+      <li><strong>Pięć motywów kolorystycznych</strong><span>Amber, Ink, Sage, Plum i Cobalt, obok kolorów tapety na Androidzie 12 i nowszym.</span></li>
+      <li><strong>Blokada aplikacji</strong><span>Odcisk palca, twarz albo blokada ekranu, przez systemowe okno Androida.</span></li>
+      <li><strong>Eksport do CSV</strong><span>Wszystkie maski przez systemowe menu udostępniania, po potwierdzeniu dotyczącym prywatności. Plik powstaje na urządzeniu i jest sprzątany po godzinie.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="wrap" id="privacy">
+  <h2>Tak zbudowana, żeby było mało do chronienia, a i tak chroniona.</h2>
+  <ul class="points">
+    <li><strong>Bez reklam, analityki i naszego serwera</strong><span>Maski wędrują między telefonem a Fastmailem przez HTTPS. Ruch nieszyfrowany jest wyłączony, a zaufanie dla API Fastmaila ogranicza się do systemowego magazynu certyfikatów.</span></li>
+    <li><strong>Token zostaje na telefonie</strong><span>Jest szyfrowany kluczem z Android Keystore. Kopia zapasowa aplikacji i przenoszenie danych między urządzeniami są wyłączone.</span></li>
+    <li><strong>Zrzuty ekranu zablokowane w wydaniach Release</strong><span>Zrzuty, nagrywanie ekranu i podgląd w ostatnich aplikacjach są zablokowane, więc adresy nie trafiają do przełącznika zadań.</span></li>
+    <li><strong>Raporty o awariach są opcjonalne</strong><span>Firebase Crashlytics, domyślnie włączone, wyłączasz w Ustawieniach. Raporty nigdy nie zawierają masek, adresu e-mail ani tokenu.</span></li>
+  </ul>
+  <p><a href="${PRIVACY}">Cała polityka prywatności (po angielsku)</a></p>
+</section>
+
+<section class="band" id="start">
+  <div class="wrap split">
+    <div>
+      <h2>Start w dwie minuty.</h2>
+      <p class="kicker">Potrzebujesz płatnego planu Fastmail, Androida 8.0 lub nowszego i tokenu API wyłącznie z uprawnieniem Masked Email.</p>
+      <p><a href="/pl/fastmail-maski-email-android/">Poradnik krok po kroku: maski e-mail Fastmail na Androidzie</a></p>
+    </div>
+    <ol class="steps">
+      <li>Utwórz token API w <a href="${TOKENS}">ustawieniach Fastmaila, Privacy &amp; Security</a>. Zaznacz tylko <strong>Masked Email</strong>.</li>
+      <li>Zainstaluj FastMask z Google Play.</li>
+      <li>Wklej token do FastMask raz. Ekran logowania ma ten sam opis i przycisk wklejania.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="wrap" id="open">
+  <h2>Otwarty kod, licencja MIT.</h2>
+  <p>Czytaj kod, zgłaszaj błędy albo wyślij pull request. FastMask to niezależny projekt, niepowiązany z Fastmail.</p>
+  <p><a class="plain" href="${GITHUB}">FastMask na GitHubie</a> · <a class="plain" href="${GITHUB}/issues">Zgłoś błąd</a></p>
+</section>
+
+<section class="wrap faqs" id="faq">
+  <h2>Pytania</h2>
+${faqHtml(faq)}
+</section>`;
+
+  return shell({
+    lang,
+    path,
+    title,
+    desc,
+    alt: en ? "/pl/" : "/",
+    jsonld: [appLd(lang, ORIGIN + path, desc), faqLd(faq)],
+    body,
+  });
+}
+
+// ---------- intent page ----------
+function intent(lang: Lang): string {
+  const en = lang === "en";
+  const path = en ? "/fastmail-masked-email-android/" : "/pl/fastmail-maski-email-android/";
+  const title = en ? "How to create and manage Fastmail masked email on Android" : "Jak tworzyć maski e-mail Fastmail na Androidzie i nimi zarządzać";
+  const desc = en
+    ? "Step-by-step: create a Fastmail API token with the Masked Email permission, then create, copy, switch off and archive masked email addresses on Android with the free open-source FastMask app."
+    : "Krok po kroku: utwórz token API Fastmaila z uprawnieniem Masked Email, a potem twórz, kopiuj, wyłączaj i archiwizuj maski e-mail na Androidzie w darmowej aplikacji FastMask z otwartym kodem.";
+
+  const body = en
+    ? `<article class="wrap doc">
+  <h1>How to create and manage Fastmail masked email on Android</h1>
+  <p class="answer"><strong>Short answer:</strong> create a Fastmail API token that has only the Masked Email permission, install an Android client such as FastMask (free, open source, unofficial), paste the token once, and you can create, copy, switch off and archive masks from your phone. Fastmail's own web interface also offers masked email; this guide covers doing it from a native Android app.</p>
+  ${cta(lang, "guide")}
+
+  <h2>What you need</h2>
+  <ul>
+    <li>A Fastmail account with Masked Email access (a paid Fastmail plan).</li>
+    <li>An Android 8.0 (API 26) or newer phone.</li>
+    <li>A Fastmail API token with the <strong>Masked Email</strong> permission.</li>
+  </ul>
+
+  <h2>Step 1. Create the API token</h2>
+  <ol>
+    <li>Sign in to Fastmail on the web and open <a href="${TOKENS}">Settings, Privacy &amp; Security</a>.</li>
+    <li>In <strong>Connected apps &amp; API tokens</strong>, choose <strong>Manage API tokens</strong>.</li>
+    <li>Create a new token and select <strong>only Masked Email</strong>. Nothing else is needed.</li>
+    <li>Copy the token before closing the dialog. Fastmail will not show it again.</li>
+  </ol>
+  <p>FastMask's sign-in screen shows the same walkthrough, links to the token page and has a paste button. A token without the Masked Email permission is rejected with a specific error.</p>
+
+  <h2>Step 2. Install and sign in</h2>
+  <p>Install <a href="${play("guide")}">FastMask from Google Play</a> (or the APK from <a href="${GITHUB}/releases/latest">GitHub Releases</a>, which can lag behind Play) and paste the token. Want to look around first? Demo mode shows the full interface without any account or token, and never saves changes.</p>
+
+  <h2>Step 3. Create and manage masks</h2>
+  <ul>
+    <li><strong>Create:</strong> tap Random mask for a fresh address, or New mask to choose a prefix, site or domain, note, URL and initial state. A preview of the address updates as you type.</li>
+    <li><strong>Copy:</strong> one tap from the list or the detail screen.</li>
+    <li><strong>Switch off:</strong> set a mask to Off when a site starts sending spam. The address stays yours; mail to it stops being delivered.</li>
+    <li><strong>Archive and undo:</strong> archive a mask so new mail bounces, and restore it with Undo.</li>
+    <li><strong>Create from anywhere:</strong> use the Quick Settings tile, the long-press launcher shortcut, or share a link to FastMask to open a pre-filled form.</li>
+  </ul>
+
+  <h2>What needs the token, and what FastMask does with it</h2>
+  <ul>
+    <li><strong>Needs the token:</strong> everything that touches your real masks: listing, creating, editing, switching off, archiving. Demo mode needs nothing.</li>
+    <li><strong>Where it goes:</strong> the token is stored encrypted on the device (Android Keystore-backed) and sent as a bearer token only to Fastmail's API over HTTPS. JMAP URLs supplied by the server are restricted to Fastmail hosts before they receive it.</li>
+    <li><strong>What is not sent:</strong> there is no FastMask server, no analytics and no advertising ID. Optional crash reports (on by default, off in Settings) go to Firebase Crashlytics and never include masks, descriptions, domains, your email address or the token. Purchases and updates go through Google Play.</li>
+    <li><strong>On the device:</strong> a downloaded list is kept as an encrypted snapshot for offline reading and deleted when you sign out. Release builds block screenshots, screen recording and Recents previews.</li>
+  </ul>
+  <p>To revoke access at any time, delete the token in Fastmail's API token settings.</p>
+
+  <h2>Free and Pro</h2>
+  <p>Core features are free with no ads. An optional one-time FastMask Pro purchase on Google Play adds five accent themes, an app lock and CSV export. No subscription; the price is shown in Google Play.</p>
+
+  <h2>Not affiliated with Fastmail</h2>
+  <p>FastMask is an independent, open-source (MIT) project by <a href="https://pawel.orzech.me">Paweł Orzech</a>. It is not affiliated with or endorsed by Fastmail Pty Ltd. Source: <a href="${GITHUB}">${GITHUB.replace("https://", "")}</a>.</p>
+
+  <p><a href="/">Back to FastMask</a></p>
+</article>`
+    : `<article class="wrap doc">
+  <h1>Jak tworzyć maski e-mail Fastmail na Androidzie i nimi zarządzać</h1>
+  <p class="answer"><strong>Krótko:</strong> utwórz token API Fastmaila wyłącznie z uprawnieniem Masked Email, zainstaluj klienta na Androida, np. FastMask (darmowy, z otwartym kodem, nieoficjalny), wklej token raz i z telefonu tworzysz, kopiujesz, wyłączasz i archiwizujesz maski. Maski e-mail są też w webowym interfejsie Fastmaila; ten poradnik opisuje robienie tego z natywnej aplikacji na Androida.</p>
+  ${cta(lang, "guide-pl")}
+
+  <h2>Czego potrzebujesz</h2>
+  <ul>
+    <li>Konta Fastmail z dostępem do masek (płatny plan Fastmaila).</li>
+    <li>Telefonu z Androidem 8.0 (API 26) lub nowszym.</li>
+    <li>Tokenu API Fastmaila z uprawnieniem <strong>Masked Email</strong>.</li>
+  </ul>
+
+  <h2>Krok 1. Utwórz token API</h2>
+  <ol>
+    <li>Zaloguj się do Fastmaila w przeglądarce i otwórz <a href="${TOKENS}">Settings, Privacy &amp; Security</a>.</li>
+    <li>W sekcji <strong>Connected apps &amp; API tokens</strong> wybierz <strong>Manage API tokens</strong>.</li>
+    <li>Utwórz nowy token i zaznacz <strong>tylko Masked Email</strong>. Nic więcej nie jest potrzebne.</li>
+    <li>Skopiuj token, zanim zamkniesz okno. Fastmail nie pokaże go drugi raz.</li>
+  </ol>
+  <p>Ekran logowania w FastMask ma ten sam opis, link do strony z tokenami i przycisk wklejania. Token bez uprawnienia Masked Email jest odrzucany z konkretnym komunikatem.</p>
+
+  <h2>Krok 2. Zainstaluj i zaloguj się</h2>
+  <p>Zainstaluj <a href="${play("guide-pl")}">FastMask z Google Play</a> (albo APK z <a href="${GITHUB}/releases/latest">GitHub Releases</a>, które bywa starsze niż wersja w Play) i wklej token. Chcesz się najpierw rozejrzeć? Tryb demo pokazuje cały interfejs bez konta i tokenu i niczego nie zapisuje.</p>
+
+  <h2>Krok 3. Twórz maski i nimi zarządzaj</h2>
+  <ul>
+    <li><strong>Tworzenie:</strong> Losowa maska daje świeży adres, Nowa maska pozwala wybrać prefiks, stronę lub domenę, notatkę, adres URL i stan początkowy. Podgląd adresu aktualizuje się na bieżąco.</li>
+    <li><strong>Kopiowanie:</strong> jedno dotknięcie na liście albo w szczegółach.</li>
+    <li><strong>Wyłączanie:</strong> ustaw maskę na Wyłączoną, gdy strona zaczyna słać spam. Adres dalej jest Twój, poczta na niego przestaje być dostarczana.</li>
+    <li><strong>Archiwizacja i cofanie:</strong> zarchiwizuj maskę, żeby nowe maile były odrzucane, i przywróć ją przyciskiem Cofnij.</li>
+    <li><strong>Tworzenie skądkolwiek:</strong> kafelek szybkich ustawień, skrót po przytrzymaniu ikony albo udostępnienie linku do FastMask, które otwiera wypełniony formularz.</li>
+  </ul>
+
+  <h2>Co wymaga tokenu i co z nim robi FastMask</h2>
+  <ul>
+    <li><strong>Wymaga tokenu:</strong> wszystko, co dotyka prawdziwych masek: lista, tworzenie, edycja, wyłączanie, archiwizacja. Tryb demo nie wymaga niczego.</li>
+    <li><strong>Dokąd trafia:</strong> token jest zapisany na urządzeniu w postaci zaszyfrowanej (Android Keystore) i wysyłany jako token bearer wyłącznie do API Fastmaila przez HTTPS. Adresy JMAP podane przez serwer są ograniczone do hostów Fastmaila, zanim dostaną token.</li>
+    <li><strong>Czego nie wysyła:</strong> nie ma serwera FastMask, analityki ani identyfikatora reklamowego. Opcjonalne raporty o awariach (domyślnie włączone, wyłączasz w Ustawieniach) trafiają do Firebase Crashlytics i nigdy nie zawierają masek, opisów, domen, Twojego adresu e-mail ani tokenu. Zakupy i aktualizacje idą przez Google Play.</li>
+    <li><strong>Na urządzeniu:</strong> pobrana lista jest trzymana jako zaszyfrowana migawka do czytania offline i usuwana przy wylogowaniu. Wydania Release blokują zrzuty ekranu, nagrywanie ekranu i podgląd w ostatnich aplikacjach.</li>
+  </ul>
+  <p>Dostęp cofniesz w każdej chwili, usuwając token w ustawieniach tokenów API Fastmaila.</p>
+
+  <h2>Za darmo i Pro</h2>
+  <p>Podstawowe funkcje są darmowe i bez reklam. Opcjonalny, jednorazowy zakup FastMask Pro w Google Play dodaje pięć motywów kolorystycznych, blokadę aplikacji i eksport do CSV. Bez subskrypcji; cenę widać w Google Play.</p>
+
+  <h2>Niepowiązana z Fastmail</h2>
+  <p>FastMask to niezależny projekt z otwartym kodem (MIT) autorstwa <a href="https://pawel.orzech.me">Pawła Orzecha</a>. Nie jest powiązany z Fastmail Pty Ltd ani przez nią polecany. Kod: <a href="${GITHUB}">${GITHUB.replace("https://", "")}</a>.</p>
+
+  <p><a href="/pl/">Wróć do FastMask</a></p>
+</article>`;
+
+  return shell({ lang, path, title, desc, alt: en ? "/pl/fastmail-maski-email-android/" : "/fastmail-masked-email-android/", body });
+}
+
+// ---------- static files ----------
+function write(rel: string, content: string) {
+  const f = join(SITE, rel);
+  mkdirSync(dirname(f), { recursive: true });
+  writeFileSync(f, content);
+}
+
+write("index.html", home("en"));
+write("pl/index.html", home("pl"));
+write("fastmail-masked-email-android/index.html", intent("en"));
+write("pl/fastmail-maski-email-android/index.html", intent("pl"));
+
+write(
+  "404.html",
+  `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found | FastMask</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon.png">
+<link rel="stylesheet" href="/assets/site.css">
+</head>
+<body>
+<main class="wrap doc">
+  <h1>Page not found</h1>
+  <p>This page does not exist. <a href="/">Go to the FastMask home page</a> or read the <a href="/fastmail-masked-email-android/">guide to Fastmail masked email on Android</a>.</p>
+</main>
+</body>
+</html>
+`,
+);
+
+const bots = ["*", "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Google-Extended", "Applebot-Extended"];
+write("robots.txt", bots.map((b) => `User-agent: ${b}\nAllow: /\n`).join("\n") + `\nSitemap: ${ORIGIN}/sitemap.txt\n`);
+
+write(
+  "sitemap.txt",
+  ["/", "/pl/", "/fastmail-masked-email-android/", "/pl/fastmail-maski-email-android/"].map((p) => ORIGIN + p).join("\n") + "\n",
+);
+
+write(
+  "llms.txt",
+  `# FastMask
+
+> FastMask is a free, open-source (MIT) Android app for creating and managing Fastmail masked email addresses. It is an unofficial, independent client and is not affiliated with Fastmail Pty Ltd. Requires Android 8.0+ and a Fastmail API token with the Masked Email permission.
+
+## What it is
+- Native Android client for Fastmail Masked Email, talking to Fastmail's JMAP API directly (no FastMask server).
+- Browse and search masks sorted by latest activity; filter Active, Off, Archived; create (random or with prefix, domain, note, URL); edit; switch off; archive with undo.
+- Create from a Quick Settings tile, a launcher shortcut or by sharing a link to the app. Demo mode needs no account. 20 languages.
+- Encrypted offline snapshot of the last downloaded list.
+
+## Who it is for
+Fastmail users on Android (a paid Fastmail plan is needed for masked email) who want to manage masks without opening the Fastmail website.
+
+## Pricing
+Free, no ads. Optional one-time FastMask Pro purchase on Google Play (five accent themes, app lock, CSV export). No subscription. Price is shown in Google Play.
+
+## Privacy
+- Fastmail API token stored encrypted on the device; sent only to Fastmail's API over HTTPS.
+- No analytics SDK, no advertising ID, no ads. Optional Firebase Crashlytics crash reports (on by default, switchable off in Settings) never include masks, descriptions, domains, email address or token.
+- Release builds block screenshots and screen recording (FLAG_SECURE). Purchases and updates go through Google Play.
+- Privacy policy: ${PRIVACY}
+
+## Links
+- Home (EN): ${ORIGIN}/
+- Home (PL): ${ORIGIN}/pl/
+- Guide, how to create and manage Fastmail masked email on Android: ${ORIGIN}/fastmail-masked-email-android/
+- Google Play: ${playRaw("llms")}
+- Source code and releases: ${GITHUB}
+- Author: https://pawel.orzech.me
+`,
+);
+
+write(
+  "_headers",
+  `/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+  Permissions-Policy: geolocation=(), camera=(), microphone=(), interest-cohort=()
+  Strict-Transport-Security: max-age=31536000
+
+/assets/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/assets/fonts/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/*.css
+  ! Cache-Control
+  Cache-Control: no-cache
+`,
+);
+
+// ---------- assets (copied from the repo, no network) ----------
+const copy = (from: string, to: string) => {
+  mkdirSync(dirname(join(SITE, to)), { recursive: true });
+  copyFileSync(join(ROOT, from), join(SITE, to));
+};
+for (let i = 1; i <= 6; i++) copy(`docs/assets/app-0${i}.webp`, `assets/app-0${i}.webp`);
+copy("docs/assets/favicon.png", "assets/favicon.png");
+copy("docs/assets/apple-touch-icon.png", "assets/apple-touch-icon.png");
+copy("docs/assets/og.png", "assets/og.png");
+copy("app/src/main/res/font/google_sans_flex.ttf", "assets/fonts/google-sans-flex.ttf");
+copy("licenses/GoogleSansFlex-OFL.txt", "assets/fonts/OFL.txt");
+copy("site-src/site.css", "assets/site.css");
+copy("site-src/icon-96.webp", "assets/icon-96.webp");
+console.log("site/ written");
