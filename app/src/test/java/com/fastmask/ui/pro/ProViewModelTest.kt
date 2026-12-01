@@ -296,4 +296,38 @@ class ProViewModelTest {
         assertTrue(vm.uiState.value.celebrate)
         assertFalse(vm.uiState.value.purchaseInFlight)
     }
+
+    @Test
+    fun `already owned answer from an existing owner does not celebrate`() = runTest {
+        repository.statusFlow.value = ProStatus.PRO
+        repository.purchaseLaunch = PurchaseLaunch.ALREADY_OWNED
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.buy(activity)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.celebrate)
+        assertFalse(vm.uiState.value.purchaseInFlight)
+    }
+
+    @Test
+    fun `a stale resume timer cannot clear the spinner of a second purchase sheet`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.buy(activity)
+        advanceUntilIdle()
+        vm.onScreenResumed()
+        advanceTimeBy(PLAY_RESULT_GRACE_MS - 100)
+        // The first sheet ends in a cancel, then the user taps buy again right before the timer.
+        repository.eventsChannel.send(ProPurchaseEvent.Cancelled)
+        advanceTimeBy(10)
+        vm.buy(activity)
+        advanceTimeBy(10)
+        assertTrue(vm.uiState.value.purchaseInFlight)
+
+        advanceTimeBy(200)
+
+        assertTrue(vm.uiState.value.purchaseInFlight)
+    }
 }

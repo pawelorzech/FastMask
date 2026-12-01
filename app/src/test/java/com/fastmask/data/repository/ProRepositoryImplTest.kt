@@ -101,6 +101,7 @@ class ProRepositoryImplTest {
         advanceUntilIdle()
 
         repo.refresh()
+        advanceUntilIdle() // the background retries run outside the reconcile lock
 
         assertEquals(listOf("token-abc", "token-abc", "token-abc"), billing.acknowledgedTokens)
         assertEquals(ProStatus.PENDING, repo.proStatus.value)
@@ -115,8 +116,46 @@ class ProRepositoryImplTest {
         advanceUntilIdle()
 
         repo.refresh()
+        advanceUntilIdle()
 
         assertEquals(3, billing.acknowledgedTokens.size)
+        assertEquals(ProStatus.PRO, repo.proStatus.value)
+    }
+
+    @Test
+    fun `refresh is not blocked while an acknowledge retry is waiting`() = runTest {
+        billing.purchasesResponse =
+            BillingResponse.Ok(listOf(billingPurchase(acknowledged = false)))
+        billing.acknowledgeResponse = BillingResponse.Error(BillingErrorCode.NETWORK)
+        val repo = repository()
+        advanceUntilIdle()
+        val start = testScheduler.currentTime
+
+        // First attempt fails and returns at once: the backoff is not served under the lock.
+        assertEquals(RefreshResult.OK, repo.refresh())
+        assertEquals(start, testScheduler.currentTime)
+        assertEquals(ProStatus.PENDING, repo.proStatus.value)
+
+        // A second reconciliation (Play now acknowledges) is not queued behind the retries.
+        billing.acknowledgeResponse = BillingResponse.Ok(Unit)
+        assertEquals(RefreshResult.OK, repo.refresh())
+        assertEquals(start, testScheduler.currentTime)
+        assertEquals(ProStatus.PRO, repo.proStatus.value)
+    }
+
+    @Test
+    fun `a late background acknowledge unlocks pro only after Play confirms`() = runTest {
+        billing.purchasesResponse =
+            BillingResponse.Ok(listOf(billingPurchase(acknowledged = false)))
+        billing.acknowledgeFailuresFirst = 1
+        val repo = repository()
+        advanceUntilIdle()
+
+        repo.refresh()
+        assertEquals(ProStatus.PENDING, repo.proStatus.value)
+        advanceUntilIdle()
+
+        assertEquals(2, billing.acknowledgedTokens.size)
         assertEquals(ProStatus.PRO, repo.proStatus.value)
     }
 

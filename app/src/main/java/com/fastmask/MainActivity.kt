@@ -27,7 +27,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -107,6 +107,9 @@ class MainActivity : AppCompatActivity() {
         }
 
     private val lockGate = AppLockGate()
+
+    /** Latest app-lock preference seen by the UI; null until the first composition. */
+    private var appLockEnabledNow: Boolean? = null
     private val pendingShare = PendingShare()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -162,6 +165,19 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        // Registered before the async startup, not inside setContent: a Home press while startup
+        // is still running must be seen too, or restore() would trust a same-process "unlocked"
+        // rotation bundle and open the app without the lock. Fold, unfold and rotation trigger
+        // ON_STOP on the outgoing instance while the user is still mid-session; only a real
+        // backgrounding counts. Before restore() the lock preference is not known yet, so the
+        // gate just remembers the stop and restore() then ignores the bundle (lockAtLaunch rules).
+        lifecycle.addObserver(LifecycleEventObserver { _, event ->
+            // Unknown (null, before the first composition) counts as enabled: fail closed.
+            if (event == Lifecycle.Event.ON_STOP && !isChangingConfigurations && appLockEnabledNow != false) {
+                lockGate.onStopped()
+            }
+        })
+
         // The splash stays up until this block has picked the start destination,
         // so a signed-in user never sees Welcome flash by.
         lifecycleScope.launch {
@@ -203,18 +219,7 @@ class MainActivity : AppCompatActivity() {
                 val appLockEnabled by appLockStore.appLockEnabled
                     .collectAsState(initial = lockAtLaunch)
                 val isLocked = lockGate.locked && appLockEnabled
-
-                DisposableEffect(appLockEnabled) {
-                    val observer = LifecycleEventObserver { _, event ->
-                        // Fold, unfold and rotation trigger ON_STOP on the outgoing Activity instance
-                        // while the user is still mid-session; only a real backgrounding should re-lock.
-                        if (event == Lifecycle.Event.ON_STOP && appLockEnabled && !isChangingConfigurations) {
-                            lockGate.relock()
-                        }
-                    }
-                    lifecycle.addObserver(observer)
-                    onDispose { lifecycle.removeObserver(observer) }
-                }
+                SideEffect { appLockEnabledNow = appLockEnabled }
 
                 ProvideFastMaskAdaptiveInfo {
                 FastMaskTheme(accent = accent) {

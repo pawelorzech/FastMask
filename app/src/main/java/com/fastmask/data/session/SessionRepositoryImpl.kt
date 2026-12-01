@@ -10,6 +10,7 @@ import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.SessionRepository
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,23 +66,29 @@ class SessionRepositoryImpl @Inject constructor(
         mutex.withLock { clearAccountData() }
         jmapApi.getSession(token).mapCatching {
             mutex.withLock {
+                // Token first: if endDemo() then fails, the account is already stored and
+                // the failure is reported, instead of a demo ended with no token behind it.
+                tokenStorage.saveToken(token)
                 // A real account ends any demo: read() checks the demo first, so a
                 // leftover DEMO mode would boot the next cold start into it.
                 store.endDemo()
-                tokenStorage.saveToken(token)
                 publish(Session.ACCOUNT)
             }
-        }
+        }.onFailure { if (it is CancellationException) throw it }
     }
 
-    override suspend fun enterDemo() = mutex.withLock {
-        // The demo and a stored token must not coexist: a cold start would
-        // otherwise find the demo mode cleared later and resurrect the account.
-        runCatching { tokenStorage.clearToken() }
-        demoRepository.reset()
-        store.startDemo()
-        _tutorialCompleted.value = false
-        publish(Session.DEMO)
+    override suspend fun enterDemo() = withContext(ioDispatcher) {
+        mutex.withLock {
+            // The demo and a stored token must not coexist: a cold start would
+            // otherwise find the demo mode cleared later and resurrect the account.
+            runCatching { tokenStorage.clearToken() }
+            // The real account's cached masks and exports must not show up in the demo.
+            clearAccountData()
+            demoRepository.reset()
+            store.startDemo()
+            _tutorialCompleted.value = false
+            publish(Session.DEMO)
+        }
     }
 
     override suspend fun signOut() = withContext(ioDispatcher) {

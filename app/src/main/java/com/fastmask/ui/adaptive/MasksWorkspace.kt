@@ -220,8 +220,11 @@ fun MasksWorkspace(
                             focusManager.clearFocus()
                             true
                         }
-                        // Unlike the toolbar X, Esc has no discard confirmation: leave a dirty draft alone.
+                        // Unlike the toolbar X, Esc has no discard confirmation, so a dirty Create or Detail
+                        // is left alone: the unhandled Esc may fall through to Back, which shows the
+                        // discard dialog.
                         detailPane is WorkspaceDetailPane.Create && createVm.uiState.value.isDirty -> false
+                        detailPane is WorkspaceDetailPane.Detail && detailVm.uiState.value.hasChanges -> false
                         detailPane != WorkspaceDetailPane.None -> {
                             closeDetail()
                             true

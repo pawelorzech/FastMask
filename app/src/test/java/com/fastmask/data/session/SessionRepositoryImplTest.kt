@@ -222,4 +222,37 @@ class SessionRepositoryImplTest {
 
         assertFalse(hasToken)
     }
+
+    @Test
+    fun `entering the demo while signed in drops the account's exports and snapshot`() = runTest {
+        hasToken = true
+        val export = writeExport()
+
+        repository().enterDemo()
+
+        assertFalse(export.exists())
+        verify { maskCache.clear() }
+        verify { jmapApi.clearSession() }
+    }
+
+    @Test
+    fun `sign in saves the token before ending the demo`() = runTest {
+        storedDemo = true
+        val order = mutableListOf<String>()
+        every { tokenStorage.saveToken(any()) } answers { order += "save"; hasToken = true }
+        coEvery { store.endDemo() } answers { order += "endDemo"; storedDemo = false }
+
+        repository().signIn("fmu1-token")
+
+        assertEquals(listOf("save", "endDemo"), order)
+    }
+
+    @Test
+    fun `sign in rethrows cancellation instead of returning it as a failure`() = runTest {
+        coEvery { store.endDemo() } throws kotlinx.coroutines.CancellationException("cancelled")
+
+        val thrown = runCatching { repository().signIn("fmu1-token") }.exceptionOrNull()
+
+        assertTrue(thrown is kotlinx.coroutines.CancellationException)
+    }
 }

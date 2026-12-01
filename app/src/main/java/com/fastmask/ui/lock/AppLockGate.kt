@@ -37,6 +37,9 @@ class AppLockGate internal constructor(
 
     private var restored = false
 
+    /** The app was backgrounded before [restore] ran: no saved bundle can be trusted. */
+    private var stoppedBeforeRestore = false
+
     /**
      * Only a bundle from this process is trusted: below API 28 onSaveInstanceState runs
      * before onStop, so a bundle from a process that later died in the background still
@@ -45,7 +48,9 @@ class AppLockGate internal constructor(
     fun restore(savedInstanceState: Bundle?, lockAtLaunch: Boolean) {
         restored = true
         val sameProcess = savedInstanceState?.getString(KEY_PROCESS_TOKEN) == processToken
-        locked = if (savedInstanceState != null && sameProcess) {
+        // A real backgrounding already happened while startup was still running, and the
+        // bundle (written while unlocked) predates it: fail closed to the launch decision.
+        locked = if (savedInstanceState != null && sameProcess && !stoppedBeforeRestore) {
             savedInstanceState.getBoolean(KEY_LOCKED, lockAtLaunch)
         } else {
             lockAtLaunch
@@ -62,6 +67,15 @@ class AppLockGate internal constructor(
         // Rotating during the unlock success animation must not re-lock the user.
         outState.putBoolean(KEY_LOCKED, locked && !unlocked)
         outState.putString(KEY_PROCESS_TOKEN, processToken)
+    }
+
+    /**
+     * A real backgrounding (not a configuration change), observed from onCreate. Safe to call
+     * before [restore]: a Home press while the async startup is still running then makes
+     * restore() ignore the saved bundle.
+     */
+    fun onStopped() {
+        if (restored) relock() else stoppedBeforeRestore = true
     }
 
     fun relock() {

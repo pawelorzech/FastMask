@@ -61,6 +61,8 @@ class ProViewModel @Inject constructor(
         viewModelScope.launch {
             proRepository.events.collect { event ->
                 purchaseLaunched = false
+                // An outcome arrived: a pending grace timer must not touch a later purchase.
+                resumeJob?.cancel()
                 // Only a purchase that completes while this screen is open is a celebration.
                 _uiState.update {
                     it.copy(
@@ -103,14 +105,18 @@ class ProViewModel @Inject constructor(
     fun buy(activity: Activity) {
         val current = _uiState.value
         if (current.purchaseInFlight || current.restoreInFlight) return
+        val wasPro = current.status == ProStatus.PRO
         _uiState.update { it.copy(purchaseInFlight = true) }
         purchaseLaunched = false
+        // A stale grace timer from an earlier sheet must not clear this one's spinner.
+        resumeJob?.cancel()
         viewModelScope.launch {
             when (proRepository.purchase(activity)) {
                 PurchaseLaunch.LAUNCHED -> purchaseLaunched = true
                 PurchaseLaunch.ALREADY_OWNED -> {
-                    // Unlocked by this tap (bought elsewhere on this Play account).
-                    _uiState.update { it.copy(purchaseInFlight = false, celebrate = true) }
+                    // Unlocked by this tap (bought elsewhere on this Play account); an
+                    // owner who was already Pro has nothing new to celebrate.
+                    _uiState.update { it.copy(purchaseInFlight = false, celebrate = it.celebrate || !wasPro) }
                     _events.send(ProUiEvent.PurchaseCompleted)
                 }
                 PurchaseLaunch.UNAVAILABLE -> {

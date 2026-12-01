@@ -184,4 +184,44 @@ class AppLockGateTest {
         assertEquals(0, launches)
         assertFalse(gate.promptShowing)
     }
+
+    @Test
+    fun `stop before restore ignores an unlocked bundle and falls back to lockAtLaunch`() {
+        val first = AppLockGate { _, _, _, _, _ -> true }
+        first.restore(savedInstanceState = null, lockAtLaunch = false)
+        val bundle = fakeBundle()
+        first.save(bundle) // unlocked, this process's token
+
+        val second = AppLockGate { _, _, _, _, _ -> true }
+        second.onStopped() // Home pressed before startup reached restore()
+        second.restore(savedInstanceState = bundle, lockAtLaunch = true)
+
+        assertTrue(second.locked)
+        assertTrue(second.autoPromptPending)
+    }
+
+    @Test
+    fun `without a stop before restore the same-process unlocked bundle is still trusted`() {
+        val first = AppLockGate { _, _, _, _, _ -> true }
+        first.restore(savedInstanceState = null, lockAtLaunch = false)
+        val bundle = fakeBundle()
+        first.save(bundle)
+
+        val second = AppLockGate { _, _, _, _, _ -> true }
+        second.restore(savedInstanceState = bundle, lockAtLaunch = true)
+
+        assertFalse(second.locked)
+    }
+
+    @Test
+    fun `stop after restore relocks`() {
+        val gate = AppLockGate { _, _, _, _, _ -> true }
+        gate.restore(savedInstanceState = null, lockAtLaunch = false)
+        assertFalse(gate.locked)
+
+        gate.onStopped()
+
+        assertTrue(gate.locked)
+        assertTrue(gate.autoPromptPending)
+    }
 }

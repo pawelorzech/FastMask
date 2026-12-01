@@ -18,6 +18,7 @@ import com.fastmask.domain.repository.PurchaseLaunch
 import com.fastmask.domain.repository.RefreshResult
 import com.fastmask.domain.repository.RestoreResult
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -194,7 +195,9 @@ class ProRepositoryImpl @Inject constructor(
                 } else {
                     // Unlock only after Play confirms the acknowledgement; an
                     // unacknowledged purchase is refunded by Play in ~3 days.
-                    when (val ack = acknowledgeWithRetry(proPurchase.purchaseToken)) {
+                    // One attempt inside the lock; a failure schedules bounded retries
+                    // OUTSIDE it, so a slow Play call never blocks refresh/restore/listener.
+                    when (val ack = billing.acknowledge(proPurchase.purchaseToken)) {
                         is BillingResponse.Ok -> ProStatus.PRO
                         is BillingResponse.Error -> {
                             // Charged but not yet acknowledged: stays locked, but this is
@@ -204,6 +207,7 @@ class ProRepositoryImpl @Inject constructor(
                                 MonetizationEvent.PURCHASE_FAILED,
                                 detail = "ACKNOWLEDGE_${ack.code.name}",
                             )
+                            scheduleAcknowledgeRetries(proPurchase, fromBuyFlow)
                             ProStatus.PENDING
                         }
                     }
@@ -250,19 +254,31 @@ class ProRepositoryImpl @Inject constructor(
         }
     }
 
+    private var ackRetryJob: Job? = null
+
     /**
      * Acknowledging can fail transiently right after a purchase (network, Play
-     * service hiccup). A few quick attempts before giving up; the next
-     * reconciliation retries again anyway.
+     * service hiccup). The first attempt ran under [reconcileMutex]; the remaining
+     * bounded attempts wait here, outside it. Pro stays locked until Play confirms:
+     * only a successful acknowledge re-enters the reconcile path, with the purchase
+     * marked acknowledged. Called with [reconcileMutex] held. If every attempt fails
+     * the next reconciliation retries again anyway.
      */
-    private suspend fun acknowledgeWithRetry(token: String): BillingResponse<Unit> {
-        var response = billing.acknowledge(token)
-        for (backoffMs in ACK_RETRY_BACKOFF_MS) {
-            if (response is BillingResponse.Ok) break
-            delay(backoffMs)
-            response = billing.acknowledge(token)
+    private fun scheduleAcknowledgeRetries(purchase: BillingPurchase, fromBuyFlow: Boolean) {
+        if (ackRetryJob?.isActive == true) return
+        ackRetryJob = scope.launch {
+            runSuspendCatching {
+                for (backoffMs in ACK_RETRY_BACKOFF_MS) {
+                    delay(backoffMs)
+                    // A refresh in the meantime may already have settled it.
+                    if (_proStatus.value == ProStatus.PRO) return@runSuspendCatching
+                    if (billing.acknowledge(purchase.purchaseToken) is BillingResponse.Ok) {
+                        handlePurchases(listOf(purchase.copy(isAcknowledged = true)), fromBuyFlow)
+                        return@runSuspendCatching
+                    }
+                }
+            }
         }
-        return response
     }
 
     companion object {
