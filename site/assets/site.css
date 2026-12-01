@@ -105,3 +105,4 @@ section { padding: 64px 0; }
 .foot { border-top: 1px solid var(--line); padding: 40px 0 56px; }
 .foot .links { display: flex; flex-wrap: wrap; gap: 8px 22px; }
 .foot .fine { color: var(--ink-soft); font-size: .9rem; max-width: 80ch; }
+@media (max-width: 560px) { .top nav { flex-wrap: nowrap; } .top nav a:not([hreflang]) { display: none; } }
