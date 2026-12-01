@@ -1,14 +1,15 @@
 package com.fastmask.ui.auth
 
+import android.content.ClipData
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.ClipboardManager
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.text.AnnotatedString
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fastmask.R
@@ -36,20 +37,15 @@ class LoginClipboardPrivacyTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private class CountingClipboard(
-        private val real: ClipboardManager,
+        private val real: Clipboard,
         private val contents: String,
-    ) : ClipboardManager by real {
+    ) : Clipboard by real {
         var reads = 0
             private set
 
-        override fun getText(): AnnotatedString? {
+        override suspend fun getClipEntry(): ClipEntry? {
             reads += 1
-            return AnnotatedString(contents)
-        }
-
-        override fun hasText(): Boolean {
-            reads += 1
-            return true
+            return ClipEntry(ClipData.newPlainText("token", contents))
         }
     }
 
@@ -59,10 +55,10 @@ class LoginClipboardPrivacyTest {
     private fun showLogin(contents: String = "fmu1-pasted-token") {
         viewModel = LoginViewModel(FakeSessionRepository())
         compose.setContent {
-            val real = LocalClipboardManager.current
+            val real = LocalClipboard.current
             // remember: a recomposition must not swap in a fresh counter.
             clipboard = remember { CountingClipboard(real, contents) }
-            CompositionLocalProvider(LocalClipboardManager provides clipboard) {
+            CompositionLocalProvider(LocalClipboard provides clipboard) {
                 FastMaskTheme {
                     LoginScreen(
                         onLoginSuccess = {},

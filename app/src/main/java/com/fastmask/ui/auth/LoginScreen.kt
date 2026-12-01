@@ -61,6 +61,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,7 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -85,7 +86,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.fastmask.R
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
@@ -96,6 +97,7 @@ import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.ui.components.ButtonLoadingLabel
 import com.fastmask.ui.components.ButtonLoadingStyle
 import com.fastmask.ui.theme.FastMaskTheme
+import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen(
@@ -108,7 +110,8 @@ fun LoginScreen(
     val uiState by viewModel.uiState.collectAsState()
     var showToken by rememberSaveable { mutableStateOf(false) }
     var settingsOpenFailed by remember { mutableStateOf(false) }
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val pasteScope = rememberCoroutineScope()
     val context = LocalContext.current
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
 
@@ -129,9 +132,15 @@ fun LoginScreen(
         onTokenChange = viewModel::onTokenChange,
         onToggleShowToken = { showToken = !showToken },
         // Reads the clipboard ONLY from this tap: Android 12+ shows a system
-        // toast for every read. An empty or non-text clip (getText() is null)
+        // toast for every read. An empty or non-text clip (no item text)
         // goes to the ViewModel as "" so the tap always gets an answer.
-        onPaste = { viewModel.onTokenPasted(clipboardManager.getText()?.text.orEmpty()) },
+        onPaste = {
+            pasteScope.launch {
+                val clip = clipboard.getClipEntry()?.clipData
+                val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text
+                viewModel.onTokenPasted(text?.toString().orEmpty())
+            }
+        },
         onLogin = { viewModel.login() },
         onOpenTokenSettings = {
             settingsOpenFailed = !openExternalIntent(

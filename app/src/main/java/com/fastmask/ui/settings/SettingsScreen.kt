@@ -58,7 +58,7 @@ import com.fastmask.ui.accessibility.screenHeading
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.fastmask.BuildConfig
 import com.fastmask.R
 import com.fastmask.ui.common.ContentWidth

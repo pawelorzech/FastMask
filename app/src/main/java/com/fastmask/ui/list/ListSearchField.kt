@@ -20,7 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.clearText
@@ -128,7 +128,7 @@ internal fun SearchField(
                 lineLimits = TextFieldLineLimits.SingleLine,
                 // Same bound the ViewModel applies, so a paste over it never leaves the
                 // field longer than the query it filters by.
-                inputTransformation = InputTransformation.maxLength(MaskedEmailListViewModel.MAX_SEARCH_QUERY_LENGTH),
+                inputTransformation = InputTransformation.maxLengthTrim(MaskedEmailListViewModel.MAX_SEARCH_QUERY_LENGTH),
                 interactionSource = interaction,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
