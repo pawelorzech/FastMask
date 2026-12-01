@@ -6,6 +6,18 @@ This codebase is yours: what it's for and how it's built are your call, and you'
 
 Android app (Kotlin, Compose, Hilt, Retrofit) for Fastmail Masked Email over JMAP. Package `com.fastmask`, compileSdk 37.2, targetSdk 36, minSdk 26, AGP 9.5 (built-in Kotlin 2.2.20, Hilt on KSP), Gradle 9.6, JDK 17-21 (see `AGENTS.md` for JDK and `google-services.json` caveats). UI is Material 3 Expressive on Compose BOM 2026.11.01 (Compose 1.13, `material3` 1.5.0 from the BOM).
 
+## To-dos live in Flyt
+
+Last verified: 2026-12-01
+
+Paweł 2026-12-01: „niech we flycie żyje nasze życie developersko-produktowe”. The backlog of this app is the Flyt project **„FastMask”** (area Apki) on Paweł's account, reached with the `flyt` CLI (`flyt skill` prints the full guide; always pass `--json`).
+
+- **„działaj”, „kontynuuj”, „co dalej”, "continue" (with no other task named): the first command is `flyt project "FastMask" --json`.** Order in the project is priority. Take the top open to-do that is not under the heading „Czeka na Pawła” (those wait for his decision: list them for him, don't do them), claim it, do it end to end, mark it done, then take the next one. When a to-do points at a file (ISA.md, HANDOFF.md, a plan), read that file for the details. Nothing open → say so and ask what next. ISA.md, HANDOFF.md and docs describe state and spec; when their old to-do lists disagree with Flyt, Flyt wins.
+- **New work, the moment it appears** (bug, idea, follow-up, „zrób to później”, Paweł's feedback, a step left for the next session): `flyt add "<title>" --project "FastMask" [--heading H] --note "context, files, source"`. No new to-do lists in repo files, Linear or Akiflow for this app.
+- **Working a to-do:** `flyt agent claim <id>` before starting (exit 4 = another agent has it, take a different one), `flyt agent note <id> "…"` for progress, `flyt done <id> --note "what was done, commit sha"` when it ships, then `flyt agent release <id>`. Not relevant any more: `flyt cancel <id>`, never delete.
+- **Decision from Paweł:** in a live session ask with AskUserQuestion; an agent running without him puts it on the to-do with `flyt ask <id> "<question>" --option A --option B`.
+- A gap in the `flyt` CLI goes to the project „Flyt — rozwój”, heading CLI (`flyt add "…" --project "Flyt — rozwój" --heading CLI --note "what you tried, what was missing"`).
+
 ## Commands
 
 ```bash
