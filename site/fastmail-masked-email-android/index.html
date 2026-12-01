@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to create and manage Fastmail masked email on Android</title>
+<meta name="description" content="Step-by-step: create a Fastmail API token with the Masked Email permission, then create, copy, switch off and archive masked email addresses on Android with the free open-source FastMask app.">
+<link rel="canonical" href="https://fastmask.pnut.pl/fastmail-masked-email-android/">
+<link rel="alternate" hreflang="pl" href="https://fastmask.pnut.pl/pl/fastmail-maski-email-android/">
+<link rel="alternate" hreflang="en" href="https://fastmask.pnut.pl/fastmail-masked-email-android/">
+<link rel="alternate" hreflang="x-default" href="https://fastmask.pnut.pl/fastmail-masked-email-android/">
+<meta name="theme-color" content="#FFF8F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1C1008" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="FastMask">
+<meta property="og:title" content="How to create and manage Fastmail masked email on Android">
+<meta property="og:description" content="Step-by-step: create a Fastmail API token with the Masked Email permission, then create, copy, switch off and archive masked email addresses on Android with the free open-source FastMask app.">
+<meta property="og:url" content="https://fastmask.pnut.pl/fastmail-masked-email-android/">
+<meta property="og:image" content="https://fastmask.pnut.pl/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/assets/fonts/google-sans-flex.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap top">
+  <a class="brand" href="/"><img src="/assets/icon-96.webp" width="36" height="36" alt="">FastMask</a>
+  <nav aria-label="Main">
+    <a href="/#features">Features</a>
+    <a href="/fastmail-masked-email-android/">Android guide</a>
+    <a class="opt" href="https://pawelorzech.github.io/FastMask/privacy.html">Privacy</a>
+    <a class="opt" href="https://github.com/pawelorzech/FastMask">GitHub</a>
+    <a href="/pl/fastmail-maski-email-android/" hreflang="pl" lang="pl">Polski</a>
+  </nav>
+</header>
+<main id="main">
+<article class="wrap doc">
+  <h1>How to create and manage Fastmail masked email on Android</h1>
+  <p class="answer"><strong>Short answer:</strong> create a Fastmail API token that has only the Masked Email permission, install an Android client such as FastMask (free, open source, unofficial), paste the token once, and you can create, copy, switch off and archive masks from your phone. Fastmail's own web interface also offers masked email; this guide covers doing it from a native Android app.</p>
+  <div class="cta">
+  <a class="btn" href="https://play.google.com/store/apps/details?id=com.fastmask&amp;referrer=utm_source%3Dfastmask.pnut.pl%26utm_medium%3Dweb%26utm_campaign%3Dguide">Get it on Google Play</a>
+  <a class="plain" href="https://github.com/pawelorzech/FastMask/releases/latest">or download the APK from GitHub</a>
+</div>
+
+  <h2>What you need</h2>
+  <ul>
+    <li>A Fastmail account with Masked Email access (a paid Fastmail plan).</li>
+    <li>An Android 8.0 (API 26) or newer phone.</li>
+    <li>A Fastmail API token with the <strong>Masked Email</strong> permission.</li>
+  </ul>
+
+  <h2>Step 1. Create the API token</h2>
+  <ol>
+    <li>Sign in to Fastmail on the web and open <a href="https://app.fastmail.com/settings/security/tokens">Settings, Privacy &amp; Security</a>.</li>
+    <li>In <strong>Connected apps &amp; API tokens</strong>, choose <strong>Manage API tokens</strong>.</li>
+    <li>Create a new token and select <strong>only Masked Email</strong>. Nothing else is needed.</li>
+    <li>Copy the token before closing the dialog. Fastmail will not show it again.</li>
+  </ol>
+  <p>FastMask's sign-in screen shows the same walkthrough, links to the token page and has a paste button. A token without the Masked Email permission is rejected with a specific error.</p>
+
+  <h2>Step 2. Install and sign in</h2>
+  <p>Install <a href="https://play.google.com/store/apps/details?id=com.fastmask&amp;referrer=utm_source%3Dfastmask.pnut.pl%26utm_medium%3Dweb%26utm_campaign%3Dguide">FastMask from Google Play</a> (or the APK from <a href="https://github.com/pawelorzech/FastMask/releases/latest">GitHub Releases</a>, which can lag behind Play) and paste the token. Want to look around first? Demo mode shows the full interface without any account or token, and never saves changes.</p>
+
+  <h2>Step 3. Create and manage masks</h2>
+  <ul>
+    <li><strong>Create:</strong> tap Random mask for a fresh address, or New mask to choose a prefix, site or domain, note, URL and initial state. A preview of the address updates as you type.</li>
+    <li><strong>Copy:</strong> one tap from the list or the detail screen.</li>
+    <li><strong>Switch off:</strong> set a mask to Off when a site starts sending spam. The address stays yours; mail to it stops being delivered.</li>
+    <li><strong>Archive and undo:</strong> archive a mask so new mail bounces, and restore it with Undo.</li>
+    <li><strong>Create from anywhere:</strong> use the Quick Settings tile, the long-press launcher shortcut, or share a link to FastMask to open a pre-filled form.</li>
+  </ul>
+
+  <h2>What needs the token, and what FastMask does with it</h2>
+  <ul>
+    <li><strong>Needs the token:</strong> everything that touches your real masks: listing, creating, editing, switching off, archiving. Demo mode needs nothing.</li>
+    <li><strong>Where it goes:</strong> the token is stored encrypted on the device (Android Keystore-backed) and sent as a bearer token only to Fastmail's API over HTTPS. JMAP URLs supplied by the server are restricted to Fastmail hosts before they receive it.</li>
+    <li><strong>What is not sent:</strong> there is no FastMask server, no analytics and no advertising ID. Optional crash reports (on by default, off in Settings) go to Firebase Crashlytics and never include masks, descriptions, domains, your email address or the token. Purchases and updates go through Google Play.</li>
+    <li><strong>On the device:</strong> a downloaded list is kept as an encrypted snapshot for offline reading and deleted when you sign out. Release builds block screenshots, screen recording and Recents previews.</li>
+  </ul>
+  <p>To revoke access at any time, delete the token in Fastmail's API token settings.</p>
+
+  <h2>Free and Pro</h2>
+  <p>Core features are free with no ads. An optional one-time FastMask Pro purchase on Google Play adds five accent themes, an app lock and CSV export. No subscription; the price is shown in Google Play.</p>
+
+  <h2>Not affiliated with Fastmail</h2>
+  <p>FastMask is an independent, open-source (MIT) project by <a href="https://pawel.orzech.me">Paweł Orzech</a>. It is not affiliated with or endorsed by Fastmail Pty Ltd. Source: <a href="https://github.com/pawelorzech/FastMask">github.com/pawelorzech/FastMask</a>.</p>
+
+  <p><a href="/">Back to FastMask</a></p>
+</article>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <p class="links"><a href="https://pawelorzech.github.io/FastMask/privacy.html">Privacy policy</a> <a href="https://pawelorzech.github.io/FastMask/terms.html">Terms</a> <a href="https://github.com/pawelorzech/FastMask">Source code (MIT)</a> <a href="mailto:pawel@orzech.me">Contact</a></p>
+    <p class="fine">FastMask is an unofficial, independent client. It is not affiliated with or endorsed by Fastmail Pty Ltd. "Fastmail" is a trademark of Fastmail Pty Ltd, used only to describe the service this app works with. Google Play and the Google Play logo are trademarks of Google LLC.</p>
+    <p class="fine">A pnut app by <a href="https://pawel.orzech.me">Paweł Orzech</a></p>
+  </div>
+</footer>
+</body>
+</html>
