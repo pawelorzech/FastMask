@@ -8,11 +8,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -48,6 +50,8 @@ internal fun InlineErrorBanner(
     onReauthenticate: () -> Unit,
     modifier: Modifier = Modifier,
     actionEnabled: Boolean = true,
+    /** When set, the banner can be closed. For errors that have no retry and would otherwise stay until the next success. */
+    onDismiss: (() -> Unit)? = null,
 ) {
     val recovery = error.recovery(onRetry, onReauthenticate)
     Surface(
@@ -84,6 +88,12 @@ internal fun InlineErrorBanner(
                     ),
                 ) {
                     Text(stringResource(recovery.label), style = MaterialTheme.typography.labelLargeEmphasized)
+                }
+            }
+            if (onDismiss != null) {
+                val closeLabel = stringResource(R.string.action_close)
+                IconButton(onClick = onDismiss) {
+                    Icon(imageVector = Icons.Filled.Close, contentDescription = closeLabel)
                 }
             }
         }

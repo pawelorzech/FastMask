@@ -49,6 +49,9 @@ class LoginViewModel @Inject constructor(
      * (Android 12+ surfaces a system toast). An empty clip or an image answers with a hint.
      */
     fun onTokenPasted(raw: String) {
+        // The clipboard read is async, so a paste can land after a sign-in started:
+        // it must not swap the token under a request that is already in flight.
+        if (_uiState.value.isLoading) return
         val pasted = TokenFormat.sanitizePasted(raw)
         if (pasted.isEmpty()) {
             // Deliberately leaves `token` alone: a whitespace-only clip must

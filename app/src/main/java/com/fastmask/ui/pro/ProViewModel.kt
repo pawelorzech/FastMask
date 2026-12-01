@@ -18,7 +18,9 @@ import com.fastmask.ui.navigation.NavRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,6 +45,11 @@ class ProViewModel @Inject constructor(
     private val _events = Channel<ProUiEvent>(Channel.BUFFERED)
     val events: Flow<ProUiEvent> = _events.receiveAsFlow()
 
+    // True once the Play sheet was launched and its outcome has not arrived yet.
+    private var purchaseLaunched = false
+    private var resumeJob: Job? = null
+    private var loadJob: Job? = null
+
     init {
         analytics.track(MonetizationEvent.PAYWALL_VIEWED, source = source)
         proRepository.drainPendingEvents()
@@ -53,6 +60,7 @@ class ProViewModel @Inject constructor(
         }
         viewModelScope.launch {
             proRepository.events.collect { event ->
+                purchaseLaunched = false
                 // Only a purchase that completes while this screen is open is a celebration.
                 _uiState.update {
                     it.copy(
@@ -74,8 +82,9 @@ class ProViewModel @Inject constructor(
     }
 
     fun loadProduct() {
+        if (loadJob?.isActive == true) return
         _uiState.update { it.copy(productState = ProductState.LOADING) }
-        viewModelScope.launch {
+        loadJob = viewModelScope.launch {
             val product = coroutineScope {
                 val productDeferred = async { proRepository.getProduct() }
                 proRepository.refresh()
@@ -91,13 +100,16 @@ class ProViewModel @Inject constructor(
     }
 
     fun buy(activity: Activity) {
-        if (_uiState.value.purchaseInFlight) return
+        val current = _uiState.value
+        if (current.purchaseInFlight || current.restoreInFlight) return
         _uiState.update { it.copy(purchaseInFlight = true) }
+        purchaseLaunched = false
         viewModelScope.launch {
             when (proRepository.purchase(activity)) {
-                PurchaseLaunch.LAUNCHED -> Unit
+                PurchaseLaunch.LAUNCHED -> purchaseLaunched = true
                 PurchaseLaunch.ALREADY_OWNED -> {
-                    _uiState.update { it.copy(purchaseInFlight = false) }
+                    // Unlocked by this tap (bought elsewhere on this Play account).
+                    _uiState.update { it.copy(purchaseInFlight = false, celebrate = true) }
                     _events.send(ProUiEvent.PurchaseCompleted)
                 }
                 PurchaseLaunch.UNAVAILABLE -> {
@@ -113,7 +125,8 @@ class ProViewModel @Inject constructor(
     }
 
     fun restore() {
-        if (_uiState.value.restoreInFlight) return
+        val current = _uiState.value
+        if (current.restoreInFlight || current.purchaseInFlight) return
         _uiState.update { it.copy(restoreInFlight = true) }
         viewModelScope.launch {
             val result = proRepository.restore()
@@ -129,12 +142,32 @@ class ProViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Called when the screen resumes. After the Play sheet closes the outcome normally
+     * arrives on the events flow; if it never does, the buy button would spin forever.
+     * A short grace lets a late outcome win, then the spinner is released (a second tap
+     * is safe: Play answers ITEM_ALREADY_OWNED and the repository reconciles).
+     */
+    fun onScreenResumed() {
+        if (!purchaseLaunched) return
+        resumeJob?.cancel()
+        resumeJob = viewModelScope.launch {
+            delay(PLAY_RESULT_GRACE_MS)
+            if (purchaseLaunched) {
+                purchaseLaunched = false
+                _uiState.update { it.copy(purchaseInFlight = false) }
+            }
+        }
+    }
+
     // onCleared, so gesture/system back counts too, not just the close button.
     override fun onCleared() {
         analytics.track(MonetizationEvent.PAYWALL_CLOSED, source = source)
         super.onCleared()
     }
 }
+
+internal const val PLAY_RESULT_GRACE_MS = 3_000L
 
 data class ProUiState(
     val status: ProStatus = ProStatus.FREE,

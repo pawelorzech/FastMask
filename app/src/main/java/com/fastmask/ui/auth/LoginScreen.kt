@@ -295,6 +295,17 @@ internal fun LoginContent(
                 }
             }
 
+            // Shown here, not inside the collapsed HowToCard: both the card and the
+            // missing-scope button open the token page, and either can fail.
+            SpringVisibility(visible = settingsOpenFailed) {
+                Text(
+                    text = stringResource(R.string.login_open_browser_failed),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(top = 8.dp).politeLiveRegion(),
+                )
+            }
+
             val liveWarning = uiState.warningRes
             SpringVisibility(visible = liveWarning != null) {
                 val warningRes = rememberLast(liveWarning)
@@ -346,7 +357,6 @@ internal fun LoginContent(
 
             HowToCard(
                 onOpenTokenSettings = onOpenTokenSettings,
-                settingsOpenFailed = settingsOpenFailed,
                 initiallyExpanded = initiallyExpanded,
                 modifier = Modifier.padding(top = 20.dp),
             )
@@ -407,7 +417,6 @@ private fun LoginHero() {
 @Composable
 private fun HowToCard(
     onOpenTokenSettings: () -> Unit,
-    settingsOpenFailed: Boolean,
     initiallyExpanded: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -495,14 +504,6 @@ private fun HowToCard(
                         shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(R.string.login_open_token_settings))
-                    }
-                    SpringVisibility(visible = settingsOpenFailed) {
-                        Text(
-                            text = stringResource(R.string.login_open_browser_failed),
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.politeLiveRegion(),
-                        )
                     }
                 }
             }

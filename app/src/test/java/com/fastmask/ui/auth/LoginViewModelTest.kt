@@ -374,6 +374,21 @@ class LoginViewModelTest {
         assertNotNull(viewModel.uiState.value.warningRes)
     }
 
+    // --- a late clipboard paste ---
+
+    @Test
+    fun `a paste that lands while a sign-in is in flight is ignored`() = runTest {
+        val viewModel = vm(FakeSessionRepository())
+        viewModel.onTokenChange("fmu1-typed")
+
+        viewModel.login()
+        assertTrue(viewModel.uiState.value.isLoading)
+        viewModel.onTokenPasted("fmu1-late-paste")
+
+        assertEquals("fmu1-typed", viewModel.uiState.value.token)
+        advanceUntilIdle()
+    }
+
     // --- missing Masked Email scope ----------------------------------------
 
     /**

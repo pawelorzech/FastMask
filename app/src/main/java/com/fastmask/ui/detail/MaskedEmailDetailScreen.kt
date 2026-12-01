@@ -99,7 +99,13 @@ fun MaskedEmailDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    var showArchiveDialog by rememberSaveable { mutableStateOf(false) }
+    // The mask the dialog was opened for. In the two-pane workspace this screen stays composed
+    // while the selection changes, so a bare flag would archive whichever mask is current then.
+    var archiveDialogForId by rememberSaveable { mutableStateOf<String?>(null) }
+    val shownEmailId = viewModel.emailId
+    LaunchedEffect(shownEmailId) {
+        if (archiveDialogForId != null && archiveDialogForId != shownEmailId) archiveDialogForId = null
+    }
     val snackbarHostState = remember { SnackbarHostState() }
 
     val isDirty = uiState.hasChanges
@@ -121,7 +127,7 @@ fun MaskedEmailDetailScreen(
         }
     }
 
-    if (showArchiveDialog) {
+    if (archiveDialogForId != null && archiveDialogForId == shownEmailId) {
         ConfirmDialog(
             icon = Icons.Filled.Archive,
             title = stringResource(R.string.email_detail_delete_dialog_title),
@@ -129,10 +135,10 @@ fun MaskedEmailDetailScreen(
             confirmText = stringResource(R.string.email_detail_delete_confirm),
             dismissText = stringResource(R.string.action_cancel),
             onConfirm = {
-                showArchiveDialog = false
+                archiveDialogForId = null
                 viewModel.delete()
             },
-            onDismiss = { showArchiveDialog = false },
+            onDismiss = { archiveDialogForId = null },
         )
     }
 
@@ -157,7 +163,7 @@ fun MaskedEmailDetailScreen(
         onStartEditing = viewModel::startEditing,
         onDiscardEdits = viewModel::discardEdits,
         onCopyEmail = { addr -> copyToClipboard(context, addr) },
-        onArchiveClick = { showArchiveDialog = true },
+        onArchiveClick = { archiveDialogForId = viewModel.emailId },
     )
 }
 
@@ -186,6 +192,9 @@ internal fun MaskedEmailDetailContent(
     val titleVisible by remember(revealPx) { derivedStateOf { scrollState.value > revealPx } }
     val barRaised by remember { derivedStateOf { scrollState.value > 0 } }
     val motion = rememberMotion()
+
+    // One scroll state serves every mask the pane shows; start each at the top.
+    LaunchedEffect(uiState.email?.id) { scrollState.scrollTo(0) }
 
     val titleAlpha by animateFloatAsState(
         targetValue = if (titleVisible) 1f else 0f,
@@ -333,10 +342,13 @@ private fun DetailBody(
     val motion = rememberMotion()
     val editing = uiState.isEditing
     val saving = uiState.updateOperation == MaskedEmailDetailUpdate.SAVE_CHANGES
+    val busy = uiState.isUpdating || uiState.isDeleting
 
-    var copyNonce by remember { mutableIntStateOf(0) }
-    var copied by remember { mutableStateOf(false) }
-    LaunchedEffect(copyNonce) {
+    // Keyed by mask: the pane keeps this composable alive across selection changes, and "Copied"
+    // (and its timer) must not carry over to the next mask.
+    var copyNonce by remember(email.id) { mutableIntStateOf(0) }
+    var copied by remember(email.id) { mutableStateOf(false) }
+    LaunchedEffect(email.id, copyNonce) {
         if (copyNonce > 0) {
             copied = true
             delay(COPIED_FEEDBACK_MS)
@@ -401,7 +413,7 @@ private fun DetailBody(
                     onClick = {
                         if (editing) onDiscardEdits() else onStartEditing()
                     },
-                    enabled = !uiState.isUpdating,
+                    enabled = !uiState.isUpdating && !uiState.isDeleting,
                     shapes = IconButtonDefaults.shapes(),
                 ) {
                     AnimatedContent(
@@ -470,8 +482,10 @@ private fun DetailBody(
             lastInlineError?.let { error ->
                 InlineErrorBanner(
                     error = error,
-                    onRetry = onRetry,
-                    onReauthenticate = onReauthenticate,
+                    // The banner stays on screen while it fades out and while a save or delete runs:
+                    // taps then must not start a second request.
+                    onRetry = { if (uiState.error != null && !busy) onRetry() },
+                    onReauthenticate = { if (uiState.error != null) onReauthenticate() },
                     modifier = Modifier
                         .padding(horizontal = 16.dp)
                         .padding(top = 12.dp),
@@ -486,7 +500,7 @@ private fun DetailBody(
         ) {
             EditActions(
                 saving = saving,
-                busy = uiState.isUpdating,
+                busy = uiState.isUpdating || uiState.isDeleting,
                 canSave = uiState.hasChanges,
                 onCancel = onDiscardEdits,
                 onSave = onSaveChanges,

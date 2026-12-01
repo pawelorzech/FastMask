@@ -10,6 +10,8 @@ import com.fastmask.domain.analytics.MonetizationEvent
 import com.fastmask.data.crash.CrashReporting
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.ProStatus
+import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.testutil.FakeSessionRepository
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.preferencesOf
@@ -25,7 +27,11 @@ import io.mockk.coJustRun
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -82,13 +88,13 @@ class SettingsViewModelTest {
         coJustRun { setAppLockEnabled(any()) }
     }
 
-    private fun viewModel(): SettingsViewModel {
+    private fun viewModel(sessionRepository: SessionRepository = FakeSessionRepository()): SettingsViewModel {
         val languageSettings = mockk<LanguageSettings>(relaxed = true) {
             every { language } returns flowOf(null)
         }
         return SettingsViewModel(
             languageSettings = languageSettings,
-            sessionRepository = FakeSessionRepository(),
+            sessionRepository = sessionRepository,
             settingsDataStore = settingsDataStore,
             appLockStore = appLockStore,
             proRepository = proRepository,
@@ -315,6 +321,64 @@ class SettingsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(SettingsEvent.ExportFailed(R.string.error_rate_limit), vm.events.first())
+    }
+
+    @Test
+    fun `an export that dies mid-flight does not leave the row stuck on progress`() = runTest {
+        proRepository.statusFlow.value = ProStatus.PRO
+        maskRepository.beforeGet = { throw CancellationException("scope closed") }
+        val vm = viewModel()
+
+        vm.requestAndConfirmExport()
+        advanceUntilIdle()
+
+        assertFalse("exportInFlight must be cleared on every exit path", vm.uiState.value.exportInFlight)
+    }
+
+    /** Counts sign-outs and holds each one open until [gate] completes. */
+    private class SlowSignOutRepository : SessionRepository {
+        val gate = CompletableDeferred<Unit>()
+        var signOuts = 0
+        private val state = MutableStateFlow(Session.ACCOUNT)
+        override val session: StateFlow<Session> = state
+        override val tutorialCompleted: StateFlow<Boolean> = MutableStateFlow(false)
+        override suspend fun current(): Session = state.value
+        override suspend fun signIn(token: String): Result<Unit> = Result.success(Unit)
+        override suspend fun enterDemo() = Unit
+        override suspend fun signOut() {
+            signOuts++
+            gate.await()
+        }
+        override suspend fun completeTutorial() = Unit
+    }
+
+    @Test
+    fun `a double tap on logout signs out once`() = runTest {
+        val sessions = SlowSignOutRepository()
+        val vm = viewModel(sessions)
+
+        vm.logout()
+        vm.logout()
+        vm.exitDemoMode()
+        advanceUntilIdle()
+        sessions.gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, sessions.signOuts)
+        assertEquals(SettingsEvent.LoggedOut, vm.events.first())
+    }
+
+    @Test
+    fun `logout can run again once the previous sign-out has finished`() = runTest {
+        val sessions = SlowSignOutRepository().apply { gate.complete(Unit) }
+        val vm = viewModel(sessions)
+
+        vm.logout()
+        advanceUntilIdle()
+        vm.logout()
+        advanceUntilIdle()
+
+        assertEquals(2, sessions.signOuts)
     }
 
     // --- Crash reporting (opt-out) ---

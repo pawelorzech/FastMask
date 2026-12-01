@@ -14,6 +14,7 @@ import com.fastmask.ui.common.UiErrors
 import com.fastmask.ui.common.trimToNull
 import com.fastmask.ui.navigation.NavRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -33,14 +34,16 @@ class CreateMaskedEmailViewModel @Inject constructor(
 
     private val initialPrefix = savedStateHandle.get<String>(KEY_DRAFT_PREFIX).orEmpty()
 
+    private val prefilledDomain = savedStateHandle.get<String>(NavRoutes.ARG_FOR_DOMAIN)
+        ?.takeIf { it.isNotBlank() }
+        .orEmpty()
+
     private val _uiState = MutableStateFlow(
         CreateMaskedEmailUiState(
             emailPrefix = initialPrefix,
             prefixErrorRes = prefixErrorFor(initialPrefix),
-            forDomain = savedStateHandle.get<String>(KEY_DRAFT_DOMAIN)
-                ?: savedStateHandle.get<String>(NavRoutes.ARG_FOR_DOMAIN)
-                    ?.takeIf { it.isNotBlank() }
-                    .orEmpty(),
+            forDomain = savedStateHandle.get<String>(KEY_DRAFT_DOMAIN) ?: prefilledDomain,
+            prefilledDomain = prefilledDomain,
             description = savedStateHandle.get<String>(KEY_DRAFT_DESCRIPTION).orEmpty(),
             url = savedStateHandle.get<String>(KEY_DRAFT_URL).orEmpty(),
             initialState = savedStateHandle.get<String>(KEY_DRAFT_STATE)
@@ -60,9 +63,11 @@ class CreateMaskedEmailViewModel @Inject constructor(
     }
 
     fun onPrefixChange(prefix: String) {
-        val sanitized = MaskPrefix.sanitize(prefix)
-        val errorRes = prefixErrorFor(sanitized)
-        val bounded = sanitized.take(MaskPrefix.MAX_LENGTH)
+        // Validate what is stored, not what was typed: the field keeps the first MAX_LENGTH
+        // characters, and an error about the discarded tail would sit on a valid prefix and
+        // block Create until the next keystroke.
+        val bounded = MaskPrefix.sanitize(prefix).take(MaskPrefix.MAX_LENGTH)
+        val errorRes = prefixErrorFor(bounded)
         savedStateHandle[KEY_DRAFT_PREFIX] = bounded
         _uiState.update { it.copy(emailPrefix = bounded, prefixErrorRes = errorRes) }
     }
@@ -87,13 +92,19 @@ class CreateMaskedEmailViewModel @Inject constructor(
         _uiState.update { it.copy(initialState = state) }
     }
 
+    private var createJob: Job? = null
+
     fun resetForm(forDomain: String = "") {
+        // A create still in flight belongs to the form that is being thrown away: its answer must
+        // neither navigate away from, nor put an error on, the fresh one.
+        createJob?.cancel()
+        createJob = null
         savedStateHandle.remove<String>(KEY_DRAFT_PREFIX)
         savedStateHandle.remove<String>(KEY_DRAFT_DOMAIN)
         savedStateHandle.remove<String>(KEY_DRAFT_DESCRIPTION)
         savedStateHandle.remove<String>(KEY_DRAFT_URL)
         savedStateHandle.remove<String>(KEY_DRAFT_STATE)
-        _uiState.value = CreateMaskedEmailUiState(forDomain = forDomain)
+        _uiState.value = CreateMaskedEmailUiState(forDomain = forDomain, prefilledDomain = forDomain)
     }
 
     fun create() {
@@ -104,7 +115,7 @@ class CreateMaskedEmailViewModel @Inject constructor(
         if (state.isLoading) return
 
         _uiState.update { it.copy(isLoading = true, error = null) }
-        viewModelScope.launch {
+        createJob = viewModelScope.launch {
             // An empty field means "not set", not "clear".
             val params = CreateMaskedEmailParams(
                 state = state.initialState,
@@ -116,7 +127,8 @@ class CreateMaskedEmailViewModel @Inject constructor(
 
             maskedEmailRepository.createMaskedEmail(params).fold(
                 onSuccess = { email ->
-                    _uiState.update { it.copy(isLoading = false) }
+                    // isLoading stays up: the screen is about to be left (or the form reset), and
+                    // clearing it here reopened the submit button for the frames until then.
                     reviewTrigger.onMaskCreated()
                     _events.send(CreateMaskedEmailEvent.Created(id = email.id, email = email.email))
                 },
@@ -142,9 +154,11 @@ data class CreateMaskedEmailUiState(
     val isLoading: Boolean = false,
     val error: UiError? = null,
     val prefixErrorRes: Int? = null,
+    /** The domain the form opened with (a share). Opening with it is not an edit worth a discard dialog. */
+    val prefilledDomain: String = "",
 ) {
     val isDirty: Boolean
-        get() = emailPrefix.isNotEmpty() || forDomain.isNotEmpty() ||
+        get() = emailPrefix.isNotEmpty() || forDomain != prefilledDomain ||
             description.isNotEmpty() || url.isNotEmpty()
 }
 

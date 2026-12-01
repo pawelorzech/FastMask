@@ -397,6 +397,107 @@ class MaskedEmailListViewModelTest {
         assertEquals(listOf("fresh"), viewModel.uiState.value.emails.map { it.id })
     }
 
+    // --- mutation errors and refresh feedback -----------------------------
+
+    // A failed toggle / archive / undo has no Retry, so without a dismiss the banner stayed until
+    // some later load happened to succeed.
+    @Test
+    fun `a failed mutation error can be dismissed`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.DELETED)))
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+        repo.failure = IOException("offline now")
+        viewModel.restoreMask("m1", restoreTo = EmailState.ENABLED)
+        advanceUntilIdle()
+        assertEquals(R.string.error_network, viewModel.uiState.value.error?.message)
+
+        viewModel.dismissError()
+
+        assertEquals(null, viewModel.uiState.value.error)
+        assertEquals(listOf("m1"), viewModel.uiState.value.emails.map { it.id })
+    }
+
+    @Test
+    fun `starting the next mutation clears the previous mutation error`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1"), mask("m2")))
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+        repo.failure = IOException("offline now")
+        viewModel.toggleMaskState(mask("m1"))
+        advanceUntilIdle()
+        assertEquals(R.string.error_network, viewModel.uiState.value.error?.message)
+
+        repo.failure = null
+        viewModel.toggleMaskState(mask("m2"))
+
+        // Straight away, not whenever the follow-up refetch happens to land.
+        assertEquals(null, viewModel.uiState.value.error)
+        advanceUntilIdle()
+        assertEquals(null, viewModel.uiState.value.error)
+    }
+
+    // Pull-to-refresh while a silent refresh is in flight is queued; the queued run raised the
+    // loading flag only when it started, so the indicator snapped back the moment it appeared.
+    @Test
+    fun `pull-to-refresh during a silent refresh shows the loading state straight away`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
+        repo.beforeGet = { if (repo.getCalls == 2) gate.await() }
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+        viewModel.refreshMaskedEmails()
+        advanceUntilIdle() // the silent refresh is parked on the gate
+        assertEquals(2, repo.getCalls)
+        assertEquals(false, viewModel.uiState.value.isLoading)
+
+        viewModel.loadMaskedEmails()
+
+        assertEquals(true, viewModel.uiState.value.isLoading)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(3, repo.getCalls)
+        assertEquals(false, viewModel.uiState.value.isLoading)
+    }
+
+    // The Offline banner already says the snapshot is stale; an error banner as well was two
+    // banners for one problem.
+    @Test
+    fun `a manual refresh that fails offline over the cached snapshot adds no error banner`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            failure = IOException("offline"),
+            cached = CachedMasks(listOf(mask("cached1")), cachedAt),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+        assertEquals(cachedAt, viewModel.uiState.value.cachedAt)
+
+        viewModel.loadMaskedEmails()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(null, state.error)
+        assertEquals(cachedAt, state.cachedAt)
+        assertEquals(false, state.isLoading)
+        assertEquals(listOf("cached1"), state.emails.map { it.id })
+    }
+
+    @Test
+    fun `a refused token during a manual refresh over the cached snapshot still asks to sign in`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            failure = IOException("offline"),
+            cached = CachedMasks(listOf(mask("cached1")), cachedAt),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        repo.failure = com.fastmask.testutil.failureForStatus(401)
+        viewModel.loadMaskedEmails()
+        advanceUntilIdle()
+
+        assertEquals(UiErrorAction.REAUTHENTICATE, viewModel.uiState.value.error?.action)
+    }
+
     // --- offline cache (B1) ------------------------------------------------
 
     private val cachedAt: Instant = Instant.parse("2026-07-24T09:00:00Z")

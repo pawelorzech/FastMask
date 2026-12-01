@@ -104,7 +104,8 @@ internal fun SettingsRow(
         } else {
             Modifier
         },
-        onClick = onClick,
+        // A row that shows progress is mid-operation: a second tap must not start another.
+        onClick = { if (!showProgress) onClick() },
         leading = leading,
         supporting = supporting?.let { text -> { Text(text) } },
         trailing = trailingSlot,

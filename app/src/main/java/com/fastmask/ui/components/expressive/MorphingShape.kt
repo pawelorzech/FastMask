@@ -28,6 +28,9 @@ import kotlinx.coroutines.launch
 
 private class MorphHolder(first: RoundedPolygon) {
     var to: RoundedPolygon = first
+
+    /** Where the rotation is headed, so an interrupted turn can be finished instead of left part-way. */
+    var rotationTarget = 0f
     var morph by mutableStateOf(Morph(first, first))
 }
 
@@ -68,7 +71,23 @@ internal fun MorphingShape(
             holder.to = polygons.first()
             holder.morph = Morph(holder.to, holder.to)
             progress.snapTo(1f)
+            holder.rotationTarget = 0f
+            rotation.snapTo(0f)
             return@LaunchedEffect
+        }
+
+        // Runs progress and rotation to their targets together, then folds the angle
+        // back below a full turn (visually identical) so it cannot grow without bound.
+        suspend fun finishMotion() {
+            coroutineScope {
+                if (rotation.value != holder.rotationTarget) {
+                    launch { rotation.animateTo(holder.rotationTarget, spec.value) }
+                }
+                progress.animateTo(1f, spec.value)
+            }
+            val folded = holder.rotationTarget % 360f
+            holder.rotationTarget = folded
+            rotation.snapTo(folded)
         }
 
         suspend fun morphTo(target: RoundedPolygon) {
@@ -76,18 +95,14 @@ internal fun MorphingShape(
             holder.morph = Morph(holder.to, target)
             holder.to = target
             progress.snapTo(0f)
-            coroutineScope {
-                if (step.value != 0f) {
-                    launch { rotation.animateTo(rotation.value + step.value, spec.value) }
-                }
-                progress.animateTo(1f, spec.value)
-            }
+            holder.rotationTarget += step.value
+            finishMotion()
         }
 
         var firstRun = true
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            // A pause can cancel a morph half way; finish it before moving on.
-            if (progress.value != 1f) progress.animateTo(1f, spec.value)
+            // A pause can cancel a morph (and its turn) half way; finish both before moving on.
+            if (progress.value != 1f || rotation.value != holder.rotationTarget) finishMotion()
             if (holder.to !in polygons) morphTo(polygons.first())
             if (polygons.size > 1) {
                 if (firstRun) delayInfinite(startDelayMillis)

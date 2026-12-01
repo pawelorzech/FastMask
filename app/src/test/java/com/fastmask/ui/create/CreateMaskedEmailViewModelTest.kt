@@ -11,7 +11,14 @@ import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrorAction
 import java.io.IOException
 import com.fastmask.ui.navigation.NavRoutes
+import com.fastmask.domain.model.CreateMaskedEmailParams
+import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.repository.MaskedEmailRepository
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import com.fastmask.R
 import org.junit.Assert.assertEquals
@@ -52,6 +59,54 @@ class CreateMaskedEmailViewModelTest {
         assertEquals(1, repo.createCalls)
     }
 
+    // The success path used to clear isLoading before the screen was left, so the button was live
+    // again for the frames in between and a late tap created a second real mask.
+    @Test
+    fun `a tap after a successful create is ignored while the screen is being left`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+        val viewModel = vm(repo)
+        val events = mutableListOf<CreateMaskedEmailEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
+
+        viewModel.create()
+        advanceUntilIdle()
+        assertEquals(1, events.size)
+        assertTrue(viewModel.uiState.value.isLoading)
+
+        viewModel.create()
+        advanceUntilIdle()
+
+        assertEquals(1, repo.createCalls)
+        assertEquals(1, events.size)
+    }
+
+    @Test
+    fun `resetForm cancels a create still in flight`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository()
+        val viewModel = CreateMaskedEmailViewModel(
+            SavedStateHandle(),
+            GatedCreateRepository(repo, gate),
+            object : com.fastmask.domain.review.ReviewTrigger {
+                override suspend fun onMaskCreated() = Unit
+            },
+        )
+        val events = mutableListOf<CreateMaskedEmailEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
+        viewModel.onDescriptionChange("old form")
+        viewModel.create()
+        runCurrent()
+        assertTrue(viewModel.uiState.value.isLoading)
+
+        viewModel.resetForm()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        // The answer to the thrown-away form must not navigate the new one away or touch it.
+        assertTrue(events.isEmpty())
+        assertEquals(CreateMaskedEmailUiState(), viewModel.uiState.value)
+    }
+
     // --- prefix sanitization -----------------------------------------------
 
     @Test
@@ -64,16 +119,32 @@ class CreateMaskedEmailViewModelTest {
         assertNull(viewModel.uiState.value.prefixErrorRes)
     }
 
+    // The field keeps the first MAX_LENGTH characters. Validating the pre-truncation value put a
+    // length error on a perfectly valid stored prefix and disabled Create until the next keystroke.
     @Test
-    fun `over-long prefix surfaces a localizable length error`() = runTest {
-        val viewModel = vm(FakeMaskedEmailRepository())
+    fun `over-long prefix is truncated and the stored value is valid`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+        val viewModel = vm(repo)
 
         viewModel.onPrefixChange("a".repeat(65))
 
-        assertEquals(
-            R.string.create_email_error_prefix_length,
-            viewModel.uiState.value.prefixErrorRes,
-        )
+        assertEquals("a".repeat(64), viewModel.uiState.value.emailPrefix)
+        assertNull(viewModel.uiState.value.prefixErrorRes)
+
+        viewModel.create()
+        advanceUntilIdle()
+        assertEquals("a".repeat(64), repo.lastCreateParams?.emailPrefix)
+    }
+
+    @Test
+    fun `illegal characters are stripped before the length bound applies`() = runTest {
+        val viewModel = vm(FakeMaskedEmailRepository())
+
+        // 160 typed characters, 80 of them legal: bounded to 64, valid.
+        viewModel.onPrefixChange("a-b!".repeat(40))
+
+        assertEquals(64, viewModel.uiState.value.emailPrefix.length)
+        assertNull(viewModel.uiState.value.prefixErrorRes)
     }
 
     // --- params construction -----------------------------------------------
@@ -184,6 +255,19 @@ class CreateMaskedEmailViewModelTest {
     }
 
     @Test
+    fun `a share prefill alone does not make the form dirty`() = runTest {
+        val viewModel = vm(FakeMaskedEmailRepository(), forDomain = github)
+        assertFalse(viewModel.uiState.value.isDirty)
+
+        viewModel.onDescriptionChange("mine")
+        assertTrue(viewModel.uiState.value.isDirty)
+
+        viewModel.onDescriptionChange("")
+        viewModel.onDomainChange("https://other.example")
+        assertTrue(viewModel.uiState.value.isDirty)
+    }
+
+    @Test
     fun `a blank forDomain argument leaves the form empty`() = runTest {
         // Shared text with no link at all: the route carries "" and the screen opens empty.
         for (arg in listOf("", "   ")) {
@@ -244,5 +328,16 @@ class CreateMaskedEmailViewModelTest {
         assertEquals("Orders", state.description)
         assertEquals("https://edited.example/login", state.url)
         assertEquals(EmailState.DISABLED, state.initialState)
+    }
+}
+
+/** Holds createMaskedEmail until [gate] completes, so a test can act while the request is in flight. */
+private class GatedCreateRepository(
+    private val inner: FakeMaskedEmailRepository,
+    private val gate: CompletableDeferred<Unit>,
+) : MaskedEmailRepository by inner {
+    override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> {
+        gate.await()
+        return inner.createMaskedEmail(params)
     }
 }

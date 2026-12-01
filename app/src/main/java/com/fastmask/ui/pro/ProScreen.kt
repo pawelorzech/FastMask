@@ -82,6 +82,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.fastmask.R
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
@@ -119,9 +121,16 @@ fun ProScreen(
                 ProHaptic.REJECT -> haptic.performHapticFeedback(HapticFeedbackType.Reject)
                 ProHaptic.NONE -> Unit
             }
-            snackbarHostState.showSnackbar(resources.getString(event.message))
+            // Own coroutine: showSnackbar suspends until dismissed and must not hold up
+            // the next event; the newest outcome replaces the one still on screen.
+            val message = resources.getString(event.message)
+            snackbarHostState.currentSnackbarData?.dismiss()
+            launch { snackbarHostState.showSnackbar(message) }
         }
     }
+
+    // The Play sheet is another activity: coming back is the cue to release a stuck buy button.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onScreenResumed() }
 
     // Play requires these legal links to work; tell the user when no browser can take the intent.
     val noAppMessage = stringResource(R.string.error_no_app_for_link)

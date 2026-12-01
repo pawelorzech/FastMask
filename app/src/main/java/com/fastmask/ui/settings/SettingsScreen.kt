@@ -131,14 +131,16 @@ fun SettingsScreen(
                 is SettingsEvent.LoggedOut -> onLogout()
                 is SettingsEvent.GoToSignIn -> onSignInFromDemo()
                 is SettingsEvent.OpenPro -> onNavigateToPro(event.source)
+                // Snackbars are launched, not awaited: showSnackbar suspends until the
+                // snackbar is gone, which would hold up OpenPro/LoggedOut/GoToSignIn.
                 is SettingsEvent.ExportFailed ->
-                    snackbarHostState.showSnackbar(resources.getString(event.messageRes))
+                    launch { snackbarHostState.showSnackbar(resources.getString(event.messageRes)) }
                 is SettingsEvent.ShareCsv -> {
                     runCatching {
                         val send = viewModel.shareIntent(event.file)
                         context.startActivity(Intent.createChooser(send, exportChooserTitle))
                     }.onFailure {
-                        snackbarHostState.showSnackbar(exportWriteFailedMessage)
+                        launch { snackbarHostState.showSnackbar(exportWriteFailedMessage) }
                     }
                 }
             }
@@ -376,6 +378,8 @@ internal fun SettingsContent(
                                     onSelect = callbacks.onAccentSelected,
                                     onLockedTap = {
                                         scope.launch {
+                                            // Repeated taps replace the snackbar instead of queueing a new one each.
+                                            snackbarHostState.currentSnackbarData?.dismiss()
                                             val result = snackbarHostState.showSnackbar(
                                                 message = colorsLockedMessage,
                                                 actionLabel = unlockLabel,

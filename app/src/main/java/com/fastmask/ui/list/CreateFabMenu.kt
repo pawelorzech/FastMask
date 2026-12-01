@@ -129,6 +129,9 @@ internal fun CreateFabMenu(
         modifier = modifier,
         button = {
             Surface(
+                // A spinning FAB is not a menu button: opening it would expose a Random item
+                // that does nothing until the create in flight finishes. Closing stays possible.
+                enabled = expanded || !isCreating,
                 onClick = {
                     val opening = !expanded
                     haptic.performHapticFeedback(

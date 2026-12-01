@@ -34,6 +34,7 @@ import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldScope
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldValue
 import androidx.compose.material3.adaptive.layout.rememberPaneExpansionState
+import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.ThreePaneScaffoldNavigator
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
@@ -43,7 +44,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -73,7 +73,6 @@ import com.fastmask.ui.detail.MaskedEmailDetailViewModel
 import com.fastmask.ui.list.ListResult
 import com.fastmask.ui.list.MaskedEmailListScreen
 import com.fastmask.ui.list.MaskedEmailListViewModel
-import kotlinx.coroutines.launch
 
 @Composable
 fun MasksWorkspace(
@@ -90,12 +89,18 @@ fun MasksWorkspace(
     val detailPane by workspaceViewModel.detailPane.collectAsState()
     val workspacePendingResult by workspaceViewModel.pendingListResult.collectAsState()
     val listUiState by listViewModel.uiState.collectAsState()
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
     val searchFocusRequester = remember { FocusRequester() }
     var keyboardArchiveConfirmId by rememberSaveable { mutableStateOf<String?>(null) }
+    val createVm: CreateMaskedEmailViewModel = hiltViewModel(key = "ws_create")
+    // One way out of the detail pane: drop a leftover Create draft, clear the selection, and let
+    // the navigation effect below pop the pane. Callers must not navigate on their own.
+    val closeDetail = {
+        if (workspaceViewModel.detailPane.value is WorkspaceDetailPane.Create) createVm.resetForm()
+        workspaceViewModel.clearDetail()
+    }
 
     LaunchedEffect(externalPendingResult) {
         if (externalPendingResult != null) {
@@ -124,6 +129,13 @@ fun MasksWorkspace(
     val archiveTarget = remember(keyboardArchiveConfirmId, listUiState.emails) {
         keyboardArchiveConfirmId?.let { id -> listUiState.emails.find { it.id == id } }
     }
+    // The id outlives the mask when a refresh drops it from the list; without this the dialog
+    // would reappear for a mask nobody asked about once it came back.
+    LaunchedEffect(keyboardArchiveConfirmId, archiveTarget, listUiState.isLoading) {
+        if (keyboardArchiveConfirmId != null && archiveTarget == null && !listUiState.isLoading) {
+            keyboardArchiveConfirmId = null
+        }
+    }
     if (archiveTarget != null) {
         ConfirmDialog(
             icon = Icons.Filled.Archive,
@@ -139,35 +151,25 @@ fun MasksWorkspace(
         )
     }
 
+    // The navigator only tracks whether the Detail pane is visible; WHICH mask or form it shows is
+    // owned by WorkspaceViewModel.detailPane. So a switch between masks never pushes another
+    // destination (A -> B -> C used to stack three, and system back then popped to a stale one),
+    // and every way of closing the pane (toolbar, Esc, archive, create) just clears the selection
+    // and lets this effect be the single place that navigates.
     LaunchedEffect(detailPane) {
-        when (val pane = detailPane) {
-            is WorkspaceDetailPane.Detail -> {
-                val key = "detail:${pane.emailId}"
-                if (navigator.currentDestination?.pane != ListDetailPaneScaffoldRole.Detail ||
-                    navigator.currentDestination?.contentKey != key
-                ) {
-                    navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, key)
+        when (detailPane) {
+            is WorkspaceDetailPane.Detail, is WorkspaceDetailPane.Create -> {
+                if (navigator.currentDestination?.pane != ListDetailPaneScaffoldRole.Detail) {
+                    navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, "detail")
                 }
             }
-            is WorkspaceDetailPane.Create -> {
-                val key = "create:${pane.forDomain}"
-                if (navigator.currentDestination?.pane != ListDetailPaneScaffoldRole.Detail ||
-                    navigator.currentDestination?.contentKey != key
-                ) {
-                    navigator.navigateTo(ListDetailPaneScaffoldRole.Detail, key)
-                }
-            }
-            WorkspaceDetailPane.None -> {
-                if (navigator.currentDestination?.pane == ListDetailPaneScaffoldRole.Detail) {
-                    navigator.navigateTo(ListDetailPaneScaffoldRole.List)
-                }
-            }
+            WorkspaceDetailPane.None -> navigator.leaveDetailPane()
         }
     }
 
     // System/gesture back in single-pane mode leaves the detail pane without our toolbar callback;
     // clear the selection so the detail pane does not immediately reopen on recomposition.
-    ForgetSelectionWhenPaneLeft(navigator, ListDetailPaneScaffoldRole.Detail, workspaceViewModel::clearDetail)
+    ForgetSelectionWhenPaneLeft(navigator, ListDetailPaneScaffoldRole.Detail) { closeDetail() }
 
     NavigableListDetailPaneScaffold(
         navigator = navigator,
@@ -197,11 +199,10 @@ fun MasksWorkspace(
                             focusManager.clearFocus()
                             true
                         }
+                        // Unlike the toolbar X, Esc has no discard confirmation: leave a dirty draft alone.
+                        detailPane is WorkspaceDetailPane.Create && createVm.uiState.value.isDirty -> false
                         detailPane != WorkspaceDetailPane.None -> {
-                            workspaceViewModel.clearDetail()
-                            scope.launch {
-                                if (navigator.canNavigateBack()) navigator.navigateBack()
-                            }
+                            closeDetail()
                             true
                         }
                         else -> false
@@ -262,19 +263,9 @@ fun MasksWorkspace(
                         // so frame 0 reads from the RAM cache synchronously without bouncing.
                         remember(detailVm) { DetailSelection() }.follow(detailVm, pane.emailId)
                         MaskedEmailDetailScreen(
-                            onNavigateBack = {
-                                workspaceViewModel.clearDetail()
-                                scope.launch {
-                                    if (navigator.canNavigateBack()) navigator.navigateBack()
-                                }
-                            },
+                            onNavigateBack = closeDetail,
                             onArchived = { id, previousState ->
                                 workspaceViewModel.onMaskArchived(id, previousState)
-                                scope.launch {
-                                    if (isSinglePane && navigator.canNavigateBack()) {
-                                        navigator.navigateBack()
-                                    }
-                                }
                             },
                             onSignInFromBanner = onSignInFromBanner,
                             onReauthenticate = onReauthenticate,
@@ -284,15 +275,8 @@ fun MasksWorkspace(
                         )
                     }
                     is WorkspaceDetailPane.Create -> {
-                        val createVm: CreateMaskedEmailViewModel = hiltViewModel(key = "ws_create")
                         CreateMaskedEmailScreen(
-                            onNavigateBack = {
-                                createVm.resetForm()
-                                workspaceViewModel.clearDetail()
-                                scope.launch {
-                                    if (navigator.canNavigateBack()) navigator.navigateBack()
-                                }
-                            },
+                            onNavigateBack = closeDetail,
                             onCreated = { email ->
                                 createVm.resetForm()
                                 workspaceViewModel.onMaskCreated(id = "", email = email)
@@ -311,6 +295,20 @@ fun MasksWorkspace(
             }
         },
     )
+}
+
+/**
+ * Leaves the Detail pane through the navigator: pops it when there is a history to pop to, otherwise
+ * (a restored navigator that starts on Detail) navigates to List. Does nothing when Detail is not
+ * current, so it is safe to run again after system back already left.
+ */
+internal suspend fun ThreePaneScaffoldNavigator<String>.leaveDetailPane() {
+    if (currentDestination?.pane != ListDetailPaneScaffoldRole.Detail) return
+    if (canNavigateBack(BackNavigationBehavior.PopLatest)) {
+        navigateBack(BackNavigationBehavior.PopLatest)
+    } else {
+        navigateTo(ListDetailPaneScaffoldRole.List)
+    }
 }
 
 /**

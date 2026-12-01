@@ -25,6 +25,7 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +37,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -190,6 +192,14 @@ private fun MaskStateToggle(
     }
 }
 
+/**
+ * While a save is in flight the buttons ignore taps but stay visually enabled (no dimming flash
+ * on the checked one). Say so to the accessibility tree instead of advertising a button that
+ * does nothing.
+ */
+private fun Modifier.busySemantics(busy: Boolean): Modifier =
+    if (busy) semantics { disabled() } else this
+
 @Composable
 fun EnabledDisabledToggle(
     activeSelected: Boolean,
@@ -210,7 +220,7 @@ fun EnabledDisabledToggle(
                 loading = loading && activeSelected,
                 enabled = enabled,
                 shapes = connectedToggleShapes(index = 0, count = 2, vertical = stacked),
-                modifier = toggleModifier,
+                modifier = toggleModifier.busySemantics(busy),
                 onSelect = {
                     if (!busy) {
                         haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
@@ -226,7 +236,7 @@ fun EnabledDisabledToggle(
                 loading = loading && !activeSelected,
                 enabled = enabled,
                 shapes = connectedToggleShapes(index = 1, count = 2, vertical = stacked),
-                modifier = toggleModifier,
+                modifier = toggleModifier.busySemantics(busy),
                 onSelect = {
                     if (!busy) {
                         haptic.performHapticFeedback(HapticFeedbackType.ToggleOff)
@@ -242,7 +252,10 @@ fun EnabledDisabledToggle(
 fun rememberDiscardChangesGuard(isDirty: Boolean, onLeave: () -> Unit): () -> Unit {
     var showDialog by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = isDirty) { showDialog = true }
-    if (showDialog) {
+    // The form can stop being dirty under an open dialog (reset in the two-pane workspace);
+    // "discard your changes?" over nothing would be a ghost.
+    LaunchedEffect(isDirty) { if (!isDirty) showDialog = false }
+    if (showDialog && isDirty) {
         ConfirmDialog(
             title = stringResource(R.string.discard_changes_title),
             message = stringResource(R.string.discard_changes_message),

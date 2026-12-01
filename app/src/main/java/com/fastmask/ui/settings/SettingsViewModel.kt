@@ -106,17 +106,23 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun logout() {
-        viewModelScope.launch(QuietWriteFailure) {
-            sessionRepository.signOut()
-            _events.send(SettingsEvent.LoggedOut)
-        }
-    }
+    /** Logout and demo exit share one sign-out: a double tap must not run two. Main thread only. */
+    private var signOutInFlight = false
 
-    fun exitDemoMode() {
+    fun logout() = signOut(SettingsEvent.LoggedOut)
+
+    fun exitDemoMode() = signOut(SettingsEvent.GoToSignIn)
+
+    private fun signOut(done: SettingsEvent) {
+        if (signOutInFlight) return
+        signOutInFlight = true
         viewModelScope.launch(QuietWriteFailure) {
-            sessionRepository.signOut()
-            _events.send(SettingsEvent.GoToSignIn)
+            try {
+                sessionRepository.signOut()
+                _events.send(done)
+            } finally {
+                signOutInFlight = false
+            }
         }
     }
 
@@ -167,19 +173,23 @@ class SettingsViewModel @Inject constructor(
         if (_uiState.value.exportInFlight) return
         _uiState.update { it.copy(exportInFlight = true) }
         viewModelScope.launch {
-            val outcome = exportCache.export { maskedEmailRepository.getMaskedEmails() }
-            when (outcome) {
-                is ExportOutcome.Written -> _events.send(SettingsEvent.ShareCsv(outcome.file))
-                ExportOutcome.WriteFailed -> _events.send(
-                    SettingsEvent.ExportFailed(R.string.settings_export_failed_write)
-                )
-                is ExportOutcome.FetchFailed -> _events.send(
-                    SettingsEvent.ExportFailed(
-                        UiErrors.messageRes(outcome.error, R.string.settings_export_failed)
+            // finally: a throw or cancellation inside export must not leave the row spinning for good.
+            try {
+                val outcome = exportCache.export { maskedEmailRepository.getMaskedEmails() }
+                when (outcome) {
+                    is ExportOutcome.Written -> _events.send(SettingsEvent.ShareCsv(outcome.file))
+                    ExportOutcome.WriteFailed -> _events.send(
+                        SettingsEvent.ExportFailed(R.string.settings_export_failed_write)
                     )
-                )
+                    is ExportOutcome.FetchFailed -> _events.send(
+                        SettingsEvent.ExportFailed(
+                            UiErrors.messageRes(outcome.error, R.string.settings_export_failed)
+                        )
+                    )
+                }
+            } finally {
+                _uiState.update { it.copy(exportInFlight = false) }
             }
-            _uiState.update { it.copy(exportInFlight = false) }
         }
     }
 

@@ -2,7 +2,6 @@ package com.fastmask.ui.components.expressive
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -18,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -48,19 +46,30 @@ fun StateMorphAvatar(
     val progress = remember { Animatable(1f) }
     val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
 
+    val reduced = rememberMotionReduced()
+
     LaunchedEffect(state) {
         if (state != to) {
-            // A plain Morph cannot restart from where the shape visually is, so a
-            // mid-flight change begins from the previous target.
+            if (reduced) {
+                // No morph with system animations off: land on the new shape directly.
+                from = state
+                to = state
+                progress.snapTo(1f)
+                return@LaunchedEffect
+            }
+            // Progress goes back to 0 BEFORE the endpoints change: the other way
+            // round, one frame is composed with the new target at the old progress
+            // (1f) and flashes the destination shape. A plain Morph cannot restart
+            // from where the shape visually is, so a mid-flight change begins from
+            // the previous target.
+            progress.snapTo(0f)
             from = to
             to = state
-            progress.snapTo(0f)
             progress.animateTo(1f, spatial)
         }
     }
 
     val morph = remember(from, to) { Morph(polygonFor(from), polygonFor(to)) }
-    val shape = remember(morph) { MorphShape(morph) { progress.value } }
 
     val pair = state.statusColors()
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<androidx.compose.ui.graphics.Color>()
@@ -70,8 +79,10 @@ fun StateMorphAvatar(
     Box(
         modifier = modifier
             .size(size)
-            .clip(shape)
-            .background(container)
+            // Drawn, not clipped: see drawMorph. Morph and progress are read in the draw phase.
+            .drawMorph(morph = { morph }, progress = { progress.value }) { path ->
+                drawPath(path, container)
+            }
             .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {

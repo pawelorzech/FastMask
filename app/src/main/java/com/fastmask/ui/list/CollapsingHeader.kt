@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.layout
+import kotlinx.coroutines.CancellationException
 import kotlin.math.roundToInt
 
 /**
@@ -34,7 +35,13 @@ internal class CollapsingHeaderState {
      */
     val dragState = DraggableState { delta -> shiftBy(delta) }
 
+    /** Bumped by every user-driven move, so a running [animateExpand] can tell the user took over. */
+    private var userShifts = 0
+
+    private class UserTookOver : CancellationException("header moved by the user")
+
     private fun shiftBy(delta: Float): Float {
+        if (delta != 0f) userShifts++
         val next = (offsetPx + delta).coerceIn(-heightPx, 0f)
         val consumed = next - offsetPx
         offsetPx = next
@@ -45,14 +52,21 @@ internal class CollapsingHeaderState {
         offsetPx = 0f
     }
 
+    /** Stops as soon as the user drags or scrolls the header: the animation must not fight their finger. */
     suspend fun animateExpand(spec: AnimationSpec<Float>) {
         if (offsetPx == 0f) return
-        animate(
-            initialValue = offsetPx,
-            targetValue = 0f,
-            animationSpec = spec,
-        ) { value, _ ->
-            offsetPx = value.coerceAtMost(0f)
+        val startedAt = userShifts
+        try {
+            animate(
+                initialValue = offsetPx,
+                targetValue = 0f,
+                animationSpec = spec,
+            ) { value, _ ->
+                if (userShifts != startedAt) throw UserTookOver()
+                offsetPx = value.coerceAtMost(0f)
+            }
+        } catch (e: UserTookOver) {
+            // The user's gesture owns the offset now.
         }
     }
 
@@ -67,8 +81,11 @@ internal class CollapsingHeaderState {
         .clipToBounds()
         .layout { measurable, constraints ->
             val placeable = measurable.measure(constraints)
-            heightPx = placeable.height.toFloat()
-            offsetPx = offsetPx.coerceIn(-heightPx, 0f)
+            // Local value for the clamp: reading heightPx right after writing it would make this
+            // layout pass observe (and invalidate itself on) its own write.
+            val height = placeable.height.toFloat()
+            heightPx = height
+            offsetPx = offsetPx.coerceIn(-height, 0f)
             val visible = (placeable.height + offsetPx).roundToInt().coerceAtLeast(0)
             layout(placeable.width, visible) { placeable.place(0, offsetPx.roundToInt()) }
         }

@@ -176,13 +176,17 @@ fun MaskedEmailListScreen(
         pendingCreated = email
         highlightEmail = email
     }
+    // No "nothing showing yet" guard: with one, a Created that arrived while an earlier snackbar was
+    // up was neither shown nor consumed, and surfaced later as a stale announcement. The newest
+    // creation replaces the previous snackbar, exactly like RandomCreated below.
     LaunchedEffect(pendingResult) {
-        if (pendingResult is ListResult.Created && pendingCreated == null) {
+        if (pendingResult is ListResult.Created) {
             announceCreated(pendingResult.email)
             onResultConsumed(pendingResult)
         }
     }
     val currentOnRandomCreated by rememberUpdatedState(onRandomCreated)
+    val currentOnResultConsumed by rememberUpdatedState(onResultConsumed)
     val currentOnMaskArchived by rememberUpdatedState(onMaskArchived)
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -194,12 +198,23 @@ fun MaskedEmailListScreen(
                     }
                 }
                 is MaskedEmailListEvent.RandomFailed -> {
-                    snackbarHostState.showSnackbar(
-                        message = resources.getString(event.messageRes),
-                        duration = SnackbarDuration.Short,
-                    )
+                    // Own coroutine: showSnackbar suspends until the snackbar is gone, and
+                    // awaiting it here would hold back every later event (an Undo included).
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            message = resources.getString(event.messageRes),
+                            duration = SnackbarDuration.Short,
+                        )
+                    }
                 }
                 is MaskedEmailListEvent.MaskArchived -> {
+                    // A newer archive supersedes the Undo still on screen. Its effect is about
+                    // to be cancelled before it can consume the result, and an unconsumed
+                    // navigation result would bring that snackbar back after this one.
+                    pendingUndo?.let { superseded ->
+                        handledUndo = superseded
+                        currentOnResultConsumed(superseded)
+                    }
                     pendingUndo = ListResult.Archived(event.id, event.previousState)
                     currentOnMaskArchived?.invoke(event.id)
                 }
@@ -223,13 +238,14 @@ fun MaskedEmailListScreen(
         }
         pendingCreated = null
     }
-    LaunchedEffect(highlightEmail, uiState.emails) {
-        val target = highlightEmail ?: return@LaunchedEffect
-        if (uiState.emails.any { it.email == target }) {
-            listState.animateScrollToItem(0)
-            delay(HIGHLIGHT_HOLD_MS)
-            highlightEmail = null
-        }
+    // Keyed on whether the target is in the list, not on the list: every emission of
+    // uiState.emails (each refetch) would otherwise restart the hold and scroll to the top again.
+    val highlightPresent = highlightEmail?.let { target -> uiState.emails.any { it.email == target } } == true
+    LaunchedEffect(highlightEmail, highlightPresent) {
+        if (highlightEmail == null || !highlightPresent) return@LaunchedEffect
+        listState.animateScrollToItem(0)
+        delay(HIGHLIGHT_HOLD_MS)
+        highlightEmail = null
     }
 
     LaunchedEffect(highlightEmail) {
@@ -275,7 +291,15 @@ fun MaskedEmailListScreen(
     var showTutorial by rememberSaveable { mutableStateOf(false) }
     var archiveConfirmId by rememberSaveable { mutableStateOf<String?>(null) }
     val archiveConfirmEmail = remember(archiveConfirmId, uiState.emails) {
-        archiveConfirmId?.let { id -> uiState.emails.find { it.id == id } }
+        archiveConfirmId?.let { id -> uiState.emails.find { it.id == id && it.state != EmailState.DELETED } }
+    }
+    // The target is gone (archived elsewhere, deleted, account switched): forget the id, or the
+    // dialog would pop back up if a later refetch brought a mask with that id back. Not while the
+    // list is still loading, where an empty list just means "not here yet".
+    LaunchedEffect(archiveConfirmId, archiveConfirmEmail, uiState.isLoading) {
+        if (archiveConfirmId != null && archiveConfirmEmail == null && !uiState.isLoading) {
+            archiveConfirmId = null
+        }
     }
     val localSearchFocus = remember { FocusRequester() }
     val effectiveSearchFocus = searchFocusRequester ?: localSearchFocus
@@ -296,14 +320,21 @@ fun MaskedEmailListScreen(
         )
     }
 
-    val shouldShow = session.isDemo && !tutorialCompleted &&
-        TutorialTarget.entries.all { it in tutorialBounds }
+    val tutorialEligible = session.isDemo && !tutorialCompleted
+    val tutorialBoundsReady = TutorialTarget.entries.all { it in tutorialBounds }
     val finishTutorial = {
         viewModel.markTutorialCompleted()
         showTutorial = false
     }
-    LaunchedEffect(session, tutorialCompleted, shouldShow) {
-        showTutorial = shouldShow
+    // Eligibility switches the tutorial off; missing bounds only hold back switching it on.
+    // After a rotation `tutorialBounds` starts empty for a frame, and treating that as "hide"
+    // made the overlay go hidden -> visible and restart from step 1.
+    LaunchedEffect(session, tutorialCompleted, tutorialBoundsReady) {
+        if (!tutorialEligible) {
+            showTutorial = false
+        } else if (tutorialBoundsReady) {
+            showTutorial = true
+        }
     }
 
     Box(
@@ -349,6 +380,7 @@ fun MaskedEmailListScreen(
             onRowRequestArchive = { email -> archiveConfirmId = email.id },
             onReauthenticate = onReauthenticate,
             onRefresh = viewModel::loadMaskedEmails,
+            onDismissError = viewModel::dismissError,
             onNavigateToCreate = onNavigateToCreate,
             onRandomMask = viewModel::createRandomMask,
             onNavigateToSettings = onNavigateToSettings,
@@ -389,6 +421,7 @@ internal fun MaskedEmailListContent(
     onTutorialBounds: (TutorialTarget, Rect) -> Unit,
     demoBanner: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    onDismissError: (() -> Unit)? = null,
     initialMenuExpanded: Boolean = false,
     selectedEmailId: String? = null,
     inPane: Boolean = false,
@@ -515,8 +548,10 @@ internal fun MaskedEmailListContent(
                 // stale would quietly misinform.
                 var lastCachedAt by remember { mutableStateOf(uiState.cachedAt) }
                 if (uiState.cachedAt != null) lastCachedAt = uiState.cachedAt
+                // A failed refresh puts an error banner on screen; two stacked banners
+                // both explaining the same trouble help nobody, so the error wins.
                 AnimatedVisibility(
-                    visible = uiState.cachedAt != null,
+                    visible = uiState.cachedAt != null && uiState.inlineError == null,
                     enter = expandVertically(expandSpatial) + fadeIn(enterEffects),
                     exit = shrinkVertically(shrinkSpatial) + fadeOut(exitEffects),
                 ) {
@@ -546,6 +581,7 @@ internal fun MaskedEmailListContent(
                             error = error,
                             onRetry = onRefresh,
                             onReauthenticate = onReauthenticate,
+                            onDismiss = onDismissError,
                             modifier = (if (inPane) Modifier else Modifier.readableWidth(ContentWidth.List))
                                 .padding(horizontal = ListGutter, vertical = 4.dp),
                         )

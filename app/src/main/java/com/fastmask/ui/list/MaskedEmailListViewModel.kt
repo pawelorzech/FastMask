@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.IOException
 import javax.inject.Inject
 
 @HiltViewModel
@@ -41,13 +42,18 @@ class MaskedEmailListViewModel @Inject constructor(
         if (_uiState.value.isCreatingRandom) return
         _uiState.update { it.copy(isCreatingRandom = true) }
         viewModelScope.launch {
-            maskedEmailRepository.createMaskedEmail(CreateMaskedEmailParams()).fold(
+            // finally: whatever ends this coroutine (an exception included) must release
+            // the flag, or the FAB spins forever and every later tap is ignored.
+            val result = try {
+                maskedEmailRepository.createMaskedEmail(CreateMaskedEmailParams())
+            } finally {
+                _uiState.update { it.copy(isCreatingRandom = false) }
+            }
+            result.fold(
                 onSuccess = { created ->
-                    _uiState.update { it.copy(isCreatingRandom = false) }
                     _events.send(MaskedEmailListEvent.RandomCreated(id = created.id, email = created.email))
                 },
                 onFailure = { error ->
-                    _uiState.update { it.copy(isCreatingRandom = false) }
                     _events.send(
                         MaskedEmailListEvent.RandomFailed(
                             UiErrors.messageRes(error, R.string.error_create_mask),
@@ -70,6 +76,7 @@ class MaskedEmailListViewModel @Inject constructor(
 
     /** Undo promises the previous state: a DISABLED mask must not come back accepting mail. */
     fun restoreMask(id: String, restoreTo: EmailState) {
+        clearMutationError()
         viewModelScope.launch {
             maskedEmailRepository.updateMaskedEmail(id, UpdateMaskedEmailParams(state = restoreTo))
                 .onFailure { error ->
@@ -84,6 +91,7 @@ class MaskedEmailListViewModel @Inject constructor(
     fun toggleMaskState(email: MaskedEmail) {
         if (email.state == EmailState.DELETED) return
         val next = if (email.state.isActive) EmailState.DISABLED else EmailState.ENABLED
+        clearMutationError()
         viewModelScope.launch {
             maskedEmailRepository.updateMaskedEmail(email.id, UpdateMaskedEmailParams(state = next))
                 .onFailure { error ->
@@ -96,6 +104,7 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun archiveMask(email: MaskedEmail) {
         if (email.state == EmailState.DELETED) return
+        clearMutationError()
         viewModelScope.launch {
             maskedEmailRepository.archiveMaskedEmail(email.id).fold(
                 onSuccess = {
@@ -108,6 +117,13 @@ class MaskedEmailListViewModel @Inject constructor(
                 },
             )
         }
+    }
+
+    /** The banner's dismiss: a failed mutation has no retry, so without this its error would stay until the next successful load. */
+    fun dismissError() = clearMutationError()
+
+    private fun clearMutationError() {
+        _uiState.update { if (it.error == null) it else it.copy(error = null) }
     }
 
     private val _uiState = MutableStateFlow(
@@ -144,7 +160,12 @@ class MaskedEmailListViewModel @Inject constructor(
         viewModelScope.launch { maskedEmailRepository.changes.collect { refreshMaskedEmails() } }
     }
 
-    fun loadMaskedEmails() = fetchFlight.request(true)
+    fun loadMaskedEmails() {
+        // A pull-to-refresh that lands while a silent refresh is in flight is only queued, and
+        // the queued run raises the flag later; without this the indicator snaps back at once.
+        _uiState.update { if (it.isLoading) it else it.copy(isLoading = true) }
+        fetchFlight.request(true)
+    }
 
     // Silent: a failed background refresh must not replace good data with an
     // error banner; slightly stale masks are better.
@@ -178,6 +199,10 @@ class MaskedEmailListViewModel @Inject constructor(
                 }
                 _uiState.update {
                     when {
+                        // Already showing the offline snapshot and the refresh failed for lack of a
+                        // connection: the "Offline" banner says exactly that. A second error banner
+                        // on top of it would only repeat it.
+                        it.cachedAt != null && error is IOException -> it.copy(isLoading = false)
                         cached != null && cached.masks.isNotEmpty() -> it.copy(
                             isLoading = false,
                             emails = cached.masks.mostRecentFirst(),

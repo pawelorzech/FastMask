@@ -14,6 +14,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -204,5 +205,79 @@ class ProViewModelTest {
             MonetizationEvent.PAYWALL_CLOSED,
             analytics.tracked.last().event,
         )
+    }
+
+    // --- purchase / restore exclusion, stuck spinner, celebration ---
+
+    @Test
+    fun `restore is ignored while a purchase is in flight`() = runTest {
+        repository.restoreResult = RestoreResult.NOTHING_TO_RESTORE
+        val vm = viewModel()
+        advanceUntilIdle()
+        val events = mutableListOf<ProUiEvent>()
+        val job = launch { vm.events.collect { events.add(it) } }
+
+        vm.buy(activity)
+        advanceUntilIdle()
+        vm.restore()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.restoreInFlight)
+        assertEquals(emptyList<ProUiEvent>(), events)
+        job.cancel()
+    }
+
+    @Test
+    fun `purchase is ignored while a restore is in flight`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.restore()
+        vm.buy(activity)
+        advanceUntilIdle()
+
+        assertEquals(0, repository.purchaseCalls)
+        assertFalse(vm.uiState.value.purchaseInFlight)
+    }
+
+    @Test
+    fun `buy spinner is released when the screen resumes without an outcome`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.buy(activity)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.purchaseInFlight)
+
+        vm.onScreenResumed()
+        advanceTimeBy(PLAY_RESULT_GRACE_MS - 1)
+        assertTrue(vm.uiState.value.purchaseInFlight)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.purchaseInFlight)
+    }
+
+    @Test
+    fun `resuming before any purchase was launched changes nothing`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.onScreenResumed()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.purchaseInFlight)
+        assertFalse(vm.uiState.value.celebrate)
+    }
+
+    @Test
+    fun `already owned answer to a buy tap celebrates`() = runTest {
+        repository.purchaseLaunch = PurchaseLaunch.ALREADY_OWNED
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.buy(activity)
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.celebrate)
+        assertFalse(vm.uiState.value.purchaseInFlight)
     }
 }

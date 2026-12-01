@@ -36,7 +36,9 @@ import com.fastmask.domain.model.Session
 import com.fastmask.ui.theme.FastMaskTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.fastmask.core.QuietWriteFailure
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -47,6 +49,7 @@ fun DemoBanner(
     viewModel: DemoBannerViewModel = hiltViewModel(),
 ) {
     val session by viewModel.session.collectAsState()
+    val exiting by viewModel.exitInFlight.collectAsState()
     if (!session.isDemo) return
 
     val haptic = LocalHapticFeedback.current
@@ -58,6 +61,7 @@ fun DemoBanner(
             }
         },
         modifier = modifier,
+        enabled = !exiting,
     )
 }
 
@@ -65,6 +69,7 @@ fun DemoBanner(
 fun DemoBannerContent(
     onSignInClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     // At large font scales the side-by-side layout leaves the text a sliver of width
     // and the banner eats a third of the list, so stack it.
@@ -87,6 +92,7 @@ fun DemoBannerContent(
                 )
                 TextButton(
                     onClick = onSignInClick,
+                    enabled = enabled,
                     modifier = Modifier.align(Alignment.End),
                 ) {
                     Icon(
@@ -118,7 +124,7 @@ fun DemoBannerContent(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onSignInClick) {
+            TextButton(onClick = onSignInClick, enabled = enabled) {
                 Text(
                     text = stringResource(R.string.demo_banner_signin),
                     style = MaterialTheme.typography.labelLargeEmphasized,
@@ -137,20 +143,22 @@ class DemoBannerViewModel @Inject constructor(
 
     val session: StateFlow<Session> = sessionRepository.session
 
+    /** Observable so the banner's button is disabled while the sign-out runs. */
+    private val _exitInFlight = MutableStateFlow(false)
+    val exitInFlight: StateFlow<Boolean> = _exitInFlight.asStateFlow()
+
     fun exitDemoMode(onDone: () -> Unit) {
-        if (exitInFlight) return
-        exitInFlight = true
+        // compareAndSet: two taps in one frame cannot both pass.
+        if (!_exitInFlight.compareAndSet(false, true)) return
         viewModelScope.launch(QuietWriteFailure) {
             try {
                 sessionRepository.signOut()
                 onDone()
             } finally {
-                exitInFlight = false
+                _exitInFlight.value = false
             }
         }
     }
-
-    private var exitInFlight = false
 }
 
 @Preview(name = "Demo banner", showBackground = true)

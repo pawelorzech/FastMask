@@ -143,6 +143,7 @@ internal fun WelcomeContent(
 
                 FilledTonalButton(
                     onClick = onEnterDemo,
+                    enabled = !isLoading,
                     shapes = ButtonDefaults.shapesFor(height),
                     contentPadding = ButtonDefaults.contentPaddingFor(height),
                     modifier = Modifier.fillMaxWidth().heightIn(min = height),
@@ -277,6 +278,9 @@ private fun Modifier.popIn(delayMillis: Int, playIntro: Boolean): Modifier {
         if (!settled) {
             delay(delayMillis.toLong())
             progress.animateTo(1f, spec)
+        } else {
+            // Reduced motion switched on mid-intro: finish at once, never freeze half-faded.
+            progress.snapTo(1f)
         }
     }
     return graphicsLayer {

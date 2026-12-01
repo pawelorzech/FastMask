@@ -87,8 +87,16 @@ internal fun SearchField(
     val state = rememberTextFieldState(query)
     val currentOnQueryChange by rememberUpdatedState(onQueryChange)
     val unechoed = remember { ArrayDeque<String>() }
+    val initialQuery = remember { query }
     LaunchedEffect(state) {
+        var first = true
         snapshotFlow { state.text.toString() }.collect { text ->
+            // snapshotFlow replays the starting text. That is not an edit the ViewModel has to
+            // echo; queued, it would later pass for the echo of an outside clear to "".
+            if (first) {
+                first = false
+                if (text == initialQuery) return@collect
+            }
             unechoed.addLast(text)
             currentOnQueryChange(text)
         }
