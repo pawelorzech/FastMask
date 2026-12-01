@@ -1,4 +1,7 @@
-Nowości w 1.17.0
+Nowości w 1.17.1
 
-• Okna dialogowe lekko rozmywają ekran pod spodem na urządzeniach, które to obsługują
-• Aplikacja stoi na najnowszym Jetpack Compose i stabilnym Material 3 Expressive
+• Blokada aplikacji zawsze wraca, gdy z niej wyjdziesz, nawet w trakcie uruchamiania
+• Każda szybko utworzona maska ma własne powiadomienie i własne Cofnij
+• Wyjście z edycji z niezapisanymi zmianami pyta o zgodę, także przez X i przy przełączaniu masek
+• Na Androidzie 13+ apka trzyma się języka wybranego w ustawieniach systemu
+• Poprawki zawieszonych wskaźników ładowania, podwójnych dotknięć tworzących dwie maski i cofania na tabletach i składakach

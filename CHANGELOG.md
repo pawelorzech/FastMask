@@ -6,6 +6,22 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.17.1] — 2026-12-01
+
+### Fixed
+- App lock: a rotation during cold start could save an "unlocked" state the next instance trusted, and a Home press before startup finished went unseen; both now fail closed.
+- Session: signing in ends a stored demo (the next cold start was booting into demo), entering the demo drops the token and the account's cached masks and exports.
+- Pro: a failed PRO→FREE disk write is retried, purchase waits for the cached entitlement, purchase and restore are mutually exclusive, the buy spinner cannot wedge; an acknowledge failure is retried and reported as "finishing activation" instead of "pending".
+- Quick masks: each mask has its own notification and Undo; an undo that times out says it could not be confirmed.
+- Masks workspace: back/Esc no longer bounces back into the detail, switching masks no longer stacks history, the create draft resets on every way out; X and switching masks confirm before dropping unsaved edits.
+- Detail: background reloads no longer end an in-flight save, stale responses are dropped, "Updated" appears only after the reload lands, the archive dialog is bound to its mask.
+- Create: a long pasted prefix is truncated instead of blocking Create; no second mask from a late tap after success.
+- Language: on Android 13+ the system per-app language is the source of truth.
+- Many smaller races: SingleFlight wedge, older refresh overwriting a newer snapshot (now an atomic file move), in-app update double start and stuck restart dialog, review prompt re-arming, crash-reporting opt-out race, settings export/logout double taps, snackbars blocking event handling, held share lost on a non-share intent, shape-morph rotation drift.
+
+### Build
+- `versionCode` 40 → 41, `versionName` "1.17.0" → "1.17.1".
+
 ## [1.17.0] — 2026-11-30
 
 ### Added
