@@ -6,17 +6,16 @@ This codebase is yours: what it's for and how it's built are your call, and you'
 
 Android app (Kotlin, Compose, Hilt, Retrofit) for Fastmail Masked Email over JMAP. Package `com.fastmask`, compileSdk 37.2, targetSdk 36, minSdk 26, AGP 9.5 (built-in Kotlin 2.2.20, Hilt on KSP), Gradle 9.6, JDK 17-21 (see `AGENTS.md` for JDK and `google-services.json` caveats). UI is Material 3 Expressive on Compose BOM 2026.11.01 (Compose 1.13, `material3` 1.5.0 from the BOM).
 
-## To-dos live in Flyt
+## To-dos live in Fizzy
 
 Last verified: 2026-12-01
 
-Paweł 2026-12-01: „niech we flycie żyje nasze życie developersko-produktowe”. The backlog of this app is the Flyt project **„FastMask”** (area Apki) on Paweł's account, reached with the `flyt` CLI (`flyt skill` prints the full guide; always pass `--json`).
+Paweł 2026-12-01: Flyt zamrożony (tag `sunset-2026-12-01` w repo Flyt), backlog apek żyje w self-hostowanym Fizzy na https://kanban.orzech.me (konto 2). Tablica tej apki: **„FastMask”** (board `03hc6ybjx8ayxtpquyfduwbh5`), kolumny **Do zrobienia** `03hc6yblljf0mxvqqozfa9jju` → **W robocie** `03hc6ybntaac6v0p129u7qk5p` → **Czeka na Pawła** `03hc6ybqkmm8rrbq84e5ueqqb`. CLI `fizzy` (profil `orzech` domyślny), zawsze `--json`. Pełny przebieg: skill `fizzywork`.
 
-- **„działaj”, „kontynuuj”, „co dalej”, "continue" (with no other task named): the first command is `flyt project "FastMask" --json`.** Order in the project is priority. Take the top open to-do that is not under the heading „Czeka na Pawła” (those wait for his decision: list them for him, don't do them), claim it, do it end to end, mark it done, then take the next one. When a to-do points at a file (ISA.md, HANDOFF.md, a plan), read that file for the details. Nothing open → say so and ask what next. ISA.md, HANDOFF.md and docs describe state and spec; when their old to-do lists disagree with Flyt, Flyt wins.
-- **New work, the moment it appears** (bug, idea, follow-up, „zrób to później”, Paweł's feedback, a step left for the next session): `flyt add "<title>" --project "FastMask" [--heading H] --note "context, files, source"`. No new to-do lists in repo files, Linear or Akiflow for this app.
-- **Working a to-do:** `flyt agent claim <id>` before starting (exit 4 = another agent has it, take a different one), `flyt agent note <id> "…"` for progress, `flyt done <id> --note "what was done, commit sha"` when it ships, then `flyt agent release <id>`. Not relevant any more: `flyt cancel <id>`, never delete.
-- **Decision from Paweł:** in a live session ask with AskUserQuestion; an agent running without him puts it on the to-do with `flyt ask <id> "<question>" --option A --option B`.
-- A gap in the `flyt` CLI goes to the project „Flyt — rozwój”, heading CLI (`flyt add "…" --project "Flyt — rozwój" --heading CLI --note "what you tried, what was missing"`).
+- **„działaj”, „kontynuuj”, „co dalej”, "continue" (bez innego zadania): pierwsza komenda `fizzy card list --board 03hc6ybjx8ayxtpquyfduwbh5 --column 03hc6yblljf0mxvqqozfa9jju --sort oldest --all --json`.** Złote karty pierwsze, potem najstarsze. Karty w „Czeka na Pawła” czekają na jego decyzję: wypisz je, nie rób. Karta odsyła do pliku (ISA.md, HANDOFF.md, plan) → przeczytaj go. Pusto → powiedz i zapytaj, co dalej. Stare listy zadań w ISA/HANDOFF/docs przegrywają z Fizzy.
+- **Nowa robota, od razu gdy się pojawi** (bug, pomysł, follow-up, uwaga Pawła, krok na następną sesję): `fizzy card create --board 03hc6ybjx8ayxtpquyfduwbh5 --title "…" --description "kontekst, pliki, źródło" --json`, potem `fizzy card column <nr> --column 03hc6yblljf0mxvqqozfa9jju` i ewentualnie `fizzy card tag <nr> --tag <tag>`. Żadnych nowych list w plikach repo, Linearze ani Akiflow.
+- **Praca nad kartą:** `fizzy card self-assign <nr>` + `fizzy card column <nr> --column 03hc6ybntaac6v0p129u7qk5p` przed startem (karta już w W robocie i przypisana = robi ją inny agent, weź inną), postęp `fizzy comment create --card <nr> --body "…"`, koniec: komentarz „co zrobione, jak sprawdzone, sha” i `fizzy card close <nr>`. Nieaktualne: komentarz + `fizzy card postpone <nr>`, nigdy delete.
+- **Decyzja Pawła:** w sesji na żywo AskUserQuestion; agent bez Pawła przenosi kartę do „Czeka na Pawła” (`fizzy card column <nr> --column 03hc6ybqkmm8rrbq84e5ueqqb`) i pisze komentarz „Pytanie: … A) … B) …, rekomendacja: …”.
 
 ## Commands
 
