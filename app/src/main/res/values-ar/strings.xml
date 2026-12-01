@@ -187,6 +187,7 @@
     <string name="action_close">إغلاق</string>
     <string name="pro_purchase_cancelled">تم إلغاء الشراء.</string>
     <string name="pro_purchase_failed">حدث خطأ ما. لم يتم تحديد رسوم لك.</string>
+    <string name="pro_purchase_activating">تم استلام الدفع. نُنهي التفعيل الآن — حاول مرة أخرى بعد قليل.</string>
     <string name="pro_billing_unavailable">Google Play billing غير متوفر على هذا الجهاز.</string>
     <string name="pro_restore_success">تم استعادة الشراء — أهلاً وسهلاً.</string>
     <string name="pro_restore_nothing">لم يتم العثور على عملية شراء سابقة في حسابك على Google.</string>
@@ -260,6 +261,7 @@
     <string name="quick_mask_undo">تراجع</string>
     <string name="quick_mask_undone">تم حذف القناع</string>
     <string name="quick_mask_undo_failed">تعذّر حذف القناع. افتح FastMask وحاول مرة أخرى.</string>
+    <string name="quick_mask_undo_unconfirmed">تعذّر تأكيد الحذف. ربما حُذف القناع بالفعل — تحقق من FastMask.</string>
     <string name="share_requires_sign_in">سجّل الدخول إلى FastMask لإنشاء قناع لهذا الرابط.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">جارٍ التنفيذ…</string>

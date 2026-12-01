@@ -55,7 +55,7 @@ class QuickMaskTileService : TileService() {
     @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openAppAndCollapse() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startActivityAndCollapse(createAppPendingIntent(this, QuickMaskSlot.CREATED))
+            startActivityAndCollapse(createAppPendingIntent(this, QuickMaskSlot.TILE_HAND_OFF))
         } else {
             @Suppress("DEPRECATION")
             startActivityAndCollapse(createAppLaunchIntent(this))

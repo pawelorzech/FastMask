@@ -187,6 +187,7 @@
     <string name="action_close">Закрыть</string>
     <string name="pro_purchase_cancelled">Покупка отменена.</string>
     <string name="pro_purchase_failed">Что-то пошло не так. С вас не снята плата.</string>
+    <string name="pro_purchase_activating">Платёж получен. Завершаем активацию — попробуйте ещё раз через минуту.</string>
     <string name="pro_billing_unavailable">Биллинг Google Play недоступен на этом устройстве.</string>
     <string name="pro_restore_success">Покупка восстановлена — добро пожаловать обратно.</string>
     <string name="pro_restore_nothing">На этом аккаунте Google не найдено предыдущих покупок.</string>
@@ -256,6 +257,7 @@
     <string name="quick_mask_undo">Отменить</string>
     <string name="quick_mask_undone">Маска удалена</string>
     <string name="quick_mask_undo_failed">Не удалось удалить маску. Откройте FastMask и попробуйте снова.</string>
+    <string name="quick_mask_undo_unconfirmed">Не удалось подтвердить удаление. Возможно, маска уже удалена — проверьте в FastMask.</string>
     <string name="share_requires_sign_in">Войдите в FastMask, чтобы создать маску для этой ссылки.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Выполняется…</string>

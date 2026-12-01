@@ -125,6 +125,22 @@ class ProViewModelTest {
     }
 
     @Test
+    fun `AckFailed event gets its own activation message, not the pending one`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.buy(activity)
+        advanceUntilIdle()
+        repository.eventsChannel.send(ProPurchaseEvent.AckFailed)
+        advanceUntilIdle()
+
+        val event = vm.events.first()
+        assertEquals(ProUiEvent.PurchaseActivating, event)
+        assertFalse(event == ProUiEvent.PurchasePending)
+        assertFalse(vm.uiState.value.purchaseInFlight)
+    }
+
+    @Test
     fun `pro status flows into ui state`() = runTest {
         val vm = viewModel()
         advanceUntilIdle()

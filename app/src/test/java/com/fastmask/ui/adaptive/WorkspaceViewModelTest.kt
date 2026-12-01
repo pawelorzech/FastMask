@@ -62,4 +62,68 @@ class WorkspaceViewModelTest {
         assertEquals("m-1", archived.id)
         assertEquals(EmailState.DISABLED, archived.previousState)
     }
+
+    @Test
+    fun `switching masks with a clean detail selects immediately`() {
+        val vm = WorkspaceViewModel(SavedStateHandle())
+        vm.selectEmail("m-1")
+
+        vm.requestSelectEmail("m-2", detailHasUnsavedEdits = false)
+
+        assertEquals(WorkspaceDetailPane.Detail("m-2"), vm.detailPane.value)
+        assertNull(vm.pendingSelection.value)
+    }
+
+    @Test
+    fun `switching masks with unsaved edits waits for confirmation`() {
+        val vm = WorkspaceViewModel(SavedStateHandle())
+        vm.selectEmail("m-1")
+
+        vm.requestSelectEmail("m-2", detailHasUnsavedEdits = true)
+
+        assertEquals(WorkspaceDetailPane.Detail("m-1"), vm.detailPane.value)
+        assertEquals("m-2", vm.pendingSelection.value)
+
+        vm.confirmPendingSelection()
+
+        assertEquals(WorkspaceDetailPane.Detail("m-2"), vm.detailPane.value)
+        assertNull(vm.pendingSelection.value)
+    }
+
+    @Test
+    fun `dismissing the discard dialog keeps the selection`() {
+        val vm = WorkspaceViewModel(SavedStateHandle())
+        vm.selectEmail("m-1")
+        vm.requestSelectEmail("m-2", detailHasUnsavedEdits = true)
+
+        vm.dismissPendingSelection()
+
+        assertEquals(WorkspaceDetailPane.Detail("m-1"), vm.detailPane.value)
+        assertNull(vm.pendingSelection.value)
+    }
+
+    @Test
+    fun `reselecting the open mask never asks and a pending switch survives recreation`() {
+        val handle = SavedStateHandle()
+        val vm = WorkspaceViewModel(handle)
+        vm.selectEmail("m-1")
+
+        vm.requestSelectEmail("m-1", detailHasUnsavedEdits = true)
+        assertNull(vm.pendingSelection.value)
+
+        vm.requestSelectEmail("m-2", detailHasUnsavedEdits = true)
+        assertEquals("m-2", WorkspaceViewModel(handle).pendingSelection.value)
+    }
+
+    @Test
+    fun `dirty edits do not gate selecting from the create pane or after the pane closes`() {
+        val vm = WorkspaceViewModel(SavedStateHandle())
+        vm.openCreate()
+        vm.requestSelectEmail("m-2", detailHasUnsavedEdits = true)
+        assertEquals(WorkspaceDetailPane.Detail("m-2"), vm.detailPane.value)
+
+        vm.requestSelectEmail("m-3", detailHasUnsavedEdits = true)
+        vm.clearDetail()
+        assertNull(vm.pendingSelection.value)
+    }
 }

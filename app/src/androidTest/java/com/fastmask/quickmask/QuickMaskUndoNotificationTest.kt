@@ -56,7 +56,7 @@ class QuickMaskUndoNotificationTest {
 
     @Test
     fun aFailedUndoCanBeTapped() {
-        notifier.showUndoResult(success = false)
+        notifier.showUndoResult(UndoOutcome.FAILED)
 
         assertNotNull(
             "the undo failure tells the user to open FastMask and carries no contentIntent — " +
@@ -67,7 +67,7 @@ class QuickMaskUndoNotificationTest {
 
     @Test
     fun aSuccessfulUndoCanBeTappedToo() {
-        notifier.showUndoResult(success = true)
+        notifier.showUndoResult(UndoOutcome.DONE)
 
         assertNotNull(
             "after a successful undo the app is still where the mask list is",
@@ -77,7 +77,7 @@ class QuickMaskUndoNotificationTest {
 
     @Test
     fun theUndoResultStaysOffTheLockScreen() {
-        notifier.showUndoResult(success = false)
+        notifier.showUndoResult(UndoOutcome.FAILED)
 
         assertEquals(
             "the undo result must stay off the lock screen like every other quick-mask " +

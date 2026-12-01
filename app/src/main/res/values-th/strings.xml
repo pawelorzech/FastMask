@@ -187,6 +187,7 @@
     <string name="action_close">ปิด</string>
     <string name="pro_purchase_cancelled">ยกเลิกการซื้อแล้ว</string>
     <string name="pro_purchase_failed">มีบางอย่างผิดปกติ คุณไม่ถูกเรียกเก็บเงิน</string>
+    <string name="pro_purchase_activating">ได้รับการชำระเงินแล้ว กำลังเปิดใช้งานให้เสร็จ — โปรดลองอีกครั้งในอีกสักครู่</string>
     <string name="pro_billing_unavailable">การเรียกเก็บเงิน Google Play ไม่พร้อมใช้งานบนอุปกรณ์นี้</string>
     <string name="pro_restore_success">คืนการซื้อแล้ว — ยินดีต้อนรับกลับมา</string>
     <string name="pro_restore_nothing">ไม่พบการซื้อครั้งก่อนในบัญชี Google นี้</string>
@@ -250,6 +251,7 @@
     <string name="quick_mask_undo">เลิกทำ</string>
     <string name="quick_mask_undone">ลบอีเมลซ่อนแล้ว</string>
     <string name="quick_mask_undo_failed">ไม่สามารถลบอีเมลซ่อนได้ เปิด FastMask แล้วลองอีกครั้ง</string>
+    <string name="quick_mask_undo_unconfirmed">ยืนยันการลบไม่สำเร็จ มาสก์อาจถูกลบไปแล้ว — ตรวจสอบใน FastMask</string>
     <string name="share_requires_sign_in">ลงชื่อเข้าใช้ FastMask เพื่อสร้างมาสก์สำหรับลิงก์นี้</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">กำลังดำเนินการ…</string>

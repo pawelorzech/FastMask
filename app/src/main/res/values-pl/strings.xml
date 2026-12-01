@@ -189,6 +189,7 @@
     <string name="action_close">Zamknij</string>
     <string name="pro_purchase_cancelled">Zakup anulowany.</string>
     <string name="pro_purchase_failed">Coś poszło nie tak. Nie pobrano opłaty.</string>
+    <string name="pro_purchase_activating">Płatność doszła. Kończymy aktywację — za chwilę spróbuj ponownie.</string>
     <string name="pro_billing_unavailable">Płatności Google Play są niedostępne na tym urządzeniu.</string>
     <string name="pro_restore_success">Zakup przywrócony — witaj z powrotem.</string>
     <string name="pro_restore_nothing">Nie znaleziono zakupu na tym koncie Google.</string>
@@ -258,6 +259,7 @@
     <string name="quick_mask_undo">Cofnij</string>
     <string name="quick_mask_undone">Maska usunięta</string>
     <string name="quick_mask_undo_failed">Nie udało się usunąć maski. Otwórz FastMask i spróbuj ponownie.</string>
+    <string name="quick_mask_undo_unconfirmed">Nie udało się potwierdzić usunięcia. Maska mogła już zniknąć — sprawdź w FastMask.</string>
     <string name="share_requires_sign_in">Zaloguj się w FastMask, aby utworzyć maskę dla tego linku.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Pracuję…</string>

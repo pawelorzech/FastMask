@@ -187,6 +187,7 @@
     <string name="action_close">Đóng</string>
     <string name="pro_purchase_cancelled">Hủy mua hàng.</string>
     <string name="pro_purchase_failed">Có điều gì đó không đúng. Bạn chưa bị tính phí.</string>
+    <string name="pro_purchase_activating">Đã nhận thanh toán. Đang hoàn tất kích hoạt — hãy thử lại sau giây lát.</string>
     <string name="pro_billing_unavailable">Thanh toán Google Play không khả dụng trên thiết bị này.</string>
     <string name="pro_restore_success">Mua hàng đã được khôi phục — chào mừng trở lại.</string>
     <string name="pro_restore_nothing">Không tìm thấy mua hàng trước đó trên tài khoản Google này.</string>
@@ -250,6 +251,7 @@
     <string name="quick_mask_undo">Hoàn tác</string>
     <string name="quick_mask_undone">Đã xóa email ẩn danh</string>
     <string name="quick_mask_undo_failed">Không thể xóa email ẩn danh. Mở FastMask rồi thử lại.</string>
+    <string name="quick_mask_undo_unconfirmed">Không xác nhận được việc xóa. Có thể mặt nạ đã bị xóa — hãy kiểm tra trong FastMask.</string>
     <string name="share_requires_sign_in">Đăng nhập vào FastMask để tạo địa chỉ ẩn danh cho liên kết này.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Đang xử lý…</string>

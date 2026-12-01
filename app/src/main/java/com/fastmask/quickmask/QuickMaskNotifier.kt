@@ -20,6 +20,12 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * [UNCONFIRMED]: the 8s window ran out before the server answered, so the mask
+ * may well be gone already; it must not be reported as a plain failure.
+ */
+enum class UndoOutcome { DONE, FAILED, UNCONFIRMED }
+
 @Singleton
 class QuickMaskNotifier @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -41,8 +47,8 @@ class QuickMaskNotifier @Inject constructor(
         // address is on the clipboard — that is where the user picks it up.
         val title = context.getString(R.string.quick_mask_created_title)
         val body = if (copied) context.getString(R.string.quick_mask_created_body) else null
-        postOrToast(QuickMaskSlot.CREATED, fallbackMessage = body ?: title) {
-            val openPendingIntent = createAppPendingIntent(context, QuickMaskSlot.CREATED)
+        postOrToast(createdNotificationId(id), fallbackMessage = body ?: title) {
+            val openPendingIntent = createAppPendingIntent(context, QuickMaskSlot.CREATED_OPEN)
             notification(title = title, text = body, contentIntent = openPendingIntent)
                 .addAction(
                     R.drawable.ic_quick_mask,
@@ -52,7 +58,7 @@ class QuickMaskNotifier @Inject constructor(
                 .addAction(
                     R.drawable.ic_quick_mask,
                     context.getString(R.string.quick_mask_undo),
-                    createUndoPendingIntent(context, QuickMaskSlot.CREATED, id),
+                    createUndoPendingIntent(context, id),
                 )
                 .build()
         }
@@ -60,13 +66,14 @@ class QuickMaskNotifier @Inject constructor(
 
     fun showFailure(@StringRes messageRes: Int) {
         val message = context.getString(messageRes)
-        postOrToast(QuickMaskSlot.FAILURE, fallbackMessage = message) {
+        postOrToast(QuickMaskSlot.FAILURE.notificationId, fallbackMessage = message) {
             notification(title = context.getString(R.string.app_name), text = message).build()
         }
     }
 
-    internal fun cancel(slot: QuickMaskSlot) {
-        NotificationManagerCompat.from(context).cancel(slot.notificationId)
+    /** Dismisses only this mask's "Mask created" notification. */
+    internal fun cancelCreated(maskId: String) {
+        NotificationManagerCompat.from(context).cancel(createdNotificationId(maskId))
     }
 
     /**
@@ -75,11 +82,15 @@ class QuickMaskNotifier @Inject constructor(
      * shade's blur — exactly where the user stands when they tap Undo — and
      * survives only as the fallback for a user who has denied notifications.
      */
-    fun showUndoResult(success: Boolean) {
+    fun showUndoResult(outcome: UndoOutcome) {
         val message = context.getString(
-            if (success) R.string.quick_mask_undone else R.string.quick_mask_undo_failed,
+            when (outcome) {
+                UndoOutcome.DONE -> R.string.quick_mask_undone
+                UndoOutcome.FAILED -> R.string.quick_mask_undo_failed
+                UndoOutcome.UNCONFIRMED -> R.string.quick_mask_undo_unconfirmed
+            },
         )
-        postOrToast(QuickMaskSlot.UNDO_RESULT, fallbackMessage = message) {
+        postOrToast(QuickMaskSlot.UNDO_RESULT.notificationId, fallbackMessage = message) {
             // The failure text tells the user to open FastMask and try again;
             // without a contentIntent, tapping the notification that says so did
             // nothing. Both outcomes get it — after a successful undo the app is
@@ -139,7 +150,7 @@ class QuickMaskNotifier @Inject constructor(
 
     @android.annotation.SuppressLint("MissingPermission") // guarded by canPost()
     private fun postOrToast(
-        slot: QuickMaskSlot,
+        notificationId: Int,
         fallbackMessage: String,
         buildNotification: () -> Notification,
     ) {
@@ -150,7 +161,7 @@ class QuickMaskNotifier @Inject constructor(
         }
 
         ensureChannel()
-        manager.notify(slot.notificationId, buildNotification())
+        manager.notify(notificationId, buildNotification())
     }
 
     // createNotificationChannel is a no-op for an id the system already knows:

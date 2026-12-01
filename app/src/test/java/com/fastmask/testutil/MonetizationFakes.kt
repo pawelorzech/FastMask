@@ -2,6 +2,7 @@ package com.fastmask.testutil
 
 import android.app.Activity
 import com.fastmask.data.billing.BillingDataSource
+import com.fastmask.data.billing.BillingErrorCode
 import com.fastmask.data.billing.BillingPurchase
 import com.fastmask.data.billing.BillingResponse
 import com.fastmask.domain.analytics.MonetizationAnalytics
@@ -50,6 +51,9 @@ class FakeBillingDataSource : BillingDataSource {
     var acknowledgeResponse: BillingResponse<Unit> = BillingResponse.Ok(Unit)
     var launchResponse: BillingResponse<Unit> = BillingResponse.Ok(Unit)
 
+    /** The next N acknowledge calls fail with NETWORK, then [acknowledgeResponse] applies. */
+    var acknowledgeFailuresFirst = 0
+
     val acknowledgedTokens = mutableListOf<String>()
     var launchCalls = 0
 
@@ -62,6 +66,10 @@ class FakeBillingDataSource : BillingDataSource {
 
     override suspend fun acknowledge(purchaseToken: String): BillingResponse<Unit> {
         acknowledgedTokens += purchaseToken
+        if (acknowledgeFailuresFirst > 0) {
+            acknowledgeFailuresFirst--
+            return BillingResponse.Error(BillingErrorCode.NETWORK)
+        }
         return acknowledgeResponse
     }
 

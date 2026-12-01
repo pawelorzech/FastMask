@@ -187,6 +187,7 @@
     <string name="action_close">閉じる</string>
     <string name="pro_purchase_cancelled">購入がキャンセルされました。</string>
     <string name="pro_purchase_failed">問題が発生しました。課金されていません。</string>
+    <string name="pro_purchase_activating">お支払いを確認しました。有効化を完了しています。しばらくしてからもう一度お試しください。</string>
     <string name="pro_billing_unavailable">このデバイスではGoogle Play の課金が利用できません。</string>
     <string name="pro_restore_success">購入が復元されました — おかえり。</string>
     <string name="pro_restore_nothing">このGoogleアカウントで以前の購入が見つかりません。</string>
@@ -250,6 +251,7 @@
     <string name="quick_mask_undo">取り消す</string>
     <string name="quick_mask_undone">マスクを削除しました</string>
     <string name="quick_mask_undo_failed">マスクを削除できませんでした。FastMask を開いてもう一度お試しください。</string>
+    <string name="quick_mask_undo_unconfirmed">削除を確認できませんでした。マスクはすでに削除されている可能性があります。FastMaskで確認してください。</string>
     <string name="share_requires_sign_in">このリンク用のマスクを作成するには FastMask にサインインしてください。</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">処理中…</string>

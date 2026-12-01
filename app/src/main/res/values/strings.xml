@@ -182,6 +182,7 @@
     <string name="action_close">Close</string>
     <string name="pro_purchase_cancelled">Purchase cancelled.</string>
     <string name="pro_purchase_failed">Something went wrong. You were not charged.</string>
+    <string name="pro_purchase_activating">Payment received. Finishing activation — give it a moment and try again.</string>
     <string name="pro_billing_unavailable">Google Play billing isn\'t available on this device.</string>
     <string name="pro_restore_success">Purchase restored — welcome back.</string>
     <string name="pro_restore_nothing">No previous purchase found on this Google account.</string>
@@ -257,6 +258,7 @@
     <string name="quick_mask_undo">Undo</string>
     <string name="quick_mask_undone">Mask deleted</string>
     <string name="quick_mask_undo_failed">Could not delete the mask. Open FastMask and try again.</string>
+    <string name="quick_mask_undo_unconfirmed">Could not confirm the deletion. The mask may already be gone — check in FastMask.</string>
     <string name="share_requires_sign_in">Sign in to FastMask to create a mask for this link.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Working…</string>

@@ -187,6 +187,7 @@
     <string name="action_close">닫기</string>
     <string name="pro_purchase_cancelled">구매가 취소되었습니다.</string>
     <string name="pro_purchase_failed">문제가 발생했습니다. 청구되지 않았습니다.</string>
+    <string name="pro_purchase_activating">결제가 확인되었습니다. 활성화를 마무리하는 중입니다. 잠시 후 다시 시도해 주세요.</string>
     <string name="pro_billing_unavailable">이 기기에서는 Google Play 청구를 사용할 수 없습니다.</string>
     <string name="pro_restore_success">구매가 복원됨 — 환영합니다.</string>
     <string name="pro_restore_nothing">이 Google 계정에서 이전 구매가 없습니다.</string>
@@ -250,6 +251,7 @@
     <string name="quick_mask_undo">실행 취소</string>
     <string name="quick_mask_undone">마스크 삭제됨</string>
     <string name="quick_mask_undo_failed">마스크를 삭제할 수 없습니다. FastMask를 열고 다시 시도하세요.</string>
+    <string name="quick_mask_undo_unconfirmed">삭제를 확인하지 못했습니다. 마스크가 이미 삭제되었을 수 있습니다. FastMask에서 확인해 주세요.</string>
     <string name="share_requires_sign_in">이 링크의 마스크를 만들려면 FastMask에 로그인하세요.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">처리 중…</string>

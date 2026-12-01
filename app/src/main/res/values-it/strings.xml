@@ -187,6 +187,7 @@
     <string name="action_close">Chiudi</string>
     <string name="pro_purchase_cancelled">Acquisto annullato.</string>
     <string name="pro_purchase_failed">Qualcosa è andato storto. Non ti è stato addebitato nulla.</string>
+    <string name="pro_purchase_activating">Pagamento ricevuto. Stiamo completando l\'attivazione: riprova tra un momento.</string>
     <string name="pro_billing_unavailable">La fatturazione di Google Play non è disponibile su questo dispositivo.</string>
     <string name="pro_restore_success">Acquisto ripristinato — bentornato.</string>
     <string name="pro_restore_nothing">Nessun acquisto precedente trovato su questo account Google.</string>
@@ -254,6 +255,7 @@
     <string name="quick_mask_undo">Annulla</string>
     <string name="quick_mask_undone">Maschera eliminata</string>
     <string name="quick_mask_undo_failed">Impossibile eliminare la maschera. Apri FastMask e riprova.</string>
+    <string name="quick_mask_undo_unconfirmed">Impossibile confermare l\'eliminazione. La maschera potrebbe essere già sparita: controlla in FastMask.</string>
     <string name="share_requires_sign_in">Accedi a FastMask per creare una maschera per questo link.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Elaborazione…</string>

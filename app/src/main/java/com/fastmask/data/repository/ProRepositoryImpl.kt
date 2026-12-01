@@ -19,6 +19,7 @@ import com.fastmask.domain.repository.RefreshResult
 import com.fastmask.domain.repository.RestoreResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -183,6 +184,7 @@ class ProRepositoryImpl @Inject constructor(
             return@withLock
         }
         val previous = _proStatus.value
+        var acknowledgeFailed = false
 
         val newStatus = when {
             proPurchase == null -> ProStatus.FREE
@@ -192,9 +194,18 @@ class ProRepositoryImpl @Inject constructor(
                 } else {
                     // Unlock only after Play confirms the acknowledgement; an
                     // unacknowledged purchase is refunded by Play in ~3 days.
-                    when (billing.acknowledge(proPurchase.purchaseToken)) {
+                    when (val ack = acknowledgeWithRetry(proPurchase.purchaseToken)) {
                         is BillingResponse.Ok -> ProStatus.PRO
-                        is BillingResponse.Error -> ProStatus.PENDING
+                        is BillingResponse.Error -> {
+                            // Charged but not yet acknowledged: stays locked, but this is
+                            // not a "payment pending" case and must not read as one.
+                            acknowledgeFailed = true
+                            analytics.track(
+                                MonetizationEvent.PURCHASE_FAILED,
+                                detail = "ACKNOWLEDGE_${ack.code.name}",
+                            )
+                            ProStatus.PENDING
+                        }
                     }
                 }
             }
@@ -228,7 +239,9 @@ class ProRepositoryImpl @Inject constructor(
         if (fromBuyFlow) {
             when (newStatus) {
                 ProStatus.PRO -> _events.send(ProPurchaseEvent.Completed)
-                ProStatus.PENDING -> {
+                ProStatus.PENDING -> if (acknowledgeFailed) {
+                    _events.send(ProPurchaseEvent.AckFailed)
+                } else {
                     analytics.track(MonetizationEvent.PURCHASE_PENDING)
                     _events.send(ProPurchaseEvent.Pending)
                 }
@@ -237,7 +250,24 @@ class ProRepositoryImpl @Inject constructor(
         }
     }
 
+    /**
+     * Acknowledging can fail transiently right after a purchase (network, Play
+     * service hiccup). A few quick attempts before giving up; the next
+     * reconciliation retries again anyway.
+     */
+    private suspend fun acknowledgeWithRetry(token: String): BillingResponse<Unit> {
+        var response = billing.acknowledge(token)
+        for (backoffMs in ACK_RETRY_BACKOFF_MS) {
+            if (response is BillingResponse.Ok) break
+            delay(backoffMs)
+            response = billing.acknowledge(token)
+        }
+        return response
+    }
+
     companion object {
+        /** Waits before attempts 2 and 3 (3 attempts in total). */
+        internal val ACK_RETRY_BACKOFF_MS = longArrayOf(500L, 1_500L)
         const val PRO_LIFETIME = "pro_lifetime"
     }
 }

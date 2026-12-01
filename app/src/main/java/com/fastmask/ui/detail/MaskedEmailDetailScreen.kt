@@ -110,6 +110,21 @@ fun MaskedEmailDetailScreen(
 
     val isDirty = uiState.hasChanges
     val onBack = rememberDiscardChangesGuard(isDirty, onLeave = onNavigateBack)
+    // The X next to the edit fields: closing edit mode drops the draft, so confirm like Back does.
+    // Tied to the mask it was opened for, since this screen outlives selection changes.
+    var discardEditsForId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(shownEmailId, isDirty) {
+        if (discardEditsForId != null && (discardEditsForId != shownEmailId || !isDirty)) discardEditsForId = null
+    }
+    if (discardEditsForId != null && discardEditsForId == shownEmailId && isDirty) {
+        DiscardChangesDialog(
+            onConfirm = {
+                discardEditsForId = null
+                viewModel.discardEdits()
+            },
+            onDismiss = { discardEditsForId = null },
+        )
+    }
 
     val updatedMessage = stringResource(R.string.email_detail_updated)
     val currentOnArchived by rememberUpdatedState(onArchived)
@@ -162,6 +177,9 @@ fun MaskedEmailDetailScreen(
         onSaveChanges = viewModel::saveChanges,
         onStartEditing = viewModel::startEditing,
         onDiscardEdits = viewModel::discardEdits,
+        onCloseEditing = {
+            if (isDirty) discardEditsForId = viewModel.emailId else viewModel.discardEdits()
+        },
         onCopyEmail = { addr -> copyToClipboard(context, addr) },
         onArchiveClick = { archiveDialogForId = viewModel.emailId },
     )
@@ -186,6 +204,7 @@ internal fun MaskedEmailDetailContent(
     onCopyEmail: (String) -> Unit,
     onArchiveClick: () -> Unit,
     showBackButton: Boolean = true,
+    onCloseEditing: () -> Unit = onDiscardEdits,
 ) {
     val scrollState = rememberScrollState()
     val revealPx = with(LocalDensity.current) { TITLE_REVEAL_SCROLL_DP.dp.toPx() }
@@ -310,6 +329,7 @@ internal fun MaskedEmailDetailContent(
                             onReauthenticate = onReauthenticate,
                             onStartEditing = onStartEditing,
                             onDiscardEdits = onDiscardEdits,
+                            onCloseEditing = onCloseEditing,
                             onCopyEmail = onCopyEmail,
                             onArchiveClick = onArchiveClick,
                         )
@@ -335,6 +355,7 @@ private fun DetailBody(
     onReauthenticate: () -> Unit,
     onStartEditing: () -> Unit,
     onDiscardEdits: () -> Unit,
+    onCloseEditing: () -> Unit,
     onCopyEmail: (String) -> Unit,
     onArchiveClick: () -> Unit,
 ) {
@@ -411,7 +432,7 @@ private fun DetailBody(
             ActionTooltip(label = editLabel) {
                 IconButton(
                     onClick = {
-                        if (editing) onDiscardEdits() else onStartEditing()
+                        if (editing) onCloseEditing() else onStartEditing()
                     },
                     enabled = !uiState.isUpdating && !uiState.isDeleting,
                     shapes = IconButtonDefaults.shapes(),

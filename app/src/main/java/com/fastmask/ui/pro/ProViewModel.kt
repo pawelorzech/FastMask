@@ -72,6 +72,7 @@ class ProViewModel @Inject constructor(
                     when (event) {
                         is ProPurchaseEvent.Completed -> ProUiEvent.PurchaseCompleted
                         is ProPurchaseEvent.Pending -> ProUiEvent.PurchasePending
+                        is ProPurchaseEvent.AckFailed -> ProUiEvent.PurchaseActivating
                         is ProPurchaseEvent.Cancelled -> ProUiEvent.PurchaseCancelled
                         is ProPurchaseEvent.Failed -> ProUiEvent.PurchaseFailed
                     }
@@ -196,6 +197,7 @@ enum class ProHaptic { NONE, CONFIRM, REJECT }
 sealed class ProUiEvent(@StringRes val message: Int, val haptic: ProHaptic = ProHaptic.NONE) {
     data object PurchaseCompleted : ProUiEvent(R.string.pro_purchase_success, ProHaptic.CONFIRM)
     data object PurchasePending : ProUiEvent(R.string.pro_purchase_pending)
+    data object PurchaseActivating : ProUiEvent(R.string.pro_purchase_activating)
     data object PurchaseCancelled : ProUiEvent(R.string.pro_purchase_cancelled)
     data object PurchaseFailed : ProUiEvent(R.string.pro_purchase_failed, ProHaptic.REJECT)
     data object BillingUnavailable : ProUiEvent(R.string.pro_billing_unavailable, ProHaptic.REJECT)

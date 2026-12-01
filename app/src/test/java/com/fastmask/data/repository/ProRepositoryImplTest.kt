@@ -3,6 +3,7 @@ package com.fastmask.data.repository
 import com.fastmask.data.billing.BillingErrorCode
 import com.fastmask.data.billing.BillingResponse
 import com.fastmask.data.local.ProEntitlementStore
+import com.fastmask.domain.analytics.MonetizationEvent
 import com.fastmask.domain.model.ProStatus
 import com.fastmask.domain.repository.ProPurchaseEvent
 import com.fastmask.domain.repository.PurchaseLaunch
@@ -89,6 +90,63 @@ class ProRepositoryImplTest {
         billing.acknowledgeResponse = BillingResponse.Ok(Unit)
         repo.refresh()
         assertEquals(ProStatus.PRO, repo.proStatus.value)
+    }
+
+    @Test
+    fun `acknowledgement is retried a bounded number of times then gives up`() = runTest {
+        billing.purchasesResponse =
+            BillingResponse.Ok(listOf(billingPurchase(acknowledged = false)))
+        billing.acknowledgeResponse = BillingResponse.Error(BillingErrorCode.NETWORK)
+        val repo = repository()
+        advanceUntilIdle()
+
+        repo.refresh()
+
+        assertEquals(listOf("token-abc", "token-abc", "token-abc"), billing.acknowledgedTokens)
+        assertEquals(ProStatus.PENDING, repo.proStatus.value)
+    }
+
+    @Test
+    fun `acknowledgement that succeeds on a retry unlocks pro`() = runTest {
+        billing.purchasesResponse =
+            BillingResponse.Ok(listOf(billingPurchase(acknowledged = false)))
+        billing.acknowledgeFailuresFirst = 2
+        val repo = repository()
+        advanceUntilIdle()
+
+        repo.refresh()
+
+        assertEquals(3, billing.acknowledgedTokens.size)
+        assertEquals(ProStatus.PRO, repo.proStatus.value)
+    }
+
+    @Test
+    fun `buy flow with failed acknowledgement emits AckFailed, not Pending`() = runTest {
+        billing.acknowledgeResponse = BillingResponse.Error(BillingErrorCode.NETWORK)
+        val repo = repository()
+        advanceUntilIdle()
+
+        billing.updates.emit(BillingResponse.Ok(listOf(billingPurchase(acknowledged = false))))
+        advanceUntilIdle()
+
+        // Charged but locked: never unlocked before Play confirms, never "payment pending".
+        assertEquals(ProStatus.PENDING, repo.proStatus.value)
+        assertEquals(ProPurchaseEvent.AckFailed, repo.events.first())
+        assertTrue(MonetizationEvent.PURCHASE_PENDING !in analytics.events())
+    }
+
+    @Test
+    fun `genuinely pending buy flow still tracks PURCHASE_PENDING`() = runTest {
+        val repo = repository()
+        advanceUntilIdle()
+
+        billing.updates.emit(
+            BillingResponse.Ok(listOf(billingPurchase(purchased = false, pending = true)))
+        )
+        advanceUntilIdle()
+
+        assertEquals(ProPurchaseEvent.Pending, repo.events.first())
+        assertTrue(MonetizationEvent.PURCHASE_PENDING in analytics.events())
     }
 
     @Test

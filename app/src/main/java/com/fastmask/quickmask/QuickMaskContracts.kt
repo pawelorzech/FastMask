@@ -3,6 +3,7 @@ package com.fastmask.quickmask
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import com.fastmask.MainActivity
 
 /**
@@ -15,13 +16,16 @@ internal const val ACTION_QUICK_MASK: String = "com.fastmask.action.QUICK_MASK"
 
 /**
  * Slots are separate because `notify` replaces whatever already sits under an
- * id: a failed create must not wipe the "Mask created" notification (and its
+ * id: a failed create must not wipe a "Mask created" notification (and its
  * Undo, the only way back from a mask created by accident), nor a success erase
  * an error the user has not read yet.
  *
  * Request codes are separate because FLAG_UPDATE_CURRENT rewrites the
  * PendingIntent registered under a (requestCode, intent) pair; two live
  * notifications sharing a code would overwrite each other's target.
+ *
+ * "Mask created" is not a slot: every mask gets its own notification and Undo,
+ * see [createdNotificationId].
  */
 internal sealed interface QuickMaskSlot {
     val notificationId: Int
@@ -30,14 +34,10 @@ internal sealed interface QuickMaskSlot {
         val openRequestCode: Int
     }
 
-    sealed interface HasUndo : QuickMaskSlot {
-        val undoRequestCode: Int
-    }
-
-    data object CREATED : OpensApp, HasUndo {
+    /** The tile's hand-off to the app; id reserved (formerly the shared "created" slot), never posted. */
+    data object TILE_HAND_OFF : OpensApp {
         override val notificationId = 7_301
         override val openRequestCode = 7_302
-        override val undoRequestCode = 7_303
     }
 
     data object FAILURE : QuickMaskSlot {
@@ -45,19 +45,41 @@ internal sealed interface QuickMaskSlot {
     }
 
     /**
-     * Result of "Undo". Its own id, because reusing [CREATED] would resurrect a
-     * notification the user just dismissed, and [FAILURE] may carry an error
-     * they have not read yet.
+     * Result of "Undo". Its own id, because reusing a created notification's id
+     * would resurrect one the user just dismissed, and [FAILURE] may carry an
+     * error they have not read yet.
      */
     data object UNDO_RESULT : OpensApp {
         override val notificationId = 7_305
         override val openRequestCode = 7_306
     }
 
+    /** Opens the app from a created-mask notification: same target for every mask. */
+    data object CREATED_OPEN : OpensApp {
+        override val notificationId = 7_307
+        override val openRequestCode = 7_308
+    }
+
     companion object {
-        val all: List<QuickMaskSlot> = listOf(CREATED, FAILURE, UNDO_RESULT)
+        val all: List<QuickMaskSlot> = listOf(TILE_HAND_OFF, FAILURE, UNDO_RESULT, CREATED_OPEN)
     }
 }
+
+/** First id handed to per-mask notifications; far above the fixed 73xx ids above. */
+internal const val CREATED_ID_BASE: Int = 100_000
+
+/**
+ * Stable per-mask notification id, derived from the mask id so that the Undo
+ * receiver (possibly in a recreated process) can cancel exactly this mask's
+ * notification. Never collides with the fixed slots; two masks could in theory
+ * hash alike, which costs one replaced notification, not a wrong undo (the
+ * Undo target travels in the intent, not in this id).
+ */
+internal fun createdNotificationId(maskId: String): Int =
+    CREATED_ID_BASE + (maskId.hashCode() and 0x3FFF_FFFF) % 1_000_000_000
+
+/** Distinct per mask so FLAG_UPDATE_CURRENT never rewrites another mask's Undo target. */
+internal fun undoRequestCode(maskId: String): Int = createdNotificationId(maskId)
 
 /** Flags for every PendingIntent here: immutable, so the system cannot rewrite where it goes. */
 internal const val QUICK_MASK_PENDING_FLAGS: Int =
@@ -71,18 +93,28 @@ internal fun createAppLaunchIntent(context: Context): Intent {
     return launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }
 
-internal fun createAppPendingIntent(context: Context, slot: QuickMaskSlot.OpensApp): PendingIntent =
+internal fun createAppPendingIntent(context: Context, requestCode: Int): PendingIntent =
     PendingIntent.getActivity(
         context,
-        slot.openRequestCode,
+        requestCode,
         createAppLaunchIntent(context),
         QUICK_MASK_PENDING_FLAGS,
     )
 
-internal fun createUndoPendingIntent(context: Context, slot: QuickMaskSlot.HasUndo, maskId: String): PendingIntent =
+internal fun createAppPendingIntent(context: Context, slot: QuickMaskSlot.OpensApp): PendingIntent =
+    createAppPendingIntent(context, slot.openRequestCode)
+
+/**
+ * The mask id is also encoded in the data URI: Intent.filterEquals ignores
+ * extras, so without it two masks' Undo intents would be the same PendingIntent
+ * whenever their request codes happen to match.
+ */
+internal fun createUndoPendingIntent(context: Context, maskId: String): PendingIntent =
     PendingIntent.getBroadcast(
         context,
-        slot.undoRequestCode,
-        Intent(context, QuickMaskUndoReceiver::class.java).putExtra(EXTRA_QUICK_MASK_ID, maskId),
+        undoRequestCode(maskId),
+        Intent(context, QuickMaskUndoReceiver::class.java)
+            .setData(Uri.Builder().scheme("fastmask").authority("quickmask-undo").appendPath(maskId).build())
+            .putExtra(EXTRA_QUICK_MASK_ID, maskId),
         QUICK_MASK_PENDING_FLAGS,
     )

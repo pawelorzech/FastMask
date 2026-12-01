@@ -68,6 +68,7 @@ import com.fastmask.ui.components.ConfirmDialog
 import com.fastmask.ui.components.expressive.MorphingShape
 import com.fastmask.ui.create.CreateMaskedEmailScreen
 import com.fastmask.ui.create.CreateMaskedEmailViewModel
+import com.fastmask.ui.detail.DiscardChangesDialog
 import com.fastmask.ui.detail.MaskedEmailDetailScreen
 import com.fastmask.ui.detail.MaskedEmailDetailViewModel
 import com.fastmask.ui.list.ListResult
@@ -95,6 +96,26 @@ fun MasksWorkspace(
     val searchFocusRequester = remember { FocusRequester() }
     var keyboardArchiveConfirmId by rememberSaveable { mutableStateOf<String?>(null) }
     val createVm: CreateMaskedEmailViewModel = hiltViewModel(key = "ws_create")
+    // Same instance the detail pane uses (same key and owner); read here so a switch to another
+    // mask can ask whether the open one holds unsaved edits.
+    val detailVm: MaskedEmailDetailViewModel = hiltViewModel(key = "ws_detail")
+    val pendingSelection by workspaceViewModel.pendingSelection.collectAsState()
+    val selectEmail: (String) -> Unit = { id ->
+        workspaceViewModel.requestSelectEmail(id, detailHasUnsavedEdits = detailVm.uiState.value.hasChanges)
+    }
+    if (pendingSelection != null) {
+        // Collected only while the dialog is up, so typing in the form does not recompose the workspace.
+        val detailDirty by detailVm.uiState.collectAsState()
+        if (detailDirty.hasChanges) {
+            DiscardChangesDialog(
+                onConfirm = workspaceViewModel::confirmPendingSelection,
+                onDismiss = workspaceViewModel::dismissPendingSelection,
+            )
+        } else {
+            // The draft vanished under the dialog (save finished, reset): just carry on.
+            LaunchedEffect(pendingSelection) { workspaceViewModel.confirmPendingSelection() }
+        }
+    }
     // One way out of the detail pane: drop a leftover Create draft, clear the selection, and let
     // the navigation effect below pop the pane. Callers must not navigate on their own.
     val closeDetail = {
@@ -217,7 +238,7 @@ fun MasksWorkspace(
                     } else {
                         (currentIndex + delta).coerceIn(0, items.lastIndex)
                     }
-                    workspaceViewModel.selectEmail(items[nextIndex].id)
+                    selectEmail(items[nextIndex].id)
                     true
                 },
             )
@@ -228,9 +249,7 @@ fun MasksWorkspace(
                     onNavigateToCreate = {
                         workspaceViewModel.openCreate()
                     },
-                    onNavigateToDetail = { emailId ->
-                        workspaceViewModel.selectEmail(emailId)
-                    },
+                    onNavigateToDetail = selectEmail,
                     onNavigateToSettings = onNavigateToSettings,
                     onSignInFromBanner = onSignInFromBanner,
                     onReauthenticate = onReauthenticate,
@@ -240,7 +259,7 @@ fun MasksWorkspace(
                     inPane = true,
                     onRandomCreated = { id, _ ->
                         if (!isSinglePane) {
-                            workspaceViewModel.selectEmail(id)
+                            selectEmail(id)
                         }
                     },
                     onMaskArchived = { archivedId ->
@@ -258,7 +277,6 @@ fun MasksWorkspace(
                 when (val pane = detailPane) {
                     WorkspaceDetailPane.None -> MaskDetailEmptyPlaceholder()
                     is WorkspaceDetailPane.Detail -> {
-                        val detailVm: MaskedEmailDetailViewModel = hiltViewModel(key = "ws_detail")
                         // Hand the selection to the detail ViewModel once per change, in composition,
                         // so frame 0 reads from the RAM cache synchronously without bouncing.
                         remember(detailVm) { DetailSelection() }.follow(detailVm, pane.emailId)

@@ -75,8 +75,8 @@ class QuickMaskUndoIdempotenceTest {
         runner.undo("m1")
         advanceUntilIdle()
 
-        verify(exactly = 1) { notifier.showUndoResult(success = true) }
-        verify(exactly = 0) { notifier.showUndoResult(success = false) }
+        verify(exactly = 1) { notifier.showUndoResult(UndoOutcome.DONE) }
+        verify(exactly = 0) { notifier.showUndoResult(UndoOutcome.FAILED) }
     }
 
     // Two different masks undone in sequence are both legitimate, so the guard
@@ -109,7 +109,7 @@ class QuickMaskUndoIdempotenceTest {
         advanceUntilIdle()
 
         coVerify(exactly = 2) { creator.undo("m1") }
-        verify(exactly = 1) { notifier.showUndoResult(success = true) }
+        verify(exactly = 1) { notifier.showUndoResult(UndoOutcome.DONE) }
     }
 
     @Test
@@ -122,7 +122,7 @@ class QuickMaskUndoIdempotenceTest {
         runner.undo("m1")
         advanceUntilIdle()
 
-        verify(exactly = 2) { notifier.cancel(QuickMaskSlot.CREATED) }
+        verify(exactly = 2) { notifier.cancelCreated("m1") }
     }
 
     // The context has no ClipboardManager, so the copy genuinely fails: the
@@ -185,13 +185,13 @@ class QuickMaskUndoIdempotenceTest {
         runner.undo("m1")
         advanceUntilIdle()
 
-        verify(exactly = 0) { notifier.showUndoResult(success = false) }
+        verify(exactly = 0) { notifier.showUndoResult(UndoOutcome.FAILED) }
         coEvery { creator.undo("m1") } returns true
         runner.undo("m1")
         advanceUntilIdle()
 
         coVerify(exactly = 2) { creator.undo("m1") }
-        verify(exactly = 1) { notifier.showUndoResult(success = true) }
+        verify(exactly = 1) { notifier.showUndoResult(UndoOutcome.DONE) }
     }
 
     @Test
@@ -207,20 +207,21 @@ class QuickMaskUndoIdempotenceTest {
         advanceTimeBy(QuickMaskUndoReceiver.GO_ASYNC_BUDGET_MS - 1)
 
         assertTrue("onFinished must run before the 10s BroadcastReceiver ANR ceiling", finished)
-        verify(exactly = 1) { notifier.showUndoResult(success = false) }
+        // The delete may have reached the server: never reported as a plain failure.
+        verify(exactly = 1) { notifier.showUndoResult(UndoOutcome.UNCONFIRMED) }
+        verify(exactly = 0) { notifier.showUndoResult(UndoOutcome.FAILED) }
 
         coEvery { creator.undo("m1") } returns true
         runner.undo("m1")
         advanceUntilIdle()
 
         coVerify(exactly = 2) { creator.undo("m1") }
-        verify(exactly = 1) { notifier.showUndoResult(success = true) }
+        verify(exactly = 1) { notifier.showUndoResult(UndoOutcome.DONE) }
     }
 
-    // Both masks share one CREATED slot, so the later create owns it. Undo for
-    // the earlier mask must not dismiss the newer mask's notification (and its Undo).
+    // Every mask has its own notification, so Undo for one mask cancels exactly that one.
     @Test
-    fun `undoing an older mask leaves the newer masks notification alone`() = runTest {
+    fun `undoing a mask cancels only that masks notification`() = runTest {
         coEvery { creator.create() } returnsMany listOf(
             QuickMaskResult.Created(id = "m1", email = "a@b.c"),
             QuickMaskResult.Created(id = "m2", email = "d@e.f"),
@@ -235,12 +236,15 @@ class QuickMaskUndoIdempotenceTest {
         runner.undo("m1")
         advanceUntilIdle()
 
-        verify(exactly = 0) { notifier.cancel(QuickMaskSlot.CREATED) }
+        verify(exactly = 1) { notifier.cancelCreated("m1") }
+        verify(exactly = 0) { notifier.cancelCreated("m2") }
+        verify(exactly = 1) { notifier.showCreated(id = "m1", copied = false) }
+        verify(exactly = 1) { notifier.showCreated(id = "m2", copied = false) }
         coVerify(exactly = 1) { creator.undo("m1") }
     }
 
     @Test
-    fun `undoing the mask that owns the slot dismisses its notification`() = runTest {
+    fun `undo dismisses the notification of the mask it belongs to`() = runTest {
         coEvery { creator.create() } returns QuickMaskResult.Created(id = "m1", email = "a@b.c")
         coEvery { creator.undo("m1") } returns true
         val runner = runner()
@@ -250,6 +254,18 @@ class QuickMaskUndoIdempotenceTest {
         runner.undo("m1")
         advanceUntilIdle()
 
-        verify(exactly = 1) { notifier.cancel(QuickMaskSlot.CREATED) }
+        verify(exactly = 1) { notifier.cancelCreated("m1") }
+    }
+
+    @Test
+    fun `a server error on undo is reported as failed, not unconfirmed`() = runTest {
+        coEvery { creator.undo("m1") } throws IllegalStateException("boom")
+        val runner = runner()
+
+        runner.undo("m1")
+        advanceUntilIdle()
+
+        verify(exactly = 1) { notifier.showUndoResult(UndoOutcome.FAILED) }
+        verify(exactly = 0) { notifier.showUndoResult(UndoOutcome.UNCONFIRMED) }
     }
 }

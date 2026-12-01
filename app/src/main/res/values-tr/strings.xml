@@ -187,6 +187,7 @@
     <string name="action_close">Kapat</string>
     <string name="pro_purchase_cancelled">Satın alma iptal edildi.</string>
     <string name="pro_purchase_failed">Bir hata oluştu. Sizden para alınmadı.</string>
+    <string name="pro_purchase_activating">Ödeme alındı. Etkinleştirme tamamlanıyor — birazdan tekrar deneyin.</string>
     <string name="pro_billing_unavailable">Google Play faturalandırması bu cihazda kullanılamıyor.</string>
     <string name="pro_restore_success">Satın alma geri yüklendi — hoş geldiniz.</string>
     <string name="pro_restore_nothing">Bu Google hesabında önceki satın alma bulunamadı.</string>
@@ -252,6 +253,7 @@
     <string name="quick_mask_undo">Geri al</string>
     <string name="quick_mask_undone">Maske silindi</string>
     <string name="quick_mask_undo_failed">Maske silinemedi. FastMask uygulamasını açıp tekrar deneyin.</string>
+    <string name="quick_mask_undo_unconfirmed">Silme işlemi doğrulanamadı. Maske zaten silinmiş olabilir — FastMask\'te kontrol edin.</string>
     <string name="share_requires_sign_in">Bu bağlantı için maske oluşturmak üzere FastMask hesabınıza giriş yapın.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">İşleniyor…</string>

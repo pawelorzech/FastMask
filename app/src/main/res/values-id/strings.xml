@@ -187,6 +187,7 @@
     <string name="action_close">Tutup</string>
     <string name="pro_purchase_cancelled">Pembelian dibatalkan.</string>
     <string name="pro_purchase_failed">Ada yang salah. Kamu tidak dikenai biaya.</string>
+    <string name="pro_purchase_activating">Pembayaran diterima. Aktivasi sedang diselesaikan — coba lagi sebentar lagi.</string>
     <string name="pro_billing_unavailable">Penagihan Google Play tidak tersedia di perangkat ini.</string>
     <string name="pro_restore_success">Pembelian dipulihkan — selamat datang kembali.</string>
     <string name="pro_restore_nothing">Tidak ada pembelian sebelumnya di akun Google ini.</string>
@@ -250,6 +251,7 @@
     <string name="quick_mask_undo">Batalkan</string>
     <string name="quick_mask_undone">Email tersamar dihapus</string>
     <string name="quick_mask_undo_failed">Tidak dapat menghapus email tersamar. Buka FastMask lalu coba lagi.</string>
+    <string name="quick_mask_undo_unconfirmed">Penghapusan tidak dapat dikonfirmasi. Masker mungkin sudah terhapus — periksa di FastMask.</string>
     <string name="share_requires_sign_in">Masuk ke FastMask untuk membuat alamat tersamar bagi tautan ini.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Memproses…</string>

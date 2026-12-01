@@ -187,6 +187,7 @@
     <string name="action_close">Schließen</string>
     <string name="pro_purchase_cancelled">Kauf storniert.</string>
     <string name="pro_purchase_failed">Es ist etwas schief gelaufen. Dir wurde nichts berechnet.</string>
+    <string name="pro_purchase_activating">Zahlung eingegangen. Die Aktivierung wird abgeschlossen — versuche es gleich noch einmal.</string>
     <string name="pro_billing_unavailable">Google Play Abrechnung ist auf diesem Gerät nicht verfügbar.</string>
     <string name="pro_restore_success">Kauf wiederhergestellt — willkommen zurück.</string>
     <string name="pro_restore_nothing">Kein vorheriger Kauf in diesem Google-Konto gefunden.</string>
@@ -252,6 +253,7 @@
     <string name="quick_mask_undo">Rückgängig</string>
     <string name="quick_mask_undone">Maske gelöscht</string>
     <string name="quick_mask_undo_failed">Die Maske konnte nicht gelöscht werden. Öffne FastMask und versuche es erneut.</string>
+    <string name="quick_mask_undo_unconfirmed">Das Löschen konnte nicht bestätigt werden. Die Maske ist womöglich schon weg — prüfe es in FastMask.</string>
     <string name="share_requires_sign_in">Melden Sie sich bei FastMask an, um eine Maske für diesen Link zu erstellen.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Wird ausgeführt…</string>

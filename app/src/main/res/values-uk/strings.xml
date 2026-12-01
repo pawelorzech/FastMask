@@ -187,6 +187,7 @@
     <string name="action_close">Закрити</string>
     <string name="pro_purchase_cancelled">Покупка скасована.</string>
     <string name="pro_purchase_failed">Щось пішло не так. Вам не було виставлено рахунок.</string>
+    <string name="pro_purchase_activating">Платіж отримано. Завершуємо активацію — спробуйте ще раз за хвилину.</string>
     <string name="pro_billing_unavailable">Біллінг Google Play недоступний на цьому пристрої.</string>
     <string name="pro_restore_success">Покупку відновлено — ласкаво просимо назад.</string>
     <string name="pro_restore_nothing">На цьому обліковому записі Google не знайдено попередніх покупок.</string>
@@ -256,6 +257,7 @@
     <string name="quick_mask_undo">Скасувати</string>
     <string name="quick_mask_undone">Маску видалено</string>
     <string name="quick_mask_undo_failed">Не вдалося видалити маску. Відкрийте FastMask і спробуйте ще раз.</string>
+    <string name="quick_mask_undo_unconfirmed">Не вдалося підтвердити видалення. Можливо, маску вже видалено — перевірте у FastMask.</string>
     <string name="share_requires_sign_in">Увійдіть у FastMask, щоб створити маску для цього посилання.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Виконується…</string>

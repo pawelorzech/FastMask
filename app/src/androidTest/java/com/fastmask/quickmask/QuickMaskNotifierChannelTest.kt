@@ -39,7 +39,7 @@ class QuickMaskNotifierChannelTest {
             context.packageName,
             "android.permission.POST_NOTIFICATIONS",
         )
-        manager.cancel(QuickMaskSlot.CREATED.notificationId)
+        manager.cancel(createdNotificationId("mask-1"))
     }
 
     @Test
@@ -84,7 +84,7 @@ class QuickMaskNotifierChannelTest {
 
         val posted = awaitNonNull("the created notification never reached the notification manager") {
             manager.activeNotifications
-                .firstOrNull { it.id == QuickMaskSlot.CREATED.notificationId }
+                .firstOrNull { it.id == createdNotificationId("mask-1") }
                 ?.notification
         }
 

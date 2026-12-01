@@ -187,6 +187,7 @@
     <string name="action_close">Fermer</string>
     <string name="pro_purchase_cancelled">Achat annulé.</string>
     <string name="pro_purchase_failed">Quelque chose s\'est mal passé. Vous n\'avez pas été facturé.</string>
+    <string name="pro_purchase_activating">Paiement reçu. Activation en cours — réessayez dans un instant.</string>
     <string name="pro_billing_unavailable">Google Play n\'est pas disponible sur cet appareil.</string>
     <string name="pro_restore_success">Achat restauré — bienvenue.</string>
     <string name="pro_restore_nothing">Aucun achat antérieur trouvé sur ce compte Google.</string>
@@ -254,6 +255,7 @@
     <string name="quick_mask_undo">Annuler</string>
     <string name="quick_mask_undone">Masque supprimé</string>
     <string name="quick_mask_undo_failed">Impossible de supprimer le masque. Ouvrez FastMask et réessayez.</string>
+    <string name="quick_mask_undo_unconfirmed">Suppression non confirmée. Le masque a peut-être déjà disparu — vérifiez dans FastMask.</string>
     <string name="share_requires_sign_in">Connectez-vous à FastMask pour créer un masque pour ce lien.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Traitement…</string>

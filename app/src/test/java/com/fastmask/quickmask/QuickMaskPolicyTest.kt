@@ -98,6 +98,28 @@ class QuickMaskPolicyTest {
         )
     }
 
+    // --- per-mask notifications ---------------------------------------------
+
+    @Test
+    fun `created notification ids are stable per mask and clear of the fixed slots`() {
+        val fixed = QuickMaskSlot.all.map { it.notificationId }.toSet()
+        val ids = listOf("m1", "m2", "mask-3", "Mf4a9c2", "").map { createdNotificationId(it) }
+
+        assertEquals(createdNotificationId("m1"), createdNotificationId("m1"))
+        assertEquals("ids collide: $ids", ids.size, ids.toSet().size)
+        assertTrue(ids.all { it >= CREATED_ID_BASE && it !in fixed })
+        assertTrue(ids.all { it >= 0 })
+    }
+
+    @Test
+    fun `undo request codes differ per mask and never hit a fixed code`() {
+        val fixedCodes = QuickMaskSlot.all.mapNotNull { (it as? QuickMaskSlot.OpensApp)?.openRequestCode }
+        val codes = listOf("m1", "m2", "m3").map { undoRequestCode(it) }
+
+        assertEquals(codes.size, codes.toSet().size)
+        assertTrue(codes.none { it in fixedCodes })
+    }
+
     // --- the slot table ------------------------------------------------------
     //
     // `notify` replaces whatever sits under the same id, and FLAG_UPDATE_CURRENT
@@ -111,7 +133,6 @@ class QuickMaskPolicyTest {
         val codes = QuickMaskSlot.all.flatMap {
             listOfNotNull(
                 (it as? QuickMaskSlot.OpensApp)?.openRequestCode,
-                (it as? QuickMaskSlot.HasUndo)?.undoRequestCode,
             )
         }
 

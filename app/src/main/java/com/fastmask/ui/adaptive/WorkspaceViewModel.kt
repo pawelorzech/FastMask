@@ -36,7 +36,37 @@ class WorkspaceViewModel @Inject constructor(
     val selectedEmailId: String?
         get() = (_detailPane.value as? WorkspaceDetailPane.Detail)?.emailId
 
+    /**
+     * A mask the user asked for while the open detail had unsaved edits. Non-null means the
+     * workspace shows the discard-changes dialog; the selection itself has not moved yet.
+     */
+    val pendingSelection: StateFlow<String?> = savedStateHandle.getStateFlow<String?>(KEY_PENDING, null)
+
+    /**
+     * Selects [emailId] unless the open detail holds unsaved edits ([detailHasUnsavedEdits]),
+     * in which case the switch waits for [confirmPendingSelection] or [dismissPendingSelection].
+     */
+    fun requestSelectEmail(emailId: String, detailHasUnsavedEdits: Boolean) {
+        if (emailId == selectedEmailId) return
+        if (detailHasUnsavedEdits && _detailPane.value is WorkspaceDetailPane.Detail) {
+            savedStateHandle[KEY_PENDING] = emailId
+        } else {
+            selectEmail(emailId)
+        }
+    }
+
+    /** Discards the draft by switching: the detail ViewModel resets its edits in openEmail. */
+    fun confirmPendingSelection() {
+        val target = savedStateHandle.get<String>(KEY_PENDING) ?: return
+        selectEmail(target)
+    }
+
+    fun dismissPendingSelection() {
+        savedStateHandle[KEY_PENDING] = null
+    }
+
     fun selectEmail(emailId: String) {
+        savedStateHandle[KEY_PENDING] = null
         savedStateHandle[KEY_MODE] = MODE_DETAIL
         savedStateHandle[KEY_EMAIL_ID] = emailId
         savedStateHandle.remove<String>(KEY_FOR_DOMAIN)
@@ -44,6 +74,7 @@ class WorkspaceViewModel @Inject constructor(
     }
 
     fun openCreate(forDomain: String = "") {
+        savedStateHandle[KEY_PENDING] = null
         savedStateHandle[KEY_MODE] = MODE_CREATE
         savedStateHandle.remove<String>(KEY_EMAIL_ID)
         savedStateHandle[KEY_FOR_DOMAIN] = forDomain
@@ -51,6 +82,7 @@ class WorkspaceViewModel @Inject constructor(
     }
 
     fun clearDetail() {
+        savedStateHandle[KEY_PENDING] = null
         savedStateHandle[KEY_MODE] = MODE_NONE
         savedStateHandle.remove<String>(KEY_EMAIL_ID)
         savedStateHandle.remove<String>(KEY_FOR_DOMAIN)
@@ -85,6 +117,7 @@ class WorkspaceViewModel @Inject constructor(
         const val KEY_MODE = "ws_detail_mode"
         const val KEY_EMAIL_ID = "ws_detail_email_id"
         const val KEY_FOR_DOMAIN = "ws_create_for_domain"
+        const val KEY_PENDING = "ws_pending_selection"
 
         const val MODE_NONE = "none"
         const val MODE_DETAIL = "detail"

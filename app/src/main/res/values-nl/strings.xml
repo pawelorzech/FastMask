@@ -187,6 +187,7 @@
     <string name="action_close">Sluiten</string>
     <string name="pro_purchase_cancelled">Aankoop geannuleerd.</string>
     <string name="pro_purchase_failed">Iets is fout gegaan. Je bent niet in rekening gebracht.</string>
+    <string name="pro_purchase_activating">Betaling ontvangen. De activering wordt afgerond — probeer het zo nog eens.</string>
     <string name="pro_billing_unavailable">Google Play-facturering is niet beschikbaar op dit apparaat.</string>
     <string name="pro_restore_success">Aankoop hersteld — welkom terug.</string>
     <string name="pro_restore_nothing">Geen eerdere aankoop op dit Google-account gevonden.</string>
@@ -252,6 +253,7 @@
     <string name="quick_mask_undo">Ongedaan maken</string>
     <string name="quick_mask_undone">Masker verwijderd</string>
     <string name="quick_mask_undo_failed">Kan het masker niet verwijderen. Open FastMask en probeer het opnieuw.</string>
+    <string name="quick_mask_undo_unconfirmed">Verwijderen kon niet worden bevestigd. Het masker is mogelijk al weg — controleer het in FastMask.</string>
     <string name="share_requires_sign_in">Meld u aan bij FastMask om een masker voor deze link te maken.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Bezig…</string>

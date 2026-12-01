@@ -187,6 +187,7 @@
     <string name="action_close">বন্ধ করুন</string>
     <string name="pro_purchase_cancelled">ক্রয় বাতিল করা হয়েছে।</string>
     <string name="pro_purchase_failed">কিছু ভুল হয়েছে। আপনাকে চার্জ করা হয়নি।</string>
+    <string name="pro_purchase_activating">পেমেন্ট পাওয়া গেছে। অ্যাক্টিভেশন শেষ হচ্ছে — একটু পরে আবার চেষ্টা করুন।</string>
     <string name="pro_billing_unavailable">Google Play এই ডিভাইসে উপলব্ধ নয়।</string>
     <string name="pro_restore_success">ক্রয় পুনরুদ্ধার করা হয়েছে — স্বাগতম।</string>
     <string name="pro_restore_nothing">এই Google অ্যাকাউন্টে কোনো পূর্ববর্তী ক্রয় পাওয়া যায়নি।</string>
@@ -252,6 +253,7 @@
     <string name="quick_mask_undo">পূর্ববর্তী অবস্থায় ফিরান</string>
     <string name="quick_mask_undone">মাস্ক মুছে ফেলা হয়েছে</string>
     <string name="quick_mask_undo_failed">মাস্ক মুছে ফেলা যায়নি। FastMask খুলে আবার চেষ্টা করুন।</string>
+    <string name="quick_mask_undo_unconfirmed">মুছে ফেলা নিশ্চিত করা যায়নি। মাস্কটি হয়তো আগেই মুছে গেছে — FastMask-এ দেখে নিন।</string>
     <string name="share_requires_sign_in">এই লিঙ্কের জন্য মাস্ক তৈরি করতে FastMask-এ সাইন ইন করুন।</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">চলছে…</string>
