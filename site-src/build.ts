@@ -214,6 +214,7 @@ ${m.body}
     <p class="links"><a href="${PRIVACY}">${t.footLinks.privacy}</a> <a href="https://pawelorzech.github.io/FastMask/terms.html">${t.footLinks.terms}</a> <a href="${GITHUB}">${t.footLinks.src}</a> <a href="mailto:pawel@orzech.me">${t.footLinks.contact}</a></p>
     <p class="fine">${t.footDisclaimer}</p>
     <p class="fine">${t.studio} <a href="https://pawel.orzech.me">Paweł Orzech</a></p>
+    <p class="fine"><a href="https://pnut.pl/">${m.lang === "en" ? "More apps from pnut" : "Więcej aplikacji od pnut"}</a></p>
   </div>
 </footer>
 </body>
@@ -613,6 +614,7 @@ write(
 <main class="wrap doc">
   <h1>Page not found</h1>
   <p>This page does not exist. <a href="/">Go to the FastMask home page</a> or read the <a href="/fastmail-masked-email-android/">guide to Fastmail masked email on Android</a>.</p>
+  <p><a href="https://pnut.pl/">More apps from pnut</a></p>
 </main>
 </body>
 </html>
@@ -657,6 +659,7 @@ Free, no ads. Optional one-time FastMask Pro purchase on Google Play (five accen
 - Guide, how to create and manage Fastmail masked email on Android: ${ORIGIN}/fastmail-masked-email-android/
 - Google Play: ${playRaw("llms")}
 - Source code and releases: ${GITHUB}
+- [More apps from the same developer](https://pnut.pl/)
 - Author: https://pawel.orzech.me
 `,
 );

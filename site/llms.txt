@@ -26,4 +26,5 @@ Free, no ads. Optional one-time FastMask Pro purchase on Google Play (five accen
 - Guide, how to create and manage Fastmail masked email on Android: https://fastmask.pnut.pl/fastmail-masked-email-android/
 - Google Play: https://play.google.com/store/apps/details?id=com.fastmask&referrer=utm_source%3Dfastmask.pnut.pl%26utm_medium%3Dweb%26utm_campaign%3Dllms
 - Source code and releases: https://github.com/pawelorzech/FastMask
+- [More apps from the same developer](https://pnut.pl/)
 - Author: https://pawel.orzech.me
