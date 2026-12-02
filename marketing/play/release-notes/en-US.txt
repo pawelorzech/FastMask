@@ -1,7 +1,4 @@
-What's new in 1.17.1
+What's new in 1.18.0
 
-• App lock now always comes back after you leave the app, even mid-startup
-• Each quick-created mask gets its own notification with its own Undo
-• Leaving an edit with unsaved changes asks first, also from X and when switching masks
-• The language you pick in Android settings is respected on Android 13+
-• Fixes for stuck spinners, double taps creating two masks, and back navigation on tablets and foldables
+• New Rate on Google Play row in Settings
+• After you buy Pro, we ask once for a review, never before

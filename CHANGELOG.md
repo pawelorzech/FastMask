@@ -6,6 +6,11 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.18.0] — 2026-12-02
+
+### Added
+- Settings: Rate on Google Play row. The review prompt now asks once after a Pro purchase is confirmed.
+
 ## [1.17.1] — 2026-12-01
 
 ### Fixed

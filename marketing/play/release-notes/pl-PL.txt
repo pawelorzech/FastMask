@@ -1,7 +1,4 @@
-Nowości w 1.17.1
+Nowości w 1.18.0
 
-• Blokada aplikacji zawsze wraca, gdy z niej wyjdziesz, nawet w trakcie uruchamiania
-• Każda szybko utworzona maska ma własne powiadomienie i własne Cofnij
-• Wyjście z edycji z niezapisanymi zmianami pyta o zgodę, także przez X i przy przełączaniu masek
-• Na Androidzie 13+ apka trzyma się języka wybranego w ustawieniach systemu
-• Poprawki zawieszonych wskaźników ładowania, podwójnych dotknięć tworzących dwie maski i cofania na tabletach i składakach
+• Nowy wiersz Oceń w Google Play w ustawieniach
+• Po zakupie Pro poprosimy raz o ocenę, wcześniej nigdy
