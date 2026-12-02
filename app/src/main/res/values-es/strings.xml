@@ -88,6 +88,7 @@
     <string name="settings_title">Configuración</string>
     <string name="settings_language">Idioma</string>
     <string name="settings_system_default">Predeterminado del sistema</string>
+    <string name="settings_rate">Valorar en Google Play</string>
     <string name="settings_contact">Contacto y comentarios</string>
     <string name="settings_contact_description">Envíanos tus comentarios</string>
     <string name="settings_logout">Cerrar sesión</string>

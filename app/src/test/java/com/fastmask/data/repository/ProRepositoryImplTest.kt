@@ -46,6 +46,7 @@ class ProRepositoryImplTest {
             store,
             analytics,
             CoroutineScope(SupervisorJob() + StandardTestDispatcher(testScheduler)),
+            mockk(relaxed = true),
         )
 
     // --- refresh / entitlement reconciliation ---

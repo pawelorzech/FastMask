@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mail
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.outlined.BugReport
@@ -492,6 +493,19 @@ internal fun SettingsContent(
                         leading = { Icon(Icons.Filled.Description, contentDescription = null) },
                         trailing = { ChevronIcon() },
                         onClick = { showLicensesDialog = true },
+                    )
+                }
+                add { index, count ->
+                    SettingsRow(
+                        index = index,
+                        count = count,
+                        label = stringResource(R.string.settings_rate),
+                        leading = { Icon(Icons.Filled.Star, contentDescription = null) },
+                        onClick = {
+                            if (!MoreApps.open(context, context.packageName)) {
+                                scope.launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
+                            }
+                        },
                     )
                 }
                 add { index, count ->

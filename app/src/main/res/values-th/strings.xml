@@ -88,6 +88,7 @@
     <string name="settings_title">การตั้งค่า</string>
     <string name="settings_language">ภาษา</string>
     <string name="settings_system_default">ค่าเริ่มต้นของระบบ</string>
+    <string name="settings_rate">ให้คะแนนใน Google Play</string>
     <string name="settings_contact">ติดต่อและความคิดเห็น</string>
     <string name="settings_contact_description">ส่งความคิดเห็นให้เรา</string>
     <string name="settings_logout">ออกจากระบบ</string>

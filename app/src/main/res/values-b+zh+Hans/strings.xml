@@ -88,6 +88,7 @@
     <string name="settings_title">设置</string>
     <string name="settings_language">语言</string>
     <string name="settings_system_default">跟随系统</string>
+    <string name="settings_rate">在 Google Play 上评分</string>
     <string name="settings_contact">联系与反馈</string>
     <string name="settings_contact_description">向我们发送反馈</string>
     <string name="settings_logout">退出登录</string>

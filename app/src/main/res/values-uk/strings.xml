@@ -88,6 +88,7 @@
     <string name="settings_title">Налаштування</string>
     <string name="settings_language">Мова</string>
     <string name="settings_system_default">Системна за замовчуванням</string>
+    <string name="settings_rate">Оцінити в Google Play</string>
     <string name="settings_contact">Зв\'язок та відгуки</string>
     <string name="settings_contact_description">Надішліть нам відгук</string>
     <string name="settings_logout">Вийти</string>

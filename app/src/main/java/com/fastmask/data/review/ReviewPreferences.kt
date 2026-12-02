@@ -47,8 +47,15 @@ class ReviewPreferences @Inject constructor(
         store.edit { it[ASKED] = true }
     }
 
+    suspend fun purchaseAsked(): Boolean = store.data.first()[PURCHASE_ASKED] ?: false
+
+    suspend fun markPurchaseAsked() {
+        store.edit { it[PURCHASE_ASKED] = true }
+    }
+
     private companion object {
         val CREATED = intPreferencesKey("masks_created")
         val ASKED = booleanPreferencesKey("review_asked")
+        val PURCHASE_ASKED = booleanPreferencesKey("review_asked_after_purchase")
     }
 }

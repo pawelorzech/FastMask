@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import com.fastmask.domain.review.ReviewTrigger
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -38,6 +39,7 @@ class ProRepositoryImpl @Inject constructor(
     private val store: ProEntitlementStore,
     private val analytics: MonetizationAnalytics,
     @ApplicationScope private val scope: CoroutineScope,
+    private val reviewTrigger: ReviewTrigger,
 ) : ProRepository {
 
     private val _proStatus = MutableStateFlow(ProStatus.FREE)
@@ -242,7 +244,10 @@ class ProRepositoryImpl @Inject constructor(
 
         if (fromBuyFlow) {
             when (newStatus) {
-                ProStatus.PRO -> _events.send(ProPurchaseEvent.Completed)
+                ProStatus.PRO -> {
+                    _events.send(ProPurchaseEvent.Completed)
+                    reviewTrigger.onProPurchased()
+                }
                 ProStatus.PENDING -> if (acknowledgeFailed) {
                     _events.send(ProPurchaseEvent.AckFailed)
                 } else {

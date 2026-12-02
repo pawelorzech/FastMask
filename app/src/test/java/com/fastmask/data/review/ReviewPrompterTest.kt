@@ -18,10 +18,13 @@ class ReviewPrompterTest {
 
     private var created = 0
     private var asked = false
+    private var purchaseAsked = false
     private val preferences = mockk<ReviewPreferences> {
         coEvery { alreadyAsked() } answers { asked }
         coEvery { recordMaskCreated() } answers { ++created }
         coEvery { markAsked() } answers { asked = true }
+        coEvery { purchaseAsked() } answers { purchaseAsked }
+        coEvery { markPurchaseAsked() } answers { purchaseAsked = true }
     }
 
     private val session = mockk<SessionRepository>()
@@ -115,5 +118,38 @@ class ReviewPrompterTest {
         first.join()
 
         assertEquals(1, launches)
+    }
+
+    @Test
+    fun `a confirmed Pro purchase makes the card due at once and a shown card latches both asks`() = runTest {
+        val p = prompter()
+        p.onProPurchased()
+        assertTrue(p.due.value)
+        p.launch(mockk(relaxed = true))
+        assertTrue(purchaseAsked)
+        assertTrue(asked)
+        assertFalse(p.due.value)
+        p.onProPurchased()
+        assertFalse(p.due.value)
+    }
+
+    @Test
+    fun `the purchase ask is once per install and not in demo`() = runTest {
+        val demo = prompter(demo = true)
+        demo.onProPurchased()
+        assertFalse(demo.due.value)
+        purchaseAsked = true
+        val p = prompter()
+        p.onProPurchased()
+        assertFalse(p.due.value)
+    }
+
+    @Test
+    fun `a card Play refused after a purchase is not latched`() = runTest {
+        shown = false
+        val p = prompter()
+        p.onProPurchased()
+        p.launch(mockk(relaxed = true))
+        assertFalse(purchaseAsked)
     }
 }

@@ -88,6 +88,7 @@
     <string name="settings_title">Ayarlar</string>
     <string name="settings_language">Dil</string>
     <string name="settings_system_default">Sistem Varsayılanı</string>
+    <string name="settings_rate">Google Play\'de puan ver</string>
     <string name="settings_contact">İletişim ve Geri Bildirim</string>
     <string name="settings_contact_description">Geri bildiriminizi gönderin</string>
     <string name="settings_logout">Çıkış Yap</string>

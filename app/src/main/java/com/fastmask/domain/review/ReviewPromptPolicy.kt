@@ -20,4 +20,10 @@ object ReviewPromptPolicy {
 
     fun shouldPrompt(createdMasks: Int, alreadyAsked: Boolean, isDemo: Boolean): Boolean =
         !alreadyAsked && !isDemo && createdMasks >= MIN_MASKS
+
+    /**
+     * The ask that follows a confirmed Pro purchase. It is a moment of its own, not a condition of the
+     * rating: Pro status never decides whether the mask-count prompt runs. Once per install, never in demo.
+     */
+    fun shouldPromptAfterPurchase(alreadyAsked: Boolean, isDemo: Boolean): Boolean = !alreadyAsked && !isDemo
 }

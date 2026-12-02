@@ -88,6 +88,7 @@
     <string name="settings_title">Instellingen</string>
     <string name="settings_language">Taal</string>
     <string name="settings_system_default">Systeemstandaard</string>
+    <string name="settings_rate">Beoordeel op Google Play</string>
     <string name="settings_contact">Contact en feedback</string>
     <string name="settings_contact_description">Stuur ons uw feedback</string>
     <string name="settings_logout">Uitloggen</string>

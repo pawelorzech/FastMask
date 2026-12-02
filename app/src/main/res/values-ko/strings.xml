@@ -88,6 +88,7 @@
     <string name="settings_title">설정</string>
     <string name="settings_language">언어</string>
     <string name="settings_system_default">시스템 기본값</string>
+    <string name="settings_rate">Google Play에서 평가하기</string>
     <string name="settings_contact">연락처 및 피드백</string>
     <string name="settings_contact_description">피드백을 보내주세요</string>
     <string name="settings_logout">로그아웃</string>

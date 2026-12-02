@@ -88,6 +88,7 @@
     <string name="settings_title">Pengaturan</string>
     <string name="settings_language">Bahasa</string>
     <string name="settings_system_default">Default Sistem</string>
+    <string name="settings_rate">Beri nilai di Google Play</string>
     <string name="settings_contact">Kontak &amp; Masukan</string>
     <string name="settings_contact_description">Kirimkan masukan Anda</string>
     <string name="settings_logout">Keluar</string>

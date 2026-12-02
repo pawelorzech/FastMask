@@ -88,6 +88,7 @@
     <string name="settings_title">設定</string>
     <string name="settings_language">言語</string>
     <string name="settings_system_default">システムの既定</string>
+    <string name="settings_rate">Google Play で評価する</string>
     <string name="settings_contact">お問い合わせとフィードバック</string>
     <string name="settings_contact_description">フィードバックを送信</string>
     <string name="settings_logout">ログアウト</string>

@@ -124,6 +124,7 @@
     <string name="settings_title">Settings</string>
     <string name="settings_language">Language</string>
     <string name="settings_system_default">System default</string>
+    <string name="settings_rate">Rate on Google Play</string>
     <string name="settings_contact">Send feedback</string>
     <string name="settings_contact_description">@string/support_email</string>
     <string name="settings_logout">Sign out</string>

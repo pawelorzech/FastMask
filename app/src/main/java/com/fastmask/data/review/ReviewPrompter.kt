@@ -29,6 +29,9 @@ class ReviewPrompter @Inject constructor(
     private val _due = MutableStateFlow(false)
     private val launching = AtomicBoolean(false)
 
+    /** The pending card follows a Pro purchase; set with [due], read and cleared by [launch]. */
+    private val purchaseDue = AtomicBoolean(false)
+
     /** True when a success moment has earned the prompt and it has not been shown yet. */
     val due: StateFlow<Boolean> = _due.asStateFlow()
 
@@ -44,6 +47,16 @@ class ReviewPrompter @Inject constructor(
         }
     }
 
+    override suspend fun onProPurchased() {
+        runSuspendCatching {
+            if (preferences.purchaseAsked()) return@runSuspendCatching
+            if (ReviewPromptPolicy.shouldPromptAfterPurchase(alreadyAsked = false, isDemo = sessionRepository.current().isDemo)) {
+                purchaseDue.set(true)
+                _due.value = true
+            }
+        }
+    }
+
     /**
      * Shows the card and latches "asked" only if Play really showed it, so a device without
      * Play stays eligible for the day it gets one.
@@ -54,10 +67,17 @@ class ReviewPrompter @Inject constructor(
         if (!launching.compareAndSet(false, true)) return
         try {
             _due.value = false
+            val afterPurchase = purchaseDue.getAndSet(false)
             if (launcher.launch(activity)) {
                 // Not cancellable: the card was shown, so losing the latch to a lifecycle
                 // cancellation here would ask again.
-                withContext(NonCancellable) { runSuspendCatching { preferences.markAsked() } }
+                // A card shown after a purchase also counts as the mask-count ask: no second card on its heels.
+                withContext(NonCancellable) {
+                    runSuspendCatching {
+                        if (afterPurchase) preferences.markPurchaseAsked()
+                        preferences.markAsked()
+                    }
+                }
                 // A mask created while the card was up re-armed `due`; it was asked now.
                 _due.value = false
             }

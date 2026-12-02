@@ -88,6 +88,7 @@
     <string name="settings_title">সেটিংস</string>
     <string name="settings_language">ভাষা</string>
     <string name="settings_system_default">সিস্টেম ডিফল্ট</string>
+    <string name="settings_rate">Google Play-তে রেট দিন</string>
     <string name="settings_contact">যোগাযোগ এবং প্রতিক্রিয়া</string>
     <string name="settings_contact_description">আমাদের আপনার প্রতিক্রিয়া পাঠান</string>
     <string name="settings_logout">লগআউট</string>

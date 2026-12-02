@@ -109,6 +109,7 @@
     <string name="settings_title">Ustawienia</string>
     <string name="settings_language">Język</string>
     <string name="settings_system_default">Systemowy</string>
+    <string name="settings_rate">Oceń w Google Play</string>
     <string name="settings_contact">Wyślij opinię</string>
     <string name="settings_contact_description">@string/support_email</string>
     <string name="settings_logout">Wyloguj</string>

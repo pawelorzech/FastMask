@@ -88,6 +88,7 @@
     <string name="settings_title">الإعدادات</string>
     <string name="settings_language">اللغة</string>
     <string name="settings_system_default">الافتراضي للنظام</string>
+    <string name="settings_rate">قيّم التطبيق على Google Play</string>
     <string name="settings_contact">التواصل والملاحظات</string>
     <string name="settings_contact_description">أرسل لنا ملاحظاتك</string>
     <string name="settings_logout">تسجيل الخروج</string>

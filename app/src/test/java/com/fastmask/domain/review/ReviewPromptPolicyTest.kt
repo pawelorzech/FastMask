@@ -33,4 +33,11 @@ class ReviewPromptPolicyTest {
         assertFalse(ask(ReviewPromptPolicy.MIN_MASKS, demo = true))
         assertFalse(ask(100, demo = true))
     }
+
+    @Test
+    fun `after a purchase it asks once and never in demo`() {
+        assertTrue(ReviewPromptPolicy.shouldPromptAfterPurchase(alreadyAsked = false, isDemo = false))
+        assertFalse(ReviewPromptPolicy.shouldPromptAfterPurchase(alreadyAsked = true, isDemo = false))
+        assertFalse(ReviewPromptPolicy.shouldPromptAfterPurchase(alreadyAsked = false, isDemo = true))
+    }
 }

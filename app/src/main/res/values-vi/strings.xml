@@ -88,6 +88,7 @@
     <string name="settings_title">Cài đặt</string>
     <string name="settings_language">Ngôn ngữ</string>
     <string name="settings_system_default">Mặc định hệ thống</string>
+    <string name="settings_rate">Đánh giá trên Google Play</string>
     <string name="settings_contact">Liên hệ &amp; Phản hồi</string>
     <string name="settings_contact_description">Gửi phản hồi cho chúng tôi</string>
     <string name="settings_logout">Đăng xuất</string>
