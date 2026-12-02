@@ -622,6 +622,7 @@ write(
 );
 
 const bots = ["*", "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Google-Extended", "Applebot-Extended"];
+write("ef85ca1822bd38c7b82c2a3892a3e389.txt", "ef85ca1822bd38c7b82c2a3892a3e389\n");
 write("robots.txt", bots.map((b) => `User-agent: ${b}\nAllow: /\n`).join("\n") + `\nSitemap: ${ORIGIN}/sitemap.txt\n`);
 
 write(
