@@ -3,6 +3,16 @@
 import { mkdirSync, writeFileSync, copyFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+// Umami, self-hosted and cookieless: tracker on every page, store clicks as "play-click" events.
+// Same rules as ~/.claude/skills/ship/Tools/UmamiTag.ts (production host only, Do Not Track honoured, no SRI).
+const UMAMI = "https://analityka.tri.ovh";
+const UMAMI_TAG = `<script defer src="${UMAMI}/script.js" data-website-id="dce8542c-5a4e-4d0c-a2ca-ca88deea0b4d" data-domains="fastmask.pnut.pl" data-do-not-track="true"></script>`;
+const withUmami = (rel: string, s: string) =>
+  rel.endsWith(".html")
+    ? s.replace("</head>", `${UMAMI_TAG}\n</head>`).replace(/<a (?=[^>]*href="https:\/\/play\.google\.com\/)/g, '<a data-umami-event="play-click" ')
+    : s;
+
+
 const ROOT = join(import.meta.dir, "..");
 const SITE = join(ROOT, "site");
 const ORIGIN = "https://fastmask.pnut.pl";
@@ -590,7 +600,7 @@ function intent(lang: Lang): string {
 function write(rel: string, content: string) {
   const f = join(SITE, rel);
   mkdirSync(dirname(f), { recursive: true });
-  writeFileSync(f, content);
+  writeFileSync(f, withUmami(f, content));
 }
 
 write("index.html", home("en"));
@@ -668,7 +678,7 @@ Free, no ads. Optional one-time FastMask Pro purchase on Google Play (five accen
 write(
   "_headers",
   `/*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://analityka.tri.ovh; style-src 'self'; img-src 'self'; font-src 'self'; connect-src https://analityka.tri.ovh; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests
   Referrer-Policy: strict-origin-when-cross-origin
   X-Content-Type-Options: nosniff
   Permissions-Policy: geolocation=(), camera=(), microphone=(), interest-cohort=()
