@@ -32,8 +32,22 @@ data class MaskedEmail(
     val siteDomain: String?
         get() = forDomain?.takeIf { it.isNotBlank() }
 
+    /**
+     * [siteDomain] as a person names the site: "allegro.pl", not "https://www.allegro.pl". The app
+     * stores the domain as an origin (see MaskedEmailMetadata.normalizeForDomain), so the raw value
+     * starts with the scheme and gave every site-bound mask the avatar initial "H".
+     */
+    val siteHost: String?
+        get() = siteDomain?.let { raw ->
+            raw.trim()
+                .substringAfter("://", raw.trim())
+                .substringBefore('/')
+                .removePrefix("www.")
+                .ifBlank { raw.trim() }
+        }
+
     val avatarSeed: String
-        get() = siteDomain ?: email
+        get() = siteHost ?: email
 }
 
 /** The `@SerialName`s are Fastmail's JMAP wire values. */

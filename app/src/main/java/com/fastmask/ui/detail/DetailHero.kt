@@ -83,8 +83,7 @@ internal fun Hero(email: MaskedEmail) {
         ) {
             StateChip(state = email.state)
             Text(
-                text = email.forDomain?.takeIf { it.isNotBlank() }
-                    ?: stringResource(R.string.email_detail_no_domain),
+                text = email.siteHost ?: stringResource(R.string.email_detail_no_domain),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f, fill = false),

@@ -3,6 +3,7 @@ package com.fastmask.ui.list
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -36,11 +37,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.domain.model.EmailState
@@ -85,14 +83,7 @@ internal fun MaskRow(
         RelativeTime.format(context, timeBucket)
     }
     val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val headline = remember(email.email, mutedColor) {
-        val parts = addressWrapParts(email.email)
-        buildAnnotatedString {
-            append(parts.local)
-            withStyle(SpanStyle(color = mutedColor)) { append(parts.domain) }
-        }
-    }
-    val domain = email.siteDomain
+    val domain = email.siteHost
     val note = email.description?.takeIf { it.isNotBlank() }
     // At large font scales the timestamp / state chip beside the address left it a few
     // characters ("sha…"). Past this threshold they move under the address instead.
@@ -188,22 +179,34 @@ internal fun MaskRow(
             }
         },
         headline = {
-            // The address is the row's identity: wrap it rather than cut off the domain.
-            // Semantics carry the plain address (the display text has invisible wrap hints)
-            // and still expose the real layout, so accessibility and tests see what is drawn.
+            // The address is the row's identity. Masks sharing a long prefix differ at the end of
+            // the local part, so a local part that does not fit is cut in the middle, never at the
+            // end, and the @domain keeps its own line. Semantics carry the plain address (the drawn
+            // text has wrap hints and maybe an ellipsis) and expose the real layout for tests.
             var addressLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
-            Text(
-                text = headline,
-                maxLines = if (compact) 4 else 2,
-                overflow = TextOverflow.Ellipsis,
-                onTextLayout = { addressLayout = it },
+            Column(
                 modifier = Modifier.clearAndSetSemantics {
                     text = AnnotatedString(email.email)
                     getTextLayoutResult { results ->
                         addressLayout?.let { results.add(it); true } ?: false
                     }
                 },
-            )
+            ) {
+                MiddleTruncatedText(
+                    text = email.localPart,
+                    maxLines = if (compact) 3 else 1,
+                    display = ::joinedLocal,
+                    onTextLayout = { addressLayout = it },
+                )
+                if (email.domainPart.isNotEmpty()) {
+                    Text(
+                        text = "@" + email.domainPart,
+                        color = mutedColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         },
     )
 
