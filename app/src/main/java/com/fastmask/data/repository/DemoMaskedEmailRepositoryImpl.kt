@@ -22,6 +22,10 @@ import javax.inject.Singleton
 @Singleton
 class DemoMaskedEmailRepositoryImpl @Inject constructor() : MaskedEmailRepository {
 
+    /** Debug builds swap this for break-UI fixtures (src/debug FixtureReceiver); release keeps [demoMasks]. */
+    @Volatile
+    internal var seed: (Instant) -> List<MaskedEmail> = ::demoMasks
+
     private val state = MutableStateFlow(demoMasks(Instant.now()))
 
     private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -29,7 +33,13 @@ class DemoMaskedEmailRepositoryImpl @Inject constructor() : MaskedEmailRepositor
 
     /** Restores the seed masks, dated relative to [now] so they look as fresh as when demo mode was first entered. */
     fun reset(now: Instant = Instant.now()) {
-        state.value = demoMasks(now)
+        state.value = seed(now)
+    }
+
+    /** [reset] plus a change signal, so an open list picks up a fixture swap at once. */
+    internal fun reseed(now: Instant = Instant.now()) {
+        reset(now)
+        _changes.tryEmit(Unit)
     }
 
     override suspend fun getMaskedEmails(): Result<List<MaskedEmail>> {
