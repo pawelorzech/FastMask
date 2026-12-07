@@ -38,6 +38,10 @@ Broken przed: (Z1) każda maska z domeną zapisaną przez apkę jako origin (`ht
 
 Po: `MaskedEmail.siteHost` (host bez schematu i `www.`) w awatarze, linii pod adresem i chipie szczegółów (`domain/model/MaskedEmail.kt`, `ui/detail/DetailHero.kt`). Część lokalna adresu w wierszu cięta w środku do 1 linii (3 przy dużej czcionce), `@domena` zawsze w osobnej linii (`ui/list/MiddleTruncation.kt`, `ui/list/MaskRow.kt`). Dowód: zrzut po zmianach — awatary A/B/A/K/Q, „bartholo…ling.q9xe”, „aleksandr…rzed.k3fz” vs „aleksand…zed.k3fa”; 200% ciemny — „aleksandra_wisn / iewska_…_listop / ad_wyprzed.k3fz” + „@fastmail.com”. Testy: `MaskedEmailSiteHostTest` (4), `MiddleTruncationTest` (5).
 
+Wąski wiersz (< 360 dp: telefon 360 dp, panel listy na foldable): czas i chip stanu przechodzą pod adres, więc typowe adresy zostają całe. Zrzut 360 dp: „sharp.flame138”, „quiet.harbor942”, „warm.silk862” w całości; 411 dp bez zmian. Testy instrumentalne `MaskRowLargeFontTest` sprawdzają narysowany tekst (bez „…” dla typowych przy 200%, 411 dp i 328 dp; środek ucięty, początek i `.k3fz` zostają dla długiego). `connectedDebugAndroidTest` na emulatorze API 36.1: 80 testów, 0 porażek.
+
+1000 masek, A/B na tym samym emulatorze (debug, programowy GPU, 3 przebiegi): przed p50 36/40/16 ms, janky 22/44/76%; po p50 32/30/32 ms, janky 25/37/71%. W granicach szumu; pomiar na R8 i telefonie: karta #281.
+
 Trzyma się: polskie liczebniki (0 aktywnych / 1 aktywna / 2 aktywne / 692 aktywne), pusta lista i brak wyników, HTML w opisie jako tekst, hero zawija cały adres przy 200%, brak kolorów na sztywno w ciemnym.
 
 ### ISC-2 motion review
@@ -51,7 +55,7 @@ Werdykt przed: Block. Poprawione:
 - R7 podgląd adresu przy tworzeniu bez pulsu na każdy znak (`ui/create/CreateMaskedEmailScreen.kt`)
 - R8 odblokowanie: 550 → 120 ms (na haptykę), odsłonięcie `defaultSpatial` zamiast `slowSpatial` (`ui/lock/LockScreen.kt`, `MainActivity.kt`); z kodu, demo nie ma Pro
 
-Werdykt po: Approve. Pozostałe uwagi (reduced motion na żywo, skale 0.6, 35 kolorów motywu, rogi segmentów, pętla morfu) to karty #288–#291.
+Werdykt po: Approve, drugi niezależny przegląd (kod + klatki 5×) też Approve. Dodatkowo poprawione po pierwszym przejściu: rogi wierszy morfują się tylko przy naciśnięciu, nie przy zmianie pozycji (`ui/components/expressive/SegmentedGroup.kt`); klawisz, który opróżnia zapytanie, też nie animuje wierszy (`MaskList.kt`). Odblokowanie (120 ms przy sprężynie „sukcesu”) bez nagrania: karta #296. Pozostałe uwagi (reduced motion na żywo, skale 0.6, 35 kolorów motywu, rogi segmentów, pętla morfu) to karty #288–#291.
 
 ### ISC-3 checklista startowa (Android)
 
@@ -78,7 +82,9 @@ Werdykt po: Approve. Pozostałe uwagi (reduced motion na żywo, skale 0.6, 35 ko
 | 19 | OK | wiersz „Wyślij opinię” (`SettingsScreen.kt:511-531`) |
 | 20 | BRAK | brak planu wycofania → karta #295 |
 
-Nie dało się sprawdzić: skanu release APK (build release wymaga klucza), stanu w Play Console, płynności 1000 masek na buildzie R8 (karta #281).
+Skan release APK (`assembleRelease`, niepodpisany, R8): 0 × `fmu1-[A-Za-z0-9]{8,}`, 0 × `Bearer …`, 0 haseł keystore, 0 fixture'ów testowych, 0 śladów fixture'ów debug (`FixtureReceiver`, `worstCaseMasks`), brak `debuggable`; jedno trafienie `-----BEGIN` to stała parsera PEM w bibliotece, bez klucza.
+
+Nie dało się sprawdzić: stanu w Play Console, płynności 1000 masek na buildzie R8 na telefonie (karta #281).
 
 ## Decisions
 
