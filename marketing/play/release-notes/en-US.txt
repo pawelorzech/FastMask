@@ -1,3 +1,6 @@
-What's new in 1.18.1
+What's new in 1.18.2
 
-• Seam is now in More from the maker: stitch screenshots into one long image
+• Each mask's icon shows the site's first letter instead of an "H" for everyone
+• Long addresses in the list keep their ending and @domain
+• Copying and searching react instantly, with no animations in the way
+• Unlocking with your fingerprint is faster

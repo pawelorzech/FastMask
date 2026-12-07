@@ -42,8 +42,8 @@ android {
         applicationId = "com.fastmask"
         minSdk = 26
         targetSdk = 36
-        versionCode = 43
-        versionName = "1.18.1"
+        versionCode = 44
+        versionName = "1.18.2"
 
         // Hilt needs its own Application in instrumented tests.
         testInstrumentationRunner = "com.fastmask.HiltTestRunner"

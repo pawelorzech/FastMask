@@ -6,6 +6,20 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.18.2] — 2026-12-07
+
+### Fixed
+- Mask avatars and the row's domain line use the site host: a domain stored as an origin (`https://…`) gave every site-bound mask the initial "H".
+- Long addresses in the list are cut in the middle, never at the end: the distinguishing suffix and `@domain` stay visible. On rows narrower than 360 dp the time and state move under the address so typical addresses stay whole.
+- No motion on frequent and keyboard-driven actions: copying (detail and list), search typing and clearing, the create preview. Repeated row copies replace the snackbar instead of queueing.
+- Unlock waits 120 ms for the haptic instead of 550 ms.
+
+### Added
+- Debug-only worst-case fixtures (`adb shell am broadcast -n com.fastmask/.debug.FixtureReceiver --es fixture worst`).
+
+### Build
+- `versionCode` 43 → 44, `versionName` "1.18.1" → "1.18.2".
+
 ## [1.18.1] — 2026-12-07
 
 ### Added

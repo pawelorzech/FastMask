@@ -1,3 +1,6 @@
-Nowości w 1.18.1
+Nowości w 1.18.2
 
-• W „Więcej od autora” jest teraz Seam: skleja zrzuty ekranu w jeden długi obraz
+• Ikona maski pokazuje pierwszą literę strony, a nie „H” przy każdej
+• Długie adresy na liście nie gubią końcówki ani domeny
+• Kopiowanie i szukanie działają od razu, bez zbędnych animacji
+• Odblokowanie odciskiem palca jest szybsze
