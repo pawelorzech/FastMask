@@ -1,4 +1,3 @@
-Nowości w 1.18.0
+Nowości w 1.18.1
 
-• Nowy wiersz Oceń w Google Play w ustawieniach
-• Po zakupie Pro poprosimy raz o ocenę, wcześniej nigdy
+• W „Więcej od autora” jest teraz Seam: skleja zrzuty ekranu w jeden długi obraz

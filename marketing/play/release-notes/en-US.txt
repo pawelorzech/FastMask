@@ -1,4 +1,3 @@
-What's new in 1.18.0
+What's new in 1.18.1
 
-• New Rate on Google Play row in Settings
-• After you buy Pro, we ask once for a review, never before
+• Seam is now in More from the maker: stitch screenshots into one long image

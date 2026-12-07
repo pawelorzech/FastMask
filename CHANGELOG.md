@@ -6,6 +6,14 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.18.1] — 2026-12-07
+
+### Added
+- More from the maker: Seam (icon, taglines in all 20 locales, catalog test).
+
+### Build
+- `versionCode` 42 → 43, `versionName` "1.18.0" → "1.18.1".
+
 ## [1.18.0] — 2026-12-02
 
 ### Added
