@@ -17,6 +17,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,8 +55,13 @@ internal fun MaskList(
     }
     val pullState = rememberPullToRefreshState()
     // Typing a query re-filters on every keystroke: rows then appear, leave and move at once.
-    // Keyboard-driven changes never animate; archive, filter and refresh still do.
-    val searching = uiState.searchQuery.isNotBlank()
+    // Keyboard-driven changes never animate; archive, filter and refresh still do. The keystroke
+    // that empties the query counts too, so the full list comes back at once. A plain holder, not
+    // state: recording the query must not recompose and switch the specs back mid-insertion.
+    val query = uiState.searchQuery
+    val lastQuery = remember { arrayOf(query) }
+    val searching = query.isNotBlank() || query != lastQuery[0]
+    SideEffect { lastQuery[0] = query }
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>().takeUnless { searching }
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>().takeUnless { searching }
 

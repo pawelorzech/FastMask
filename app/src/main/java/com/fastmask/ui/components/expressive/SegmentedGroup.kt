@@ -17,7 +17,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.dp
 import com.fastmask.ui.adaptive.fastMaskFocusAndHover
 import com.fastmask.ui.theme.FastMaskTheme
@@ -138,17 +139,17 @@ internal fun SegmentedSurface(
     content: @Composable RowScope.() -> Unit,
 ) {
     val pressed by interaction.collectIsPressedAsState()
-    val spec = MaterialTheme.motionScheme.fastSpatialSpec<Dp>()
-    val top by animateDpAsState(
-        if (pressed || index == 0) SegmentOuterCorner else SegmentInnerCorner,
-        spec,
-        label = "segTop",
+    // Only the press morphs. A row moving to the top or bottom of its group (a search re-filtering
+    // the list on every keystroke) takes its new corners at once.
+    val pressAmount by animateFloatAsState(
+        if (pressed) 1f else 0f,
+        MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "segPress",
     )
-    val bottom by animateDpAsState(
-        if (pressed || index == count - 1) SegmentOuterCorner else SegmentInnerCorner,
-        spec,
-        label = "segBottom",
-    )
+    val restingTop = if (index == 0) SegmentOuterCorner else SegmentInnerCorner
+    val restingBottom = if (index == count - 1) SegmentOuterCorner else SegmentInnerCorner
+    val top = lerp(restingTop, SegmentOuterCorner, pressAmount)
+    val bottom = lerp(restingBottom, SegmentOuterCorner, pressAmount)
     // Spatial springs overshoot; a negative corner radius is invalid.
     val t = top.coerceAtLeast(0.dp)
     val b = bottom.coerceAtLeast(0.dp)
