@@ -246,7 +246,7 @@ class MainActivity : AppCompatActivity() {
                         }
 
                         val motion = MaterialTheme.motionScheme
-                        val unlockSpatial = motion.slowSpatialSpec<Float>()
+                        val unlockSpatial = motion.defaultSpatialSpec<Float>()
                         val unlockFadeIn = motion.defaultEffectsSpec<Float>()
                         val unlockFadeOut = motion.fastEffectsSpec<Float>()
 

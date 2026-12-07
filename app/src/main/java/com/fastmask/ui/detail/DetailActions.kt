@@ -1,13 +1,5 @@
 package com.fastmask.ui.detail
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +36,6 @@ import com.fastmask.ui.components.ButtonLoadingLabel
 
 @Composable
 internal fun CopyButton(copied: Boolean, onClick: () -> Unit) {
-    val motion = rememberMotion()
     val height = ButtonDefaults.MediumContainerHeight
     Button(
         onClick = onClick,
@@ -54,36 +45,24 @@ internal fun CopyButton(copied: Boolean, onClick: () -> Unit) {
         shapes = ButtonDefaults.shapes(),
         contentPadding = ButtonDefaults.contentPaddingFor(height),
     ) {
-        AnimatedContent(
-            targetState = copied,
-            transitionSpec = {
-                val toCopied = targetState
-                (slideInVertically(motion.fastSpatialOffset) { h -> if (toCopied) h / 2 else -h / 2 } +
-                    fadeIn(motion.fastEffects) +
-                    scaleIn(motion.fastSpatial, initialScale = 0.88f)) togetherWith
-                    (slideOutVertically(motion.fastSpatialOffset) { h -> if (toCopied) -h / 2 else h / 2 } +
-                        fadeOut(motion.fastEffects) +
-                        scaleOut(motion.fastSpatial, targetScale = 0.88f))
-            },
-            label = "copyLabel",
-        ) { isCopied ->
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(ButtonDefaults.iconSpacingFor(height)),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = if (isCopied) Icons.Filled.Check else Icons.Filled.ContentCopy,
-                    contentDescription = null,
-                    modifier = Modifier.size(ButtonDefaults.iconSizeFor(height)),
-                )
-                Text(
-                    text = stringResource(
-                        if (isCopied) R.string.email_detail_copied else R.string.email_detail_copy_email,
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.politeLiveRegion(),
-                )
-            }
+        // Copying is the screen's most repeated action: the state flips at once and the haptic
+        // (fired by the caller) is the confirmation. No transition here, in either direction.
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(ButtonDefaults.iconSpacingFor(height)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
+                contentDescription = null,
+                modifier = Modifier.size(ButtonDefaults.iconSizeFor(height)),
+            )
+            Text(
+                text = stringResource(
+                    if (copied) R.string.email_detail_copied else R.string.email_detail_copy_email,
+                ),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.politeLiveRegion(),
+            )
         }
     }
 }

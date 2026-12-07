@@ -53,8 +53,11 @@ internal fun MaskList(
         groupMasksBySection(uiState.filteredEmails, nowSec)
     }
     val pullState = rememberPullToRefreshState()
-    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
-    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+    // Typing a query re-filters on every keystroke: rows then appear, leave and move at once.
+    // Keyboard-driven changes never animate; archive, filter and refresh still do.
+    val searching = uiState.searchQuery.isNotBlank()
+    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>().takeUnless { searching }
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>().takeUnless { searching }
 
     // Wide windows: the list keeps a readable column. Inside the two-pane workspace the
     // pane itself bounds the width, so no extra horizontal inset is added.

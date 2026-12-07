@@ -1,7 +1,6 @@
 package com.fastmask.ui.create
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -52,7 +51,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -77,7 +75,6 @@ import com.fastmask.ui.components.MaskDescriptionField
 import com.fastmask.ui.components.MaskDomainField
 import com.fastmask.ui.components.MaskField
 import com.fastmask.ui.components.expressive.MorphingShape
-import com.fastmask.ui.components.expressive.rememberMotionReduced
 import com.fastmask.domain.model.EmailState
 import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.accessibility.screenHeading
@@ -317,19 +314,7 @@ private fun PreviewCard(prefix: String) {
     val randomText = stringResource(R.string.create_email_preview_random)
     val suffix = stringResource(R.string.create_email_preview_suffix)
 
-    val reduced = rememberMotionReduced()
-    val pop = remember { Animatable(1f) }
-    val popSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-    var firstComposition by remember { mutableStateOf(true) }
-    LaunchedEffect(prefix, reduced) {
-        if (firstComposition) {
-            firstComposition = false
-        } else if (!reduced) {
-            pop.snapTo(1.025f)
-            pop.animateTo(1f, popSpec)
-        }
-    }
-
+    // The address follows the prefix keystroke by keystroke, so it changes in place, with no pop.
     val address = remember(prefix, onContainer, randomText, suffix) {
         buildAnnotatedString {
             if (prefix.isEmpty()) {
@@ -379,11 +364,7 @@ private fun PreviewCard(prefix: String) {
                     // An address has no spaces: let it break anywhere inside the padding.
                     lineBreak = androidx.compose.ui.text.style.LineBreak.Simple,
                 ),
-                modifier = Modifier.fillMaxWidth().graphicsLayer {
-                    scaleX = pop.value
-                    scaleY = pop.value
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
-                },
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }

@@ -3,6 +3,8 @@ package com.fastmask.ui.list
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -108,6 +110,7 @@ import com.fastmask.ui.components.ErrorState
 import com.fastmask.ui.components.InlineErrorBanner
 import com.fastmask.ui.components.TutorialOverlay
 import com.fastmask.ui.util.RelativeTime
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -264,11 +267,15 @@ fun MaskedEmailListScreen(
     val onRowOpen = remember {
         { email: MaskedEmail -> currentOnNavigateToDetail(email.id) }
     }
+    val copySnackbar = remember { mutableStateOf<Job?>(null) }
     val onRowCopy = remember(copiedFormat) {
         { email: MaskedEmail ->
             copyToClipboard(context, email.email)
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-            scope.launch {
+            // Copying several rows in a row must not queue a snackbar per copy: cancelling the
+            // previous show dismisses it, so the newest copy is confirmed at once.
+            copySnackbar.value?.cancel()
+            copySnackbar.value = scope.launch {
                 snackbarHostState.showSnackbar(
                     copiedFormat.format(email.email),
                     duration = SnackbarDuration.Short,
@@ -643,25 +650,19 @@ internal fun MaskedEmailListContent(
                     } else {
                         null
                     }
-                    var lastResultCountText by remember { mutableStateOf(resultCountText) }
-                    if (resultCountText != null) lastResultCountText = resultCountText
-                    AnimatedVisibility(
-                        visible = showResultCount,
-                        enter = expandVertically(shrinkSpatial) + fadeIn(enterEffects),
-                        exit = shrinkVertically(shrinkSpatial) + fadeOut(exitEffects),
-                    ) {
-                        lastResultCountText?.let { countText ->
-                            Text(
-                                text = countText,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = ListGutter)
-                                    .then(if (showResultCount) Modifier.politeLiveRegion() else Modifier),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.End,
-                            )
-                        }
+                    // Shown by the first keystroke and hidden by the last one: keyboard-driven, so it
+                    // appears at once instead of expanding and pushing the list down.
+                    if (resultCountText != null) {
+                        Text(
+                            text = resultCountText,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = ListGutter)
+                                .politeLiveRegion(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.End,
+                        )
                     }
                 }
 
@@ -678,10 +679,16 @@ internal fun MaskedEmailListContent(
                 AnimatedContent(
                     targetState = listMode,
                     transitionSpec = {
-                        (fadeIn(enterEffects) +
-                            slideInVertically(stateEnterOffset) { it / 16 } +
-                            scaleIn(stateEnterScale, initialScale = 0.96f)) togetherWith
-                            (fadeOut(exitEffects) + scaleOut(stateExitScale, targetScale = 0.96f))
+                        // A query reaching zero hits, or leaving zero, is a keystroke: no screen-level
+                        // transition between the list and "no matches". Loading, error and empty keep theirs.
+                        if (initialState in TypingModes && targetState in TypingModes) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            (fadeIn(enterEffects) +
+                                slideInVertically(stateEnterOffset) { it / 16 } +
+                                scaleIn(stateEnterScale, initialScale = 0.96f)) togetherWith
+                                (fadeOut(exitEffects) + scaleOut(stateExitScale, targetScale = 0.96f))
+                        }
                     },
                     label = "listState",
                     modifier = Modifier.fillMaxSize(),
@@ -794,6 +801,9 @@ internal fun MaskedEmailListContent(
 }
 
 private enum class ListContentMode { LOADING, ERROR, EMPTY, NO_MATCHES, LIST }
+
+/** Modes a search query moves between keystroke by keystroke. */
+private val TypingModes = setOf(ListContentMode.LIST, ListContentMode.NO_MATCHES)
 
 /** Settle margin so the on-resume refetch does not start mid screen transition. */
 private const val RESUME_REFRESH_DELAY_MS = 250L

@@ -1,11 +1,6 @@
 package com.fastmask.ui.list
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -159,13 +154,8 @@ internal fun SearchField(
                 )
             }
         }
-        AnimatedVisibility(
-            visible = state.text.isNotEmpty(),
-            enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                scaleIn(MaterialTheme.motionScheme.fastSpatialSpec(), initialScale = 0.6f),
-            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                scaleOut(MaterialTheme.motionScheme.fastSpatialSpec(), targetScale = 0.6f),
-        ) {
+        // Appears with the first keystroke and goes with the last: keyboard-driven, so no motion.
+        if (state.text.isNotEmpty()) {
             val clearLabel = stringResource(R.string.email_list_clear_search)
             ActionTooltip(label = clearLabel) {
                 IconButton(

@@ -54,7 +54,9 @@ import com.fastmask.ui.common.isCompactHeight
 import com.fastmask.ui.theme.FastMaskTheme
 import kotlinx.coroutines.delay
 
-internal const val UnlockSuccessMillis = 550L
+// Just long enough for the Confirm haptic to land before the gate opens; unlocking is a
+// several-times-a-day action, so the success moment is the haptic, not a pause.
+internal const val UnlockSuccessMillis = 120L
 
 @Composable
 fun LockScreen(
