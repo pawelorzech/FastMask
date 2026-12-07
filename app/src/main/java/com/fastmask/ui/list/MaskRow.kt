@@ -3,6 +3,7 @@ package com.fastmask.ui.list
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -56,6 +57,9 @@ import com.fastmask.ui.util.RelativeTimeBuckets
 
 private const val CompactRowFontScale = 1.3f
 
+/** Below this row width the trailing time / chip moves under the address (a 411 dp phone's row is ~379 dp). */
+private val NarrowRowWidth = 360.dp
+
 internal const val HIGHLIGHT_HOLD_MS = 1_600L
 
 @Composable
@@ -85,15 +89,7 @@ internal fun MaskRow(
     val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
     val domain = email.siteHost
     val note = email.description?.takeIf { it.isNotBlank() }
-    // At large font scales the timestamp / state chip beside the address left it a few
-    // characters ("sha…"). Past this threshold they move under the address instead.
-    val compact = LocalDensity.current.fontScale >= CompactRowFontScale
-    val supporting = listOfNotNull(
-        note,
-        domain,
-        stateLabel.takeIf { compact && email.state != EmailState.ENABLED },
-        timeLabel.takeIf { compact },
-    ).joinToString(" · ")
+    val largeFont = LocalDensity.current.fontScale >= CompactRowFontScale
 
     val highlightAlpha by animateFloatAsState(
         targetValue = if (highlighted) 0.55f else 0f,
@@ -110,7 +106,17 @@ internal fun MaskRow(
     }
     var contextMenuExpanded by remember { mutableStateOf(false) }
 
-    Box(modifier = modifier) {
+    BoxWithConstraints(modifier = modifier) {
+    // The timestamp / state chip beside the address leave it a few characters on a narrow row
+    // (a 360 dp phone, the foldable's list pane) or at a large font ("sha…"). Then they move
+    // under the address and the address gets the row's full width.
+    val compact = largeFont || maxWidth < NarrowRowWidth
+    val supporting = listOfNotNull(
+        note,
+        domain,
+        stateLabel.takeIf { compact && email.state != EmailState.ENABLED },
+        timeLabel.takeIf { compact },
+    ).joinToString(" · ")
     SegmentedRow(
         index = index,
         count = count,
@@ -145,7 +151,11 @@ internal fun MaskRow(
             {
                 Text(
                     text = supporting,
-                    maxLines = if (compact) 3 else 1,
+                    maxLines = when {
+                        largeFont -> 3
+                        compact -> 2
+                        else -> 1
+                    },
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -194,7 +204,7 @@ internal fun MaskRow(
             ) {
                 MiddleTruncatedText(
                     text = email.localPart,
-                    maxLines = if (compact) 3 else 1,
+                    maxLines = if (largeFont) 3 else 1,
                     display = ::joinedLocal,
                     onTextLayout = { addressLayout = it },
                 )
