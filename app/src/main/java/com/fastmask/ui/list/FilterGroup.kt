@@ -22,6 +22,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -32,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
+import java.text.NumberFormat
 import com.fastmask.ui.components.expressive.ConnectedGap
 import com.fastmask.ui.components.expressive.connectedToggleShapes
 
@@ -51,7 +60,30 @@ internal fun FilterGroup(
     val scrollSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     val spans = remember { mutableStateMapOf<EmailFilter, IntRange>() }
 
-    BoxWithConstraints(modifier = modifier.fillMaxWidth().selectableGroup()) {
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .selectableGroup()
+            // A row that scrolls says so: the end fades out while there is more to scroll to, so a chip never
+            // ends exactly at the edge as if it were the last one (large font).
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                if (scroll.canScrollForward) {
+                    val fade = EdgeFade.toPx()
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(Color.Black, Color.Transparent),
+                            startX = size.width - fade,
+                            endX = size.width,
+                        ),
+                        topLeft = Offset(size.width - fade, 0f),
+                        size = Size(fade, size.height),
+                        blendMode = BlendMode.DstIn,
+                    )
+                }
+            },
+    ) {
         val viewportPx = constraints.maxWidth
         val span = spans[selected]
 
@@ -95,7 +127,7 @@ internal fun FilterGroup(
                     if (showCounts) {
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = (counts[filter] ?: 0).toString(),
+                            text = NumberFormat.getIntegerInstance().format(counts[filter].orZero()),
                             style = MaterialTheme.typography.labelMedium,
                         )
                     }
@@ -104,6 +136,10 @@ internal fun FilterGroup(
         }
     }
 }
+
+private val EdgeFade = 28.dp
+
+private fun Int?.orZero(): Int = this ?: 0
 
 /** Counts are dropped when the row would overflow: the app bar subtitle already states them. */
 @Composable

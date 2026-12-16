@@ -32,42 +32,47 @@ import com.fastmask.ui.components.StateBlock
 
 private val ListStatePadding = PaddingValues(horizontal = 32.dp, vertical = 48.dp)
 
+/** The empty account: the text only. "New mask" is the floating button below, so it is not offered twice. */
 @Composable
-internal fun EmptyBlock(onCreate: () -> Unit) {
+internal fun EmptyBlock() {
     StateBlock(
         icon = Icons.Filled.Inbox,
         title = stringResource(R.string.email_list_empty),
         body = stringResource(R.string.email_list_empty_sub),
         contentPadding = ListStatePadding,
-        action = {
-            Button(onClick = onCreate) {
-                Icon(
-                    imageVector = Icons.Filled.Add,
-                    contentDescription = null,
-                    modifier = Modifier.size(ButtonDefaults.IconSize),
-                )
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text(stringResource(R.string.email_list_create_fab))
-            }
-        },
+        action = null,
     )
 }
 
 @Composable
-internal fun NoMatchesBlock(hasQuery: Boolean, onClearSearch: () -> Unit) {
+internal fun NoMatchesBlock(
+    hasQuery: Boolean,
+    onClearSearch: () -> Unit,
+    hasFilter: Boolean = false,
+    onShowAll: () -> Unit = {},
+) {
     StateBlock(
         icon = Icons.Filled.SearchOff,
         title = stringResource(R.string.email_list_no_matches),
         body = stringResource(R.string.email_list_no_matches_sub),
         contentPadding = ListStatePadding,
-        action = if (hasQuery) {
-            {
-                FilledTonalButton(onClick = onClearSearch) {
-                    Text(stringResource(R.string.email_list_clear_search))
+        action = when {
+            hasQuery -> {
+                {
+                    FilledTonalButton(onClick = onClearSearch) {
+                        Text(stringResource(R.string.email_list_clear_search))
+                    }
                 }
             }
-        } else {
-            null
+            // A filter such as Archived with nothing in it: the way back is the "All" filter, named as the chip is.
+            hasFilter -> {
+                {
+                    FilledTonalButton(onClick = onShowAll) {
+                        Text(stringResource(R.string.filter_all))
+                    }
+                }
+            }
+            else -> null
         },
     )
 }

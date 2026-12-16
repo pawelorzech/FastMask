@@ -722,7 +722,7 @@ internal fun MaskedEmailListContent(
                             // Masks exist check handled in listMode; here the account has 0 masks.
                             Column(Modifier.fillMaxSize()) {
                                 demoBanner()
-                                EmptyBlock(onCreate = onNavigateToCreate)
+                                EmptyBlock()
                             }
                         }
 
@@ -735,6 +735,8 @@ internal fun MaskedEmailListContent(
                                 NoMatchesBlock(
                                     hasQuery = uiState.searchQuery.isNotEmpty(),
                                     onClearSearch = { onSearchQueryChange("") },
+                                    hasFilter = uiState.selectedFilter != EmailFilter.ALL,
+                                    onShowAll = { onFilterSelect(EmailFilter.ALL) },
                                 )
                             }
                         }

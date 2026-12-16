@@ -72,6 +72,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.core.platform.copyToClipboard
+import com.fastmask.ui.list.MiddleTruncatedText
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.common.readableWidth
 import com.fastmask.ui.components.ConfirmDialog
@@ -238,10 +239,10 @@ internal fun MaskedEmailDetailContent(
             ScrollRaisedTopBar(
                 raised = barRaised,
                 title = {
-                    Text(
+                    // Cut in the middle, never at the end: two masks with a long shared prefix must differ here too.
+                    MiddleTruncatedText(
                         text = email?.localPart.orEmpty(),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                         // The hero already carries the heading, so this faded
                         // duplicate stays out of the accessibility tree.
                         modifier = Modifier

@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -358,14 +359,22 @@ private fun PreviewCard(prefix: String) {
                 style = MaterialTheme.typography.labelLarge,
                 color = onContainer.copy(alpha = 0.8f),
             )
-            Text(
-                text = address,
-                style = MaterialTheme.typography.headlineSmallEmphasized.copy(
-                    // An address has no spaces: let it break anywhere inside the padding.
-                    lineBreak = androidx.compose.ui.text.style.LineBreak.Simple,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            // The local part may break anywhere (it has no spaces); the @domain stays whole on its own line,
+            // so "@fastmail / .com" is never split in the middle of the domain.
+            val at = address.text.indexOf('@')
+            val local = if (at >= 0) address.subSequence(0, at) else address
+            val domain = if (at >= 0) address.subSequence(at, address.length) else AnnotatedString("")
+            Column(modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+                val addressStyle = MaterialTheme.typography.headlineSmallEmphasized
+                Text(
+                    text = local,
+                    style = addressStyle.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Simple),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (domain.text.isNotEmpty()) {
+                    Text(text = domain, style = addressStyle, modifier = Modifier.fillMaxWidth())
+                }
+            }
         }
     }
 }

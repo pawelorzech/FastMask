@@ -105,7 +105,7 @@ internal fun MaskList(
                     onTutorialBounds(TutorialTarget.LIST, coords.boundsInRoot())
                 },
         ) {
-            item(key = "demo-banner") {
+            item(key = "demo-banner", contentType = "demo-banner") {
                 Box(
                     Modifier.animateItem(
                         fadeInSpec = effects,
@@ -115,7 +115,7 @@ internal fun MaskList(
                 ) { demoBanner() }
             }
             sections.forEachIndexed { sectionIndex, section ->
-                item(key = "section-${section.section.name}") {
+                item(key = "section-${section.section.name}", contentType = "section-header") {
                     SectionHeader(
                         text = stringResource(section.section.titleRes),
                         modifier = Modifier
@@ -130,6 +130,8 @@ internal fun MaskList(
                 itemsIndexed(
                     items = section.items,
                     key = { _, e -> e.id },
+                    // One row type: composition nodes are reused across rows while a 1000-mask list is flung.
+                    contentType = { _, _ -> "mask-row" },
                 ) { index, email ->
                     var rowModifier = Modifier.padding(horizontal = ListGutter).animateItem(
                         fadeInSpec = effects,

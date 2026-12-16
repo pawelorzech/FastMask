@@ -13,11 +13,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.RoundedPolygon
 import com.fastmask.domain.model.EmailState
 import com.fastmask.ui.theme.FastMaskTheme
@@ -63,7 +63,8 @@ fun MaskAvatar(
             text = maskAvatarInitial(seedText),
             color = pair.content,
             style = MaterialTheme.typography.titleMediumEmphasized,
-            fontSize = (size.value * 0.4f).sp,
+            // The initial lives in a fixed 40 dp shape: sized in dp, so the system font scale does not outgrow it.
+            fontSize = with(LocalDensity.current) { (size * 0.4f).toSp() },
         )
     }
 }

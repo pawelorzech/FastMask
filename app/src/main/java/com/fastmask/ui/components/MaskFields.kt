@@ -86,6 +86,8 @@ fun MaskField(
     )
 }
 
+const val MAX_DESCRIPTION_CHARS = 255
+
 @Composable
 fun MaskDescriptionField(
     value: String,
@@ -96,7 +98,9 @@ fun MaskDescriptionField(
     modifier: Modifier = Modifier,
 ) = MaskField(
     value = value,
-    onValueChange = onValueChange,
+    // A one-line field that scrolls sideways for 300 characters is not a description: capped (the cap is ours, a
+    // sane size for a label next to an address, not a documented Fastmail limit).
+    onValueChange = { onValueChange(it.take(MAX_DESCRIPTION_CHARS)) },
     label = label,
     placeholder = stringResource(R.string.mask_field_description_placeholder),
     enabled = enabled,

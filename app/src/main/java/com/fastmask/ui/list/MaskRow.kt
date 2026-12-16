@@ -3,7 +3,6 @@ package com.fastmask.ui.list
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -49,16 +48,12 @@ import com.fastmask.ui.adaptive.maskAddressDragSource
 import com.fastmask.ui.adaptive.onSecondaryClick
 import com.fastmask.ui.components.expressive.MaskAvatar
 import com.fastmask.ui.components.expressive.SegmentedRow
-import com.fastmask.ui.components.expressive.StateChip
 import com.fastmask.ui.components.expressive.segmentedShape
 import com.fastmask.ui.components.expressive.labelRes
 import com.fastmask.ui.util.RelativeTime
 import com.fastmask.ui.util.RelativeTimeBuckets
 
 private const val CompactRowFontScale = 1.3f
-
-/** Below this row width the trailing time / chip moves under the address (a 411 dp phone's row is ~379 dp). */
-private val NarrowRowWidth = 360.dp
 
 internal const val HIGHLIGHT_HOLD_MS = 1_600L
 
@@ -106,16 +101,16 @@ internal fun MaskRow(
     }
     var contextMenuExpanded by remember { mutableStateOf(false) }
 
-    BoxWithConstraints(modifier = modifier) {
-    // The timestamp / state chip beside the address leave it a few characters on a narrow row
-    // (a 360 dp phone, the foldable's list pane) or at a large font ("sha…"). Then they move
-    // under the address and the address gets the row's full width.
-    val compact = largeFont || maxWidth < NarrowRowWidth
+    Box(modifier = modifier) {
+    // State and time always sit under the address, never beside it: a trailing slot that is a time on one row and a
+    // chip of another width on the next made the same address wrap differently from row to row. The domain comes
+    // first: it says more about the mask than a free-text note, and a long note is the part that gets cut.
     val supporting = listOfNotNull(
-        note,
         domain,
-        stateLabel.takeIf { compact && email.state != EmailState.ENABLED },
-        timeLabel.takeIf { compact },
+        stateLabel.takeIf { email.state != EmailState.ENABLED },
+        // A mask that never received mail has no "last message": the time shown is its creation, and says so.
+        if (email.lastMessageAt == null) stringResource(R.string.create_email_created, timeLabel) else timeLabel,
+        note,
     ).joinToString(" · ")
     SegmentedRow(
         index = index,
@@ -151,11 +146,7 @@ internal fun MaskRow(
             {
                 Text(
                     text = supporting,
-                    maxLines = when {
-                        largeFont -> 3
-                        compact -> 2
-                        else -> 1
-                    },
+                    maxLines = if (largeFont) 3 else 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -167,17 +158,6 @@ internal fun MaskRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (!compact && email.state == EmailState.ENABLED) {
-                    Text(
-                        text = timeLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = mutedColor,
-                    )
-                } else if (!compact) {
-                    // The row already announces its state; the chip is the
-                    // sighted user's non-colour cue only.
-                    Box(Modifier.clearAndSetSemantics { }) { StateChip(email.state) }
-                }
                 ActionTooltip(label = copyLabel) {
                     IconButton(onClick = { onCopy(email) }) {
                         Icon(
