@@ -37,9 +37,11 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import com.fastmask.testutil.failureForStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -85,6 +87,7 @@ class SettingsViewModelTest {
 
     private val appLockStore = mockk<AppLockStore> {
         every { appLockEnabled } returns flowOf(false)
+        every { enabledBlocking() } returns false
         coJustRun { setAppLockEnabled(any()) }
     }
 
@@ -267,7 +270,7 @@ class SettingsViewModelTest {
     // Keystore-encrypted, so an export whose network fetch outlived a sign-out
     // must never reach the disk. Nothing to age out an hour later.
     @Test
-    fun `an export whose fetch outlived a sign-out is abandoned, not written`() = runTest {
+    fun `an export whose fetch outlived a sign-out is abandoned silently, not written and not an error`() = runTest {
         proRepository.statusFlow.value = ProStatus.PRO
         maskRepository.emails = listOf(mask("one"))
         // The sign-out lands while the fetch is still in flight — after the
@@ -278,10 +281,9 @@ class SettingsViewModelTest {
         vm.requestAndConfirmExport()
         advanceUntilIdle()
 
-        assertEquals(
-            SettingsEvent.ExportFailed(R.string.settings_export_failed_write),
-            vm.events.first(),
-        )
+        // No share sheet and no error snackbar: the user signed out on purpose (ExportOutcome.Cancelled).
+        assertNull(withTimeoutOrNull(1) { vm.events.first() })
+        assertFalse(vm.uiState.value.exportInFlight)
     }
 
     @Test

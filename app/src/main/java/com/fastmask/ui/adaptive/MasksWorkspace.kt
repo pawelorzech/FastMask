@@ -203,8 +203,7 @@ fun MasksWorkspace(
                 onSearch = { runCatching { searchFocusRequester.requestFocus() } },
                 onCopySelected = {
                     val target = selectedEmail ?: return@fastMaskKeyShortcuts false
-                    copyToClipboard(context, target.email)
-                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    if (copyToClipboard(context, target.email)) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                     true
                 },
                 onArchiveSelected = {

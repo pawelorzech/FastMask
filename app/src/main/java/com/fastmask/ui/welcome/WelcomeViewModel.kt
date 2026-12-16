@@ -31,8 +31,12 @@ class WelcomeViewModel @Inject constructor(
         _uiState.update { it.copy(isLoading = true, errorRes = null) }
         viewModelScope.launch {
             val errorRes = sessionRepository.enterDemoOrErrorRes()
-            _uiState.update { it.copy(isLoading = false, errorRes = errorRes) }
-            if (errorRes == null) _events.send(WelcomeEvent.EnterDemo)
+            if (errorRes == null) {
+                // isLoading stays up: the screen is about to be left, and clearing it reopened the button for a few frames.
+                _events.send(WelcomeEvent.EnterDemo)
+            } else {
+                _uiState.update { it.copy(isLoading = false, errorRes = errorRes) }
+            }
         }
     }
 }

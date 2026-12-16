@@ -1,5 +1,6 @@
 package com.fastmask.domain.model
 
+import java.net.IDN
 import java.net.URI
 import java.util.Locale
 
@@ -12,7 +13,7 @@ object MaskedEmailMetadata {
         val value = raw.trim()
         if (value.isEmpty()) return ""
 
-        val candidate = if (SCHEME.matchesAt(value, 0)) value else "https://$value"
+        val candidate = withAsciiHost(if (SCHEME.matchesAt(value, 0)) value else "https://$value")
         val uri = runCatching { URI(candidate) }.getOrNull() ?: return null
         val scheme = uri.scheme?.lowercase(Locale.ROOT)
         if (scheme != "http" && scheme != "https") return null
@@ -25,6 +26,21 @@ object MaskedEmailMetadata {
     }
 
     private val SCHEME = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")
+    private val AUTHORITY = Regex("^([A-Za-z][A-Za-z0-9+.-]*://)([^/?#@]*)")
+
+    /**
+     * java.net.URI does not take a non-ASCII host (it parses it as a registry authority and reports no host), so
+     * "żółć.example" was refused as an invalid web origin. The host goes to Punycode first; a host that cannot be
+     * converted stays as typed and is refused by the parse that follows.
+     */
+    private fun withAsciiHost(candidate: String): String {
+        val match = AUTHORITY.find(candidate) ?: return candidate
+        val authority = match.groupValues[2]
+        if (authority.all { it.code < 128 }) return candidate
+        val colon = authority.lastIndexOf(":").takeIf { it >= 0 && !authority.endsWith("]") } ?: authority.length
+        val ascii = runCatching { IDN.toASCII(authority.substring(0, colon)) }.getOrNull() ?: return candidate
+        return match.groupValues[1] + ascii + authority.substring(colon) + candidate.substring(match.value.length)
+    }
 }
 
 fun CreateMaskedEmailParams.normalized(): Result<CreateMaskedEmailParams> {

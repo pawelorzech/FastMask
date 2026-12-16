@@ -55,6 +55,9 @@ class AppLockStore(
      * not be locked. A read error reports locked and then reads again, so a collector
      * that outlives the error still sees the user turn the lock off.
      */
+    /** The stored value for a first frame (Settings seeds its switch with it); false when it cannot be read in time. */
+    fun enabledBlocking(): Boolean = runCatching { kotlinx.coroutines.runBlocking { appLockEnabled.first() } }.getOrDefault(false)
+
     val appLockEnabled: Flow<Boolean> = dataStore.data
         .map { preferences ->
             // asMap() rather than the get operator: a value of the wrong type under

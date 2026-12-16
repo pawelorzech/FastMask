@@ -17,7 +17,11 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +36,7 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.components.expressive.SectionHeader
 import com.fastmask.ui.components.expressive.SegmentedGap
+import kotlinx.coroutines.delay
 import java.time.Instant
 
 @Composable
@@ -49,7 +54,15 @@ internal fun MaskList(
     onRowToggleState: ((MaskedEmail) -> Unit)? = null,
     onRowRequestArchive: ((MaskedEmail) -> Unit)? = null,
 ) {
-    val nowSec = remember(uiState.emails) { Instant.now().epochSecond }
+    // "3 min ago" and the Today / Yesterday sections must not stand still on a list that stays open for hours.
+    var minuteTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(RELATIVE_TIME_REFRESH_MS)
+            minuteTick++
+        }
+    }
+    val nowSec = remember(uiState.emails, minuteTick) { Instant.now().epochSecond }
     val sections = remember(uiState.filteredEmails, nowSec) {
         groupMasksBySection(uiState.filteredEmails, nowSec)
     }
@@ -147,3 +160,5 @@ internal fun MaskList(
     }
     }
 }
+
+private const val RELATIVE_TIME_REFRESH_MS = 60_000L

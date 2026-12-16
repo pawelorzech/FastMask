@@ -70,7 +70,8 @@ class SettingsViewModel @Inject constructor(
     val appLockEnabled: StateFlow<Boolean> = appLockStore.appLockEnabled.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = false,
+        // Seeded from storage, so a user with the lock on does not see the switch OFF for the first frame.
+        initialValue = appLockStore.enabledBlocking(),
     )
 
     /** Seeded from storage, not the opt-out default, so an opted-out user never sees the switch ON for the first frames. */
@@ -181,6 +182,7 @@ class SettingsViewModel @Inject constructor(
                     ExportOutcome.WriteFailed -> _events.send(
                         SettingsEvent.ExportFailed(R.string.settings_export_failed_write)
                     )
+                    ExportOutcome.Cancelled -> Unit // signed out meanwhile: no share sheet, no error
                     is ExportOutcome.FetchFailed -> _events.send(
                         SettingsEvent.ExportFailed(
                             UiErrors.messageRes(outcome.error, R.string.settings_export_failed)

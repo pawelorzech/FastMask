@@ -48,7 +48,7 @@ class ExportCache @Inject constructor(
         return withContext(ioDispatcher) { runCatching { write(csv, generation) } }
             .fold(
                 onSuccess = { ExportOutcome.Written(it) },
-                onFailure = { ExportOutcome.WriteFailed },
+                onFailure = { if (it is ExportAbandoned) ExportOutcome.Cancelled else ExportOutcome.WriteFailed },
             )
     }
 
@@ -64,8 +64,8 @@ class ExportCache @Inject constructor(
     }
 
     private fun write(csv: String, generation: Long): File = synchronized(lock) {
-        check(guard.isCurrent(generation)) {
-            "Export abandoned: the session ended before the file was written"
+        if (!guard.isCurrent(generation)) {
+            throw ExportAbandoned("Export abandoned: the session ended before the file was written")
         }
         val now = System.currentTimeMillis()
         val dir = dir.apply { mkdirs() }
@@ -97,8 +97,14 @@ class ExportCache @Inject constructor(
     }
 }
 
+/** The session ended (sign-out) while the export was being built: nothing was written, and that is not an error. */
+private class ExportAbandoned(message: String) : IllegalStateException(message)
+
 sealed interface ExportOutcome {
     data class Written(val file: File) : ExportOutcome
     data class FetchFailed(val error: Throwable) : ExportOutcome
     data object WriteFailed : ExportOutcome
+
+    /** A sign-out landed during the export; the file was never written and the user needs no error. */
+    data object Cancelled : ExportOutcome
 }

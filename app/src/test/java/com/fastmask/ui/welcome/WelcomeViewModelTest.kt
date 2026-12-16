@@ -62,6 +62,6 @@ class WelcomeViewModelTest {
         advanceUntilIdle()
 
         assertEquals(1, demo.enterDemoCalls)
-        assertEquals(false, viewModel.uiState.value.isLoading)
+        assertEquals(true, viewModel.uiState.value.isLoading) // success: stays up until the screen is left
     }
 }

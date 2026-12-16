@@ -201,7 +201,7 @@ internal fun MaskedEmailDetailContent(
     onSaveChanges: () -> Unit,
     onStartEditing: () -> Unit,
     onDiscardEdits: () -> Unit,
-    onCopyEmail: (String) -> Unit,
+    onCopyEmail: (String) -> Boolean,
     onArchiveClick: () -> Unit,
     showBackButton: Boolean = true,
     onCloseEditing: () -> Unit = onDiscardEdits,
@@ -356,7 +356,7 @@ private fun DetailBody(
     onStartEditing: () -> Unit,
     onDiscardEdits: () -> Unit,
     onCloseEditing: () -> Unit,
-    onCopyEmail: (String) -> Unit,
+    onCopyEmail: (String) -> Boolean,
     onArchiveClick: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -397,9 +397,11 @@ private fun DetailBody(
             CopyButton(
                 copied = copied,
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                    onCopyEmail(email.email)
-                    copyNonce++
+                    // Confirm only a copy that happened: a refusing clipboard must not look like success.
+                    if (onCopyEmail(email.email)) {
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        copyNonce++
+                    }
                 },
             )
             StatusControl(

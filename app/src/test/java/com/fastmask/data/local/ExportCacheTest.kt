@@ -138,7 +138,7 @@ class ExportCacheTest {
             Result.success(listOf(mask("a")))
         }
 
-        assertEquals(ExportOutcome.WriteFailed, outcome)
+        assertEquals(ExportOutcome.Cancelled, outcome)
         assertEquals(0, dir.listFiles()?.size ?: 0)
     }
 

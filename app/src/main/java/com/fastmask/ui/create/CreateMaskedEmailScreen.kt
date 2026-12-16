@@ -99,7 +99,7 @@ fun CreateMaskedEmailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    val onClose = rememberDiscardChangesGuard(uiState.isDirty, onLeave = onNavigateBack)
+    val onClose = rememberDiscardChangesGuard(uiState.isDirty, onLeave = onNavigateBack, isBusy = uiState.isLoading)
     val currentOnCreated by rememberUpdatedState(onCreated)
     val currentOnCreatedWithId by rememberUpdatedState(onCreatedWithId)
 

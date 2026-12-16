@@ -50,7 +50,7 @@ private fun PreviewHost(uiState: MaskedEmailDetailUiState) {
             onSaveChanges = {},
             onStartEditing = {},
             onDiscardEdits = {},
-            onCopyEmail = {},
+            onCopyEmail = { true },
             onArchiveClick = {},
         )
     }

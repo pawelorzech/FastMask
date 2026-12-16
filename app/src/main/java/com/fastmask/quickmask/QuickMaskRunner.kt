@@ -44,7 +44,7 @@ class QuickMaskRunner @Inject constructor(
      * refused) and storage errors thrown before `create()`'s own runCatching.
      */
     private val crashGuard = CoroutineExceptionHandler { _, throwable ->
-        Log.w(TAG, "quick mask work failed", throwable)
+        if (BuildConfig.DEBUG) Log.w(TAG, "quick mask work failed", throwable)
         notifyFailure(throwable)
     }
 
@@ -163,7 +163,7 @@ class QuickMaskRunner @Inject constructor(
     private suspend fun handOffToApp(handOff: AppHandOff) {
         withContext(Dispatchers.Main) {
             val opened = runCatching { handOff.open() }.getOrElse { throwable ->
-                Log.w(TAG, "could not open the app", throwable)
+                if (BuildConfig.DEBUG) Log.w(TAG, "could not open the app", throwable)
                 false
             }
             if (!opened) {

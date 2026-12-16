@@ -249,9 +249,11 @@ fun EnabledDisabledToggle(
 }
 
 @Composable
-fun rememberDiscardChangesGuard(isDirty: Boolean, onLeave: () -> Unit): () -> Unit {
+fun rememberDiscardChangesGuard(isDirty: Boolean, onLeave: () -> Unit, isBusy: Boolean = false): () -> Unit {
     var showDialog by rememberSaveable { mutableStateOf(false) }
-    BackHandler(enabled = isDirty) { showDialog = true }
+    // [isBusy]: a request that cannot be taken back is in flight (create). Leaving now would close the screen while
+    // the mask is still made on the server, and "discard" would be a lie, so Back and close do nothing until it ends.
+    BackHandler(enabled = isDirty || isBusy) { if (!isBusy) showDialog = true }
     // The form can stop being dirty under an open dialog (reset in the two-pane workspace);
     // "discard your changes?" over nothing would be a ghost.
     LaunchedEffect(isDirty) { if (!isDirty) showDialog = false }
@@ -265,5 +267,5 @@ fun rememberDiscardChangesGuard(isDirty: Boolean, onLeave: () -> Unit): () -> Un
             onDismiss = { showDialog = false },
         )
     }
-    return { if (isDirty) showDialog = true else onLeave() }
+    return { if (isBusy) Unit else if (isDirty) showDialog = true else onLeave() }
 }
