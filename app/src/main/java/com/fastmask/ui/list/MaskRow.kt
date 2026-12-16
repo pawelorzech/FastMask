@@ -1,5 +1,14 @@
 package com.fastmask.ui.list
 
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,6 +66,8 @@ private const val CompactRowFontScale = 1.3f
 
 internal const val HIGHLIGHT_HOLD_MS = 1_600L
 
+private const val CopiedCheckMs = 1_200L
+
 @Composable
 internal fun MaskRow(
     email: MaskedEmail,
@@ -65,7 +76,7 @@ internal fun MaskRow(
     nowSec: Long,
     highlighted: Boolean,
     onOpen: (MaskedEmail) -> Unit,
-    onCopy: (MaskedEmail) -> Unit,
+    onCopy: (MaskedEmail) -> Boolean,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     onToggleState: ((MaskedEmail) -> Unit)? = null,
@@ -100,6 +111,14 @@ internal fun MaskRow(
         MaterialTheme.colorScheme.surfaceContainer
     }
     var contextMenuExpanded by remember { mutableStateOf(false) }
+    // The copy button says "done": a check for a moment after a copy that the clipboard accepted.
+    var justCopied by remember { mutableStateOf(false) }
+    LaunchedEffect(justCopied) {
+        if (justCopied) {
+            delay(CopiedCheckMs)
+            justCopied = false
+        }
+    }
 
     Box(modifier = modifier) {
     // State and time always sit under the address, never beside it: a trailing slot that is a time on one row and a
@@ -159,11 +178,22 @@ internal fun MaskRow(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 ActionTooltip(label = copyLabel) {
-                    IconButton(onClick = { onCopy(email) }) {
-                        Icon(
-                            imageVector = Icons.Filled.ContentCopy,
-                            contentDescription = copyLabel,
-                        )
+                    IconButton(onClick = { if (onCopy(email)) justCopied = true }) {
+                        val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                        val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+                        AnimatedContent(
+                            targetState = justCopied,
+                            transitionSpec = {
+                                (fadeIn(effects) + scaleIn(spatial, initialScale = 0.9f)) togetherWith
+                                    (fadeOut(effects) + scaleOut(spatial, targetScale = 0.9f))
+                            },
+                            label = "copyCheck",
+                        ) { copied ->
+                            Icon(
+                                imageVector = if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
+                                contentDescription = copyLabel,
+                            )
+                        }
                     }
                 }
             }

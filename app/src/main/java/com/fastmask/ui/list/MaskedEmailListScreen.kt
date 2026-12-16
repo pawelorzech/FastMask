@@ -271,7 +271,7 @@ fun MaskedEmailListScreen(
     val onRowCopy = remember(copiedFormat) {
         copyRow@{ email: MaskedEmail ->
             // A clipboard that refuses (some OEMs) is not confirmed with a haptic and a "copied" snackbar.
-            if (!copyToClipboard(context, email.email)) return@copyRow
+            if (!copyToClipboard(context, email.email)) return@copyRow false
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
             // Copying several rows in a row must not queue a snackbar per copy: cancelling the
             // previous show dismisses it, so the newest copy is confirmed at once.
@@ -282,7 +282,7 @@ fun MaskedEmailListScreen(
                     duration = SnackbarDuration.Short,
                 )
             }
-            Unit
+            true
         }
     }
 
@@ -420,7 +420,7 @@ internal fun MaskedEmailListContent(
     onSearchQueryChange: (String) -> Unit,
     onFilterSelect: (EmailFilter) -> Unit,
     onRowOpen: (MaskedEmail) -> Unit,
-    onRowCopy: (MaskedEmail) -> Unit,
+    onRowCopy: (MaskedEmail) -> Boolean,
     onReauthenticate: () -> Unit,
     onRefresh: () -> Unit,
     onNavigateToCreate: () -> Unit,

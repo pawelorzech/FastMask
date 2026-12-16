@@ -159,8 +159,8 @@ internal fun CreateFabMenu(
                     AnimatedContent(
                         targetState = isCreating && !expanded,
                         transitionSpec = {
-                            (fadeIn(iconFadeIn) + scaleIn(iconScaleIn, initialScale = 0.6f)) togetherWith
-                                (fadeOut(iconFadeOut) + scaleOut(iconScaleOut, targetScale = 0.6f))
+                            (fadeIn(iconFadeIn) + scaleIn(iconScaleIn, initialScale = 0.9f)) togetherWith
+                                (fadeOut(iconFadeOut) + scaleOut(iconScaleOut, targetScale = 0.9f))
                         },
                         label = "fabIcon",
                     ) { loading ->

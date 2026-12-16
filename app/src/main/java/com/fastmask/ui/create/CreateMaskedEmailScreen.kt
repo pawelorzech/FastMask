@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.toShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -75,7 +76,6 @@ import com.fastmask.ui.components.MaskUrlField
 import com.fastmask.ui.components.MaskDescriptionField
 import com.fastmask.ui.components.MaskDomainField
 import com.fastmask.ui.components.MaskField
-import com.fastmask.ui.components.expressive.MorphingShape
 import com.fastmask.domain.model.EmailState
 import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.accessibility.screenHeading
@@ -301,12 +301,6 @@ internal fun CreateMaskedEmailContent(
     }
 }
 
-private val blobShapes = listOf(
-    MaterialShapes.Cookie9Sided,
-    MaterialShapes.Flower,
-    MaterialShapes.Sunny,
-    MaterialShapes.Clover4Leaf,
-)
 
 @Composable
 private fun PreviewCard(prefix: String) {
@@ -338,16 +332,14 @@ private fun PreviewCard(prefix: String) {
         // Decorative: no semantics. matchParentSize keeps the blob from stretching the card:
         // the card is exactly as tall as the label and address.
         Box(modifier = Modifier.matchParentSize().clearAndSetSemantics { }) {
-            // Slowly morphing: holds a shape, then springs into the next. Low
-            // emphasis: it sits behind the address and must never fight it.
-            MorphingShape(
-                polygons = blobShapes,
-                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                holdMillis = 2600L,
+            // Still: a loop behind a form being typed into only competes with the typing.
+            val blob = MaterialShapes.Cookie9Sided.toShape()
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .offset(x = 40.dp, y = (-44).dp)
-                    .size(112.dp),
+                    .size(112.dp)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f), blob),
             )
         }
         Column(

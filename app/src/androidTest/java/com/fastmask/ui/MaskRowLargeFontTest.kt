@@ -42,7 +42,7 @@ class MaskRowLargeFontTest {
                         email = mask(address, note = "Quick test"),
                         index = 0, count = 1,
                         nowSec = Instant.now().epochSecond, highlighted = false,
-                        onOpen = {}, onCopy = {},
+                        onOpen = {}, onCopy = { true },
                     )
                 }
             }
@@ -63,7 +63,7 @@ class MaskRowLargeFontTest {
                         email = mask(address, note = "Amazon"),
                         index = 0, count = 1,
                         nowSec = Instant.now().epochSecond, highlighted = false,
-                        onOpen = {}, onCopy = {},
+                        onOpen = {}, onCopy = { true },
                     )
                 }
             }
@@ -85,7 +85,7 @@ class MaskRowLargeFontTest {
                         email = mask(address, note = "Amazon"),
                         index = 0, count = 1,
                         nowSec = Instant.now().epochSecond, highlighted = false,
-                        onOpen = {}, onCopy = {},
+                        onOpen = {}, onCopy = { true },
                     )
                 }
             }
@@ -106,7 +106,7 @@ class MaskRowLargeFontTest {
                         email = mask(address, note = "Sklep"),
                         index = 0, count = 1,
                         nowSec = Instant.now().epochSecond, highlighted = false,
-                        onOpen = {}, onCopy = {},
+                        onOpen = {}, onCopy = { true },
                     )
                 }
             }

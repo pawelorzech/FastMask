@@ -427,8 +427,8 @@ private fun InFlightButton(
         AnimatedContent(
             targetState = inFlight,
             transitionSpec = {
-                (fadeIn(fastEffects) + scaleIn(fastSpatial, initialScale = 0.75f)) togetherWith
-                    (fadeOut(fastEffects) + scaleOut(fastSpatial, targetScale = 0.75f))
+                (fadeIn(fastEffects) + scaleIn(fastSpatial, initialScale = 0.9f)) togetherWith
+                    (fadeOut(fastEffects) + scaleOut(fastSpatial, targetScale = 0.9f))
             },
             label = label,
         ) { isBusy ->

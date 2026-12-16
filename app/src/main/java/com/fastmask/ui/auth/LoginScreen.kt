@@ -261,8 +261,8 @@ internal fun LoginContent(
                             AnimatedContent(
                                 targetState = showToken,
                                 transitionSpec = {
-                                    (fadeIn(iconFade) + scaleIn(iconScale, initialScale = 0.6f)) togetherWith
-                                        (fadeOut(iconFade) + scaleOut(iconScale, targetScale = 0.6f))
+                                    (fadeIn(iconFade) + scaleIn(iconScale, initialScale = 0.9f)) togetherWith
+                                        (fadeOut(iconFade) + scaleOut(iconScale, targetScale = 0.9f))
                                 },
                                 label = "showTokenIcon",
                             ) { visible ->

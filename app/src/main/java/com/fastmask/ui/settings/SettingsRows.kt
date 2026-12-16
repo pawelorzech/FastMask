@@ -78,8 +78,8 @@ internal fun SettingsRow(
             AnimatedContent(
                 targetState = showProgress,
                 transitionSpec = {
-                    (fadeIn(fastEffects) + scaleIn(fastSpatial, initialScale = 0.6f)) togetherWith
-                        (fadeOut(fastEffects) + scaleOut(fastSpatial, targetScale = 0.6f))
+                    (fadeIn(fastEffects) + scaleIn(fastSpatial, initialScale = 0.9f)) togetherWith
+                        (fadeOut(fastEffects) + scaleOut(fastSpatial, targetScale = 0.9f))
                 },
                 label = "settingsTrailing",
             ) { progress ->

@@ -67,7 +67,7 @@ private fun PreviewList(
             onSearchQueryChange = {},
             onFilterSelect = {},
             onRowOpen = {},
-            onRowCopy = {},
+            onRowCopy = { true },
             onReauthenticate = {},
             onRefresh = {},
             onNavigateToCreate = {},

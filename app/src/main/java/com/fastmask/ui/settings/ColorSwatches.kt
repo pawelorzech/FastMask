@@ -104,7 +104,7 @@ private fun ColorSwatch(
         label = "swatchMorph",
     )
     val pressScale by animateFloatAsState(
-        targetValue = if (pressed) 0.86f else 1f,
+        targetValue = if (pressed) 0.95f else 1f,
         animationSpec = motion.fastSpatialSpec(),
         label = "swatchPress",
     )

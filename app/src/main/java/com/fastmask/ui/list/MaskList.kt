@@ -46,7 +46,7 @@ internal fun MaskList(
     highlightEmail: String?,
     onRefresh: () -> Unit,
     onRowOpen: (MaskedEmail) -> Unit,
-    onRowCopy: (MaskedEmail) -> Unit,
+    onRowCopy: (MaskedEmail) -> Boolean,
     onTutorialBounds: (TutorialTarget, Rect) -> Unit,
     demoBanner: @Composable () -> Unit,
     selectedEmailId: String? = null,

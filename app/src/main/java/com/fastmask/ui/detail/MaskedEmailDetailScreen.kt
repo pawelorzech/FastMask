@@ -444,9 +444,9 @@ private fun DetailBody(
                         targetState = editing,
                         transitionSpec = {
                             (fadeIn(motion.fastEffects) +
-                                scaleIn(motion.fastSpatial, initialScale = 0.6f)) togetherWith
+                                scaleIn(motion.fastSpatial, initialScale = 0.9f)) togetherWith
                                 (fadeOut(motion.fastEffects) +
-                                    scaleOut(motion.fastSpatial, targetScale = 0.6f))
+                                    scaleOut(motion.fastSpatial, targetScale = 0.9f))
                         },
                         modifier = Modifier.graphicsLayer { rotationZ = editRotate },
                         label = "editIcon",
