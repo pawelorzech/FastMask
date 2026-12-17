@@ -16,7 +16,7 @@ import javax.inject.Inject
 sealed interface WorkspaceDetailPane {
     data object None : WorkspaceDetailPane
     data class Detail(val emailId: String) : WorkspaceDetailPane
-    data class Create(val forDomain: String = "") : WorkspaceDetailPane
+    data object Create : WorkspaceDetailPane
 }
 
 /**
@@ -69,23 +69,20 @@ class WorkspaceViewModel @Inject constructor(
         savedStateHandle[KEY_PENDING] = null
         savedStateHandle[KEY_MODE] = MODE_DETAIL
         savedStateHandle[KEY_EMAIL_ID] = emailId
-        savedStateHandle.remove<String>(KEY_FOR_DOMAIN)
         _detailPane.value = WorkspaceDetailPane.Detail(emailId)
     }
 
-    fun openCreate(forDomain: String = "") {
+    fun openCreate() {
         savedStateHandle[KEY_PENDING] = null
         savedStateHandle[KEY_MODE] = MODE_CREATE
         savedStateHandle.remove<String>(KEY_EMAIL_ID)
-        savedStateHandle[KEY_FOR_DOMAIN] = forDomain
-        _detailPane.value = WorkspaceDetailPane.Create(forDomain)
+        _detailPane.value = WorkspaceDetailPane.Create
     }
 
     fun clearDetail() {
         savedStateHandle[KEY_PENDING] = null
         savedStateHandle[KEY_MODE] = MODE_NONE
         savedStateHandle.remove<String>(KEY_EMAIL_ID)
-        savedStateHandle.remove<String>(KEY_FOR_DOMAIN)
         _detailPane.value = WorkspaceDetailPane.None
     }
 
@@ -116,7 +113,6 @@ class WorkspaceViewModel @Inject constructor(
     private companion object {
         const val KEY_MODE = "ws_detail_mode"
         const val KEY_EMAIL_ID = "ws_detail_email_id"
-        const val KEY_FOR_DOMAIN = "ws_create_for_domain"
         const val KEY_PENDING = "ws_pending_selection"
 
         const val MODE_NONE = "none"
@@ -129,9 +125,7 @@ class WorkspaceViewModel @Inject constructor(
                     ?.takeIf { it.isNotBlank() }
                     ?.let { WorkspaceDetailPane.Detail(it) }
                     ?: WorkspaceDetailPane.None
-                MODE_CREATE -> WorkspaceDetailPane.Create(
-                    forDomain = handle.get<String>(KEY_FOR_DOMAIN).orEmpty(),
-                )
+                MODE_CREATE -> WorkspaceDetailPane.Create
                 else -> WorkspaceDetailPane.None
             }
     }

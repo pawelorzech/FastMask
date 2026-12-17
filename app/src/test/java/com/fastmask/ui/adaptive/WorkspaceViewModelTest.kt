@@ -24,9 +24,9 @@ class WorkspaceViewModelTest {
         val restoredDetail = WorkspaceViewModel(handle)
         assertEquals(WorkspaceDetailPane.Detail("mask-42"), restoredDetail.detailPane.value)
 
-        restoredDetail.openCreate("https://example.com")
+        restoredDetail.openCreate()
         val restoredCreate = WorkspaceViewModel(handle)
-        assertEquals(WorkspaceDetailPane.Create("https://example.com"), restoredCreate.detailPane.value)
+        assertEquals(WorkspaceDetailPane.Create, restoredCreate.detailPane.value)
         assertNull(restoredCreate.selectedEmailId)
 
         restoredCreate.clearDetail()
