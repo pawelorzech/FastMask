@@ -1,6 +1,8 @@
-Nowości w 1.18.2
+Nowości w 1.18.3
 
-• Ikona maski pokazuje pierwszą literę strony, a nie „H” przy każdej
-• Długie adresy na liście nie gubią końcówki ani domeny
-• Kopiowanie i szukanie działają od razu, bez zbędnych animacji
-• Odblokowanie odciskiem palca jest szybsze
+• Wiersze masek są czytelniejsze: stan i czas pod adresem, a kopiowanie kończy się ptaszkiem
+• Filtr bez wyników podpowiada „Wszystkie”, a pusta lista ma jeden przycisk Nowa maska
+• Kopiowanie potwierdza się tylko wtedy, gdy schowek przyjął adres
+• Domeny spoza alfabetu łacińskiego działają przy maskach przypisanych do strony
+• Wylogowanie w trakcie eksportu CSV nie pokazuje już błędu
+• Spokojniejsze animacje, kolory zmieniają się od razu

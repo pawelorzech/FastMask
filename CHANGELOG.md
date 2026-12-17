@@ -6,6 +6,24 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.18.3] — 2026-12-17
+
+### Fixed
+- Sign-out during a CSV export is a cancellation: no error snackbar, nothing written. Back and close do nothing while a mask is being created; the Welcome demo button stays busy until the screen is left. Settings seeds the app-lock switch from storage (no OFF flash).
+- Copy confirms (haptic, snackbar, check) only when the clipboard accepted the value.
+- `forDomain` accepts IDN hosts by converting them to Punycode.
+- The mask list re-reads the clock every minute; `QuickMaskRunner` logs only in debug builds.
+
+### Changed
+- Mask rows keep state and time under the address (domain first, note last); the trailing slot is only the copy button, which turns into a check for 1.2 s. A filter with no matches offers All; an empty account shows the text only. The filter row fades at its end while it can scroll, chip counts use locale digit grouping, the create description is capped at 255 characters.
+- Motion pass: no looping blob in the create preview, no 35-role colour cross-fade on theme change, icon swaps start from 0.9 scale.
+
+### Removed
+- Dead `Create.forDomain` from the workspace detail pane.
+
+### Build
+- `versionCode` 44 → 45, `versionName` "1.18.2" → "1.18.3".
+
 ## [1.18.2] — 2026-12-07
 
 ### Fixed

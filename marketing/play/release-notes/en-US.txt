@@ -1,6 +1,8 @@
-What's new in 1.18.2
+What's new in 1.18.3
 
-• Each mask's icon shows the site's first letter instead of an "H" for everyone
-• Long addresses in the list keep their ending and @domain
-• Copying and searching react instantly, with no animations in the way
-• Unlocking with your fingerprint is faster
+• Mask rows are tidier: state and time sit under the address, and the copy button turns into a check
+• A filter with no matches offers All; an empty account has one clear New mask button
+• Copy confirms only when the clipboard really took the address
+• Sites with non-Latin domain names work for site-bound masks
+• Signing out during a CSV export no longer shows an error
+• Calmer motion: no looping blob in the create preview, colour changes apply at once
