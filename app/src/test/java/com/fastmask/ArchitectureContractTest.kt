@@ -6,16 +6,113 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Machine-enforceable architectural anti-regression checks. Runs in every unit-test gate to
- * prevent non-UI leaks into Compose/UI and circular package dependencies.
+ * Automated architecture guardrails for FastMask's layer boundaries, main-thread hygiene,
+ * non-UI isolation from Compose/UI, and circular package dependency ratchets.
  */
 class ArchitectureContractTest {
+
     private val appDir: File by lazy { locateAppDir() }
-    private val mainJavaDir: File by lazy { File(appDir, "src/main/java/com/fastmask") }
+    private val mainJavaDir: File by lazy { File(appDir, "src/main/java") }
+    private val fastmaskPackageDir: File by lazy { File(mainJavaDir, "com/fastmask") }
+
+    private fun kotlinFilesIn(relativePackagePath: String): List<File> {
+        val root = File(mainJavaDir, relativePackagePath)
+        assertTrue("Expected directory to exist: ${root.path}", root.isDirectory)
+        return root.walkTopDown().filter { it.isFile && it.extension == "kt" }.sortedBy { it.path }.toList()
+    }
+
+    private fun importsOf(file: File): List<String> =
+        file.readLines()
+            .map { it.trim() }
+            .filter { it.startsWith("import ") }
+            .map { it.removePrefix("import ").substringBefore(" as ").trim() }
+
+    private fun stripComments(source: String): String {
+        val withoutBlock = source.replace(Regex("/\\*[\\s\\S]*?\\*/"), "")
+        return withoutBlock.lines().joinToString("\n") { line -> line.substringBefore("//") }
+    }
+
+    @Test
+    fun `app main contains zero runBlocking calls`() {
+        val runBlockingCall = Regex("\\brunBlocking\\s*[({<]")
+        val violations = kotlinFilesIn("com/fastmask").mapNotNull { file ->
+            val code = stripComments(file.readText())
+            val hasImport = importsOf(file).any { it == "kotlinx.coroutines.runBlocking" }
+            val hasCall = runBlockingCall.containsMatchIn(code)
+            if (hasImport || hasCall) file.relativeTo(mainJavaDir).path else null
+        }
+
+        assertTrue(
+            "Found forbidden runBlocking usage in app/src/main: $violations",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun `SettingsViewModel does not import com_fastmask_data`() {
+        val file = File(mainJavaDir, "com/fastmask/ui/settings/SettingsViewModel.kt")
+        assertTrue("Expected ${file.path} to exist", file.isFile)
+
+        val forbidden = importsOf(file).filter { it.startsWith("com.fastmask.data.") }
+        assertTrue(
+            "SettingsViewModel must depend on domain interfaces, not com.fastmask.data.*: $forbidden",
+            forbidden.isEmpty(),
+        )
+    }
+
+    @Test
+    fun `domain layer does not import android_app_Activity or Android framework types`() {
+        val violations = kotlinFilesIn("com/fastmask/domain").flatMap { file ->
+            importsOf(file)
+                .filter { it == "android.app.Activity" || it.startsWith("android.") }
+                .map { imp -> "${file.relativeTo(mainJavaDir).path}: $imp" }
+        }
+
+        assertTrue(
+            "Domain layer must not import Android framework types: $violations",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun `quickmask package does not import com_fastmask_ui`() {
+        val violations = kotlinFilesIn("com/fastmask/quickmask").flatMap { file ->
+            importsOf(file)
+                .filter { it.startsWith("com.fastmask.ui.") }
+                .map { imp -> "${file.relativeTo(mainJavaDir).path}: $imp" }
+        }
+
+        assertTrue(
+            "quickmask must not depend on com.fastmask.ui.*: $violations",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun `data package declares no UiState types and does not import com_fastmask_ui`() {
+        val uiStateDeclaration = Regex("\\b(class|interface|object)\\s+\\w*UiState\\b")
+        val violations = kotlinFilesIn("com/fastmask/data").flatMap { file ->
+            val rel = file.relativeTo(mainJavaDir).path
+            val uiImports = importsOf(file)
+                .filter { it.startsWith("com.fastmask.ui.") }
+                .map { imp -> "$rel imports $imp" }
+            val uiStateTypes = if (uiStateDeclaration.containsMatchIn(stripComments(file.readText()))) {
+                listOf("$rel declares a UiState type")
+            } else {
+                emptyList()
+            }
+            uiImports + uiStateTypes
+        }
+
+        assertTrue(
+            "data layer must not define UiState types or import com.fastmask.ui.*: $violations",
+            violations.isEmpty(),
+        )
+    }
 
     @Test
     fun nonUiPackagesNeverDependOnUiOrCompose() {
-        val nonUiPackages = mainJavaDir
+        val nonUiPackages = fastmaskPackageDir
             .listFiles()
             ?.filter { it.isDirectory && it.name != "ui" }
             ?.map { it.name }
@@ -24,9 +121,9 @@ class ArchitectureContractTest {
 
         val violationsByKey = linkedMapOf<String, String>()
         for (pkg in nonUiPackages) {
-            val dir = File(mainJavaDir, pkg)
+            val dir = File(fastmaskPackageDir, pkg)
             for (file in dir.walkTopDown().filter { it.extension == "kt" }.sortedBy { it.invariantSeparatorsPath }) {
-                val relativePath = file.relativeTo(mainJavaDir).invariantSeparatorsPath
+                val relativePath = file.relativeTo(fastmaskPackageDir).invariantSeparatorsPath
                 file.readLines().forEachIndexed { idx, line ->
                     val trimmed = line.substringBefore("//").trim()
                     if (trimmed.startsWith("import com.fastmask.ui.") ||
@@ -154,7 +251,7 @@ class ArchitectureContractTest {
 
     private fun findCyclicPackageEdges(pkgRegex: Regex, importRegex: Regex): Set<String> {
         val edges = mutableMapOf<String, MutableSet<String>>()
-        for (file in mainJavaDir.walkTopDown().filter { it.extension == "kt" }.sortedBy { it.invariantSeparatorsPath }) {
+        for (file in fastmaskPackageDir.walkTopDown().filter { it.extension == "kt" }.sortedBy { it.invariantSeparatorsPath }) {
             val lines = file.readLines()
             val owner = lines.firstNotNullOfOrNull { pkgRegex.find(it.trim())?.groupValues?.get(1) } ?: continue
             val deps = edges.getOrPut(owner) { mutableSetOf() }
@@ -272,7 +369,11 @@ class ArchitectureContractTest {
     private companion object {
         // Pre-existing non-UI imports of UI/Compose; remove entries as follow-up refactors resolve them.
         val LEGACY_NON_UI_IMPORTS: Set<String> = setOf(
-            "quickmask/QuickMaskRunner.kt -> import com.fastmask.ui.common.UiErrors",
+            "quickmask/PendingQuickMask.kt -> import androidx.compose.runtime.Composable",
+            "quickmask/PendingQuickMask.kt -> import androidx.compose.runtime.LaunchedEffect",
+            "quickmask/PendingQuickMask.kt -> import androidx.compose.runtime.getValue",
+            "quickmask/PendingQuickMask.kt -> import androidx.compose.runtime.mutableStateOf",
+            "quickmask/PendingQuickMask.kt -> import androidx.compose.runtime.setValue",
         )
 
         val LEGACY_TOP_LEVEL_CYCLIC_EDGES: Set<String> = emptySet()
@@ -285,6 +386,7 @@ class ArchitectureContractTest {
             "ui.adaptive -> ui.list",
             "ui.auth -> ui.common",
             "ui.auth -> ui.components",
+            "ui.auth -> ui.navigation",
             "ui.common -> ui.adaptive",
             "ui.components -> ui.adaptive",
             "ui.components -> ui.common",

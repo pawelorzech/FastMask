@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -38,8 +39,10 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.getTextLayoutResult
 import androidx.compose.ui.semantics.selected as semanticsSelected
 import androidx.compose.ui.semantics.semantics
@@ -84,7 +87,21 @@ internal fun MaskRow(
 ) {
     val context = LocalContext.current
     val copyLabel = stringResource(R.string.list_copy_action)
+    val moreActionsLabel = stringResource(R.string.list_more_actions)
     val stateLabel = stringResource(email.state.labelRes)
+    val showOverflowMenu = email.state != EmailState.DELETED && (onToggleState != null || onRequestArchive != null)
+    val toggleActionLabel = if (email.state != EmailState.DELETED && onToggleState != null) {
+        stringResource(
+            if (email.state.isActive) R.string.context_disable_mask else R.string.context_enable_mask,
+        )
+    } else {
+        null
+    }
+    val archiveActionLabel = if (email.state != EmailState.DELETED && onRequestArchive != null) {
+        stringResource(R.string.email_detail_delete)
+    } else {
+        null
+    }
     // Key on the coarse bucket, not raw nowSec: a refresh must not re-run ICU formatting for rows whose bucket did not change.
     val timeBucket = remember(email.lastActivityAt, nowSec) {
         RelativeTimeBuckets.of(email.lastActivityAt?.epochSecond, nowSec)
@@ -153,6 +170,27 @@ internal fun MaskRow(
             .semantics {
                 stateDescription = stateLabel
                 if (selected) semanticsSelected = true
+                val actions = buildList {
+                    if (toggleActionLabel != null && onToggleState != null) {
+                        add(
+                            CustomAccessibilityAction(toggleActionLabel) {
+                                onToggleState(email)
+                                true
+                            },
+                        )
+                    }
+                    if (archiveActionLabel != null && onRequestArchive != null) {
+                        add(
+                            CustomAccessibilityAction(archiveActionLabel) {
+                                onRequestArchive(email)
+                                true
+                            },
+                        )
+                    }
+                }
+                if (actions.isNotEmpty()) {
+                    customActions = actions
+                }
             },
         leading = {
             MaskAvatar(
@@ -175,7 +213,7 @@ internal fun MaskRow(
         trailing = {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
             ) {
                 ActionTooltip(label = copyLabel) {
                     IconButton(onClick = { if (onCopy(email)) justCopied = true }) {
@@ -194,6 +232,28 @@ internal fun MaskRow(
                                 contentDescription = copyLabel,
                             )
                         }
+                    }
+                }
+                if (showOverflowMenu) {
+                    Box {
+                        ActionTooltip(label = moreActionsLabel) {
+                            IconButton(onClick = { contextMenuExpanded = true }) {
+                                Icon(
+                                    imageVector = Icons.Filled.MoreVert,
+                                    contentDescription = moreActionsLabel,
+                                )
+                            }
+                        }
+                        MaskRowContextMenu(
+                            expanded = contextMenuExpanded,
+                            onDismissRequest = { contextMenuExpanded = false },
+                            email = email,
+                            onCopy = onCopy,
+                            toggleActionLabel = toggleActionLabel,
+                            onToggleState = onToggleState,
+                            archiveActionLabel = archiveActionLabel,
+                            onRequestArchive = onRequestArchive,
+                        )
                     }
                 }
             }
@@ -230,28 +290,48 @@ internal fun MaskRow(
         },
     )
 
+    if (!showOverflowMenu) {
+        MaskRowContextMenu(
+            expanded = contextMenuExpanded,
+            onDismissRequest = { contextMenuExpanded = false },
+            email = email,
+            onCopy = onCopy,
+            toggleActionLabel = toggleActionLabel,
+            onToggleState = onToggleState,
+            archiveActionLabel = archiveActionLabel,
+            onRequestArchive = onRequestArchive,
+        )
+    }
+    }
+}
+
+@Composable
+private fun MaskRowContextMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    email: MaskedEmail,
+    onCopy: (MaskedEmail) -> Boolean,
+    toggleActionLabel: String?,
+    onToggleState: ((MaskedEmail) -> Unit)?,
+    archiveActionLabel: String?,
+    onRequestArchive: ((MaskedEmail) -> Unit)?,
+) {
     DropdownMenu(
-        expanded = contextMenuExpanded,
-        onDismissRequest = { contextMenuExpanded = false },
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
     ) {
         DropdownMenuItem(
             text = { Text(stringResource(R.string.email_detail_copy_email)) },
             leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
             onClick = {
-                contextMenuExpanded = false
+                onDismissRequest()
                 onCopy(email)
             },
         )
-        if (email.state != EmailState.DELETED && onToggleState != null) {
+        if (toggleActionLabel != null && onToggleState != null) {
             val isActive = email.state.isActive
             DropdownMenuItem(
-                text = {
-                    Text(
-                        stringResource(
-                            if (isActive) R.string.context_disable_mask else R.string.context_enable_mask,
-                        ),
-                    )
-                },
+                text = { Text(toggleActionLabel) },
                 leadingIcon = {
                     Icon(
                         imageVector = if (isActive) Icons.Filled.Block else Icons.Filled.CheckCircle,
@@ -259,21 +339,20 @@ internal fun MaskRow(
                     )
                 },
                 onClick = {
-                    contextMenuExpanded = false
+                    onDismissRequest()
                     onToggleState(email)
                 },
             )
         }
-        if (email.state != EmailState.DELETED && onRequestArchive != null) {
+        if (archiveActionLabel != null && onRequestArchive != null) {
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.email_detail_delete)) },
+                text = { Text(archiveActionLabel) },
                 leadingIcon = { Icon(Icons.Filled.Archive, contentDescription = null) },
                 onClick = {
-                    contextMenuExpanded = false
+                    onDismissRequest()
                     onRequestArchive(email)
                 },
             )
         }
-    }
     }
 }

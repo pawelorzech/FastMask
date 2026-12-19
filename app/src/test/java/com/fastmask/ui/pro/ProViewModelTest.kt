@@ -35,6 +35,7 @@ class ProViewModelTest {
 
     private fun viewModel(source: String = "settings") = ProViewModel(
         proRepository = repository,
+        purchaseLauncher = repository,
         analytics = analytics,
         savedStateHandle = SavedStateHandle(mapOf("source" to source)),
     )

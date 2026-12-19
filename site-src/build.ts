@@ -56,7 +56,7 @@ const T = {
     other: "/pl/",
     otherName: "Polski",
     otherLang: "pl",
-    nav: { features: "Features", guide: "Android guide", privacy: "Privacy", github: "GitHub" },
+    nav: { label: "Main", features: "Features", guide: "Android guide", privacy: "Privacy", github: "GitHub" },
     skip: "Skip to content",
     getPlay: "Get it on Google Play",
     apk: "or download the APK from GitHub",
@@ -71,7 +71,7 @@ const T = {
     other: "/",
     otherName: "English",
     otherLang: "en",
-    nav: { features: "Funkcje", guide: "Poradnik", privacy: "Prywatność", github: "GitHub" },
+    nav: { label: "Główna", features: "Funkcje", guide: "Poradnik", privacy: "Prywatność", github: "GitHub" },
     skip: "Przejdź do treści",
     getPlay: "Pobierz w Google Play",
     apk: "albo pobierz APK z GitHuba",
@@ -208,7 +208,7 @@ ${ld}
 <a class="skip" href="#main">${t.skip}</a>
 <header class="wrap top">
   <a class="brand" href="${t.home}"><img src="/assets/icon-96.webp" width="36" height="36" alt="">FastMask</a>
-  <nav aria-label="Main">
+  <nav aria-label="${t.nav.label}">
     <a href="${t.home}#features">${t.nav.features}</a>
     <a href="${m.lang === "en" ? "/fastmail-masked-email-android/" : "/pl/fastmail-maski-email-android/"}">${t.nav.guide}</a>
     <a class="opt" href="${PRIVACY}">${t.nav.privacy}</a>
@@ -453,7 +453,7 @@ ${figures(lang, 6)}
       <p><a href="/pl/fastmail-maski-email-android/">Poradnik krok po kroku: maski e-mail Fastmail na Androidzie</a></p>
     </div>
     <ol class="steps">
-      <li>Utwórz token API w <a href="${TOKENS}">ustawieniach Fastmaila, Privacy &amp; Security</a>. Zaznacz tylko <strong>Masked Email</strong>.</li>
+      <li>Utwórz token API w <a href="${TOKENS}">ustawieniach Fastmaila, <span lang="en">Privacy &amp; Security</span></a>. Zaznacz tylko <strong>Masked Email</strong>.</li>
       <li>Zainstaluj FastMask z Google Play.</li>
       <li>Wklej token do FastMask raz. Ekran logowania ma ten sam opis i przycisk wklejania.</li>
     </ol>
@@ -556,8 +556,8 @@ function intent(lang: Lang): string {
 
   <h2>Krok 1. Utwórz token API</h2>
   <ol>
-    <li>Zaloguj się do Fastmaila w przeglądarce i otwórz <a href="${TOKENS}">Settings, Privacy &amp; Security</a>.</li>
-    <li>W sekcji <strong>Connected apps &amp; API tokens</strong> wybierz <strong>Manage API tokens</strong>.</li>
+    <li>Zaloguj się do Fastmaila w przeglądarce i otwórz <a href="${TOKENS}" lang="en">Settings, Privacy &amp; Security</a>.</li>
+    <li>W sekcji <strong lang="en">Connected apps &amp; API tokens</strong> wybierz <strong lang="en">Manage API tokens</strong>.</li>
     <li>Utwórz nowy token i zaznacz <strong>tylko Masked Email</strong>. Nic więcej nie jest potrzebne.</li>
     <li>Skopiuj token, zanim zamkniesz okno. Fastmail nie pokaże go drugi raz.</li>
   </ol>

@@ -1,14 +1,17 @@
 package com.fastmask.ui.auth
 
 import androidx.annotation.StringRes
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fastmask.R
 import com.fastmask.domain.auth.MaskedEmailScopeMissingException
 import com.fastmask.domain.auth.TokenFormat
+import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.ui.common.UiErrors
 import com.fastmask.ui.common.enterDemoOrErrorRes
+import com.fastmask.ui.navigation.NavRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -23,7 +26,10 @@ import javax.inject.Inject
 @HiltViewModel
 class LoginViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
+    savedStateHandle: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
+
+    private val isModal: Boolean = savedStateHandle[NavRoutes.ARG_LOGIN_MODAL] ?: false
 
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
@@ -69,6 +75,7 @@ class LoginViewModel @Inject constructor(
     }
 
     fun enterDemoMode() {
+        if (isModal || sessionRepository.session.value == Session.ACCOUNT) return
         if (_uiState.value.isLoading) return
         _uiState.update {
             it.copy(operation = LoginOperation.ENTER_DEMO, error = null)
