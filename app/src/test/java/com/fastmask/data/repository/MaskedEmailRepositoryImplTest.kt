@@ -1,10 +1,20 @@
 package com.fastmask.data.repository
 
+import com.fastmask.data.api.FastmailEndpoints
 import com.fastmask.data.api.JmapApi
+import com.fastmask.data.api.JmapRequest
+import com.fastmask.data.api.JmapResponse
+import com.fastmask.data.api.JmapService
+import com.fastmask.data.api.JmapSession
 import com.fastmask.data.api.MaskedEmailChangesResponse
 import com.fastmask.data.api.MaskedEmailChangesResult
 import com.fastmask.data.api.MaskedEmailDto
 import com.fastmask.data.api.MaskedEmailGetResponse
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import com.fastmask.data.local.CachedSnapshotState
 import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.SyncedMasks
@@ -538,6 +548,142 @@ class MaskedEmailRepositoryImplTest {
 
         assertEquals(offline, result.exceptionOrNull())
         coVerify(exactly = 0) { jmapApi.getMaskedEmailsWithState(any()) }
+    }
+
+    @Test
+    fun `unknownMethod falls back cleanly to full fetch`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        cachedSnapshot = CachedSnapshotState(
+            masks = CachedMasks(masks = listOf(domainMask("m1")), cachedAt = Instant.EPOCH),
+            jmapState = "s1",
+        )
+        coEvery { jmapApi.getMaskedEmailChanges("tok", "s1") } returns Result.success(
+            MaskedEmailChangesResult.Unsupported,
+        )
+        coEvery { jmapApi.getMaskedEmailsWithState("tok") } returns Result.success(
+            getResponse(dto(id = "m1"), dto(id = "m2"), state = "s2"),
+        )
+
+        val result = repo.getMaskedEmails().getOrThrow()
+
+        assertEquals(listOf("m1", "m2"), result.map { it.id })
+        assertEquals("s2", lastSynced?.jmapState)
+        coVerify(exactly = 1) { jmapApi.getMaskedEmailChanges("tok", "s1") }
+        coVerify(exactly = 1) { jmapApi.getMaskedEmailsWithState("tok") }
+    }
+
+    @Test
+    fun `subsequent refreshes recover cleanly against a server offering only documented MaskedEmail methods`() = runTest {
+        var serverState = "s1"
+        var serverMaskIds = listOf("m1")
+        val observedMethods = mutableListOf<List<String>>()
+
+        // Simulates a server implementing only Fastmail's documented MaskedEmail/get
+        // and MaskedEmail/set methods, returning unknownMethod for MaskedEmail/changes.
+        val documentedOnlyService = object : JmapService {
+            override suspend fun getSession(url: String, authHeader: String): JmapSession = JmapSession(
+                apiUrl = "https://api.fastmail.com/jmap/api/",
+                primaryAccounts = mapOf(FastmailEndpoints.MASKED_EMAIL_CAPABILITY to "acc-1"),
+                accounts = emptyMap(),
+            )
+
+            override suspend fun executeMethod(
+                url: String,
+                authHeader: String,
+                request: JmapRequest,
+            ): JmapResponse {
+                val methods = request.methodCalls.map { (it[0] as JsonPrimitive).content }
+                observedMethods += methods
+                val responses = request.methodCalls.map { call ->
+                    val name = (call[0] as JsonPrimitive).content
+                    val callId = (call[2] as JsonPrimitive).content
+                    when (name) {
+                        "MaskedEmail/get" -> {
+                            val args = call[1] as kotlinx.serialization.json.JsonObject
+                            if ("#ids" in args) {
+                                buildJsonArray {
+                                    add(JsonPrimitive("error"))
+                                    add(buildJsonObject { put("type", "resultReference") })
+                                    add(JsonPrimitive(callId))
+                                }
+                            } else {
+                                buildJsonArray {
+                                    add(JsonPrimitive("MaskedEmail/get"))
+                                    add(buildJsonObject {
+                                        put("accountId", "acc-1")
+                                        put("state", serverState)
+                                        put("list", buildJsonArray {
+                                            serverMaskIds.forEach { id ->
+                                                add(buildJsonObject {
+                                                    put("id", id)
+                                                    put("email", "$id@fastmail.com")
+                                                    put("state", "enabled")
+                                                })
+                                            }
+                                        })
+                                    })
+                                    add(JsonPrimitive(callId))
+                                }
+                            }
+                        }
+                        else -> buildJsonArray {
+                            add(JsonPrimitive("error"))
+                            add(buildJsonObject { put("type", "unknownMethod") })
+                            add(JsonPrimitive(callId))
+                        }
+                    }
+                }
+                return JmapResponse(methodResponses = responses)
+            }
+        }
+
+        val realApi = JmapApi(
+            documentedOnlyService,
+            Json { ignoreUnknownKeys = true; isLenient = true; explicitNulls = false },
+        )
+        var persisted: CachedSnapshotState? = null
+        val localCache = mockk<MaskedEmailCache>(relaxed = true)
+        coEvery { localCache.refreshWithState(any(), any(), any()) } coAnswers {
+            val result = thirdArg<FetchMasksWithState>().invoke(persisted)
+            result.onSuccess { synced ->
+                persisted = CachedSnapshotState(
+                    masks = CachedMasks(masks = synced.masks, cachedAt = Instant.EPOCH),
+                    jmapState = synced.jmapState,
+                )
+            }.map { it.masks }
+        }
+        every { tokenStorage.getToken() } returns "tok"
+        val realRepo = MaskedEmailRepositoryImpl(
+            realApi,
+            tokenStorage,
+            localCache,
+            UnconfinedTestDispatcher(),
+            appScope,
+        )
+
+        // 1. Initial full refresh succeeds and caches state "s1".
+        assertEquals(listOf("m1"), realRepo.getMaskedEmails().getOrThrow().map { it.id })
+        assertEquals("s1", persisted?.jmapState)
+
+        // 2. Subsequent refresh hits unknownMethod on /changes and recovers via /get.
+        serverState = "s2"
+        serverMaskIds = listOf("m1", "m2")
+        assertEquals(listOf("m1", "m2"), realRepo.getMaskedEmails().getOrThrow().map { it.id })
+
+        // 3. Further refreshes skip /changes and go directly to /get in a single round trip.
+        serverState = "s3"
+        serverMaskIds = listOf("m1", "m2", "m3")
+        assertEquals(listOf("m1", "m2", "m3"), realRepo.getMaskedEmails().getOrThrow().map { it.id })
+
+        assertEquals(
+            listOf(
+                listOf("MaskedEmail/get"),
+                listOf("MaskedEmail/changes", "MaskedEmail/get", "MaskedEmail/get"),
+                listOf("MaskedEmail/get"),
+                listOf("MaskedEmail/get"),
+            ),
+            observedMethods,
+        )
     }
 }
 

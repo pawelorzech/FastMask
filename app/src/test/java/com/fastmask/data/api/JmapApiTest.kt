@@ -862,6 +862,48 @@ class JmapApiTest {
     }
 
     @Test
+    fun `getMaskedEmailChanges maps unknownMethod to Unsupported even when chained calls fail with resultReference`() = runTest {
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = batchResponse(
+                Triple("error", buildJsonObject { put("type", "unknownMethod") }, "c0"),
+                Triple("error", buildJsonObject { put("type", "resultReference") }, "c1"),
+                Triple("error", buildJsonObject { put("type", "resultReference") }, "c2"),
+            ),
+        )
+        val api = JmapApi(service, json)
+
+        val result = api.getMaskedEmailChanges("tok", sinceState = "s1").getOrThrow()
+
+        assertEquals(MaskedEmailChangesResult.Unsupported, result)
+    }
+
+    @Test
+    fun `getMaskedEmailChanges remembers unknownMethod for the session until clearSession`() = runTest {
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = batchResponse(
+                Triple("error", buildJsonObject { put("type", "unknownMethod") }, "c0"),
+                Triple("error", buildJsonObject { put("type", "resultReference") }, "c1"),
+                Triple("error", buildJsonObject { put("type", "resultReference") }, "c2"),
+            ),
+        )
+        val api = JmapApi(service, json)
+
+        assertEquals(MaskedEmailChangesResult.Unsupported, api.getMaskedEmailChanges("tok", "s1").getOrThrow())
+        assertEquals(1, service.executeCount)
+
+        // Subsequent calls on the same session skip the network round trip.
+        assertEquals(MaskedEmailChangesResult.Unsupported, api.getMaskedEmailChanges("tok", "s2").getOrThrow())
+        assertEquals(1, service.executeCount)
+
+        // Clearing the session resets the capability probe.
+        api.clearSession()
+        assertEquals(MaskedEmailChangesResult.Unsupported, api.getMaskedEmailChanges("tok", "s2").getOrThrow())
+        assertEquals(2, service.executeCount)
+    }
+
+    @Test
     fun `getMaskedEmailChanges surfaces non-cannotCalculateChanges errors as failure`() = runTest {
         val service = FakeJmapService(
             session = session("https://api.fastmail.com/jmap/api/"),

@@ -32,6 +32,8 @@ class JmapApi @Inject constructor(
         val session: JmapSession,
     ) {
         val apiUrl: String get() = session.apiUrl
+        @Volatile
+        var changesSupported: Boolean = true
     }
 
     @Volatile
@@ -82,6 +84,10 @@ class JmapApi @Inject constructor(
         token: String,
         sinceState: String,
     ): Result<MaskedEmailChangesResult> = remote {
+        val session = ensureSession(token)
+        if (!session.changesSupported) {
+            return@remote MaskedEmailChangesResult.Unsupported
+        }
         val responses = executeBatch(
             token = token,
             calls = listOf(
@@ -113,8 +119,12 @@ class JmapApi @Inject constructor(
             ?: throw IllegalStateException("Missing response for call ID: $CHANGES_CALL_ID")
         if (changesResponse.name == "error") {
             val errorType = (changesResponse.data["type"] as? JsonPrimitive)?.content
-            if (errorType == ERROR_CANNOT_CALCULATE_CHANGES) {
-                return@remote MaskedEmailChangesResult.CannotCalculateChanges
+            when (errorType) {
+                ERROR_CANNOT_CALCULATE_CHANGES -> return@remote MaskedEmailChangesResult.CannotCalculateChanges
+                ERROR_UNKNOWN_METHOD -> {
+                    session.changesSupported = false
+                    return@remote MaskedEmailChangesResult.Unsupported
+                }
             }
             throw JmapException("JMAP Error: $errorType", errorType)
         }
@@ -327,6 +337,7 @@ class JmapApi @Inject constructor(
         const val CREATED_GET_CALL_ID = "c1"
         const val UPDATED_GET_CALL_ID = "c2"
         const val ERROR_CANNOT_CALCULATE_CHANGES = "cannotCalculateChanges"
+        const val ERROR_UNKNOWN_METHOD = "unknownMethod"
 
         val MASKED_EMAIL_GET_PROPERTIES = listOf(
             "id",
@@ -350,6 +361,8 @@ sealed interface MaskedEmailChangesResult {
     ) : MaskedEmailChangesResult
 
     data object CannotCalculateChanges : MaskedEmailChangesResult
+
+    data object Unsupported : MaskedEmailChangesResult
 }
 
 class JmapException(message: String, val errorType: String? = null) : Exception(message)

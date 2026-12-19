@@ -91,7 +91,9 @@ class MaskedEmailRepositoryImpl @Inject constructor(
                 .getOrElse { return Result.failure(it) }
 
             when (deltaResult) {
-                MaskedEmailChangesResult.CannotCalculateChanges -> return fetchFull(token)
+                MaskedEmailChangesResult.CannotCalculateChanges,
+                MaskedEmailChangesResult.Unsupported,
+                -> return fetchFull(token)
                 is MaskedEmailChangesResult.Delta -> {
                     for (dto in deltaResult.created) {
                         byId[dto.id] = dto.toDomain()
