@@ -270,4 +270,31 @@
     <string name="update_ready_message">Pobrano nową wersję FastMask. Ponowne uruchomienie zajmie chwilę, a Twoje maski i ustawienia zostaną zachowane.</string>
     <string name="update_ready_install">Uruchom ponownie</string>
     <string name="update_ready_later">Później</string>
+    <!-- Bulk selection -->
+    <string name="list_selection_select">Zaznacz</string>
+    <string name="list_selection_close">Zakończ zaznaczanie</string>
+    <string name="list_selection_select_all">Zaznacz wszystkie</string>
+    <string name="list_selection_deselect_all">Odznacz wszystkie</string>
+    <string name="list_bulk_enable">Włącz</string>
+    <string name="list_bulk_disable">Wyłącz</string>
+    <string name="list_bulk_archive_dialog_message">Wiadomości wysłane na te maski zostaną odrzucone. Możesz je później przywrócić.</string>
+    <string name="list_bulk_partial_error">Nie udało się zaktualizować %1$d masek.</string>
+    <plurals name="list_selection_count">
+        <item quantity="one">Zaznaczono %d</item>
+        <item quantity="few">Zaznaczono %d</item>
+        <item quantity="many">Zaznaczono %d</item>
+        <item quantity="other">Zaznaczono %d</item>
+    </plurals>
+    <plurals name="list_bulk_archive_dialog_title">
+        <item quantity="one">Zarchiwizować %d maskę?</item>
+        <item quantity="few">Zarchiwizować %d maski?</item>
+        <item quantity="many">Zarchiwizować %d masek?</item>
+        <item quantity="other">Zarchiwizować %d masek?</item>
+    </plurals>
+    <plurals name="list_bulk_archived_snackbar">
+        <item quantity="one">Zarchiwizowano %d maskę</item>
+        <item quantity="few">Zarchiwizowano %d maski</item>
+        <item quantity="many">Zarchiwizowano %d masek</item>
+        <item quantity="other">Zarchiwizowano %d masek</item>
+    </plurals>
 </resources>

@@ -1,7 +1,9 @@
 package com.fastmask.ui.components.expressive
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -61,12 +63,15 @@ fun SegmentedGroup(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SegmentedRow(
     index: Int,
     count: Int,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
     checked: Boolean = false,
     onCheckedChange: ((Boolean) -> Unit)? = null,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
@@ -83,6 +88,14 @@ fun SegmentedRow(
             indication = androidx.compose.material3.ripple(),
             role = Role.Switch,
             onValueChange = onCheckedChange,
+        )
+        onClick != null && onLongClick != null -> Modifier.combinedClickable(
+            interactionSource = interaction,
+            indication = androidx.compose.material3.ripple(),
+            role = Role.Button,
+            onClick = onClick,
+            onLongClick = onLongClick,
+            onLongClickLabel = onLongClickLabel,
         )
         onClick != null -> Modifier.clickable(
             interactionSource = interaction,

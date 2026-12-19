@@ -10,16 +10,19 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -33,10 +36,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -79,11 +85,17 @@ internal fun MaskRow(
     onCopy: (MaskedEmail) -> Boolean,
     modifier: Modifier = Modifier,
     selected: Boolean = false,
+    selectionMode: Boolean = false,
+    isChecked: Boolean = false,
+    onLongClick: ((MaskedEmail) -> Unit)? = null,
+    onToggleSelection: ((MaskedEmail) -> Unit)? = null,
     onToggleState: ((MaskedEmail) -> Unit)? = null,
     onRequestArchive: ((MaskedEmail) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val copyLabel = stringResource(R.string.list_copy_action)
+    val selectLabel = stringResource(R.string.list_selection_select)
     val stateLabel = stringResource(email.state.labelRes)
     // Key on the coarse bucket, not raw nowSec: a refresh must not re-run ICU formatting for rows whose bucket did not change.
     val timeBucket = remember(email.lastActivityAt, nowSec) {
@@ -105,7 +117,7 @@ internal fun MaskRow(
     val highlightColor = MaterialTheme.colorScheme.primaryContainer
     val restingShape = segmentedShape(index, count)
 
-    val containerColor = if (selected) {
+    val containerColor = if (isChecked || selected) {
         MaterialTheme.colorScheme.secondaryContainer
     } else {
         MaterialTheme.colorScheme.surfaceContainer
@@ -134,11 +146,33 @@ internal fun MaskRow(
     SegmentedRow(
         index = index,
         count = count,
-        onClick = { onOpen(email) },
+        onClick = {
+            if (selectionMode) {
+                onToggleSelection?.invoke(email)
+            } else {
+                onOpen(email)
+            }
+        },
+        onLongClick = if (!selectionMode && onLongClick != null) {
+            {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onLongClick(email)
+            }
+        } else {
+            null
+        },
+        onLongClickLabel = if (!selectionMode && onLongClick != null) selectLabel else null,
         containerColor = containerColor,
         modifier = Modifier
-            .onSecondaryClick { contextMenuExpanded = true }
-            .maskAddressDragSource(email.email)
+            .then(
+                if (!selectionMode) {
+                    Modifier
+                        .onSecondaryClick { contextMenuExpanded = true }
+                        .maskAddressDragSource(email.email)
+                } else {
+                    Modifier
+                },
+            )
             .drawWithContent {
                 drawContent()
                 if (highlightAlpha > 0.001f) {
@@ -152,14 +186,46 @@ internal fun MaskRow(
             // The avatar's color is the only visual cue for the state; say it.
             .semantics {
                 stateDescription = stateLabel
-                if (selected) semanticsSelected = true
+                if (selectionMode) {
+                    semanticsSelected = isChecked
+                } else if (selected) {
+                    semanticsSelected = true
+                }
             },
         leading = {
-            MaskAvatar(
-                seedText = email.avatarSeed,
-                state = email.state,
-                size = 40.dp,
-            )
+            if (selectionMode) {
+                Box(
+                    modifier = Modifier.size(40.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (isChecked) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        }
+                    } else {
+                        Checkbox(
+                            checked = false,
+                            onCheckedChange = null,
+                        )
+                    }
+                }
+            } else {
+                MaskAvatar(
+                    seedText = email.avatarSeed,
+                    state = email.state,
+                    size = 40.dp,
+                )
+            }
         },
         supporting = if (supporting.isNotEmpty()) {
             {
@@ -172,27 +238,31 @@ internal fun MaskRow(
         } else {
             null
         },
-        trailing = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                ActionTooltip(label = copyLabel) {
-                    IconButton(onClick = { if (onCopy(email)) justCopied = true }) {
-                        val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-                        val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-                        AnimatedContent(
-                            targetState = justCopied,
-                            transitionSpec = {
-                                (fadeIn(effects) + scaleIn(spatial, initialScale = 0.9f)) togetherWith
-                                    (fadeOut(effects) + scaleOut(spatial, targetScale = 0.9f))
-                            },
-                            label = "copyCheck",
-                        ) { copied ->
-                            Icon(
-                                imageVector = if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
-                                contentDescription = copyLabel,
-                            )
+        trailing = if (selectionMode) {
+            null
+        } else {
+            {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    ActionTooltip(label = copyLabel) {
+                        IconButton(onClick = { if (onCopy(email)) justCopied = true }) {
+                            val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                            val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+                            AnimatedContent(
+                                targetState = justCopied,
+                                transitionSpec = {
+                                    (fadeIn(effects) + scaleIn(spatial, initialScale = 0.9f)) togetherWith
+                                        (fadeOut(effects) + scaleOut(spatial, targetScale = 0.9f))
+                                },
+                                label = "copyCheck",
+                            ) { copied ->
+                                Icon(
+                                    imageVector = if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
+                                    contentDescription = copyLabel,
+                                )
+                            }
                         }
                     }
                 }

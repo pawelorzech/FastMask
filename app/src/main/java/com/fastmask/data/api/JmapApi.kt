@@ -5,6 +5,7 @@ import com.fastmask.domain.auth.MaskedEmailScopeMissingException
 import com.fastmask.domain.error.AuthRejectedException
 import com.fastmask.domain.error.RateLimitedException
 import com.fastmask.domain.error.ServerErrorException
+import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import kotlinx.coroutines.sync.Mutex
@@ -126,16 +127,7 @@ class JmapApi @Inject constructor(
         id: String,
         params: UpdateMaskedEmailParams
     ): Result<Unit> = remote {
-        val updateObject = buildJsonObject {
-            params.state?.let { put("state", JsonPrimitive(it.wire)) }
-            params.forDomain?.let { put("forDomain", JsonPrimitive(it)) }
-            params.description?.let { put("description", JsonPrimitive(it)) }
-            if (params.clearsUrl) {
-                put("url", JsonNull)
-            } else {
-                params.urlToSet?.let { put("url", JsonPrimitive(it)) }
-            }
-        }
+        val updateObject = params.toUpdateJson()
 
         val response = call<MaskedEmailSetResponse>(token, "MaskedEmail/set") {
             put("update", buildJsonObject { put(id, updateObject) })
@@ -147,6 +139,75 @@ class JmapApi @Inject constructor(
 
         if (response.updated?.containsKey(id) != true) {
             throw JmapException("Update not confirmed by server - ID not found in updated response")
+        }
+    }
+
+    suspend fun updateMaskedEmails(
+        token: String,
+        updates: Map<String, UpdateMaskedEmailParams>,
+        chunkSize: Int = BATCH_UPDATE_CHUNK_SIZE,
+    ): Result<BatchMutationResult> {
+        require(chunkSize > 0) { "chunkSize must be positive" }
+        if (updates.isEmpty()) {
+            return Result.success(BatchMutationResult(emptySet(), emptySet()))
+        }
+        return remote {
+            val succeededIds = LinkedHashSet<String>()
+            val failedIds = LinkedHashSet<String>()
+            val chunks = updates.entries.chunked(chunkSize)
+
+            for (chunkIndex in chunks.indices) {
+                val chunk = chunks[chunkIndex]
+                val responseResult = runSuspendCatching {
+                    call<MaskedEmailSetResponse>(token, "MaskedEmail/set") {
+                        put("update", buildJsonObject {
+                            chunk.forEach { (id, params) -> put(id, params.toUpdateJson()) }
+                        })
+                    }
+                }
+                val response = responseResult.getOrElse { error ->
+                    if (succeededIds.isEmpty()) throw error
+                    for (remainingIndex in chunkIndex until chunks.size) {
+                        chunks[remainingIndex].forEach { (id, _) -> failedIds += id }
+                    }
+                    return@remote BatchMutationResult(succeededIds = succeededIds, failedIds = failedIds)
+                }
+
+                val chunkUpdated = response.updated.orEmpty()
+                val chunkNotUpdated = response.notUpdated.orEmpty()
+                val rateLimitError = chunkNotUpdated.values.firstOrNull { it.type == "rateLimit" }
+
+                for ((id, _) in chunk) {
+                    when {
+                        id in chunkNotUpdated -> failedIds += id
+                        id in chunkUpdated -> succeededIds += id
+                        else -> failedIds += id
+                    }
+                }
+
+                if (rateLimitError != null) {
+                    if (succeededIds.isEmpty()) {
+                        throw jmapSetException("Failed to update", rateLimitError)
+                    }
+                    for (remainingIndex in (chunkIndex + 1) until chunks.size) {
+                        chunks[remainingIndex].forEach { (id, _) -> failedIds += id }
+                    }
+                    return@remote BatchMutationResult(succeededIds = succeededIds, failedIds = failedIds)
+                }
+            }
+
+            BatchMutationResult(succeededIds = succeededIds, failedIds = failedIds)
+        }
+    }
+
+    private fun UpdateMaskedEmailParams.toUpdateJson(): JsonObject = buildJsonObject {
+        state?.let { put("state", JsonPrimitive(it.wire)) }
+        forDomain?.let { put("forDomain", JsonPrimitive(it)) }
+        description?.let { put("description", JsonPrimitive(it)) }
+        if (clearsUrl) {
+            put("url", JsonNull)
+        } else {
+            urlToSet?.let { put("url", JsonPrimitive(it)) }
         }
     }
 
@@ -219,8 +280,9 @@ class JmapApi @Inject constructor(
         }
     }
 
-    private companion object {
+    internal companion object {
         const val CREATE_ID = "new1"
+        const val BATCH_UPDATE_CHUNK_SIZE = 50
     }
 }
 

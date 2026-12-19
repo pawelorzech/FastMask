@@ -7,6 +7,7 @@ import com.fastmask.core.ApplicationScope
 import com.fastmask.core.IoDispatcher
 import com.fastmask.core.sha256Hex
 import com.fastmask.data.local.TokenStorage
+import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
@@ -54,6 +55,15 @@ class MaskedEmailRepositoryImpl @Inject constructor(
             block().also { if (it.isSuccess) _changes.tryEmit(Unit) }
         }.await()
 
+    private suspend fun batchMutation(
+        block: suspend () -> Result<BatchMutationResult>,
+    ): Result<BatchMutationResult> =
+        appScope.async(ioDispatcher) {
+            block().also { result ->
+                if (result.getOrNull()?.hasSuccesses == true) _changes.tryEmit(Unit)
+            }
+        }.await()
+
     private inline fun <T> withToken(block: (token: String) -> Result<T>): Result<T> {
         val token = tokenStorage.getToken()
             ?: return Result.failure(IllegalStateException("Not authenticated"))
@@ -99,6 +109,23 @@ class MaskedEmailRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun updateMaskedEmails(
+        updates: Map<String, UpdateMaskedEmailParams>,
+    ): Result<BatchMutationResult> {
+        if (updates.isEmpty()) {
+            return Result.success(BatchMutationResult(emptySet(), emptySet()))
+        }
+        return batchMutation {
+            withToken { token ->
+                val normalized = LinkedHashMap<String, UpdateMaskedEmailParams>(updates.size)
+                for ((id, params) in updates) {
+                    normalized[id] = params.normalized().getOrElse { return@withToken Result.failure(it) }
+                }
+                jmapApi.updateMaskedEmails(token, normalized)
+            }
+        }
+    }
+
     /**
      * A state flip, NOT `destroy`. A mask in state `deleted` stays on the
      * account — it appears under "Review deleted masked addresses" in Fastmail's
@@ -114,6 +141,22 @@ class MaskedEmailRepositoryImpl @Inject constructor(
                 id = id,
                 params = UpdateMaskedEmailParams(state = EmailState.DELETED),
             )
+        }
+    }
+
+    override suspend fun archiveMaskedEmails(ids: Collection<String>): Result<BatchMutationResult> {
+        val uniqueIds = ids.toSet()
+        if (uniqueIds.isEmpty()) {
+            return Result.success(BatchMutationResult(emptySet(), emptySet()))
+        }
+        return batchMutation {
+            withToken { token ->
+                val archiveParams = UpdateMaskedEmailParams(state = EmailState.DELETED)
+                jmapApi.updateMaskedEmails(
+                    token = token,
+                    updates = uniqueIds.associateWith { archiveParams },
+                )
+            }
         }
     }
 

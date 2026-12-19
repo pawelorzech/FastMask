@@ -15,7 +15,11 @@ enum class UiErrorAction {
     NONE,
 }
 
-data class UiError(@StringRes val message: Int, val action: UiErrorAction)
+data class UiError(
+    @StringRes val message: Int,
+    val action: UiErrorAction,
+    val formatArgs: List<Any> = emptyList(),
+)
 
 /**
  * Raw `Throwable.message` values ("Unable to resolve host…", "HTTP 401") must never reach

@@ -36,6 +36,7 @@ class JmapApiTest {
     private class FakeJmapService(
         var session: JmapSession? = null,
         var response: JmapResponse? = null,
+        var responses: ArrayDeque<JmapResponse> = ArrayDeque(),
         var sessionFailure: Throwable? = null,
         var executeFailure: Throwable? = null,
     ) : JmapService {
@@ -43,6 +44,7 @@ class JmapApiTest {
         var executeCount = 0
         var sessionFetches = 0
         var lastRequest: JmapRequest? = null
+        val requests = mutableListOf<JmapRequest>()
         var lastAuthHeader: String? = null
 
         override suspend fun getSession(url: String, authHeader: String): JmapSession {
@@ -58,8 +60,10 @@ class JmapApiTest {
             executeFailure?.let { throw it }
             lastMethodUrl = url
             lastRequest = request
+            requests += request
             lastAuthHeader = authHeader
             executeCount++
+            if (responses.isNotEmpty()) return responses.removeFirst()
             return response ?: error("no response configured")
         }
     }
@@ -701,5 +705,141 @@ class JmapApiTest {
 
         assertTrue(result.isFailure)
         assertFalse(result.exceptionOrNull() is NullPointerException)
+    }
+
+    // --- batched updateMaskedEmails ---------------------------------------
+
+    @Test
+    fun `updateMaskedEmails sends all ids in one MaskedEmail set request`() = runTest {
+        val payload = buildJsonObject {
+            put("updated", buildJsonObject {
+                put("m1", JsonNull)
+                put("m2", JsonNull)
+                put("m3", JsonNull)
+            })
+        }
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = methodResponse("MaskedEmail/set", payload),
+        )
+        val api = JmapApi(service, json)
+        val updates = mapOf(
+            "m1" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+            "m2" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+            "m3" to UpdateMaskedEmailParams(state = EmailState.DELETED),
+        )
+
+        val result = api.updateMaskedEmails("tok", updates).getOrThrow()
+
+        assertEquals(1, service.executeCount)
+        assertEquals(setOf("m1", "m2", "m3"), result.succeededIds)
+        assertTrue(result.failedIds.isEmpty())
+        val callArgs = service.lastRequest!!.methodCalls.single()[1] as JsonObject
+        val updateArg = callArgs["update"] as JsonObject
+        assertEquals(setOf("m1", "m2", "m3"), updateArg.keys)
+        assertEquals(JsonPrimitive("disabled"), (updateArg["m1"] as JsonObject)["state"])
+        assertEquals(JsonPrimitive("deleted"), (updateArg["m3"] as JsonObject)["state"])
+    }
+
+    @Test
+    fun `updateMaskedEmails parses partial notUpdated alongside updated`() = runTest {
+        val payload = buildJsonObject {
+            put("updated", buildJsonObject {
+                put("m1", JsonNull)
+                put("m3", JsonNull)
+            })
+            put("notUpdated", buildJsonObject {
+                put("m2", buildJsonObject {
+                    put("type", "notFound")
+                    put("description", "Mask does not exist")
+                })
+            })
+        }
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = methodResponse("MaskedEmail/set", payload),
+        )
+        val api = JmapApi(service, json)
+        val updates = mapOf(
+            "m1" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+            "m2" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+            "m3" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+        )
+
+        val result = api.updateMaskedEmails("tok", updates).getOrThrow()
+
+        assertEquals(setOf("m1", "m3"), result.succeededIds)
+        assertEquals(setOf("m2"), result.failedIds)
+        assertTrue(result.hasSuccesses)
+        assertTrue(result.hasFailures)
+    }
+
+    @Test
+    fun `updateMaskedEmails maps jmap rateLimit notUpdated to RateLimitedException`() = runTest {
+        val payload = buildJsonObject {
+            put("notUpdated", buildJsonObject {
+                put("m1", buildJsonObject {
+                    put("type", "rateLimit")
+                    put("description", "Too many requests")
+                })
+            })
+        }
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = methodResponse("MaskedEmail/set", payload),
+        )
+        val api = JmapApi(service, json)
+
+        val result = api.updateMaskedEmails(
+            "tok",
+            mapOf("m1" to UpdateMaskedEmailParams(state = EmailState.DISABLED)),
+        )
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is RateLimitedException)
+    }
+
+    @Test
+    fun `updateMaskedEmails chunks requests exceeding 50 ids`() = runTest {
+        val ids = (1..120).map { "m$it" }
+        val responses = ArrayDeque(
+            ids.chunked(JmapApi.BATCH_UPDATE_CHUNK_SIZE).map { chunk ->
+                methodResponse(
+                    "MaskedEmail/set",
+                    buildJsonObject {
+                        put("updated", buildJsonObject { chunk.forEach { put(it, JsonNull) } })
+                    },
+                )
+            }
+        )
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            responses = responses,
+        )
+        val api = JmapApi(service, json)
+        val updates = ids.associateWith { UpdateMaskedEmailParams(state = EmailState.DISABLED) }
+
+        val result = api.updateMaskedEmails("tok", updates).getOrThrow()
+
+        assertEquals(3, service.executeCount)
+        assertEquals(listOf(50, 50, 20), service.requests.map { req ->
+            val args = req.methodCalls.single()[1] as JsonObject
+            (args["update"] as JsonObject).size
+        })
+        assertEquals(ids.toSet(), result.succeededIds)
+        assertTrue(result.failedIds.isEmpty())
+    }
+
+    @Test
+    fun `updateMaskedEmails with empty map makes no network call`() = runTest {
+        val service = FakeJmapService(session = session("https://api.fastmail.com/jmap/api/"))
+        val api = JmapApi(service, json)
+
+        val result = api.updateMaskedEmails("tok", emptyMap()).getOrThrow()
+
+        assertEquals(0, service.executeCount)
+        assertEquals(0, service.sessionFetches)
+        assertTrue(result.succeededIds.isEmpty())
+        assertTrue(result.failedIds.isEmpty())
     }
 }
