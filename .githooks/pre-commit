@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  cat >&2 <<'EOF'
+ERROR: gitleaks is required by .githooks/pre-commit but was not found in PATH.
+Install gitleaks (https://github.com/gitleaks/gitleaks#installing), e.g.:
+  macOS: brew install gitleaks
+  Linux: https://github.com/gitleaks/gitleaks/releases
+EOF
+  exit 1
+fi
+
+exec gitleaks protect --staged --redact --verbose --no-banner
