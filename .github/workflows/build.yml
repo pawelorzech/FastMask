@@ -17,10 +17,10 @@ on:
     branches: [main]
   pull_request:
 
-# A new push to the same PR makes the previous run irrelevant.
+# A new push to the same PR cancels the previous run; main pushes queue so each finishes.
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
