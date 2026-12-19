@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="more_apps_title">개발자의 다른 앱</string>
+    <string name="more_apps_summary">다른 앱 %1$d개</string>
     <string name="more_apps_tagline_stash">나중에 읽기, 오프라인, 한 번만 결제</string>
     <string name="more_apps_tagline_skim">FreshRSS와 Miniflux용 RSS 리더</string>
     <string name="more_apps_tagline_nib">Ghost용 마이크로블로깅 클라이언트</string>

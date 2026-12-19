@@ -2,20 +2,18 @@ package com.fastmask.ui.settings
 
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mail
@@ -49,11 +47,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.fastmask.ui.accessibility.screenHeading
 import androidx.compose.ui.text.style.TextAlign
@@ -191,6 +187,8 @@ internal fun SettingsContent(
     var showLockUnavailableDialog by rememberSaveable { mutableStateOf(false) }
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
     var showLicensesDialog by rememberSaveable { mutableStateOf(false) }
+    var showMoreAppsDialog by rememberSaveable { mutableStateOf(false) }
+    val moreApps = remember(context.packageName) { MoreApps.otherThan(context.packageName) }
 
     val colorsLockedMessage = stringResource(R.string.pro_feature_locked)
     val unlockLabel = stringResource(R.string.settings_colors_unlock)
@@ -226,6 +224,19 @@ internal fun SettingsContent(
 
     if (showLicensesDialog) {
         LicensesDialog(onDismiss = { showLicensesDialog = false })
+    }
+
+    if (showMoreAppsDialog) {
+        MoreAppsDialog(
+            apps = moreApps,
+            onOpenApp = { app ->
+                if (!MoreApps.open(context, app.packageId)) {
+                    showMoreAppsDialog = false
+                    scope.launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
+                }
+            },
+            onDismiss = { showMoreAppsDialog = false },
+        )
     }
 
     if (showLogoutDialog) {
@@ -530,29 +541,16 @@ internal fun SettingsContent(
                         },
                     )
                 }
-            }
-
-            SettingsSection(title = stringResource(R.string.more_apps_title)) {
-                MoreApps.otherThan(context.packageName).forEach { app ->
+                if (moreApps.isNotEmpty()) {
                     add { index, count ->
                         SettingsRow(
                             index = index,
                             count = count,
-                            label = app.name,
-                            supporting = stringResource(app.taglineRes),
-                            leading = {
-                                Image(
-                                    painter = painterResource(app.iconRes),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)),
-                                )
-                            },
+                            label = stringResource(R.string.more_apps_title),
+                            supporting = stringResource(R.string.more_apps_summary, moreApps.size),
+                            leading = { Icon(Icons.Filled.Apps, contentDescription = null) },
                             trailing = { ChevronIcon() },
-                            onClick = {
-                                if (!MoreApps.open(context, app.packageId)) {
-                                    scope.launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
-                                }
-                            },
+                            onClick = { showMoreAppsDialog = true },
                         )
                     }
                 }
