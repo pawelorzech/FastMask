@@ -264,4 +264,25 @@
     <string name="update_ready_message">FastMask’in yeni bir sürümü indirildi. Yeniden başlatma bir an sürer; maskeleriniz ve ayarlarınız korunur.</string>
     <string name="update_ready_install">Şimdi yeniden başlat</string>
     <string name="update_ready_later">Daha sonra</string>
+    <!-- Bulk selection -->
+    <string name="list_selection_select">Seç</string>
+    <string name="list_selection_close">Seçimden çık</string>
+    <string name="list_selection_select_all">Tümünü seç</string>
+    <string name="list_selection_deselect_all">Seçimi kaldır</string>
+    <string name="list_bulk_enable">Etkinleştir</string>
+    <string name="list_bulk_disable">Devre dışı bırak</string>
+    <string name="list_bulk_archive_dialog_message">Bu maskelere gönderilen postalar geri dönecektir. Bunları daha sonra geri yükleyebilirsiniz.</string>
+    <string name="list_bulk_partial_error">%1$d maske güncellenemedi.</string>
+    <plurals name="list_selection_count">
+        <item quantity="one">%d seçildi</item>
+        <item quantity="other">%d seçildi</item>
+    </plurals>
+    <plurals name="list_bulk_archive_dialog_title">
+        <item quantity="one">%d maske arşivlensin mi?</item>
+        <item quantity="other">%d maske arşivlensin mi?</item>
+    </plurals>
+    <plurals name="list_bulk_archived_snackbar">
+        <item quantity="one">%d maske arşivlendi</item>
+        <item quantity="other">%d maske arşivlendi</item>
+    </plurals>
 </resources>

@@ -20,32 +20,46 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Deselect
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -77,6 +91,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -113,6 +128,8 @@ import com.fastmask.ui.util.RelativeTime
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.io.Serializable
+import java.util.UUID
 
 @Composable
 fun MaskedEmailListScreen(
@@ -127,6 +144,7 @@ fun MaskedEmailListScreen(
     inPane: Boolean = false,
     onRandomCreated: ((id: String, email: String) -> Unit)? = null,
     onMaskArchived: ((id: String) -> Unit)? = null,
+    onMasksArchived: ((ids: Set<String>) -> Unit)? = null,
     searchFocusRequester: FocusRequester? = null,
     viewModel: MaskedEmailListViewModel = hiltViewModel(),
 ) {
@@ -147,6 +165,7 @@ fun MaskedEmailListScreen(
     // be cancelled mid-showSnackbar, dismissing it after one frame.
     var pendingUndo by rememberSaveable { mutableStateOf<ListResult.Archived?>(null) }
     var handledUndo by rememberSaveable { mutableStateOf<ListResult.Archived?>(null) }
+    var pendingBulkUndo by rememberSaveable { mutableStateOf<PendingBulkUndo?>(null) }
     LaunchedEffect(pendingResult, pendingUndo) {
         if (pendingResult is ListResult.Archived && pendingUndo == null && pendingResult != handledUndo) {
             pendingUndo = pendingResult
@@ -171,6 +190,23 @@ fun MaskedEmailListScreen(
         onResultConsumed(undo)
         pendingUndo = null
     }
+    LaunchedEffect(pendingBulkUndo) {
+        val undo = pendingBulkUndo ?: return@LaunchedEffect
+        val message = resources.getQuantityString(
+            R.plurals.list_bulk_archived_snackbar,
+            undo.previousStates.size,
+            undo.previousStates.size,
+        )
+        val result = snackbarHostState.showSnackbar(
+            message = message,
+            actionLabel = undoLabel,
+            duration = SnackbarDuration.Long,
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            viewModel.restoreMasks(undo.previousStates)
+        }
+        pendingBulkUndo = null
+    }
 
     val copyAction = stringResource(R.string.create_email_copy_action)
     var pendingCreated by rememberSaveable { mutableStateOf<String?>(null) }
@@ -191,6 +227,7 @@ fun MaskedEmailListScreen(
     val currentOnRandomCreated by rememberUpdatedState(onRandomCreated)
     val currentOnResultConsumed by rememberUpdatedState(onResultConsumed)
     val currentOnMaskArchived by rememberUpdatedState(onMaskArchived)
+    val currentOnMasksArchived by rememberUpdatedState(onMasksArchived)
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
@@ -214,12 +251,22 @@ fun MaskedEmailListScreen(
                     // A newer archive supersedes the Undo still on screen. Its effect is about
                     // to be cancelled before it can consume the result, and an unconsumed
                     // navigation result would bring that snackbar back after this one.
+                    pendingBulkUndo = null
                     pendingUndo?.let { superseded ->
                         handledUndo = superseded
                         currentOnResultConsumed(superseded)
                     }
                     pendingUndo = ListResult.Archived(event.id, event.previousState)
                     currentOnMaskArchived?.invoke(event.id)
+                }
+                is MaskedEmailListEvent.MasksBulkArchived -> {
+                    pendingUndo?.let { superseded ->
+                        handledUndo = superseded
+                        currentOnResultConsumed(superseded)
+                        pendingUndo = null
+                    }
+                    pendingBulkUndo = PendingBulkUndo(HashMap(event.previousStates))
+                    currentOnMasksArchived?.invoke(event.previousStates.keys)
                 }
             }
         }
@@ -298,8 +345,12 @@ fun MaskedEmailListScreen(
     var containerOrigin by remember { mutableStateOf(Offset.Zero) }
     var showTutorial by rememberSaveable { mutableStateOf(false) }
     var archiveConfirmId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showBulkArchiveConfirm by rememberSaveable { mutableStateOf(false) }
     val archiveConfirmEmail = remember(archiveConfirmId, uiState.emails) {
         archiveConfirmId?.let { id -> uiState.emails.find { it.id == id && it.state != EmailState.DELETED } }
+    }
+    val bulkArchiveCount = remember(uiState.selectedIds, uiState.emails) {
+        uiState.selectedEmails.count { it.state != EmailState.DELETED }
     }
     // The target is gone (archived elsewhere, deleted, account switched): forget the id, or the
     // dialog would pop back up if a later refetch brought a mask with that id back. Not while the
@@ -307,6 +358,11 @@ fun MaskedEmailListScreen(
     LaunchedEffect(archiveConfirmId, archiveConfirmEmail, uiState.isLoading) {
         if (archiveConfirmId != null && archiveConfirmEmail == null && !uiState.isLoading) {
             archiveConfirmId = null
+        }
+    }
+    LaunchedEffect(showBulkArchiveConfirm, bulkArchiveCount, uiState.isSelectionMode) {
+        if (showBulkArchiveConfirm && (!uiState.isSelectionMode || bulkArchiveCount == 0)) {
+            showBulkArchiveConfirm = false
         }
     }
     val localSearchFocus = remember { FocusRequester() }
@@ -325,6 +381,21 @@ fun MaskedEmailListScreen(
                 viewModel.archiveMask(archiveConfirmEmail)
             },
             onDismiss = { archiveConfirmId = null },
+        )
+    }
+
+    if (showBulkArchiveConfirm && bulkArchiveCount > 0) {
+        ConfirmDialog(
+            icon = Icons.Filled.Archive,
+            title = pluralStringResource(R.plurals.list_bulk_archive_dialog_title, bulkArchiveCount, bulkArchiveCount),
+            message = stringResource(R.string.list_bulk_archive_dialog_message),
+            confirmText = stringResource(R.string.email_detail_delete_confirm),
+            dismissText = stringResource(R.string.action_cancel),
+            onConfirm = {
+                showBulkArchiveConfirm = false
+                viewModel.bulkArchiveSelected()
+            },
+            onDismiss = { showBulkArchiveConfirm = false },
         )
     }
 
@@ -354,12 +425,17 @@ fun MaskedEmailListScreen(
                         onNewMask = onNavigateToCreate,
                         onSearch = { runCatching { effectiveSearchFocus.requestFocus() } },
                         onEscape = {
-                            if (uiState.searchQuery.isNotEmpty()) {
-                                viewModel.onSearchQueryChange("")
-                                focusManager.clearFocus()
-                                true
-                            } else {
-                                false
+                            when {
+                                uiState.isSelectionMode -> {
+                                    viewModel.exitSelectionMode()
+                                    true
+                                }
+                                uiState.searchQuery.isNotEmpty() -> {
+                                    viewModel.onSearchQueryChange("")
+                                    focusManager.clearFocus()
+                                    true
+                                }
+                                else -> false
                             }
                         },
                     )
@@ -384,6 +460,14 @@ fun MaskedEmailListScreen(
             },
             onRowOpen = onRowOpen,
             onRowCopy = onRowCopy,
+            onRowLongClick = { email -> viewModel.enterSelectionMode(email.id) },
+            onRowToggleSelection = { email -> viewModel.toggleSelection(email.id) },
+            onEnterSelectionMode = { viewModel.enterSelectionMode() },
+            onExitSelectionMode = viewModel::exitSelectionMode,
+            onToggleSelectAllVisible = viewModel::toggleSelectAllVisible,
+            onBulkEnable = viewModel::bulkEnableSelected,
+            onBulkDisable = viewModel::bulkDisableSelected,
+            onBulkRequestArchive = { showBulkArchiveConfirm = true },
             onRowToggleState = viewModel::toggleMaskState,
             onRowRequestArchive = { email -> archiveConfirmId = email.id },
             onReauthenticate = onReauthenticate,
@@ -434,6 +518,14 @@ internal fun MaskedEmailListContent(
     selectedEmailId: String? = null,
     inPane: Boolean = false,
     searchFocusRequester: FocusRequester? = null,
+    onRowLongClick: ((MaskedEmail) -> Unit)? = null,
+    onRowToggleSelection: ((MaskedEmail) -> Unit)? = null,
+    onEnterSelectionMode: (() -> Unit)? = null,
+    onExitSelectionMode: (() -> Unit)? = null,
+    onToggleSelectAllVisible: (() -> Unit)? = null,
+    onBulkEnable: (() -> Unit)? = null,
+    onBulkDisable: (() -> Unit)? = null,
+    onBulkRequestArchive: (() -> Unit)? = null,
     onRowToggleState: ((MaskedEmail) -> Unit)? = null,
     onRowRequestArchive: ((MaskedEmail) -> Unit)? = null,
 ) {
@@ -455,7 +547,11 @@ internal fun MaskedEmailListContent(
     val activeCount = filterCounts[EmailFilter.ENABLED] ?: 0
 
     var menuExpanded by rememberSaveable { mutableStateOf(initialMenuExpanded) }
+    LaunchedEffect(uiState.isSelectionMode) {
+        if (uiState.isSelectionMode) menuExpanded = false
+    }
     BackHandler(enabled = menuExpanded) { menuExpanded = false }
+    BackHandler(enabled = uiState.isSelectionMode && !menuExpanded) { onExitSelectionMode?.invoke() }
 
     val motion = MaterialTheme.motionScheme
     val collapseSpec = motion.defaultSpatialSpec<Float>()
@@ -486,66 +582,146 @@ internal fun MaskedEmailListContent(
                 .then(if (compactHeight) Modifier.nestedScroll(headerState.connection) else Modifier),
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
-                val barTitle: @Composable () -> Unit = {
-                    Text(
-                        text = stringResource(R.string.email_list_title),
-                        style = if (compactHeight) {
-                            MaterialTheme.typography.titleLargeEmphasized
-                        } else {
-                            MaterialTheme.typography.displaySmallEmphasized
-                        },
-                        modifier = Modifier.screenHeading(),
+                if (uiState.isSelectionMode) {
+                    val closeLabel = stringResource(R.string.list_selection_close)
+                    val selectAllLabel = stringResource(
+                        if (uiState.allVisibleSelected) R.string.list_selection_deselect_all else R.string.list_selection_select_all,
                     )
-                }
-                // Two pluralized fragments joined by a translatable format, not one string
-                // with two %d: Polish, Russian, Ukrainian and Arabic inflect the noun by
-                // count, and the separator in the resource lets RTL locales reorder them.
-                val barSubtitle: @Composable () -> Unit = {
-                    Text(
-                        text = stringResource(
-                            R.string.list_stats,
-                            pluralStringResource(R.plurals.list_stats_active, activeCount, activeCount),
-                            pluralStringResource(R.plurals.list_stats_total, totalCount, totalCount),
+                    TopAppBar(
+                        modifier = Modifier.testTag("selection_top_bar"),
+                        navigationIcon = {
+                            ActionTooltip(label = closeLabel) {
+                                IconButton(
+                                    onClick = { onExitSelectionMode?.invoke() },
+                                    enabled = !uiState.isBulkUpdating,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = closeLabel,
+                                    )
+                                }
+                            }
+                        },
+                        title = {
+                            Text(
+                                text = pluralStringResource(
+                                    R.plurals.list_selection_count,
+                                    uiState.selectedIds.size,
+                                    uiState.selectedIds.size,
+                                ),
+                                style = MaterialTheme.typography.titleLargeEmphasized,
+                                modifier = Modifier.politeLiveRegion(),
+                            )
+                        },
+                        actions = {
+                            ActionTooltip(label = selectAllLabel) {
+                                IconButton(
+                                    onClick = { onToggleSelectAllVisible?.invoke() },
+                                    enabled = uiState.filteredEmails.isNotEmpty() && !uiState.isBulkUpdating,
+                                ) {
+                                    Icon(
+                                        imageVector = if (uiState.allVisibleSelected) Icons.Filled.Deselect else Icons.Filled.SelectAll,
+                                        contentDescription = selectAllLabel,
+                                    )
+                                }
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         ),
                     )
-                }
-                val barActions: @Composable RowScope.() -> Unit = {
-                    val settingsLabel = stringResource(R.string.email_list_settings)
-                    ActionTooltip(label = settingsLabel) {
-                        IconButton(onClick = onNavigateToSettings) {
-                            Icon(
-                                imageVector = Icons.Filled.Settings,
-                                contentDescription = settingsLabel,
-                            )
+                } else {
+                    val barTitle: @Composable () -> Unit = {
+                        Text(
+                            text = stringResource(R.string.email_list_title),
+                            style = if (compactHeight) {
+                                MaterialTheme.typography.titleLargeEmphasized
+                            } else {
+                                MaterialTheme.typography.displaySmallEmphasized
+                            },
+                            modifier = Modifier.screenHeading(),
+                        )
+                    }
+                    // Two pluralized fragments joined by a translatable format, not one string
+                    // with two %d: Polish, Russian, Ukrainian and Arabic inflect the noun by
+                    // count, and the separator in the resource lets RTL locales reorder them.
+                    val barSubtitle: @Composable () -> Unit = {
+                        Text(
+                            text = stringResource(
+                                R.string.list_stats,
+                                pluralStringResource(R.plurals.list_stats_active, activeCount, activeCount),
+                                pluralStringResource(R.plurals.list_stats_total, totalCount, totalCount),
+                            ),
+                        )
+                    }
+                    val barActions: @Composable RowScope.() -> Unit = {
+                        if (uiState.emails.isNotEmpty() && onEnterSelectionMode != null) {
+                            val selectLabel = stringResource(R.string.list_selection_select)
+                            ActionTooltip(label = selectLabel) {
+                                IconButton(onClick = onEnterSelectionMode) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Checklist,
+                                        contentDescription = selectLabel,
+                                    )
+                                }
+                            }
+                        }
+                        val settingsLabel = stringResource(R.string.email_list_settings)
+                        ActionTooltip(label = settingsLabel) {
+                            IconButton(onClick = onNavigateToSettings) {
+                                Icon(
+                                    imageVector = Icons.Filled.Settings,
+                                    contentDescription = settingsLabel,
+                                )
+                            }
                         }
                     }
-                }
-                val barColors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                )
-                if (compactHeight) {
-                    TopAppBar(
-                        title = barTitle,
-                        subtitle = barSubtitle,
-                        actions = barActions,
-                        colors = barColors,
-                        scrollBehavior = scrollBehavior,
+                    val barColors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                     )
-                } else {
-                    LargeFlexibleTopAppBar(
-                        title = barTitle,
-                        subtitle = barSubtitle,
-                        actions = barActions,
-                        colors = barColors,
-                        scrollBehavior = scrollBehavior,
+                    if (compactHeight) {
+                        TopAppBar(
+                            title = barTitle,
+                            subtitle = barSubtitle,
+                            actions = barActions,
+                            colors = barColors,
+                            scrollBehavior = scrollBehavior,
+                        )
+                    } else {
+                        LargeFlexibleTopAppBar(
+                            title = barTitle,
+                            subtitle = barSubtitle,
+                            actions = barActions,
+                            colors = barColors,
+                            scrollBehavior = scrollBehavior,
+                        )
+                    }
+                }
+            },
+            bottomBar = {
+                AnimatedVisibility(
+                    visible = uiState.isSelectionMode && uiState.selectedIds.isNotEmpty(),
+                    enter = expandVertically(expandSpatial) + fadeIn(enterEffects),
+                    exit = shrinkVertically(shrinkSpatial) + fadeOut(exitEffects),
+                ) {
+                    BulkActionBar(
+                        canEnable = uiState.canBulkEnable,
+                        canDisable = uiState.canBulkDisable,
+                        canArchive = uiState.canBulkArchive,
+                        isUpdating = uiState.isBulkUpdating,
+                        isOffline = uiState.cachedAt != null,
+                        onEnable = { onBulkEnable?.invoke() },
+                        onDisable = { onBulkDisable?.invoke() },
+                        onArchive = { onBulkRequestArchive?.invoke() },
                     )
                 }
             },
             snackbarHost = {
                 SnackbarHost(
                     hostState = snackbarHostState,
-                    modifier = Modifier.padding(bottom = 72.dp),
+                    modifier = Modifier.padding(bottom = if (uiState.isSelectionMode) 8.dp else 72.dp),
                 )
             },
         ) { paddingValues ->
@@ -753,6 +929,8 @@ internal fun MaskedEmailListContent(
                                 demoBanner = demoBanner,
                                 selectedEmailId = selectedEmailId,
                                 inPane = inPane,
+                                onRowLongClick = onRowLongClick,
+                                onRowToggleSelection = onRowToggleSelection,
                                 onRowToggleState = onRowToggleState,
                                 onRowRequestArchive = onRowRequestArchive,
                             )
@@ -780,28 +958,112 @@ internal fun MaskedEmailListContent(
         }
 
         // Placed outside Scaffold because FloatingActionButtonMenu already applies 16dp edge padding.
-        CreateFabMenu(
-            expanded = menuExpanded,
-            onExpandedChange = { menuExpanded = it },
-            extended = fabExtended,
-            isCreating = uiState.isCreatingRandom,
-            onNewMask = {
-                menuExpanded = false
-                onNavigateToCreate()
-            },
-            onRandomMask = {
-                menuExpanded = false
-                onRandomMask()
-            },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding(),
-            buttonModifier = Modifier.onGloballyPositioned { coords ->
-                onTutorialBounds(TutorialTarget.CREATE_FAB, coords.boundsInRoot())
-            },
-        )
+        if (!uiState.isSelectionMode) {
+            CreateFabMenu(
+                expanded = menuExpanded,
+                onExpandedChange = { menuExpanded = it },
+                extended = fabExtended,
+                isCreating = uiState.isCreatingRandom,
+                onNewMask = {
+                    menuExpanded = false
+                    onNavigateToCreate()
+                },
+                onRandomMask = {
+                    menuExpanded = false
+                    onRandomMask()
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding(),
+                buttonModifier = Modifier.onGloballyPositioned { coords ->
+                    onTutorialBounds(TutorialTarget.CREATE_FAB, coords.boundsInRoot())
+                },
+            )
+        }
     }
 }
+
+@Composable
+private fun BulkActionBar(
+    canEnable: Boolean,
+    canDisable: Boolean,
+    canArchive: Boolean,
+    isUpdating: Boolean,
+    isOffline: Boolean,
+    onEnable: () -> Unit,
+    onDisable: () -> Unit,
+    onArchive: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("bulk_action_bar"),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 3.dp,
+    ) {
+        Column(modifier = Modifier.navigationBarsPadding()) {
+            if (isUpdating) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(
+                    onClick = onEnable,
+                    enabled = canEnable && !isUpdating && !isOffline,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.CheckCircle,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.list_bulk_enable))
+                }
+                TextButton(
+                    onClick = onDisable,
+                    enabled = canDisable && !isUpdating && !isOffline,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Block,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.list_bulk_disable))
+                }
+                TextButton(
+                    onClick = onArchive,
+                    enabled = canArchive && !isUpdating && !isOffline,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Archive,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.email_detail_delete_confirm))
+                }
+            }
+        }
+    }
+}
+
+private data class PendingBulkUndo(
+    val previousStates: HashMap<String, EmailState>,
+    val delivery: String = UUID.randomUUID().toString(),
+) : Serializable
 
 private enum class ListContentMode { LOADING, ERROR, EMPTY, NO_MATCHES, LIST }
 

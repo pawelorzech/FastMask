@@ -262,4 +262,22 @@
     <string name="update_ready_message">Phiên bản mới của FastMask đã được tải xuống. Khởi động lại chỉ mất một lát, mask và cài đặt của bạn vẫn được giữ nguyên.</string>
     <string name="update_ready_install">Khởi động lại ngay</string>
     <string name="update_ready_later">Để sau</string>
+    <!-- Bulk selection -->
+    <string name="list_selection_select">Chọn</string>
+    <string name="list_selection_close">Thoát chọn</string>
+    <string name="list_selection_select_all">Chọn tất cả</string>
+    <string name="list_selection_deselect_all">Bỏ chọn tất cả</string>
+    <string name="list_bulk_enable">Bật</string>
+    <string name="list_bulk_disable">Tắt</string>
+    <string name="list_bulk_archive_dialog_message">Thư gửi đến các địa chỉ ẩn này sẽ bị trả lại. Bạn có thể khôi phục sau.</string>
+    <string name="list_bulk_partial_error">Không thể cập nhật %1$d địa chỉ ẩn.</string>
+    <plurals name="list_selection_count">
+        <item quantity="other">Đã chọn %d</item>
+    </plurals>
+    <plurals name="list_bulk_archive_dialog_title">
+        <item quantity="other">Lưu trữ %d địa chỉ ẩn?</item>
+    </plurals>
+    <plurals name="list_bulk_archived_snackbar">
+        <item quantity="other">Đã lưu trữ %d địa chỉ ẩn</item>
+    </plurals>
 </resources>

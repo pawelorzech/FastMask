@@ -268,4 +268,31 @@
     <string name="update_ready_message">Завантажено нову версію FastMask. Перезапуск триватиме мить, ваші маски й налаштування збережуться.</string>
     <string name="update_ready_install">Перезапустити</string>
     <string name="update_ready_later">Пізніше</string>
+    <!-- Bulk selection -->
+    <string name="list_selection_select">Вибрати</string>
+    <string name="list_selection_close">Вийти з вибору</string>
+    <string name="list_selection_select_all">Вибрати всі</string>
+    <string name="list_selection_deselect_all">Зняти вибір</string>
+    <string name="list_bulk_enable">Увімкнути</string>
+    <string name="list_bulk_disable">Вимкнути</string>
+    <string name="list_bulk_archive_dialog_message">Листи на ці маски повертатимуться відправнику. Ви зможете відновити їх пізніше.</string>
+    <string name="list_bulk_partial_error">Не вдалося оновити %1$d масок.</string>
+    <plurals name="list_selection_count">
+        <item quantity="one">Вибрано: %d</item>
+        <item quantity="few">Вибрано: %d</item>
+        <item quantity="many">Вибрано: %d</item>
+        <item quantity="other">Вибрано: %d</item>
+    </plurals>
+    <plurals name="list_bulk_archive_dialog_title">
+        <item quantity="one">Архівувати %d маску?</item>
+        <item quantity="few">Архівувати %d маски?</item>
+        <item quantity="many">Архівувати %d масок?</item>
+        <item quantity="other">Архівувати %d масок?</item>
+    </plurals>
+    <plurals name="list_bulk_archived_snackbar">
+        <item quantity="one">Архівовано %d маску</item>
+        <item quantity="few">Архівовано %d маски</item>
+        <item quantity="many">Архівовано %d масок</item>
+        <item quantity="other">Архівовано масок: %d</item>
+    </plurals>
 </resources>

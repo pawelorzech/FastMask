@@ -266,4 +266,25 @@
     <string name="update_ready_message">Uma nova versão do FastMask foi transferida. Reiniciar leva um momento e as suas máscaras e definições são mantidas.</string>
     <string name="update_ready_install">Reiniciar agora</string>
     <string name="update_ready_later">Mais tarde</string>
+    <!-- Bulk selection -->
+    <string name="list_selection_select">Selecionar</string>
+    <string name="list_selection_close">Sair da seleção</string>
+    <string name="list_selection_select_all">Selecionar tudo</string>
+    <string name="list_selection_deselect_all">Desmarcar tudo</string>
+    <string name="list_bulk_enable">Ativar</string>
+    <string name="list_bulk_disable">Desativar</string>
+    <string name="list_bulk_archive_dialog_message">Os e-mails enviados para estas máscaras serão devolvidos. Você pode restaurá-las depois.</string>
+    <string name="list_bulk_partial_error">Não foi possível atualizar %1$d máscaras.</string>
+    <plurals name="list_selection_count">
+        <item quantity="one">%d selecionada</item>
+        <item quantity="other">%d selecionadas</item>
+    </plurals>
+    <plurals name="list_bulk_archive_dialog_title">
+        <item quantity="one">Arquivar %d máscara?</item>
+        <item quantity="other">Arquivar %d máscaras?</item>
+    </plurals>
+    <plurals name="list_bulk_archived_snackbar">
+        <item quantity="one">%d máscara arquivada</item>
+        <item quantity="other">%d máscaras arquivadas</item>
+    </plurals>
 </resources>

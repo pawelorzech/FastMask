@@ -1,5 +1,6 @@
 package com.fastmask.domain.repository
 
+import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.MaskedEmail
@@ -36,6 +37,7 @@ interface MaskedEmailRepository {
 
     suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail>
     suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<Unit>
+    suspend fun updateMaskedEmails(updates: Map<String, UpdateMaskedEmailParams>): Result<BatchMutationResult>
 
     /**
      * REVERSIBLE archive: moves the mask to [com.fastmask.domain.model.EmailState.DELETED].
@@ -43,6 +45,12 @@ interface MaskedEmailRepository {
      * state flip back.
      */
     suspend fun archiveMaskedEmail(id: String): Result<Unit>
+
+    /**
+     * REVERSIBLE bulk archive: moves all given masks to [com.fastmask.domain.model.EmailState.DELETED]
+     * in a batched `MaskedEmail/set` update.
+     */
+    suspend fun archiveMaskedEmails(ids: Collection<String>): Result<BatchMutationResult>
 
     /**
      * IRREVERSIBLE removal (JMAP `destroy`). The mask stops existing.

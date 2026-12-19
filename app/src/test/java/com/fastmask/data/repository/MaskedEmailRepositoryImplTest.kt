@@ -4,6 +4,7 @@ import com.fastmask.data.api.JmapApi
 import com.fastmask.data.api.MaskedEmailDto
 import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.TokenStorage
+import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.CreateMaskedEmailParams
@@ -296,6 +297,55 @@ class MaskedEmailRepositoryImplTest {
         assertEquals(1, changes)
         repo.archiveMaskedEmail("ok")
         assertEquals(2, changes)
+    }
+
+    @Test
+    fun `archiveMaskedEmails flips states to deleted in one batch and never destroys`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        val updatesSlot = slot<Map<String, UpdateMaskedEmailParams>>()
+        coEvery { jmapApi.updateMaskedEmails("tok", capture(updatesSlot), any()) } returns Result.success(
+            BatchMutationResult(succeededIds = setOf("m1", "m2"), failedIds = emptySet()),
+        )
+        var changes = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.changes.collect { changes++ } }
+
+        val result = repo.archiveMaskedEmails(listOf("m1", "m2")).getOrThrow()
+
+        assertEquals(setOf("m1", "m2"), result.succeededIds)
+        assertEquals(EmailState.DELETED, updatesSlot.captured["m1"]?.state)
+        assertEquals(EmailState.DELETED, updatesSlot.captured["m2"]?.state)
+        assertEquals(1, changes)
+        coVerify(exactly = 0) { jmapApi.deleteMaskedEmail(any(), any()) }
+        coVerify(exactly = 0) { cache.refresh(any(), any(), any()) }
+    }
+
+    @Test
+    fun `updateMaskedEmails emits changes once on partial success and not on zero successes`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        var changes = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.changes.collect { changes++ } }
+
+        coEvery { jmapApi.updateMaskedEmails("tok", any(), any()) } returns Result.success(
+            BatchMutationResult(succeededIds = emptySet(), failedIds = setOf("m1", "m2")),
+        )
+        repo.updateMaskedEmails(
+            mapOf(
+                "m1" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                "m2" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+            ),
+        ).getOrThrow()
+        assertEquals(0, changes)
+
+        coEvery { jmapApi.updateMaskedEmails("tok", any(), any()) } returns Result.success(
+            BatchMutationResult(succeededIds = setOf("m1"), failedIds = setOf("m2")),
+        )
+        repo.updateMaskedEmails(
+            mapOf(
+                "m1" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                "m2" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+            ),
+        ).getOrThrow()
+        assertEquals(1, changes)
     }
 }
 

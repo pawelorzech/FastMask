@@ -262,4 +262,22 @@
     <string name="update_ready_message">Versi baru FastMask telah diunduh. Mulai ulang hanya sebentar, dan mask serta pengaturan Anda tetap tersimpan.</string>
     <string name="update_ready_install">Mulai ulang sekarang</string>
     <string name="update_ready_later">Nanti</string>
+    <!-- Bulk selection -->
+    <string name="list_selection_select">Pilih</string>
+    <string name="list_selection_close">Keluar dari pilihan</string>
+    <string name="list_selection_select_all">Pilih semua</string>
+    <string name="list_selection_deselect_all">Batal pilih semua</string>
+    <string name="list_bulk_enable">Aktifkan</string>
+    <string name="list_bulk_disable">Nonaktifkan</string>
+    <string name="list_bulk_archive_dialog_message">Email yang dikirim ke mask ini akan ditolak. Anda dapat memulihkannya nanti.</string>
+    <string name="list_bulk_partial_error">%1$d mask tidak dapat diperbarui.</string>
+    <plurals name="list_selection_count">
+        <item quantity="other">%d dipilih</item>
+    </plurals>
+    <plurals name="list_bulk_archive_dialog_title">
+        <item quantity="other">Arsipkan %d mask?</item>
+    </plurals>
+    <plurals name="list_bulk_archived_snackbar">
+        <item quantity="other">%d mask diarsipkan</item>
+    </plurals>
 </resources>

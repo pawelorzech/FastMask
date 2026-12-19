@@ -264,4 +264,25 @@
     <string name="update_ready_message">Een nieuwe versie van FastMask is gedownload. Opnieuw starten duurt even; je maskers en instellingen blijven bewaard.</string>
     <string name="update_ready_install">Nu opnieuw starten</string>
     <string name="update_ready_later">Later</string>
+    <!-- Bulk selection -->
+    <string name="list_selection_select">Selecteren</string>
+    <string name="list_selection_close">Selectie sluiten</string>
+    <string name="list_selection_select_all">Alles selecteren</string>
+    <string name="list_selection_deselect_all">Alles deselecteren</string>
+    <string name="list_bulk_enable">Inschakelen</string>
+    <string name="list_bulk_disable">Uitschakelen</string>
+    <string name="list_bulk_archive_dialog_message">E-mail naar deze maskers wordt geweigerd. Je kunt ze later herstellen.</string>
+    <string name="list_bulk_partial_error">%1$d maskers konden niet worden bijgewerkt.</string>
+    <plurals name="list_selection_count">
+        <item quantity="one">%d geselecteerd</item>
+        <item quantity="other">%d geselecteerd</item>
+    </plurals>
+    <plurals name="list_bulk_archive_dialog_title">
+        <item quantity="one">%d masker archiveren?</item>
+        <item quantity="other">%d maskers archiveren?</item>
+    </plurals>
+    <plurals name="list_bulk_archived_snackbar">
+        <item quantity="one">%d masker gearchiveerd</item>
+        <item quantity="other">%d maskers gearchiveerd</item>
+    </plurals>
 </resources>

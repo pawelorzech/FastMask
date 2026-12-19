@@ -2,8 +2,11 @@ package com.fastmask.data.repository
 
 import com.fastmask.data.demo.demoMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
+import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.UpdateMaskedEmailParams
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -121,5 +124,40 @@ class DemoMaskedEmailRepositoryImplTest {
 
         assertEquals(created, repository.peekMaskedEmail(created.id))
         assertNull(repository.peekMaskedEmail("does-not-exist"))
+    }
+
+    @Test
+    fun `updateMaskedEmails updates matching masks reports missing ids and emits changes once`() = runTest {
+        val m1 = create(CreateMaskedEmailParams(state = EmailState.ENABLED))
+        val m2 = create(CreateMaskedEmailParams(state = EmailState.ENABLED))
+        var changes = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.changes.collect { changes++ } }
+
+        val result = repository.updateMaskedEmails(
+            mapOf(
+                m1.id to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                m2.id to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                "missing" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+            ),
+        ).getOrThrow()
+
+        assertEquals(setOf(m1.id, m2.id), result.succeededIds)
+        assertEquals(setOf("missing"), result.failedIds)
+        assertEquals(EmailState.DISABLED, repository.getMaskedEmail(m1.id).getOrThrow()?.state)
+        assertEquals(EmailState.DISABLED, repository.getMaskedEmail(m2.id).getOrThrow()?.state)
+        assertEquals(1, changes)
+    }
+
+    @Test
+    fun `archiveMaskedEmails sets state to deleted for all matching masks`() = runTest {
+        val m1 = create(CreateMaskedEmailParams(state = EmailState.ENABLED))
+        val m2 = create(CreateMaskedEmailParams(state = EmailState.DISABLED))
+
+        val result = repository.archiveMaskedEmails(listOf(m1.id, m2.id)).getOrThrow()
+
+        assertEquals(setOf(m1.id, m2.id), result.succeededIds)
+        assertTrue(result.failedIds.isEmpty())
+        assertEquals(EmailState.DELETED, repository.getMaskedEmail(m1.id).getOrThrow()?.state)
+        assertEquals(EmailState.DELETED, repository.getMaskedEmail(m2.id).getOrThrow()?.state)
     }
 }
