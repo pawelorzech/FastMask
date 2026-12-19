@@ -6,4 +6,5 @@
     <string name="list_section_this_month">Bulan ini</string>
     <string name="list_section_earlier">Lebih lama</string>
     <string name="list_fab_close_menu">Tutup menu</string>
+    <string name="list_more_actions">Tindakan lainnya</string>
 </resources>
