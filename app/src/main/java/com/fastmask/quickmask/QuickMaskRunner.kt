@@ -4,8 +4,8 @@ import android.content.Context
 import android.util.Log
 import com.fastmask.BuildConfig
 import com.fastmask.R
+import com.fastmask.core.ErrorMessages
 import com.fastmask.core.runSuspendCatching
-import com.fastmask.ui.common.UiErrors
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.core.IoDispatcher
@@ -262,7 +262,7 @@ class QuickMaskRunner internal constructor(
     }
 
     private fun notifyFailure(throwable: Throwable?) {
-        notifier.showFailure(UiErrors.messageRes(throwable, R.string.error_create_mask))
+        notifier.showFailure(ErrorMessages.messageRes(throwable, R.string.error_create_mask))
     }
 
     private companion object {
