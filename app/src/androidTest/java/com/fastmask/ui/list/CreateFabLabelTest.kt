@@ -19,7 +19,6 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class CreateFabLabelTest {
-
     @get:Rule
     val compose = createComposeRule()
 
@@ -28,8 +27,12 @@ class CreateFabLabelTest {
         compose.setContent {
             FastMaskTheme {
                 CreateFabMenu(
-                    expanded = false, onExpandedChange = {}, extended = true,
-                    isCreating = false, onNewMask = {}, onRandomMask = {},
+                    expanded = false,
+                    onExpandedChange = {},
+                    extended = true,
+                    isCreating = false,
+                    onNewMask = {},
+                    onRandomMask = {},
                 )
             }
         }
@@ -37,9 +40,13 @@ class CreateFabLabelTest {
         // The label inside an extended FAB is cleared from the semantics tree, so the
         // button's accessible name IS its contentDescription. It must be the visible
         // label verbatim ("Nowa maska" in Polish was named "Utwórz nową maskę").
-        val names = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().flatMap { node ->
-            node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
-        }
-        assertTrue("accessible names $names must include the visible label", string(R.string.email_list_create_fab) in names)
+        val names =
+            compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().flatMap { node ->
+                node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
+            }
+        assertTrue(
+            "accessible names $names must include the visible label",
+            string(R.string.email_list_create_fab) in names,
+        )
     }
 }

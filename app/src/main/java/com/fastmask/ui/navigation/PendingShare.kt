@@ -31,7 +31,10 @@ class PendingShare {
     private var consumed = false
     private val inbox = ShareInbox()
 
-    fun onCreate(intent: Intent?, savedInstanceState: Bundle?) {
+    fun onCreate(
+        intent: Intent?,
+        savedInstanceState: Bundle?,
+    ) {
         consumed = savedInstanceState?.getBoolean(KEY_CONSUMED) ?: false
         request = if (consumed) null else fromIntent(intent)
     }
@@ -58,11 +61,12 @@ class PendingShare {
     private fun fromIntent(intent: Intent?): ShareRequest? {
         // getCharSequenceExtra, not getStringExtra: EXTRA_TEXT is a CharSequence
         // and a Spanned from the sending app makes getStringExtra return null.
-        val sharedText: String = ShareIntentPolicy.sharedText(
-            isSend = intent?.action == Intent.ACTION_SEND,
-            type = intent?.type,
-            text = intent?.getCharSequenceExtra(Intent.EXTRA_TEXT),
-        ) ?: return null
+        val sharedText: String =
+            ShareIntentPolicy.sharedText(
+                isSend = intent?.action == Intent.ACTION_SEND,
+                type = intent?.type,
+                text = intent?.getCharSequenceExtra(Intent.EXTRA_TEXT),
+            ) ?: return null
         return inbox.offer(prefill = SharedLinkParser.parse(sharedText))
     }
 

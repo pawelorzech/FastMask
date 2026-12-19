@@ -22,19 +22,22 @@ import javax.inject.Singleton
 /** The live per-app locale list, as BCP 47 tags joined by commas; empty = no per-app locale. */
 interface AppLocales {
     suspend fun tags(): String
+
     suspend fun set(tags: String)
 }
 
 /** AppCompatDelegate-backed [AppLocales]; on API 33+ that is the system LocaleManager. */
 object AppCompatAppLocales : AppLocales {
     // AppCompatDelegate touches live activities on < API 33, so it belongs on Main.
-    override suspend fun tags(): String = withContext(Dispatchers.Main.immediate) {
-        AppCompatDelegate.getApplicationLocales().toLanguageTags()
-    }
+    override suspend fun tags(): String =
+        withContext(Dispatchers.Main.immediate) {
+            AppCompatDelegate.getApplicationLocales().toLanguageTags()
+        }
 
-    override suspend fun set(tags: String) = withContext(Dispatchers.Main.immediate) {
-        AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tags))
-    }
+    override suspend fun set(tags: String) =
+        withContext(Dispatchers.Main.immediate) {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tags))
+        }
 }
 
 /**
@@ -53,7 +56,9 @@ class LanguageSettings internal constructor(
     private val locales: AppLocales,
 ) {
     @Inject
-    constructor(@ApplicationContext context: Context) : this(
+    constructor(
+        @ApplicationContext context: Context,
+    ) : this(
         context.settingsDataStore,
         Build.VERSION.SDK_INT,
         AppCompatAppLocales,
@@ -68,9 +73,10 @@ class LanguageSettings internal constructor(
      * (collection start, own writes); a system change made while a collector is already running
      * shows up on [refresh].
      */
-    val language: Flow<Language?> = dataStore.data.map { preferences ->
-        if (systemIsSourceOfTruth) currentSystemLanguage() else Language.fromCode(preferences[languageKey])
-    }
+    val language: Flow<Language?> =
+        dataStore.data.map { preferences ->
+            if (systemIsSourceOfTruth) currentSystemLanguage() else Language.fromCode(preferences[languageKey])
+        }
 
     /** The language the picker should show right now. */
     suspend fun current(): Language? =
@@ -124,8 +130,9 @@ internal fun languageFromSystemTags(tags: String?): Language? {
     val lang = locale.toLanguageTag().substringBefore('-').lowercase()
     if (lang.isEmpty() || lang == "und") return null
     if (lang == "zh") {
-        val simplified = locale.script == "Hans" ||
-            (locale.script.isEmpty() && locale.country in setOf("", "CN", "SG"))
+        val simplified =
+            locale.script == "Hans" ||
+                (locale.script.isEmpty() && locale.country in setOf("", "CN", "SG"))
         return if (simplified) Language.CHINESE else null
     }
     return Language.entries.firstOrNull { it.code.substringBefore('-') == lang && it != Language.CHINESE }

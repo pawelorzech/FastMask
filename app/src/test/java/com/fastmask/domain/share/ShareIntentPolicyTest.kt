@@ -10,7 +10,6 @@ import org.junit.Test
  * no crash, no message, just the mask list — so each one is pinned here.
  */
 class ShareIntentPolicyTest {
-
     private val send = true
 
     /**

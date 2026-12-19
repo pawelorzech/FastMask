@@ -12,15 +12,14 @@ import java.io.File
  * picker offers). Adding a language in one place only used to fail silently.
  */
 class LanguageListTest {
-
     private val resDir = File("src/main/res")
 
     /** `zh-Hans` lives in `values-b+zh+Hans`; plain tags are `values-<tag>`. */
-    private fun valuesDirName(code: String) =
-        if ('-' in code) "values-b+" + code.replace('-', '+') else "values-$code"
+    private fun valuesDirName(code: String) = if ('-' in code) "values-b+" + code.replace('-', '+') else "values-$code"
 
     private fun translatedLocaleDirs(): Set<String> =
-        resDir.listFiles()
+        resDir
+            .listFiles()
             .orEmpty()
             .filter { it.isDirectory && it.name.startsWith("values-") }
             .filter { File(it, "strings.xml").exists() }
@@ -36,10 +35,11 @@ class LanguageListTest {
     @Test
     fun `Language entries match the translated resource folders`() {
         // English is the base `values/` folder, so it has no qualifier dir.
-        val expected = Language.entries
-            .filter { it != Language.ENGLISH }
-            .map { valuesDirName(it.code) }
-            .toSet()
+        val expected =
+            Language.entries
+                .filter { it != Language.ENGLISH }
+                .map { valuesDirName(it.code) }
+                .toSet()
         assertEquals(expected, translatedLocaleDirs())
     }
 

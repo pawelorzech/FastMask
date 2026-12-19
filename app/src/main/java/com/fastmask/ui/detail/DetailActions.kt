@@ -35,13 +35,17 @@ import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.components.ButtonLoadingLabel
 
 @Composable
-internal fun CopyButton(copied: Boolean, onClick: () -> Unit) {
+internal fun CopyButton(
+    copied: Boolean,
+    onClick: () -> Unit,
+) {
     val height = ButtonDefaults.MediumContainerHeight
     Button(
         onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = height),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = height),
         shapes = ButtonDefaults.shapes(),
         contentPadding = ButtonDefaults.contentPaddingFor(height),
     ) {
@@ -57,9 +61,10 @@ internal fun CopyButton(copied: Boolean, onClick: () -> Unit) {
                 modifier = Modifier.size(ButtonDefaults.iconSizeFor(height)),
             )
             Text(
-                text = stringResource(
-                    if (copied) R.string.email_detail_copied else R.string.email_detail_copy_email,
-                ),
+                text =
+                    stringResource(
+                        if (copied) R.string.email_detail_copied else R.string.email_detail_copy_email,
+                    ),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.politeLiveRegion(),
             )
@@ -80,12 +85,13 @@ internal fun ArchiveButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = height)
-            // The label is also the accessible name; spelled out so the button
-            // stays addressable by name (TalkBack actions, instrumented tests).
-            .semantics { contentDescription = archiveDesc },
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .heightIn(min = height)
+                // The label is also the accessible name; spelled out so the button
+                // stays addressable by name (TalkBack actions, instrumented tests).
+                .semantics { contentDescription = archiveDesc },
         shapes = ButtonDefaults.shapes(),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = error),
         border = BorderStroke(1.dp, error.copy(alpha = if (enabled) 1f else 0.38f)),
@@ -128,9 +134,10 @@ internal fun EditActions(
                     onClick = onCancel,
                     enabled = !busy,
                     interactionSource = source,
-                    modifier = Modifier
-                        .heightIn(min = height)
-                        .animateWidth(source),
+                    modifier =
+                        Modifier
+                            .heightIn(min = height)
+                            .animateWidth(source),
                     shapes = ButtonDefaults.shapes(),
                     contentPadding = ButtonDefaults.contentPaddingFor(height),
                 ) { Text(text = cancelText, style = MaterialTheme.typography.titleMedium) }
@@ -138,7 +145,10 @@ internal fun EditActions(
             menuContent = { state ->
                 DropdownMenuItem(
                     text = { Text(cancelText) },
-                    onClick = { onCancel(); state.dismiss() },
+                    onClick = {
+                        onCancel()
+                        state.dismiss()
+                    },
                 )
             },
         )
@@ -149,9 +159,10 @@ internal fun EditActions(
                     onClick = onSave,
                     enabled = canSave && !busy,
                     interactionSource = source,
-                    modifier = Modifier
-                        .heightIn(min = height)
-                        .animateWidth(source),
+                    modifier =
+                        Modifier
+                            .heightIn(min = height)
+                            .animateWidth(source),
                     shapes = ButtonDefaults.shapes(),
                     contentPadding = ButtonDefaults.contentPaddingFor(height),
                 ) {
@@ -164,7 +175,10 @@ internal fun EditActions(
                 DropdownMenuItem(
                     text = { Text(saveText) },
                     enabled = canSave && !busy,
-                    onClick = { onSave(); state.dismiss() },
+                    onClick = {
+                        onSave()
+                        state.dismiss()
+                    },
                 )
             },
         )

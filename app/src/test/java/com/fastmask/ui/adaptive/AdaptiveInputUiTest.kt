@@ -35,7 +35,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class AdaptiveInputUiTest {
-
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
@@ -52,19 +51,31 @@ class AdaptiveInputUiTest {
         composeRule.setContent {
             FastMaskTheme {
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .focusRequester(requester)
-                        .focusable()
-                        .fastMaskKeyShortcuts(
-                            onNewMask = { newMaskCount++ },
-                            onSearch = { searchCount++ },
-                            onCopySelected = { copyCount++; true },
-                            onArchiveSelected = { archiveCount++; true },
-                            onEscape = { escapeCount++; true },
-                            onMoveSelection = { delta -> moves += delta; true },
-                        )
-                        .testTag("shortcut_host"),
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .focusRequester(requester)
+                            .focusable()
+                            .fastMaskKeyShortcuts(
+                                onNewMask = { newMaskCount++ },
+                                onSearch = { searchCount++ },
+                                onCopySelected = {
+                                    copyCount++
+                                    true
+                                },
+                                onArchiveSelected = {
+                                    archiveCount++
+                                    true
+                                },
+                                onEscape = {
+                                    escapeCount++
+                                    true
+                                },
+                                onMoveSelection = { delta ->
+                                    moves += delta
+                                    true
+                                },
+                            ).testTag("shortcut_host"),
                 )
             }
         }

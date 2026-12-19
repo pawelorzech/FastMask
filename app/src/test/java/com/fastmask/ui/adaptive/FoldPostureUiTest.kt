@@ -42,7 +42,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w840dp-h800dp")
 class FoldPostureUiTest {
-
     private val publisherRule = WindowLayoutInfoPublisherRule()
     private val composeRule = createAndroidComposeRule<ComponentActivity>()
 
@@ -74,11 +73,12 @@ class FoldPostureUiTest {
             }
         }
 
-        val flatFeature = FoldingFeature(
-            activity = composeRule.activity,
-            state = FoldingFeature.State.FLAT,
-            orientation = FoldingFeature.Orientation.HORIZONTAL,
-        )
+        val flatFeature =
+            FoldingFeature(
+                activity = composeRule.activity,
+                state = FoldingFeature.State.FLAT,
+                orientation = FoldingFeature.Orientation.HORIZONTAL,
+            )
         publisherRule.overrideWindowLayoutInfo(WindowLayoutInfo(listOf(flatFeature)))
         composeRule.waitForIdle()
 
@@ -112,20 +112,23 @@ class FoldPostureUiTest {
             }
         }
 
-        val tabletopFeature = FoldingFeature(
-            activity = composeRule.activity,
-            size = 20,
-            state = FoldingFeature.State.HALF_OPENED,
-            orientation = FoldingFeature.Orientation.HORIZONTAL,
-        )
+        val tabletopFeature =
+            FoldingFeature(
+                activity = composeRule.activity,
+                size = 20,
+                state = FoldingFeature.State.HALF_OPENED,
+                orientation = FoldingFeature.Orientation.HORIZONTAL,
+            )
         publisherRule.overrideWindowLayoutInfo(WindowLayoutInfo(listOf(tabletopFeature)))
         composeRule.waitForIdle()
 
         assertTrue(observedTabletop)
-        val dialogBounds = composeRule.onNodeWithTag("hinge_aware_dialog_box")
-            .assertIsDisplayed()
-            .fetchSemanticsNode()
-            .boundsInRoot
+        val dialogBounds =
+            composeRule
+                .onNodeWithTag("hinge_aware_dialog_box")
+                .assertIsDisplayed()
+                .fetchSemanticsNode()
+                .boundsInRoot
         assertTrue(
             "Dialog in tabletop posture must sit below the center hinge: $dialogBounds",
             dialogBounds.top > 0f && dialogBounds.height > 0f,
@@ -174,26 +177,45 @@ class FoldPostureUiTest {
             }
         }
 
-        val bookFeature = FoldingFeature(
-            activity = composeRule.activity,
-            size = 24,
-            state = FoldingFeature.State.HALF_OPENED,
-            orientation = FoldingFeature.Orientation.VERTICAL,
-        )
+        val bookFeature =
+            FoldingFeature(
+                activity = composeRule.activity,
+                size = 24,
+                state = FoldingFeature.State.HALF_OPENED,
+                orientation = FoldingFeature.Orientation.VERTICAL,
+            )
         publisherRule.overrideWindowLayoutInfo(WindowLayoutInfo(listOf(bookFeature)))
         composeRule.waitForIdle()
 
         assertTrue(observedBook)
         assertTrue(observedSeparatingVertical)
 
-        val leftBounds = composeRule.onNodeWithTag("book_left_pane").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        val rightBounds = composeRule.onNodeWithTag("book_right_pane").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val leftBounds =
+            composeRule
+                .onNodeWithTag(
+                    "book_left_pane",
+                ).assertIsDisplayed()
+                .fetchSemanticsNode()
+                .boundsInRoot
+        val rightBounds =
+            composeRule
+                .onNodeWithTag(
+                    "book_right_pane",
+                ).assertIsDisplayed()
+                .fetchSemanticsNode()
+                .boundsInRoot
         assertTrue(
             "Book posture panes must split cleanly without overlap: $leftBounds vs $rightBounds",
             leftBounds.right <= rightBounds.left + 1f,
         )
 
-        val dialogBounds = composeRule.onNodeWithTag("hinge_aware_dialog_box").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val dialogBounds =
+            composeRule
+                .onNodeWithTag(
+                    "hinge_aware_dialog_box",
+                ).assertIsDisplayed()
+                .fetchSemanticsNode()
+                .boundsInRoot
         assertTrue(
             "Dialog must render with positive width on one side of the vertical hinge: $dialogBounds",
             dialogBounds.width > 0f,

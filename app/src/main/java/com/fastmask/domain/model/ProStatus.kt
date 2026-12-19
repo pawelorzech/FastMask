@@ -7,7 +7,8 @@ package com.fastmask.domain.model
 enum class ProStatus {
     FREE,
     PENDING,
-    PRO;
+    PRO,
+    ;
 
     val isPro: Boolean get() = this == PRO
 }

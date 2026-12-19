@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.StateFlow
  * last verified state.
  */
 interface ProRepository {
-
     val proStatus: StateFlow<ProStatus>
 
     val events: Flow<ProPurchaseEvent>
@@ -46,10 +45,13 @@ enum class RestoreResult { RESTORED, NOTHING_TO_RESTORE, UNAVAILABLE, ERROR }
 
 sealed class ProPurchaseEvent {
     data object Completed : ProPurchaseEvent()
+
     data object Pending : ProPurchaseEvent()
 
     /** Charged, but Play did not confirm the acknowledgement yet; Pro stays locked and is retried. */
     data object AckFailed : ProPurchaseEvent()
+
     data object Cancelled : ProPurchaseEvent()
+
     data object Failed : ProPurchaseEvent()
 }

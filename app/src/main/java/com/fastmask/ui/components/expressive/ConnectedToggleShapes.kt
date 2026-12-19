@@ -15,10 +15,15 @@ val ConnectedGap = 2.dp
  * a full pill, which would make two buttons look like two separate pills.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-fun connectedToggleShapes(index: Int, count: Int, vertical: Boolean = false): ToggleButtonShapes {
+fun connectedToggleShapes(
+    index: Int,
+    count: Int,
+    vertical: Boolean = false,
+): ToggleButtonShapes {
     val full = CornerSize(50)
     val first = index == 0
     val last = index == count - 1
+
     fun shape(inner: Dp): RoundedCornerShape {
         val i = CornerSize(inner)
         return if (vertical) {

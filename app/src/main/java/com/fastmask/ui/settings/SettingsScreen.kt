@@ -19,8 +19,8 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Mail
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Language
@@ -45,8 +45,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,20 +55,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import com.fastmask.ui.accessibility.screenHeading
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.fastmask.BuildConfig
 import com.fastmask.R
-import com.fastmask.ui.common.ContentWidth
-import com.fastmask.ui.common.readableWidth
+import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.ProFeature
-import com.fastmask.core.platform.openExternalIntent
+import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.adaptive.HingeAwareAlertDialog
+import com.fastmask.ui.common.ContentWidth
+import com.fastmask.ui.common.readableWidth
 import com.fastmask.ui.components.ConfirmDialog
 import com.fastmask.ui.components.DialogTextButton
 import com.fastmask.ui.components.expressive.ShapeBadge
@@ -149,33 +149,35 @@ fun SettingsScreen(
     }
 
     SettingsContent(
-        state = SettingsViewState(
-            isDemo = session.isDemo,
-            isPro = proStatus.isPro,
-            accent = selectedAccent.shownFor(proStatus),
-            appLockEnabled = appLockEnabled,
-            crashReportingEnabled = crashReportingEnabled,
-            selectedLanguage = uiState.selectedLanguage,
-            exportInFlight = uiState.exportInFlight,
-            showExportConfirmation = uiState.showExportConfirmation,
-            monetizationEnabled = BuildConfig.MONETIZATION_ENABLED,
-            versionName = BuildConfig.VERSION_NAME,
-        ),
+        state =
+            SettingsViewState(
+                isDemo = session.isDemo,
+                isPro = proStatus.isPro,
+                accent = selectedAccent.shownFor(proStatus),
+                appLockEnabled = appLockEnabled,
+                crashReportingEnabled = crashReportingEnabled,
+                selectedLanguage = uiState.selectedLanguage,
+                exportInFlight = uiState.exportInFlight,
+                showExportConfirmation = uiState.showExportConfirmation,
+                monetizationEnabled = BuildConfig.MONETIZATION_ENABLED,
+                versionName = BuildConfig.VERSION_NAME,
+            ),
         snackbarHostState = snackbarHostState,
-        callbacks = SettingsCallbacks(
-            onBack = onNavigateBack,
-            onSignInFromDemo = viewModel::exitDemoMode,
-            onSignOut = viewModel::logout,
-            onProRowClick = viewModel::onProRowClick,
-            onAccentSelected = viewModel::onAccentSelected,
-            onUnlockColors = viewModel::onAccentClick,
-            onAppLockToggled = viewModel::onAppLockToggled,
-            onCrashReportingToggled = viewModel::onCrashReportingToggled,
-            onExportClick = viewModel::onExportClick,
-            onExportConfirmed = viewModel::onExportConfirmed,
-            onExportDismissed = viewModel::onExportConfirmationDismissed,
-            onLanguageSelected = viewModel::onLanguageSelected,
-        ),
+        callbacks =
+            SettingsCallbacks(
+                onBack = onNavigateBack,
+                onSignInFromDemo = viewModel::exitDemoMode,
+                onSignOut = viewModel::logout,
+                onProRowClick = viewModel::onProRowClick,
+                onAccentSelected = viewModel::onAccentSelected,
+                onUnlockColors = viewModel::onAccentClick,
+                onAppLockToggled = viewModel::onAppLockToggled,
+                onCrashReportingToggled = viewModel::onCrashReportingToggled,
+                onExportClick = viewModel::onExportClick,
+                onExportConfirmed = viewModel::onExportConfirmed,
+                onExportDismissed = viewModel::onExportConfirmationDismissed,
+                onLanguageSelected = viewModel::onLanguageSelected,
+            ),
     )
 }
 
@@ -284,12 +286,13 @@ internal fun SettingsContent(
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { paddingValues ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
-                .readableWidth(ContentWidth.Form)
-                .padding(bottom = 32.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .verticalScroll(rememberScrollState())
+                    .readableWidth(ContentWidth.Form)
+                    .padding(bottom = 32.dp),
         ) {
             SettingsSection(title = stringResource(R.string.settings_demo_section)) {
                 if (state.isDemo) {
@@ -344,12 +347,19 @@ internal fun SettingsContent(
                             index = index,
                             count = count,
                             label = stringResource(R.string.settings_pro_row_title),
-                            supporting = if (isPro) {
-                                stringResource(R.string.settings_pro_value_active)
-                            } else {
-                                stringResource(R.string.settings_pro_value_free)
+                            supporting =
+                                if (isPro) {
+                                    stringResource(R.string.settings_pro_value_active)
+                                } else {
+                                    stringResource(R.string.settings_pro_value_free)
+                                },
+                            leading = {
+                                ShapeBadge(
+                                    MaterialShapes.Sunny,
+                                    Icons.Filled.WorkspacePremium,
+                                    size = 40.dp,
+                                )
                             },
-                            leading = { ShapeBadge(MaterialShapes.Sunny, Icons.Filled.WorkspacePremium, size = 40.dp) },
                             trailing = { ChevronIcon() },
                             onClick = callbacks.onProRowClick,
                         )
@@ -381,11 +391,12 @@ internal fun SettingsContent(
                                         scope.launch {
                                             // Repeated taps replace the snackbar instead of queueing a new one each.
                                             snackbarHostState.currentSnackbarData?.dismiss()
-                                            val result = snackbarHostState.showSnackbar(
-                                                message = colorsLockedMessage,
-                                                actionLabel = unlockLabel,
-                                                duration = SnackbarDuration.Short,
-                                            )
+                                            val result =
+                                                snackbarHostState.showSnackbar(
+                                                    message = colorsLockedMessage,
+                                                    actionLabel = unlockLabel,
+                                                    duration = SnackbarDuration.Short,
+                                                )
                                             if (result == SnackbarResult.ActionPerformed) {
                                                 callbacks.onUnlockColors()
                                             }
@@ -401,8 +412,9 @@ internal fun SettingsContent(
                         index = index,
                         count = count,
                         label = stringResource(R.string.settings_language),
-                        supporting = state.selectedLanguage?.let { stringResource(it.displayNameRes) }
-                            ?: stringResource(R.string.settings_system_default),
+                        supporting =
+                            state.selectedLanguage?.let { stringResource(it.displayNameRes) }
+                                ?: stringResource(R.string.settings_system_default),
                         leading = { Icon(Icons.Outlined.Language, contentDescription = null) },
                         trailing = { ChevronIcon() },
                         onClick = { showLanguageDialog = true },
@@ -466,11 +478,12 @@ internal fun SettingsContent(
                             index = index,
                             count = count,
                             label = stringResource(R.string.settings_export_title),
-                            supporting = if (isPro) {
-                                stringResource(R.string.settings_export_description)
-                            } else {
-                                stringResource(R.string.pro_feature_locked)
-                            },
+                            supporting =
+                                if (isPro) {
+                                    stringResource(R.string.settings_export_description)
+                                } else {
+                                    stringResource(R.string.pro_feature_locked)
+                                },
                             leading = { Icon(ProFeature.EXPORT.style.icon, contentDescription = null) },
                             trailing = {
                                 if (isPro) ChevronIcon() else Icon(Icons.Filled.Lock, contentDescription = null)
@@ -516,11 +529,12 @@ internal fun SettingsContent(
                         supporting = stringResource(R.string.settings_contact_description),
                         leading = { Icon(Icons.Filled.Mail, contentDescription = null) },
                         onClick = {
-                            val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
-                                data = Uri.parse("mailto:")
-                                putExtra(Intent.EXTRA_EMAIL, arrayOf(supportEmail))
-                                putExtra(Intent.EXTRA_SUBJECT, feedbackSubject)
-                            }
+                            val emailIntent =
+                                Intent(Intent.ACTION_SENDTO).apply {
+                                    data = Uri.parse("mailto:")
+                                    putExtra(Intent.EXTRA_EMAIL, arrayOf(supportEmail))
+                                    putExtra(Intent.EXTRA_SUBJECT, feedbackSubject)
+                                }
                             // No resolveActivity() pre-check: on Android 11+ it is
                             // package-visibility filtered and can report no handler for
                             // mailto: even with a mail app installed.
@@ -563,16 +577,20 @@ internal fun SettingsContent(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 28.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 28.dp),
             )
         }
     }
 }
 
 @Composable
-private fun SettingsPreviewHost(state: SettingsViewState, accent: Accent = Accent.DYNAMIC) {
+private fun SettingsPreviewHost(
+    state: SettingsViewState,
+    accent: Accent = Accent.DYNAMIC,
+) {
     FastMaskTheme(accent = accent) {
         SettingsContent(
             state = state,
@@ -597,10 +615,16 @@ private fun SettingsFreeDarkPreview() = SettingsPreviewHost(SettingsViewState())
 
 @Preview(name = "Pro, plum", showBackground = true, heightDp = 1500)
 @Composable
-private fun SettingsProPreview() = SettingsPreviewHost(
-    SettingsViewState(isPro = true, accent = Accent.PLUM, appLockEnabled = true, selectedLanguage = Language.ENGLISH),
-    accent = Accent.PLUM,
-)
+private fun SettingsProPreview() =
+    SettingsPreviewHost(
+        SettingsViewState(
+            isPro = true,
+            accent = Accent.PLUM,
+            appLockEnabled = true,
+            selectedLanguage = Language.ENGLISH,
+        ),
+        accent = Accent.PLUM,
+    )
 
 @Preview(
     name = "Pro dark",
@@ -609,10 +633,11 @@ private fun SettingsProPreview() = SettingsPreviewHost(
     uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
 )
 @Composable
-private fun SettingsProDarkPreview() = SettingsPreviewHost(
-    SettingsViewState(isPro = true, accent = Accent.COBALT, exportInFlight = true),
-    accent = Accent.COBALT,
-)
+private fun SettingsProDarkPreview() =
+    SettingsPreviewHost(
+        SettingsViewState(isPro = true, accent = Accent.COBALT, exportInFlight = true),
+        accent = Accent.COBALT,
+    )
 
 @Preview(name = "Demo", showBackground = true, heightDp = 1500)
 @Composable

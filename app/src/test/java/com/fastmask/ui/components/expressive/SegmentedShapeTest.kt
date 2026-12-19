@@ -5,7 +5,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SegmentedShapeTest {
-
     @Test
     fun `avatar shape pick is deterministic and in range`() {
         val seeds = listOf("github.com", "", "a@b.c", "ünï.cöde")

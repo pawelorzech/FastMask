@@ -20,69 +20,74 @@ import javax.inject.Singleton
  * safe. Nothing here throws: a broken DataStore must not break creating a mask.
  */
 @Singleton
-class ReviewPrompter @Inject constructor(
-    private val preferences: ReviewPreferences,
-    private val sessionRepository: SessionRepository,
-    private val launcher: ReviewLauncher,
-) : ReviewTrigger {
+class ReviewPrompter
+    @Inject
+    constructor(
+        private val preferences: ReviewPreferences,
+        private val sessionRepository: SessionRepository,
+        private val launcher: ReviewLauncher,
+    ) : ReviewTrigger {
+        private val _due = MutableStateFlow(false)
+        private val launching = AtomicBoolean(false)
 
-    private val _due = MutableStateFlow(false)
-    private val launching = AtomicBoolean(false)
+        /** The pending card follows a Pro purchase; set with [due], read and cleared by [launch]. */
+        private val purchaseDue = AtomicBoolean(false)
 
-    /** The pending card follows a Pro purchase; set with [due], read and cleared by [launch]. */
-    private val purchaseDue = AtomicBoolean(false)
+        /** True when a success moment has earned the prompt and it has not been shown yet. */
+        val due: StateFlow<Boolean> = _due.asStateFlow()
 
-    /** True when a success moment has earned the prompt and it has not been shown yet. */
-    val due: StateFlow<Boolean> = _due.asStateFlow()
-
-    override suspend fun onMaskCreated() {
-        runSuspendCatching {
-            val isDemo = sessionRepository.current().isDemo
-            // Demo masks are not counted at all: they must not pre-arm the prompt for a real account.
-            if (isDemo || preferences.alreadyAsked()) return@runSuspendCatching
-            val created = preferences.recordMaskCreated()
-            if (ReviewPromptPolicy.shouldPrompt(created, alreadyAsked = false, isDemo = false)) {
-                _due.value = true
-            }
-        }
-    }
-
-    override suspend fun onProPurchased() {
-        runSuspendCatching {
-            if (preferences.purchaseAsked()) return@runSuspendCatching
-            if (ReviewPromptPolicy.shouldPromptAfterPurchase(alreadyAsked = false, isDemo = sessionRepository.current().isDemo)) {
-                purchaseDue.set(true)
-                _due.value = true
-            }
-        }
-    }
-
-    /**
-     * Shows the card and latches "asked" only if Play really showed it, so a device without
-     * Play stays eligible for the day it gets one.
-     */
-    suspend fun launch(activity: Activity) {
-        // One card at a time: a second launch while Play is still showing the first would
-        // double-ask, and onMaskCreated() may re-arm `due` meanwhile.
-        if (!launching.compareAndSet(false, true)) return
-        try {
-            _due.value = false
-            val afterPurchase = purchaseDue.getAndSet(false)
-            if (launcher.launch(activity)) {
-                // Not cancellable: the card was shown, so losing the latch to a lifecycle
-                // cancellation here would ask again.
-                // A card shown after a purchase also counts as the mask-count ask: no second card on its heels.
-                withContext(NonCancellable) {
-                    runSuspendCatching {
-                        if (afterPurchase) preferences.markPurchaseAsked()
-                        preferences.markAsked()
-                    }
+        override suspend fun onMaskCreated() {
+            runSuspendCatching {
+                val isDemo = sessionRepository.current().isDemo
+                // Demo masks are not counted at all: they must not pre-arm the prompt for a real account.
+                if (isDemo || preferences.alreadyAsked()) return@runSuspendCatching
+                val created = preferences.recordMaskCreated()
+                if (ReviewPromptPolicy.shouldPrompt(created, alreadyAsked = false, isDemo = false)) {
+                    _due.value = true
                 }
-                // A mask created while the card was up re-armed `due`; it was asked now.
-                _due.value = false
             }
-        } finally {
-            launching.set(false)
+        }
+
+        override suspend fun onProPurchased() {
+            runSuspendCatching {
+                if (preferences.purchaseAsked()) return@runSuspendCatching
+                if (ReviewPromptPolicy.shouldPromptAfterPurchase(
+                        alreadyAsked = false,
+                        isDemo = sessionRepository.current().isDemo,
+                    )
+                ) {
+                    purchaseDue.set(true)
+                    _due.value = true
+                }
+            }
+        }
+
+        /**
+         * Shows the card and latches "asked" only if Play really showed it, so a device without
+         * Play stays eligible for the day it gets one.
+         */
+        suspend fun launch(activity: Activity) {
+            // One card at a time: a second launch while Play is still showing the first would
+            // double-ask, and onMaskCreated() may re-arm `due` meanwhile.
+            if (!launching.compareAndSet(false, true)) return
+            try {
+                _due.value = false
+                val afterPurchase = purchaseDue.getAndSet(false)
+                if (launcher.launch(activity)) {
+                    // Not cancellable: the card was shown, so losing the latch to a lifecycle
+                    // cancellation here would ask again.
+                    // A card shown after a purchase also counts as the mask-count ask: no second card on its heels.
+                    withContext(NonCancellable) {
+                        runSuspendCatching {
+                            if (afterPurchase) preferences.markPurchaseAsked()
+                            preferences.markAsked()
+                        }
+                    }
+                    // A mask created while the card was up re-armed `due`; it was asked now.
+                    _due.value = false
+                }
+            } finally {
+                launching.set(false)
+            }
         }
     }
-}

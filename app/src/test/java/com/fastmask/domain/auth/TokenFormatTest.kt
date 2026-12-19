@@ -15,7 +15,6 @@ import org.junit.Test
  * token field; it is advisory only and never blocks a login attempt.
  */
 class TokenFormatTest {
-
     // --- sanitize ----------------------------------------------------------
 
     @Test
@@ -111,7 +110,8 @@ class TokenFormatTest {
 
     /** Empty input has its own dedicated error; warning twice is noise. */
     @Test
-    fun `blank input does not warn`() {        assertFalse(TokenFormat.shouldWarn(""))
+    fun `blank input does not warn`() {
+        assertFalse(TokenFormat.shouldWarn(""))
         assertFalse(TokenFormat.shouldWarn("   \n "))
     }
 }

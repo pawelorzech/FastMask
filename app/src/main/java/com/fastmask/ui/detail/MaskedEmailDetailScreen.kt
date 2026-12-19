@@ -30,19 +30,18 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.toShape
-import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -64,16 +63,14 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.fastmask.R
+import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
-import com.fastmask.ui.common.ContentWidth
-import com.fastmask.core.platform.copyToClipboard
-import com.fastmask.ui.list.MiddleTruncatedText
 import com.fastmask.ui.adaptive.ActionTooltip
+import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
 import com.fastmask.ui.components.ConfirmDialog
 import com.fastmask.ui.components.DemoBanner
@@ -82,6 +79,7 @@ import com.fastmask.ui.components.InlineErrorBanner
 import com.fastmask.ui.components.ScrollRaisedTopBar
 import com.fastmask.ui.components.expressive.SectionHeader
 import com.fastmask.ui.components.rememberDiscardChangesGuard
+import com.fastmask.ui.list.MiddleTruncatedText
 import kotlinx.coroutines.delay
 
 private const val COPIED_FEEDBACK_MS = 1800L
@@ -245,12 +243,12 @@ internal fun MaskedEmailDetailContent(
                         maxLines = 1,
                         // The hero already carries the heading, so this faded
                         // duplicate stays out of the accessibility tree.
-                        modifier = Modifier
-                            .graphicsLayer {
-                                alpha = titleAlpha
-                                translationY = titleLiftPx
-                            }
-                            .clearAndSetSemantics { },
+                        modifier =
+                            Modifier
+                                .graphicsLayer {
+                                    alpha = titleAlpha
+                                    translationY = titleLiftPx
+                                }.clearAndSetSemantics { },
                     )
                 },
                 navigationIcon = {
@@ -270,17 +268,19 @@ internal fun MaskedEmailDetailContent(
         },
     ) { paddingValues ->
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .consumeWindowInsets(paddingValues),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .consumeWindowInsets(paddingValues),
         ) {
-            val loadMode = when {
-                uiState.isLoading && email == null -> DetailLoadMode.LOADING
-                uiState.error != null && email == null -> DetailLoadMode.ERROR
-                email != null -> DetailLoadMode.READY
-                else -> DetailLoadMode.LOADING
-            }
+            val loadMode =
+                when {
+                    uiState.isLoading && email == null -> DetailLoadMode.LOADING
+                    uiState.error != null && email == null -> DetailLoadMode.ERROR
+                    email != null -> DetailLoadMode.READY
+                    else -> DetailLoadMode.LOADING
+                }
             var lastFullError by remember { mutableStateOf(uiState.error) }
             if (uiState.error != null) lastFullError = uiState.error
             var lastEmail by remember { mutableStateOf(email) }
@@ -289,52 +289,59 @@ internal fun MaskedEmailDetailContent(
             AnimatedContent(
                 targetState = loadMode,
                 transitionSpec = {
-                    (fadeIn(motion.defaultEffects) +
-                        slideInVertically(motion.defaultSpatialOffset) { it / 16 } +
-                        scaleIn(motion.defaultSpatial, initialScale = 0.96f)) togetherWith
-                        (fadeOut(motion.fastEffects) +
-                            scaleOut(motion.fastSpatial, targetScale = 0.96f))
+                    (
+                        fadeIn(motion.defaultEffects) +
+                            slideInVertically(motion.defaultSpatialOffset) { it / 16 } +
+                            scaleIn(motion.defaultSpatial, initialScale = 0.96f)
+                    ) togetherWith
+                        (
+                            fadeOut(motion.fastEffects) +
+                                scaleOut(motion.fastSpatial, targetScale = 0.96f)
+                        )
                 },
                 label = "detailLoadState",
                 modifier = Modifier.fillMaxSize(),
             ) { mode ->
                 when (mode) {
-                    DetailLoadMode.LOADING -> Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) { LoadingIndicator() }
+                    DetailLoadMode.LOADING ->
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) { LoadingIndicator() }
 
-                    DetailLoadMode.ERROR -> lastFullError?.let { error ->
-                        ErrorState(
-                            title = R.string.email_detail_error_load,
-                            error = error,
-                            onRetry = onRetry,
-                            onReauthenticate = onReauthenticate,
-                            heroShape = MaterialShapes.SoftBurst.toShape(),
-                            icon = Icons.Filled.ErrorOutline,
-                        )
-                    }
+                    DetailLoadMode.ERROR ->
+                        lastFullError?.let { error ->
+                            ErrorState(
+                                title = R.string.email_detail_error_load,
+                                error = error,
+                                onRetry = onRetry,
+                                onReauthenticate = onReauthenticate,
+                                heroShape = MaterialShapes.SoftBurst.toShape(),
+                                icon = Icons.Filled.ErrorOutline,
+                            )
+                        }
 
-                    DetailLoadMode.READY -> lastEmail?.let { readyEmail ->
-                        DetailBody(
-                            uiState = uiState,
-                            email = readyEmail,
-                            scrollState = scrollState,
-                            onDescriptionChange = onDescriptionChange,
-                            onForDomainChange = onForDomainChange,
-                            onUrlChange = onUrlChange,
-                            onEnable = onEnable,
-                            onDisable = onDisable,
-                            onSaveChanges = onSaveChanges,
-                            onRetry = onRetry,
-                            onReauthenticate = onReauthenticate,
-                            onStartEditing = onStartEditing,
-                            onDiscardEdits = onDiscardEdits,
-                            onCloseEditing = onCloseEditing,
-                            onCopyEmail = onCopyEmail,
-                            onArchiveClick = onArchiveClick,
-                        )
-                    }
+                    DetailLoadMode.READY ->
+                        lastEmail?.let { readyEmail ->
+                            DetailBody(
+                                uiState = uiState,
+                                email = readyEmail,
+                                scrollState = scrollState,
+                                onDescriptionChange = onDescriptionChange,
+                                onForDomainChange = onForDomainChange,
+                                onUrlChange = onUrlChange,
+                                onEnable = onEnable,
+                                onDisable = onDisable,
+                                onSaveChanges = onSaveChanges,
+                                onRetry = onRetry,
+                                onReauthenticate = onReauthenticate,
+                                onStartEditing = onStartEditing,
+                                onDiscardEdits = onDiscardEdits,
+                                onCloseEditing = onCloseEditing,
+                                onCopyEmail = onCopyEmail,
+                                onArchiveClick = onArchiveClick,
+                            )
+                        }
                 }
             }
         }
@@ -379,20 +386,22 @@ private fun DetailBody(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .imePadding()
-            .verticalScroll(scrollState)
-            .readableWidth(ContentWidth.Form)
-            .padding(bottom = 32.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .imePadding()
+                .verticalScroll(scrollState)
+                .readableWidth(ContentWidth.Form)
+                .padding(bottom = 32.dp),
     ) {
         Hero(email = email)
 
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(top = 20.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             CopyButton(
@@ -415,9 +424,10 @@ private fun DetailBody(
         }
 
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(end = 12.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SectionHeader(
@@ -429,9 +439,10 @@ private fun DetailBody(
                 animationSpec = motion.fastSpatial,
                 label = "editRotate",
             )
-            val editLabel = stringResource(
-                if (editing) R.string.email_detail_edit_stop else R.string.email_detail_edit_action,
-            )
+            val editLabel =
+                stringResource(
+                    if (editing) R.string.email_detail_edit_stop else R.string.email_detail_edit_action,
+                )
             ActionTooltip(label = editLabel) {
                 IconButton(
                     onClick = {
@@ -443,19 +454,24 @@ private fun DetailBody(
                     AnimatedContent(
                         targetState = editing,
                         transitionSpec = {
-                            (fadeIn(motion.fastEffects) +
-                                scaleIn(motion.fastSpatial, initialScale = 0.9f)) togetherWith
-                                (fadeOut(motion.fastEffects) +
-                                    scaleOut(motion.fastSpatial, targetScale = 0.9f))
+                            (
+                                fadeIn(motion.fastEffects) +
+                                    scaleIn(motion.fastSpatial, initialScale = 0.9f)
+                            ) togetherWith
+                                (
+                                    fadeOut(motion.fastEffects) +
+                                        scaleOut(motion.fastSpatial, targetScale = 0.9f)
+                                )
                         },
                         modifier = Modifier.graphicsLayer { rotationZ = editRotate },
                         label = "editIcon",
                     ) { isEditing ->
                         Icon(
                             imageVector = if (isEditing) Icons.Filled.Close else Icons.Filled.Edit,
-                            contentDescription = stringResource(
-                                if (isEditing) R.string.email_detail_edit_stop else R.string.email_detail_edit_action,
-                            ),
+                            contentDescription =
+                                stringResource(
+                                    if (isEditing) R.string.email_detail_edit_stop else R.string.email_detail_edit_action,
+                                ),
                         )
                     }
                 }
@@ -467,18 +483,24 @@ private fun DetailBody(
                 targetState = editing,
                 transitionSpec = {
                     val enteringEdit = targetState
-                    val enterSlide = slideInVertically(motion.defaultSpatialOffset) { full ->
-                        if (enteringEdit) full / 12 else -full / 12
-                    }
-                    val exitSlide = slideOutVertically(motion.fastSpatialOffset) { full ->
-                        if (enteringEdit) -full / 12 else full / 12
-                    }
-                    (enterSlide +
-                        fadeIn(motion.defaultEffects) +
-                        scaleIn(motion.defaultSpatial, initialScale = 0.98f)) togetherWith
-                        (exitSlide +
-                            fadeOut(motion.fastEffects) +
-                            scaleOut(motion.fastSpatial, targetScale = 0.98f)) using
+                    val enterSlide =
+                        slideInVertically(motion.defaultSpatialOffset) { full ->
+                            if (enteringEdit) full / 12 else -full / 12
+                        }
+                    val exitSlide =
+                        slideOutVertically(motion.fastSpatialOffset) { full ->
+                            if (enteringEdit) -full / 12 else full / 12
+                        }
+                    (
+                        enterSlide +
+                            fadeIn(motion.defaultEffects) +
+                            scaleIn(motion.defaultSpatial, initialScale = 0.98f)
+                    ) togetherWith
+                        (
+                            exitSlide +
+                                fadeOut(motion.fastEffects) +
+                                scaleOut(motion.fastSpatial, targetScale = 0.98f)
+                        ) using
                         SizeTransform(clip = false) { _, _ -> motion.defaultSpatialSize }
                 },
                 label = "detailsMode",
@@ -510,9 +532,10 @@ private fun DetailBody(
                     // taps then must not start a second request.
                     onRetry = { if (uiState.error != null && !busy) onRetry() },
                     onReauthenticate = { if (uiState.error != null) onReauthenticate() },
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp)
-                        .padding(top = 12.dp),
+                    modifier =
+                        Modifier
+                            .padding(horizontal = 16.dp)
+                            .padding(top = 12.dp),
                 )
             }
         }
@@ -548,9 +571,3 @@ private fun DetailBody(
 }
 
 private enum class DetailLoadMode { LOADING, ERROR, READY }
-
-
-
-
-
-

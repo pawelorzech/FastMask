@@ -132,24 +132,28 @@ fun MasksWorkspace(
 
     val directive = FastMaskAdaptiveRules.paneDirective(adaptiveInfo, allowTwoPanesOnMedium = false)
     val navigator = rememberListDetailPaneScaffoldNavigator<String>(scaffoldDirective = directive)
-    val expansionState = rememberPaneExpansionState(
-        keyProvider = navigator.scaffoldValue,
-        anchors = listOf(
-            PaneExpansionAnchor.Proportion(0.36f),
-            PaneExpansionAnchor.Proportion(0.45f),
-            PaneExpansionAnchor.Proportion(0.56f),
-        ),
-    )
+    val expansionState =
+        rememberPaneExpansionState(
+            keyProvider = navigator.scaffoldValue,
+            anchors =
+                listOf(
+                    PaneExpansionAnchor.Proportion(0.36f),
+                    PaneExpansionAnchor.Proportion(0.45f),
+                    PaneExpansionAnchor.Proportion(0.56f),
+                ),
+        )
 
     val isSinglePane = directive.maxHorizontalPartitions == 1
     val detailStandsAlone = detailIsOnlyVisiblePane(navigator.scaffoldValue, ListDetailPaneScaffoldRole.Detail)
     val selectedEmailId = (detailPane as? WorkspaceDetailPane.Detail)?.emailId
-    val selectedEmail = remember(selectedEmailId, listUiState.emails) {
-        selectedEmailId?.let { id -> listUiState.emails.find { it.id == id } }
-    }
-    val archiveTarget = remember(keyboardArchiveConfirmId, listUiState.emails) {
-        keyboardArchiveConfirmId?.let { id -> listUiState.emails.find { it.id == id } }
-    }
+    val selectedEmail =
+        remember(selectedEmailId, listUiState.emails) {
+            selectedEmailId?.let { id -> listUiState.emails.find { it.id == id } }
+        }
+    val archiveTarget =
+        remember(keyboardArchiveConfirmId, listUiState.emails) {
+            keyboardArchiveConfirmId?.let { id -> listUiState.emails.find { it.id == id } }
+        }
     // The id outlives the mask when a refresh drops it from the list; without this the dialog
     // would reappear for a mask nobody asked about once it came back.
     LaunchedEffect(keyboardArchiveConfirmId, archiveTarget, listUiState.isLoading) {
@@ -196,55 +200,63 @@ fun MasksWorkspace(
         navigator = navigator,
         paneExpansionState = expansionState,
         paneExpansionDragHandle = paneDragHandleIfFlat(adaptiveInfo),
-        modifier = modifier
-            .fillMaxSize()
-            .fastMaskKeyShortcuts(
-                onNewMask = { workspaceViewModel.openCreate() },
-                onSearch = { runCatching { searchFocusRequester.requestFocus() } },
-                onCopySelected = {
-                    val target = selectedEmail ?: return@fastMaskKeyShortcuts false
-                    if (copyToClipboard(context, target.email)) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                    true
-                },
-                onArchiveSelected = {
-                    val target = selectedEmail?.takeIf { it.state != EmailState.DELETED }
-                        ?: return@fastMaskKeyShortcuts false
-                    keyboardArchiveConfirmId = target.id
-                    true
-                },
-                onEscape = {
-                    when {
-                        listUiState.searchQuery.isNotEmpty() -> {
-                            listViewModel.onSearchQueryChange("")
-                            focusManager.clearFocus()
-                            true
+        modifier =
+            modifier
+                .fillMaxSize()
+                .fastMaskKeyShortcuts(
+                    onNewMask = { workspaceViewModel.openCreate() },
+                    onSearch = { runCatching { searchFocusRequester.requestFocus() } },
+                    onCopySelected = {
+                        val target = selectedEmail ?: return@fastMaskKeyShortcuts false
+                        if (copyToClipboard(
+                                context,
+                                target.email,
+                            )
+                        ) {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                         }
-                        // Unlike the toolbar X, Esc has no discard confirmation, so a dirty Create or Detail
-                        // is left alone: the unhandled Esc may fall through to Back, which shows the
-                        // discard dialog.
-                        detailPane is WorkspaceDetailPane.Create && createVm.uiState.value.isDirty -> false
-                        detailPane is WorkspaceDetailPane.Detail && detailVm.uiState.value.hasChanges -> false
-                        detailPane != WorkspaceDetailPane.None -> {
-                            closeDetail()
-                            true
+                        true
+                    },
+                    onArchiveSelected = {
+                        val target =
+                            selectedEmail?.takeIf { it.state != EmailState.DELETED }
+                                ?: return@fastMaskKeyShortcuts false
+                        keyboardArchiveConfirmId = target.id
+                        true
+                    },
+                    onEscape = {
+                        when {
+                            listUiState.searchQuery.isNotEmpty() -> {
+                                listViewModel.onSearchQueryChange("")
+                                focusManager.clearFocus()
+                                true
+                            }
+                            // Unlike the toolbar X, Esc has no discard confirmation, so a dirty Create or Detail
+                            // is left alone: the unhandled Esc may fall through to Back, which shows the
+                            // discard dialog.
+                            detailPane is WorkspaceDetailPane.Create && createVm.uiState.value.isDirty -> false
+                            detailPane is WorkspaceDetailPane.Detail && detailVm.uiState.value.hasChanges -> false
+                            detailPane != WorkspaceDetailPane.None -> {
+                                closeDetail()
+                                true
+                            }
+                            else -> false
                         }
-                        else -> false
-                    }
-                },
-                onMoveSelection = { delta ->
-                    val items = listUiState.filteredEmails
-                    if (items.isEmpty()) return@fastMaskKeyShortcuts false
-                    val currentIndex = selectedEmailId?.let { id -> items.indexOfFirst { it.id == id } } ?: -1
-                    val nextIndex = if (currentIndex == -1) {
-                        if (delta > 0) 0 else items.lastIndex
-                    } else {
-                        (currentIndex + delta).coerceIn(0, items.lastIndex)
-                    }
-                    selectEmail(items[nextIndex].id)
-                    true
-                },
-            )
-            .testTag("masks_workspace"),
+                    },
+                    onMoveSelection = { delta ->
+                        val items = listUiState.filteredEmails
+                        if (items.isEmpty()) return@fastMaskKeyShortcuts false
+                        val currentIndex = selectedEmailId?.let { id -> items.indexOfFirst { it.id == id } } ?: -1
+                        val nextIndex =
+                            if (currentIndex == -1) {
+                                if (delta > 0) 0 else items.lastIndex
+                            } else {
+                                (currentIndex + delta).coerceIn(0, items.lastIndex)
+                            }
+                        selectEmail(items[nextIndex].id)
+                        true
+                    },
+                ).testTag("masks_workspace"),
         listPane = {
             AnimatedPane(Modifier.preferredWidth(380.dp).focusGroup().testTag("pane_masks_list")) {
                 MaskedEmailListScreen(
@@ -359,11 +371,12 @@ internal fun paneDragHandleIfFlat(
     if (!adaptiveInfo.posture.hasSeparatingVerticalHinge) {
         { state ->
             VerticalDragHandle(
-                modifier = Modifier.paneExpansionDraggable(
-                    state = state,
-                    minTouchTargetSize = LocalMinimumInteractiveComponentSize.current,
-                    interactionSource = remember { MutableInteractionSource() },
-                ),
+                modifier =
+                    Modifier.paneExpansionDraggable(
+                        state = state,
+                        minTouchTargetSize = LocalMinimumInteractiveComponentSize.current,
+                        interactionSource = remember { MutableInteractionSource() },
+                    ),
             )
         }
     } else {
@@ -372,14 +385,15 @@ internal fun paneDragHandleIfFlat(
 
 @Composable
 fun MaskDetailEmptyPlaceholder(modifier: Modifier = Modifier) {
-    val shapes = remember {
-        listOf(
-            MaterialShapes.Cookie9Sided,
-            MaterialShapes.Clover4Leaf,
-            MaterialShapes.Sunny,
-            MaterialShapes.Cookie6Sided,
-        )
-    }
+    val shapes =
+        remember {
+            listOf(
+                MaterialShapes.Cookie9Sided,
+                MaterialShapes.Clover4Leaf,
+                MaterialShapes.Sunny,
+                MaterialShapes.Cookie6Sided,
+            )
+        }
     Surface(
         modifier = modifier.fillMaxSize().testTag("mask_detail_empty_placeholder"),
         color = MaterialTheme.colorScheme.surface,
@@ -438,7 +452,10 @@ fun MaskDetailEmptyPlaceholder(modifier: Modifier = Modifier) {
 internal class DetailSelection {
     private var id: String? = null
 
-    fun follow(viewModel: MaskedEmailDetailViewModel, emailId: String) {
+    fun follow(
+        viewModel: MaskedEmailDetailViewModel,
+        emailId: String,
+    ) {
         if (emailId == this.id) return
         this.id = emailId
         viewModel.openEmail(emailId)

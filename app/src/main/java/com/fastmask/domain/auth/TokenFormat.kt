@@ -6,7 +6,6 @@ package com.fastmask.domain.auth
  * a hard gate, because the token format is Fastmail's to change.
  */
 object TokenFormat {
-
     /** Prefix every Fastmail API token has carried so far. */
     const val FASTMAIL_TOKEN_PREFIX = "fmu1-"
 

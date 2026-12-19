@@ -1,0 +1,625 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.5.0" type="baseline" client="gradle" dependencies="true" name="AGP (9.5.0)" variant="all" version="9.5.0">
+
+    <issue
+        id="EmptySuperCall"
+        message="No need to call `super.onCleared`; the super method is defined to be empty"
+        errorLine1="            super.onCleared()"
+        errorLine2="                  ~~~~~~~~~">
+        <location
+            file="src/main/java/com/fastmask/ui/pro/ProViewModel.kt"
+            line="177"
+            column="19"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 33 (current min is 26): `android.Manifest.permission#POST_NOTIFICATIONS`"
+        errorLine1="                Manifest.permission.POST_NOTIFICATIONS,"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/fastmask/MainActivity.kt"
+            line="395"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 33 (current min is 26): `android.Manifest.permission#POST_NOTIFICATIONS`"
+        errorLine1="        runCatching { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }"
+        errorLine2="                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/fastmask/MainActivity.kt"
+            line="407"
+            column="61"/>
+    </issue>
+
+    <issue
+        id="InlinedApi"
+        message="Field requires API level 33 (current min is 26): `android.Manifest.permission#POST_NOTIFICATIONS`"
+        errorLine1="                    Manifest.permission.POST_NOTIFICATIONS,"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/fastmask/quickmask/QuickMaskNotifier.kt"
+            line="150"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="LocaleFolder"
+        message="The locale folder &quot;`id`&quot; should be called &quot;`in`&quot; instead; see the `java.util.Locale` documentation">
+        <location
+            file="src/main/res/values-id"/>
+    </issue>
+
+    <issue
+        id="OldTargetApi"
+        message="Not targeting the latest versions of Android; compatibility modes apply. Consider testing and updating this version. Consult the `android.os.Build.VERSION_CODES` javadoc for details."
+        errorLine1="        targetSdk = 36"
+        errorLine2="        ~~~~~~~~~~~~~~">
+        <location
+            file="build.gradle.kts"
+            line="61"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="AndroidGradlePluginVersion"
+        message="A newer version of Gradle than 9.6.0 is available: 9.9.4"
+        errorLine1="distributionUrl=https\://services.gradle.org/distributions/gradle-9.6.0-bin.zip"
+        errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="../gradle/wrapper/gradle-wrapper.properties"
+            line="3"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="AndroidGradlePluginVersion"
+        message="A newer version of com.android.application than 9.5.0 is available: 9.5.3"
+        errorLine1="agp = &quot;9.5.0&quot;"
+        errorLine2="      ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="2"
+            column="7"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of com.google.gms.google-services than 4.5.0 is available: 4.6.0"
+        errorLine1="googleServices = &quot;4.5.0&quot;"
+        errorLine2="                 ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="6"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of com.google.firebase.crashlytics than 3.0.2 is available: 3.0.8"
+        errorLine1="crashlytics = &quot;3.0.2&quot;"
+        errorLine2="              ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="7"
+            column="15"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.core:core-ktx than 1.12.0 is available: 1.20.0"
+        errorLine1="coreKtx = &quot;1.12.0&quot;"
+        errorLine2="          ~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="11"
+            column="11"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.core:core-splashscreen than 1.0.1 is available: 1.2.0"
+        errorLine1="coreSplashscreen = &quot;1.0.1&quot;"
+        errorLine2="                   ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="12"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.lifecycle:lifecycle-runtime-compose than 2.10.0 is available: 2.11.1"
+        errorLine1="lifecycle = &quot;2.10.0&quot;"
+        errorLine2="            ~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="13"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.lifecycle:lifecycle-runtime-ktx than 2.10.0 is available: 2.11.1"
+        errorLine1="lifecycle = &quot;2.10.0&quot;"
+        errorLine2="            ~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="13"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.lifecycle:lifecycle-viewmodel-compose than 2.10.0 is available: 2.11.1"
+        errorLine1="lifecycle = &quot;2.10.0&quot;"
+        errorLine2="            ~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="13"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.activity:activity-compose than 1.13.0 is available: 1.13.1"
+        errorLine1="activityCompose = &quot;1.13.0&quot;"
+        errorLine2="                  ~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="14"
+            column="19"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.appcompat:appcompat than 1.7.1 is available: 1.8.0"
+        errorLine1="appcompat = &quot;1.7.1&quot;"
+        errorLine2="            ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="15"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.compose:compose-bom than 2026.11.01 is available: 2026.12.00"
+        errorLine1="composeBom = &quot;2026.11.01&quot;"
+        errorLine2="             ~~~~~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="18"
+            column="14"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.graphics:graphics-shapes than 1.0.1 is available: 1.1.0"
+        errorLine1="graphicsShapes = &quot;1.0.1&quot;"
+        errorLine2="                 ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="19"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.navigation:navigation-compose than 2.9.8 is available: 2.10.2"
+        errorLine1="navigationCompose = &quot;2.9.8&quot;"
+        errorLine2="                    ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="21"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of com.android.billingclient:billing than 8.3.0 is available: 9.2.1"
+        errorLine1="billing = &quot;8.3.0&quot;"
+        errorLine2="          ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="28"
+            column="11"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.biometric:biometric than 1.1.0 is available: 1.4.0"
+        errorLine1="biometric = &quot;1.1.0&quot;"
+        errorLine2="            ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="29"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of androidx.datastore:datastore-preferences than 1.2.1 is available: 1.3.0"
+        errorLine1="datastore = &quot;1.2.1&quot;"
+        errorLine2="            ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="33"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="GradleDependency"
+        message="A newer version of com.google.firebase:firebase-bom than 34.18.0 is available: 35.3.0"
+        errorLine1="firebaseBom = &quot;34.18.0&quot;"
+        errorLine2="              ~~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="34"
+            column="15"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.jetbrains.kotlin.plugin.compose than 2.2.20 is available: 2.5.0"
+        errorLine1="kotlin = &quot;2.2.20&quot;"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="3"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.jetbrains.kotlin.plugin.serialization than 2.2.20 is available: 2.5.0"
+        errorLine1="kotlin = &quot;2.2.20&quot;"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="3"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of com.google.dagger.hilt.android than 2.60.1 is available: 2.61"
+        errorLine1="hilt = &quot;2.60.1&quot;"
+        errorLine2="       ~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="5"
+            column="8"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of com.google.dagger:hilt-android than 2.60.1 is available: 2.61"
+        errorLine1="hilt = &quot;2.60.1&quot;"
+        errorLine2="       ~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="5"
+            column="8"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of com.google.dagger:hilt-android-testing than 2.60.1 is available: 2.61"
+        errorLine1="hilt = &quot;2.60.1&quot;"
+        errorLine2="       ~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="5"
+            column="8"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of com.google.dagger:hilt-compiler than 2.60.1 is available: 2.61"
+        errorLine1="hilt = &quot;2.60.1&quot;"
+        errorLine2="       ~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="5"
+            column="8"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.jlleitschuh.gradle.ktlint than 14.2.0 is available: 15.0.1"
+        errorLine1="ktlint = &quot;14.2.0&quot;"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="8"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.jetbrains.kotlinx:kotlinx-serialization-json than 1.6.2 is available: 1.13.0"
+        errorLine1="kotlinxSerialization = &quot;1.6.2&quot;"
+        errorLine2="                       ~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="25"
+            column="24"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of io.mockk:mockk than 1.13.9 is available: 1.14.13"
+        errorLine1="mockk = &quot;1.13.9&quot;"
+        errorLine2="        ~~~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="38"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="NewerVersionAvailable"
+        message="A newer version of org.robolectric:robolectric than 4.17 is available: 4.18.1"
+        errorLine1="robolectric = &quot;4.17&quot;"
+        errorLine2="              ~~~~~~">
+        <location
+            file="../gradle/libs.versions.toml"
+            line="39"
+            column="15"/>
+    </issue>
+
+    <issue
+        id="ComposableNaming"
+        message="Composable functions that return Unit should start with an uppercase letter"
+        errorLine1="    private fun loginContent("
+        errorLine2="                ~~~~~~~~~~~~">
+        <location
+            file="src/androidTest/java/com/fastmask/ui/accessibility/ScreenAccessibilityTest.kt"
+            line="224"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="ComposableNaming"
+        message="Composable functions that return Unit should start with an uppercase letter"
+        errorLine1="    private fun listContent(state: MaskedEmailListUiState) ="
+        errorLine2="                ~~~~~~~~~~~">
+        <location
+            file="src/androidTest/java/com/fastmask/ui/accessibility/ScreenAccessibilityTest.kt"
+            line="243"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="LocalContextResourcesRead"
+        message="Reading Resources using LocalContext.current.resources is not configuration-aware and may return stale values if the Configuration changes"
+        errorLine1="    val resources = LocalContext.current.resources"
+        errorLine2="                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/fastmask/ui/settings/LicensesDialog.kt"
+            line="53"
+            column="21"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be the first optional parameter"
+        errorLine1="    modifier: Modifier = Modifier,"
+        errorLine2="    ~~~~~~~~">
+        <location
+            file="src/main/java/com/fastmask/ui/adaptive/MasksWorkspace.kt"
+            line="87"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="Typos"
+        message="Did you mean &quot;fmu!&quot; instead of &quot;fmu1&quot;?"
+        errorLine1="    &lt;string name=&quot;login_token_warning_shape&quot;>Das sieht nicht nach einem Fastmail API-Token aus. Diese beginnen normalerweise mit fmu1-. Sie können es trotzdem versuchen.&lt;/string>"
+        errorLine2="                                                                                                                                 ~~~~">
+        <location
+            file="src/main/res/values-de/strings.xml"
+            line="22"
+            column="130"/>
+    </issue>
+
+    <issue
+        id="Typos"
+        message="Did you mean &quot;fmu!&quot; instead of &quot;fmu1&quot;?"
+        errorLine1="    &lt;string name=&quot;login_token_warning_shape&quot;>Esto no parece un token de API de Fastmail. Suelen empezar por fmu1-. Aun así puedes intentarlo.&lt;/string>"
+        errorLine2="                                                                                                            ~~~~">
+        <location
+            file="src/main/res/values-es/strings.xml"
+            line="22"
+            column="109"/>
+    </issue>
+
+    <issue
+        id="Typos"
+        message="Did you mean &quot;fmu!&quot; instead of &quot;fmu1&quot;?"
+        errorLine1="    &lt;string name=&quot;login_token_warning_shape&quot;>Questo non sembra un token API Fastmail. Di solito iniziano con fmu1-. Puoi comunque provare.&lt;/string>"
+        errorLine2="                                                                                                             ~~~~">
+        <location
+            file="src/main/res/values-it/strings.xml"
+            line="22"
+            column="110"/>
+    </issue>
+
+    <issue
+        id="Typos"
+        message="Did you mean &quot;fmu!&quot; instead of &quot;fmu1&quot;?"
+        errorLine1="    &lt;string name=&quot;login_token_warning_shape&quot;>Bu bir Fastmail API jetonuna benzemiyor. Genellikle fmu1- ile başlarlar. Yine de deneyebilirsiniz.&lt;/string>"
+        errorLine2="                                                                                                 ~~~~">
+        <location
+            file="src/main/res/values-tr/strings.xml"
+            line="22"
+            column="98"/>
+    </issue>
+
+    <issue
+        id="Typos"
+        message="Did you mean &quot;fmu!&quot; instead of &quot;fmu1&quot;?"
+        errorLine1="    &lt;string name=&quot;login_token_warning_shape&quot;>This doesn\&apos;t look like a Fastmail API token. They usually start with fmu1-. You can still try.&lt;/string>"
+        errorLine2="                                                                                                                   ~~~~">
+        <location
+            file="src/main/res/values/strings.xml"
+            line="26"
+            column="116"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        message="This folder configuration (`v26`) is unnecessary; `minSdkVersion` is 26. Merge all the resources in this folder into `mipmap-anydpi`.">
+        <location
+            file="src/main/res/mipmap-anydpi-v26"/>
+    </issue>
+
+    <issue
+        id="VectorPath"
+        message="Very long vector path (3174 characters), which is bad for performance. Considering reducing precision, removing minor details or rasterizing vector."
+        errorLine1="        android:pathData=&quot;M54.00,22.30C54.91,22.30 55.85,22.53 56.72,22.86C57.60,23.19 58.44,23.77 59.24,24.27C60.04,24.77 60.78,25.41 61.54,25.87C62.30,26.33 63.01,26.76 63.81,27.05C64.60,27.34 65.43,27.47 66.31,27.61C67.19,27.74 68.16,27.72 69.10,27.85C70.03,27.99 71.05,28.08 71.93,28.40C72.81,28.71 73.68,29.13 74.38,29.72C75.07,30.30 75.64,31.08 76.10,31.90C76.56,32.71 76.83,33.69 77.13,34.59C77.42,35.49 77.57,36.45 77.86,37.30C78.14,38.14 78.42,38.93 78.84,39.66C79.26,40.39 79.81,41.02 80.39,41.69C80.98,42.36 81.74,42.97 82.37,43.67C83.00,44.38 83.72,45.11 84.19,45.91C84.67,46.71 85.06,47.60 85.22,48.50C85.38,49.39 85.31,50.36 85.14,51.28C84.97,52.19 84.54,53.12 84.19,54.00C83.84,54.88 83.34,55.71 83.01,56.54C82.69,57.37 82.39,58.15 82.25,58.98C82.10,59.81 82.11,60.65 82.13,61.54C82.15,62.43 82.34,63.38 82.37,64.33C82.40,65.27 82.48,66.29 82.33,67.21C82.18,68.13 81.91,69.06 81.45,69.85C81.00,70.64 80.33,71.34 79.60,71.93C78.88,72.52 77.96,72.96 77.13,73.41C76.29,73.85 75.38,74.17 74.59,74.59C73.81,75.02 73.08,75.43 72.44,75.97C71.79,76.51 71.26,77.16 70.70,77.86C70.15,78.55 69.68,79.40 69.10,80.15C68.51,80.89 67.92,81.72 67.21,82.33C66.50,82.94 65.70,83.48 64.84,83.79C63.99,84.10 63.02,84.20 62.09,84.19C61.16,84.18 60.17,83.93 59.24,83.73C58.32,83.54 57.41,83.19 56.54,83.01C55.66,82.84 54.85,82.68 54.00,82.68C53.15,82.68 52.34,82.84 51.46,83.01C50.59,83.19 49.68,83.54 48.76,83.73C47.83,83.93 46.84,84.18 45.91,84.19C44.98,84.20 44.01,84.10 43.16,83.79C42.30,83.48 41.50,82.94 40.79,82.33C40.08,81.72 39.49,80.89 38.90,80.15C38.32,79.40 37.85,78.55 37.30,77.86C36.74,77.16 36.21,76.51 35.56,75.97C34.92,75.43 34.19,75.02 33.41,74.59C32.62,74.17 31.71,73.85 30.87,73.41C30.04,72.96 29.12,72.52 28.40,71.93C27.67,71.34 27.00,70.64 26.55,69.85C26.09,69.06 25.82,68.13 25.67,67.21C25.52,66.29 25.60,65.27 25.63,64.33C25.66,63.38 25.85,62.43 25.87,61.54C25.89,60.65 25.90,59.81 25.75,58.98C25.61,58.15 25.31,57.37 24.99,56.54C24.66,55.71 24.16,54.88 23.81,54.00C23.46,53.12 23.03,52.19 22.86,51.28C22.69,50.36 22.62,49.39 22.78,48.50C22.94,47.60 23.33,46.71 23.81,45.91C24.28,45.11 25.00,44.38 25.63,43.67C26.26,42.97 27.02,42.36 27.61,41.69C28.19,41.02 28.74,40.39 29.16,39.66C29.58,38.93 29.86,38.14 30.14,37.30C30.43,36.45 30.58,35.49 30.87,34.59C31.17,33.69 31.44,32.71 31.90,31.90C32.36,31.08 32.93,30.30 33.62,29.72C34.32,29.13 35.19,28.71 36.07,28.40C36.95,28.08 37.97,27.99 38.90,27.85C39.84,27.72 40.81,27.74 41.69,27.61C42.57,27.47 43.40,27.34 44.19,27.05C44.99,26.76 45.70,26.33 46.46,25.87C47.22,25.41 47.96,24.77 48.76,24.27C49.56,23.77 50.40,23.19 51.28,22.86C52.15,22.53 53.09,22.30 54.00,22.30ZM54.00 39.80C46.16 39.80 39.80 46.16 39.80 54.00s6.36 14.20 14.20 14.20h7.10v-2.84h-7.10c-6.16 0.00 -11.36 -5.20 -11.36 -11.36s5.20 -11.36 11.36 -11.36 11.36 5.20 11.36 11.36v2.03c0.00 1.12 -1.01 2.23 -2.13 2.23s-2.13 -1.11 -2.13 -2.23V54.00c0.00 -3.92 -3.18 -7.10 -7.10 -7.10s-7.10 3.18 -7.10 7.10 3.18 7.10 7.10 7.10c1.96 0.00 3.75 -0.80 5.03 -2.09 0.92 1.26 2.51 2.09 4.20 2.09 2.80 0.00 4.97 -2.27 4.97 -5.07V54.00c0.00 -7.84 -6.36 -14.20 -14.20 -14.20zM54.00 58.26c-2.36 0.00 -4.26 -1.90 -4.26 -4.26s1.90 -4.26 4.26 -4.26 4.26 1.90 4.26 4.26 -1.90 4.26 -4.26 4.26z&quot;/>"
+        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/drawable/ic_launcher_monochrome.xml"
+            line="11"
+            column="27"/>
+    </issue>
+
+    <issue
+        id="IconLauncherShape"
+        message="Launcher icons should not fill every pixel of their square region; see the design guide for details">
+        <location
+            file="src/main/res/mipmap-hdpi/ic_launcher.png"/>
+    </issue>
+
+    <issue
+        id="IconLauncherShape"
+        message="Launcher icons should not fill every pixel of their square region; see the design guide for details">
+        <location
+            file="src/main/res/mipmap-mdpi/ic_launcher.png"/>
+    </issue>
+
+    <issue
+        id="IconLauncherShape"
+        message="Launcher icons should not fill every pixel of their square region; see the design guide for details">
+        <location
+            file="src/main/res/mipmap-xhdpi/ic_launcher.png"/>
+    </issue>
+
+    <issue
+        id="IconLauncherShape"
+        message="Launcher icons should not fill every pixel of their square region; see the design guide for details">
+        <location
+            file="src/main/res/mipmap-xxhdpi/ic_launcher.png"/>
+    </issue>
+
+    <issue
+        id="IconLauncherShape"
+        message="Launcher icons should not fill every pixel of their square region; see the design guide for details">
+        <location
+            file="src/main/res/mipmap-xxxhdpi/ic_launcher.png"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="                prefs.edit().putInt(KEY_DISMISSED_VERSION, value).apply()"
+        errorLine2="                ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/fastmask/data/update/AppUpdatePreferences.kt"
+            line="29"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `String.toUri` instead?"
+        errorLine1="                    Intent(Intent.ACTION_VIEW, Uri.parse(TOKEN_SETTINGS_URL))"
+        errorLine2="                                               ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/fastmask/ui/auth/LoginScreen.kt"
+            line="151"
+            column="48"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `String.toUri` instead?"
+        errorLine1="        val market = Intent(Intent.ACTION_VIEW, Uri.parse(marketUrl(packageId)))"
+        errorLine2="                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/fastmask/ui/settings/MoreApps.kt"
+            line="68"
+            column="49"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `String.toUri` instead?"
+        errorLine1="        return openExternalIntent(context, Intent(Intent.ACTION_VIEW, Uri.parse(webUrl(packageId))))"
+        errorLine2="                                                                      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/fastmask/ui/settings/MoreApps.kt"
+            line="70"
+            column="71"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `String.toUri` instead?"
+        errorLine1="        val opened = openExternalIntent(context, Intent(Intent.ACTION_VIEW, Uri.parse(url)))"
+        errorLine2="                                                                            ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/fastmask/ui/pro/ProScreen.kt"
+            line="139"
+            column="77"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `String.toUri` instead?"
+        errorLine1="                                    data = Uri.parse(&quot;mailto:&quot;)"
+        errorLine2="                                           ~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/fastmask/ui/settings/SettingsScreen.kt"
+            line="534"
+            column="44"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `String.toUri` instead?"
+        errorLine1="                                    data = Uri.parse(&quot;mailto:&quot;)"
+        errorLine2="                                           ~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/fastmask/ui/settings/SettingsScreen.kt"
+            line="534"
+            column="44"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="            sharedPreferences.edit().putString(KEY_API_TOKEN, token).apply()"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/fastmask/data/local/TokenStorage.kt"
+            line="40"
+            column="13"/>
+    </issue>
+
+    <issue
+        id="UseKtx"
+        message="Use the KTX extension function `SharedPreferences.edit` instead?"
+        errorLine1="            sharedPreferences.edit().remove(KEY_API_TOKEN).apply()"
+        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/com/fastmask/data/local/TokenStorage.kt"
+            line="53"
+            column="13"/>
+    </issue>
+
+</issues>

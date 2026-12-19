@@ -14,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -39,30 +38,32 @@ internal fun Hero(email: MaskedEmail) {
 
     // One Text whose string is exactly the address, laid out as two paragraphs
     // (a paragraph style starts a new line without adding a character).
-    val address = remember(email.email, onSurface, onSurfaceVariant, domainStyle) {
-        buildAnnotatedString {
-            withStyle(ParagraphStyle(lineBreak = LineBreak.Simple)) {
-                withStyle(SpanStyle(color = onSurface)) { append(local) }
-            }
-            if (domainPart.isNotEmpty()) {
-                withStyle(ParagraphStyle(lineHeight = 28.sp, lineBreak = LineBreak.Simple)) {
-                    withStyle(
-                        SpanStyle(
-                            color = onSurfaceVariant,
-                            fontSize = domainStyle.fontSize,
-                            fontWeight = domainStyle.fontWeight,
-                        ),
-                    ) { append("@$domainPart") }
+    val address =
+        remember(email.email, onSurface, onSurfaceVariant, domainStyle) {
+            buildAnnotatedString {
+                withStyle(ParagraphStyle(lineBreak = LineBreak.Simple)) {
+                    withStyle(SpanStyle(color = onSurface)) { append(local) }
+                }
+                if (domainPart.isNotEmpty()) {
+                    withStyle(ParagraphStyle(lineHeight = 28.sp, lineBreak = LineBreak.Simple)) {
+                        withStyle(
+                            SpanStyle(
+                                color = onSurfaceVariant,
+                                fontSize = domainStyle.fontSize,
+                                fontWeight = domainStyle.fontWeight,
+                            ),
+                        ) { append("@$domainPart") }
+                    }
                 }
             }
         }
-    }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .padding(top = 8.dp),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(top = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         StateMorphAvatar(

@@ -12,24 +12,31 @@ enum class EmailFilter(
     ALL(R.string.filter_all, { true }),
     ENABLED(R.string.filter_enabled, { it.isActive }),
     DISABLED(R.string.filter_disabled, { it.state == EmailState.DISABLED }),
-    DELETED(R.string.filter_deleted, { it.state == EmailState.DELETED });
+    DELETED(R.string.filter_deleted, { it.state == EmailState.DELETED }),
+    ;
 
     fun matches(email: MaskedEmail): Boolean = admits(email)
 
     companion object {
-        fun countsOf(emails: List<MaskedEmail>): Map<EmailFilter, Int> =
-            entries.associateWith { filter -> emails.count(filter::matches) }
+        fun countsOf(emails: List<MaskedEmail>): Map<EmailFilter, Int> = entries.associateWith { filter -> emails.count(filter::matches) }
     }
 }
 
-fun filterMasks(emails: List<MaskedEmail>, query: String, filter: EmailFilter): List<MaskedEmail> {
+fun filterMasks(
+    emails: List<MaskedEmail>,
+    query: String,
+    filter: EmailFilter,
+): List<MaskedEmail> {
     val hasQuery = query.isNotBlank()
     if (filter == EmailFilter.ALL && !hasQuery) return emails
     return emails.filter { email ->
-        filter.matches(email) && (!hasQuery ||
-            email.email.contains(query, ignoreCase = true) ||
-            email.description?.contains(query, ignoreCase = true) == true ||
-            email.forDomain?.contains(query, ignoreCase = true) == true ||
-            email.url?.contains(query, ignoreCase = true) == true)
+        filter.matches(email) &&
+            (
+                !hasQuery ||
+                    email.email.contains(query, ignoreCase = true) ||
+                    email.description?.contains(query, ignoreCase = true) == true ||
+                    email.forDomain?.contains(query, ignoreCase = true) == true ||
+                    email.url?.contains(query, ignoreCase = true) == true
+            )
     }
 }

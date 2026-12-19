@@ -42,11 +42,13 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class WindowSizeClassUiTest {
-
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    private fun setSizedContent(size: DpSize, content: @Composable () -> Unit) {
+    private fun setSizedContent(
+        size: DpSize,
+        content: @Composable () -> Unit,
+    ) {
         composeRule.setContent {
             DeviceConfigurationOverride(
                 DeviceConfigurationOverride.ForcedSize(size) then DeviceConfigurationOverride.WindowSize(size),
@@ -129,7 +131,11 @@ class WindowSizeClassUiTest {
         }
 
         val createBtn = composeRule.activity.getString(R.string.create_email_button)
-        composeRule.onNodeWithText(createBtn).performScrollTo().assertIsDisplayed().performClick()
+        composeRule
+            .onNodeWithText(createBtn)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
         assertTrue(created)
     }
 
@@ -159,8 +165,20 @@ class WindowSizeClassUiTest {
         val info = requireNotNull(observed)
         assertEquals(FastMaskWidthClass.EXPANDED, info.widthClass)
         assertTrue(FastMaskAdaptiveRules.usesWorkspace(info))
-        val listBounds = composeRule.onNodeWithTag("probe_list_pane").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        val detailBounds = composeRule.onNodeWithTag("probe_detail_pane").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val listBounds =
+            composeRule
+                .onNodeWithTag(
+                    "probe_list_pane",
+                ).assertIsDisplayed()
+                .fetchSemanticsNode()
+                .boundsInRoot
+        val detailBounds =
+            composeRule
+                .onNodeWithTag(
+                    "probe_detail_pane",
+                ).assertIsDisplayed()
+                .fetchSemanticsNode()
+                .boundsInRoot
         assertTrue(
             "List and Detail panes must sit side by side without overlap: $listBounds vs $detailBounds",
             listBounds.right <= detailBounds.left + 1f,
@@ -178,8 +196,20 @@ class WindowSizeClassUiTest {
         val info = requireNotNull(observed)
         assertEquals(FastMaskWidthClass.LARGE, info.widthClass)
         assertTrue(FastMaskAdaptiveRules.usesWorkspace(info))
-        val listBounds = composeRule.onNodeWithTag("probe_list_pane").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        val detailBounds = composeRule.onNodeWithTag("probe_detail_pane").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val listBounds =
+            composeRule
+                .onNodeWithTag(
+                    "probe_list_pane",
+                ).assertIsDisplayed()
+                .fetchSemanticsNode()
+                .boundsInRoot
+        val detailBounds =
+            composeRule
+                .onNodeWithTag(
+                    "probe_detail_pane",
+                ).assertIsDisplayed()
+                .fetchSemanticsNode()
+                .boundsInRoot
         assertTrue(
             "List and Detail panes must sit side by side without overlap: $listBounds vs $detailBounds",
             listBounds.right <= detailBounds.left + 1f,

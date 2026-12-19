@@ -1,7 +1,7 @@
 package com.fastmask.domain.repository
 
-import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.CachedMasks
+import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import kotlinx.coroutines.flow.Flow
@@ -35,7 +35,11 @@ interface MaskedEmailRepository {
     suspend fun cachedMaskedEmails(): CachedMasks?
 
     suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail>
-    suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<Unit>
+
+    suspend fun updateMaskedEmail(
+        id: String,
+        params: UpdateMaskedEmailParams,
+    ): Result<Unit>
 
     /**
      * REVERSIBLE archive: moves the mask to [com.fastmask.domain.model.EmailState.DELETED].

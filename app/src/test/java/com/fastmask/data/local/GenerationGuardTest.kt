@@ -5,7 +5,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GenerationGuardTest {
-
     @Test
     fun `an older request finishing after a newer one does not overwrite it`() {
         val guard = GenerationGuard()

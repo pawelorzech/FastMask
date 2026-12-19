@@ -2,15 +2,14 @@ package com.fastmask.ui.common
 
 import com.fastmask.R
 import com.fastmask.domain.error.RateLimitedException
-import java.io.IOException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
 import com.fastmask.testutil.failureForStatus
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 class UiErrorsTest {
-
     private val fallback = R.string.error_generic
 
     @Test
@@ -72,19 +71,37 @@ class UiErrorsTest {
 
     @Test
     fun `a refused token routes to reauthentication whether or not the operation can be retried`() {
-        assertEquals(UiErrorAction.REAUTHENTICATE, UiErrors.of(failureForStatus(401), fallback, retryable = true).action)
-        assertEquals(UiErrorAction.REAUTHENTICATE, UiErrors.of(failureForStatus(403), fallback, retryable = false).action)
+        assertEquals(
+            UiErrorAction.REAUTHENTICATE,
+            UiErrors.of(failureForStatus(401), fallback, retryable = true).action,
+        )
+        assertEquals(
+            UiErrorAction.REAUTHENTICATE,
+            UiErrors.of(failureForStatus(403), fallback, retryable = false).action,
+        )
     }
 
     @Test
     fun `a retryable operation offers retry for transient and unknown failures alike`() {
-        assertEquals(UiError(R.string.error_network, UiErrorAction.RETRY), UiErrors.of(IOException("x"), fallback, retryable = true))
-        assertEquals(UiError(fallback, UiErrorAction.RETRY), UiErrors.of(RuntimeException("boom"), fallback, retryable = true))
+        assertEquals(
+            UiError(R.string.error_network, UiErrorAction.RETRY),
+            UiErrors.of(IOException("x"), fallback, retryable = true),
+        )
+        assertEquals(
+            UiError(fallback, UiErrorAction.RETRY),
+            UiErrors.of(RuntimeException("boom"), fallback, retryable = true),
+        )
     }
 
     @Test
     fun `an operation that cannot be repeated offers no retry but keeps the message`() {
-        assertEquals(UiError(R.string.error_network, UiErrorAction.NONE), UiErrors.of(IOException("x"), fallback, retryable = false))
-        assertEquals(UiError(fallback, UiErrorAction.NONE), UiErrors.of(RuntimeException("boom"), fallback, retryable = false))
+        assertEquals(
+            UiError(R.string.error_network, UiErrorAction.NONE),
+            UiErrors.of(IOException("x"), fallback, retryable = false),
+        )
+        assertEquals(
+            UiError(fallback, UiErrorAction.NONE),
+            UiErrors.of(RuntimeException("boom"), fallback, retryable = false),
+        )
     }
 }

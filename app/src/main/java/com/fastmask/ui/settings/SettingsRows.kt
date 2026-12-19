@@ -73,37 +73,39 @@ internal fun SettingsRow(
     val motion = MaterialTheme.motionScheme
     val fastEffects = motion.fastEffectsSpec<Float>()
     val fastSpatial = motion.fastSpatialSpec<Float>()
-    val trailingSlot: (@Composable () -> Unit)? = if (showProgress || trailing != null) {
-        {
-            AnimatedContent(
-                targetState = showProgress,
-                transitionSpec = {
-                    (fadeIn(fastEffects) + scaleIn(fastSpatial, initialScale = 0.9f)) togetherWith
-                        (fadeOut(fastEffects) + scaleOut(fastSpatial, targetScale = 0.9f))
-                },
-                label = "settingsTrailing",
-            ) { progress ->
-                if (progress) {
-                    LoadingIndicator(modifier = Modifier.size(32.dp))
-                } else {
-                    trailing?.invoke()
+    val trailingSlot: (@Composable () -> Unit)? =
+        if (showProgress || trailing != null) {
+            {
+                AnimatedContent(
+                    targetState = showProgress,
+                    transitionSpec = {
+                        (fadeIn(fastEffects) + scaleIn(fastSpatial, initialScale = 0.9f)) togetherWith
+                            (fadeOut(fastEffects) + scaleOut(fastSpatial, targetScale = 0.9f))
+                    },
+                    label = "settingsTrailing",
+                ) { progress ->
+                    if (progress) {
+                        LoadingIndicator(modifier = Modifier.size(32.dp))
+                    } else {
+                        trailing?.invoke()
+                    }
                 }
             }
+        } else {
+            null
         }
-    } else {
-        null
-    }
 
     SegmentedRow(
         index = index,
         count = count,
-        modifier = if (showProgress && progressDescription != null) {
-            Modifier
-                .politeLiveRegion()
-                .semantics { stateDescription = progressDescription }
-        } else {
-            Modifier
-        },
+        modifier =
+            if (showProgress && progressDescription != null) {
+                Modifier
+                    .politeLiveRegion()
+                    .semantics { stateDescription = progressDescription }
+            } else {
+                Modifier
+            },
         // A row that shows progress is mid-operation: a second tap must not start another.
         onClick = { if (!showProgress) onClick() },
         leading = leading,
@@ -144,17 +146,18 @@ internal fun SettingsToggleRow(
             Switch(
                 checked = checked,
                 onCheckedChange = null,
-                thumbContent = if (checked) {
-                    {
-                        Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(SwitchDefaults.IconSize),
-                        )
-                    }
-                } else {
-                    null
-                },
+                thumbContent =
+                    if (checked) {
+                        {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(SwitchDefaults.IconSize),
+                            )
+                        }
+                    } else {
+                        null
+                    },
             )
         },
         headline = { Text(label) },

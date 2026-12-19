@@ -17,7 +17,6 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object CrashReportingModule {
-
     @Provides
     @Singleton
     fun provideCrashReporter(): CrashReporter = FirebaseCrashlyticsReporter()
@@ -27,14 +26,15 @@ object CrashReportingModule {
     fun provideCrashReporting(
         @ApplicationContext context: Context,
         reporter: CrashReporter,
-    ): CrashReporting = CrashReporting(
-        dataStore = context.crashReportingDataStore,
-        reporter = reporter,
-        isDebugBuild = BuildConfig.DEBUG,
-        onFailure = { error ->
-            if (BuildConfig.DEBUG) {
-                Log.w("FastMask", "Failed to apply the crash reporting preference", error)
-            }
-        },
-    )
+    ): CrashReporting =
+        CrashReporting(
+            dataStore = context.crashReportingDataStore,
+            reporter = reporter,
+            isDebugBuild = BuildConfig.DEBUG,
+            onFailure = { error ->
+                if (BuildConfig.DEBUG) {
+                    Log.w("FastMask", "Failed to apply the crash reporting preference", error)
+                }
+            },
+        )
 }

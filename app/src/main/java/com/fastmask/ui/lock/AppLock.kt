@@ -12,7 +12,8 @@ import androidx.lifecycle.Lifecycle
 private const val ALLOWED_AUTHENTICATORS = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
 
 fun canUseAppLock(context: Context): Boolean =
-    BiometricManager.from(context)
+    BiometricManager
+        .from(context)
         .canAuthenticate(ALLOWED_AUTHENTICATORS) == BiometricManager.BIOMETRIC_SUCCESS
 
 fun showUnlockPrompt(
@@ -35,34 +36,40 @@ fun showUnlockPrompt(
         onUnavailable()
         return true
     }
-    val promptInfo = BiometricPrompt.PromptInfo.Builder()
-        .setTitle(title)
-        .setAllowedAuthenticators(ALLOWED_AUTHENTICATORS)
-        .build()
-    val prompt = BiometricPrompt(
-        activity,
-        ContextCompat.getMainExecutor(activity),
-        object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                onFinished()
-                onSuccess()
-            }
-
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                // Terminal: the system has dismissed the prompt, so report before branching.
-                // onAuthenticationFailed (a wrong finger) is deliberately not overridden:
-                // the prompt stays up and must not be released.
-                onFinished()
-                when (errorCode) {
-                    BiometricPrompt.ERROR_NO_BIOMETRICS,
-                    BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL,
-                    BiometricPrompt.ERROR_HW_NOT_PRESENT,
-                    -> onUnavailable()
-                    else -> Unit
+    val promptInfo =
+        BiometricPrompt.PromptInfo
+            .Builder()
+            .setTitle(title)
+            .setAllowedAuthenticators(ALLOWED_AUTHENTICATORS)
+            .build()
+    val prompt =
+        BiometricPrompt(
+            activity,
+            ContextCompat.getMainExecutor(activity),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    onFinished()
+                    onSuccess()
                 }
-            }
-        },
-    )
+
+                override fun onAuthenticationError(
+                    errorCode: Int,
+                    errString: CharSequence,
+                ) {
+                    // Terminal: the system has dismissed the prompt, so report before branching.
+                    // onAuthenticationFailed (a wrong finger) is deliberately not overridden:
+                    // the prompt stays up and must not be released.
+                    onFinished()
+                    when (errorCode) {
+                        BiometricPrompt.ERROR_NO_BIOMETRICS,
+                        BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL,
+                        BiometricPrompt.ERROR_HW_NOT_PRESENT,
+                        -> onUnavailable()
+                        else -> Unit
+                    }
+                }
+            },
+        )
     prompt.authenticate(promptInfo)
     return true
 }

@@ -11,10 +11,12 @@ enum class RelativeTimeUnit {
     YEARS,
 }
 
-data class RelativeTimeBucket(val unit: RelativeTimeUnit, val count: Long)
+data class RelativeTimeBucket(
+    val unit: RelativeTimeUnit,
+    val count: Long,
+)
 
 object RelativeTimeBuckets {
-
     private const val MINUTE_SECONDS = 60L
     private const val HOUR_SECONDS = 3_600L
     private const val DAY_SECONDS = 86_400L
@@ -22,7 +24,10 @@ object RelativeTimeBuckets {
     private const val MONTH_SECONDS = DAY_SECONDS * 30
     private const val YEAR_SECONDS = DAY_SECONDS * 365
 
-    fun of(epochSecond: Long?, nowSec: Long): RelativeTimeBucket {
+    fun of(
+        epochSecond: Long?,
+        nowSec: Long,
+    ): RelativeTimeBucket {
         if (epochSecond == null) return RelativeTimeBucket(RelativeTimeUnit.NEVER, 0L)
 
         // Device and server clocks can disagree; clamp a future instant to zero

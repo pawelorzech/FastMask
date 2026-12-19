@@ -70,23 +70,28 @@ internal class CollapsingHeaderState {
         }
     }
 
-    val connection = object : NestedScrollConnection {
-        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-            if (heightPx <= 0f || available.y == 0f) return Offset.Zero
-            return Offset(0f, shiftBy(available.y))
+    val connection =
+        object : NestedScrollConnection {
+            override fun onPreScroll(
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (heightPx <= 0f || available.y == 0f) return Offset.Zero
+                return Offset(0f, shiftBy(available.y))
+            }
         }
-    }
 
-    fun Modifier.collapsing(): Modifier = this
-        .clipToBounds()
-        .layout { measurable, constraints ->
-            val placeable = measurable.measure(constraints)
-            // Local value for the clamp: reading heightPx right after writing it would make this
-            // layout pass observe (and invalidate itself on) its own write.
-            val height = placeable.height.toFloat()
-            heightPx = height
-            offsetPx = offsetPx.coerceIn(-height, 0f)
-            val visible = (placeable.height + offsetPx).roundToInt().coerceAtLeast(0)
-            layout(placeable.width, visible) { placeable.place(0, offsetPx.roundToInt()) }
-        }
+    fun Modifier.collapsing(): Modifier =
+        this
+            .clipToBounds()
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                // Local value for the clamp: reading heightPx right after writing it would make this
+                // layout pass observe (and invalidate itself on) its own write.
+                val height = placeable.height.toFloat()
+                heightPx = height
+                offsetPx = offsetPx.coerceIn(-height, 0f)
+                val visible = (placeable.height + offsetPx).roundToInt().coerceAtLeast(0)
+                layout(placeable.width, visible) { placeable.place(0, offsetPx.roundToInt()) }
+            }
 }

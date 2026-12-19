@@ -22,22 +22,29 @@ import androidx.graphics.shapes.RoundedPolygon
 import com.fastmask.domain.model.EmailState
 import com.fastmask.ui.theme.FastMaskTheme
 
-private val MaskAvatarPolygons: List<RoundedPolygon> = listOf(
-    MaterialShapes.Cookie4Sided,
-    MaterialShapes.Clover4Leaf,
-    MaterialShapes.Cookie9Sided,
-    MaterialShapes.Pentagon,
-    MaterialShapes.Gem,
-    MaterialShapes.Flower,
-    MaterialShapes.Cookie6Sided,
-    MaterialShapes.Triangle,
-)
+private val MaskAvatarPolygons: List<RoundedPolygon> =
+    listOf(
+        MaterialShapes.Cookie4Sided,
+        MaterialShapes.Clover4Leaf,
+        MaterialShapes.Cookie9Sided,
+        MaterialShapes.Pentagon,
+        MaterialShapes.Gem,
+        MaterialShapes.Flower,
+        MaterialShapes.Cookie6Sided,
+        MaterialShapes.Triangle,
+    )
 
-internal fun maskAvatarShapeIndex(seedText: String, shapeCount: Int): Int =
-    Math.floorMod(seedText.hashCode(), shapeCount)
+internal fun maskAvatarShapeIndex(
+    seedText: String,
+    shapeCount: Int,
+): Int = Math.floorMod(seedText.hashCode(), shapeCount)
 
 internal fun maskAvatarInitial(seedText: String): String =
-    seedText.trim().firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "?"
+    seedText
+        .trim()
+        .firstOrNull { it.isLetterOrDigit() }
+        ?.uppercaseChar()
+        ?.toString() ?: "?"
 
 /** Decorative, no semantics of its own: pair it with a [StateChip] or text for the state. */
 @Composable
@@ -52,11 +59,12 @@ fun MaskAvatar(
     val shape = polygon.toShape()
     val pair = state.statusColors()
     Box(
-        modifier = modifier
-            .size(size)
-            .clip(shape)
-            .background(pair.container)
-            .clearAndSetSemantics { },
+        modifier =
+            modifier
+                .size(size)
+                .clip(shape)
+                .background(pair.container)
+                .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
         Text(

@@ -10,7 +10,10 @@ import android.content.Intent
  * `mailto:` / `https:` handlers, and a silent no-op is never acceptable on a
  * support or legal link.
  */
-fun openExternalIntent(context: Context, intent: Intent): Boolean =
+fun openExternalIntent(
+    context: Context,
+    intent: Intent,
+): Boolean =
     try {
         context.startActivity(intent)
         true

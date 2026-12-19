@@ -38,5 +38,25 @@ or a device (API 26+). Android Studio supplies its own JDK, so no `JAVA_HOME`
 setup is needed there.
 
 From the command line, `./gradlew connectedDebugAndroidTest` runs the instrumented
-suite against a booted emulator; `./gradlew testDebugUnitTest lintDebug` is the
-fast pre-commit gate.
+suite against a booted emulator.
+
+## Code Quality & Pre-Commit Hooks
+
+Install the tracked Git pre-commit hook once per clone:
+
+```bash
+./gradlew installGitHooks
+```
+
+This configures `core.hooksPath` to `.githooks`. On commits touching Kotlin,
+Gradle, or Android resource files, `.githooks/pre-commit` runs
+`./gradlew preCommitCheck` (`ktlintCheck`, `detekt`, strict `lintDebug`, and
+`testDebugUnitTest`). Docs-only commits skip Gradle automatically.
+
+```bash
+# Auto-format Kotlin files (official Kotlin style, 4 spaces)
+./gradlew ktlintFormat
+
+# Run the full local verification gate
+./gradlew preCommitCheck
+```

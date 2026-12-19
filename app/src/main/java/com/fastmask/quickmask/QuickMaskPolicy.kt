@@ -9,7 +9,6 @@ import android.os.Build
  * for the app), the caller must fall back to a Toast.
  */
 internal object QuickMaskPolicy {
-
     /** POST_NOTIFICATIONS became runtime-granted on Android 13. */
     const val NOTIFICATION_PERMISSION_SDK: Int = Build.VERSION_CODES.TIRAMISU
 

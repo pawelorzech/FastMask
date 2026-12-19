@@ -1,11 +1,11 @@
 package com.fastmask.data.repository
 
-import com.fastmask.data.api.JmapApi
-import com.fastmask.data.api.MaskedEmailDto
-import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.core.ApplicationScope
 import com.fastmask.core.IoDispatcher
 import com.fastmask.core.sha256Hex
+import com.fastmask.data.api.JmapApi
+import com.fastmask.data.api.MaskedEmailDto
+import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
@@ -38,92 +38,106 @@ import javax.inject.Singleton
  * an archive or Undo.
  */
 @Singleton
-class MaskedEmailRepositoryImpl @Inject constructor(
-    private val jmapApi: JmapApi,
-    private val tokenStorage: TokenStorage,
-    private val cache: MaskedEmailCache,
-    @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
-    @ApplicationScope private val appScope: CoroutineScope,
-) : MaskedEmailRepository {
+class MaskedEmailRepositoryImpl
+    @Inject
+    constructor(
+        private val jmapApi: JmapApi,
+        private val tokenStorage: TokenStorage,
+        private val cache: MaskedEmailCache,
+        @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+        @ApplicationScope private val appScope: CoroutineScope,
+    ) : MaskedEmailRepository {
+        private val _changes =
+            MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        override val changes: Flow<Unit> = _changes.asSharedFlow()
 
-    private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    override val changes: Flow<Unit> = _changes.asSharedFlow()
+        private suspend fun <T> mutation(block: suspend () -> Result<T>): Result<T> =
+            appScope
+                .async(ioDispatcher) {
+                    block().also { if (it.isSuccess) _changes.tryEmit(Unit) }
+                }.await()
 
-    private suspend fun <T> mutation(block: suspend () -> Result<T>): Result<T> =
-        appScope.async(ioDispatcher) {
-            block().also { if (it.isSuccess) _changes.tryEmit(Unit) }
-        }.await()
+        private inline fun <T> withToken(block: (token: String) -> Result<T>): Result<T> {
+            val token =
+                tokenStorage.getToken()
+                    ?: return Result.failure(IllegalStateException("Not authenticated"))
+            return block(token)
+        }
 
-    private inline fun <T> withToken(block: (token: String) -> Result<T>): Result<T> {
-        val token = tokenStorage.getToken()
-            ?: return Result.failure(IllegalStateException("Not authenticated"))
-        return block(token)
-    }
-
-    override suspend fun getMaskedEmails(): Result<List<MaskedEmail>> = withContext(ioDispatcher) {
-        withToken { token ->
-            cache.refresh(owner = cacheOwner(token)) {
-                jmapApi.getMaskedEmails(token).map { dtos -> dtos.map { it.toDomain() } }
+        override suspend fun getMaskedEmails(): Result<List<MaskedEmail>> =
+            withContext(ioDispatcher) {
+                withToken { token ->
+                    cache.refresh(owner = cacheOwner(token)) {
+                        jmapApi.getMaskedEmails(token).map { dtos -> dtos.map { it.toDomain() } }
+                    }
+                }
             }
-        }
+
+        override suspend fun getMaskedEmail(id: String): Result<MaskedEmail?> =
+            withContext(ioDispatcher) {
+                withToken { token ->
+                    jmapApi.getMaskedEmail(token, id).map { it?.toDomain() }
+                }
+            }
+
+        override fun peekMaskedEmail(id: String): MaskedEmail? = cache.peekMemory(id)
+
+        override suspend fun cachedMaskedEmails(): CachedMasks? =
+            withContext(ioDispatcher) {
+                val token = tokenStorage.getToken() ?: return@withContext null
+                cache.read(owner = cacheOwner(token))
+            }
+
+        // The JMAP account id would read better, but it is only known after a
+        // successful session fetch, which is what fails when offline.
+        private fun cacheOwner(token: String): String = token.sha256Hex()
+
+        override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> =
+            mutation {
+                withToken { token ->
+                    val create = params.normalized().getOrElse { return@withToken Result.failure(it) }
+                    jmapApi.createMaskedEmail(token, create).map { it.toDomain() }
+                }
+            }
+
+        override suspend fun updateMaskedEmail(
+            id: String,
+            params: UpdateMaskedEmailParams,
+        ): Result<Unit> =
+            mutation {
+                withToken { token ->
+                    val normalized = params.normalized().getOrElse { return@withToken Result.failure(it) }
+                    jmapApi.updateMaskedEmail(token, id, normalized)
+                }
+            }
+
+        /**
+         * A state flip, NOT `destroy`. A mask in state `deleted` stays on the
+         * account — it appears under "Review deleted masked addresses" in Fastmail's
+         * web UI and under this app's "Archived" filter — so the operation is
+         * reversible, which is what the Archive dialog and the Undo snackbar
+         * promise. `destroy` removes the record outright and leaves Undo updating
+         * an id the server no longer knows.
+         */
+        override suspend fun archiveMaskedEmail(id: String): Result<Unit> =
+            mutation {
+                withToken { token ->
+                    jmapApi.updateMaskedEmail(
+                        token = token,
+                        id = id,
+                        params = UpdateMaskedEmailParams(state = EmailState.DELETED),
+                    )
+                }
+            }
+
+        override suspend fun destroyMaskedEmail(id: String): Result<Unit> =
+            mutation {
+                withToken { token -> jmapApi.deleteMaskedEmail(token, id) }
+            }
     }
 
-    override suspend fun getMaskedEmail(id: String): Result<MaskedEmail?> = withContext(ioDispatcher) {
-        withToken { token ->
-            jmapApi.getMaskedEmail(token, id).map { it?.toDomain() }
-        }
-    }
-
-    override fun peekMaskedEmail(id: String): MaskedEmail? = cache.peekMemory(id)
-
-    override suspend fun cachedMaskedEmails(): CachedMasks? = withContext(ioDispatcher) {
-        val token = tokenStorage.getToken() ?: return@withContext null
-        cache.read(owner = cacheOwner(token))
-    }
-
-    // The JMAP account id would read better, but it is only known after a
-    // successful session fetch, which is what fails when offline.
-    private fun cacheOwner(token: String): String = token.sha256Hex()
-
-    override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> = mutation {
-        withToken { token ->
-            val create = params.normalized().getOrElse { return@withToken Result.failure(it) }
-            jmapApi.createMaskedEmail(token, create).map { it.toDomain() }
-        }
-    }
-
-    override suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<Unit> = mutation {
-        withToken { token ->
-            val normalized = params.normalized().getOrElse { return@withToken Result.failure(it) }
-            jmapApi.updateMaskedEmail(token, id, normalized)
-        }
-    }
-
-    /**
-     * A state flip, NOT `destroy`. A mask in state `deleted` stays on the
-     * account — it appears under "Review deleted masked addresses" in Fastmail's
-     * web UI and under this app's "Archived" filter — so the operation is
-     * reversible, which is what the Archive dialog and the Undo snackbar
-     * promise. `destroy` removes the record outright and leaves Undo updating
-     * an id the server no longer knows.
-     */
-    override suspend fun archiveMaskedEmail(id: String): Result<Unit> = mutation {
-        withToken { token ->
-            jmapApi.updateMaskedEmail(
-                token = token,
-                id = id,
-                params = UpdateMaskedEmailParams(state = EmailState.DELETED),
-            )
-        }
-    }
-
-    override suspend fun destroyMaskedEmail(id: String): Result<Unit> = mutation {
-        withToken { token -> jmapApi.deleteMaskedEmail(token, id) }
-    }
-}
-
-private fun MaskedEmailDto.toDomain(): MaskedEmail {
-    return MaskedEmail(
+private fun MaskedEmailDto.toDomain(): MaskedEmail =
+    MaskedEmail(
         id = id,
         email = email,
         state = state,
@@ -133,9 +147,7 @@ private fun MaskedEmailDto.toDomain(): MaskedEmail {
         url = url,
         emailPrefix = emailPrefix,
         createdAt = createdAt?.let { parseInstant(it) },
-        lastMessageAt = lastMessageAt?.let { parseInstant(it) }
+        lastMessageAt = lastMessageAt?.let { parseInstant(it) },
     )
-}
 
-private fun parseInstant(dateString: String): Instant? =
-    runCatching { Instant.parse(dateString) }.getOrNull()
+private fun parseInstant(dateString: String): Instant? = runCatching { Instant.parse(dateString) }.getOrNull()

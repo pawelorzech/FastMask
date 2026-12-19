@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AppUpdatePolicyTest {
-
     private fun snapshot(
         availability: AppUpdateAvailability = AppUpdateAvailability.AVAILABLE,
         availableVersionCode: Int = 42,
@@ -33,7 +32,7 @@ class AppUpdatePolicyTest {
     fun `no update available does nothing`() {
         assertEquals(
             AppUpdateDecision.None,
-            decide(snapshot(availability = AppUpdateAvailability.NONE))
+            decide(snapshot(availability = AppUpdateAvailability.NONE)),
         )
     }
 
@@ -41,7 +40,7 @@ class AppUpdatePolicyTest {
     fun `an ordinary release offers the flexible flow`() {
         assertEquals(
             AppUpdateDecision.Start(AppUpdateFlowType.FLEXIBLE),
-            decide(snapshot())
+            decide(snapshot()),
         )
     }
 
@@ -49,7 +48,7 @@ class AppUpdatePolicyTest {
     fun `a high priority release blocks`() {
         assertEquals(
             AppUpdateDecision.Start(AppUpdateFlowType.IMMEDIATE),
-            decide(snapshot(priority = AppUpdatePolicy.IMMEDIATE_PRIORITY))
+            decide(snapshot(priority = AppUpdatePolicy.IMMEDIATE_PRIORITY)),
         )
     }
 
@@ -57,7 +56,7 @@ class AppUpdatePolicyTest {
     fun `priority just below the line stays flexible`() {
         assertEquals(
             AppUpdateDecision.Start(AppUpdateFlowType.FLEXIBLE),
-            decide(snapshot(priority = AppUpdatePolicy.IMMEDIATE_PRIORITY - 1))
+            decide(snapshot(priority = AppUpdatePolicy.IMMEDIATE_PRIORITY - 1)),
         )
     }
 
@@ -65,7 +64,7 @@ class AppUpdatePolicyTest {
     fun `a stale client blocks even at priority zero`() {
         assertEquals(
             AppUpdateDecision.Start(AppUpdateFlowType.IMMEDIATE),
-            decide(snapshot(stalenessDays = AppUpdatePolicy.IMMEDIATE_STALENESS_DAYS))
+            decide(snapshot(stalenessDays = AppUpdatePolicy.IMMEDIATE_STALENESS_DAYS)),
         )
     }
 
@@ -73,7 +72,7 @@ class AppUpdatePolicyTest {
     fun `staleness one day short stays flexible`() {
         assertEquals(
             AppUpdateDecision.Start(AppUpdateFlowType.FLEXIBLE),
-            decide(snapshot(stalenessDays = AppUpdatePolicy.IMMEDIATE_STALENESS_DAYS - 1))
+            decide(snapshot(stalenessDays = AppUpdatePolicy.IMMEDIATE_STALENESS_DAYS - 1)),
         )
     }
 
@@ -82,7 +81,7 @@ class AppUpdatePolicyTest {
     fun `unknown staleness is not urgency`() {
         assertEquals(
             AppUpdateDecision.Start(AppUpdateFlowType.FLEXIBLE),
-            decide(snapshot(stalenessDays = null))
+            decide(snapshot(stalenessDays = null)),
         )
     }
 
@@ -91,7 +90,7 @@ class AppUpdatePolicyTest {
     fun `an urgent release Play will not block for falls back to flexible`() {
         assertEquals(
             AppUpdateDecision.Start(AppUpdateFlowType.FLEXIBLE),
-            decide(snapshot(priority = 5, isImmediateAllowed = false))
+            decide(snapshot(priority = 5, isImmediateAllowed = false)),
         )
     }
 
@@ -99,7 +98,7 @@ class AppUpdatePolicyTest {
     fun `no allowed flow means no offer`() {
         assertEquals(
             AppUpdateDecision.None,
-            decide(snapshot(isFlexibleAllowed = false, isImmediateAllowed = false))
+            decide(snapshot(isFlexibleAllowed = false, isImmediateAllowed = false)),
         )
     }
 
@@ -107,7 +106,7 @@ class AppUpdatePolicyTest {
     fun `a declined version is not offered again`() {
         assertEquals(
             AppUpdateDecision.None,
-            decide(snapshot(availableVersionCode = 42), dismissedVersionCode = 42)
+            decide(snapshot(availableVersionCode = 42), dismissedVersionCode = 42),
         )
     }
 
@@ -116,7 +115,7 @@ class AppUpdatePolicyTest {
     fun `declining one version does not silence the following release`() {
         assertEquals(
             AppUpdateDecision.Start(AppUpdateFlowType.FLEXIBLE),
-            decide(snapshot(availableVersionCode = 43), dismissedVersionCode = 42)
+            decide(snapshot(availableVersionCode = 43), dismissedVersionCode = 42),
         )
     }
 
@@ -124,7 +123,7 @@ class AppUpdatePolicyTest {
     fun `the flexible offer is made once per process`() {
         assertEquals(
             AppUpdateDecision.None,
-            decide(snapshot(), hasPromptedThisProcess = true)
+            decide(snapshot(), hasPromptedThisProcess = true),
         )
     }
 
@@ -137,7 +136,7 @@ class AppUpdatePolicyTest {
                 snapshot(availableVersionCode = 42, priority = 5),
                 dismissedVersionCode = 42,
                 hasPromptedThisProcess = true,
-            )
+            ),
         )
     }
 
@@ -149,7 +148,7 @@ class AppUpdatePolicyTest {
                 snapshot(availableVersionCode = 42, isDownloaded = true),
                 dismissedVersionCode = 42,
                 hasPromptedThisProcess = true,
-            )
+            ),
         )
     }
 
@@ -171,5 +170,4 @@ class AppUpdatePolicyTest {
             ),
         )
     }
-
 }

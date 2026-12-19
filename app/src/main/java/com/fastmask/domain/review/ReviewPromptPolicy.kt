@@ -14,16 +14,21 @@ package com.fastmask.domain.review
  * with a paywall.
  */
 object ReviewPromptPolicy {
-
     /** Masks created, inclusive, before the prompt is allowed. */
     const val MIN_MASKS: Int = 3
 
-    fun shouldPrompt(createdMasks: Int, alreadyAsked: Boolean, isDemo: Boolean): Boolean =
-        !alreadyAsked && !isDemo && createdMasks >= MIN_MASKS
+    fun shouldPrompt(
+        createdMasks: Int,
+        alreadyAsked: Boolean,
+        isDemo: Boolean,
+    ): Boolean = !alreadyAsked && !isDemo && createdMasks >= MIN_MASKS
 
     /**
      * The ask that follows a confirmed Pro purchase. It is a moment of its own, not a condition of the
      * rating: Pro status never decides whether the mask-count prompt runs. Once per install, never in demo.
      */
-    fun shouldPromptAfterPurchase(alreadyAsked: Boolean, isDemo: Boolean): Boolean = !alreadyAsked && !isDemo
+    fun shouldPromptAfterPurchase(
+        alreadyAsked: Boolean,
+        isDemo: Boolean,
+    ): Boolean = !alreadyAsked && !isDemo
 }

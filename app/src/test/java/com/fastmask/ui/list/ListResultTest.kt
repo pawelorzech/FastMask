@@ -8,7 +8,6 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ListResultTest {
-
     private val handle = SavedStateHandle()
 
     private fun pending(): ListResult? = handle.pendingListResult().value

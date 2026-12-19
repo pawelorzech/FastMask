@@ -39,11 +39,12 @@ import org.junit.Test
  * second one is why [ShareRequest] carries a delivery id at all.
  */
 class ShareRouterTest {
-
     private val github = SharePrefill(forDomain = "https://www.github.com")
 
-    private fun request(prefill: SharePrefill? = github, deliveryId: Long = 1) =
-        ShareRequest(prefill = prefill, deliveryId = deliveryId)
+    private fun request(
+        prefill: SharePrefill? = github,
+        deliveryId: Long = 1,
+    ) = ShareRequest(prefill = prefill, deliveryId = deliveryId)
 
     // --- the reproduced failure ----------------------------------------------
 

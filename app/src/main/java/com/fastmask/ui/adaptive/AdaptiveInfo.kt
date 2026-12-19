@@ -45,33 +45,36 @@ data class FastMaskAdaptiveInfo(
     companion object {
         fun from(info: WindowAdaptiveInfo): FastMaskAdaptiveInfo {
             val wsc = info.windowSizeClass
-            val widthClass = when {
-                wsc.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXTRA_LARGE_LOWER_BOUND) ->
-                    FastMaskWidthClass.EXTRA_LARGE
-                wsc.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_LARGE_LOWER_BOUND) ->
-                    FastMaskWidthClass.LARGE
-                wsc.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND) ->
-                    FastMaskWidthClass.EXPANDED
-                wsc.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND) ->
-                    FastMaskWidthClass.MEDIUM
-                else -> FastMaskWidthClass.COMPACT
-            }
-            val heightClass = when {
-                wsc.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_EXPANDED_LOWER_BOUND) ->
-                    FastMaskHeightClass.EXPANDED
-                wsc.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND) ->
-                    FastMaskHeightClass.MEDIUM
-                else -> FastMaskHeightClass.COMPACT
-            }
+            val widthClass =
+                when {
+                    wsc.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXTRA_LARGE_LOWER_BOUND) ->
+                        FastMaskWidthClass.EXTRA_LARGE
+                    wsc.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_LARGE_LOWER_BOUND) ->
+                        FastMaskWidthClass.LARGE
+                    wsc.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND) ->
+                        FastMaskWidthClass.EXPANDED
+                    wsc.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND) ->
+                        FastMaskWidthClass.MEDIUM
+                    else -> FastMaskWidthClass.COMPACT
+                }
+            val heightClass =
+                when {
+                    wsc.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_EXPANDED_LOWER_BOUND) ->
+                        FastMaskHeightClass.EXPANDED
+                    wsc.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND) ->
+                        FastMaskHeightClass.MEDIUM
+                    else -> FastMaskHeightClass.COMPACT
+                }
             val wp = info.windowPosture
             val isBook = wp.hingeList.any { it.isVertical && !it.isFlat }
-            val posture = FastMaskPosture(
-                isTabletop = wp.isTabletop,
-                isBookPosture = isBook,
-                separatingVerticalHinges = wp.separatingVerticalHingeBounds,
-                separatingHorizontalHinges = wp.separatingHorizontalHingeBounds,
-                allHorizontalHinges = wp.allHorizontalHingeBounds,
-            )
+            val posture =
+                FastMaskPosture(
+                    isTabletop = wp.isTabletop,
+                    isBookPosture = isBook,
+                    separatingVerticalHinges = wp.separatingVerticalHingeBounds,
+                    separatingHorizontalHinges = wp.separatingHorizontalHingeBounds,
+                    allHorizontalHinges = wp.allHorizontalHingeBounds,
+                )
             return FastMaskAdaptiveInfo(info, widthClass, heightClass, posture)
         }
     }
@@ -83,17 +86,17 @@ object FastMaskAdaptiveRules {
      * Phones in portrait or landscape (wide but compact height) keep the single-screen
      * NavHost flow untouched.
      */
-    fun usesWorkspace(info: FastMaskAdaptiveInfo): Boolean =
-        info.widthClass != FastMaskWidthClass.COMPACT && info.heightClass != FastMaskHeightClass.COMPACT
+    fun usesWorkspace(info: FastMaskAdaptiveInfo): Boolean = info.widthClass != FastMaskWidthClass.COMPACT && info.heightClass != FastMaskHeightClass.COMPACT
 
-    fun paneCount(info: FastMaskAdaptiveInfo): Int = when (info.widthClass) {
-        FastMaskWidthClass.EXTRA_LARGE,
-        FastMaskWidthClass.LARGE,
-        FastMaskWidthClass.EXPANDED,
-        -> 2
-        FastMaskWidthClass.MEDIUM -> if (info.posture.hasSeparatingVerticalHinge) 2 else 1
-        FastMaskWidthClass.COMPACT -> 1
-    }
+    fun paneCount(info: FastMaskAdaptiveInfo): Int =
+        when (info.widthClass) {
+            FastMaskWidthClass.EXTRA_LARGE,
+            FastMaskWidthClass.LARGE,
+            FastMaskWidthClass.EXPANDED,
+            -> 2
+            FastMaskWidthClass.MEDIUM -> if (info.posture.hasSeparatingVerticalHinge) 2 else 1
+            FastMaskWidthClass.COMPACT -> 1
+        }
 
     /**
      * Panes only ever sit side by side: forcing [maxVerticalPartitions] = 1 avoids stacking
@@ -104,27 +107,26 @@ object FastMaskAdaptiveRules {
         info: FastMaskAdaptiveInfo,
         allowTwoPanesOnMedium: Boolean = false,
     ): PaneScaffoldDirective {
-        val base = if (
-            (allowTwoPanesOnMedium || info.posture.hasSeparatingVerticalHinge) &&
-            info.widthClass == FastMaskWidthClass.MEDIUM
-        ) {
-            calculatePaneScaffoldDirectiveWithTwoPanesOnMediumWidth(info.raw, HingePolicy.AvoidSeparating)
-        } else {
-            calculatePaneScaffoldDirective(info.raw, HingePolicy.AvoidSeparating)
-        }
+        val base =
+            if (
+                (allowTwoPanesOnMedium || info.posture.hasSeparatingVerticalHinge) &&
+                info.widthClass == FastMaskWidthClass.MEDIUM
+            ) {
+                calculatePaneScaffoldDirectiveWithTwoPanesOnMediumWidth(info.raw, HingePolicy.AvoidSeparating)
+            } else {
+                calculatePaneScaffoldDirective(info.raw, HingePolicy.AvoidSeparating)
+            }
         return base.copy(maxVerticalPartitions = 1, verticalPartitionSpacerSize = 0.dp)
     }
 }
 
 @Composable
-fun rememberFastMaskAdaptiveInfo(): FastMaskAdaptiveInfo =
-    FastMaskAdaptiveInfo.from(currentWindowAdaptiveInfoV2())
+fun rememberFastMaskAdaptiveInfo(): FastMaskAdaptiveInfo = FastMaskAdaptiveInfo.from(currentWindowAdaptiveInfoV2())
 
 val LocalFastMaskAdaptiveInfo = compositionLocalOf<FastMaskAdaptiveInfo?> { null }
 
 @Composable
-fun currentFastMaskAdaptiveInfo(): FastMaskAdaptiveInfo =
-    LocalFastMaskAdaptiveInfo.current ?: rememberFastMaskAdaptiveInfo()
+fun currentFastMaskAdaptiveInfo(): FastMaskAdaptiveInfo = LocalFastMaskAdaptiveInfo.current ?: rememberFastMaskAdaptiveInfo()
 
 @Composable
 fun ProvideFastMaskAdaptiveInfo(

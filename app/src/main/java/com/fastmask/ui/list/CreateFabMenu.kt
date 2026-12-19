@@ -58,13 +58,20 @@ internal class FabScrollState {
     var scrollingUp by mutableStateOf(true)
         private set
 
-    val connection = object : NestedScrollConnection {
-        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-            if (available.y < -SCROLL_SLOP) scrollingUp = false
-            else if (available.y > SCROLL_SLOP) scrollingUp = true
-            return Offset.Zero
+    val connection =
+        object : NestedScrollConnection {
+            override fun onPreScroll(
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                if (available.y < -SCROLL_SLOP) {
+                    scrollingUp = false
+                } else if (available.y > SCROLL_SLOP) {
+                    scrollingUp = true
+                }
+                return Offset.Zero
+            }
         }
-    }
 
     private companion object {
         const val SCROLL_SLOP = 4f
@@ -118,11 +125,12 @@ internal fun CreateFabMenu(
     val iconFadeOut = motion.fastEffectsSpec<Float>()
     val iconScaleOut = motion.fastSpatialSpec<Float>()
 
-    val labelTextDescription = when {
-        expanded -> closeDescription
-        extended -> newLabel
-        else -> createDescription
-    }
+    val labelTextDescription =
+        when {
+            expanded -> closeDescription
+            extended -> newLabel
+            else -> createDescription
+        }
 
     FloatingActionButtonMenu(
         expanded = expanded,
@@ -144,12 +152,13 @@ internal fun CreateFabMenu(
                 contentColor = contentColor,
                 shadowElevation = 6.dp,
                 tonalElevation = 6.dp,
-                modifier = buttonModifier
-                    .defaultMinSize(minWidth = 56.dp, minHeight = 56.dp)
-                    .semantics(mergeDescendants = true) {
-                        role = Role.Button
-                        contentDescription = labelTextDescription
-                    },
+                modifier =
+                    buttonModifier
+                        .defaultMinSize(minWidth = 56.dp, minHeight = 56.dp)
+                        .semantics(mergeDescendants = true) {
+                            role = Role.Button
+                            contentDescription = labelTextDescription
+                        },
             ) {
                 Row(
                     horizontalArrangement = Arrangement.Center,
@@ -173,23 +182,26 @@ internal fun CreateFabMenu(
                             Icon(
                                 imageVector = Icons.Filled.Add,
                                 contentDescription = null,
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .graphicsLayer { rotationZ = iconRotation },
+                                modifier =
+                                    Modifier
+                                        .size(24.dp)
+                                        .graphicsLayer { rotationZ = iconRotation },
                             )
                         }
                     }
 
                     AnimatedVisibility(
                         visible = showLabel,
-                        enter = expandHorizontally(
-                            animationSpec = motion.defaultSpatialSpec(),
-                            expandFrom = Alignment.Start,
-                        ) + fadeIn(motion.defaultEffectsSpec()),
-                        exit = shrinkHorizontally(
-                            animationSpec = motion.fastSpatialSpec(),
-                            shrinkTowards = Alignment.Start,
-                        ) + fadeOut(motion.fastEffectsSpec()),
+                        enter =
+                            expandHorizontally(
+                                animationSpec = motion.defaultSpatialSpec(),
+                                expandFrom = Alignment.Start,
+                            ) + fadeIn(motion.defaultEffectsSpec()),
+                        exit =
+                            shrinkHorizontally(
+                                animationSpec = motion.fastSpatialSpec(),
+                                shrinkTowards = Alignment.Start,
+                            ) + fadeOut(motion.fastEffectsSpec()),
                     ) {
                         // Label is cleared from semantics so the button's accessible name comes
                         // solely from its contentDescription (WCAG 2.5.3 Label in Name) and does

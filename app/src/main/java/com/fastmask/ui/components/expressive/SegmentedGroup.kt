@@ -1,5 +1,6 @@
 package com.fastmask.ui.components.expressive
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -17,11 +18,10 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,8 +30,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import com.fastmask.ui.adaptive.fastMaskFocusAndHover
 import com.fastmask.ui.theme.FastMaskTheme
 
@@ -41,7 +41,10 @@ internal val SegmentOuterCorner: Dp = 20.dp
 
 internal val SegmentInnerCorner: Dp = 4.dp
 
-fun segmentedShape(index: Int, count: Int): RoundedCornerShape {
+fun segmentedShape(
+    index: Int,
+    count: Int,
+): RoundedCornerShape {
     val top = if (index == 0) SegmentOuterCorner else SegmentInnerCorner
     val bottom = if (index == count - 1) SegmentOuterCorner else SegmentInnerCorner
     return RoundedCornerShape(topStart = top, topEnd = top, bottomEnd = bottom, bottomStart = bottom)
@@ -76,22 +79,25 @@ fun SegmentedRow(
     headline: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val interactionModifier = when {
-        onCheckedChange != null -> Modifier.toggleable(
-            value = checked,
-            interactionSource = interaction,
-            indication = androidx.compose.material3.ripple(),
-            role = Role.Switch,
-            onValueChange = onCheckedChange,
-        )
-        onClick != null -> Modifier.clickable(
-            interactionSource = interaction,
-            indication = androidx.compose.material3.ripple(),
-            role = Role.Button,
-            onClick = onClick,
-        )
-        else -> Modifier.semantics(mergeDescendants = true) { }
-    }
+    val interactionModifier =
+        when {
+            onCheckedChange != null ->
+                Modifier.toggleable(
+                    value = checked,
+                    interactionSource = interaction,
+                    indication = androidx.compose.material3.ripple(),
+                    role = Role.Switch,
+                    onValueChange = onCheckedChange,
+                )
+            onClick != null ->
+                Modifier.clickable(
+                    interactionSource = interaction,
+                    indication = androidx.compose.material3.ripple(),
+                    role = Role.Button,
+                    onClick = onClick,
+                )
+            else -> Modifier.semantics(mergeDescendants = true) { }
+        }
 
     SegmentedSurface(
         index = index,
@@ -156,17 +162,20 @@ internal fun SegmentedSurface(
     val shape = RoundedCornerShape(topStart = t, topEnd = t, bottomEnd = b, bottomStart = b)
 
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(containerColor)
-            .then(
-                if (interactive) Modifier.fastMaskFocusAndHover(interaction, shape)
-                else Modifier,
-            )
-            .then(interactionModifier)
-            .defaultMinSize(minHeight = minHeight)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(containerColor)
+                .then(
+                    if (interactive) {
+                        Modifier.fastMaskFocusAndHover(interaction, shape)
+                    } else {
+                        Modifier
+                    },
+                ).then(interactionModifier)
+                .defaultMinSize(minHeight = minHeight)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         content = content,

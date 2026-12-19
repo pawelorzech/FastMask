@@ -28,8 +28,8 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.ui.theme.FastMaskTheme
-import java.time.Instant
 import kotlinx.coroutines.runBlocking
+import java.time.Instant
 
 /**
  * Helpers shared by the instrumented tests. They used to be copy-pasted into each
@@ -38,12 +38,16 @@ import kotlinx.coroutines.runBlocking
  */
 
 /** A string from the app under test, in the device's current locale. */
-fun string(@StringRes id: Int): String =
-    ApplicationProvider.getApplicationContext<Context>().getString(id)
+fun string(
+    @StringRes id: Int,
+): String = ApplicationProvider.getApplicationContext<Context>().getString(id)
 
 /** The theme at a given font scale, the way a user's system setting reaches the UI. */
 @Composable
-fun WithFontScale(scale: Float, content: @Composable () -> Unit) {
+fun WithFontScale(
+    scale: Float,
+    content: @Composable () -> Unit,
+) {
     val density = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {
         FastMaskTheme { content() }
@@ -60,24 +64,38 @@ val isSelectableGroup: SemanticsMatcher =
     SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
 
 /** A mask with fixed, uninteresting fields around the ones a test cares about. */
-fun mask(email: String, note: String? = null, state: EmailState = EmailState.ENABLED): MaskedEmail {
+fun mask(
+    email: String,
+    note: String? = null,
+    state: EmailState = EmailState.ENABLED,
+): MaskedEmail {
     val now = Instant.now()
     return MaskedEmail(
-        id = "1", email = email, state = state, forDomain = null, description = note,
-        createdBy = null, url = null, emailPrefix = null, createdAt = now, lastMessageAt = now,
+        id = "1",
+        email = email,
+        state = state,
+        forDomain = null,
+        description = note,
+        createdBy = null,
+        url = null,
+        emailPrefix = null,
+        createdAt = now,
+        lastMessageAt = now,
     )
 }
 
 /** The laid-out text of a `Text` node. */
 fun layoutOf(node: SemanticsNode): TextLayoutResult {
     val results = mutableListOf<TextLayoutResult>()
-    node.config.getOrNull(SemanticsActions.GetTextLayoutResult)!!.action!!.invoke(results)
+    node.config
+        .getOrNull(SemanticsActions.GetTextLayoutResult)!!
+        .action!!
+        .invoke(results)
     return results.first()
 }
 
 /** True when any line ends in an ellipsis, i.e. the text was cut off. */
-fun overflowOf(node: SemanticsNode): Boolean =
-    layoutOf(node).let { l -> (0 until l.lineCount).any { l.isLineEllipsized(it) } }
+fun overflowOf(node: SemanticsNode): Boolean = layoutOf(node).let { l -> (0 until l.lineCount).any { l.isLineEllipsized(it) } }
 
 /**
  * The list's create button: the extended FAB is named by its visible "New mask" label,
@@ -87,7 +105,7 @@ fun createFab(): SemanticsMatcher =
     hasClickAction() and (
         hasContentDescription(string(R.string.email_list_create_description)) or
             hasContentDescription(string(R.string.email_list_create_fab))
-        )
+    )
 
 /**
  * Puts the app back to a just-installed state through its own API, launches [MainActivity]

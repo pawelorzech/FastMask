@@ -72,7 +72,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import com.fastmask.ui.accessibility.screenHeading
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -85,13 +84,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.fastmask.R
-import com.fastmask.ui.common.ContentWidth
-import com.fastmask.ui.common.readableWidth
+import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.domain.model.ProFeature
 import com.fastmask.domain.model.ProStatus
 import com.fastmask.domain.repository.ProProduct
 import com.fastmask.ui.accessibility.politeLiveRegion
-import com.fastmask.core.platform.openExternalIntent
+import com.fastmask.ui.accessibility.screenHeading
+import com.fastmask.ui.common.ContentWidth
+import com.fastmask.ui.common.readableWidth
 import com.fastmask.ui.components.expressive.SegmentedGroup
 import com.fastmask.ui.components.expressive.SegmentedRow
 import com.fastmask.ui.components.expressive.ShapeBadge
@@ -198,12 +198,12 @@ internal fun ProContent(
                 title = {
                     Text(
                         text = stringResource(R.string.pro_title),
-                        modifier = Modifier
-                            .graphicsLayer {
-                                alpha = barTitleAlpha
-                                translationY = barTitleLiftPx
-                            }
-                            .clearAndSetSemantics { },
+                        modifier =
+                            Modifier
+                                .graphicsLayer {
+                                    alpha = barTitleAlpha
+                                    translationY = barTitleLiftPx
+                                }.clearAndSetSemantics { },
                     )
                 },
                 navigationIcon = {
@@ -214,22 +214,24 @@ internal fun ProContent(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
                 scrollBehavior = scrollBehavior,
             )
         },
     ) { paddingValues ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .verticalScroll(scroll)
-                .readableWidth(ContentWidth.Form)
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 32.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .verticalScroll(scroll)
+                    .readableWidth(ContentWidth.Form)
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             ProHero(celebrate = celebrate)
@@ -238,10 +240,14 @@ internal fun ProContent(
             AnimatedContent(
                 targetState = owned,
                 transitionSpec = {
-                    (slideInVertically(headlineSlideIn) { it / 8 } +
-                        fadeIn(motion.defaultEffectsSpec())) togetherWith
-                        (slideOutVertically(headlineSlideOut) { -it / 8 } +
-                            fadeOut(motion.fastEffectsSpec())) using
+                    (
+                        slideInVertically(headlineSlideIn) { it / 8 } +
+                            fadeIn(motion.defaultEffectsSpec())
+                    ) togetherWith
+                        (
+                            slideOutVertically(headlineSlideOut) { -it / 8 } +
+                                fadeOut(motion.fastEffectsSpec())
+                        ) using
                         SizeTransform(clip = false) { _, _ -> sizeSpec }
                 },
                 label = "proHeadline",
@@ -255,9 +261,10 @@ internal fun ProContent(
                         style = MaterialTheme.typography.displaySmallEmphasized,
                         color = MaterialTheme.colorScheme.onBackground,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .screenHeading()
-                            .then(if (isOwned) Modifier.politeLiveRegion() else Modifier),
+                        modifier =
+                            Modifier
+                                .screenHeading()
+                                .then(if (isOwned) Modifier.politeLiveRegion() else Modifier),
                     )
                     if (!isOwned) {
                         Spacer(Modifier.height(8.dp))
@@ -290,8 +297,16 @@ internal fun ProContent(
             AnimatedContent(
                 targetState = area,
                 transitionSpec = {
-                    (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.92f)) togetherWith
-                        (fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.92f)) using
+                    (
+                        fadeIn(
+                            motion.defaultEffectsSpec(),
+                        ) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.92f)
+                    ) togetherWith
+                        (
+                            fadeOut(
+                                motion.fastEffectsSpec(),
+                            ) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.92f)
+                        ) using
                         SizeTransform(clip = false) { _, _ -> sizeSpec }
                 },
                 label = "proPurchaseArea",
@@ -301,37 +316,42 @@ internal fun ProContent(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     when (current) {
-                        PurchaseArea.OWNED -> FilledTonalButton(
-                            onClick = onClose,
-                            shapes = ButtonDefaults.shapes(),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = ButtonDefaults.LargeContainerHeight),
-                            contentPadding = ButtonDefaults.LargeContentPadding,
-                        ) {
-                            Icon(imageVector = Icons.Filled.Check, contentDescription = null)
-                            Spacer(Modifier.size(8.dp))
-                            Text(
-                                text = stringResource(R.string.pro_done),
-                                style = MaterialTheme.typography.titleMediumEmphasized,
+                        PurchaseArea.OWNED ->
+                            FilledTonalButton(
+                                onClick = onClose,
+                                shapes = ButtonDefaults.shapes(),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = ButtonDefaults.LargeContainerHeight),
+                                contentPadding = ButtonDefaults.LargeContentPadding,
+                            ) {
+                                Icon(imageVector = Icons.Filled.Check, contentDescription = null)
+                                Spacer(Modifier.size(8.dp))
+                                Text(
+                                    text = stringResource(R.string.pro_done),
+                                    style = MaterialTheme.typography.titleMediumEmphasized,
+                                )
+                            }
+
+                        PurchaseArea.PENDING ->
+                            InlineNotice(
+                                text = stringResource(R.string.pro_purchase_pending),
+                                container = MaterialTheme.colorScheme.tertiaryContainer,
+                                content = MaterialTheme.colorScheme.onTertiaryContainer,
+                                busy = true,
                             )
-                        }
 
-                        PurchaseArea.PENDING -> InlineNotice(
-                            text = stringResource(R.string.pro_purchase_pending),
-                            container = MaterialTheme.colorScheme.tertiaryContainer,
-                            content = MaterialTheme.colorScheme.onTertiaryContainer,
-                            busy = true,
-                        )
-
-                        PurchaseArea.LOADING -> Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(ButtonDefaults.LargeContainerHeight),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            ContainedLoadingIndicator()
-                        }
+                        PurchaseArea.LOADING ->
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(ButtonDefaults.LargeContainerHeight),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                ContainedLoadingIndicator()
+                            }
 
                         PurchaseArea.UNAVAILABLE -> {
                             InlineNotice(
@@ -438,14 +458,19 @@ private fun InFlightButton(
 }
 
 @Composable
-private fun BuyButton(price: String, inFlight: Boolean, onClick: () -> Unit) {
+private fun BuyButton(
+    price: String,
+    inFlight: Boolean,
+    onClick: () -> Unit,
+) {
     InFlightButton(
         inFlight = inFlight,
         onClick = onClick,
         label = "buyButtonContent",
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = ButtonDefaults.LargeContainerHeight),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = ButtonDefaults.LargeContainerHeight),
         button = { click, modifier, content ->
             Button(
                 onClick = click,
@@ -475,7 +500,10 @@ private fun BuyButton(price: String, inFlight: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun RestoreButton(inFlight: Boolean, onClick: () -> Unit) {
+private fun RestoreButton(
+    inFlight: Boolean,
+    onClick: () -> Unit,
+) {
     InFlightButton(
         inFlight = inFlight,
         onClick = onClick,
@@ -507,12 +535,13 @@ private fun InlineNotice(
         label = "noticeContainer",
     )
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(animatedContainer)
-            .padding(16.dp)
-            .politeLiveRegion(),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(animatedContainer)
+                .padding(16.dp)
+                .politeLiveRegion(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -528,12 +557,16 @@ private fun InlineNotice(
     }
 }
 
-private val PreviewProduct = ProProduct(
-    formattedPrice = "14,99 zł",
-)
+private val PreviewProduct =
+    ProProduct(
+        formattedPrice = "14,99 zł",
+    )
 
 @Composable
-private fun ProPreviewHost(state: ProUiState, celebrate: Boolean = false) {
+private fun ProPreviewHost(
+    state: ProUiState,
+    celebrate: Boolean = false,
+) {
     FastMaskTheme {
         ProContent(
             state = state,
@@ -550,9 +583,10 @@ private fun ProPreviewHost(state: ProUiState, celebrate: Boolean = false) {
 
 @Preview(name = "Ready", showBackground = true, heightDp = 1100)
 @Composable
-private fun ProReadyPreview() = ProPreviewHost(
-    ProUiState(product = PreviewProduct, productState = ProductState.READY),
-)
+private fun ProReadyPreview() =
+    ProPreviewHost(
+        ProUiState(product = PreviewProduct, productState = ProductState.READY),
+    )
 
 @Preview(
     name = "Ready dark",
@@ -561,15 +595,17 @@ private fun ProReadyPreview() = ProPreviewHost(
     uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
 )
 @Composable
-private fun ProReadyDarkPreview() = ProPreviewHost(
-    ProUiState(product = PreviewProduct, productState = ProductState.READY),
-)
+private fun ProReadyDarkPreview() =
+    ProPreviewHost(
+        ProUiState(product = PreviewProduct, productState = ProductState.READY),
+    )
 
 @Preview(name = "Purchasing", showBackground = true, heightDp = 1100)
 @Composable
-private fun ProPurchasingPreview() = ProPreviewHost(
-    ProUiState(product = PreviewProduct, productState = ProductState.READY, purchaseInFlight = true),
-)
+private fun ProPurchasingPreview() =
+    ProPreviewHost(
+        ProUiState(product = PreviewProduct, productState = ProductState.READY, purchaseInFlight = true),
+    )
 
 @Preview(name = "Loading", showBackground = true, heightDp = 1100)
 @Composable
@@ -577,22 +613,25 @@ private fun ProLoadingPreview() = ProPreviewHost(ProUiState())
 
 @Preview(name = "Unavailable", showBackground = true, heightDp = 1100)
 @Composable
-private fun ProUnavailablePreview() = ProPreviewHost(
-    ProUiState(productState = ProductState.UNAVAILABLE),
-)
+private fun ProUnavailablePreview() =
+    ProPreviewHost(
+        ProUiState(productState = ProductState.UNAVAILABLE),
+    )
 
 @Preview(name = "Pending", showBackground = true, heightDp = 1100)
 @Composable
-private fun ProPendingPreview() = ProPreviewHost(
-    ProUiState(status = ProStatus.PENDING, product = PreviewProduct, productState = ProductState.READY),
-)
+private fun ProPendingPreview() =
+    ProPreviewHost(
+        ProUiState(status = ProStatus.PENDING, product = PreviewProduct, productState = ProductState.READY),
+    )
 
 @Preview(name = "Owned", showBackground = true, heightDp = 1100)
 @Composable
-private fun ProOwnedPreview() = ProPreviewHost(
-    ProUiState(status = ProStatus.PRO, product = PreviewProduct, productState = ProductState.READY),
-    celebrate = true,
-)
+private fun ProOwnedPreview() =
+    ProPreviewHost(
+        ProUiState(status = ProStatus.PRO, product = PreviewProduct, productState = ProductState.READY),
+        celebrate = true,
+    )
 
 @Preview(
     name = "Owned dark",
@@ -601,7 +640,8 @@ private fun ProOwnedPreview() = ProPreviewHost(
     uiMode = android.content.res.Configuration.UI_MODE_NIGHT_YES,
 )
 @Composable
-private fun ProOwnedDarkPreview() = ProPreviewHost(
-    ProUiState(status = ProStatus.PRO, product = PreviewProduct, productState = ProductState.READY),
-    celebrate = true,
-)
+private fun ProOwnedDarkPreview() =
+    ProPreviewHost(
+        ProUiState(status = ProStatus.PRO, product = PreviewProduct, productState = ProductState.READY),
+        celebrate = true,
+    )

@@ -11,7 +11,9 @@ import java.time.Instant
  */
 fun demoMasks(now: Instant): List<MaskedEmail> {
     fun daysAgo(days: Long): Instant = now.minus(Duration.ofDays(days))
+
     fun monthsAgo(months: Long): Instant = now.minus(Duration.ofDays(months * 30))
+
     fun hoursAgo(hours: Long): Instant = now.minus(Duration.ofHours(hours))
 
     return listOf(
@@ -25,7 +27,7 @@ fun demoMasks(now: Instant): List<MaskedEmail> {
             url = "https://amazon.com",
             emailPrefix = "quiet.harbor",
             createdAt = monthsAgo(14),
-            lastMessageAt = hoursAgo(3)
+            lastMessageAt = hoursAgo(3),
         ),
         MaskedEmail(
             id = "demo-002",
@@ -37,7 +39,7 @@ fun demoMasks(now: Instant): List<MaskedEmail> {
             url = "https://stripe.com",
             emailPrefix = "blue.morning",
             createdAt = monthsAgo(9),
-            lastMessageAt = daysAgo(1)
+            lastMessageAt = daysAgo(1),
         ),
         MaskedEmail(
             id = "demo-003",
@@ -49,7 +51,7 @@ fun demoMasks(now: Instant): List<MaskedEmail> {
             url = "https://notion.so",
             emailPrefix = "calm.river",
             createdAt = monthsAgo(7),
-            lastMessageAt = daysAgo(3)
+            lastMessageAt = daysAgo(3),
         ),
         MaskedEmail(
             id = "demo-004",
@@ -61,7 +63,7 @@ fun demoMasks(now: Instant): List<MaskedEmail> {
             url = "https://vercel.com",
             emailPrefix = "gentle.bridge",
             createdAt = monthsAgo(11),
-            lastMessageAt = daysAgo(7)
+            lastMessageAt = daysAgo(7),
         ),
         MaskedEmail(
             id = "demo-005",
@@ -73,7 +75,7 @@ fun demoMasks(now: Instant): List<MaskedEmail> {
             url = "https://dropbox.com",
             emailPrefix = "warm.silk",
             createdAt = monthsAgo(3),
-            lastMessageAt = daysAgo(14)
+            lastMessageAt = daysAgo(14),
         ),
         MaskedEmail(
             id = "demo-006",
@@ -85,7 +87,7 @@ fun demoMasks(now: Instant): List<MaskedEmail> {
             url = "https://substack.com",
             emailPrefix = "bright.echo",
             createdAt = monthsAgo(5),
-            lastMessageAt = daysAgo(5)
+            lastMessageAt = daysAgo(5),
         ),
         MaskedEmail(
             id = "demo-007",
@@ -97,7 +99,7 @@ fun demoMasks(now: Instant): List<MaskedEmail> {
             url = "https://hetzner.com",
             emailPrefix = "clever.path",
             createdAt = monthsAgo(18),
-            lastMessageAt = monthsAgo(1)
+            lastMessageAt = monthsAgo(1),
         ),
         MaskedEmail(
             id = "demo-008",
@@ -109,7 +111,7 @@ fun demoMasks(now: Instant): List<MaskedEmail> {
             url = "https://groupon.com",
             emailPrefix = "swift.cloud",
             createdAt = monthsAgo(28),
-            lastMessageAt = monthsAgo(4)
+            lastMessageAt = monthsAgo(4),
         ),
         MaskedEmail(
             id = "demo-009",
@@ -121,7 +123,7 @@ fun demoMasks(now: Instant): List<MaskedEmail> {
             url = "https://airbnb.com",
             emailPrefix = "mellow.frost",
             createdAt = monthsAgo(36),
-            lastMessageAt = monthsAgo(6)
+            lastMessageAt = monthsAgo(6),
         ),
         MaskedEmail(
             id = "demo-010",
@@ -133,7 +135,7 @@ fun demoMasks(now: Instant): List<MaskedEmail> {
             url = null,
             emailPrefix = "sharp.flame",
             createdAt = hoursAgo(2),
-            lastMessageAt = null
-        )
+            lastMessageAt = null,
+        ),
     )
 }

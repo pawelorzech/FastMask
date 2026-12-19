@@ -25,13 +25,13 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fastmask.ui.theme.FastMaskTheme
-import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.Locale
 
 /**
  * The list screen's filter row at a 411dp phone width.
@@ -46,20 +46,25 @@ import org.junit.runner.RunWith
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @RunWith(AndroidJUnit4::class)
 class FilterGroupLayoutTest {
-
     @get:Rule
     val compose = createComposeRule()
 
-    private val counts = mapOf(
-        EmailFilter.ALL to 10, EmailFilter.ENABLED to 8,
-        EmailFilter.DISABLED to 1, EmailFilter.DELETED to 1,
-    )
+    private val counts =
+        mapOf(
+            EmailFilter.ALL to 10,
+            EmailFilter.ENABLED to 8,
+            EmailFilter.DISABLED to 1,
+            EmailFilter.DELETED to 1,
+        )
     private var selected by mutableStateOf(EmailFilter.ALL)
     private val hostWidth = 411.dp
     private val polishLabels = listOf("Wszystkie", "Aktywne", "Wył.", "Archiwum")
     private val englishLabels = listOf("All", "Active", "Off", "Archived")
 
-    private fun setContent(locale: Locale, fontScale: Float = 1f) {
+    private fun setContent(
+        locale: Locale,
+        fontScale: Float = 1f,
+    ) {
         compose.setContent {
             val base = LocalContext.current
             val config = Configuration(LocalConfiguration.current).apply { setLocale(locale) }
@@ -85,8 +90,13 @@ class FilterGroupLayoutTest {
 
     /** Texts merged into a button, e.g. ["Archiwum", "1"] with counts, ["Archiwum"] without. */
     private fun SemanticsMatcher.texts(): List<String> =
-        compose.onNode(this).fetchSemanticsNode().config
-            .getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+        compose
+            .onNode(this)
+            .fetchSemanticsNode()
+            .config
+            .getOrNull(SemanticsProperties.Text)
+            .orEmpty()
+            .map { it.text }
 
     private fun host() = compose.onNodeWithTag("host").fetchSemanticsNode().boundsInRoot
 
@@ -101,8 +111,10 @@ class FilterGroupLayoutTest {
                 "'$label' must be fully on screen without scrolling: $b in $host",
                 b.left >= host.left + gutterPx - 1f && b.right <= host.right - gutterPx + 1f,
             )
-            assertFalse("'$label' drops its count to fit: ${button(label).texts()}",
-                button(label).texts().any { it.all(Char::isDigit) })
+            assertFalse(
+                "'$label' drops its count to fit: ${button(label).texts()}",
+                button(label).texts().any { it.all(Char::isDigit) },
+            )
         }
     }
 
@@ -127,8 +139,10 @@ class FilterGroupLayoutTest {
         polishLabels.forEach { label ->
             compose.onNode(button(label)).performScrollTo()
             val b = button(label).bounds()
-            assertTrue("'$label' must be fully visible after scrolling: $b in $host",
-                b.left >= host.left - 1f && b.right <= host.right + 1f)
+            assertTrue(
+                "'$label' must be fully visible after scrolling: $b in $host",
+                b.left >= host.left - 1f && b.right <= host.right + 1f,
+            )
         }
     }
 
@@ -139,8 +153,10 @@ class FilterGroupLayoutTest {
         selected = EmailFilter.DELETED
         compose.waitForIdle()
         val b = button("Archiwum").bounds()
-        assertTrue("selected 'Archiwum' must be fully visible: $b in $host",
-            b.left >= host.left && b.right <= host.right)
+        assertTrue(
+            "selected 'Archiwum' must be fully visible: $b in $host",
+            b.left >= host.left && b.right <= host.right,
+        )
         val gutterPx = host.width * 16f / 411f
         assertTrue("selected button keeps the 16dp gutter: $b", b.right <= host.right - gutterPx + 1f)
     }

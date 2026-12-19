@@ -24,7 +24,10 @@ import com.fastmask.ui.theme.FastMaskTheme
 
 /** Purely decorative: exposes no semantics. */
 @Composable
-internal fun ProHero(celebrate: Boolean, modifier: Modifier = Modifier) {
+internal fun ProHero(
+    celebrate: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val motion = MaterialTheme.motionScheme
     val reduced = rememberMotionReduced()
     val clusterScale = remember { Animatable(1f) }
@@ -42,14 +45,14 @@ internal fun ProHero(celebrate: Boolean, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
 
     Box(
-        modifier = modifier
-            .size(width = 200.dp, height = 190.dp)
-            .graphicsLayer {
-                val scale = clusterScale.value
-                scaleX = scale
-                scaleY = scale
-            }
-            .clearAndSetSemantics { },
+        modifier =
+            modifier
+                .size(width = 200.dp, height = 190.dp)
+                .graphicsLayer {
+                    val scale = clusterScale.value
+                    scaleX = scale
+                    scaleY = scale
+                }.clearAndSetSemantics { },
     ) {
         Box(
             modifier = Modifier.offset(x = 34.dp, y = 30.dp).size(132.dp),
@@ -90,12 +93,13 @@ internal fun ProHero(celebrate: Boolean, modifier: Modifier = Modifier) {
 
 private const val CYCLE_INTERVAL_MS = 2200L
 
-private val MainShapes = listOf(
-    MaterialShapes.Sunny,
-    MaterialShapes.Cookie9Sided,
-    MaterialShapes.Burst,
-    MaterialShapes.Cookie4Sided,
-)
+private val MainShapes =
+    listOf(
+        MaterialShapes.Sunny,
+        MaterialShapes.Cookie9Sided,
+        MaterialShapes.Burst,
+        MaterialShapes.Cookie4Sided,
+    )
 private val CelebrationShapes = listOf(MaterialShapes.Burst)
 private val TertiaryShapes = listOf(MaterialShapes.Flower, MaterialShapes.Circle, MaterialShapes.Gem)
 private val SecondaryShapes = listOf(MaterialShapes.Cookie6Sided, MaterialShapes.Triangle, MaterialShapes.Square)

@@ -5,6 +5,8 @@ ksp = "2.3.13"
 hilt = "2.60.1"
 googleServices = "4.5.0"
 crashlytics = "3.0.2"
+ktlint = "14.2.0"
+detekt = "1.23.8"
 
 coreKtx = "1.12.0"
 coreSplashscreen = "1.0.1"
@@ -118,3 +120,5 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
 firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "crashlytics" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint" }
+detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }

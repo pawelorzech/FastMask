@@ -29,7 +29,6 @@ import org.junit.rules.TemporaryFolder
  * machinery is what is under test.
  */
 class CrashReportingStoreTest {
-
     @get:Rule
     val temp = TemporaryFolder()
 
@@ -50,94 +49,103 @@ class CrashReportingStoreTest {
             produceFile = { temp.root.resolve("crash_reporting.preferences_pb") },
         )
 
-    private fun crashReporting(store: DataStore<Preferences>) = CrashReporting(
-        dataStore = store,
-        reporter = reporter,
-        isDebugBuild = false,
-    )
-
-    @Test
-    fun `an opt-out made before the update is still an opt-out after it, and the old key is gone`() = runBlocking {
-        val oldStore = FakePreferencesDataStore(
-            preferencesOf(crashKey to false, stringPreferencesKey("accent") to "AMBER"),
+    private fun crashReporting(store: DataStore<Preferences>) =
+        CrashReporting(
+            dataStore = store,
+            reporter = reporter,
+            isDebugBuild = false,
         )
-        val crash = crashReporting(newStore(oldStore))
-
-        assertFalse(crash.enabled.first())
-        crash.applyAtStartup()
-        assertEquals(listOf("collection=false", "delete"), reporter.calls)
-
-        val remaining = oldStore.snapshot().asMap()
-        assertFalse("the old store must not keep the key", crashKey in remaining)
-        assertEquals("neighbouring settings stay", "AMBER", remaining[stringPreferencesKey("accent")])
-    }
 
     @Test
-    fun `an explicit opt-in made before the update is carried over too`() = runBlocking {
-        val oldStore = FakePreferencesDataStore(preferencesOf(crashKey to true))
-        val store = newStore(oldStore)
+    fun `an opt-out made before the update is still an opt-out after it, and the old key is gone`() =
+        runBlocking {
+            val oldStore =
+                FakePreferencesDataStore(
+                    preferencesOf(crashKey to false, stringPreferencesKey("accent") to "AMBER"),
+                )
+            val crash = crashReporting(newStore(oldStore))
 
-        assertTrue(crashReporting(store).enabled.first())
-        assertEquals(true, store.data.first().asMap()[crashKey])
-        assertFalse(crashKey in oldStore.snapshot().asMap())
-    }
+            assertFalse(crash.enabled.first())
+            crash.applyAtStartup()
+            assertEquals(listOf("collection=false", "delete"), reporter.calls)
 
-    @Test
-    fun `never set anywhere stays at the default and writes nothing`() = runBlocking {
-        val oldStore = FakePreferencesDataStore(preferencesOf(stringPreferencesKey("accent") to "AMBER"))
-        val store = newStore(oldStore)
-
-        assertTrue(crashReporting(store).enabled.first())
-        assertFalse(crashKey in store.data.first().asMap())
-        assertFalse(crashKey in oldStore.snapshot().asMap())
-        assertEquals(0, oldStore.writes)
-
-        crashReporting(store).applyAtStartup()
-        assertEquals(listOf("collection=true"), reporter.calls)
-    }
+            val remaining = oldStore.snapshot().asMap()
+            assertFalse("the old store must not keep the key", crashKey in remaining)
+            assertEquals("neighbouring settings stay", "AMBER", remaining[stringPreferencesKey("accent")])
+        }
 
     @Test
-    fun `a value in the new store wins and the old one is left alone`() = runBlocking {
-        val oldStore = FakePreferencesDataStore(preferencesOf(crashKey to false))
-        // The new store already holds an answer, written on its own.
-        val firstRunJob = SupervisorJob()
-        val firstRun = CoroutineScope(firstRunJob + Dispatchers.IO)
-        PreferenceDataStoreFactory.create(
-            scope = firstRun,
-            produceFile = { temp.root.resolve("crash_reporting.preferences_pb") },
-        ).let { crashReporting(it).setEnabled(true) }
-        // DataStore allows one live instance per file and releases it when its scope completes:
-        // wait for that instead of racing the cancellation.
-        firstRunJob.cancel()
-        firstRunJob.join()
+    fun `an explicit opt-in made before the update is carried over too`() =
+        runBlocking {
+            val oldStore = FakePreferencesDataStore(preferencesOf(crashKey to true))
+            val store = newStore(oldStore)
 
-        // Restart: the same file, now with the migration attached.
-        val store = newStore(oldStore)
-
-        assertTrue(crashReporting(store).enabled.first())
-        assertEquals(false, oldStore.snapshot().asMap()[crashKey])
-        assertEquals(0, oldStore.writes)
-    }
+            assertTrue(crashReporting(store).enabled.first())
+            assertEquals(true, store.data.first().asMap()[crashKey])
+            assertFalse(crashKey in oldStore.snapshot().asMap())
+        }
 
     @Test
-    fun `a corrupt crash reporting file never reads as enabled and leaves collection off`() = runBlocking {
-        temp.root.resolve("crash_reporting.preferences_pb").writeBytes(byteArrayOf(0x7f, 0x01, 0x02, 0x03, 0x55))
-        val store = newStore(FakePreferencesDataStore())
-        val crash = crashReporting(store)
+    fun `never set anywhere stays at the default and writes nothing`() =
+        runBlocking {
+            val oldStore = FakePreferencesDataStore(preferencesOf(stringPreferencesKey("accent") to "AMBER"))
+            val store = newStore(oldStore)
 
-        assertFalse(crash.enabled.first())
-        crash.applyAtStartup()
-        assertEquals(listOf("collection=false", "delete"), reporter.calls)
-        assertEquals(false, store.data.first().asMap()[crashKey])
-    }
+            assertTrue(crashReporting(store).enabled.first())
+            assertFalse(crashKey in store.data.first().asMap())
+            assertFalse(crashKey in oldStore.snapshot().asMap())
+            assertEquals(0, oldStore.writes)
+
+            crashReporting(store).applyAtStartup()
+            assertEquals(listOf("collection=true"), reporter.calls)
+        }
 
     @Test
-    fun `after corruption the user can still flip the switch back on`() = runBlocking {
-        temp.root.resolve("crash_reporting.preferences_pb").writeBytes(byteArrayOf(0x7f, 0x01, 0x02, 0x03, 0x55))
-        val crash = crashReporting(newStore(FakePreferencesDataStore()))
+    fun `a value in the new store wins and the old one is left alone`() =
+        runBlocking {
+            val oldStore = FakePreferencesDataStore(preferencesOf(crashKey to false))
+            // The new store already holds an answer, written on its own.
+            val firstRunJob = SupervisorJob()
+            val firstRun = CoroutineScope(firstRunJob + Dispatchers.IO)
+            PreferenceDataStoreFactory
+                .create(
+                    scope = firstRun,
+                    produceFile = { temp.root.resolve("crash_reporting.preferences_pb") },
+                ).let { crashReporting(it).setEnabled(true) }
+            // DataStore allows one live instance per file and releases it when its scope completes:
+            // wait for that instead of racing the cancellation.
+            firstRunJob.cancel()
+            firstRunJob.join()
 
-        crash.setEnabled(true)
+            // Restart: the same file, now with the migration attached.
+            val store = newStore(oldStore)
 
-        assertTrue(crash.enabled.first())
-    }
+            assertTrue(crashReporting(store).enabled.first())
+            assertEquals(false, oldStore.snapshot().asMap()[crashKey])
+            assertEquals(0, oldStore.writes)
+        }
+
+    @Test
+    fun `a corrupt crash reporting file never reads as enabled and leaves collection off`() =
+        runBlocking {
+            temp.root.resolve("crash_reporting.preferences_pb").writeBytes(byteArrayOf(0x7f, 0x01, 0x02, 0x03, 0x55))
+            val store = newStore(FakePreferencesDataStore())
+            val crash = crashReporting(store)
+
+            assertFalse(crash.enabled.first())
+            crash.applyAtStartup()
+            assertEquals(listOf("collection=false", "delete"), reporter.calls)
+            assertEquals(false, store.data.first().asMap()[crashKey])
+        }
+
+    @Test
+    fun `after corruption the user can still flip the switch back on`() =
+        runBlocking {
+            temp.root.resolve("crash_reporting.preferences_pb").writeBytes(byteArrayOf(0x7f, 0x01, 0x02, 0x03, 0x55))
+            val crash = crashReporting(newStore(FakePreferencesDataStore()))
+
+            crash.setEnabled(true)
+
+            assertTrue(crash.enabled.first())
+        }
 }

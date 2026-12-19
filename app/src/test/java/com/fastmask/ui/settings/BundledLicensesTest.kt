@@ -1,9 +1,9 @@
 package com.fastmask.ui.settings
 
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * The OFL (Google Sans Flex font) and Apache 2.0 (Material Symbols "alternate_email"
@@ -11,11 +11,13 @@ import org.junit.Test
  * The in-app copies in res/raw must be the repository's authoritative files.
  */
 class BundledLicensesTest {
-
     private val raw = File("src/main/res/raw")
     private val licenses = File("../licenses")
 
-    private fun same(rawName: String, licenseName: String) {
+    private fun same(
+        rawName: String,
+        licenseName: String,
+    ) {
         val inApp = File(raw, rawName)
         val source = File(licenses, licenseName)
         assertTrue("$rawName is missing from res/raw", inApp.exists())

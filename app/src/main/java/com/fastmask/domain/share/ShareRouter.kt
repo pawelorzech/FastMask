@@ -24,8 +24,9 @@ data class ShareRequest(
  * say nothing".
  */
 sealed interface ShareRoute {
-
-    data class OpenCreate(val prefill: SharePrefill?) : ShareRoute
+    data class OpenCreate(
+        val prefill: SharePrefill?,
+    ) : ShareRoute
 
     /**
      * The biometric app-lock gate is up. The share is HELD, not dropped, and
@@ -44,7 +45,6 @@ sealed interface ShareRoute {
 }
 
 class ShareInbox {
-
     private val nextDeliveryId = AtomicLong(0)
 
     fun offer(prefill: SharePrefill?): ShareRequest =
@@ -55,9 +55,12 @@ class ShareInbox {
 }
 
 object ShareRouter {
-
     // The routing input is the LIVE session state, never a launch-time snapshot.
-    fun route(request: ShareRequest?, signedIn: Boolean, locked: Boolean): ShareRoute =
+    fun route(
+        request: ShareRequest?,
+        signedIn: Boolean,
+        locked: Boolean,
+    ): ShareRoute =
         when {
             request == null -> ShareRoute.Idle
             locked -> ShareRoute.WaitForUnlock

@@ -18,23 +18,27 @@ import java.io.File
  * at review time.
  */
 class TranslationCompletenessTest {
-
     private val resDir = File("src/main/res")
 
     private val stringRegex =
         Regex("""<string name="([^"]+)"[^>]*>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL)
 
     private fun strings(file: File): Map<String, String> =
-        stringRegex.findAll(file.readText())
+        stringRegex
+            .findAll(file.readText())
             .associate { it.groupValues[1] to it.groupValues[2].trim() }
 
     /** Every `strings*.xml` in a values folder, so per-feature string files are held to the same promise. */
     private fun stringsIn(dir: File): Map<String, String> =
-        dir.listFiles { f -> f.name.startsWith("strings") && f.name.endsWith(".xml") }
-            .orEmpty().sortedBy { it.name }.fold(emptyMap()) { acc, f -> acc + strings(f) }
+        dir
+            .listFiles { f -> f.name.startsWith("strings") && f.name.endsWith(".xml") }
+            .orEmpty()
+            .sortedBy { it.name }
+            .fold(emptyMap()) { acc, f -> acc + strings(f) }
 
     private fun localeDirs(): List<File> =
-        resDir.listFiles()
+        resDir
+            .listFiles()
             ?.filter { it.isDirectory && it.name.startsWith("values-") }
             ?.filter { File(it, "strings.xml").exists() }
             ?.sortedBy { it.name }
@@ -53,8 +57,10 @@ class TranslationCompletenessTest {
      * survive translation unchanged, and sentences are what the earlier passes
      * shipped untranslated.
      */
-    private fun isProse(key: String, english: String) =
-        !isEndonym(key) && english.length >= 25 && english.contains(' ')
+    private fun isProse(
+        key: String,
+        english: String,
+    ) = !isEndonym(key) && english.length >= 25 && english.contains(' ')
 
     @Test
     fun `no locale is missing a string`() {
@@ -62,10 +68,11 @@ class TranslationCompletenessTest {
         val locales = localeDirs()
         assertTrue("no locale resource directories found", locales.isNotEmpty())
 
-        val missing = locales.flatMap { dir ->
-            val translated = stringsIn(dir)
-            base.keys.filterNot { it in translated }.map { "${dir.name}: $it" }
-        }
+        val missing =
+            locales.flatMap { dir ->
+                val translated = stringsIn(dir)
+                base.keys.filterNot { it in translated }.map { "${dir.name}: $it" }
+            }
 
         assertTrue(
             "${missing.size} string(s) exist in values/ but not in every locale:\n" +
@@ -89,16 +96,20 @@ class TranslationCompletenessTest {
         val base = stringsIn(File(resDir, "values"))
         val formatArg = Regex("""%(\d+\$)?[sdf]""")
 
-        val mismatched = localeDirs().flatMap { dir ->
-            val translated = stringsIn(dir)
-            base.mapNotNull { (key, english) ->
-                val value = translated[key] ?: return@mapNotNull null
-                val expected = formatArg.findAll(english).count()
-                val actual = formatArg.findAll(value).count()
-                if (expected == actual) null
-                else "${dir.name}: $key takes $actual argument(s), default takes $expected — \"$value\""
+        val mismatched =
+            localeDirs().flatMap { dir ->
+                val translated = stringsIn(dir)
+                base.mapNotNull { (key, english) ->
+                    val value = translated[key] ?: return@mapNotNull null
+                    val expected = formatArg.findAll(english).count()
+                    val actual = formatArg.findAll(value).count()
+                    if (expected == actual) {
+                        null
+                    } else {
+                        "${dir.name}: $key takes $actual argument(s), default takes $expected — \"$value\""
+                    }
+                }
             }
-        }
 
         assertTrue(
             "${mismatched.size} translation(s) disagree with the default on format arguments:\n" +
@@ -111,11 +122,13 @@ class TranslationCompletenessTest {
     fun `no sentence is left in English`() {
         val base = stringsIn(File(resDir, "values"))
 
-        val untranslated = localeDirs().flatMap { dir ->
-            val translated = stringsIn(dir)
-            base.filter { (key, english) -> isProse(key, english) && translated[key] == english }
-                .map { (key, english) -> "${dir.name}: $key = \"$english\"" }
-        }
+        val untranslated =
+            localeDirs().flatMap { dir ->
+                val translated = stringsIn(dir)
+                base
+                    .filter { (key, english) -> isProse(key, english) && translated[key] == english }
+                    .map { (key, english) -> "${dir.name}: $key = \"$english\"" }
+            }
 
         assertTrue(
             "${untranslated.size} sentence(s) still carry the English text:\n" +
@@ -137,11 +150,12 @@ class TranslationCompletenessTest {
         val formatArg = Regex("""%(\d+\$)?[sdf]""")
         val allDirs = listOf(File(resDir, "values")) + localeDirs()
 
-        val problems = allDirs.mapNotNull { dir ->
-            val value = stringsIn(dir)["settings_footer"] ?: return@mapNotNull null
-            val count = formatArg.findAll(value).count()
-            if (count == 1) null else "${dir.name}: settings_footer takes $count argument(s) — \"$value\""
-        }
+        val problems =
+            allDirs.mapNotNull { dir ->
+                val value = stringsIn(dir)["settings_footer"] ?: return@mapNotNull null
+                val count = formatArg.findAll(value).count()
+                if (count == 1) null else "${dir.name}: settings_footer takes $count argument(s) — \"$value\""
+            }
 
         assertTrue(
             "${problems.size} settings_footer translation(s) do not take exactly one format argument:\n" +
@@ -166,13 +180,17 @@ class TranslationCompletenessTest {
     @Test
     fun `login_hero contains login_hero_accent verbatim in every locale`() {
         val allDirs = listOf(File(resDir, "values")) + localeDirs()
-        val notContained = allDirs.mapNotNull { dir ->
-            val translated = stringsIn(dir)
-            val hero = translated.getValue("login_hero")
-            val accent = translated.getValue("login_hero_accent")
-            if (hero.contains(accent)) null
-            else "${dir.name}: login_hero_accent \"$accent\" is not a substring of login_hero \"$hero\""
-        }
+        val notContained =
+            allDirs.mapNotNull { dir ->
+                val translated = stringsIn(dir)
+                val hero = translated.getValue("login_hero")
+                val accent = translated.getValue("login_hero_accent")
+                if (hero.contains(accent)) {
+                    null
+                } else {
+                    "${dir.name}: login_hero_accent \"$accent\" is not a substring of login_hero \"$hero\""
+                }
+            }
         assertTrue(
             "${notContained.size} locale(s) have a login_hero_accent that is not contained " +
                 "verbatim in login_hero — LoginScreen.kt's indexOf lookup will silently fall " +

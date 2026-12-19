@@ -15,7 +15,6 @@ import org.junit.Test
  * "Sign" is worse than a share that fills nothing.
  */
 class SharedLinkParserTest {
-
     // --- the canonical case -------------------------------------------------
 
     @Test

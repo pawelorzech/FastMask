@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -28,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -44,7 +44,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import com.fastmask.R
-import androidx.compose.foundation.selection.selectableGroup
 import com.fastmask.ui.components.expressive.AdaptiveToggleGroup
 import com.fastmask.ui.components.expressive.ExpressiveTextField
 import com.fastmask.ui.components.expressive.connectedToggleShapes
@@ -77,12 +76,13 @@ fun MaskField(
         supportingText = supporting?.let { text -> { Text(text) } },
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
-        modifier = modifier
-            .fillMaxWidth()
-            .semantics {
-                contentDescription = label
-                if (isError && supporting != null) error(supporting)
-            },
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .semantics {
+                    contentDescription = label
+                    if (isError && supporting != null) error(supporting)
+                },
     )
 }
 
@@ -164,18 +164,21 @@ private fun MaskStateToggle(
         checked = checked,
         onCheckedChange = { if (it && !checked) onSelect() },
         enabled = enabled,
-        modifier = modifier
-            .heightIn(min = height)
-            .semantics { role = Role.RadioButton },
+        modifier =
+            modifier
+                .heightIn(min = height)
+                .semantics { role = Role.RadioButton },
         shapes = shapes,
         contentPadding = ToggleButtonDefaults.contentPaddingFor(height),
     ) {
         AnimatedVisibility(
             visible = checked,
-            enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
-            exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
+            enter =
+                fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                    expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
+            exit =
+                fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                    shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
         ) {
             Box(modifier = Modifier.padding(end = ToggleButtonDefaults.IconSpacing)) {
                 if (loading) {
@@ -201,8 +204,7 @@ private fun MaskStateToggle(
  * on the checked one). Say so to the accessibility tree instead of advertising a button that
  * does nothing.
  */
-private fun Modifier.busySemantics(busy: Boolean): Modifier =
-    if (busy) semantics { disabled() } else this
+private fun Modifier.busySemantics(busy: Boolean): Modifier = if (busy) semantics { disabled() } else this
 
 @Composable
 fun EnabledDisabledToggle(
@@ -253,7 +255,11 @@ fun EnabledDisabledToggle(
 }
 
 @Composable
-fun rememberDiscardChangesGuard(isDirty: Boolean, onLeave: () -> Unit, isBusy: Boolean = false): () -> Unit {
+fun rememberDiscardChangesGuard(
+    isDirty: Boolean,
+    onLeave: () -> Unit,
+    isBusy: Boolean = false,
+): () -> Unit {
     var showDialog by rememberSaveable { mutableStateOf(false) }
     // [isBusy]: a request that cannot be taken back is in flight (create). Leaving now would close the screen while
     // the mask is still made on the server, and "discard" would be a lie, so Back and close do nothing until it ends.
@@ -267,9 +273,20 @@ fun rememberDiscardChangesGuard(isDirty: Boolean, onLeave: () -> Unit, isBusy: B
             message = stringResource(R.string.discard_changes_message),
             confirmText = stringResource(R.string.discard_changes_confirm),
             dismissText = stringResource(R.string.discard_changes_cancel),
-            onConfirm = { showDialog = false; onLeave() },
+            onConfirm = {
+                showDialog = false
+                onLeave()
+            },
             onDismiss = { showDialog = false },
         )
     }
-    return { if (isBusy) Unit else if (isDirty) showDialog = true else onLeave() }
+    return {
+        if (isBusy) {
+            Unit
+        } else if (isDirty) {
+            showDialog = true
+        } else {
+            onLeave()
+        }
+    }
 }

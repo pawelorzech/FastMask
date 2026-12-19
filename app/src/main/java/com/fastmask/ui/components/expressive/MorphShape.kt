@@ -17,7 +17,11 @@ internal class MorphShape(
     private val path = Path()
     private val matrix = Matrix()
 
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
         morph.toScaledPath(progress(), size, path, matrix)
         return Outline.Generic(path)
     }

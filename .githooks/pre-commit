@@ -1,0 +1,25 @@
+#!/bin/sh
+set -eu
+
+staged_files=$(git diff --cached --name-only --diff-filter=ACMR)
+if [ -z "$staged_files" ]; then
+    exit 0
+fi
+
+needs_gradle=0
+for file in $staged_files; do
+    case "$file" in
+        *.kt|*.kts|*.java|*.xml|*.pro|gradle/libs.versions.toml|gradle.properties|.editorconfig|config/detekt/*|app/lint-baseline.xml)
+            needs_gradle=1
+            break
+            ;;
+    esac
+done
+
+if [ "$needs_gradle" -eq 0 ]; then
+    echo "pre-commit: no Kotlin, Gradle, or Android resource changes staged; skipping Gradle checks."
+    exit 0
+fi
+
+echo "pre-commit: running ./gradlew preCommitCheck"
+./gradlew preCommitCheck

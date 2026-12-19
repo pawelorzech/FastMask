@@ -5,7 +5,6 @@ import java.net.URI
 import java.util.Locale
 
 object MaskedEmailMetadata {
-
     /**
      * Fastmail defines `forDomain` as an HTTP(S) origin, not a bare host or a page URL.
      */
@@ -52,7 +51,7 @@ fun CreateMaskedEmailParams.normalized(): Result<CreateMaskedEmailParams> {
             description = description?.takeIf { it.isNotBlank() },
             emailPrefix = emailPrefix?.takeIf { it.isNotBlank() },
             url = url?.takeIf { it.isNotBlank() },
-        )
+        ),
     )
 }
 
@@ -64,7 +63,8 @@ fun UpdateMaskedEmailParams.normalized(): Result<UpdateMaskedEmailParams> {
 
 private fun normalizedOrigin(forDomain: String?): Result<String?> {
     if (forDomain == null) return Result.success(null)
-    val origin = MaskedEmailMetadata.normalizeForDomain(forDomain)
-        ?: return Result.failure(IllegalArgumentException("Invalid web origin"))
+    val origin =
+        MaskedEmailMetadata.normalizeForDomain(forDomain)
+            ?: return Result.failure(IllegalArgumentException("Invalid web origin"))
     return Result.success(origin)
 }

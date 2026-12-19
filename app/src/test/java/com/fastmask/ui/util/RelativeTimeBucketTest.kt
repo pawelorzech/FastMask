@@ -15,7 +15,6 @@ import org.junit.Test
  * These tests pin the thresholds: every boundary below governs what a user sees.
  */
 class RelativeTimeBucketTest {
-
     private val minute = 60L
     private val hour = 60L * 60
     private val day = 24L * hour
@@ -24,8 +23,10 @@ class RelativeTimeBucketTest {
     private val year = 365 * day
 
     /** now is fixed; the timestamp is placed [ago] seconds before it. */
-    private fun bucketOf(ago: Long, now: Long = 1_700_000_000L) =
-        RelativeTimeBuckets.of(epochSecond = now - ago, nowSec = now)
+    private fun bucketOf(
+        ago: Long,
+        now: Long = 1_700_000_000L,
+    ) = RelativeTimeBuckets.of(epochSecond = now - ago, nowSec = now)
 
     // --- the two wordless buckets -------------------------------------------
 

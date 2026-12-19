@@ -22,7 +22,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class LeaveDetailPaneTest {
-
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 

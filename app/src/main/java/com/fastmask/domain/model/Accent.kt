@@ -7,7 +7,8 @@ enum class Accent {
     INK,
     SAGE,
     PLUM,
-    COBALT;
+    COBALT,
+    ;
 
     val isPro: Boolean get() = this != DYNAMIC
 
@@ -19,7 +20,6 @@ enum class Accent {
     companion object {
         val DEFAULT = DYNAMIC
 
-        fun fromName(name: String?): Accent =
-            entries.firstOrNull { it.name == name } ?: DEFAULT
+        fun fromName(name: String?): Accent = entries.firstOrNull { it.name == name } ?: DEFAULT
     }
 }

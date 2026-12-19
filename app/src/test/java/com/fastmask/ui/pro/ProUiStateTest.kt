@@ -5,9 +5,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ProUiStateTest {
-
-    private fun area(status: ProStatus, product: ProductState) =
-        ProUiState(status = status, productState = product).purchaseArea
+    private fun area(
+        status: ProStatus,
+        product: ProductState,
+    ) = ProUiState(status = status, productState = product).purchaseArea
 
     @Test
     fun `ownership wins over everything else`() {

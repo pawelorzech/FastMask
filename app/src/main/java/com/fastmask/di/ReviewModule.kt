@@ -13,5 +13,6 @@ import dagger.hilt.components.SingletonComponent
 @InstallIn(SingletonComponent::class)
 abstract class ReviewModule {
     @Binds abstract fun bindLauncher(impl: PlayReviewLauncher): ReviewLauncher
+
     @Binds abstract fun bindTrigger(impl: ReviewPrompter): ReviewTrigger
 }

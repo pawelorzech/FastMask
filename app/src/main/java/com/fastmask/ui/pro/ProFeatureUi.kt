@@ -19,26 +19,30 @@ internal class ProFeatureStyle(
 )
 
 internal val ProFeature.style: ProFeatureStyle
-    get() = when (this) {
-        ProFeature.ACCENT -> ProFeatureStyle(
-            Icons.Filled.Palette,
-            MaterialShapes.Cookie4Sided,
-            R.string.pro_feature_accents_title,
-            R.string.pro_feature_accents_body,
-        )
-        ProFeature.APP_LOCK -> ProFeatureStyle(
-            Icons.Filled.Fingerprint,
-            MaterialShapes.Clover4Leaf,
-            R.string.pro_feature_lock_title,
-            R.string.pro_feature_lock_body,
-        )
-        ProFeature.EXPORT -> ProFeatureStyle(
-            Icons.Filled.FileDownload,
-            MaterialShapes.Pentagon,
-            R.string.pro_feature_export_title,
-            R.string.pro_feature_export_body,
-        )
-    }
+    get() =
+        when (this) {
+            ProFeature.ACCENT ->
+                ProFeatureStyle(
+                    Icons.Filled.Palette,
+                    MaterialShapes.Cookie4Sided,
+                    R.string.pro_feature_accents_title,
+                    R.string.pro_feature_accents_body,
+                )
+            ProFeature.APP_LOCK ->
+                ProFeatureStyle(
+                    Icons.Filled.Fingerprint,
+                    MaterialShapes.Clover4Leaf,
+                    R.string.pro_feature_lock_title,
+                    R.string.pro_feature_lock_body,
+                )
+            ProFeature.EXPORT ->
+                ProFeatureStyle(
+                    Icons.Filled.FileDownload,
+                    MaterialShapes.Pentagon,
+                    R.string.pro_feature_export_title,
+                    R.string.pro_feature_export_body,
+                )
+        }
 
 internal const val PRO_SOURCE_SETTINGS = "settings"
 

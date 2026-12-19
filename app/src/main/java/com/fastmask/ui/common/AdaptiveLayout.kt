@@ -16,21 +16,22 @@ object ContentWidth {
 }
 
 @Composable
-fun isCompactHeight(): Boolean =
-    currentFastMaskAdaptiveInfo().heightClass == FastMaskHeightClass.COMPACT
+fun isCompactHeight(): Boolean = currentFastMaskAdaptiveInfo().heightClass == FastMaskHeightClass.COMPACT
 
 /** Apply AFTER `verticalScroll` so the scrollable area (and its touch target) still spans the full window width. */
-fun Modifier.readableWidth(max: Dp): Modifier = layout { measurable, constraints ->
-    val boundedMax = if (constraints.hasBoundedWidth) constraints.maxWidth else Constraints.Infinity
-    val width = minOf(boundedMax, max.roundToPx())
-    val placeable = measurable.measure(
-        constraints.copy(
-            minWidth = if (constraints.minWidth > 0) width else 0,
-            maxWidth = width,
-        ),
-    )
-    val outer = if (constraints.hasBoundedWidth) constraints.maxWidth else placeable.width
-    layout(outer, placeable.height) {
-        placeable.place((outer - placeable.width) / 2, 0)
+fun Modifier.readableWidth(max: Dp): Modifier =
+    layout { measurable, constraints ->
+        val boundedMax = if (constraints.hasBoundedWidth) constraints.maxWidth else Constraints.Infinity
+        val width = minOf(boundedMax, max.roundToPx())
+        val placeable =
+            measurable.measure(
+                constraints.copy(
+                    minWidth = if (constraints.minWidth > 0) width else 0,
+                    maxWidth = width,
+                ),
+            )
+        val outer = if (constraints.hasBoundedWidth) constraints.maxWidth else placeable.width
+        layout(outer, placeable.height) {
+            placeable.place((outer - placeable.width) / 2, 0)
+        }
     }
-}

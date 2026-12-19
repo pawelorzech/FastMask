@@ -11,7 +11,6 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class QuickMaskTileService : TileService() {
-
     @Inject
     lateinit var runner: QuickMaskRunner
 

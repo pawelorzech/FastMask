@@ -1,19 +1,20 @@
 package com.fastmask.ui.list
 
 import com.fastmask.testutil.mask
-import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.Instant
 
 class MaskTimeSectionTest {
-
     private val now: Instant = Instant.parse("2026-06-15T12:00:00Z")
     private val nowSec = now.epochSecond
 
     private fun ago(seconds: Long): Instant = now.minusSeconds(seconds)
 
-    private fun sectionOf(createdAt: Instant?, lastMessageAt: Instant? = null) =
-        maskTimeSection(mask("m", createdAt = createdAt, lastMessageAt = lastMessageAt), nowSec)
+    private fun sectionOf(
+        createdAt: Instant?,
+        lastMessageAt: Instant? = null,
+    ) = maskTimeSection(mask("m", createdAt = createdAt, lastMessageAt = lastMessageAt), nowSec)
 
     @Test
     fun `thresholds match the relative time label`() {
@@ -39,12 +40,13 @@ class MaskTimeSectionTest {
 
     @Test
     fun `sections are ordered newest first and keep row order`() {
-        val masks = listOf(
-            mask("old", createdAt = ago(90 * 86_400L)),
-            mask("a", createdAt = ago(60)),
-            mask("week", createdAt = ago(3 * 86_400L)),
-            mask("b", createdAt = ago(120)),
-        )
+        val masks =
+            listOf(
+                mask("old", createdAt = ago(90 * 86_400L)),
+                mask("a", createdAt = ago(60)),
+                mask("week", createdAt = ago(3 * 86_400L)),
+                mask("b", createdAt = ago(120)),
+            )
 
         val sections = groupMasksBySection(masks, nowSec)
 

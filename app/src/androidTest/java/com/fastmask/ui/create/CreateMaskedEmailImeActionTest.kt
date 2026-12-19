@@ -3,7 +3,6 @@ package com.fastmask.ui.create
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -23,13 +22,13 @@ import com.fastmask.testutil.launchOnFreshInstall
 import com.fastmask.testutil.string
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
-import javax.inject.Inject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import javax.inject.Inject
 
 /**
  * Regression coverage for gh-27-ime ("Create form: no ImeAction.Next between
@@ -55,7 +54,6 @@ import org.junit.runner.RunWith
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
 class CreateMaskedEmailImeActionTest {
-
     @get:Rule(order = 0)
     val hiltRule = HiltAndroidRule(this)
 
@@ -81,13 +79,17 @@ class CreateMaskedEmailImeActionTest {
         // The FAB opens a menu; its "New mask" entry is the only match for the
         // label once the extended FAB has crossfaded into the toggle FAB.
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText(string(R.string.email_list_create_fab))
-                .fetchSemanticsNodes().size == 1
+            composeRule
+                .onAllNodesWithText(string(R.string.email_list_create_fab))
+                .fetchSemanticsNodes()
+                .size == 1
         }
         composeRule.onNodeWithText(string(R.string.email_list_create_fab)).performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) {
-            composeRule.onAllNodesWithText(string(R.string.create_email_title))
-                .fetchSemanticsNodes().isNotEmpty()
+            composeRule
+                .onAllNodesWithText(string(R.string.create_email_title))
+                .fetchSemanticsNodes()
+                .isNotEmpty()
         }
         composeRule.waitForIdle()
     }
@@ -106,7 +108,8 @@ class CreateMaskedEmailImeActionTest {
      * CreateMaskedEmailScreen.kt passed as `keyboardOptions`.
      */
     private fun imeActionOf(labelRes: Int): ImeAction? =
-        composeRule.onNodeWithContentDescription(string(labelRes))
+        composeRule
+            .onNodeWithContentDescription(string(labelRes))
             .fetchSemanticsNode()
             .config
             .getOrNull(SemanticsProperties.ImeAction)
@@ -132,22 +135,29 @@ class CreateMaskedEmailImeActionTest {
      */
     @Test
     fun imeActionChainsFocusThroughAllFourFields() {
-        composeRule.onNodeWithContentDescription(string(R.string.create_email_prefix_label))
+        composeRule
+            .onNodeWithContentDescription(string(R.string.create_email_prefix_label))
             .requestFocus()
 
-        composeRule.onNodeWithContentDescription(string(R.string.create_email_prefix_label))
+        composeRule
+            .onNodeWithContentDescription(string(R.string.create_email_prefix_label))
             .performImeAction()
-        composeRule.onNodeWithContentDescription(string(R.string.create_email_domain_label))
+        composeRule
+            .onNodeWithContentDescription(string(R.string.create_email_domain_label))
             .assertIsFocused()
 
-        composeRule.onNodeWithContentDescription(string(R.string.create_email_domain_label))
+        composeRule
+            .onNodeWithContentDescription(string(R.string.create_email_domain_label))
             .performImeAction()
-        composeRule.onNodeWithContentDescription(string(R.string.create_email_description_label))
+        composeRule
+            .onNodeWithContentDescription(string(R.string.create_email_description_label))
             .assertIsFocused()
 
-        composeRule.onNodeWithContentDescription(string(R.string.create_email_description_label))
+        composeRule
+            .onNodeWithContentDescription(string(R.string.create_email_description_label))
             .performImeAction()
-        composeRule.onNodeWithContentDescription(string(R.string.create_email_url_label))
+        composeRule
+            .onNodeWithContentDescription(string(R.string.create_email_url_label))
             .assertIsFocused()
     }
 }

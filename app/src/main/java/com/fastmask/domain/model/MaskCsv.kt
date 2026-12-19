@@ -1,27 +1,34 @@
 package com.fastmask.domain.model
 
 object MaskCsv {
+    private val HEADER =
+        listOf(
+            "email",
+            "state",
+            "for_domain",
+            "description",
+            "url",
+            "created_at",
+            "last_message_at",
+        )
 
-    private val HEADER = listOf(
-        "email", "state", "for_domain", "description", "url", "created_at", "last_message_at",
-    )
-
-    fun build(masks: List<MaskedEmail>): String = buildString {
-        appendLine(HEADER.joinToString(","))
-        masks.forEach { mask ->
-            appendLine(
-                listOf(
-                    mask.email,
-                    mask.state.wire,
-                    mask.forDomain.orEmpty(),
-                    mask.description.orEmpty(),
-                    mask.url.orEmpty(),
-                    mask.createdAt?.toString().orEmpty(),
-                    mask.lastMessageAt?.toString().orEmpty(),
-                ).joinToString(",") { it.csvEscaped() }
-            )
+    fun build(masks: List<MaskedEmail>): String =
+        buildString {
+            appendLine(HEADER.joinToString(","))
+            masks.forEach { mask ->
+                appendLine(
+                    listOf(
+                        mask.email,
+                        mask.state.wire,
+                        mask.forDomain.orEmpty(),
+                        mask.description.orEmpty(),
+                        mask.url.orEmpty(),
+                        mask.createdAt?.toString().orEmpty(),
+                        mask.lastMessageAt?.toString().orEmpty(),
+                    ).joinToString(",") { it.csvEscaped() },
+                )
+            }
         }
-    }
 
     /**
      * Characters that make spreadsheets execute a cell as a formula. CR/LF are

@@ -21,8 +21,7 @@ object NavRoutes {
     fun login(modal: Boolean = false): String = "login?$ARG_LOGIN_MODAL=$modal"
 
     /** Percent-encoded so `/`, `?` and `&` inside a shared origin do not break the route. */
-    fun createEmail(prefill: SharePrefill? = null): String =
-        "create_email?$ARG_FOR_DOMAIN=${Uri.encode(prefill?.forDomain.orEmpty())}"
+    fun createEmail(prefill: SharePrefill? = null): String = "create_email?$ARG_FOR_DOMAIN=${Uri.encode(prefill?.forDomain.orEmpty())}"
 
     fun emailDetail(emailId: String): String = "email_detail/$emailId"
 

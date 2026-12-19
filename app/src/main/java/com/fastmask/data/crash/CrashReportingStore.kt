@@ -25,9 +25,7 @@ val Context.crashReportingDataStore: DataStore<Preferences> by preferencesDataSt
 internal class CrashOptOutMigration(
     private val oldStore: DataStore<Preferences>,
 ) : DataMigration<Preferences> {
-
-    override suspend fun shouldMigrate(currentData: Preferences): Boolean =
-        CrashReporting.KEY !in currentData && oldValue() != null
+    override suspend fun shouldMigrate(currentData: Preferences): Boolean = CrashReporting.KEY !in currentData && oldValue() != null
 
     override suspend fun migrate(currentData: Preferences): Preferences {
         val value = oldValue() ?: return currentData
@@ -38,6 +36,5 @@ internal class CrashOptOutMigration(
         oldStore.edit { preferences: MutablePreferences -> preferences.remove(CrashReporting.KEY) }
     }
 
-    private suspend fun oldValue(): Boolean? =
-        oldStore.data.first().asMap()[CrashReporting.KEY] as? Boolean
+    private suspend fun oldValue(): Boolean? = oldStore.data.first().asMap()[CrashReporting.KEY] as? Boolean
 }

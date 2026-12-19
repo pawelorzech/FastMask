@@ -9,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,11 +32,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.toShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -57,8 +55,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -68,24 +66,23 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.fastmask.R
+import com.fastmask.domain.model.EmailState
+import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.common.ContentWidth
+import com.fastmask.ui.common.UiError
+import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.ui.common.readableWidth
-import com.fastmask.ui.components.rememberDiscardChangesGuard
-import com.fastmask.ui.components.MaskUrlField
-import com.fastmask.ui.components.MaskDescriptionField
-import com.fastmask.ui.components.MaskDomainField
-import com.fastmask.ui.components.MaskField
-import com.fastmask.domain.model.EmailState
-import com.fastmask.ui.accessibility.politeLiveRegion
-import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.components.ButtonLoadingLabel
 import com.fastmask.ui.components.DemoBanner
 import com.fastmask.ui.components.EnabledDisabledToggle
 import com.fastmask.ui.components.InlineErrorBanner
+import com.fastmask.ui.components.MaskDescriptionField
+import com.fastmask.ui.components.MaskDomainField
+import com.fastmask.ui.components.MaskField
+import com.fastmask.ui.components.MaskUrlField
 import com.fastmask.ui.components.ScrollRaisedTopBar
-import com.fastmask.ui.common.UiError
-import com.fastmask.ui.common.UiErrorAction
+import com.fastmask.ui.components.rememberDiscardChangesGuard
 import com.fastmask.ui.theme.FastMaskTheme
 
 @Composable
@@ -179,15 +176,16 @@ internal fun CreateMaskedEmailContent(
         },
     ) { paddingValues ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .consumeWindowInsets(paddingValues)
-                .imePadding()
-                .verticalScroll(scrollState)
-                .readableWidth(ContentWidth.Form)
-                .padding(horizontal = 16.dp)
-                .padding(top = 4.dp, bottom = 32.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .consumeWindowInsets(paddingValues)
+                    .imePadding()
+                    .verticalScroll(scrollState)
+                    .readableWidth(ContentWidth.Form)
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 4.dp, bottom = 32.dp),
         ) {
             PreviewCard(prefix = uiState.emailPrefix)
 
@@ -208,10 +206,11 @@ internal fun CreateMaskedEmailContent(
                     supporting = prefixError ?: prefixHint,
                     isError = prefixError != null,
                     enabled = !uiState.isLoading,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Ascii,
-                        imeAction = ImeAction.Next,
-                    ),
+                    keyboardOptions =
+                        KeyboardOptions(
+                            keyboardType = KeyboardType.Ascii,
+                            imeAction = ImeAction.Next,
+                        ),
                     keyboardActions = KeyboardActions(onNext = { domainFocus.requestFocus() }),
                 )
                 MaskDomainField(
@@ -256,10 +255,12 @@ internal fun CreateMaskedEmailContent(
 
             AnimatedVisibility(
                 visible = uiState.error != null,
-                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
-                    expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
-                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                    shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
+                enter =
+                    fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                        expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                exit =
+                    fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                        shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
             ) {
                 // Keep showing the last message while the exit animation runs.
                 val shownError = remember { mutableStateOf(uiState.error) }
@@ -281,9 +282,10 @@ internal fun CreateMaskedEmailContent(
             Button(
                 onClick = onCreate,
                 enabled = uiState.prefixErrorRes == null && !uiState.isLoading,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = height),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = height),
                 shapes = ButtonDefaults.shapes(),
                 contentPadding = ButtonDefaults.contentPaddingFor(height),
             ) {
@@ -301,7 +303,6 @@ internal fun CreateMaskedEmailContent(
     }
 }
 
-
 @Composable
 private fun PreviewCard(prefix: String) {
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
@@ -310,24 +311,26 @@ private fun PreviewCard(prefix: String) {
     val suffix = stringResource(R.string.create_email_preview_suffix)
 
     // The address follows the prefix keystroke by keystroke, so it changes in place, with no pop.
-    val address = remember(prefix, onContainer, randomText, suffix) {
-        buildAnnotatedString {
-            if (prefix.isEmpty()) {
-                withStyle(SpanStyle(color = onContainer.copy(alpha = 0.55f), fontStyle = FontStyle.Italic)) {
-                    append(randomText)
+    val address =
+        remember(prefix, onContainer, randomText, suffix) {
+            buildAnnotatedString {
+                if (prefix.isEmpty()) {
+                    withStyle(SpanStyle(color = onContainer.copy(alpha = 0.55f), fontStyle = FontStyle.Italic)) {
+                        append(randomText)
+                    }
+                } else {
+                    withStyle(SpanStyle(color = onContainer)) { append(prefix) }
                 }
-            } else {
-                withStyle(SpanStyle(color = onContainer)) { append(prefix) }
+                withStyle(SpanStyle(color = onContainer.copy(alpha = 0.7f))) { append(suffix) }
             }
-            withStyle(SpanStyle(color = onContainer.copy(alpha = 0.7f))) { append(suffix) }
         }
-    }
 
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
-            .background(MaterialTheme.colorScheme.primaryContainer),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(28.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer),
     ) {
         // Decorative: no semantics. matchParentSize keeps the blob from stretching the card:
         // the card is exactly as tall as the label and address.
@@ -335,11 +338,12 @@ private fun PreviewCard(prefix: String) {
             // Still: a loop behind a form being typed into only competes with the typing.
             val blob = MaterialShapes.Cookie9Sided.toShape()
             Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = 40.dp, y = (-44).dp)
-                    .size(112.dp)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f), blob),
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 40.dp, y = (-44).dp)
+                        .size(112.dp)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f), blob),
             )
         }
         Column(
@@ -404,36 +408,40 @@ private fun CreateEmptyDarkPreview() = PreviewHost(CreateMaskedEmailUiState())
 
 @Preview(name = "Filled", showBackground = true, heightDp = 900)
 @Composable
-private fun CreateFilledPreview() = PreviewHost(
-    CreateMaskedEmailUiState(
-        emailPrefix = "mysite_shopping",
-        forDomain = "figma.com",
-        description = "Design tool account",
-        url = "https://figma.com",
-        initialState = EmailState.DISABLED,
-    ),
-)
+private fun CreateFilledPreview() =
+    PreviewHost(
+        CreateMaskedEmailUiState(
+            emailPrefix = "mysite_shopping",
+            forDomain = "figma.com",
+            description = "Design tool account",
+            url = "https://figma.com",
+            initialState = EmailState.DISABLED,
+        ),
+    )
 
 @Preview(name = "Prefix error", showBackground = true, heightDp = 900)
 @Composable
-private fun CreatePrefixErrorPreview() = PreviewHost(
-    CreateMaskedEmailUiState(
-        emailPrefix = "bad",
-        prefixErrorRes = R.string.create_email_error_prefix_chars,
-    ),
-)
+private fun CreatePrefixErrorPreview() =
+    PreviewHost(
+        CreateMaskedEmailUiState(
+            emailPrefix = "bad",
+            prefixErrorRes = R.string.create_email_error_prefix_chars,
+        ),
+    )
 
 @Preview(name = "Creating", showBackground = true, heightDp = 900)
 @Composable
-private fun CreateLoadingPreview() = PreviewHost(
-    CreateMaskedEmailUiState(emailPrefix = "mysite", isLoading = true),
-)
+private fun CreateLoadingPreview() =
+    PreviewHost(
+        CreateMaskedEmailUiState(emailPrefix = "mysite", isLoading = true),
+    )
 
 @Preview(name = "Create failed", showBackground = true, heightDp = 900)
 @Composable
-private fun CreateErrorPreview() = PreviewHost(
-    CreateMaskedEmailUiState(
-        emailPrefix = "mysite",
-        error = UiError(R.string.error_create_mask, UiErrorAction.RETRY),
-    ),
-)
+private fun CreateErrorPreview() =
+    PreviewHost(
+        CreateMaskedEmailUiState(
+            emailPrefix = "mysite",
+            error = UiError(R.string.error_create_mask, UiErrorAction.RETRY),
+        ),
+    )

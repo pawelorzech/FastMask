@@ -1,7 +1,5 @@
 package com.fastmask.ui.lock
 
-import com.fastmask.ui.components.expressive.MorphingShape
-import com.fastmask.ui.components.expressive.rememberMotionReduced
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -51,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.common.isCompactHeight
+import com.fastmask.ui.components.expressive.MorphingShape
+import com.fastmask.ui.components.expressive.rememberMotionReduced
 import com.fastmask.ui.theme.FastMaskTheme
 import kotlinx.coroutines.delay
 
@@ -118,14 +118,15 @@ internal fun LockContent(
     val sectionSpacing = if (compactHeight) 16.dp else 32.dp
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            // The only screen without a Scaffold, so nothing else applies the
-            // system-bar insets (edge-to-edge is enforced from API 35).
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .verticalScroll(rememberScrollState())
-            .padding(if (compactHeight) 20.dp else 32.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                // The only screen without a Scaffold, so nothing else applies the
+                // system-bar insets (edge-to-edge is enforced from API 35).
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .verticalScroll(rememberScrollState())
+                .padding(if (compactHeight) 20.dp else 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -135,18 +136,22 @@ internal fun LockContent(
             holdMillis = if (promptActive) 700L else 1800L,
             rotationStepDegrees = 30f,
             fast = promptActive || unlocked,
-            modifier = Modifier
-                .size(heroSize)
-                .graphicsLayer {
-                    scaleX = swell
-                    scaleY = swell
-                }
-                .clearAndSetSemantics { },
+            modifier =
+                Modifier
+                    .size(heroSize)
+                    .graphicsLayer {
+                        scaleX = swell
+                        scaleY = swell
+                    }.clearAndSetSemantics { },
         ) {
             AnimatedContent(
                 targetState = unlocked,
                 transitionSpec = {
-                    (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.5f)) togetherWith
+                    (
+                        fadeIn(
+                            motion.defaultEffectsSpec(),
+                        ) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.5f)
+                    ) togetherWith
                         (fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.5f))
                 },
                 label = "lockGlyph",

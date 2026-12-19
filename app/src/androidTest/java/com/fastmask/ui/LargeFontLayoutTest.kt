@@ -34,7 +34,6 @@ import org.junit.runner.RunWith
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @RunWith(AndroidJUnit4::class)
 class LargeFontLayoutTest {
-
     @get:Rule
     val compose = createComposeRule()
 
@@ -58,14 +57,18 @@ class LargeFontLayoutTest {
             AdaptiveToggleGroup(
                 first = { m, stacked ->
                     ToggleButton(
-                        checked = true, onCheckedChange = {},
-                        shapes = connectedToggleShapes(0, 2, vertical = stacked), modifier = m,
+                        checked = true,
+                        onCheckedChange = {},
+                        shapes = connectedToggleShapes(0, 2, vertical = stacked),
+                        modifier = m,
                     ) { Text("Aktywna") }
                 },
                 second = { m, stacked ->
                     ToggleButton(
-                        checked = false, onCheckedChange = {},
-                        shapes = connectedToggleShapes(1, 2, vertical = stacked), modifier = m,
+                        checked = false,
+                        onCheckedChange = {},
+                        shapes = connectedToggleShapes(1, 2, vertical = stacked),
+                        modifier = m,
                     ) { Text("Wyłączona") }
                 },
             )

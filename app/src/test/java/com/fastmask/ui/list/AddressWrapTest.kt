@@ -2,11 +2,9 @@ package com.fastmask.ui.list
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AddressWrapTest {
-
     private fun visible(s: String) = s.replace(WORD_JOINER.toString(), "").replace(ZERO_WIDTH_SPACE.toString(), "")
 
     private fun wrapped(address: String) = addressWrapParts(address).let { it.local + it.domain }

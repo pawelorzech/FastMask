@@ -5,11 +5,13 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MaskedEmailMetadataTest {
-
     @Test
     fun `an IDN host is converted to punycode instead of refused`() {
         assertEquals("https://xn--kda4b0koi.example", MaskedEmailMetadata.normalizeForDomain("żółć.example"))
-        assertEquals("https://xn--kda4b0koi.example:8443", MaskedEmailMetadata.normalizeForDomain("https://żółć.example:8443/path"))
+        assertEquals(
+            "https://xn--kda4b0koi.example:8443",
+            MaskedEmailMetadata.normalizeForDomain("https://żółć.example:8443/path"),
+        )
     }
 
     @Test

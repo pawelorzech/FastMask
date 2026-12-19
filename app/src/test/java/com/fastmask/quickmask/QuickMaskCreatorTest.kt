@@ -1,19 +1,19 @@
 package com.fastmask.quickmask
 
 import com.fastmask.R
-import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.Session
 import com.fastmask.testutil.FakeAppLockSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.ui.common.UiErrors
-import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 
 /**
  * The decision table behind the Quick Settings tile and the launcher shortcut.
@@ -26,7 +26,6 @@ import org.junit.Test
  * P0 gate.
  */
 class QuickMaskCreatorTest {
-
     private fun creator(
         repo: FakeMaskedEmailRepository = FakeMaskedEmailRepository(),
         session: Session = Session.ACCOUNT,
@@ -40,52 +39,57 @@ class QuickMaskCreatorTest {
     // --- gates: nothing may be created behind them --------------------------
 
     @Test
-    fun `signed out tap creates nothing and asks for the app`() = runTest {
-        val repo = FakeMaskedEmailRepository()
+    fun `signed out tap creates nothing and asks for the app`() =
+        runTest {
+            val repo = FakeMaskedEmailRepository()
 
-        val result = creator(repo = repo, session = Session.SIGNED_OUT).create()
+            val result = creator(repo = repo, session = Session.SIGNED_OUT).create()
 
-        assertEquals(QuickMaskResult.NotSignedIn, result)
-        assertEquals(0, repo.createCalls)
-    }
-
-    @Test
-    fun `demo mode creates nothing even though it counts as signed in`() = runTest {
-        val repo = FakeMaskedEmailRepository()
-
-        // A demo mask minted in memory would end up pasted into a real signup form.
-        val result = creator(repo = repo, session = Session.DEMO).create()
-
-        assertEquals(QuickMaskResult.DemoMode, result)
-        assertEquals(0, repo.createCalls)
-    }
+            assertEquals(QuickMaskResult.NotSignedIn, result)
+            assertEquals(0, repo.createCalls)
+        }
 
     @Test
-    fun `armed app lock creates nothing and demands an unlock`() = runTest {
-        val repo = FakeMaskedEmailRepository()
+    fun `demo mode creates nothing even though it counts as signed in`() =
+        runTest {
+            val repo = FakeMaskedEmailRepository()
 
-        val result = creator(
-            repo = repo,
-            lock = FakeAppLockSetting(enabled = true),
-        ).create()
+            // A demo mask minted in memory would end up pasted into a real signup form.
+            val result = creator(repo = repo, session = Session.DEMO).create()
 
-        assertEquals(QuickMaskResult.LockRequired, result)
-        assertEquals(0, repo.createCalls)
-    }
+            assertEquals(QuickMaskResult.DemoMode, result)
+            assertEquals(0, repo.createCalls)
+        }
+
+    @Test
+    fun `armed app lock creates nothing and demands an unlock`() =
+        runTest {
+            val repo = FakeMaskedEmailRepository()
+
+            val result =
+                creator(
+                    repo = repo,
+                    lock = FakeAppLockSetting(enabled = true),
+                ).create()
+
+            assertEquals(QuickMaskResult.LockRequired, result)
+            assertEquals(0, repo.createCalls)
+        }
 
     // --- happy path ---------------------------------------------------------
 
     @Test
-    fun `happy path creates exactly one enabled mask with no prefix`() = runTest {
-        val repo = FakeMaskedEmailRepository()
+    fun `happy path creates exactly one enabled mask with no prefix`() =
+        runTest {
+            val repo = FakeMaskedEmailRepository()
 
-        val result = creator(repo = repo).create()
+            val result = creator(repo = repo).create()
 
-        assertEquals(1, repo.createCalls)
-        assertEquals(EmailState.ENABLED, repo.lastCreateParams?.state)
-        assertNull("the tile has no way to ask for a prefix", repo.lastCreateParams?.emailPrefix)
-        assertEquals(QuickMaskResult.Created(id = "created", email = "created@fastmail.com"), result)
-    }
+            assertEquals(1, repo.createCalls)
+            assertEquals(EmailState.ENABLED, repo.lastCreateParams?.state)
+            assertNull("the tile has no way to ask for a prefix", repo.lastCreateParams?.emailPrefix)
+            assertEquals(QuickMaskResult.Created(id = "created", email = "created@fastmail.com"), result)
+        }
 
     // --- failures: a concrete reason, never a mystery ------------------------
     //
@@ -101,41 +105,43 @@ class QuickMaskCreatorTest {
         return (result as QuickMaskResult.Failed).cause
     }
 
-    private fun messageFor(result: QuickMaskResult): Int =
-        UiErrors.messageRes(failureCause(result), R.string.error_create_mask)
+    private fun messageFor(result: QuickMaskResult): Int = UiErrors.messageRes(failureCause(result), R.string.error_create_mask)
 
     @Test
-    fun `network failure reports the network message and no address`() = runTest {
-        val offline = IOException("offline")
-        val repo = FakeMaskedEmailRepository(failure = offline)
+    fun `network failure reports the network message and no address`() =
+        runTest {
+            val offline = IOException("offline")
+            val repo = FakeMaskedEmailRepository(failure = offline)
 
-        val result = creator(repo = repo).create()
+            val result = creator(repo = repo).create()
 
-        assertEquals(QuickMaskResult.Failed(offline), result)
-        assertSame(offline, failureCause(result))
-        assertEquals(R.string.error_network, messageFor(result))
-    }
+            assertEquals(QuickMaskResult.Failed(offline), result)
+            assertSame(offline, failureCause(result))
+            assertEquals(R.string.error_network, messageFor(result))
+        }
 
     // --- undo ---------------------------------------------------------------
 
     @Test
-    fun `undo destroys exactly the mask that was just created`() = runTest {
-        val repo = FakeMaskedEmailRepository()
-        val quickMask = creator(repo = repo)
+    fun `undo destroys exactly the mask that was just created`() =
+        runTest {
+            val repo = FakeMaskedEmailRepository()
+            val quickMask = creator(repo = repo)
 
-        val created = quickMask.create() as QuickMaskResult.Created
-        val undone = quickMask.undo(created.id)
+            val created = quickMask.create() as QuickMaskResult.Created
+            val undone = quickMask.undo(created.id)
 
-        assertTrue("undo must report success", undone)
-        assertEquals(1, repo.destroyCalls)
-        assertEquals("created", repo.lastDestroyId)
-    }
+            assertTrue("undo must report success", undone)
+            assertEquals(1, repo.destroyCalls)
+            assertEquals("created", repo.lastDestroyId)
+        }
 
     @Test
-    fun `undo reports failure when the destroy does not land`() = runTest {
-        val repo = FakeMaskedEmailRepository(failure = IOException("offline"))
+    fun `undo reports failure when the destroy does not land`() =
+        runTest {
+            val repo = FakeMaskedEmailRepository(failure = IOException("offline"))
 
-        assertEquals(false, creator(repo = repo).undo("created"))
-        assertEquals(1, repo.destroyCalls)
-    }
+            assertEquals(false, creator(repo = repo).undo("created"))
+            assertEquals(1, repo.destroyCalls)
+        }
 }

@@ -18,16 +18,16 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object CoroutinesModule {
-
     @Provides
     @Singleton
     @ApplicationScope
     fun provideApplicationScope(): CoroutineScope {
-        val handler = CoroutineExceptionHandler { _, throwable ->
-            if (BuildConfig.DEBUG) {
-                Log.e("FastMask", "Uncaught exception in application scope", throwable)
+        val handler =
+            CoroutineExceptionHandler { _, throwable ->
+                if (BuildConfig.DEBUG) {
+                    Log.e("FastMask", "Uncaught exception in application scope", throwable)
+                }
             }
-        }
         return CoroutineScope(SupervisorJob() + Dispatchers.Default + handler)
     }
 

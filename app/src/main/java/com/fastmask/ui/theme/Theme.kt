@@ -2,7 +2,6 @@ package com.fastmask.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -18,12 +17,13 @@ fun FastMaskTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val targetScheme = accent.seedScheme(darkTheme)
-        ?: when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            else -> if (darkTheme) AmberDark else AmberLight
-        }
+    val targetScheme =
+        accent.seedScheme(darkTheme)
+            ?: when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+                    if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+                else -> if (darkTheme) AmberDark else AmberLight
+            }
     val motionScheme = MotionScheme.expressive()
     // No cross-fade of 35 colour roles: an accent or light/dark change is rare and takes effect at once.
     val colorScheme = targetScheme

@@ -1,8 +1,8 @@
 package com.fastmask.domain.model
 
-import java.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.time.Instant
 
 data class MaskedEmail(
     val id: String,
@@ -14,7 +14,7 @@ data class MaskedEmail(
     val url: String?,
     val emailPrefix: String?,
     val createdAt: Instant?,
-    val lastMessageAt: Instant?
+    val lastMessageAt: Instant?,
 ) {
     /** Counts as "Active" in the list: a fresh mask is PENDING until its first message. */
     val isActive: Boolean
@@ -38,13 +38,15 @@ data class MaskedEmail(
      * starts with the scheme and gave every site-bound mask the avatar initial "H".
      */
     val siteHost: String?
-        get() = siteDomain?.let { raw ->
-            raw.trim()
-                .substringAfter("://", raw.trim())
-                .substringBefore('/')
-                .removePrefix("www.")
-                .ifBlank { raw.trim() }
-        }
+        get() =
+            siteDomain?.let { raw ->
+                raw
+                    .trim()
+                    .substringAfter("://", raw.trim())
+                    .substringBefore('/')
+                    .removePrefix("www.")
+                    .ifBlank { raw.trim() }
+            }
 
     val avatarSeed: String
         get() = siteHost ?: email
@@ -55,12 +57,17 @@ data class MaskedEmail(
 enum class EmailState {
     @SerialName("pending")
     PENDING,
+
     @SerialName("enabled")
     ENABLED,
+
     @SerialName("disabled")
     DISABLED,
+
     @SerialName("deleted")
-    DELETED;
+    DELETED,
+
+    ;
 
     val wire: String
         get() = EmailState.serializer().descriptor.getElementName(ordinal)
@@ -74,14 +81,14 @@ data class CreateMaskedEmailParams(
     val forDomain: String? = null,
     val description: String? = null,
     val emailPrefix: String? = null,
-    val url: String? = null
+    val url: String? = null,
 )
 
 data class UpdateMaskedEmailParams(
     val state: EmailState? = null,
     val forDomain: String? = null,
     val description: String? = null,
-    val url: String? = null
+    val url: String? = null,
 ) {
     /** An empty [url] means "remove it"; a null one means "leave it alone". */
     val clearsUrl: Boolean get() = url != null && url.isEmpty()

@@ -49,45 +49,50 @@ fun Modifier.fastMaskFocusAndHover(
     interactionSource: MutableInteractionSource,
     shape: Shape,
     showFocusRing: Boolean = true,
-): Modifier = composed {
-    val motion = MaterialTheme.motionScheme
-    val hovered by interactionSource.collectIsHoveredAsState()
-    val focused by interactionSource.collectIsFocusedAsState()
-    val hoverOverlay by animateColorAsState(
-        targetValue = if (hovered) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f) else Color.Transparent,
-        animationSpec = motion.fastEffectsSpec(),
-        label = "fastmask-hover-overlay",
-    )
-    val focusRingColor by animateColorAsState(
-        targetValue = if (showFocusRing && focused) MaterialTheme.colorScheme.primary else Color.Transparent,
-        animationSpec = motion.fastEffectsSpec(),
-        label = "fastmask-focus-ring",
-    )
-    this
-        .hoverable(interactionSource)
-        .pointerHoverIcon(PointerIcon.Hand)
-        .background(hoverOverlay, shape)
-        .then(
-            if (showFocusRing && focused) Modifier.border(2.dp, focusRingColor, shape)
-            else Modifier,
+): Modifier =
+    composed {
+        val motion = MaterialTheme.motionScheme
+        val hovered by interactionSource.collectIsHoveredAsState()
+        val focused by interactionSource.collectIsFocusedAsState()
+        val hoverOverlay by animateColorAsState(
+            targetValue = if (hovered) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f) else Color.Transparent,
+            animationSpec = motion.fastEffectsSpec(),
+            label = "fastmask-hover-overlay",
         )
-}
+        val focusRingColor by animateColorAsState(
+            targetValue = if (showFocusRing && focused) MaterialTheme.colorScheme.primary else Color.Transparent,
+            animationSpec = motion.fastEffectsSpec(),
+            label = "fastmask-focus-ring",
+        )
+        this
+            .hoverable(interactionSource)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .background(hoverOverlay, shape)
+            .then(
+                if (showFocusRing && focused) {
+                    Modifier.border(2.dp, focusRingColor, shape)
+                } else {
+                    Modifier
+                },
+            )
+    }
 
 /**
  * Detects secondary (right-click) pointer presses without interfering with primary clicks,
  * touch taps, or drag-and-drop gestures.
  */
-fun Modifier.onSecondaryClick(onRightClick: () -> Unit): Modifier = pointerInput(onRightClick) {
-    awaitPointerEventScope {
-        while (true) {
-            val event = awaitPointerEvent()
-            if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-                event.changes.forEach { it.consume() }
-                onRightClick()
+fun Modifier.onSecondaryClick(onRightClick: () -> Unit): Modifier =
+    pointerInput(onRightClick) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent()
+                if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
+                    event.changes.forEach { it.consume() }
+                    onRightClick()
+                }
             }
         }
     }
-}
 
 /**
  * Hardware keyboard shortcuts for the masks list and two-pane workspace.
@@ -103,40 +108,40 @@ fun Modifier.fastMaskKeyShortcuts(
     onArchiveSelected: (() -> Boolean)? = null,
     onEscape: (() -> Boolean)? = null,
     onMoveSelection: ((delta: Int) -> Boolean)? = null,
-): Modifier = this
-    .onPreviewKeyEvent { event ->
-        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-        val ctrlOnly = event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed && !event.isShiftPressed
-        when {
-            ctrlOnly && event.key == Key.N && onNewMask != null -> {
-                onNewMask()
-                true
+): Modifier =
+    this
+        .onPreviewKeyEvent { event ->
+            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            val ctrlOnly = event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed && !event.isShiftPressed
+            when {
+                ctrlOnly && event.key == Key.N && onNewMask != null -> {
+                    onNewMask()
+                    true
+                }
+                ctrlOnly && event.key == Key.F && onSearch != null -> {
+                    onSearch()
+                    true
+                }
+                event.key == Key.Escape && onEscape != null -> onEscape()
+                else -> false
             }
-            ctrlOnly && event.key == Key.F && onSearch != null -> {
-                onSearch()
-                true
+        }.onKeyEvent { event ->
+            if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+            val plain = !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed && !event.isShiftPressed
+            val ctrlOnly = event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed && !event.isShiftPressed
+            when {
+                plain && event.key == Key.Slash && onSearch != null -> {
+                    onSearch()
+                    true
+                }
+                ctrlOnly && event.key == Key.C && onCopySelected != null -> onCopySelected()
+                plain && (event.key == Key.Delete || event.key == Key.Backspace) && onArchiveSelected != null ->
+                    onArchiveSelected()
+                plain && event.key == Key.DirectionDown && onMoveSelection != null -> onMoveSelection(1)
+                plain && event.key == Key.DirectionUp && onMoveSelection != null -> onMoveSelection(-1)
+                else -> false
             }
-            event.key == Key.Escape && onEscape != null -> onEscape()
-            else -> false
         }
-    }
-    .onKeyEvent { event ->
-        if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-        val plain = !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed && !event.isShiftPressed
-        val ctrlOnly = event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed && !event.isShiftPressed
-        when {
-            plain && event.key == Key.Slash && onSearch != null -> {
-                onSearch()
-                true
-            }
-            ctrlOnly && event.key == Key.C && onCopySelected != null -> onCopySelected()
-            plain && (event.key == Key.Delete || event.key == Key.Backspace) && onArchiveSelected != null ->
-                onArchiveSelected()
-            plain && event.key == Key.DirectionDown && onMoveSelection != null -> onMoveSelection(1)
-            plain && event.key == Key.DirectionUp && onMoveSelection != null -> onMoveSelection(-1)
-            else -> false
-        }
-    }
 
 /**
  * Wraps an icon-only button with a Material 3 [PlainTooltip] for mouse hover and long-press

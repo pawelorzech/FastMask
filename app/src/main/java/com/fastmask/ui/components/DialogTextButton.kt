@@ -15,11 +15,12 @@ fun DialogTextButton(
     TextButton(
         onClick = onClick,
         shapes = ButtonDefaults.shapes(),
-        colors = if (color == Color.Unspecified) {
-            ButtonDefaults.textButtonColors()
-        } else {
-            ButtonDefaults.textButtonColors(contentColor = color)
-        },
+        colors =
+            if (color == Color.Unspecified) {
+                ButtonDefaults.textButtonColors()
+            } else {
+                ButtonDefaults.textButtonColors(contentColor = color)
+            },
     ) {
         Text(text)
     }

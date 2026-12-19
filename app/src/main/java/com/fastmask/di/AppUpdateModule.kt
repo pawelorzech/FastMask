@@ -13,9 +13,9 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object AppUpdateModule {
-
     @Provides
     @Singleton
-    fun provideAppUpdateManager(@ApplicationContext context: Context): AppUpdateManager =
-        AppUpdateManagerFactory.create(context)
+    fun provideAppUpdateManager(
+        @ApplicationContext context: Context,
+    ): AppUpdateManager = AppUpdateManagerFactory.create(context)
 }

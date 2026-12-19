@@ -15,13 +15,13 @@ data class JmapSession(
 
 @Serializable
 data class JmapAccount(
-    val accountCapabilities: JsonObject = JsonObject(emptyMap())
+    val accountCapabilities: JsonObject = JsonObject(emptyMap()),
 )
 
 @Serializable
 data class JmapRequest(
     val using: List<String>,
-    val methodCalls: List<JsonArray>
+    val methodCalls: List<JsonArray>,
 )
 
 @Serializable
@@ -41,13 +41,13 @@ data class MaskedEmailSetResponse(
     val destroyed: List<String>? = null,
     val notCreated: Map<String, JmapSetError>? = null,
     val notUpdated: Map<String, JmapSetError>? = null,
-    val notDestroyed: Map<String, JmapSetError>? = null
+    val notDestroyed: Map<String, JmapSetError>? = null,
 )
 
 @Serializable
 data class JmapSetError(
     val type: String,
-    val description: String? = null
+    val description: String? = null,
 )
 
 @Serializable
@@ -63,5 +63,5 @@ data class MaskedEmailDto(
     val url: String? = null,
     val emailPrefix: String? = null,
     val createdAt: String? = null,
-    val lastMessageAt: String? = null
+    val lastMessageAt: String? = null,
 )

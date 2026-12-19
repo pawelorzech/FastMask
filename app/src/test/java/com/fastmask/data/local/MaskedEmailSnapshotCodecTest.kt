@@ -2,10 +2,10 @@ package com.fastmask.data.local
 
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
-import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.time.Instant
 
 /**
  * The offline cache's plaintext format. Existing installs already hold a file
@@ -13,17 +13,17 @@ import org.junit.Test
  * wrote must keep decoding, and today's encoder must keep producing it.
  */
 class MaskedEmailSnapshotCodecTest {
-
     // Verbatim shape written by the pre-refactor build (upper-case state name,
     // epoch-millis instants, null fields omitted).
-    private val legacyFile = """
+    private val legacyFile =
+        """
         {"cachedAtEpochMs":1784883600000,"owner":"abc123","masks":[
           {"id":"m1","email":"a@fastmail.com","state":"ENABLED","forDomain":"https://example.com",
            "description":"Shop","createdAtEpochMs":1782892800000,"lastMessageAtEpochMs":1784534400000},
           {"id":"m2","email":"b@fastmail.com","state":"DELETED"},
           {"id":"m3","email":"c@fastmail.com","state":"SOMETHING_FROM_THE_FUTURE"}
         ]}
-    """.trimIndent()
+        """.trimIndent()
 
     @Test
     fun `a file written by an earlier build still decodes`() {
@@ -45,9 +45,10 @@ class MaskedEmailSnapshotCodecTest {
 
     @Test
     fun `a file from before owners existed decodes with a null owner`() {
-        val snapshot = MaskedEmailSnapshotCodec.decode(
-            """{"cachedAtEpochMs":1,"masks":[]}""",
-        )
+        val snapshot =
+            MaskedEmailSnapshotCodec.decode(
+                """{"cachedAtEpochMs":1,"masks":[]}""",
+            )
 
         assertNull(snapshot.owner)
         assertEquals(emptyList<MaskedEmail>(), snapshot.masks.masks)
@@ -55,15 +56,24 @@ class MaskedEmailSnapshotCodecTest {
 
     @Test
     fun `the encoder keeps the legacy layout`() {
-        val mask = MaskedEmail(
-            id = "m1", email = "a@fastmail.com", state = EmailState.PENDING,
-            forDomain = null, description = "x", createdBy = null, url = null,
-            emailPrefix = null, createdAt = Instant.ofEpochMilli(5), lastMessageAt = null,
-        )
+        val mask =
+            MaskedEmail(
+                id = "m1",
+                email = "a@fastmail.com",
+                state = EmailState.PENDING,
+                forDomain = null,
+                description = "x",
+                createdBy = null,
+                url = null,
+                emailPrefix = null,
+                createdAt = Instant.ofEpochMilli(5),
+                lastMessageAt = null,
+            )
 
-        val text = MaskedEmailSnapshotCodec.encode(
-            MaskedEmailSnapshotCodec.payload(listOf(mask), "o", Instant.ofEpochMilli(9)),
-        )
+        val text =
+            MaskedEmailSnapshotCodec.encode(
+                MaskedEmailSnapshotCodec.payload(listOf(mask), "o", Instant.ofEpochMilli(9)),
+            )
 
         assertEquals(
             """{"cachedAtEpochMs":9,"owner":"o","masks":[{"id":"m1","email":"a@fastmail.com",""" +

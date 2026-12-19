@@ -8,7 +8,6 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class QuickMaskActivity : ComponentActivity() {
-
     @Inject
     lateinit var runner: QuickMaskRunner
 

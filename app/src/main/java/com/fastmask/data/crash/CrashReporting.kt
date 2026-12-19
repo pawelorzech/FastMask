@@ -43,10 +43,13 @@ class CrashReporting(
     private val isDebugBuild: Boolean,
     private val onFailure: (Throwable) -> Unit = {},
 ) {
-
     private sealed interface Stored {
-        data class Value(val enabled: Boolean) : Stored
+        data class Value(
+            val enabled: Boolean,
+        ) : Stored
+
         data object Missing : Stored
+
         data object Unreadable : Stored
     }
 
@@ -63,24 +66,24 @@ class CrashReporting(
     private val applyLock = Mutex()
 
     private val stored: Flow<Stored>
-        get() = dataStore.data
-            .map { preferences ->
-                // asMap() rather than the get operator: Preferences.Key equality is
-                // by name alone, so a value of the wrong type under this name would
-                // make preferences[KEY] an unchecked cast whose ClassCastException
-                // surfaces at an unpredictable point downstream.
-                when (val value = preferences.asMap()[KEY]) {
-                    null -> Stored.Missing
-                    is Boolean -> Stored.Value(value)
-                    else -> Stored.Unreadable
+        get() =
+            dataStore.data
+                .map { preferences ->
+                    // asMap() rather than the get operator: Preferences.Key equality is
+                    // by name alone, so a value of the wrong type under this name would
+                    // make preferences[KEY] an unchecked cast whose ClassCastException
+                    // surfaces at an unpredictable point downstream.
+                    when (val value = preferences.asMap()[KEY]) {
+                        null -> Stored.Missing
+                        is Boolean -> Stored.Value(value)
+                        else -> Stored.Unreadable
+                    }
                 }
-            }
-            // A corrupt or unreadable file surfaces as an IOException on the data
-            // flow. Anything else (including cancellation) is a real bug.
-            .catch { throwable ->
-                if (throwable is IOException) emit(Stored.Unreadable) else throw throwable
-            }
-            .onEach { if (it != Stored.Unreadable) lastKnown = it }
+                // A corrupt or unreadable file surfaces as an IOException on the data
+                // flow. Anything else (including cancellation) is a real bug.
+                .catch { throwable ->
+                    if (throwable is IOException) emit(Stored.Unreadable) else throw throwable
+                }.onEach { if (it != Stored.Unreadable) lastKnown = it }
 
     /**
      * An unreadable store shows the last definite answer when there is one: a
@@ -88,13 +91,14 @@ class CrashReporting(
      * With no prior answer it falls back to the default.
      */
     val enabled: Flow<Boolean>
-        get() = stored.map { current ->
-            if (current == Stored.Unreadable) {
-                (lastKnown ?: current).enabledOrDefault
-            } else {
-                current.enabledOrDefault
+        get() =
+            stored.map { current ->
+                if (current == Stored.Unreadable) {
+                    (lastKnown ?: current).enabledOrDefault
+                } else {
+                    current.enabledOrDefault
+                }
             }
-        }
 
     fun enabledBlocking(): Boolean =
         lastKnown?.enabledOrDefault
@@ -107,10 +111,11 @@ class CrashReporting(
      */
     suspend fun applyAtStartup() {
         applyLock.withLock {
-            val current = runSuspendCatching { stored.first() }.getOrElse {
-                onFailure(it)
-                return@withLock
-            }
+            val current =
+                runSuspendCatching { stored.first() }.getOrElse {
+                    onFailure(it)
+                    return@withLock
+                }
             if (current == Stored.Unreadable) return@withLock
 
             runSuspendCatching { applyToSdk(current.enabledOrDefault) }.onFailure(onFailure)

@@ -8,5 +8,4 @@ package com.fastmask.ui.common
 internal fun String.trimToNull(): String? = trim().takeIf { it.isNotEmpty() }
 
 /** An emptied field returns `""`, which clears the value on the server; null leaves it unchanged. */
-internal fun String.trimmedIfChangedFrom(original: String?): String? =
-    trim().takeIf { it != original.orEmpty() }
+internal fun String.trimmedIfChangedFrom(original: String?): String? = trim().takeIf { it != original.orEmpty() }

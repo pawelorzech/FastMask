@@ -30,7 +30,6 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class TutorialOverlaySemanticsTest {
-
     @get:Rule
     val compose = createComposeRule()
 
@@ -51,10 +50,12 @@ class TutorialOverlaySemanticsTest {
     fun skipExposesButtonRole() {
         setContent(listOf(STEP_ONE))
 
-        val role = compose.onNodeWithText(string(R.string.tutorial_skip))
-            .fetchSemanticsNode()
-            .config
-            .getOrNull(SemanticsProperties.Role)
+        val role =
+            compose
+                .onNodeWithText(string(R.string.tutorial_skip))
+                .fetchSemanticsNode()
+                .config
+                .getOrNull(SemanticsProperties.Role)
 
         assertEquals(
             "the Skip control is a clickable Text with no declared role today; " +
@@ -75,8 +76,10 @@ class TutorialOverlaySemanticsTest {
     fun stepContainerExposesPoliteLiveRegionAroundTitleAndBody() {
         setContent(listOf(STEP_ONE, STEP_TWO))
 
-        val titleNode = compose.onNodeWithText(STEP_ONE.title, useUnmergedTree = true)
-            .fetchSemanticsNode()
+        val titleNode =
+            compose
+                .onNodeWithText(STEP_ONE.title, useUnmergedTree = true)
+                .fetchSemanticsNode()
 
         val liveRegion = titleNode.nearestAncestorLiveRegion()
 
@@ -118,13 +121,16 @@ class TutorialOverlaySemanticsTest {
         compose.mainClock.advanceTimeBy(150L)
         compose.waitForIdle()
 
-        val incomingTitleNode = compose.onNodeWithText(STEP_TWO.title, useUnmergedTree = true)
-            .fetchSemanticsNode()
+        val incomingTitleNode =
+            compose
+                .onNodeWithText(STEP_TWO.title, useUnmergedTree = true)
+                .fetchSemanticsNode()
 
-        val liveRegionNode = checkNotNull(incomingTitleNode.nearestAncestorLiveRegionNode()) {
-            "no ancestor of the incoming step's title declares a live region " +
-                "mid-crossfade, so TalkBack has nothing to announce"
-        }
+        val liveRegionNode =
+            checkNotNull(incomingTitleNode.nearestAncestorLiveRegionNode()) {
+                "no ancestor of the incoming step's title declares a live region " +
+                    "mid-crossfade, so TalkBack has nothing to announce"
+            }
 
         val announced = liveRegionNode.collectDescendantText()
 
@@ -149,8 +155,7 @@ class TutorialOverlaySemanticsTest {
         compose.mainClock.autoAdvance = true
     }
 
-    private fun SemanticsNode.nearestAncestorLiveRegion(): LiveRegionMode? =
-        nearestAncestorLiveRegionNode()?.config?.getOrNull(SemanticsProperties.LiveRegion)
+    private fun SemanticsNode.nearestAncestorLiveRegion(): LiveRegionMode? = nearestAncestorLiveRegionNode()?.config?.getOrNull(SemanticsProperties.LiveRegion)
 
     private fun SemanticsNode.nearestAncestorLiveRegionNode(): SemanticsNode? {
         var node: SemanticsNode? = this
@@ -171,15 +176,17 @@ class TutorialOverlaySemanticsTest {
     }
 
     private companion object {
-        val STEP_ONE = TutorialStep(
-            title = "Create your first mask",
-            description = "Tap the plus button to generate a masked email.",
-            targetBounds = null as Rect?,
-        )
-        val STEP_TWO = TutorialStep(
-            title = "Manage your masks",
-            description = "Tap any mask to view or disable it.",
-            targetBounds = null as Rect?,
-        )
+        val STEP_ONE =
+            TutorialStep(
+                title = "Create your first mask",
+                description = "Tap the plus button to generate a masked email.",
+                targetBounds = null as Rect?,
+            )
+        val STEP_TWO =
+            TutorialStep(
+                title = "Manage your masks",
+                description = "Tap any mask to view or disable it.",
+                targetBounds = null as Rect?,
+            )
     }
 }

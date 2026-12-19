@@ -5,9 +5,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReviewPromptPolicyTest {
-
-    private fun ask(created: Int, asked: Boolean = false, demo: Boolean = false) =
-        ReviewPromptPolicy.shouldPrompt(created, asked, demo)
+    private fun ask(
+        created: Int,
+        asked: Boolean = false,
+        demo: Boolean = false,
+    ) = ReviewPromptPolicy.shouldPrompt(created, asked, demo)
 
     @Test
     fun `never before the threshold`() {

@@ -10,7 +10,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppLockGateTest {
-
     private val activity = mockk<FragmentActivity>(relaxed = true)
 
     private fun fakeBundle(): Bundle {
@@ -28,10 +27,11 @@ class AppLockGateTest {
     @Test
     fun `restore with lockAtLaunch arms autoPromptPending and consumeAutoPrompt clears it once launched`() {
         var launches = 0
-        val gate = AppLockGate { _, _, _, _, _ ->
-            launches++
-            true
-        }
+        val gate =
+            AppLockGate { _, _, _, _, _ ->
+                launches++
+                true
+            }
 
         gate.restore(savedInstanceState = null, lockAtLaunch = true)
         assertTrue(gate.locked)
@@ -52,16 +52,17 @@ class AppLockGateTest {
         var shouldDefer = true
         var launches = 0
         var finishCallback: (() -> Unit)? = null
-        val gate = AppLockGate { _, _, _, _, onFinished ->
-            launches++
-            if (shouldDefer) {
-                onFinished()
-                false
-            } else {
-                finishCallback = onFinished
-                true
+        val gate =
+            AppLockGate { _, _, _, _, onFinished ->
+                launches++
+                if (shouldDefer) {
+                    onFinished()
+                    false
+                } else {
+                    finishCallback = onFinished
+                    true
+                }
             }
-        }
 
         gate.restore(savedInstanceState = null, lockAtLaunch = true)
         gate.consumeAutoPrompt(activity, "Unlock")
@@ -90,10 +91,11 @@ class AppLockGateTest {
     @Test
     fun `relock re-arms autoPromptPending unless a prompt is already active`() {
         var finishCallback: (() -> Unit)? = null
-        val gate = AppLockGate { _, _, _, _, onFinished ->
-            finishCallback = onFinished
-            true
-        }
+        val gate =
+            AppLockGate { _, _, _, _, onFinished ->
+                finishCallback = onFinished
+                true
+            }
 
         gate.restore(savedInstanceState = null, lockAtLaunch = false)
         assertFalse(gate.locked)
@@ -121,11 +123,12 @@ class AppLockGateTest {
     @Test
     fun `save during unlock success animation persists unlocked state across rotation`() {
         var successCallback: (() -> Unit)? = null
-        val gate = AppLockGate { _, _, onSuccess, _, onFinished ->
-            successCallback = onSuccess
-            onFinished()
-            true
-        }
+        val gate =
+            AppLockGate { _, _, onSuccess, _, onFinished ->
+                successCallback = onSuccess
+                onFinished()
+                true
+            }
 
         gate.restore(savedInstanceState = null, lockAtLaunch = true)
         gate.consumeAutoPrompt(activity, "Unlock")
@@ -173,10 +176,11 @@ class AppLockGateTest {
     @Test
     fun `requestUnlock does nothing when the gate is not locked`() {
         var launches = 0
-        val gate = AppLockGate { _, _, _, _, _ ->
-            launches++
-            true
-        }
+        val gate =
+            AppLockGate { _, _, _, _, _ ->
+                launches++
+                true
+            }
         gate.restore(savedInstanceState = null, lockAtLaunch = false)
 
         gate.requestUnlock(activity, "Unlock")

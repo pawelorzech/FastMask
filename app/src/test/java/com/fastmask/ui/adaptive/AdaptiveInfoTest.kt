@@ -13,7 +13,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AdaptiveInfoTest {
-
     private fun adaptiveAt(
         widthDp: Int,
         heightDp: Int,
@@ -34,7 +33,10 @@ class AdaptiveInfoTest {
         val phoneLandscape = adaptiveAt(891, 411)
         assertEquals(FastMaskWidthClass.EXPANDED, phoneLandscape.widthClass)
         assertEquals(FastMaskHeightClass.COMPACT, phoneLandscape.heightClass)
-        assertFalse("landscape phone must stay on the phone NavHost", FastMaskAdaptiveRules.usesWorkspace(phoneLandscape))
+        assertFalse(
+            "landscape phone must stay on the phone NavHost",
+            FastMaskAdaptiveRules.usesWorkspace(phoneLandscape),
+        )
 
         val shortLandscape = adaptiveAt(580, 340)
         assertEquals(FastMaskWidthClass.COMPACT, shortLandscape.widthClass)
@@ -76,35 +78,39 @@ class AdaptiveInfoTest {
 
     @Test
     fun `derives tabletop and book postures and adjusts pane directive`() {
-        val horizontalHinge = HingeInfo(
-            bounds = Rect(0f, 390f, 840f, 410f),
-            isFlat = false,
-            isVertical = false,
-            isSeparating = true,
-            isOccluding = false,
-        )
-        val tabletop = adaptiveAt(
-            widthDp = 840,
-            heightDp = 800,
-            posture = Posture(isTabletop = true, hingeList = listOf(horizontalHinge)),
-        )
+        val horizontalHinge =
+            HingeInfo(
+                bounds = Rect(0f, 390f, 840f, 410f),
+                isFlat = false,
+                isVertical = false,
+                isSeparating = true,
+                isOccluding = false,
+            )
+        val tabletop =
+            adaptiveAt(
+                widthDp = 840,
+                heightDp = 800,
+                posture = Posture(isTabletop = true, hingeList = listOf(horizontalHinge)),
+            )
         assertTrue(tabletop.posture.isTabletop)
         assertFalse(tabletop.posture.isBookPosture)
         assertTrue(tabletop.posture.hasSeparatingHorizontalHinge)
         assertTrue(tabletop.posture.hasSeparatingHinge)
 
-        val verticalHinge = HingeInfo(
-            bounds = Rect(350f, 0f, 370f, 840f),
-            isFlat = false,
-            isVertical = true,
-            isSeparating = true,
-            isOccluding = true,
-        )
-        val mediumBook = adaptiveAt(
-            widthDp = 720,
-            heightDp = 840,
-            posture = Posture(isTabletop = false, hingeList = listOf(verticalHinge)),
-        )
+        val verticalHinge =
+            HingeInfo(
+                bounds = Rect(350f, 0f, 370f, 840f),
+                isFlat = false,
+                isVertical = true,
+                isSeparating = true,
+                isOccluding = true,
+            )
+        val mediumBook =
+            adaptiveAt(
+                widthDp = 720,
+                heightDp = 840,
+                posture = Posture(isTabletop = false, hingeList = listOf(verticalHinge)),
+            )
         assertFalse(mediumBook.posture.isTabletop)
         assertTrue(mediumBook.posture.isBookPosture)
         assertTrue(mediumBook.posture.hasSeparatingVerticalHinge)

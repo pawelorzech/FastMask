@@ -13,11 +13,9 @@ import org.junit.Test
  * runtime permission — throws from `notify`.
  */
 class QuickMaskPolicyTest {
-
     private val preTiramisu = 32
     private val tiramisu = QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK
     private val current = 36
-
 
     @Test
     fun `below Android 13 the runtime permission is irrelevant`() {
@@ -28,7 +26,7 @@ class QuickMaskPolicyTest {
                 sdkInt = preTiramisu,
                 notificationsEnabled = true,
                 postPermissionGranted = false,
-            )
+            ),
         )
     }
 
@@ -39,14 +37,14 @@ class QuickMaskPolicyTest {
                 sdkInt = tiramisu,
                 notificationsEnabled = true,
                 postPermissionGranted = false,
-            )
+            ),
         )
         assertFalse(
             QuickMaskPolicy.canPostNotification(
                 sdkInt = current,
                 notificationsEnabled = true,
                 postPermissionGranted = false,
-            )
+            ),
         )
     }
 
@@ -57,7 +55,7 @@ class QuickMaskPolicyTest {
                 sdkInt = current,
                 notificationsEnabled = true,
                 postPermissionGranted = true,
-            )
+            ),
         )
     }
 
@@ -70,14 +68,14 @@ class QuickMaskPolicyTest {
                 sdkInt = preTiramisu,
                 notificationsEnabled = false,
                 postPermissionGranted = true,
-            )
+            ),
         )
         assertFalse(
             QuickMaskPolicy.canPostNotification(
                 sdkInt = current,
                 notificationsEnabled = false,
                 postPermissionGranted = true,
-            )
+            ),
         )
     }
 
@@ -93,7 +91,9 @@ class QuickMaskPolicyTest {
         // would silently downgrade the shortcut to "just open the app".
         assertTrue(
             "shortcuts.xml does not declare $ACTION_QUICK_MASK",
-            java.io.File("src/main/res/xml/shortcuts.xml").readText()
+            java.io
+                .File("src/main/res/xml/shortcuts.xml")
+                .readText()
                 .contains("android:action=\"$ACTION_QUICK_MASK\""),
         )
     }
@@ -130,11 +130,12 @@ class QuickMaskPolicyTest {
     @Test
     fun `no two slots share a notification id or a request code`() {
         val ids = QuickMaskSlot.all.map { it.notificationId }
-        val codes = QuickMaskSlot.all.flatMap {
-            listOfNotNull(
-                (it as? QuickMaskSlot.OpensApp)?.openRequestCode,
-            )
-        }
+        val codes =
+            QuickMaskSlot.all.flatMap {
+                listOfNotNull(
+                    (it as? QuickMaskSlot.OpensApp)?.openRequestCode,
+                )
+            }
 
         assertEquals("notification ids collide: $ids", ids.size, ids.toSet().size)
         assertEquals("request codes collide: $codes", codes.size, codes.toSet().size)

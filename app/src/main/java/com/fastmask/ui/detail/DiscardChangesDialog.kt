@@ -7,7 +7,10 @@ import com.fastmask.ui.components.ConfirmDialog
 
 /** The same discard-changes confirmation Back shows (rememberDiscardChangesGuard), for other exits from a dirty form. */
 @Composable
-fun DiscardChangesDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun DiscardChangesDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     ConfirmDialog(
         title = stringResource(R.string.discard_changes_title),
         message = stringResource(R.string.discard_changes_message),

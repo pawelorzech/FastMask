@@ -65,13 +65,13 @@ fun ButtonLoadingLabel(
         animationSpec = spatial,
         label = "labelScale",
     )
-    val labelModifier = Modifier
-        .graphicsLayer {
-            alpha = labelAlpha
-            scaleX = labelScale
-            scaleY = labelScale
-        }
-        .then(if (crossfade && loading) Modifier.clearAndSetSemantics { } else Modifier)
+    val labelModifier =
+        Modifier
+            .graphicsLayer {
+                alpha = labelAlpha
+                scaleX = labelScale
+                scaleY = labelScale
+            }.then(if (crossfade && loading) Modifier.clearAndSetSemantics { } else Modifier)
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Box(modifier = labelModifier) { label() }
@@ -81,9 +81,10 @@ fun ButtonLoadingLabel(
             exit = fadeOut(effects) + scaleOut(spatial, targetScale = 0.6f),
         ) {
             LoadingIndicator(
-                modifier = Modifier
-                    .size(indicatorSize)
-                    .semantics { contentDescription = loadingDescription },
+                modifier =
+                    Modifier
+                        .size(indicatorSize)
+                        .semantics { contentDescription = loadingDescription },
                 color = if (crossfade) LocalContentColor.current else LoadingIndicatorDefaults.indicatorColor,
             )
         }

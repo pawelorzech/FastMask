@@ -75,8 +75,7 @@ internal const val CREATED_ID_BASE: Int = 100_000
  * hash alike, which costs one replaced notification, not a wrong undo (the
  * Undo target travels in the intent, not in this id).
  */
-internal fun createdNotificationId(maskId: String): Int =
-    CREATED_ID_BASE + (maskId.hashCode() and 0x3FFF_FFFF) % 1_000_000_000
+internal fun createdNotificationId(maskId: String): Int = CREATED_ID_BASE + (maskId.hashCode() and 0x3FFF_FFFF) % 1_000_000_000
 
 /** Distinct per mask so FLAG_UPDATE_CURRENT never rewrites another mask's Undo target. */
 internal fun undoRequestCode(maskId: String): Int = createdNotificationId(maskId)
@@ -88,12 +87,16 @@ internal const val QUICK_MASK_PENDING_FLAGS: Int =
 internal const val EXTRA_QUICK_MASK_ID: String = "quick_mask_id"
 
 internal fun createAppLaunchIntent(context: Context): Intent {
-    val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
-        ?: Intent(context, MainActivity::class.java)
+    val launchIntent =
+        context.packageManager.getLaunchIntentForPackage(context.packageName)
+            ?: Intent(context, MainActivity::class.java)
     return launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }
 
-internal fun createAppPendingIntent(context: Context, requestCode: Int): PendingIntent =
+internal fun createAppPendingIntent(
+    context: Context,
+    requestCode: Int,
+): PendingIntent =
     PendingIntent.getActivity(
         context,
         requestCode,
@@ -101,20 +104,31 @@ internal fun createAppPendingIntent(context: Context, requestCode: Int): Pending
         QUICK_MASK_PENDING_FLAGS,
     )
 
-internal fun createAppPendingIntent(context: Context, slot: QuickMaskSlot.OpensApp): PendingIntent =
-    createAppPendingIntent(context, slot.openRequestCode)
+internal fun createAppPendingIntent(
+    context: Context,
+    slot: QuickMaskSlot.OpensApp,
+): PendingIntent = createAppPendingIntent(context, slot.openRequestCode)
 
 /**
  * The mask id is also encoded in the data URI: Intent.filterEquals ignores
  * extras, so without it two masks' Undo intents would be the same PendingIntent
  * whenever their request codes happen to match.
  */
-internal fun createUndoPendingIntent(context: Context, maskId: String): PendingIntent =
+internal fun createUndoPendingIntent(
+    context: Context,
+    maskId: String,
+): PendingIntent =
     PendingIntent.getBroadcast(
         context,
         undoRequestCode(maskId),
         Intent(context, QuickMaskUndoReceiver::class.java)
-            .setData(Uri.Builder().scheme("fastmask").authority("quickmask-undo").appendPath(maskId).build())
-            .putExtra(EXTRA_QUICK_MASK_ID, maskId),
+            .setData(
+                Uri
+                    .Builder()
+                    .scheme("fastmask")
+                    .authority("quickmask-undo")
+                    .appendPath(maskId)
+                    .build(),
+            ).putExtra(EXTRA_QUICK_MASK_ID, maskId),
         QUICK_MASK_PENDING_FLAGS,
     )
