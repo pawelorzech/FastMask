@@ -12,11 +12,20 @@ on:
 
 jobs:
   claude:
+    # This repository is public and this job receives CLAUDE_CODE_OAUTH_TOKEN
+    # with id-token: write, so the trigger must be gated on who wrote the text,
+    # not only on whether it contains "@claude". Without the author check, any
+    # GitHub user could open an issue or comment and start the runner.
+    # claude-code-action performs its own actor check; this is defense in depth.
+    # Each event is gated on the author of *its own* text. On issue_comment,
+    # github.event.issue.author_association describes whoever opened the issue,
+    # so sharing it across events would let anyone comment "@claude" on an
+    # owner's issue.
     if: |
-      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
-      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+      (github.event_name == 'issue_comment' && github.event.comment.author_association == 'OWNER' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review_comment' && github.event.comment.author_association == 'OWNER' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review' && github.event.review.author_association == 'OWNER' && contains(github.event.review.body, '@claude')) ||
+      (github.event_name == 'issues' && github.event.issue.author_association == 'OWNER' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
     runs-on: ubuntu-latest
     permissions:
       contents: read
