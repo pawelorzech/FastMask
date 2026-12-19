@@ -67,6 +67,7 @@ import com.fastmask.ui.common.readableWidth
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.ProFeature
+import com.fastmask.core.platform.csvShareIntent
 import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.ui.adaptive.HingeAwareAlertDialog
 import com.fastmask.ui.components.ConfirmDialog
@@ -82,8 +83,8 @@ internal data class SettingsViewState(
     val isDemo: Boolean = false,
     val isPro: Boolean = false,
     val accent: Accent = Accent.DYNAMIC,
-    val appLockEnabled: Boolean = false,
-    val crashReportingEnabled: Boolean = true,
+    val appLockEnabled: Boolean? = false,
+    val crashReportingEnabled: Boolean? = true,
     val selectedLanguage: Language? = null,
     val exportInFlight: Boolean = false,
     val showExportConfirmation: Boolean = false,
@@ -138,7 +139,7 @@ fun SettingsScreen(
                     launch { snackbarHostState.showSnackbar(resources.getString(event.messageRes)) }
                 is SettingsEvent.ShareCsv -> {
                     runCatching {
-                        val send = viewModel.shareIntent(event.file)
+                        val send = csvShareIntent(context, event.file)
                         context.startActivity(Intent.createChooser(send, exportChooserTitle))
                     }.onFailure {
                         launch { snackbarHostState.showSnackbar(exportWriteFailedMessage) }
@@ -411,37 +412,53 @@ internal fun SettingsContent(
             }
 
             SettingsSection(title = stringResource(R.string.settings_privacy_section)) {
-                if (state.monetizationEnabled || state.appLockEnabled) {
+                if (state.monetizationEnabled || state.appLockEnabled == true) {
                     add { index, count ->
                         // An armed lock keeps its switch even without Pro so it can always be turned off.
-                        if (isPro || state.appLockEnabled) {
-                            SettingsToggleRow(
-                                index = index,
-                                count = count,
-                                label = stringResource(R.string.settings_app_lock),
-                                supporting = stringResource(R.string.settings_app_lock_description),
-                                leading = { Icon(ProFeature.APP_LOCK.style.icon, contentDescription = null) },
-                                // The preference alone: the switch reports the lock that is actually
-                                // armed, not the entitlement behind it.
-                                checked = state.appLockEnabled,
-                                onCheckedChange = { enabled ->
-                                    if (enabled && isPro && !canUseAppLock(context)) {
-                                        showLockUnavailableDialog = true
-                                    } else {
-                                        callbacks.onAppLockToggled(enabled)
-                                    }
-                                },
-                            )
-                        } else {
-                            SettingsRow(
-                                index = index,
-                                count = count,
-                                label = stringResource(R.string.settings_app_lock),
-                                supporting = stringResource(R.string.pro_feature_locked),
-                                leading = { Icon(ProFeature.APP_LOCK.style.icon, contentDescription = null) },
-                                trailing = { Icon(Icons.Filled.Lock, contentDescription = null) },
-                                onClick = { callbacks.onAppLockToggled(true) },
-                            )
+                        when {
+                            isPro || state.appLockEnabled == true -> {
+                                SettingsToggleRow(
+                                    index = index,
+                                    count = count,
+                                    label = stringResource(R.string.settings_app_lock),
+                                    supporting = stringResource(R.string.settings_app_lock_description),
+                                    leading = { Icon(ProFeature.APP_LOCK.style.icon, contentDescription = null) },
+                                    // The preference alone: the switch reports the lock that is actually
+                                    // armed, not the entitlement behind it.
+                                    checked = state.appLockEnabled,
+                                    onCheckedChange = { enabled ->
+                                        if (enabled && isPro && !canUseAppLock(context)) {
+                                            showLockUnavailableDialog = true
+                                        } else {
+                                            callbacks.onAppLockToggled(enabled)
+                                        }
+                                    },
+                                )
+                            }
+                            state.appLockEnabled == false -> {
+                                SettingsRow(
+                                    index = index,
+                                    count = count,
+                                    label = stringResource(R.string.settings_app_lock),
+                                    supporting = stringResource(R.string.pro_feature_locked),
+                                    leading = { Icon(ProFeature.APP_LOCK.style.icon, contentDescription = null) },
+                                    trailing = { Icon(Icons.Filled.Lock, contentDescription = null) },
+                                    onClick = { callbacks.onAppLockToggled(true) },
+                                )
+                            }
+                            else -> {
+                                // Still loading from DataStore: hold the switch slot empty rather than
+                                // flashing a locked row or an inverted toggle for a lapsed Pro lock.
+                                SettingsToggleRow(
+                                    index = index,
+                                    count = count,
+                                    label = stringResource(R.string.settings_app_lock),
+                                    supporting = stringResource(R.string.settings_app_lock_description),
+                                    leading = { Icon(ProFeature.APP_LOCK.style.icon, contentDescription = null) },
+                                    checked = null,
+                                    onCheckedChange = {},
+                                )
+                            }
                         }
                     }
                 }

@@ -1,12 +1,12 @@
 package com.fastmask.quickmask
 
 import com.fastmask.R
+import com.fastmask.core.ErrorMessages
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.EmailState
 import com.fastmask.testutil.FakeAppLockSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakeSessionRepository
-import com.fastmask.ui.common.UiErrors
 import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -102,7 +102,7 @@ class QuickMaskCreatorTest {
     }
 
     private fun messageFor(result: QuickMaskResult): Int =
-        UiErrors.messageRes(failureCause(result), R.string.error_create_mask)
+        ErrorMessages.messageRes(failureCause(result), R.string.error_create_mask)
 
     @Test
     fun `network failure reports the network message and no address`() = runTest {

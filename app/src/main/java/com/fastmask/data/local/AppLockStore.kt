@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
-import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -55,10 +54,7 @@ class AppLockStore(
      * not be locked. A read error reports locked and then reads again, so a collector
      * that outlives the error still sees the user turn the lock off.
      */
-    /** The stored value for a first frame (Settings seeds its switch with it); false when it cannot be read in time. */
-    fun enabledBlocking(): Boolean = runCatching { kotlinx.coroutines.runBlocking { appLockEnabled.first() } }.getOrDefault(false)
-
-    val appLockEnabled: Flow<Boolean> = dataStore.data
+    override val appLockEnabled: Flow<Boolean> = dataStore.data
         .map { preferences ->
             // asMap() rather than the get operator: a value of the wrong type under
             // this name would make preferences[KEY] a ClassCastException that
@@ -77,7 +73,7 @@ class AppLockStore(
             true
         }
 
-    suspend fun setAppLockEnabled(enabled: Boolean) {
+    override suspend fun setAppLockEnabled(enabled: Boolean) {
         dataStore.edit { preferences -> preferences[APP_LOCK_KEY] = enabled }
     }
 
@@ -92,21 +88,5 @@ class AppLockStore(
  * [cleanUp], which DataStore runs only after the migrated data has been persisted.
  */
 internal class AppLockMigration(
-    private val oldStore: DataStore<Preferences>,
-) : DataMigration<Preferences> {
-
-    override suspend fun shouldMigrate(currentData: Preferences): Boolean =
-        APP_LOCK_KEY !in currentData && oldValue() != null
-
-    override suspend fun migrate(currentData: Preferences): Preferences {
-        val value = oldValue() ?: return currentData
-        return currentData.toMutablePreferences().apply { this[APP_LOCK_KEY] = value }
-    }
-
-    override suspend fun cleanUp() {
-        oldStore.edit { preferences: MutablePreferences -> preferences.remove(APP_LOCK_KEY) }
-    }
-
-    private suspend fun oldValue(): Boolean? =
-        oldStore.data.first().asMap()[APP_LOCK_KEY] as? Boolean
-}
+    oldStore: DataStore<Preferences>,
+) : DataMigration<Preferences> by BooleanPreferenceMigration(oldStore, APP_LOCK_KEY)
