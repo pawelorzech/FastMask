@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fastmask.R
+import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
@@ -120,44 +121,67 @@ class MaskedEmailListViewModel @Inject constructor(
         }
     }
 
+    // Bumped on every selection session start/exit so an in-flight bulk result only
+    // updates selectedIds or closes selection mode for the session that launched it.
+    private var selectionSessionId: Long = 0L
+
     fun enterSelectionMode(initialId: String? = null) {
+        if (!_uiState.value.isSelectionMode) {
+            selectionSessionId++
+        }
         _uiState.update { state ->
+            val baseSelected = if (state.isSelectionMode) state.selectedIds else emptySet()
             val nextSelected = if (initialId != null && state.emails.any { it.id == initialId }) {
-                state.selectedIds + initialId
+                baseSelected + initialId
             } else {
-                state.selectedIds
+                baseSelected
             }
             state.copy(isSelectionMode = true, selectedIds = nextSelected)
         }
     }
 
     fun toggleSelection(id: String) {
+        val snapshot = _uiState.value
+        if (snapshot.emails.none { it.id == id }) return
+        if (!snapshot.isSelectionMode) {
+            selectionSessionId++
+        }
         _uiState.update { state ->
             if (state.emails.none { it.id == id }) return@update state
-            val nextSelected = if (id in state.selectedIds) {
-                state.selectedIds - id
+            val baseSelected = if (state.isSelectionMode) state.selectedIds else emptySet()
+            val nextSelected = if (id in baseSelected) {
+                baseSelected - id
             } else {
-                state.selectedIds + id
+                baseSelected + id
             }
             state.copy(isSelectionMode = true, selectedIds = nextSelected)
         }
     }
 
     fun toggleSelectAllVisible() {
+        val snapshot = _uiState.value
+        if (snapshot.filteredEmails.isEmpty()) return
+        if (!snapshot.isSelectionMode) {
+            selectionSessionId++
+        }
         _uiState.update { state ->
             val visibleIds = state.filteredEmails.map { it.id }
             if (visibleIds.isEmpty()) return@update state
-            val allSelected = visibleIds.all { it in state.selectedIds }
+            val baseSelected = if (state.isSelectionMode) state.selectedIds else emptySet()
+            val allSelected = visibleIds.all { it in baseSelected }
             val nextSelected = if (allSelected) {
-                state.selectedIds - visibleIds.toSet()
+                baseSelected - visibleIds.toSet()
             } else {
-                state.selectedIds + visibleIds
+                baseSelected + visibleIds
             }
             state.copy(isSelectionMode = true, selectedIds = nextSelected)
         }
     }
 
     fun exitSelectionMode() {
+        if (_uiState.value.isSelectionMode || _uiState.value.selectedIds.isNotEmpty()) {
+            selectionSessionId++
+        }
         _uiState.update { state ->
             if (!state.isSelectionMode && state.selectedIds.isEmpty()) {
                 state
@@ -194,6 +218,7 @@ class MaskedEmailListViewModel @Inject constructor(
         }
         val targets = snapshot.selectedEmails.filter { it.state != EmailState.DELETED }
         if (targets.isEmpty()) return
+        val requestSessionId = selectionSessionId
         val previousStates = targets.associate { it.id to it.state }
         clearMutationError()
         _uiState.update { it.copy(isBulkUpdating = true) }
@@ -209,20 +234,7 @@ class MaskedEmailListViewModel @Inject constructor(
                     if (archivedPrevious.isNotEmpty()) {
                         _events.send(MaskedEmailListEvent.MasksBulkArchived(archivedPrevious))
                     }
-                    if (batch.hasFailures) {
-                        _uiState.update {
-                            it.copy(
-                                selectedIds = batch.failedIds,
-                                error = UiError(
-                                    message = R.string.list_bulk_partial_error,
-                                    action = UiErrorAction.NONE,
-                                    formatArgs = listOf(batch.failedIds.size),
-                                ),
-                            )
-                        }
-                    } else {
-                        _uiState.update { it.copy(isSelectionMode = false, selectedIds = emptySet()) }
-                    }
+                    applyBulkOutcome(batch, requestSessionId)
                 },
                 onFailure = { error ->
                     _uiState.update {
@@ -277,6 +289,7 @@ class MaskedEmailListViewModel @Inject constructor(
             return
         }
         if (targets.isEmpty()) return
+        val requestSessionId = selectionSessionId
         clearMutationError()
         _uiState.update { it.copy(isBulkUpdating = true) }
         val patch = UpdateMaskedEmailParams(state = targetState)
@@ -288,28 +301,37 @@ class MaskedEmailListViewModel @Inject constructor(
                 _uiState.update { it.copy(isBulkUpdating = false) }
             }
             result.fold(
-                onSuccess = { batch ->
-                    if (batch.hasFailures) {
-                        _uiState.update {
-                            it.copy(
-                                selectedIds = batch.failedIds,
-                                error = UiError(
-                                    message = R.string.list_bulk_partial_error,
-                                    action = UiErrorAction.NONE,
-                                    formatArgs = listOf(batch.failedIds.size),
-                                ),
-                            )
-                        }
-                    } else {
-                        _uiState.update { it.copy(isSelectionMode = false, selectedIds = emptySet()) }
-                    }
-                },
+                onSuccess = { batch -> applyBulkOutcome(batch, requestSessionId) },
                 onFailure = { error ->
                     _uiState.update {
                         it.copy(error = UiErrors.of(error, fallbackErrorRes, retryable = false))
                     }
                 },
             )
+        }
+    }
+
+    private fun applyBulkOutcome(batch: BatchMutationResult, requestSessionId: Long) {
+        val sameSession = selectionSessionId == requestSessionId
+        if (batch.hasFailures) {
+            _uiState.update { state ->
+                val nextSelected = if (sameSession && state.isSelectionMode) {
+                    val validIds = state.emails.mapTo(HashSet(state.emails.size)) { it.id }
+                    batch.failedIds.filterTo(LinkedHashSet()) { it in validIds }
+                } else {
+                    state.selectedIds
+                }
+                state.copy(
+                    selectedIds = nextSelected,
+                    error = UiError(
+                        message = R.string.list_bulk_partial_error,
+                        action = UiErrorAction.NONE,
+                        formatArgs = listOf(batch.failedIds.size),
+                    ),
+                )
+            }
+        } else if (sameSession && _uiState.value.isSelectionMode) {
+            exitSelectionMode()
         }
     }
 

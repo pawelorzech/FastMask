@@ -799,4 +799,88 @@ class MaskedEmailListViewModelTest {
         assertEquals(0, repo.batchUpdateCalls)
         assertEquals(R.string.error_network, viewModel.uiState.value.inlineError?.message)
     }
+
+    @Test
+    fun `exiting selection during bulk work does not leak failed ids into the next selection`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.ENABLED),
+                mask("m3", state = EmailState.ENABLED),
+            ),
+        )
+        repo.beforeBatchUpdate = { gate.await() }
+        repo.batchResult = Result.success(
+            BatchMutationResult(succeededIds = setOf("m1"), failedIds = setOf("m2")),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.toggleSelection("m2")
+        viewModel.bulkArchiveSelected()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isBulkUpdating)
+
+        // User exits selection mode (e.g. via system Back) before the bulk request finishes.
+        viewModel.exitSelectionMode()
+        assertFalse(viewModel.uiState.value.isSelectionMode)
+        assertTrue(viewModel.uiState.value.selectedIds.isEmpty())
+
+        // Partial response lands after selection was exited.
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isBulkUpdating)
+        assertFalse(viewModel.uiState.value.isSelectionMode)
+        assertTrue(viewModel.uiState.value.selectedIds.isEmpty())
+        assertEquals(R.string.list_bulk_partial_error, viewModel.uiState.value.inlineError?.message)
+
+        // Next long-press must start a clean selection containing only the newly chosen mask.
+        viewModel.enterSelectionMode("m3")
+        assertTrue(viewModel.uiState.value.isSelectionMode)
+        assertEquals(setOf("m3"), viewModel.uiState.value.selectedIds)
+
+        repo.beforeBatchUpdate = null
+        repo.batchResult = null
+        viewModel.bulkDisableSelected()
+        advanceUntilIdle()
+        assertEquals(mapOf("m3" to UpdateMaskedEmailParams(state = EmailState.DISABLED)), repo.lastBatchUpdates)
+    }
+
+    @Test
+    fun `starting a new selection before an in-flight bulk result lands preserves the new selection`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.ENABLED),
+                mask("m3", state = EmailState.ENABLED),
+            ),
+        )
+        repo.beforeBatchUpdate = { gate.await() }
+        repo.batchResult = Result.success(
+            BatchMutationResult(succeededIds = setOf("m1"), failedIds = setOf("m2")),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.toggleSelection("m2")
+        viewModel.bulkDisableSelected()
+        advanceUntilIdle()
+
+        // Exit and immediately begin a brand-new selection while the first request is still running.
+        viewModel.exitSelectionMode()
+        viewModel.enterSelectionMode("m3")
+        assertEquals(setOf("m3"), viewModel.uiState.value.selectedIds)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isSelectionMode)
+        assertEquals(setOf("m3"), viewModel.uiState.value.selectedIds)
+        assertEquals(R.string.list_bulk_partial_error, viewModel.uiState.value.inlineError?.message)
+    }
 }

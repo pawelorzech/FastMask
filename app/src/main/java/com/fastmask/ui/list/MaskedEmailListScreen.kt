@@ -593,7 +593,6 @@ internal fun MaskedEmailListContent(
                             ActionTooltip(label = closeLabel) {
                                 IconButton(
                                     onClick = { onExitSelectionMode?.invoke() },
-                                    enabled = !uiState.isBulkUpdating,
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.Close,

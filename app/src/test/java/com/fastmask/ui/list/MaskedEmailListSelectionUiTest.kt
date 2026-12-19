@@ -3,6 +3,7 @@ package com.fastmask.ui.list
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,10 +18,16 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.SavedStateHandle
+import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.EmailState
+import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.mask
 import com.fastmask.ui.theme.FastMaskTheme
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -112,5 +119,89 @@ class MaskedEmailListSelectionUiTest {
         composeRule.onNodeWithContentDescription("Exit selection").performClick()
         composeRule.onNodeWithTag("selection_top_bar").assertDoesNotExist()
         composeRule.onNodeWithTag("bulk_action_bar").assertDoesNotExist()
+    }
+
+    @Test
+    fun systemBackDuringBulkWorkFollowedByPartialResultDoesNotLeakIntoNewSelection() {
+        val gate = CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.ENABLED),
+                mask("m3", state = EmailState.ENABLED),
+            ),
+        )
+        repo.beforeBatchUpdate = { gate.await() }
+        repo.batchResult = Result.success(
+            BatchMutationResult(succeededIds = setOf("m1"), failedIds = setOf("m2")),
+        )
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = FakeSessionRepository(),
+            savedStateHandle = SavedStateHandle(),
+        )
+
+        composeRule.setContent {
+            FastMaskTheme {
+                val state by viewModel.uiState.collectAsState()
+                MaskedEmailListContent(
+                    uiState = state,
+                    snackbarHostState = remember { SnackbarHostState() },
+                    listState = rememberLazyListState(),
+                    highlightEmail = null,
+                    onSearchQueryChange = viewModel::onSearchQueryChange,
+                    onFilterSelect = viewModel::onFilterChange,
+                    onRowOpen = {},
+                    onRowCopy = { true },
+                    onRowLongClick = { email -> viewModel.enterSelectionMode(email.id) },
+                    onRowToggleSelection = { email -> viewModel.toggleSelection(email.id) },
+                    onEnterSelectionMode = { viewModel.enterSelectionMode() },
+                    onExitSelectionMode = viewModel::exitSelectionMode,
+                    onToggleSelectAllVisible = viewModel::toggleSelectAllVisible,
+                    onBulkEnable = viewModel::bulkEnableSelected,
+                    onBulkDisable = viewModel::bulkDisableSelected,
+                    onBulkRequestArchive = viewModel::bulkArchiveSelected,
+                    onReauthenticate = {},
+                    onRefresh = viewModel::loadMaskedEmails,
+                    onNavigateToCreate = {},
+                    onRandomMask = {},
+                    onNavigateToSettings = {},
+                    onTutorialBounds = { _, _ -> },
+                    demoBanner = {},
+                )
+            }
+        }
+
+        // Wait for initial load, then select m1 and m2 and start a bulk disable.
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.emails.size == 3 }
+        composeRule.onNodeWithText("m1@fastmail.com").performTouchInput { longClick() }
+        composeRule.onNodeWithText("m2@fastmail.com").performClick()
+        composeRule.onNodeWithText("2 selected").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Disable").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.isBulkUpdating }
+
+        // Press system Back while the bulk update is in flight.
+        composeRule.runOnUiThread {
+            composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("selection_top_bar").assertDoesNotExist()
+        assertFalse(viewModel.uiState.value.isSelectionMode)
+
+        // Release the partial failure response after selection has been exited.
+        gate.complete(Unit)
+        composeRule.waitUntil(timeoutMillis = 5_000) { !viewModel.uiState.value.isBulkUpdating }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("selection_top_bar").assertDoesNotExist()
+        assertFalse(viewModel.uiState.value.isSelectionMode)
+        assertTrue(viewModel.uiState.value.selectedIds.isEmpty())
+
+        // Long-pressing a new mask must select only that mask, not the stale failed ID.
+        composeRule.onNodeWithText("m3@fastmail.com").performTouchInput { longClick() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("1 selected").assertIsDisplayed()
+        assertEquals(setOf("m3"), viewModel.uiState.value.selectedIds)
     }
 }
