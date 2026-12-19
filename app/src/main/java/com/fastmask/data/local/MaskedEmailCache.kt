@@ -24,24 +24,11 @@ import javax.inject.Singleton
  * with a Keystore-backed key and dropped on sign-out.
  */
 @Singleton
-class MaskedEmailCache @Inject constructor(
-    @ApplicationContext private val context: Context,
+class MaskedEmailCache internal constructor(
+    private val store: SnapshotFileStore,
 ) {
-
-    private val file: File get() = File(context.filesDir, FILE_NAME)
-
-    /**
-     * Staging copy, in its own directory but under the SAME file name.
-     *
-     * The name is not cosmetic: `EncryptedFile` passes `File.getName()` to Tink
-     * as the associated data of the AEAD stream, so a file encrypted as
-     * `masked_emails_cache.bin.tmp` and then renamed can never be decrypted
-     * again — the AAD no longer matches and every read fails the tag check.
-     * Staging in a sibling directory keeps the name identical, so the rename is
-     * transparent.
-     */
-    private val stagingFile: File
-        get() = File(File(context.filesDir, STAGING_DIR).apply { mkdirs() }, FILE_NAME)
+    @Inject
+    constructor(@ApplicationContext context: Context) : this(EncryptedSnapshotFileStore(context))
 
     // Two writers interleaving on one EncryptedFile produce a file whose GCM tag
     // will not verify.
@@ -60,17 +47,6 @@ class MaskedEmailCache @Inject constructor(
 
     private var memoryCache: MemoryEntry? = null
 
-    private val masterKey: MasterKey by lazy { appMasterKey(context) }
-
-    private fun encryptedFile(target: File): EncryptedFile {
-        return EncryptedFile.Builder(
-            context,
-            target,
-            masterKey,
-            EncryptedFile.FileEncryptionScheme.AES256_GCM_HKDF_4KB,
-        ).build()
-    }
-
     suspend fun refresh(
         owner: String,
         now: Instant = Instant.now(),
@@ -79,6 +55,44 @@ class MaskedEmailCache @Inject constructor(
         val generation = guard.current()
         val ticket = guard.nextTicket()
         return fetch().onSuccess { write(it, owner, now, generation, ticket) }
+    }
+
+    /**
+     * Runs a confirmed mutation and patches the existing snapshot for [owner]
+     * in place under the same lock and generation guard as [refresh], ordering
+     * concurrent patches per [recordKey] so mutations to different masks do not
+     * discard each other when they complete out of start order.
+     *
+     * When no snapshot exists yet for [owner], nothing is written: a single
+     * mutation must not fabricate a partial list as a full offline snapshot.
+     */
+    suspend fun <T> mutate(
+        owner: String,
+        recordKey: (T) -> String,
+        action: suspend () -> Result<T>,
+        patch: (List<MaskedEmail>, T) -> List<MaskedEmail>,
+    ): Result<T> {
+        val generation = guard.current()
+        val ticket = guard.nextTicket()
+        return action().onSuccess { value ->
+            patchSnapshot(owner, generation, ticket, recordKey(value)) { current -> patch(current, value) }
+        }
+    }
+
+    private fun patchSnapshot(
+        owner: String,
+        generation: Long,
+        ticket: Long,
+        recordKey: String,
+        transform: (List<MaskedEmail>) -> List<MaskedEmail>,
+    ) {
+        synchronized(lock) {
+            if (!guard.isCurrent(generation)) return
+            val existing = readLocked(owner) ?: return
+            if (!guard.claimRecordWrite(recordKey, ticket)) return
+            val patched = transform(existing.masks)
+            writeLocked(patched, owner, existing.cachedAt)
+        }
     }
 
     private fun write(
@@ -91,31 +105,28 @@ class MaskedEmailCache @Inject constructor(
         synchronized(lock) {
             if (!guard.isCurrent(generation)) return
             if (!guard.claimWrite(ticket)) return
-            runCatching {
-                val payload = MaskedEmailSnapshotCodec.payload(masks, owner, now)
-                // EncryptedFile refuses to overwrite in place, hence temp file + rename.
-                val staging = stagingFile
-                staging.delete()
-                encryptedFile(staging).openFileOutput().use { out ->
-                    out.write(MaskedEmailSnapshotCodec.encode(payload).toByteArray())
-                }
-                // Atomic replace: delete-then-rename loses the last good snapshot
-                // if the process dies between the two.
-                val moved = runCatching {
-                    Files.move(staging.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE)
-                }.isSuccess
-                if (!moved) {
-                    staging.delete()
-                    memoryCache = null
-                } else {
-                    val target = file
-                    memoryCache = MemoryEntry(
-                        owner = owner,
-                        fileLength = target.length(),
-                        lastModified = target.lastModified(),
-                        masks = MaskedEmailSnapshotCodec.decoded(payload).masks,
-                    )
-                }
+            writeLocked(masks, owner, now)
+        }
+    }
+
+    private fun writeLocked(
+        masks: List<MaskedEmail>,
+        owner: String,
+        now: Instant,
+    ) {
+        runCatching {
+            val payload = MaskedEmailSnapshotCodec.payload(masks, owner, now)
+            val bytes = MaskedEmailSnapshotCodec.encode(payload).toByteArray()
+            val stamp = store.writeAtomically(bytes)
+            if (stamp == null) {
+                memoryCache = null
+            } else {
+                memoryCache = MemoryEntry(
+                    owner = owner,
+                    fileLength = stamp.first,
+                    lastModified = stamp.second,
+                    masks = MaskedEmailSnapshotCodec.decoded(payload).masks,
+                )
             }
         }
     }
@@ -127,38 +138,39 @@ class MaskedEmailCache @Inject constructor(
      * account A's masks from being shown to account B if a sign-out cleanup failed.
      */
     fun read(owner: String): CachedMasks? = synchronized(lock) {
-        runCatching {
-            val target = file
-            if (!target.exists()) {
-                memoryCache = null
-                return@synchronized null
-            }
-            val currentLength = target.length()
-            val currentModified = target.lastModified()
-            val cached = memoryCache
-            if (
-                cached != null &&
-                cached.owner == owner &&
-                cached.fileLength == currentLength &&
-                cached.lastModified == currentModified
-            ) {
-                return@synchronized cached.masks
-            }
-            val bytes = encryptedFile(target).openFileInput().use { it.readBytes() }
-            val snapshot = MaskedEmailSnapshotCodec.decode(String(bytes))
-            if (snapshot.owner != owner) {
-                return@synchronized null
-            }
-            val result = snapshot.masks
-            memoryCache = MemoryEntry(
-                owner = owner,
-                fileLength = currentLength,
-                lastModified = currentModified,
-                masks = result,
-            )
-            result
-        }.getOrNull()
+        readLocked(owner)
     }
+
+    private fun readLocked(owner: String): CachedMasks? = runCatching {
+        val stamp = store.fileStamp()
+        if (stamp == null) {
+            memoryCache = null
+            return null
+        }
+        val (currentLength, currentModified) = stamp
+        val cached = memoryCache
+        if (
+            cached != null &&
+            cached.owner == owner &&
+            cached.fileLength == currentLength &&
+            cached.lastModified == currentModified
+        ) {
+            return cached.masks
+        }
+        val bytes = store.readBytes()
+        val snapshot = MaskedEmailSnapshotCodec.decode(String(bytes))
+        if (snapshot.owner != owner) {
+            return null
+        }
+        val result = snapshot.masks
+        memoryCache = MemoryEntry(
+            owner = owner,
+            fileLength = currentLength,
+            lastModified = currentModified,
+            masks = result,
+        )
+        result
+    }.getOrNull()
 
     fun peekMemory(id: String): MaskedEmail? = synchronized(lock) {
         memoryCache?.masks?.masks?.find { it.id == id }
@@ -168,11 +180,80 @@ class MaskedEmailCache @Inject constructor(
         synchronized(lock) {
             guard.advance()
             memoryCache = null
-            runCatching {
-                file.delete()
-                stagingFile.delete()
-            }
+            runCatching { store.delete() }
         }
+    }
+}
+
+internal interface SnapshotFileStore {
+    fun fileStamp(): Pair<Long, Long>?
+    fun readBytes(): ByteArray
+    fun writeAtomically(bytes: ByteArray): Pair<Long, Long>?
+    fun delete()
+}
+
+private class EncryptedSnapshotFileStore(
+    private val context: Context,
+) : SnapshotFileStore {
+
+    private val file: File get() = File(context.filesDir, FILE_NAME)
+
+    /**
+     * Staging copy, in its own directory but under the SAME file name.
+     *
+     * The name is not cosmetic: `EncryptedFile` passes `File.getName()` to Tink
+     * as the associated data of the AEAD stream, so a file encrypted as
+     * `masked_emails_cache.bin.tmp` and then renamed can never be decrypted
+     * again — the AAD no longer matches and every read fails the tag check.
+     * Staging in a sibling directory keeps the name identical, so the rename is
+     * transparent.
+     */
+    private val stagingFile: File
+        get() = File(File(context.filesDir, STAGING_DIR).apply { mkdirs() }, FILE_NAME)
+
+    private val masterKey: MasterKey by lazy { appMasterKey(context) }
+
+    private fun encryptedFile(target: File): EncryptedFile {
+        return EncryptedFile.Builder(
+            context,
+            target,
+            masterKey,
+            EncryptedFile.FileEncryptionScheme.AES256_GCM_HKDF_4KB,
+        ).build()
+    }
+
+    override fun fileStamp(): Pair<Long, Long>? {
+        val target = file
+        if (!target.exists()) return null
+        return target.length() to target.lastModified()
+    }
+
+    override fun readBytes(): ByteArray =
+        encryptedFile(file).openFileInput().use { it.readBytes() }
+
+    override fun writeAtomically(bytes: ByteArray): Pair<Long, Long>? {
+        // EncryptedFile refuses to overwrite in place, hence temp file + rename.
+        val staging = stagingFile
+        staging.delete()
+        encryptedFile(staging).openFileOutput().use { out ->
+            out.write(bytes)
+        }
+        // Atomic replace: delete-then-rename loses the last good snapshot
+        // if the process dies between the two.
+        val moved = runCatching {
+            Files.move(staging.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE)
+        }.isSuccess
+        if (!moved) {
+            staging.delete()
+            return null
+        }
+        val target = file
+        return target.length() to target.lastModified()
+    }
+
+    override fun delete() {
+        file.delete()
+        stagingFile.delete()
     }
 
     private companion object {

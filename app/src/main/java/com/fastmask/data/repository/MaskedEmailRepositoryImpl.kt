@@ -88,14 +88,26 @@ class MaskedEmailRepositoryImpl @Inject constructor(
     override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> = mutation {
         withToken { token ->
             val create = params.normalized().getOrElse { return@withToken Result.failure(it) }
-            jmapApi.createMaskedEmail(token, create).map { it.toDomain() }
+            cache.mutate(
+                owner = cacheOwner(token),
+                recordKey = { created -> created.id },
+                action = { jmapApi.createMaskedEmail(token, create).map { it.toDomain() } },
+                patch = { current, created -> current.filterNot { it.id == created.id } + created },
+            )
         }
     }
 
     override suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<Unit> = mutation {
         withToken { token ->
             val normalized = params.normalized().getOrElse { return@withToken Result.failure(it) }
-            jmapApi.updateMaskedEmail(token, id, normalized)
+            cache.mutate(
+                owner = cacheOwner(token),
+                recordKey = { id },
+                action = { jmapApi.updateMaskedEmail(token, id, normalized) },
+                patch = { current, _ ->
+                    current.map { mask -> if (mask.id == id) mask.applyUpdate(normalized) else mask }
+                },
+            )
         }
     }
 
@@ -109,16 +121,33 @@ class MaskedEmailRepositoryImpl @Inject constructor(
      */
     override suspend fun archiveMaskedEmail(id: String): Result<Unit> = mutation {
         withToken { token ->
-            jmapApi.updateMaskedEmail(
-                token = token,
-                id = id,
-                params = UpdateMaskedEmailParams(state = EmailState.DELETED),
+            val archiveParams = UpdateMaskedEmailParams(state = EmailState.DELETED)
+            cache.mutate(
+                owner = cacheOwner(token),
+                recordKey = { id },
+                action = {
+                    jmapApi.updateMaskedEmail(
+                        token = token,
+                        id = id,
+                        params = archiveParams,
+                    )
+                },
+                patch = { current, _ ->
+                    current.map { mask -> if (mask.id == id) mask.applyUpdate(archiveParams) else mask }
+                },
             )
         }
     }
 
     override suspend fun destroyMaskedEmail(id: String): Result<Unit> = mutation {
-        withToken { token -> jmapApi.deleteMaskedEmail(token, id) }
+        withToken { token ->
+            cache.mutate(
+                owner = cacheOwner(token),
+                recordKey = { id },
+                action = { jmapApi.deleteMaskedEmail(token, id) },
+                patch = { current, _ -> current.filterNot { it.id == id } },
+            )
+        }
     }
 }
 

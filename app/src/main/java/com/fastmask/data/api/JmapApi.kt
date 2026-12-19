@@ -1,6 +1,10 @@
 package com.fastmask.data.api
 
 import com.fastmask.core.runSuspendCatching
+import com.fastmask.core.sha256Hex
+import com.fastmask.data.local.JmapSessionStore
+import com.fastmask.data.local.NoOpJmapSessionStore
+import com.fastmask.data.local.PersistedJmapSession
 import com.fastmask.domain.auth.MaskedEmailScopeMissingException
 import com.fastmask.domain.error.AuthRejectedException
 import com.fastmask.domain.error.RateLimitedException
@@ -24,19 +28,31 @@ import javax.inject.Singleton
 @Singleton
 class JmapApi @Inject constructor(
     private val jmapService: JmapService,
-    private val json: Json
+    private val json: Json,
+    private val sessionStore: JmapSessionStore,
 ) {
+    internal constructor(
+        jmapService: JmapService,
+        json: Json,
+    ) : this(jmapService, json, NoOpJmapSessionStore)
+
     private class CachedSession(
-        val token: String,
+        val ownerHash: String,
+        val apiUrl: String,
         val accountId: String,
-        val session: JmapSession,
-    ) {
-        val apiUrl: String get() = session.apiUrl
-    }
+        val fromPersistedStore: Boolean = false,
+    )
+
+    private class StaleSessionException(val original: Throwable) : Exception(original)
 
     @Volatile
     private var cached: CachedSession? = null
     private val sessionMutex = Mutex()
+    // Serializes generation checks, in-memory/persisted session publication, and
+    // `clearSession()` invalidation so an in-flight fetch can never write stale
+    // metadata after sign-out clears it. Never held across network I/O.
+    private val stateLock = Any()
+    private var sessionGeneration = 0L
 
     private fun bearer(token: String) = "Bearer $token"
 
@@ -46,24 +62,97 @@ class JmapApi @Inject constructor(
             onFailure = { Result.failure(it.asDomainFailure()) },
         )
 
-    suspend fun getSession(token: String): Result<JmapSession> = remote { loadSession(token).session }
+    suspend fun getSession(token: String): Result<JmapSession> = remote {
+        fetchAndCacheSession(token).second
+    }
 
-    private suspend fun loadSession(token: String): CachedSession {
+    private suspend fun fetchAndCacheSession(
+        token: String,
+        ownerHash: String = token.sha256Hex(),
+    ): Pair<CachedSession, JmapSession> {
+        val gen = synchronized(stateLock) { sessionGeneration }
         val session = jmapService.getSession(FastmailEndpoints.SESSION_URL, bearer(token))
         require(FastmailEndpoints.isTrustedHttpsUrl(session.apiUrl)) {
             "Untrusted apiUrl in session response"
         }
         val accountId = MaskedEmailScope.accountId(session)
             ?: throw MaskedEmailScopeMissingException()
-        return CachedSession(token, accountId, session).also { cached = it }
+        val resolved = CachedSession(
+            ownerHash = ownerHash,
+            apiUrl = session.apiUrl,
+            accountId = accountId,
+            fromPersistedStore = false,
+        )
+        publishSession(expectedGeneration = gen, resolved = resolved, persist = true)
+        return resolved to session
+    }
+
+    private fun publishSession(
+        expectedGeneration: Long,
+        resolved: CachedSession,
+        persist: Boolean,
+    ) {
+        synchronized(stateLock) {
+            if (sessionGeneration != expectedGeneration) return
+            cached = resolved
+            if (persist) {
+                runCatching {
+                    sessionStore.write(
+                        PersistedJmapSession(
+                            ownerHash = resolved.ownerHash,
+                            apiUrl = resolved.apiUrl,
+                            accountId = resolved.accountId,
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun loadPersistedSession(ownerHash: String): CachedSession? = synchronized(stateLock) {
+        val persisted = runCatching { sessionStore.read() }.getOrNull() ?: return null
+        if (persisted.ownerHash != ownerHash) return null
+        if (persisted.accountId.isBlank() || !FastmailEndpoints.isTrustedHttpsUrl(persisted.apiUrl)) {
+            runCatching { sessionStore.clear() }
+            return null
+        }
+        CachedSession(
+            ownerHash = persisted.ownerHash,
+            apiUrl = persisted.apiUrl,
+            accountId = persisted.accountId,
+            fromPersistedStore = true,
+        ).also { cached = it }
     }
 
     private suspend fun ensureSession(token: String): CachedSession {
-        cached?.takeIf { it.token == token }?.let { return it }
+        val ownerHash = token.sha256Hex()
+        cached?.takeIf {
+            it.ownerHash == ownerHash && FastmailEndpoints.isTrustedHttpsUrl(it.apiUrl)
+        }?.let { return it }
         sessionMutex.withLock {
-            cached?.takeIf { it.token == token }?.let { return it }
-            return loadSession(token)
+            cached?.takeIf {
+                it.ownerHash == ownerHash && FastmailEndpoints.isTrustedHttpsUrl(it.apiUrl)
+            }?.let { return it }
+            loadPersistedSession(ownerHash)?.let { return it }
+            return fetchAndCacheSession(token, ownerHash).first
         }
+    }
+
+    private suspend fun refreshSessionAfterStaleError(
+        token: String,
+        stale: CachedSession,
+    ): CachedSession = sessionMutex.withLock {
+        synchronized(stateLock) {
+            val current = cached
+            if (current != null && !current.fromPersistedStore && current.ownerHash == stale.ownerHash) {
+                return current
+            }
+            if (cached === stale) {
+                cached = null
+            }
+            runCatching { sessionStore.clear() }
+        }
+        fetchAndCacheSession(token, stale.ownerHash).first
     }
 
     suspend fun getMaskedEmails(token: String): Result<List<MaskedEmailDto>> = remote {
@@ -176,7 +265,25 @@ class JmapApi @Inject constructor(
         args: JsonObjectBuilder.() -> Unit,
     ): JsonObject {
         val session = ensureSession(token)
+        return try {
+            executeMethodCall(token, session, method, args)
+        } catch (e: StaleSessionException) {
+            if (!session.fromPersistedStore) throw e.original
+            val refreshed = refreshSessionAfterStaleError(token, session)
+            try {
+                executeMethodCall(token, refreshed, method, args)
+            } catch (retryError: StaleSessionException) {
+                throw retryError.original
+            }
+        }
+    }
 
+    private suspend fun executeMethodCall(
+        token: String,
+        session: CachedSession,
+        method: String,
+        args: JsonObjectBuilder.() -> Unit,
+    ): JsonObject {
         val methodCall = buildJsonArray {
             add(JsonPrimitive(method))
             add(buildJsonObject {
@@ -186,14 +293,21 @@ class JmapApi @Inject constructor(
             add(JsonPrimitive("0"))
         }
 
-        val response = jmapService.executeMethod(
-            url = session.apiUrl,
-            authHeader = bearer(token),
-            request = JmapRequest(
-                using = FastmailEndpoints.CAPABILITIES,
-                methodCalls = listOf(methodCall),
-            ),
-        )
+        val response = try {
+            jmapService.executeMethod(
+                url = session.apiUrl,
+                authHeader = bearer(token),
+                request = JmapRequest(
+                    using = FastmailEndpoints.CAPABILITIES,
+                    methodCalls = listOf(methodCall),
+                ),
+            )
+        } catch (e: HttpException) {
+            if (e.code() == 404 || e.code() == 410) {
+                throw StaleSessionException(e)
+            }
+            throw e
+        }
 
         val methodResponse = response.methodResponses.firstOrNull()
             ?: throw IllegalStateException("Empty response")
@@ -201,13 +315,21 @@ class JmapApi @Inject constructor(
         val data = methodResponse[1] as? JsonObject
         if ((methodResponse[0] as? JsonPrimitive)?.content == "error") {
             val errorType = (data?.get("type") as? JsonPrimitive)?.content
-            throw JmapException("JMAP Error: $errorType")
+            val exception = JmapException("JMAP Error: $errorType")
+            if (errorType == "accountNotFound" || errorType == "unknownCapability") {
+                throw StaleSessionException(exception)
+            }
+            throw exception
         }
         return data ?: throw IllegalStateException("Invalid response format")
     }
 
     fun clearSession() {
-        cached = null
+        synchronized(stateLock) {
+            sessionGeneration++
+            cached = null
+            runCatching { sessionStore.clear() }
+        }
     }
 
     private fun jmapSetException(operation: String, error: JmapSetError): Exception {

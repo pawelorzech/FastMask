@@ -8,6 +8,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.MaskedEmailMetadata
 import com.fastmask.domain.model.UpdateMaskedEmailParams
+import com.fastmask.domain.model.normalized
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrorAction
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
 import javax.inject.Inject
 
 @HiltViewModel
@@ -37,8 +39,11 @@ class MaskedEmailDetailViewModel @Inject constructor(
 
     private var currentEmailId: String = savedStateHandle.get<String>(NavRoutes.ARG_EMAIL_ID).orEmpty()
 
-    // Bumped on every switch of the shown mask. A response is applied only if it was requested
-    // under the current generation, so A -> B -> A cannot apply the first, older A response.
+    internal var clockMillis: () -> Long = System::currentTimeMillis
+
+    // Bumped on every switch of the shown mask or confirmed local mutation. A response is applied
+    // only if it was requested under the current generation, so A -> B -> A (or an older load
+    // landing after a local save) cannot overwrite newer state.
     private var generation = 0
 
     val emailId: String
@@ -87,6 +92,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
         val emailId: String,
         val resetEdits: Boolean,
         val generation: Int,
+        val forceRefresh: Boolean = true,
         val savedDraft: SavedDraft? = null,
         // The reload that follows a successful save or toggle: it ends that operation (clears
         // the spinner) and only then announces Updated. A background load must not end it.
@@ -103,6 +109,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
                     emailId = new.emailId,
                     resetEdits = queued.resetEdits && new.resetEdits,
                     generation = new.generation,
+                    forceRefresh = queued.forceRefresh || new.forceRefresh,
                     savedDraft = new.savedDraft ?: queued.savedDraft,
                     completesUpdate = queued.completesUpdate || new.completesUpdate,
                 )
@@ -122,7 +129,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
 
     init {
         if (currentEmailId.isNotEmpty()) {
-            loadEmail()
+            requestLoad(emailId = currentEmailId, resetEdits = true, forceRefresh = false)
         }
     }
 
@@ -164,25 +171,49 @@ class MaskedEmailDetailViewModel @Inject constructor(
                 peeked?.url.orEmpty()
             },
         )
-        loadEmail(resetEdits = true)
+        requestLoad(emailId = newEmailId, resetEdits = true, forceRefresh = false)
     }
 
-    // resetEdits is false for the reload after a save or toggle: overwriting edited*
-    // there would drop keystrokes typed while the call was in flight.
+    // Explicit refresh / retry always hits the network so cross-device edits or recovery work.
     fun loadEmail(resetEdits: Boolean = true) {
         val targetId = currentEmailId
         if (targetId.isEmpty()) return
-        loadFlight.request(LoadRequest(emailId = targetId, resetEdits = resetEdits, generation = generation))
+        requestLoad(emailId = targetId, resetEdits = resetEdits, forceRefresh = true)
+    }
+
+    private fun requestLoad(emailId: String, resetEdits: Boolean, forceRefresh: Boolean) {
+        loadFlight.request(
+            LoadRequest(
+                emailId = emailId,
+                resetEdits = resetEdits,
+                generation = generation,
+                forceRefresh = forceRefresh,
+            )
+        )
     }
 
     private fun isCurrent(request: LoadRequest): Boolean =
         request.emailId == currentEmailId && request.generation == generation
 
+    private fun isFresh(cachedAt: Instant): Boolean =
+        clockMillis() - cachedAt.toEpochMilli() <= FRESH_CACHE_MS
+
     private suspend fun loadOnce(request: LoadRequest, hadEmail: Boolean) {
         val targetId = request.emailId
         if (!isCurrent(request)) return
-        if (!hadEmail && _uiState.value.email?.id != targetId) {
-            seedFromCache(request)
+        val cachedSnapshot = maskedEmailRepository.cachedMaskedEmails()
+        val cachedMask = cachedSnapshot?.masks?.find { it.id == targetId }
+        if (!isCurrent(request)) return
+        if (!hadEmail && _uiState.value.email?.id != targetId && cachedMask != null) {
+            applyLoadedEmail(cachedMask, request.copy(completesUpdate = false))
+        }
+        if (!request.forceRefresh && cachedSnapshot != null && cachedMask != null && isFresh(cachedSnapshot.cachedAt)) {
+            if (_uiState.value.email != cachedMask) {
+                applyLoadedEmail(cachedMask, request.copy(completesUpdate = false))
+            } else {
+                _uiState.update { it.copy(isLoading = false, error = null) }
+            }
+            return
         }
 
         maskedEmailRepository.getMaskedEmail(targetId).fold(
@@ -222,18 +253,36 @@ class MaskedEmailDetailViewModel @Inject constructor(
         if (request.completesUpdate) _events.send(MaskedEmailDetailEvent.Updated)
     }
 
-    private suspend fun seedFromCache(request: LoadRequest) {
-        val targetId = request.emailId
-        val cached = maskedEmailRepository.cachedMaskedEmails()?.masks?.find { it.id == targetId } ?: return
-        if (!isCurrent(request) || _uiState.value.email?.id == targetId) return
-        applyLoadedEmail(cached, request.copy(completesUpdate = false))
+    private fun applyLoadedEmail(email: MaskedEmail, request: LoadRequest) {
+        applyEmailState(
+            email = email,
+            resetEdits = request.resetEdits,
+            savedDraft = request.savedDraft,
+            completesUpdate = request.completesUpdate,
+        )
     }
 
-    private fun applyLoadedEmail(email: MaskedEmail, request: LoadRequest) {
+    private fun applyConfirmedUpdate(email: MaskedEmail, savedDraft: SavedDraft?) {
+        applyEmailState(
+            email = email,
+            resetEdits = false,
+            savedDraft = savedDraft,
+            completesUpdate = true,
+            clearError = true,
+        )
+    }
+
+    private fun applyEmailState(
+        email: MaskedEmail,
+        resetEdits: Boolean,
+        savedDraft: SavedDraft?,
+        completesUpdate: Boolean,
+        clearError: Boolean = false,
+    ) {
         _uiState.update {
             // Sync back fields whose draft still matches what we just saved (so server-side
             // normalization like figma.com -> https://figma.com settles the draft), while
-            // keeping any keystrokes typed while the save/reload was in flight.
+            // keeping any keystrokes typed while the save was in flight.
             fun refreshedField(
                 draft: String,
                 previous: String?,
@@ -243,42 +292,42 @@ class MaskedEmailDetailViewModel @Inject constructor(
             ): String = when {
                 savedValue != null && draft == savedValue -> fresh.orEmpty()
                 savedStateHandle.contains(draftKey) -> draft
-                request.resetEdits && draft == previous.orEmpty() -> fresh.orEmpty()
+                resetEdits && draft == previous.orEmpty() -> fresh.orEmpty()
                 else -> draft
             }
 
-            val saved = request.savedDraft
             val loaded = it.copy(
                 isLoading = false,
-                updateOperation = if (request.completesUpdate) null else it.updateOperation,
+                updateOperation = if (completesUpdate) null else it.updateOperation,
+                error = if (clearError) null else it.error,
                 email = email,
                 editedDescription = refreshedField(
                     it.editedDescription,
                     it.email?.description,
                     email.description,
-                    saved?.description,
+                    savedDraft?.description,
                     KEY_EDITED_DESCRIPTION,
                 ),
                 editedForDomain = refreshedField(
                     it.editedForDomain,
                     it.email?.forDomain,
                     email.forDomain,
-                    saved?.forDomain,
+                    savedDraft?.forDomain,
                     KEY_EDITED_FOR_DOMAIN,
                 ),
                 editedUrl = refreshedField(
                     it.editedUrl,
                     it.email?.url,
                     email.url,
-                    saved?.url,
+                    savedDraft?.url,
                     KEY_EDITED_URL,
                 ),
             )
-            // A save lands when the reload after it does: only then does the
+            // A save lands when the server confirms it: only then does the
             // draft match the server again and edit mode can close. A failed
             // save, or keystrokes typed while it was in flight, keep the draft
             // and stay in edit mode.
-            if (saved != null && !loaded.hasChanges) {
+            if (savedDraft != null && !loaded.hasChanges) {
                 clearSavedDrafts()
                 loaded.copy(isEditing = false)
             } else {
@@ -336,18 +385,21 @@ class MaskedEmailDetailViewModel @Inject constructor(
         if (targetId.isEmpty() || _uiState.value.isUpdating || _uiState.value.isDeleting) return
         _uiState.update { it.copy(updateOperation = MaskedEmailDetailUpdate.TOGGLE_STATE, error = null) }
         viewModelScope.launch {
-            maskedEmailRepository.updateMaskedEmail(targetId, UpdateMaskedEmailParams(state = newState)).fold(
+            val params = UpdateMaskedEmailParams(state = newState)
+            maskedEmailRepository.updateMaskedEmail(targetId, params).fold(
                 onSuccess = {
                     if (targetId != currentEmailId) return@fold
-                    // Updated is announced by the reload once it lands; it also ends the operation.
-                    loadFlight.request(
-                        LoadRequest(
-                            emailId = targetId,
-                            resetEdits = false,
-                            generation = generation,
-                            completesUpdate = true,
+                    generation++
+                    val current = _uiState.value.email
+                    if (current != null && current.id == targetId) {
+                        applyConfirmedUpdate(
+                            email = current.applyUpdate(params),
+                            savedDraft = null,
                         )
-                    )
+                    } else {
+                        _uiState.update { it.copy(updateOperation = null, error = null) }
+                    }
+                    _events.send(MaskedEmailDetailEvent.Updated)
                 },
                 onFailure = { error ->
                     if (targetId != currentEmailId) return@fold
@@ -378,15 +430,18 @@ class MaskedEmailDetailViewModel @Inject constructor(
             maskedEmailRepository.updateMaskedEmail(targetId, params).fold(
                 onSuccess = {
                     if (targetId != currentEmailId) return@fold
-                    loadFlight.request(
-                        LoadRequest(
-                            emailId = targetId,
-                            resetEdits = false,
-                            generation = generation,
+                    generation++
+                    val normalized = params.normalized().getOrDefault(params)
+                    val current = _uiState.value.email
+                    if (current != null && current.id == targetId) {
+                        applyConfirmedUpdate(
+                            email = current.applyUpdate(normalized),
                             savedDraft = savedDraft,
-                            completesUpdate = true,
                         )
-                    )
+                    } else {
+                        _uiState.update { it.copy(updateOperation = null, error = null) }
+                    }
+                    _events.send(MaskedEmailDetailEvent.Updated)
                 },
                 onFailure = { error ->
                     if (targetId != currentEmailId) return@fold
@@ -429,6 +484,10 @@ class MaskedEmailDetailViewModel @Inject constructor(
                 }
             )
         }
+    }
+
+    companion object {
+        internal const val FRESH_CACHE_MS = 30_000L
     }
 }
 

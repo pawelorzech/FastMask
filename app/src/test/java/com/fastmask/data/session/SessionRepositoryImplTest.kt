@@ -1,14 +1,24 @@
 package com.fastmask.data.session
 
 import android.content.Context
+import com.fastmask.core.sha256Hex
+import com.fastmask.data.api.FastmailEndpoints
 import com.fastmask.data.api.JmapApi
+import com.fastmask.data.api.JmapRequest
+import com.fastmask.data.api.JmapResponse
+import com.fastmask.data.api.JmapService
+import com.fastmask.data.api.JmapSession
 import com.fastmask.data.local.ExportCache
 import com.fastmask.data.local.ExportOutcome
+import com.fastmask.data.local.JmapSessionStore
 import com.fastmask.data.local.MaskedEmailCache
+import com.fastmask.data.local.PersistedJmapSession
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.Session
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertNull
 import io.mockk.coEvery
 import io.mockk.coJustRun
 import io.mockk.every
@@ -129,6 +139,7 @@ class SessionRepositoryImplTest {
 
         assertFalse(export.exists())
         verify { maskCache.clear() }
+        verify { jmapApi.clearSession() }
     }
 
     @Test
@@ -254,5 +265,68 @@ class SessionRepositoryImplTest {
         val thrown = runCatching { repository().signIn("fmu1-token") }.exceptionOrNull()
 
         assertTrue(thrown is kotlinx.coroutines.CancellationException)
+    }
+
+    @Test
+    fun `signOut signIn and enterDemo clear both in-memory and persisted JMAP session metadata`() = runTest {
+        var persisted: PersistedJmapSession? = PersistedJmapSession(
+            ownerHash = "old-token".sha256Hex(),
+            apiUrl = "https://api.fastmail.com/jmap/api/",
+            accountId = "acc-old",
+        )
+        val sessionStore = object : JmapSessionStore {
+            override fun read(): PersistedJmapSession? = persisted
+            override fun write(session: PersistedJmapSession) { persisted = session }
+            override fun clear() { persisted = null }
+        }
+        var sessionFetches = 0
+        val realJmapApi = JmapApi(
+            jmapService = object : JmapService {
+                override suspend fun getSession(url: String, authHeader: String): JmapSession {
+                    sessionFetches++
+                    return JmapSession(
+                        apiUrl = "https://api.fastmail.com/jmap/api/",
+                        primaryAccounts = mapOf(FastmailEndpoints.MASKED_EMAIL_CAPABILITY to "acc-new"),
+                        accounts = emptyMap(),
+                    )
+                }
+
+                override suspend fun executeMethod(
+                    url: String,
+                    authHeader: String,
+                    request: JmapRequest,
+                ): JmapResponse = error("unused")
+            },
+            json = Json { ignoreUnknownKeys = true },
+            sessionStore = sessionStore,
+        )
+        val repo = SessionRepositoryImpl(
+            tokenStorage = tokenStorage,
+            jmapApi = realJmapApi,
+            store = store,
+            demoRepository = demoRepository,
+            exportCache = exportCache,
+            maskCache = maskCache,
+            ioDispatcher = UnconfinedTestDispatcher(),
+        )
+
+        // signOut clears persisted metadata
+        repo.signOut()
+        assertNull(persisted)
+
+        // signIn clears old metadata first, then persists new account's metadata
+        persisted = PersistedJmapSession(
+            ownerHash = "stale-token".sha256Hex(),
+            apiUrl = "https://api.fastmail.com/jmap/api/",
+            accountId = "acc-stale",
+        )
+        assertTrue(repo.signIn("new-token").isSuccess)
+        assertEquals(1, sessionFetches)
+        assertEquals("new-token".sha256Hex(), persisted?.ownerHash)
+        assertEquals("acc-new", persisted?.accountId)
+
+        // enterDemo clears both in-memory and persisted metadata
+        repo.enterDemo()
+        assertNull(persisted)
     }
 }

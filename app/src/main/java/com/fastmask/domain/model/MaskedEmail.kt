@@ -48,6 +48,13 @@ data class MaskedEmail(
 
     val avatarSeed: String
         get() = siteHost ?: email
+
+    fun applyUpdate(params: UpdateMaskedEmailParams): MaskedEmail = copy(
+        state = params.state ?: state,
+        forDomain = params.forDomain ?: forDomain,
+        description = params.description ?: description,
+        url = if (params.clearsUrl) null else params.urlToSet ?: url,
+    )
 }
 
 /** The `@SerialName`s are Fastmail's JMAP wire values. */
