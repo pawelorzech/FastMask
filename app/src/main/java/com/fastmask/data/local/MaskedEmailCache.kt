@@ -1,12 +1,21 @@
 package com.fastmask.data.local
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
 import androidx.security.crypto.EncryptedFile
 import androidx.security.crypto.MasterKey
+import com.fastmask.core.ApplicationScope
+import com.fastmask.core.IoDispatcher
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -24,11 +33,26 @@ import javax.inject.Singleton
  * with a Keystore-backed key and dropped on sign-out.
  */
 @Singleton
-class MaskedEmailCache @Inject constructor(
-    @ApplicationContext private val context: Context,
+class MaskedEmailCache internal constructor(
+    private val filesDirProvider: () -> File,
+    private val appScope: CoroutineScope,
+    private val ioDispatcher: CoroutineDispatcher,
+    private val storage: EncryptedFileStorage,
 ) {
 
-    private val file: File get() = File(context.filesDir, FILE_NAME)
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        @ApplicationScope appScope: CoroutineScope,
+        @IoDispatcher ioDispatcher: CoroutineDispatcher,
+    ) : this(
+        filesDirProvider = { context.filesDir },
+        appScope = appScope,
+        ioDispatcher = ioDispatcher,
+        storage = TinkEncryptedFileStorage(context),
+    )
+
+    private val file: File get() = File(filesDirProvider(), FILE_NAME)
 
     /**
      * Staging copy, in its own directory but under the SAME file name.
@@ -41,24 +65,294 @@ class MaskedEmailCache @Inject constructor(
      * transparent.
      */
     private val stagingFile: File
-        get() = File(File(context.filesDir, STAGING_DIR).apply { mkdirs() }, FILE_NAME)
+        get() = File(File(filesDirProvider(), STAGING_DIR).apply { mkdirs() }, FILE_NAME)
 
-    // Two writers interleaving on one EncryptedFile produce a file whose GCM tag
-    // will not verify.
-    private val lock = Any()
+    // Guards in-memory state transitions (generation/ticket checks, memoryCache updates,
+    // pendingWrite queue, writerJob lifecycle). Never held across disk I/O or Tink, and
+    // never acquired by peekMemory().
+    private val stateLock = Any()
+
+    // Serializes disk reads, encrypted disk writes, and clear() file deletions so two
+    // writers never interleave on one EncryptedFile and clear() cannot race a write.
+    // Lock order if ever nested: always diskLock -> stateLock.
+    private val diskLock = Any()
 
     // Without it a slow fetch re-encrypts the account's masks onto disk after
     // log-out, which `docs/privacy.md` promises removes them.
     private val guard = GenerationGuard()
 
-    private data class MemoryEntry(
+    private class MemoryEntry(
         val owner: String,
         val fileLength: Long,
         val lastModified: Long,
         val masks: CachedMasks,
+        val masksById: Map<String, MaskedEmail>,
+        val generation: Long,
+        val ticket: Long,
     )
 
+    private class PendingWrite(
+        val masks: List<MaskedEmail>,
+        val owner: String,
+        val now: Instant,
+        val generation: Long,
+        val ticket: Long,
+        val cachedMasks: CachedMasks,
+        val masksById: Map<String, MaskedEmail>,
+    )
+
+    @Volatile
     private var memoryCache: MemoryEntry? = null
+
+    private var pendingWrite: PendingWrite? = null
+    private var writerJob: Job? = null
+
+    suspend fun refresh(
+        owner: String,
+        now: Instant = Instant.now(),
+        fetch: suspend () -> Result<List<MaskedEmail>>,
+    ): Result<List<MaskedEmail>> {
+        val generation = guard.current()
+        val ticket = guard.nextTicket()
+        return fetch().onSuccess { masks ->
+            publishAndEnqueue(masks, owner, now, generation, ticket)
+        }
+    }
+
+    private fun publishAndEnqueue(
+        masks: List<MaskedEmail>,
+        owner: String,
+        now: Instant,
+        generation: Long,
+        ticket: Long,
+    ) {
+        if (!guard.isCurrent(generation)) return
+        val cachedMasks = CachedMasks(masks = masks, cachedAt = now)
+        val masksById = masks.associateBy { it.id }
+        synchronized(stateLock) {
+            if (!guard.isCurrent(generation)) return
+            if (!guard.claimWrite(ticket)) return
+            memoryCache = MemoryEntry(
+                owner = owner,
+                fileLength = UNWRITTEN_FILE_STAT,
+                lastModified = UNWRITTEN_FILE_STAT,
+                masks = cachedMasks,
+                masksById = masksById,
+                generation = generation,
+                ticket = ticket,
+            )
+            pendingWrite = PendingWrite(
+                masks = masks,
+                owner = owner,
+                now = now,
+                generation = generation,
+                ticket = ticket,
+                cachedMasks = cachedMasks,
+                masksById = masksById,
+            )
+            ensureWriterScheduledLocked()
+        }
+    }
+
+    private fun ensureWriterScheduledLocked() {
+        if (writerJob != null) return
+        val job = appScope.launch(ioDispatcher, start = CoroutineStart.LAZY) {
+            drainPendingWrites()
+        }
+        writerJob = job
+        job.start()
+    }
+
+    private suspend fun drainPendingWrites() {
+        val myJob = currentCoroutineContext()[Job]
+        try {
+            while (true) {
+                val next = synchronized(stateLock) {
+                    if (writerJob !== myJob) return
+                    val candidate = pendingWrite
+                    if (candidate == null) {
+                        writerJob = null
+                        return
+                    }
+                    pendingWrite = null
+                    candidate
+                }
+                writeToDisk(next)
+            }
+        } finally {
+            synchronized(stateLock) {
+                if (writerJob === myJob) {
+                    writerJob = null
+                }
+            }
+        }
+    }
+
+    private fun writeToDisk(pending: PendingWrite) {
+        synchronized(diskLock) {
+            val superseded = synchronized(stateLock) {
+                !guard.isCurrent(pending.generation) ||
+                    (pendingWrite != null && pendingWrite!!.ticket > pending.ticket)
+            }
+            if (superseded) return
+
+            runCatching {
+                val payload = MaskedEmailSnapshotCodec.payload(pending.masks, pending.owner, pending.now)
+                val encoded = MaskedEmailSnapshotCodec.encode(payload).toByteArray()
+                // EncryptedFile refuses to overwrite in place, hence temp file + rename.
+                val staging = stagingFile
+                staging.delete()
+                storage.write(staging, encoded)
+                if (!guard.isCurrent(pending.generation)) {
+                    staging.delete()
+                    return
+                }
+                // Atomic replace: delete-then-rename loses the last good snapshot
+                // if the process dies between the two.
+                val moved = runCatching {
+                    Files.move(staging.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                }.isSuccess
+                if (!moved) {
+                    staging.delete()
+                } else {
+                    val target = file
+                    val length = target.length()
+                    val modified = target.lastModified()
+                    synchronized(stateLock) {
+                        val current = memoryCache
+                        if (
+                            guard.isCurrent(pending.generation) &&
+                            current != null &&
+                            current.generation == pending.generation &&
+                            current.ticket == pending.ticket
+                        ) {
+                            memoryCache = MemoryEntry(
+                                owner = pending.owner,
+                                fileLength = length,
+                                lastModified = modified,
+                                masks = pending.cachedMasks,
+                                masksById = pending.masksById,
+                                generation = pending.generation,
+                                ticket = pending.ticket,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * A snapshot written for a different owner, or by an older build that wrote
+     * none, is treated as absent. The file name is fixed and the snapshot carries
+     * no addresses of its own to give a mismatch away, so this check is what keeps
+     * account A's masks from being shown to account B if a sign-out cleanup failed.
+     */
+    fun read(owner: String): CachedMasks? = synchronized(diskLock) {
+        val generation = guard.current()
+        val entryBeforeRead = memoryCache
+        val hasPendingWriteForOwner = synchronized(stateLock) {
+            pendingWrite?.owner == owner ||
+                (writerJob != null && entryBeforeRead != null &&
+                    entryBeforeRead.owner == owner &&
+                    entryBeforeRead.fileLength == UNWRITTEN_FILE_STAT)
+        }
+        if (hasPendingWriteForOwner && entryBeforeRead != null && entryBeforeRead.owner == owner) {
+            return@synchronized entryBeforeRead.masks
+        }
+
+        runCatching {
+            val target = file
+            if (!target.exists()) {
+                synchronized(stateLock) {
+                    val current = memoryCache
+                    if (current != null && current.fileLength != UNWRITTEN_FILE_STAT && current === entryBeforeRead) {
+                        memoryCache = null
+                    }
+                }
+                return@synchronized null
+            }
+            val currentLength = target.length()
+            val currentModified = target.lastModified()
+            if (
+                entryBeforeRead != null &&
+                entryBeforeRead.owner == owner &&
+                entryBeforeRead.fileLength == currentLength &&
+                entryBeforeRead.lastModified == currentModified
+            ) {
+                return@synchronized entryBeforeRead.masks
+            }
+            val bytes = storage.read(target)
+            val snapshot = MaskedEmailSnapshotCodec.decode(String(bytes))
+            if (snapshot.owner != owner) {
+                return@synchronized null
+            }
+            val result = snapshot.masks
+            val masksById = result.masks.associateBy { it.id }
+            synchronized(stateLock) {
+                if (guard.isCurrent(generation) && memoryCache === entryBeforeRead) {
+                    memoryCache = MemoryEntry(
+                        owner = owner,
+                        fileLength = currentLength,
+                        lastModified = currentModified,
+                        masks = result,
+                        masksById = masksById,
+                        generation = generation,
+                        ticket = READ_TICKET,
+                    )
+                }
+            }
+            result
+        }.getOrNull()
+    }
+
+    fun peekMemory(id: String): MaskedEmail? = memoryCache?.masksById?.get(id)
+
+    fun clear() {
+        val jobToCancel: Job?
+        synchronized(stateLock) {
+            guard.advance()
+            memoryCache = null
+            pendingWrite = null
+            jobToCancel = writerJob
+            writerJob = null
+        }
+        jobToCancel?.cancel()
+        synchronized(diskLock) {
+            runCatching {
+                file.delete()
+                stagingFile.delete()
+            }
+        }
+    }
+
+    /**
+     * Suspends until all currently queued or in-flight background disk writes finish.
+     */
+    @VisibleForTesting
+    suspend fun awaitPendingWrites() {
+        while (true) {
+            val job = synchronized(stateLock) { writerJob } ?: return
+            job.join()
+        }
+    }
+
+    private companion object {
+        const val FILE_NAME = "masked_emails_cache.bin"
+        const val STAGING_DIR = "cache_staging"
+        const val UNWRITTEN_FILE_STAT = -1L
+        const val READ_TICKET = 0L
+    }
+}
+
+internal interface EncryptedFileStorage {
+    fun write(file: File, bytes: ByteArray)
+    fun read(file: File): ByteArray
+}
+
+private class TinkEncryptedFileStorage(
+    private val context: Context,
+) : EncryptedFileStorage {
 
     private val masterKey: MasterKey by lazy { appMasterKey(context) }
 
@@ -71,113 +365,14 @@ class MaskedEmailCache @Inject constructor(
         ).build()
     }
 
-    suspend fun refresh(
-        owner: String,
-        now: Instant = Instant.now(),
-        fetch: suspend () -> Result<List<MaskedEmail>>,
-    ): Result<List<MaskedEmail>> {
-        val generation = guard.current()
-        val ticket = guard.nextTicket()
-        return fetch().onSuccess { write(it, owner, now, generation, ticket) }
-    }
-
-    private fun write(
-        masks: List<MaskedEmail>,
-        owner: String,
-        now: Instant,
-        generation: Long,
-        ticket: Long,
-    ) {
-        synchronized(lock) {
-            if (!guard.isCurrent(generation)) return
-            if (!guard.claimWrite(ticket)) return
-            runCatching {
-                val payload = MaskedEmailSnapshotCodec.payload(masks, owner, now)
-                // EncryptedFile refuses to overwrite in place, hence temp file + rename.
-                val staging = stagingFile
-                staging.delete()
-                encryptedFile(staging).openFileOutput().use { out ->
-                    out.write(MaskedEmailSnapshotCodec.encode(payload).toByteArray())
-                }
-                // Atomic replace: delete-then-rename loses the last good snapshot
-                // if the process dies between the two.
-                val moved = runCatching {
-                    Files.move(staging.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE)
-                }.isSuccess
-                if (!moved) {
-                    staging.delete()
-                    memoryCache = null
-                } else {
-                    val target = file
-                    memoryCache = MemoryEntry(
-                        owner = owner,
-                        fileLength = target.length(),
-                        lastModified = target.lastModified(),
-                        masks = MaskedEmailSnapshotCodec.decoded(payload).masks,
-                    )
-                }
-            }
+    override fun write(file: File, bytes: ByteArray) {
+        encryptedFile(file).openFileOutput().use { out ->
+            out.write(bytes)
         }
     }
 
-    /**
-     * A snapshot written for a different owner, or by an older build that wrote
-     * none, is treated as absent. The file name is fixed and the snapshot carries
-     * no addresses of its own to give a mismatch away, so this check is what keeps
-     * account A's masks from being shown to account B if a sign-out cleanup failed.
-     */
-    fun read(owner: String): CachedMasks? = synchronized(lock) {
-        runCatching {
-            val target = file
-            if (!target.exists()) {
-                memoryCache = null
-                return@synchronized null
-            }
-            val currentLength = target.length()
-            val currentModified = target.lastModified()
-            val cached = memoryCache
-            if (
-                cached != null &&
-                cached.owner == owner &&
-                cached.fileLength == currentLength &&
-                cached.lastModified == currentModified
-            ) {
-                return@synchronized cached.masks
-            }
-            val bytes = encryptedFile(target).openFileInput().use { it.readBytes() }
-            val snapshot = MaskedEmailSnapshotCodec.decode(String(bytes))
-            if (snapshot.owner != owner) {
-                return@synchronized null
-            }
-            val result = snapshot.masks
-            memoryCache = MemoryEntry(
-                owner = owner,
-                fileLength = currentLength,
-                lastModified = currentModified,
-                masks = result,
-            )
-            result
-        }.getOrNull()
-    }
-
-    fun peekMemory(id: String): MaskedEmail? = synchronized(lock) {
-        memoryCache?.masks?.masks?.find { it.id == id }
-    }
-
-    fun clear() {
-        synchronized(lock) {
-            guard.advance()
-            memoryCache = null
-            runCatching {
-                file.delete()
-                stagingFile.delete()
-            }
-        }
-    }
-
-    private companion object {
-        const val FILE_NAME = "masked_emails_cache.bin"
-        const val STAGING_DIR = "cache_staging"
+    override fun read(file: File): ByteArray {
+        return encryptedFile(file).openFileInput().use { it.readBytes() }
     }
 }
 
@@ -204,7 +399,7 @@ internal object MaskedEmailSnapshotCodec {
     fun decode(text: String): DecodedSnapshot =
         decoded(json.decodeFromString(CachedSnapshot.serializer(), text))
 
-    fun decoded(payload: CachedSnapshot): DecodedSnapshot = DecodedSnapshot(
+    private fun decoded(payload: CachedSnapshot): DecodedSnapshot = DecodedSnapshot(
         owner = payload.owner,
         masks = CachedMasks(
             masks = payload.masks.map { it.toDomain() },
