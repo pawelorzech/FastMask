@@ -48,10 +48,6 @@ internal class CollapsingHeaderState {
         return consumed
     }
 
-    fun expand() {
-        offsetPx = 0f
-    }
-
     /** Stops as soon as the user drags or scrolls the header: the animation must not fight their finger. */
     suspend fun animateExpand(spec: AnimationSpec<Float>) {
         if (offsetPx == 0f) return

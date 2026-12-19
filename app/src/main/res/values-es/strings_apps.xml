@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="more_apps_title">Más del autor</string>
+    <string name="more_apps_summary">%1$d otras apps</string>
     <string name="more_apps_tagline_stash">Leer más tarde, sin conexión, pago único</string>
     <string name="more_apps_tagline_skim">Lector RSS para FreshRSS y Miniflux</string>
     <string name="more_apps_tagline_nib">Cliente de microblogging para Ghost</string>

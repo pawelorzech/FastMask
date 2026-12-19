@@ -9,7 +9,6 @@ import com.fastmask.data.api.JmapResponse
 import com.fastmask.data.api.JmapService
 import com.fastmask.data.api.JmapSession
 import com.fastmask.data.local.ExportCache
-import com.fastmask.data.local.ExportOutcome
 import com.fastmask.data.local.JmapSessionStore
 import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.PersistedJmapSession
@@ -17,8 +16,7 @@ import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.Session
-import kotlinx.serialization.json.Json
-import org.junit.Assert.assertNull
+import com.fastmask.domain.repository.ExportOutcome
 import io.mockk.coEvery
 import io.mockk.coJustRun
 import io.mockk.every
@@ -29,8 +27,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test

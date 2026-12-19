@@ -1,4 +1,4 @@
-package com.fastmask.data.update
+package com.fastmask.domain.model
 
 sealed interface AppUpdateUiState {
     data object Idle : AppUpdateUiState

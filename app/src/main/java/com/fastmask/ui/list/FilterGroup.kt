@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import com.fastmask.R
 import java.text.NumberFormat
 import com.fastmask.ui.components.expressive.ConnectedGap
 import com.fastmask.ui.components.expressive.connectedToggleShapes

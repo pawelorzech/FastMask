@@ -4,13 +4,12 @@ import android.content.Context
 import android.util.Log
 import com.fastmask.BuildConfig
 import com.fastmask.R
+import com.fastmask.core.ErrorMessages
 import com.fastmask.core.runSuspendCatching
-import com.fastmask.ui.common.UiErrors
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.core.IoDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -26,16 +25,30 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 fun interface AppHandOff {
-    fun open(): Boolean
+    fun open(pendingQuickMaskNonce: String?): Boolean
 }
 
 @Singleton
-class QuickMaskRunner @Inject constructor(
-    @ApplicationContext private val context: Context,
+class QuickMaskRunner internal constructor(
+    private val context: Context,
     private val quickMaskCreator: QuickMaskCreator,
     private val notifier: QuickMaskNotifier,
-    @IoDispatcher private val dispatcher: CoroutineDispatcher,
+    private val dispatcher: CoroutineDispatcher,
+    private val nonceStore: QuickMaskNonceStore,
 ) {
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        quickMaskCreator: QuickMaskCreator,
+        notifier: QuickMaskNotifier,
+        @IoDispatcher dispatcher: CoroutineDispatcher,
+    ) : this(
+        context = context,
+        quickMaskCreator = quickMaskCreator,
+        notifier = notifier,
+        dispatcher = dispatcher,
+        nonceStore = QuickMaskHandoffNonces,
+    )
 
     /**
      * A throwable escaping these coroutines would take the PROCESS down. Realistic
@@ -55,8 +68,11 @@ class QuickMaskRunner @Inject constructor(
 
     // A Quick Settings tile gives no feedback until the notification arrives, so
     // impatient taps would otherwise create several real masks that share one
-    // notification.
-    private val createInFlight = AtomicBoolean(false)
+    // notification. Post-unlock resumes that arrive while a launch or handoff is
+    // still winding down are queued behind it so the handoff is never dropped.
+    private val createLock = Any()
+    private var createInFlight = false
+    private var queuedAuthenticatedCreate = false
 
     /**
      * Ids whose undo has already been accepted. The notification's Undo button
@@ -84,13 +100,45 @@ class QuickMaskRunner @Inject constructor(
 
     fun createFromTile(handOff: AppHandOff) = launchCreate(handOff)
 
-    fun createFromShortcut() = launchCreate {
-        openExternalIntent(context, createAppLaunchIntent(context))
+    fun createFromShortcut() = launchCreate { pendingQuickMaskNonce ->
+        val intent = if (pendingQuickMaskNonce != null) {
+            createPendingQuickMaskLaunchIntent(context, pendingQuickMaskNonce)
+        } else {
+            createAppLaunchIntent(context)
+        }
+        openExternalIntent(context, intent)
+    }
+
+    /**
+     * Validates and consumes a one-time in-process handoff [nonce] after
+     * [com.fastmask.ui.lock.AppLockGate] unlocks, then runs authenticated Quick Mask
+     * creation (or queues it behind the currently in-flight operation if the runner
+     * is busy). Returns `true` when the nonce was valid and creation was dispatched
+     * or queued.
+     */
+    fun resumeAfterUnlock(nonce: String): Boolean {
+        val startNow = synchronized(createLock) {
+            if (createInFlight) {
+                if (queuedAuthenticatedCreate) return false
+                if (!nonceStore.consume(nonce)) return false
+                queuedAuthenticatedCreate = true
+                false
+            } else {
+                if (!nonceStore.consume(nonce)) return false
+                createInFlight = true
+                true
+            }
+        }
+        if (startNow) {
+            launchAuthenticatedCreate()
+        }
+        return true
     }
 
     private fun launchCreate(handOff: AppHandOff) {
-        if (!createInFlight.compareAndSet(false, true)) {
-            return
+        synchronized(createLock) {
+            if (createInFlight) return
+            createInFlight = true
         }
         scope.launch {
             try {
@@ -100,30 +148,70 @@ class QuickMaskRunner @Inject constructor(
                     .getOrElse { throwable -> QuickMaskResult.Failed(cause = throwable) }
 
                 when (result) {
-                    is QuickMaskResult.Created -> {
-                        // Run clipboard access on Main and guard it: some OEM
-                        // ClipboardManager implementations construct a Handler on
-                        // the calling thread's Looper, and a clipboard failure
-                        // after the mask is already live on Fastmail must never
-                        // suppress showCreated() (with its Undo button) or report
-                        // a false creation error.
-                        val copied = withContext(Dispatchers.Main) {
-                            copyToClipboard(context, result.email)
-                        }
-                        notifier.showCreated(id = result.id, copied = copied)
-                    }
-                    // Nothing was created on any of these. Signing in, leaving
-                    // demo mode and passing the biometric gate all happen in
-                    // the app — the tile must not be a way around it.
+                    is QuickMaskResult.Created -> deliverCreated(result)
+                    // Nothing was created on any of these. Signing in and leaving
+                    // demo mode use a plain app launch; LockRequired carries a
+                    // one-time in-process nonce so MainActivity can resume Quick
+                    // Mask creation immediately after biometric unlock.
                     QuickMaskResult.NotSignedIn,
-                    QuickMaskResult.DemoMode,
-                    QuickMaskResult.LockRequired -> handOffToApp(handOff)
+                    QuickMaskResult.DemoMode -> handOffToApp(handOff, pendingQuickMaskNonce = null)
+                    QuickMaskResult.LockRequired -> {
+                        val nonce = nonceStore.issue()
+                        handOffToApp(handOff, pendingQuickMaskNonce = nonce)
+                    }
                     is QuickMaskResult.Failed -> notifyFailure(result.cause)
                 }
             } finally {
-                createInFlight.set(false)
+                finishCreateStep()
             }
         }
+    }
+
+    private fun launchAuthenticatedCreate() {
+        scope.launch {
+            try {
+                val result = runSuspendCatching { quickMaskCreator.createAfterUnlock() }
+                    .getOrElse { throwable -> QuickMaskResult.Failed(cause = throwable) }
+
+                when (result) {
+                    is QuickMaskResult.Created -> deliverCreated(result)
+                    QuickMaskResult.NotSignedIn,
+                    QuickMaskResult.DemoMode,
+                    QuickMaskResult.LockRequired -> Unit
+                    is QuickMaskResult.Failed -> notifyFailure(result.cause)
+                }
+            } finally {
+                finishCreateStep()
+            }
+        }
+    }
+
+    private fun finishCreateStep() {
+        val runQueued = synchronized(createLock) {
+            if (queuedAuthenticatedCreate) {
+                queuedAuthenticatedCreate = false
+                true
+            } else {
+                createInFlight = false
+                false
+            }
+        }
+        if (runQueued) {
+            launchAuthenticatedCreate()
+        }
+    }
+
+    private suspend fun deliverCreated(result: QuickMaskResult.Created) {
+        // Run clipboard access on Main and guard it: some OEM
+        // ClipboardManager implementations construct a Handler on
+        // the calling thread's Looper, and a clipboard failure
+        // after the mask is already live on Fastmail must never
+        // suppress showCreated() (with its Undo button) or report
+        // a false creation error.
+        val copied = withContext(Dispatchers.Main) {
+            copyToClipboard(context, result.email)
+        }
+        notifier.showCreated(id = result.id, copied = copied)
     }
 
     /**
@@ -160,20 +248,21 @@ class QuickMaskRunner @Inject constructor(
         }
     }
 
-    private suspend fun handOffToApp(handOff: AppHandOff) {
+    private suspend fun handOffToApp(handOff: AppHandOff, pendingQuickMaskNonce: String?) {
         withContext(Dispatchers.Main) {
-            val opened = runCatching { handOff.open() }.getOrElse { throwable ->
+            val opened = runCatching { handOff.open(pendingQuickMaskNonce) }.getOrElse { throwable ->
                 if (BuildConfig.DEBUG) Log.w(TAG, "could not open the app", throwable)
                 false
             }
             if (!opened) {
+                nonceStore.consume(pendingQuickMaskNonce)
                 notifier.showFailure(messageRes = R.string.error_generic)
             }
         }
     }
 
     private fun notifyFailure(throwable: Throwable?) {
-        notifier.showFailure(UiErrors.messageRes(throwable, R.string.error_create_mask))
+        notifier.showFailure(ErrorMessages.messageRes(throwable, R.string.error_create_mask))
     }
 
     private companion object {

@@ -2,11 +2,14 @@
 
 package com.fastmask.ui.auth
 
+import androidx.lifecycle.SavedStateHandle
 import com.fastmask.R
 import com.fastmask.domain.auth.MaskedEmailScopeMissingException
 import com.fastmask.domain.auth.TokenFormat
+import com.fastmask.domain.model.Session
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.MainDispatcherRule
+import com.fastmask.ui.navigation.NavRoutes
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -26,7 +29,10 @@ class LoginViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private fun vm(session: FakeSessionRepository) = LoginViewModel(session)
+    private fun vm(
+        session: FakeSessionRepository,
+        savedStateHandle: SavedStateHandle = SavedStateHandle(),
+    ) = LoginViewModel(session, savedStateHandle)
 
     // --- token hygiene (regression: token retained in UI state) ------------
 
@@ -558,5 +564,61 @@ class LoginViewModelTest {
         advanceUntilIdle()
 
         assertEquals(false, viewModel.uiState.value.isLoading)
+    }
+
+    // --- modal reauthentication and active account guards -------------------
+
+    @Test
+    fun `modal reauthentication blocks demo mode entry`() = runTest {
+        val session = FakeSessionRepository(initial = Session.SIGNED_OUT)
+        val viewModel = vm(
+            session = session,
+            savedStateHandle = SavedStateHandle(mapOf(NavRoutes.ARG_LOGIN_MODAL to true)),
+        )
+        viewModel.onTokenChange("fmu1-in-progress")
+
+        viewModel.enterDemoMode()
+        var received: LoginEvent? = null
+        val job = launch { received = viewModel.events.first() }
+        advanceUntilIdle()
+        job.cancel()
+
+        assertEquals(0, session.enterDemoCalls)
+        assertNull(received)
+        assertNull(viewModel.uiState.value.operation)
+        assertEquals("fmu1-in-progress", viewModel.uiState.value.token)
+    }
+
+    @Test
+    fun `active account session blocks demo mode entry`() = runTest {
+        val session = FakeSessionRepository(initial = Session.ACCOUNT)
+        val viewModel = vm(session)
+        viewModel.onTokenChange("fmu1-in-progress")
+
+        viewModel.enterDemoMode()
+        var received: LoginEvent? = null
+        val job = launch { received = viewModel.events.first() }
+        advanceUntilIdle()
+        job.cancel()
+
+        assertEquals(0, session.enterDemoCalls)
+        assertNull(received)
+        assertNull(viewModel.uiState.value.operation)
+        assertEquals("fmu1-in-progress", viewModel.uiState.value.token)
+    }
+
+    @Test
+    fun `demo entry succeeds from an existing demo session when not modal`() = runTest {
+        val session = FakeSessionRepository(initial = Session.DEMO)
+        val viewModel = vm(session)
+
+        viewModel.enterDemoMode()
+        var received: LoginEvent? = null
+        val job = launch { received = viewModel.events.first() }
+        advanceUntilIdle()
+        job.cancel()
+
+        assertEquals(1, session.enterDemoCalls)
+        assertEquals(LoginEvent.EnterDemo, received)
     }
 }

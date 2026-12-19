@@ -3,12 +3,10 @@ package com.fastmask.data.crash
 import android.content.Context
 import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.preferencesDataStore
+import com.fastmask.data.local.BooleanPreferenceMigration
 import com.fastmask.data.local.settingsDataStore
-import kotlinx.coroutines.flow.first
 
 val Context.crashReportingDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "crash_reporting",
@@ -23,21 +21,5 @@ val Context.crashReportingDataStore: DataStore<Preferences> by preferencesDataSt
  * choice.
  */
 internal class CrashOptOutMigration(
-    private val oldStore: DataStore<Preferences>,
-) : DataMigration<Preferences> {
-
-    override suspend fun shouldMigrate(currentData: Preferences): Boolean =
-        CrashReporting.KEY !in currentData && oldValue() != null
-
-    override suspend fun migrate(currentData: Preferences): Preferences {
-        val value = oldValue() ?: return currentData
-        return currentData.toMutablePreferences().apply { this[CrashReporting.KEY] = value }
-    }
-
-    override suspend fun cleanUp() {
-        oldStore.edit { preferences: MutablePreferences -> preferences.remove(CrashReporting.KEY) }
-    }
-
-    private suspend fun oldValue(): Boolean? =
-        oldStore.data.first().asMap()[CrashReporting.KEY] as? Boolean
-}
+    oldStore: DataStore<Preferences>,
+) : DataMigration<Preferences> by BooleanPreferenceMigration(oldStore, CrashReporting.KEY)

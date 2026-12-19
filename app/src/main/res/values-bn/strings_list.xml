@@ -6,4 +6,5 @@
     <string name="list_section_this_month">এই মাস</string>
     <string name="list_section_earlier">আগের</string>
     <string name="list_fab_close_menu">মেনু বন্ধ করুন</string>
+    <string name="list_more_actions">আরও অ্যাকশন</string>
 </resources>
