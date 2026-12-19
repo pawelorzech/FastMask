@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="more_apps_title">Ещё от автора</string>
+    <string name="more_apps_summary">Ещё %1$d приложений</string>
     <string name="more_apps_tagline_stash">Читать позже, офлайн, оплата один раз</string>
     <string name="more_apps_tagline_skim">RSS-ридер для FreshRSS и Miniflux</string>
     <string name="more_apps_tagline_nib">Клиент для микроблогов на Ghost</string>

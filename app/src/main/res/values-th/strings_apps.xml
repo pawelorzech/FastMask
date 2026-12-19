@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="more_apps_title">แอปอื่นจากผู้พัฒนา</string>
+    <string name="more_apps_summary">อีก %1$d แอป</string>
     <string name="more_apps_tagline_stash">อ่านทีหลัง ออฟไลน์ จ่ายครั้งเดียว</string>
     <string name="more_apps_tagline_skim">โปรแกรมอ่าน RSS สำหรับ FreshRSS และ Miniflux</string>
     <string name="more_apps_tagline_nib">ไคลเอนต์ไมโครบล็อกสำหรับ Ghost</string>
