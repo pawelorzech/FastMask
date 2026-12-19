@@ -138,4 +138,45 @@ class QuickMaskCreatorTest {
         assertEquals(false, creator(repo = repo).undo("created"))
         assertEquals(1, repo.destroyCalls)
     }
+
+    // --- post-unlock creation -----------------------------------------------
+
+    @Test
+    fun `createAfterUnlock creates a mask when app lock is enabled and session is account`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+
+        val result = creator(
+            repo = repo,
+            session = Session.ACCOUNT,
+            lock = FakeAppLockSetting(enabled = true),
+        ).createAfterUnlock()
+
+        assertEquals(1, repo.createCalls)
+        assertEquals(QuickMaskResult.Created(id = "created", email = "created@fastmail.com"), result)
+    }
+
+    @Test
+    fun `createAfterUnlock still rejects signed out and demo sessions`() = runTest {
+        val signedOutRepo = FakeMaskedEmailRepository()
+        val demoRepo = FakeMaskedEmailRepository()
+
+        assertEquals(
+            QuickMaskResult.NotSignedIn,
+            creator(
+                repo = signedOutRepo,
+                session = Session.SIGNED_OUT,
+                lock = FakeAppLockSetting(enabled = true),
+            ).createAfterUnlock(),
+        )
+        assertEquals(
+            QuickMaskResult.DemoMode,
+            creator(
+                repo = demoRepo,
+                session = Session.DEMO,
+                lock = FakeAppLockSetting(enabled = true),
+            ).createAfterUnlock(),
+        )
+        assertEquals(0, signedOutRepo.createCalls)
+        assertEquals(0, demoRepo.createCalls)
+    }
 }
