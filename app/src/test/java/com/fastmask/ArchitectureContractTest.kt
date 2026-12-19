@@ -1,6 +1,7 @@
 package com.fastmask
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -47,31 +48,111 @@ class ArchitectureContractTest {
 
     @Test
     fun topLevelPackagesHaveNoCircularDependencies() {
-        val cycles = findPackageCycles(
+        val cyclicEdges = findCyclicPackageEdges(
             pkgRegex = Regex("""^package\s+com\.fastmask\.([a-z0-9_]+)"""),
             importRegex = Regex("""^import\s+com\.fastmask\.([a-z0-9_]+)\."""),
         )
         assertMatchesAllowlist(
             rule = "Top-level packages must have no circular dependencies",
-            actual = cycles.associateWith { it },
-            allowed = LEGACY_TOP_LEVEL_CYCLES,
+            actual = cyclicEdges.associateWith { it },
+            allowed = LEGACY_TOP_LEVEL_CYCLIC_EDGES,
         )
     }
 
     @Test
     fun secondLevelPackagesHaveNoCircularDependencies() {
-        val cycles = findPackageCycles(
+        val cyclicEdges = findCyclicPackageEdges(
             pkgRegex = Regex("""^package\s+com\.fastmask\.([a-z0-9_]+(?:\.[a-z0-9_]+)?)"""),
             importRegex = Regex("""^import\s+com\.fastmask\.([a-z0-9_]+(?:\.[a-z0-9_]+)?)\."""),
         )
         assertMatchesAllowlist(
             rule = "Second-level packages must have no circular dependencies",
-            actual = cycles.associateWith { it },
-            allowed = LEGACY_SECOND_LEVEL_CYCLES,
+            actual = cyclicEdges.associateWith { it },
+            allowed = LEGACY_SECOND_LEVEL_CYCLIC_EDGES,
         )
     }
 
-    private fun findPackageCycles(pkgRegex: Regex, importRegex: Regex): Set<String> {
+    @Test
+    fun stronglyConnectedEdgesDetectSecondCycleAddedToAllowlistedGroup() {
+        // Regression test: sorted DFS back-edge enumeration misses adding c -> d when
+        // a -> b -> d -> a is already allowlisted and a -> c exists, because d is already
+        // finished via b before c is explored.
+        val baselineGraph = mapOf(
+            "a" to setOf("b", "c"),
+            "b" to setOf("d"),
+            "d" to setOf("a"),
+        )
+        val allowlist = findStronglyConnectedEdges(baselineGraph)
+        assertEquals(setOf("a -> b", "b -> d", "d -> a"), allowlist)
+
+        val graphWithSecondCycle = mapOf(
+            "a" to setOf("b", "c"),
+            "b" to setOf("d"),
+            "c" to setOf("d"),
+            "d" to setOf("a"),
+        )
+        val updatedEdges = findStronglyConnectedEdges(graphWithSecondCycle)
+        assertEquals(
+            setOf("a -> b", "a -> c", "b -> d", "c -> d", "d -> a"),
+            updatedEdges,
+        )
+
+        val error = runCatching {
+            assertMatchesAllowlist(
+                rule = "Synthetic cycle check",
+                actual = updatedEdges.associateWith { it },
+                allowed = allowlist,
+            )
+        }.exceptionOrNull()
+        assertTrue("Expected ratchet failure when adding c -> d", error is AssertionError)
+        assertTrue(error?.message.orEmpty().contains("a -> c"))
+        assertTrue(error?.message.orEmpty().contains("c -> d"))
+    }
+
+    @Test
+    fun stronglyConnectedEdgesDetectNewChordInsideExistingCyclicGroup() {
+        val baselineGraph = mapOf(
+            "a" to setOf("b"),
+            "b" to setOf("d"),
+            "d" to setOf("a"),
+        )
+        val allowlist = findStronglyConnectedEdges(baselineGraph)
+        assertEquals(setOf("a -> b", "b -> d", "d -> a"), allowlist)
+
+        val graphWithChord = mapOf(
+            "a" to setOf("b"),
+            "b" to setOf("a", "d"),
+            "d" to setOf("a"),
+        )
+        val updatedEdges = findStronglyConnectedEdges(graphWithChord)
+        assertEquals(setOf("a -> b", "b -> a", "b -> d", "d -> a"), updatedEdges)
+
+        val error = runCatching {
+            assertMatchesAllowlist(
+                rule = "Synthetic chord check",
+                actual = updatedEdges.associateWith { it },
+                allowed = allowlist,
+            )
+        }.exceptionOrNull()
+        assertTrue("Expected ratchet failure when adding internal chord b -> a", error is AssertionError)
+        assertTrue(error?.message.orEmpty().contains("b -> a"))
+    }
+
+    @Test
+    fun stronglyConnectedEdgesIgnoreAcyclicAndBridgeEdges() {
+        val graph = mapOf(
+            "a" to setOf("b"),
+            "b" to setOf("a", "c"),
+            "c" to setOf("d"),
+            "d" to setOf("c", "e"),
+        )
+        assertEquals(
+            setOf("a -> b", "b -> a", "c -> d", "d -> c"),
+            findStronglyConnectedEdges(graph),
+        )
+    }
+
+    private fun findCyclicPackageEdges(pkgRegex: Regex, importRegex: Regex): Set<String> {
         val edges = mutableMapOf<String, MutableSet<String>>()
         for (file in mainJavaDir.walkTopDown().filter { it.extension == "kt" }.sortedBy { it.invariantSeparatorsPath }) {
             val lines = file.readLines()
@@ -82,27 +163,74 @@ class ArchitectureContractTest {
                 if (target != owner) deps.add(target)
             }
         }
+        return findStronglyConnectedEdges(edges)
+    }
 
-        val visiting = mutableSetOf<String>()
-        val visited = mutableSetOf<String>()
-        val cycles = linkedSetOf<String>()
-        fun dfs(node: String, path: List<String>) {
-            visiting.add(node)
-            for (next in edges[node].orEmpty().sorted()) {
-                if (next in visiting) {
-                    val start = path.indexOf(next)
-                    cycles.add((path.subList(start, path.size) + next).joinToString(" -> "))
-                } else if (next !in visited) {
-                    dfs(next, path + next)
+    /**
+     * Computes all directed edges whose endpoints belong to the same strongly connected component
+     * (via Tarjan's algorithm). An edge participates in at least one directed cycle iff both of its
+     * endpoints lie in the same SCC, so ratcheting these edges catches any new cycle or new edge
+     * added inside an existing cyclic group without traversal-order blind spots.
+     */
+    internal fun findStronglyConnectedEdges(edges: Map<String, Set<String>>): Set<String> {
+        val nodes = (edges.keys + edges.values.flatten()).sorted()
+        var nextIndex = 0
+        val index = mutableMapOf<String, Int>()
+        val lowlink = mutableMapOf<String, Int>()
+        val onStack = mutableSetOf<String>()
+        val stack = ArrayDeque<String>()
+        val sccs = mutableListOf<Set<String>>()
+
+        fun strongConnect(v: String) {
+            index[v] = nextIndex
+            lowlink[v] = nextIndex
+            nextIndex++
+            stack.addLast(v)
+            onStack.add(v)
+
+            for (w in edges[v].orEmpty().sorted()) {
+                if (w !in index) {
+                    strongConnect(w)
+                    lowlink[v] = minOf(lowlink.getValue(v), lowlink.getValue(w))
+                } else if (w in onStack) {
+                    lowlink[v] = minOf(lowlink.getValue(v), index.getValue(w))
                 }
             }
-            visiting.remove(node)
-            visited.add(node)
+
+            if (lowlink.getValue(v) == index.getValue(v)) {
+                val component = linkedSetOf<String>()
+                while (true) {
+                    val w = stack.removeLast()
+                    onStack.remove(w)
+                    component.add(w)
+                    if (w == v) break
+                }
+                sccs.add(component)
+            }
         }
-        for (node in edges.keys.sorted()) {
-            if (node !in visited) dfs(node, listOf(node))
+
+        for (node in nodes) {
+            if (node !in index) strongConnect(node)
         }
-        return cycles
+
+        val cyclicEdges = sortedSetOf<String>()
+        for (scc in sccs) {
+            if (scc.size > 1) {
+                for (u in scc) {
+                    for (v in edges[u].orEmpty()) {
+                        if (v in scc) {
+                            cyclicEdges.add("$u -> $v")
+                        }
+                    }
+                }
+            } else {
+                val only = scc.single()
+                if (only in edges[only].orEmpty()) {
+                    cyclicEdges.add("$only -> $only")
+                }
+            }
+        }
+        return cyclicEdges
     }
 
     private fun assertMatchesAllowlist(
@@ -147,28 +275,51 @@ class ArchitectureContractTest {
             "quickmask/QuickMaskRunner.kt -> import com.fastmask.ui.common.UiErrors",
         )
 
-        val LEGACY_TOP_LEVEL_CYCLES: Set<String> = emptySet()
+        val LEGACY_TOP_LEVEL_CYCLIC_EDGES: Set<String> = emptySet()
 
-        // Pre-existing second-level UI package cycles; remove entries as follow-up refactors resolve them.
-        val LEGACY_SECOND_LEVEL_CYCLES: Set<String> = setOf(
-            "ui.adaptive -> ui.components -> ui.adaptive",
-            "ui.adaptive -> ui.create -> ui.adaptive",
-            "ui.adaptive -> ui.create -> ui.navigation -> ui.adaptive",
-            "ui.adaptive -> ui.create -> ui.navigation -> ui.detail -> ui.adaptive",
-            "ui.adaptive -> ui.create -> ui.navigation -> ui.detail -> ui.list -> ui.adaptive",
-            "ui.adaptive -> ui.create -> ui.navigation -> ui.settings -> ui.adaptive",
-            "ui.common -> ui.adaptive -> ui.components -> ui.common",
-            "ui.common -> ui.adaptive -> ui.create -> ui.common",
-            "ui.common -> ui.adaptive -> ui.create -> ui.navigation -> ui.auth -> ui.common",
-            "ui.common -> ui.adaptive -> ui.create -> ui.navigation -> ui.detail -> ui.common",
-            "ui.common -> ui.adaptive -> ui.create -> ui.navigation -> ui.detail -> ui.list -> ui.common",
-            "ui.common -> ui.adaptive -> ui.create -> ui.navigation -> ui.pro -> ui.common",
-            "ui.common -> ui.adaptive -> ui.create -> ui.navigation -> ui.settings -> ui.common",
-            "ui.common -> ui.adaptive -> ui.create -> ui.navigation -> ui.settings -> ui.lock -> ui.common",
-            "ui.common -> ui.adaptive -> ui.create -> ui.navigation -> ui.welcome -> ui.common",
-            "ui.create -> ui.navigation -> ui.create",
-            "ui.navigation -> ui.detail -> ui.navigation",
-            "ui.navigation -> ui.pro -> ui.navigation",
+        // Pre-existing SCC-internal second-level UI package edges; remove entries as follow-up refactors resolve them.
+        val LEGACY_SECOND_LEVEL_CYCLIC_EDGES: Set<String> = setOf(
+            "ui.adaptive -> ui.components",
+            "ui.adaptive -> ui.create",
+            "ui.adaptive -> ui.detail",
+            "ui.adaptive -> ui.list",
+            "ui.auth -> ui.common",
+            "ui.auth -> ui.components",
+            "ui.common -> ui.adaptive",
+            "ui.components -> ui.adaptive",
+            "ui.components -> ui.common",
+            "ui.create -> ui.adaptive",
+            "ui.create -> ui.common",
+            "ui.create -> ui.components",
+            "ui.create -> ui.navigation",
+            "ui.detail -> ui.adaptive",
+            "ui.detail -> ui.common",
+            "ui.detail -> ui.components",
+            "ui.detail -> ui.list",
+            "ui.detail -> ui.navigation",
+            "ui.list -> ui.adaptive",
+            "ui.list -> ui.common",
+            "ui.list -> ui.components",
+            "ui.lock -> ui.common",
+            "ui.lock -> ui.components",
+            "ui.navigation -> ui.adaptive",
+            "ui.navigation -> ui.auth",
+            "ui.navigation -> ui.create",
+            "ui.navigation -> ui.detail",
+            "ui.navigation -> ui.list",
+            "ui.navigation -> ui.pro",
+            "ui.navigation -> ui.settings",
+            "ui.navigation -> ui.welcome",
+            "ui.pro -> ui.common",
+            "ui.pro -> ui.components",
+            "ui.pro -> ui.navigation",
+            "ui.settings -> ui.adaptive",
+            "ui.settings -> ui.common",
+            "ui.settings -> ui.components",
+            "ui.settings -> ui.lock",
+            "ui.settings -> ui.pro",
+            "ui.welcome -> ui.common",
+            "ui.welcome -> ui.components",
         )
     }
 }
