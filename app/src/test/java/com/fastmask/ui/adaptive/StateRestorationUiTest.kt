@@ -40,7 +40,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class StateRestorationUiTest {
-
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
@@ -75,9 +74,10 @@ class StateRestorationUiTest {
         val restorationTester = StateRestorationTester(composeRule)
         val handle = SavedStateHandle()
         val repo = FakeMaskedEmailRepository()
-        val trigger = object : ReviewTrigger {
-            override suspend fun onMaskCreated() = Unit
-        }
+        val trigger =
+            object : ReviewTrigger {
+                override suspend fun onMaskCreated() = Unit
+            }
 
         restorationTester.setContent {
             val vm = remember { CreateMaskedEmailViewModel(handle, repo, trigger) }

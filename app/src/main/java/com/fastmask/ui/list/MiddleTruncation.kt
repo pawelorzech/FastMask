@@ -18,7 +18,10 @@ internal const val MIDDLE_ELLIPSIS = '…'
  * [keep] characters of [text] around an ellipsis. The extra character goes to the end: two masks
  * with a long shared prefix differ at the end (`…wyprzed.k3fz` vs `…wyprzed.k3fa`).
  */
-internal fun middleCut(text: String, keep: Int): String {
+internal fun middleCut(
+    text: String,
+    keep: Int,
+): String {
     val kept = keep.coerceIn(0, text.length)
     val tail = (kept + 1) / 2
     val head = kept - tail
@@ -29,7 +32,10 @@ internal fun middleCut(text: String, keep: Int): String {
  * The longest middle-cut form of [text] for which [fits] holds; [text] itself when it fits whole.
  * [fits] must be monotonic in length (a shorter cut never fits worse), which text measurement is.
  */
-internal fun middleTruncated(text: String, fits: (String) -> Boolean): String {
+internal fun middleTruncated(
+    text: String,
+    fits: (String) -> Boolean,
+): String {
     if (fits(text)) return text
     var best = middleCut(text, 0)
     var lo = 1
@@ -63,20 +69,22 @@ internal fun MiddleTruncatedText(
     val measurer = rememberTextMeasurer()
     BoxWithConstraints(modifier) {
         val width = constraints.maxWidth
-        val shown = remember(text, width, style, maxLines, measurer) {
-            if (width == Constraints.Infinity) {
-                text
-            } else {
-                middleTruncated(text) { candidate ->
-                    !measurer.measure(
-                        text = display(candidate),
-                        style = style,
-                        maxLines = maxLines,
-                        constraints = Constraints(maxWidth = width),
-                    ).hasVisualOverflow
+        val shown =
+            remember(text, width, style, maxLines, measurer) {
+                if (width == Constraints.Infinity) {
+                    text
+                } else {
+                    middleTruncated(text) { candidate ->
+                        !measurer
+                            .measure(
+                                text = display(candidate),
+                                style = style,
+                                maxLines = maxLines,
+                                constraints = Constraints(maxWidth = width),
+                            ).hasVisualOverflow
+                    }
                 }
             }
-        }
         Text(
             text = display(shown),
             style = style,

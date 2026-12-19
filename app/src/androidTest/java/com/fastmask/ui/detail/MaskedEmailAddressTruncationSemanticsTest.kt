@@ -32,7 +32,6 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class MaskedEmailAddressTruncationSemanticsTest {
-
     @get:Rule
     val compose = createComposeRule()
 
@@ -62,7 +61,8 @@ class MaskedEmailAddressTruncationSemanticsTest {
         }
 
         // The description, domain and url rows all show the same long value.
-        compose.onAllNodes(hasText(longValue), useUnmergedTree = true)
+        compose
+            .onAllNodes(hasText(longValue), useUnmergedTree = true)
             .fetchSemanticsNodes()
             .also { check(it.isNotEmpty()) { "no metadata row showed the value" } }
             .forEach { assertFalse("a metadata value must wrap, not be ellipsized", overflowOf(it)) }

@@ -9,14 +9,17 @@ package com.fastmask.domain.analytics
  * measured through Play Console's built-in reports.
  */
 interface MonetizationAnalytics {
-
     /**
      * @param source where the event originated (e.g. "settings", "accent",
      *   "app_lock", "export") — never user data.
      * @param detail coarse machine detail (e.g. an error code name) —
      *   never purchase tokens, order ids, or personal data.
      */
-    fun track(event: MonetizationEvent, source: String? = null, detail: String? = null)
+    fun track(
+        event: MonetizationEvent,
+        source: String? = null,
+        detail: String? = null,
+    )
 }
 
 enum class MonetizationEvent {

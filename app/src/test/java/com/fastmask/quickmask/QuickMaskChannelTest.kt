@@ -9,7 +9,6 @@ import org.junit.Test
  * invariant worth a test is that this clean-up never deletes the channel in use.
  */
 class QuickMaskChannelTest {
-
     @Test
     fun `the current channel is never in the stale list`() {
         // staleIds feeds deleteNotificationChannel. Deleting the channel we just created removes

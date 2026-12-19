@@ -2,8 +2,8 @@ package com.fastmask.ui.components
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,10 +33,15 @@ import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrorAction
 
+private class Recovery(
+    @StringRes val label: Int,
+    val onClick: () -> Unit,
+)
 
-private class Recovery(@StringRes val label: Int, val onClick: () -> Unit)
-
-private fun UiError.recovery(onRetry: () -> Unit, onReauthenticate: () -> Unit): Recovery? =
+private fun UiError.recovery(
+    onRetry: () -> Unit,
+    onReauthenticate: () -> Unit,
+): Recovery? =
     when (action) {
         UiErrorAction.REAUTHENTICATE -> Recovery(R.string.settings_signin_with_fastmail, onReauthenticate)
         UiErrorAction.RETRY -> Recovery(R.string.error_retry, onRetry)
@@ -55,11 +60,12 @@ internal fun InlineErrorBanner(
 ) {
     val recovery = error.recovery(onRetry, onReauthenticate)
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            // Keep the recovery button a separate semantics node: merging
-            // descendants would hide it from TalkBack.
-            .politeLiveRegion(),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                // Keep the recovery button a separate semantics node: merging
+                // descendants would hide it from TalkBack.
+                .politeLiveRegion(),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
@@ -83,9 +89,10 @@ internal fun InlineErrorBanner(
                 TextButton(
                     onClick = recovery.onClick,
                     enabled = actionEnabled,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                    ),
+                    colors =
+                        ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        ),
                 ) {
                     Text(stringResource(recovery.label), style = MaterialTheme.typography.labelLargeEmphasized)
                 }
@@ -121,12 +128,13 @@ internal fun ErrorState(
         illustrationShape = heroShape,
         illustrationContainer = MaterialTheme.colorScheme.errorContainer,
         illustrationContent = MaterialTheme.colorScheme.onErrorContainer,
-        action = recovery?.let {
-            {
-                FilledTonalButton(onClick = it.onClick) {
-                    Text(stringResource(it.label))
+        action =
+            recovery?.let {
+                {
+                    FilledTonalButton(onClick = it.onClick) {
+                        Text(stringResource(it.label))
+                    }
                 }
-            }
-        },
+            },
     )
 }

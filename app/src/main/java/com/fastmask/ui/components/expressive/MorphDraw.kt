@@ -10,7 +10,12 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.graphics.shapes.Morph
 
 /** MaterialShapes polygons are normalized to a 1x1 box; [matrix] is caller-kept scratch space so nothing is allocated per frame. */
-internal fun Morph.toScaledPath(progress: Float, size: Size, path: Path, matrix: Matrix) {
+internal fun Morph.toScaledPath(
+    progress: Float,
+    size: Size,
+    path: Path,
+    matrix: Matrix,
+) {
     path.rewind()
     toPath(progress = progress, path = path)
     matrix.reset()
@@ -27,11 +32,12 @@ internal fun Modifier.drawMorph(
     morph: () -> Morph,
     progress: () -> Float,
     paint: DrawScope.(Path) -> Unit,
-): Modifier = drawWithCache {
-    val path = Path()
-    val matrix = Matrix()
-    onDrawBehind {
-        morph().toScaledPath(progress(), size, path, matrix)
-        paint(path)
+): Modifier =
+    drawWithCache {
+        val path = Path()
+        val matrix = Matrix()
+        onDrawBehind {
+            morph().toScaledPath(progress(), size, path, matrix)
+            paint(path)
+        }
     }
-}

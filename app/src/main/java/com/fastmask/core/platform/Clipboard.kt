@@ -15,15 +15,21 @@ import com.fastmask.R
  *
  * Never throws (some OEM clipboard implementations do).
  */
-fun copyToClipboard(context: Context, value: String): Boolean = runCatching {
-    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        ?: return@runCatching false
-    val clip = ClipData.newPlainText(context.getString(R.string.app_name), value)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        clip.description.extras = PersistableBundle().apply {
-            putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+fun copyToClipboard(
+    context: Context,
+    value: String,
+): Boolean =
+    runCatching {
+        val cm =
+            context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                ?: return@runCatching false
+        val clip = ClipData.newPlainText(context.getString(R.string.app_name), value)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            clip.description.extras =
+                PersistableBundle().apply {
+                    putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+                }
         }
-    }
-    cm.setPrimaryClip(clip)
-    true
-}.getOrDefault(false)
+        cm.setPrimaryClip(clip)
+        true
+    }.getOrDefault(false)

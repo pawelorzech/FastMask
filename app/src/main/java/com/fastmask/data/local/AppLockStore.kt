@@ -46,36 +46,41 @@ val Context.appLockDataStore: DataStore<Preferences> by preferencesDataStore(
 class AppLockStore(
     private val dataStore: DataStore<Preferences>,
 ) : AppLockSetting {
-
     @Inject
-    constructor(@ApplicationContext context: Context) : this(context.appLockDataStore)
+    constructor(
+        @ApplicationContext context: Context,
+    ) : this(context.appLockDataStore)
 
     /**
      * A missing key in a healthy file is disabled: a user who never armed the lock must
      * not be locked. A read error reports locked and then reads again, so a collector
      * that outlives the error still sees the user turn the lock off.
      */
-    /** The stored value for a first frame (Settings seeds its switch with it); false when it cannot be read in time. */
-    fun enabledBlocking(): Boolean = runCatching { kotlinx.coroutines.runBlocking { appLockEnabled.first() } }.getOrDefault(false)
 
-    val appLockEnabled: Flow<Boolean> = dataStore.data
-        .map { preferences ->
-            // asMap() rather than the get operator: a value of the wrong type under
-            // this name would make preferences[KEY] a ClassCastException that
-            // escapes retryWhen and the gate. A lock value that cannot be read as
-            // a Boolean fails closed.
-            when (val value = preferences.asMap()[APP_LOCK_KEY]) {
-                null -> false
-                is Boolean -> value
-                else -> true
+    /** The stored value for a first frame (Settings seeds its switch with it); false when it cannot be read in time. */
+    fun enabledBlocking(): Boolean =
+        runCatching {
+            kotlinx.coroutines.runBlocking { appLockEnabled.first() }
+        }.getOrDefault(false)
+
+    val appLockEnabled: Flow<Boolean> =
+        dataStore.data
+            .map { preferences ->
+                // asMap() rather than the get operator: a value of the wrong type under
+                // this name would make preferences[KEY] a ClassCastException that
+                // escapes retryWhen and the gate. A lock value that cannot be read as
+                // a Boolean fails closed.
+                when (val value = preferences.asMap()[APP_LOCK_KEY]) {
+                    null -> false
+                    is Boolean -> value
+                    else -> true
+                }
+            }.retryWhen { cause, attempt ->
+                if (cause !is IOException) return@retryWhen false
+                emit(true)
+                delay((RETRY_BASE_MS shl attempt.coerceAtMost(6).toInt()).coerceAtMost(RETRY_MAX_MS))
+                true
             }
-        }
-        .retryWhen { cause, attempt ->
-            if (cause !is IOException) return@retryWhen false
-            emit(true)
-            delay((RETRY_BASE_MS shl attempt.coerceAtMost(6).toInt()).coerceAtMost(RETRY_MAX_MS))
-            true
-        }
 
     suspend fun setAppLockEnabled(enabled: Boolean) {
         dataStore.edit { preferences -> preferences[APP_LOCK_KEY] = enabled }
@@ -94,9 +99,7 @@ class AppLockStore(
 internal class AppLockMigration(
     private val oldStore: DataStore<Preferences>,
 ) : DataMigration<Preferences> {
-
-    override suspend fun shouldMigrate(currentData: Preferences): Boolean =
-        APP_LOCK_KEY !in currentData && oldValue() != null
+    override suspend fun shouldMigrate(currentData: Preferences): Boolean = APP_LOCK_KEY !in currentData && oldValue() != null
 
     override suspend fun migrate(currentData: Preferences): Preferences {
         val value = oldValue() ?: return currentData
@@ -107,6 +110,5 @@ internal class AppLockMigration(
         oldStore.edit { preferences: MutablePreferences -> preferences.remove(APP_LOCK_KEY) }
     }
 
-    private suspend fun oldValue(): Boolean? =
-        oldStore.data.first().asMap()[APP_LOCK_KEY] as? Boolean
+    private suspend fun oldValue(): Boolean? = oldStore.data.first().asMap()[APP_LOCK_KEY] as? Boolean
 }

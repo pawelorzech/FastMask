@@ -1,6 +1,8 @@
 package com.fastmask.domain.model
 
-enum class Language(val code: String) {
+enum class Language(
+    val code: String,
+) {
     ENGLISH("en"),
     CHINESE("zh-Hans"),
     SPANISH("es"),
@@ -20,11 +22,10 @@ enum class Language(val code: String) {
     UKRAINIAN("uk"),
     DUTCH("nl"),
     THAI("th"),
-    INDONESIAN("id");
+    INDONESIAN("id"),
+    ;
 
     companion object {
-        fun fromCode(code: String?): Language? {
-            return entries.find { it.code == code }
-        }
+        fun fromCode(code: String?): Language? = entries.find { it.code == code }
     }
 }

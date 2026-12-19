@@ -9,7 +9,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkspaceViewModelTest {
-
     @Test
     fun `selection and create pane survive recreation via SavedStateHandle`() {
         val handle = SavedStateHandle()

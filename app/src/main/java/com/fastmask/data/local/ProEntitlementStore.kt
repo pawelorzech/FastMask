@@ -32,35 +32,41 @@ private val Context.proDataStore: DataStore<Preferences> by preferencesDataStore
  * edited directly: there is no tamper resistance.
  */
 @Singleton
-class ProEntitlementStore @Inject constructor(
-    @ApplicationContext private val context: Context,
-) {
-    private val statusKey = stringPreferencesKey("status")
-    private val proofKey = stringPreferencesKey("proof")
+class ProEntitlementStore
+    @Inject
+    constructor(
+        @ApplicationContext private val context: Context,
+    ) {
+        private val statusKey = stringPreferencesKey("status")
+        private val proofKey = stringPreferencesKey("proof")
 
-    suspend fun read(): ProStatus {
-        val preferences = context.proDataStore.data.first()
-        val status = preferences[statusKey]?.let { value ->
-            runCatching { ProStatus.valueOf(value) }.getOrNull()
-        } ?: ProStatus.FREE
-        return if (status == ProStatus.PRO && preferences[proofKey].isNullOrEmpty()) {
-            ProStatus.FREE
-        } else {
-            status
-        }
-    }
-
-    suspend fun write(status: ProStatus, purchaseToken: String?) {
-        // PRO without a token has no proof and would read back as FREE: store that
-        // honestly instead of a status/proof pair that contradict each other.
-        val effective = if (status == ProStatus.PRO && purchaseToken == null) ProStatus.FREE else status
-        context.proDataStore.edit { preferences ->
-            preferences[statusKey] = effective.name
-            if (effective == ProStatus.PRO && purchaseToken != null) {
-                preferences[proofKey] = purchaseToken.sha256Hex()
+        suspend fun read(): ProStatus {
+            val preferences = context.proDataStore.data.first()
+            val status =
+                preferences[statusKey]?.let { value ->
+                    runCatching { ProStatus.valueOf(value) }.getOrNull()
+                } ?: ProStatus.FREE
+            return if (status == ProStatus.PRO && preferences[proofKey].isNullOrEmpty()) {
+                ProStatus.FREE
             } else {
-                preferences.remove(proofKey)
+                status
+            }
+        }
+
+        suspend fun write(
+            status: ProStatus,
+            purchaseToken: String?,
+        ) {
+            // PRO without a token has no proof and would read back as FREE: store that
+            // honestly instead of a status/proof pair that contradict each other.
+            val effective = if (status == ProStatus.PRO && purchaseToken == null) ProStatus.FREE else status
+            context.proDataStore.edit { preferences ->
+                preferences[statusKey] = effective.name
+                if (effective == ProStatus.PRO && purchaseToken != null) {
+                    preferences[proofKey] = purchaseToken.sha256Hex()
+                } else {
+                    preferences.remove(proofKey)
+                }
             }
         }
     }
-}

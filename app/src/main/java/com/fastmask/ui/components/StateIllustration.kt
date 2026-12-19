@@ -26,11 +26,12 @@ internal fun StateIllustration(
     content: Color = MaterialTheme.colorScheme.onSecondaryContainer,
 ) {
     Box(
-        modifier = modifier
-            .size(112.dp)
-            .clip(shape)
-            .background(container)
-            .clearAndSetSemantics { },
+        modifier =
+            modifier
+                .size(112.dp)
+                .clip(shape)
+                .background(container)
+                .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
         Icon(

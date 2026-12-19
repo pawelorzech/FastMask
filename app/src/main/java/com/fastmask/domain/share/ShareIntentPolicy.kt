@@ -15,10 +15,13 @@ package com.fastmask.domain.share
  *    is never past the first few kilobytes of a share.
  */
 object ShareIntentPolicy {
-
     const val MAX_SHARED_TEXT_LENGTH: Int = 8_192
 
-    fun sharedText(isSend: Boolean, type: String?, text: CharSequence?): String? {
+    fun sharedText(
+        isSend: Boolean,
+        type: String?,
+        text: CharSequence?,
+    ): String? {
         if (!isSend) {
             return null
         }

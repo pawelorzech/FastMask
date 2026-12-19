@@ -25,37 +25,39 @@ private val Context.reviewDataStore: DataStore<Preferences> by preferencesDataSt
 
 /** The two facts the prompt needs: masks created, and whether Play was already asked. */
 @Singleton
-class ReviewPreferences @Inject constructor(
-    @ApplicationContext private val context: Context,
-) {
-    private val store get() = context.reviewDataStore
+class ReviewPreferences
+    @Inject
+    constructor(
+        @ApplicationContext private val context: Context,
+    ) {
+        private val store get() = context.reviewDataStore
 
-    suspend fun recordMaskCreated(): Int {
-        var result = 0
-        store.edit { prefs ->
-            // Saturating, so an absurd count cannot wrap negative.
-            val next = (prefs[CREATED] ?: 0).let { if (it == Int.MAX_VALUE) it else it + 1 }
-            prefs[CREATED] = next
-            result = next
+        suspend fun recordMaskCreated(): Int {
+            var result = 0
+            store.edit { prefs ->
+                // Saturating, so an absurd count cannot wrap negative.
+                val next = (prefs[CREATED] ?: 0).let { if (it == Int.MAX_VALUE) it else it + 1 }
+                prefs[CREATED] = next
+                result = next
+            }
+            return result
         }
-        return result
+
+        suspend fun alreadyAsked(): Boolean = store.data.first()[ASKED] ?: false
+
+        suspend fun markAsked() {
+            store.edit { it[ASKED] = true }
+        }
+
+        suspend fun purchaseAsked(): Boolean = store.data.first()[PURCHASE_ASKED] ?: false
+
+        suspend fun markPurchaseAsked() {
+            store.edit { it[PURCHASE_ASKED] = true }
+        }
+
+        private companion object {
+            val CREATED = intPreferencesKey("masks_created")
+            val ASKED = booleanPreferencesKey("review_asked")
+            val PURCHASE_ASKED = booleanPreferencesKey("review_asked_after_purchase")
+        }
     }
-
-    suspend fun alreadyAsked(): Boolean = store.data.first()[ASKED] ?: false
-
-    suspend fun markAsked() {
-        store.edit { it[ASKED] = true }
-    }
-
-    suspend fun purchaseAsked(): Boolean = store.data.first()[PURCHASE_ASKED] ?: false
-
-    suspend fun markPurchaseAsked() {
-        store.edit { it[PURCHASE_ASKED] = true }
-    }
-
-    private companion object {
-        val CREATED = intPreferencesKey("masks_created")
-        val ASKED = booleanPreferencesKey("review_asked")
-        val PURCHASE_ASKED = booleanPreferencesKey("review_asked_after_purchase")
-    }
-}

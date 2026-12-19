@@ -1,22 +1,22 @@
 package com.fastmask.data.billing
 
-import java.security.KeyPairGenerator
-import java.security.Signature
-import java.util.Base64
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.security.KeyPairGenerator
+import java.security.Signature
+import java.util.Base64
 
 class PurchaseSecurityTest {
-
     private val keyPair = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
     private val publicKeyB64: String = Base64.getEncoder().encodeToString(keyPair.public.encoded)
 
     private fun sign(data: String): String {
-        val sig = Signature.getInstance("SHA1withRSA").apply {
-            initSign(keyPair.private)
-            update(data.toByteArray(Charsets.UTF_8))
-        }
+        val sig =
+            Signature.getInstance("SHA1withRSA").apply {
+                initSign(keyPair.private)
+                update(data.toByteArray(Charsets.UTF_8))
+            }
         return Base64.getEncoder().encodeToString(sig.sign())
     }
 
@@ -38,10 +38,11 @@ class PurchaseSecurityTest {
     fun `signature from a different key fails`() {
         val other = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
         val data = "payload"
-        val sig = Signature.getInstance("SHA1withRSA").apply {
-            initSign(other.private)
-            update(data.toByteArray(Charsets.UTF_8))
-        }
+        val sig =
+            Signature.getInstance("SHA1withRSA").apply {
+                initSign(other.private)
+                update(data.toByteArray(Charsets.UTF_8))
+            }
         val foreignSig = Base64.getEncoder().encodeToString(sig.sign())
         assertFalse(PurchaseSecurity.verify(publicKeyB64, data, foreignSig))
     }

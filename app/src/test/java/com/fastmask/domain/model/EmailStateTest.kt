@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class EmailStateTest {
-
     @Test
     fun `wire names are Fastmail's JMAP values`() {
         assertEquals(

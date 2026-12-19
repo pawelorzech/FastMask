@@ -24,12 +24,13 @@ class SingleFlight<A>(
         inFlight = true
         // start() runs on the caller's stack; if it throws, no coroutine exists to
         // clear the flag and every later request would queue forever.
-        val body = try {
-            start(arg)
-        } catch (t: Throwable) {
-            inFlight = false
-            throw t
-        }
+        val body =
+            try {
+                start(arg)
+            } catch (t: Throwable) {
+                inFlight = false
+                throw t
+            }
         scope.launch {
             try {
                 body()

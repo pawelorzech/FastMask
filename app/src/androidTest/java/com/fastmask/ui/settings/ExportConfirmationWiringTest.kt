@@ -30,7 +30,6 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class ExportConfirmationWiringTest {
-
     @get:Rule
     val compose = createComposeRule()
 
@@ -42,17 +41,19 @@ class ExportConfirmationWiringTest {
         compose.setContent {
             FastMaskTheme {
                 SettingsContent(
-                    state = SettingsViewState(
-                        isPro = true,
-                        monetizationEnabled = true,
-                        showExportConfirmation = showConfirmation,
-                    ),
+                    state =
+                        SettingsViewState(
+                            isPro = true,
+                            monetizationEnabled = true,
+                            showExportConfirmation = showConfirmation,
+                        ),
                     snackbarHostState = remember { SnackbarHostState() },
-                    callbacks = SettingsCallbacks(
-                        onExportClick = { requested += 1 },
-                        onExportConfirmed = { confirmed += 1 },
-                        onExportDismissed = { dismissed += 1 },
-                    ),
+                    callbacks =
+                        SettingsCallbacks(
+                            onExportClick = { requested += 1 },
+                            onExportConfirmed = { confirmed += 1 },
+                            onExportDismissed = { dismissed += 1 },
+                        ),
                 )
             }
         }
@@ -62,7 +63,8 @@ class ExportConfirmationWiringTest {
     fun tappingTheExportRowOnlyRequestsAnExport() {
         show(showConfirmation = false)
 
-        compose.onNode(hasText(string(R.string.settings_export_title)) and hasClickAction())
+        compose
+            .onNode(hasText(string(R.string.settings_export_title)) and hasClickAction())
             .performScrollTo()
             .performClick()
 
@@ -89,10 +91,11 @@ class ExportConfirmationWiringTest {
     fun confirmingTheDialogCallsConfirmOnly() {
         show(showConfirmation = true)
 
-        compose.onNode(
-            hasText(string(R.string.settings_export_title)) and hasClickAction() and
-                hasAnyAncestor(isDialog()),
-        ).performClick()
+        compose
+            .onNode(
+                hasText(string(R.string.settings_export_title)) and hasClickAction() and
+                    hasAnyAncestor(isDialog()),
+            ).performClick()
 
         assertEquals(1, confirmed)
         assertEquals(0, dismissed)

@@ -4,33 +4,34 @@ package com.fastmask.ui.list
 
 import androidx.lifecycle.SavedStateHandle
 import com.fastmask.R
-import com.fastmask.domain.model.Session
-import com.fastmask.testutil.FakeSessionRepository
-import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.mask
-import java.io.IOException
-import java.time.Instant
+import com.fastmask.ui.common.UiErrorAction
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
+import java.io.IOException
+import java.time.Instant
 
 class MaskedEmailListViewModelTest {
-
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
     private val session = FakeSessionRepository(initial = Session.ACCOUNT)
 
-    private fun vm(repo: FakeMaskedEmailRepository, savedStateHandle: SavedStateHandle = SavedStateHandle()) =
-        MaskedEmailListViewModel(repo, session, savedStateHandle)
+    private fun vm(
+        repo: FakeMaskedEmailRepository,
+        savedStateHandle: SavedStateHandle = SavedStateHandle(),
+    ) = MaskedEmailListViewModel(repo, session, savedStateHandle)
 
     private val t1: Instant = Instant.parse("2026-01-01T10:00:00Z")
     private val t2: Instant = Instant.parse("2026-02-01T10:00:00Z")
@@ -39,464 +40,606 @@ class MaskedEmailListViewModelTest {
     // --- sorting -----------------------------------------------------------
 
     @Test
-    fun `list sorts by lastMessageAt desc with createdAt fallback`() = runTest {
-        val repo = FakeMaskedEmailRepository(
-            emails = listOf(
-                mask("oldMail", createdAt = t1, lastMessageAt = t1),
-                mask("noMailButNewer", createdAt = t2, lastMessageAt = null),
-                mask("newestMail", createdAt = t1, lastMessageAt = t3),
-            )
-        )
-        val viewModel = vm(repo)
-        advanceUntilIdle()
+    fun `list sorts by lastMessageAt desc with createdAt fallback`() =
+        runTest {
+            val repo =
+                FakeMaskedEmailRepository(
+                    emails =
+                        listOf(
+                            mask("oldMail", createdAt = t1, lastMessageAt = t1),
+                            mask("noMailButNewer", createdAt = t2, lastMessageAt = null),
+                            mask("newestMail", createdAt = t1, lastMessageAt = t3),
+                        ),
+                )
+            val viewModel = vm(repo)
+            advanceUntilIdle()
 
-        val ids = viewModel.uiState.value.emails.map { it.id }
-        assertEquals(listOf("newestMail", "noMailButNewer", "oldMail"), ids)
-    }
+            val ids =
+                viewModel.uiState.value.emails
+                    .map { it.id }
+            assertEquals(listOf("newestMail", "noMailButNewer", "oldMail"), ids)
+        }
 
     // --- filtering (regression: Active chip count vs filtered list) --------
 
     @Test
-    fun `active filter includes pending masks matching the chip count`() = runTest {
-        val repo = FakeMaskedEmailRepository(
-            emails = listOf(
-                mask("enabled", state = EmailState.ENABLED),
-                mask("pending", state = EmailState.PENDING),
-                mask("off", state = EmailState.DISABLED),
-                mask("archived", state = EmailState.DELETED),
-            )
-        )
-        val viewModel = vm(repo)
-        advanceUntilIdle()
+    fun `active filter includes pending masks matching the chip count`() =
+        runTest {
+            val repo =
+                FakeMaskedEmailRepository(
+                    emails =
+                        listOf(
+                            mask("enabled", state = EmailState.ENABLED),
+                            mask("pending", state = EmailState.PENDING),
+                            mask("off", state = EmailState.DISABLED),
+                            mask("archived", state = EmailState.DELETED),
+                        ),
+                )
+            val viewModel = vm(repo)
+            advanceUntilIdle()
 
-        viewModel.onFilterChange(EmailFilter.ENABLED)
+            viewModel.onFilterChange(EmailFilter.ENABLED)
 
-        val ids = viewModel.uiState.value.filteredEmails.map { it.id }.toSet()
-        // Previously PENDING was excluded here while the chip counted it.
-        assertEquals(setOf("enabled", "pending"), ids)
-    }
+            val ids =
+                viewModel.uiState.value.filteredEmails
+                    .map { it.id }
+                    .toSet()
+            // Previously PENDING was excluded here while the chip counted it.
+            assertEquals(setOf("enabled", "pending"), ids)
+        }
 
     // --- search ------------------------------------------------------------
 
     @Test
-    fun `search matches email description and domain case-insensitively`() = runTest {
-        val repo = FakeMaskedEmailRepository(
-            emails = listOf(
-                mask("m1", description = "GitHub notifications"),
-                mask("m2", forDomain = "shop.example.com"),
-                mask("m3"),
+    fun `search matches email description and domain case-insensitively`() =
+        runTest {
+            val repo =
+                FakeMaskedEmailRepository(
+                    emails =
+                        listOf(
+                            mask("m1", description = "GitHub notifications"),
+                            mask("m2", forDomain = "shop.example.com"),
+                            mask("m3"),
+                        ),
+                )
+            val viewModel = vm(repo)
+            advanceUntilIdle()
+
+            viewModel.onSearchQueryChange("github")
+            assertEquals(
+                listOf("m1"),
+                viewModel.uiState.value.filteredEmails
+                    .map { it.id },
             )
-        )
-        val viewModel = vm(repo)
-        advanceUntilIdle()
 
-        viewModel.onSearchQueryChange("github")
-        assertEquals(listOf("m1"), viewModel.uiState.value.filteredEmails.map { it.id })
+            viewModel.onSearchQueryChange("SHOP.EX")
+            assertEquals(
+                listOf("m2"),
+                viewModel.uiState.value.filteredEmails
+                    .map { it.id },
+            )
 
-        viewModel.onSearchQueryChange("SHOP.EX")
-        assertEquals(listOf("m2"), viewModel.uiState.value.filteredEmails.map { it.id })
-
-        viewModel.onSearchQueryChange("m3@")
-        assertEquals(listOf("m3"), viewModel.uiState.value.filteredEmails.map { it.id })
-    }
-
-    @Test
-    fun `search matches URL case-insensitively and respects state filter`() = runTest {
-        val repo = FakeMaskedEmailRepository(emails = listOf(
-            mask("active", state = EmailState.ENABLED, url = "https://example.com/UniquePath"),
-            mask("off", state = EmailState.DISABLED, url = "https://example.com/UniquePath"),
-            mask("unrelated", state = EmailState.ENABLED),
-        ))
-        val viewModel = vm(repo)
-        advanceUntilIdle()
-
-        viewModel.onSearchQueryChange("uniquepath")
-        assertEquals(setOf("active", "off"), viewModel.uiState.value.filteredEmails.map { it.id }.toSet())
-        viewModel.onFilterChange(EmailFilter.ENABLED)
-        assertEquals(listOf("active"), viewModel.uiState.value.filteredEmails.map { it.id })
-    }
+            viewModel.onSearchQueryChange("m3@")
+            assertEquals(
+                listOf("m3"),
+                viewModel.uiState.value.filteredEmails
+                    .map { it.id },
+            )
+        }
 
     @Test
-    fun `oversized search paste is bounded before filtering`() = runTest {
-        val viewModel = vm(FakeMaskedEmailRepository(emails = listOf(mask("m1"))))
-        advanceUntilIdle()
+    fun `search matches URL case-insensitively and respects state filter`() =
+        runTest {
+            val repo =
+                FakeMaskedEmailRepository(
+                    emails =
+                        listOf(
+                            mask("active", state = EmailState.ENABLED, url = "https://example.com/UniquePath"),
+                            mask("off", state = EmailState.DISABLED, url = "https://example.com/UniquePath"),
+                            mask("unrelated", state = EmailState.ENABLED),
+                        ),
+                )
+            val viewModel = vm(repo)
+            advanceUntilIdle()
 
-        viewModel.onSearchQueryChange("x".repeat(500_000))
-
-        assertEquals(
-            MaskedEmailListViewModel.MAX_SEARCH_QUERY_LENGTH,
-            viewModel.uiState.value.searchQuery.length,
-        )
-    }
+            viewModel.onSearchQueryChange("uniquepath")
+            assertEquals(
+                setOf("active", "off"),
+                viewModel.uiState.value.filteredEmails
+                    .map { it.id }
+                    .toSet(),
+            )
+            viewModel.onFilterChange(EmailFilter.ENABLED)
+            assertEquals(
+                listOf("active"),
+                viewModel.uiState.value.filteredEmails
+                    .map { it.id },
+            )
+        }
 
     @Test
-    fun `filtering preserves the server list activity order`() = runTest {
-        val viewModel = vm(
-            FakeMaskedEmailRepository(
-                emails = listOf(
-                    mask("old", description = "match", createdAt = t1),
-                    mask("new", description = "match", createdAt = t3),
-                    mask("middle", description = "other", createdAt = t2),
-                ),
-            ),
-        )
-        advanceUntilIdle()
+    fun `oversized search paste is bounded before filtering`() =
+        runTest {
+            val viewModel = vm(FakeMaskedEmailRepository(emails = listOf(mask("m1"))))
+            advanceUntilIdle()
 
-        viewModel.onSearchQueryChange("match")
+            viewModel.onSearchQueryChange("x".repeat(500_000))
 
-        assertEquals(listOf("new", "old"), viewModel.uiState.value.filteredEmails.map { it.id })
-    }
+            assertEquals(
+                MaskedEmailListViewModel.MAX_SEARCH_QUERY_LENGTH,
+                viewModel.uiState.value.searchQuery.length,
+            )
+        }
+
+    @Test
+    fun `filtering preserves the server list activity order`() =
+        runTest {
+            val viewModel =
+                vm(
+                    FakeMaskedEmailRepository(
+                        emails =
+                            listOf(
+                                mask("old", description = "match", createdAt = t1),
+                                mask("new", description = "match", createdAt = t3),
+                                mask("middle", description = "other", createdAt = t2),
+                            ),
+                    ),
+                )
+            advanceUntilIdle()
+
+            viewModel.onSearchQueryChange("match")
+
+            assertEquals(
+                listOf("new", "old"),
+                viewModel.uiState.value.filteredEmails
+                    .map { it.id },
+            )
+        }
 
     // --- duplicate fetch guard (regression: double fetch on first entry) ---
 
     // A refresh while the init load is in flight is not discarded: the init fetch may predate
     // a mask that was just created, so one re-run follows (init + first + ONE queued re-run).
     @Test
-    fun `two same-frame refreshes coalesce into a single queued re-run`() = runTest {
-        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
-        val viewModel = vm(repo)
-        advanceUntilIdle() // init load → getCalls == 1
+    fun `two same-frame refreshes coalesce into a single queued re-run`() =
+        runTest {
+            val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
+            val viewModel = vm(repo)
+            advanceUntilIdle() // init load → getCalls == 1
 
-        // Both calls land before either coroutine dispatches. The synchronous
-        // in-flight guard stops the second from starting a concurrent fetch and
-        // remembers it: init + the first + ONE queued re-run (not two).
-        viewModel.refreshMaskedEmails()
-        viewModel.refreshMaskedEmails()
-        advanceUntilIdle()
+            // Both calls land before either coroutine dispatches. The synchronous
+            // in-flight guard stops the second from starting a concurrent fetch and
+            // remembers it: init + the first + ONE queued re-run (not two).
+            viewModel.refreshMaskedEmails()
+            viewModel.refreshMaskedEmails()
+            advanceUntilIdle()
 
-        assertEquals(3, repo.getCalls)
-    }
+            assertEquals(3, repo.getCalls)
+        }
 
     @Test
-    fun `refresh after load completes does fetch again`() = runTest {
-        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
-        val viewModel = vm(repo)
-        advanceUntilIdle()
+    fun `refresh after load completes does fetch again`() =
+        runTest {
+            val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
+            val viewModel = vm(repo)
+            advanceUntilIdle()
 
-        viewModel.refreshMaskedEmails()
-        advanceUntilIdle()
+            viewModel.refreshMaskedEmails()
+            advanceUntilIdle()
 
-        assertEquals(2, repo.getCalls)
-    }
+            assertEquals(2, repo.getCalls)
+        }
 
     // --- change signal and resume throttle -------------------------------
 
     @Test
-    fun `a mutation made right after a refresh still refreshes the list once`() = runTest {
-        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
-        val viewModel = vm(repo)
-        advanceUntilIdle() // init load; the clock never moves, so the resume throttle would block everything
-        assertEquals(1, repo.getCalls)
+    fun `a mutation made right after a refresh still refreshes the list once`() =
+        runTest {
+            val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
+            val viewModel = vm(repo)
+            advanceUntilIdle() // init load; the clock never moves, so the resume throttle would block everything
+            assertEquals(1, repo.getCalls)
 
-        repo.emails = listOf(mask("m1"), mask("m2"))
-        repo.createMaskedEmail(CreateMaskedEmailParams())
-        advanceUntilIdle()
+            repo.emails = listOf(mask("m1"), mask("m2"))
+            repo.createMaskedEmail(CreateMaskedEmailParams())
+            advanceUntilIdle()
 
-        assertEquals(2, repo.getCalls)
-        assertEquals(listOf("m1", "m2").toSet(), viewModel.uiState.value.emails.map { it.id }.toSet())
-        assertEquals(false, viewModel.uiState.value.isLoading)
-    }
-
-    @Test
-    fun `update archive and destroy each trigger a refresh and a failed mutation does not`() = runTest {
-        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
-        vm(repo)
-        advanceUntilIdle()
-
-        repo.updateMaskedEmail("m1", UpdateMaskedEmailParams(state = EmailState.DISABLED))
-        advanceUntilIdle()
-        repo.archiveMaskedEmail("m1")
-        advanceUntilIdle()
-        repo.destroyMaskedEmail("m1")
-        advanceUntilIdle()
-        assertEquals(4, repo.getCalls)
-
-        repo.failure = IOException("offline")
-        repo.archiveMaskedEmail("m1")
-        advanceUntilIdle()
-        assertEquals(4, repo.getCalls)
-    }
+            assertEquals(2, repo.getCalls)
+            assertEquals(
+                listOf("m1", "m2").toSet(),
+                viewModel.uiState.value.emails
+                    .map { it.id }
+                    .toSet(),
+            )
+            assertEquals(false, viewModel.uiState.value.isLoading)
+        }
 
     @Test
-    fun `a cold start fetches once even though the screen resumes right after`() = runTest {
-        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
-        val viewModel = vm(repo)
-        viewModel.refreshIfStale() // the first resume, before the init fetch has even run
-        advanceUntilIdle()
-        viewModel.refreshIfStale()
-        advanceUntilIdle()
+    fun `update archive and destroy each trigger a refresh and a failed mutation does not`() =
+        runTest {
+            val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
+            vm(repo)
+            advanceUntilIdle()
 
-        assertEquals(1, repo.getCalls)
-    }
+            repo.updateMaskedEmail("m1", UpdateMaskedEmailParams(state = EmailState.DISABLED))
+            advanceUntilIdle()
+            repo.archiveMaskedEmail("m1")
+            advanceUntilIdle()
+            repo.destroyMaskedEmail("m1")
+            advanceUntilIdle()
+            assertEquals(4, repo.getCalls)
 
-    @Test
-    fun `resume refreshes again once the last fetch is older than the throttle`() = runTest {
-        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
-        val viewModel = vm(repo)
-        var now = 1_000_000L
-        viewModel.clockMillis = { now }
-        // The init fetch already stamped the real clock. Queue one more fetch so the last stamp
-        // is the fake clock's, and the throttle below never depends on how long this test took.
-        viewModel.refreshMaskedEmails()
-        advanceUntilIdle()
-        assertEquals("init fetch plus the queued re-run", 2, repo.getCalls)
-
-        now += MaskedEmailListViewModel.STALE_AFTER_MS - 1_000
-        viewModel.refreshIfStale()
-        advanceUntilIdle()
-        assertEquals(2, repo.getCalls)
-
-        now += 2_000
-        viewModel.refreshIfStale()
-        advanceUntilIdle()
-        assertEquals(3, repo.getCalls)
-    }
+            repo.failure = IOException("offline")
+            repo.archiveMaskedEmail("m1")
+            advanceUntilIdle()
+            assertEquals(4, repo.getCalls)
+        }
 
     @Test
-    fun `resume retries straight away after a failed fetch`() = runTest {
-        val repo = FakeMaskedEmailRepository(failure = IOException("offline"))
-        val viewModel = vm(repo)
-        advanceUntilIdle()
-        assertEquals(1, repo.getCalls)
+    fun `a cold start fetches once even though the screen resumes right after`() =
+        runTest {
+            val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
+            val viewModel = vm(repo)
+            viewModel.refreshIfStale() // the first resume, before the init fetch has even run
+            advanceUntilIdle()
+            viewModel.refreshIfStale()
+            advanceUntilIdle()
 
-        viewModel.refreshIfStale()
-        advanceUntilIdle()
+            assertEquals(1, repo.getCalls)
+        }
 
-        assertEquals(2, repo.getCalls)
-    }
+    @Test
+    fun `resume refreshes again once the last fetch is older than the throttle`() =
+        runTest {
+            val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
+            val viewModel = vm(repo)
+            var now = 1_000_000L
+            viewModel.clockMillis = { now }
+            // The init fetch already stamped the real clock. Queue one more fetch so the last stamp
+            // is the fake clock's, and the throttle below never depends on how long this test took.
+            viewModel.refreshMaskedEmails()
+            advanceUntilIdle()
+            assertEquals("init fetch plus the queued re-run", 2, repo.getCalls)
+
+            now += MaskedEmailListViewModel.STALE_AFTER_MS - 1_000
+            viewModel.refreshIfStale()
+            advanceUntilIdle()
+            assertEquals(2, repo.getCalls)
+
+            now += 2_000
+            viewModel.refreshIfStale()
+            advanceUntilIdle()
+            assertEquals(3, repo.getCalls)
+        }
+
+    @Test
+    fun `resume retries straight away after a failed fetch`() =
+        runTest {
+            val repo = FakeMaskedEmailRepository(failure = IOException("offline"))
+            val viewModel = vm(repo)
+            advanceUntilIdle()
+            assertEquals(1, repo.getCalls)
+
+            viewModel.refreshIfStale()
+            advanceUntilIdle()
+
+            assertEquals(2, repo.getCalls)
+        }
 
     // --- error mapping -----------------------------------------------------
 
     @Test
-    fun `restoreMask re-enables an archived mask and reloads`() = runTest {
-        val repo = FakeMaskedEmailRepository(
-            emails = listOf(mask("m1", state = EmailState.DELETED))
-        )
-        val viewModel = vm(repo)
-        advanceUntilIdle()
+    fun `restoreMask re-enables an archived mask and reloads`() =
+        runTest {
+            val repo =
+                FakeMaskedEmailRepository(
+                    emails = listOf(mask("m1", state = EmailState.DELETED)),
+                )
+            val viewModel = vm(repo)
+            advanceUntilIdle()
 
-        viewModel.restoreMask("m1", restoreTo = EmailState.ENABLED)
-        advanceUntilIdle()
+            viewModel.restoreMask("m1", restoreTo = EmailState.ENABLED)
+            advanceUntilIdle()
 
-        assertEquals(1, repo.updateCalls)
-        assertEquals("m1", repo.lastUpdateId)
-        assertEquals(EmailState.ENABLED, repo.lastUpdateParams?.state)
-        // reload fired after the successful restore
-        assertEquals(2, repo.getCalls)
-    }
-
-    @Test
-    fun `restoreMask restores the pre-archive state not blindly ENABLED`() = runTest {
-        val repo = FakeMaskedEmailRepository(
-            emails = listOf(mask("m1", state = EmailState.DELETED))
-        )
-        val viewModel = vm(repo)
-        advanceUntilIdle()
-
-        // The mask was DISABLED before archiving — undo must not re-enable it.
-        viewModel.restoreMask("m1", restoreTo = EmailState.DISABLED)
-        advanceUntilIdle()
-
-        assertEquals(EmailState.DISABLED, repo.lastUpdateParams?.state)
-    }
+            assertEquals(1, repo.updateCalls)
+            assertEquals("m1", repo.lastUpdateId)
+            assertEquals(EmailState.ENABLED, repo.lastUpdateParams?.state)
+            // reload fired after the successful restore
+            assertEquals(2, repo.getCalls)
+        }
 
     @Test
-    fun `restoreMask failure surfaces an error instead of silently keeping the mask archived`() = runTest {
-        val repo = FakeMaskedEmailRepository(
-            emails = listOf(mask("m1", state = EmailState.DELETED))
-        )
-        val viewModel = vm(repo)
-        advanceUntilIdle()
+    fun `restoreMask restores the pre-archive state not blindly ENABLED`() =
+        runTest {
+            val repo =
+                FakeMaskedEmailRepository(
+                    emails = listOf(mask("m1", state = EmailState.DELETED)),
+                )
+            val viewModel = vm(repo)
+            advanceUntilIdle()
 
-        repo.failure = IOException("offline now")
-        viewModel.restoreMask("m1", restoreTo = EmailState.ENABLED)
-        advanceUntilIdle()
+            // The mask was DISABLED before archiving — undo must not re-enable it.
+            viewModel.restoreMask("m1", restoreTo = EmailState.DISABLED)
+            advanceUntilIdle()
 
-        // Undo appearing to work while the mask stays archived is a silent
-        // data-state lie — the failure must reach the UI.
-        assertEquals(R.string.error_network, viewModel.uiState.value.error?.message)
-        // The banner's Retry would reload the list, not redo the undo.
-        assertEquals(UiErrorAction.NONE, viewModel.uiState.value.error?.action)
-    }
+            assertEquals(EmailState.DISABLED, repo.lastUpdateParams?.state)
+        }
 
     @Test
-    fun `soft refresh with cached data suppresses error`() = runTest {
-        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
-        val viewModel = vm(repo)
-        advanceUntilIdle()
+    fun `restoreMask failure surfaces an error instead of silently keeping the mask archived`() =
+        runTest {
+            val repo =
+                FakeMaskedEmailRepository(
+                    emails = listOf(mask("m1", state = EmailState.DELETED)),
+                )
+            val viewModel = vm(repo)
+            advanceUntilIdle()
 
-        repo.failure = IOException("offline now")
-        viewModel.refreshMaskedEmails()
-        advanceUntilIdle()
+            repo.failure = IOException("offline now")
+            viewModel.restoreMask("m1", restoreTo = EmailState.ENABLED)
+            advanceUntilIdle()
 
-        // Old data stays, no error banner over a working list.
-        assertEquals(null, viewModel.uiState.value.error?.message)
-        assertEquals(listOf("m1"), viewModel.uiState.value.emails.map { it.id })
-    }
+            // Undo appearing to work while the mask stays archived is a silent
+            // data-state lie — the failure must reach the UI.
+            assertEquals(
+                R.string.error_network,
+                viewModel.uiState.value.error
+                    ?.message,
+            )
+            // The banner's Retry would reload the list, not redo the undo.
+            assertEquals(
+                UiErrorAction.NONE,
+                viewModel.uiState.value.error
+                    ?.action,
+            )
+        }
+
+    @Test
+    fun `soft refresh with cached data suppresses error`() =
+        runTest {
+            val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
+            val viewModel = vm(repo)
+            advanceUntilIdle()
+
+            repo.failure = IOException("offline now")
+            viewModel.refreshMaskedEmails()
+            advanceUntilIdle()
+
+            // Old data stays, no error banner over a working list.
+            assertEquals(
+                null,
+                viewModel.uiState.value.error
+                    ?.message,
+            )
+            assertEquals(
+                listOf("m1"),
+                viewModel.uiState.value.emails
+                    .map { it.id },
+            )
+        }
 
     // Device audit: a mask created while the initial / resume fetch was in flight
     // never appeared, because the refresh that should have picked it up was
     // dropped on the floor. It is now remembered and runs once the fetch ends.
     @Test
-    fun `a refresh requested while a fetch is in flight runs once after it`() = runTest {
-        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
-        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
-        repo.beforeGet = { if (repo.getCalls == 1) gate.await() }
-        val viewModel = vm(repo)
-        advanceUntilIdle() // init fetch is parked on the gate
-        assertEquals(1, repo.getCalls)
+    fun `a refresh requested while a fetch is in flight runs once after it`() =
+        runTest {
+            val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
+            repo.beforeGet = { if (repo.getCalls == 1) gate.await() }
+            val viewModel = vm(repo)
+            advanceUntilIdle() // init fetch is parked on the gate
+            assertEquals(1, repo.getCalls)
 
-        repo.emails = listOf(mask("m1"), mask("created"))
-        viewModel.refreshMaskedEmails()
-        viewModel.refreshMaskedEmails() // coalesced: still just one re-run
-        advanceUntilIdle()
-        assertEquals("never two fetches at once", 1, repo.getCalls)
+            repo.emails = listOf(mask("m1"), mask("created"))
+            viewModel.refreshMaskedEmails()
+            viewModel.refreshMaskedEmails() // coalesced: still just one re-run
+            advanceUntilIdle()
+            assertEquals("never two fetches at once", 1, repo.getCalls)
 
-        gate.complete(Unit)
-        advanceUntilIdle()
+            gate.complete(Unit)
+            advanceUntilIdle()
 
-        assertEquals(2, repo.getCalls)
-        assertEquals(listOf("m1", "created").toSet(), viewModel.uiState.value.emails.map { it.id }.toSet())
-    }
+            assertEquals(2, repo.getCalls)
+            assertEquals(
+                listOf("m1", "created").toSet(),
+                viewModel.uiState.value.emails
+                    .map { it.id }
+                    .toSet(),
+            )
+        }
 
     // A user-initiated load must still report failure even with data on
     // screen — unlike the silent refresh, the user is waiting on this one.
     @Test
-    fun `pull-to-refresh surfaces an error even with cached data`() = runTest {
-        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
-        val viewModel = vm(repo)
-        advanceUntilIdle()
+    fun `pull-to-refresh surfaces an error even with cached data`() =
+        runTest {
+            val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
+            val viewModel = vm(repo)
+            advanceUntilIdle()
 
-        repo.failure = IOException("offline now")
-        viewModel.loadMaskedEmails()
-        advanceUntilIdle()
+            repo.failure = IOException("offline now")
+            viewModel.loadMaskedEmails()
+            advanceUntilIdle()
 
-        assertEquals(R.string.error_network, viewModel.uiState.value.error?.message)
-        assertEquals(R.string.error_network, viewModel.uiState.value.inlineError?.message)
-        assertEquals(UiErrorAction.RETRY, viewModel.uiState.value.inlineError?.action)
-        assertEquals(listOf("m1"), viewModel.uiState.value.emails.map { it.id })
-    }
+            assertEquals(
+                R.string.error_network,
+                viewModel.uiState.value.error
+                    ?.message,
+            )
+            assertEquals(
+                R.string.error_network,
+                viewModel.uiState.value.inlineError
+                    ?.message,
+            )
+            assertEquals(
+                UiErrorAction.RETRY,
+                viewModel.uiState.value.inlineError
+                    ?.action,
+            )
+            assertEquals(
+                listOf("m1"),
+                viewModel.uiState.value.emails
+                    .map { it.id },
+            )
+        }
 
     @Test
-    fun `successful background refresh clears an earlier visible refresh error`() = runTest {
-        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
-        val viewModel = vm(repo)
-        advanceUntilIdle()
+    fun `successful background refresh clears an earlier visible refresh error`() =
+        runTest {
+            val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
+            val viewModel = vm(repo)
+            advanceUntilIdle()
 
-        repo.failure = IOException("offline now")
-        viewModel.loadMaskedEmails()
-        advanceUntilIdle()
-        assertEquals(R.string.error_network, viewModel.uiState.value.inlineError?.message)
+            repo.failure = IOException("offline now")
+            viewModel.loadMaskedEmails()
+            advanceUntilIdle()
+            assertEquals(
+                R.string.error_network,
+                viewModel.uiState.value.inlineError
+                    ?.message,
+            )
 
-        repo.failure = null
-        repo.emails = listOf(mask("fresh"))
-        viewModel.refreshMaskedEmails()
-        advanceUntilIdle()
+            repo.failure = null
+            repo.emails = listOf(mask("fresh"))
+            viewModel.refreshMaskedEmails()
+            advanceUntilIdle()
 
-        assertEquals(null, viewModel.uiState.value.inlineError?.message)
-        assertEquals(listOf("fresh"), viewModel.uiState.value.emails.map { it.id })
-    }
+            assertEquals(
+                null,
+                viewModel.uiState.value.inlineError
+                    ?.message,
+            )
+            assertEquals(
+                listOf("fresh"),
+                viewModel.uiState.value.emails
+                    .map { it.id },
+            )
+        }
 
     // --- mutation errors and refresh feedback -----------------------------
 
     // A failed toggle / archive / undo has no Retry, so without a dismiss the banner stayed until
     // some later load happened to succeed.
     @Test
-    fun `a failed mutation error can be dismissed`() = runTest {
-        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.DELETED)))
-        val viewModel = vm(repo)
-        advanceUntilIdle()
-        repo.failure = IOException("offline now")
-        viewModel.restoreMask("m1", restoreTo = EmailState.ENABLED)
-        advanceUntilIdle()
-        assertEquals(R.string.error_network, viewModel.uiState.value.error?.message)
+    fun `a failed mutation error can be dismissed`() =
+        runTest {
+            val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.DELETED)))
+            val viewModel = vm(repo)
+            advanceUntilIdle()
+            repo.failure = IOException("offline now")
+            viewModel.restoreMask("m1", restoreTo = EmailState.ENABLED)
+            advanceUntilIdle()
+            assertEquals(
+                R.string.error_network,
+                viewModel.uiState.value.error
+                    ?.message,
+            )
 
-        viewModel.dismissError()
+            viewModel.dismissError()
 
-        assertEquals(null, viewModel.uiState.value.error)
-        assertEquals(listOf("m1"), viewModel.uiState.value.emails.map { it.id })
-    }
+            assertEquals(null, viewModel.uiState.value.error)
+            assertEquals(
+                listOf("m1"),
+                viewModel.uiState.value.emails
+                    .map { it.id },
+            )
+        }
 
     @Test
-    fun `starting the next mutation clears the previous mutation error`() = runTest {
-        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1"), mask("m2")))
-        val viewModel = vm(repo)
-        advanceUntilIdle()
-        repo.failure = IOException("offline now")
-        viewModel.toggleMaskState(mask("m1"))
-        advanceUntilIdle()
-        assertEquals(R.string.error_network, viewModel.uiState.value.error?.message)
+    fun `starting the next mutation clears the previous mutation error`() =
+        runTest {
+            val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1"), mask("m2")))
+            val viewModel = vm(repo)
+            advanceUntilIdle()
+            repo.failure = IOException("offline now")
+            viewModel.toggleMaskState(mask("m1"))
+            advanceUntilIdle()
+            assertEquals(
+                R.string.error_network,
+                viewModel.uiState.value.error
+                    ?.message,
+            )
 
-        repo.failure = null
-        viewModel.toggleMaskState(mask("m2"))
+            repo.failure = null
+            viewModel.toggleMaskState(mask("m2"))
 
-        // Straight away, not whenever the follow-up refetch happens to land.
-        assertEquals(null, viewModel.uiState.value.error)
-        advanceUntilIdle()
-        assertEquals(null, viewModel.uiState.value.error)
-    }
+            // Straight away, not whenever the follow-up refetch happens to land.
+            assertEquals(null, viewModel.uiState.value.error)
+            advanceUntilIdle()
+            assertEquals(null, viewModel.uiState.value.error)
+        }
 
     // Pull-to-refresh while a silent refresh is in flight is queued; the queued run raised the
     // loading flag only when it started, so the indicator snapped back the moment it appeared.
     @Test
-    fun `pull-to-refresh during a silent refresh shows the loading state straight away`() = runTest {
-        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
-        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
-        repo.beforeGet = { if (repo.getCalls == 2) gate.await() }
-        val viewModel = vm(repo)
-        advanceUntilIdle()
-        viewModel.refreshMaskedEmails()
-        advanceUntilIdle() // the silent refresh is parked on the gate
-        assertEquals(2, repo.getCalls)
-        assertEquals(false, viewModel.uiState.value.isLoading)
+    fun `pull-to-refresh during a silent refresh shows the loading state straight away`() =
+        runTest {
+            val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
+            repo.beforeGet = { if (repo.getCalls == 2) gate.await() }
+            val viewModel = vm(repo)
+            advanceUntilIdle()
+            viewModel.refreshMaskedEmails()
+            advanceUntilIdle() // the silent refresh is parked on the gate
+            assertEquals(2, repo.getCalls)
+            assertEquals(false, viewModel.uiState.value.isLoading)
 
-        viewModel.loadMaskedEmails()
+            viewModel.loadMaskedEmails()
 
-        assertEquals(true, viewModel.uiState.value.isLoading)
+            assertEquals(true, viewModel.uiState.value.isLoading)
 
-        gate.complete(Unit)
-        advanceUntilIdle()
-        assertEquals(3, repo.getCalls)
-        assertEquals(false, viewModel.uiState.value.isLoading)
-    }
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(3, repo.getCalls)
+            assertEquals(false, viewModel.uiState.value.isLoading)
+        }
 
     // The Offline banner already says the snapshot is stale; an error banner as well was two
     // banners for one problem.
     @Test
-    fun `a manual refresh that fails offline over the cached snapshot adds no error banner`() = runTest {
-        val repo = FakeMaskedEmailRepository(
-            failure = IOException("offline"),
-            cached = CachedMasks(listOf(mask("cached1")), cachedAt),
-        )
-        val viewModel = vm(repo)
-        advanceUntilIdle()
-        assertEquals(cachedAt, viewModel.uiState.value.cachedAt)
+    fun `a manual refresh that fails offline over the cached snapshot adds no error banner`() =
+        runTest {
+            val repo =
+                FakeMaskedEmailRepository(
+                    failure = IOException("offline"),
+                    cached = CachedMasks(listOf(mask("cached1")), cachedAt),
+                )
+            val viewModel = vm(repo)
+            advanceUntilIdle()
+            assertEquals(cachedAt, viewModel.uiState.value.cachedAt)
 
-        viewModel.loadMaskedEmails()
-        advanceUntilIdle()
+            viewModel.loadMaskedEmails()
+            advanceUntilIdle()
 
-        val state = viewModel.uiState.value
-        assertEquals(null, state.error)
-        assertEquals(cachedAt, state.cachedAt)
-        assertEquals(false, state.isLoading)
-        assertEquals(listOf("cached1"), state.emails.map { it.id })
-    }
+            val state = viewModel.uiState.value
+            assertEquals(null, state.error)
+            assertEquals(cachedAt, state.cachedAt)
+            assertEquals(false, state.isLoading)
+            assertEquals(listOf("cached1"), state.emails.map { it.id })
+        }
 
     @Test
-    fun `a refused token during a manual refresh over the cached snapshot still asks to sign in`() = runTest {
-        val repo = FakeMaskedEmailRepository(
-            failure = IOException("offline"),
-            cached = CachedMasks(listOf(mask("cached1")), cachedAt),
-        )
-        val viewModel = vm(repo)
-        advanceUntilIdle()
+    fun `a refused token during a manual refresh over the cached snapshot still asks to sign in`() =
+        runTest {
+            val repo =
+                FakeMaskedEmailRepository(
+                    failure = IOException("offline"),
+                    cached = CachedMasks(listOf(mask("cached1")), cachedAt),
+                )
+            val viewModel = vm(repo)
+            advanceUntilIdle()
 
-        repo.failure = com.fastmask.testutil.failureForStatus(401)
-        viewModel.loadMaskedEmails()
-        advanceUntilIdle()
+            repo.failure = com.fastmask.testutil.failureForStatus(401)
+            viewModel.loadMaskedEmails()
+            advanceUntilIdle()
 
-        assertEquals(UiErrorAction.REAUTHENTICATE, viewModel.uiState.value.error?.action)
-    }
+            assertEquals(
+                UiErrorAction.REAUTHENTICATE,
+                viewModel.uiState.value.error
+                    ?.action,
+            )
+        }
 
     // --- offline cache (B1) ------------------------------------------------
 
@@ -507,105 +650,141 @@ class MaskedEmailListViewModelTest {
      * already created. That must not require a connection.
      */
     @Test
-    fun `an offline first load falls back to the cached snapshot`() = runTest {
-        val repo = FakeMaskedEmailRepository(
-            failure = IOException("offline"),
-            cached = CachedMasks(listOf(mask("cached1"), mask("cached2")), cachedAt),
-        )
-        val viewModel = vm(repo)
-        advanceUntilIdle()
+    fun `an offline first load falls back to the cached snapshot`() =
+        runTest {
+            val repo =
+                FakeMaskedEmailRepository(
+                    failure = IOException("offline"),
+                    cached = CachedMasks(listOf(mask("cached1"), mask("cached2")), cachedAt),
+                )
+            val viewModel = vm(repo)
+            advanceUntilIdle()
 
-        val state = viewModel.uiState.value
-        assertEquals(listOf("cached1", "cached2"), state.emails.map { it.id }.sorted())
-        // Marked stale rather than passed off as current.
-        assertEquals(cachedAt, state.cachedAt)
-        // No error banner over a usable list.
-        assertEquals(null, state.error)
-    }
-
-    @Test
-    fun `an offline load with no cache still reports the network error`() = runTest {
-        val repo = FakeMaskedEmailRepository(failure = IOException("offline"), cached = null)
-        val viewModel = vm(repo)
-        advanceUntilIdle()
-
-        assertEquals(R.string.error_network, viewModel.uiState.value.error?.message)
-        assertEquals(null, viewModel.uiState.value.inlineError?.message)
-        assertEquals(null, viewModel.uiState.value.cachedAt)
-    }
+            val state = viewModel.uiState.value
+            assertEquals(listOf("cached1", "cached2"), state.emails.map { it.id }.sorted())
+            // Marked stale rather than passed off as current.
+            assertEquals(cachedAt, state.cachedAt)
+            // No error banner over a usable list.
+            assertEquals(null, state.error)
+        }
 
     @Test
-    fun `an empty cache is not treated as a usable snapshot`() = runTest {
-        val repo = FakeMaskedEmailRepository(
-            failure = IOException("offline"),
-            cached = CachedMasks(emptyList(), cachedAt),
-        )
-        val viewModel = vm(repo)
-        advanceUntilIdle()
+    fun `an offline load with no cache still reports the network error`() =
+        runTest {
+            val repo = FakeMaskedEmailRepository(failure = IOException("offline"), cached = null)
+            val viewModel = vm(repo)
+            advanceUntilIdle()
 
-        assertEquals(R.string.error_network, viewModel.uiState.value.error?.message)
-        assertEquals(null, viewModel.uiState.value.cachedAt)
-    }
+            assertEquals(
+                R.string.error_network,
+                viewModel.uiState.value.error
+                    ?.message,
+            )
+            assertEquals(
+                null,
+                viewModel.uiState.value.inlineError
+                    ?.message,
+            )
+            assertEquals(null, viewModel.uiState.value.cachedAt)
+        }
+
+    @Test
+    fun `an empty cache is not treated as a usable snapshot`() =
+        runTest {
+            val repo =
+                FakeMaskedEmailRepository(
+                    failure = IOException("offline"),
+                    cached = CachedMasks(emptyList(), cachedAt),
+                )
+            val viewModel = vm(repo)
+            advanceUntilIdle()
+
+            assertEquals(
+                R.string.error_network,
+                viewModel.uiState.value.error
+                    ?.message,
+            )
+            assertEquals(null, viewModel.uiState.value.cachedAt)
+        }
 
     /** A later successful fetch must drop the stale marker. */
     @Test
-    fun `a successful fetch clears the cached marker`() = runTest {
-        val repo = FakeMaskedEmailRepository(
-            failure = IOException("offline"),
-            cached = CachedMasks(listOf(mask("cached1")), cachedAt),
-        )
-        val viewModel = vm(repo)
-        advanceUntilIdle()
-        assertEquals(cachedAt, viewModel.uiState.value.cachedAt)
+    fun `a successful fetch clears the cached marker`() =
+        runTest {
+            val repo =
+                FakeMaskedEmailRepository(
+                    failure = IOException("offline"),
+                    cached = CachedMasks(listOf(mask("cached1")), cachedAt),
+                )
+            val viewModel = vm(repo)
+            advanceUntilIdle()
+            assertEquals(cachedAt, viewModel.uiState.value.cachedAt)
 
-        repo.failure = null
-        repo.emails = listOf(mask("fresh1"))
-        viewModel.loadMaskedEmails()
-        advanceUntilIdle()
+            repo.failure = null
+            repo.emails = listOf(mask("fresh1"))
+            viewModel.loadMaskedEmails()
+            advanceUntilIdle()
 
-        assertEquals(listOf("fresh1"), viewModel.uiState.value.emails.map { it.id })
-        assertEquals(null, viewModel.uiState.value.cachedAt)
-    }
+            assertEquals(
+                listOf("fresh1"),
+                viewModel.uiState.value.emails
+                    .map { it.id },
+            )
+            assertEquals(null, viewModel.uiState.value.cachedAt)
+        }
 
     /** With masks already on screen a background failure changes nothing. */
     @Test
-    fun `a silent refresh failure does not swap good data for the cache`() = runTest {
-        val repo = FakeMaskedEmailRepository(
-            emails = listOf(mask("live1")),
-            cached = CachedMasks(listOf(mask("cached1")), cachedAt),
-        )
-        val viewModel = vm(repo)
-        advanceUntilIdle()
+    fun `a silent refresh failure does not swap good data for the cache`() =
+        runTest {
+            val repo =
+                FakeMaskedEmailRepository(
+                    emails = listOf(mask("live1")),
+                    cached = CachedMasks(listOf(mask("cached1")), cachedAt),
+                )
+            val viewModel = vm(repo)
+            advanceUntilIdle()
 
-        repo.failure = IOException("offline now")
-        viewModel.refreshMaskedEmails()
-        advanceUntilIdle()
+            repo.failure = IOException("offline now")
+            viewModel.refreshMaskedEmails()
+            advanceUntilIdle()
 
-        assertEquals(listOf("live1"), viewModel.uiState.value.emails.map { it.id })
-        assertEquals(null, viewModel.uiState.value.cachedAt)
-    }
+            assertEquals(
+                listOf("live1"),
+                viewModel.uiState.value.emails
+                    .map { it.id },
+            )
+            assertEquals(null, viewModel.uiState.value.cachedAt)
+        }
 
     // --- state continuity (fold / unfold / process death) -----------------
 
     @Test
-    fun `search query and filter survive recreation via SavedStateHandle`() = runTest {
-        val handle = SavedStateHandle()
-        val repo = FakeMaskedEmailRepository(
-            emails = listOf(
-                mask("m1", state = EmailState.ENABLED, description = "GitHub"),
-                mask("m2", state = EmailState.DISABLED, description = "GitHub old"),
-            ),
-        )
-        val first = vm(repo, handle)
-        advanceUntilIdle()
-        first.onSearchQueryChange("github")
-        first.onFilterChange(EmailFilter.DISABLED)
+    fun `search query and filter survive recreation via SavedStateHandle`() =
+        runTest {
+            val handle = SavedStateHandle()
+            val repo =
+                FakeMaskedEmailRepository(
+                    emails =
+                        listOf(
+                            mask("m1", state = EmailState.ENABLED, description = "GitHub"),
+                            mask("m2", state = EmailState.DISABLED, description = "GitHub old"),
+                        ),
+                )
+            val first = vm(repo, handle)
+            advanceUntilIdle()
+            first.onSearchQueryChange("github")
+            first.onFilterChange(EmailFilter.DISABLED)
 
-        val restored = vm(repo, handle)
-        advanceUntilIdle()
+            val restored = vm(repo, handle)
+            advanceUntilIdle()
 
-        assertEquals("github", restored.uiState.value.searchQuery)
-        assertEquals(EmailFilter.DISABLED, restored.uiState.value.selectedFilter)
-        assertEquals(listOf("m2"), restored.uiState.value.filteredEmails.map { it.id })
-    }
+            assertEquals("github", restored.uiState.value.searchQuery)
+            assertEquals(EmailFilter.DISABLED, restored.uiState.value.selectedFilter)
+            assertEquals(
+                listOf("m2"),
+                restored.uiState.value.filteredEmails
+                    .map { it.id },
+            )
+        }
 }

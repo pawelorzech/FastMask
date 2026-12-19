@@ -1,14 +1,13 @@
 package com.fastmask.data.api
 
-import java.io.File
-import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 
 class FastmailEndpointsTest {
-
     /**
      * The network security config is XML and cannot reference Kotlin, so its
      * hosts are a second copy of [FastmailEndpoints]. This is the only thing
@@ -21,13 +20,14 @@ class FastmailEndpointsTest {
         assertTrue("missing ${xml.absolutePath}", xml.exists())
 
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml)
-        val domains = document.getElementsByTagName("domain-config").let { configs ->
-            (0 until configs.length).flatMap { i ->
-                val config = configs.item(i) as org.w3c.dom.Element
-                val nodes = config.getElementsByTagName("domain")
-                (0 until nodes.length).map { nodes.item(it).textContent.trim() }
+        val domains =
+            document.getElementsByTagName("domain-config").let { configs ->
+                (0 until configs.length).flatMap { i ->
+                    val config = configs.item(i) as org.w3c.dom.Element
+                    val nodes = config.getElementsByTagName("domain")
+                    (0 until nodes.length).map { nodes.item(it).textContent.trim() }
+                }
             }
-        }
 
         assertEquals(listOf(FastmailEndpoints.API_HOST), domains)
         assertTrue(FastmailEndpoints.RETROFIT_BASE_URL.startsWith("https://${FastmailEndpoints.API_HOST}/"))

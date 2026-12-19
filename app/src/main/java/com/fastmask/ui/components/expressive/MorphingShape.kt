@@ -18,15 +18,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.graphics.shapes.Morph
+import androidx.graphics.shapes.RoundedPolygon
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import androidx.graphics.shapes.Morph
-import androidx.graphics.shapes.RoundedPolygon
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
-private class MorphHolder(first: RoundedPolygon) {
+private class MorphHolder(
+    first: RoundedPolygon,
+) {
     var to: RoundedPolygon = first
 
     /** Where the rotation is headed, so an interrupted turn can be finished instead of left part-way. */
@@ -53,9 +55,10 @@ internal fun MorphingShape(
 ) {
     val reduced = rememberMotionReduced()
     val motion = MaterialTheme.motionScheme
-    val spec = rememberUpdatedState(
-        if (fast) motion.fastSpatialSpec<Float>() else motion.slowSpatialSpec<Float>(),
-    )
+    val spec =
+        rememberUpdatedState(
+            if (fast) motion.fastSpatialSpec<Float>() else motion.slowSpatialSpec<Float>(),
+        )
     val hold = rememberUpdatedState(holdMillis)
     val step = rememberUpdatedState(rotationStepDegrees)
 
@@ -117,12 +120,13 @@ internal fun MorphingShape(
     }
 
     Box(
-        modifier = modifier.drawBehind {
-            holder.morph.toScaledPath(progress.value, size, path, matrix)
-            withTransform({ rotate(degrees = rotation.value, pivot = center) }) {
-                drawPath(path, color)
-            }
-        },
+        modifier =
+            modifier.drawBehind {
+                holder.morph.toScaledPath(progress.value, size, path, matrix)
+                withTransform({ rotate(degrees = rotation.value, pivot = center) }) {
+                    drawPath(path, color)
+                }
+            },
         contentAlignment = Alignment.Center,
         content = content,
     )

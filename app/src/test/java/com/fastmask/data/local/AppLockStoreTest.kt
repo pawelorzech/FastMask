@@ -34,7 +34,6 @@ import java.io.IOException
  * migration and corruption machinery is what is under test.
  */
 class AppLockStoreTest {
-
     @get:Rule
     val temp = TemporaryFolder()
 
@@ -55,131 +54,144 @@ class AppLockStoreTest {
         )
 
     @Test
-    fun `a healthy store with no key reads disabled`() = runBlocking {
-        assertFalse(AppLockStore(FakePreferencesDataStore()).appLockEnabled.first())
-    }
+    fun `a healthy store with no key reads disabled`() =
+        runBlocking {
+            assertFalse(AppLockStore(FakePreferencesDataStore()).appLockEnabled.first())
+        }
 
     @Test
-    fun `setting the lock reads back, and setting it off disarms it`() = runBlocking {
-        val store = AppLockStore(FakePreferencesDataStore())
+    fun `setting the lock reads back, and setting it off disarms it`() =
+        runBlocking {
+            val store = AppLockStore(FakePreferencesDataStore())
 
-        store.setAppLockEnabled(true)
-        assertTrue(store.appLockEnabled.first())
-        assertTrue(store.isAppLockEnabled())
+            store.setAppLockEnabled(true)
+            assertTrue(store.appLockEnabled.first())
+            assertTrue(store.isAppLockEnabled())
 
-        store.setAppLockEnabled(false)
-        assertFalse(store.appLockEnabled.first())
-        assertFalse(store.isAppLockEnabled())
-    }
+            store.setAppLockEnabled(false)
+            assertFalse(store.appLockEnabled.first())
+            assertFalse(store.isAppLockEnabled())
+        }
 
     @Test
-    fun `a read IOException reads as enabled and does not throw`() = runBlocking {
-        val backing = FakePreferencesDataStore().apply { readFailure = IOException("disk") }
-        val store = AppLockStore(backing)
+    fun `a read IOException reads as enabled and does not throw`() =
+        runBlocking {
+            val backing = FakePreferencesDataStore().apply { readFailure = IOException("disk") }
+            val store = AppLockStore(backing)
 
-        assertTrue(store.appLockEnabled.first())
-        assertTrue(store.isAppLockEnabled())
-        assertTrue(store.lockAtLaunch())
-    }
+            assertTrue(store.appLockEnabled.first())
+            assertTrue(store.isAppLockEnabled())
+            assertTrue(store.lockAtLaunch())
+        }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test
-    fun `a collector that saw a read error still sees the lock turned off once reads recover`() = runTest {
-        val backing = FakePreferencesDataStore().apply { readFailure = IOException("disk") }
-        val seen = mutableListOf<Boolean>()
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            AppLockStore(backing).appLockEnabled.collect { seen += it }
+    fun `a collector that saw a read error still sees the lock turned off once reads recover`() =
+        runTest {
+            val backing = FakePreferencesDataStore().apply { readFailure = IOException("disk") }
+            val seen = mutableListOf<Boolean>()
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                AppLockStore(backing).appLockEnabled.collect { seen += it }
+            }
+            assertEquals(listOf(true), seen)
+
+            backing.readFailure = null
+            advanceTimeBy(1_000)
+
+            assertEquals(false, seen.last())
         }
-        assertEquals(listOf(true), seen)
-
-        backing.readFailure = null
-        advanceTimeBy(1_000)
-
-        assertEquals(false, seen.last())
-    }
 
     @Test
-    fun `a value of the wrong type fails closed instead of throwing`() = runBlocking {
-        val backing = FakePreferencesDataStore(preferencesOf(stringPreferencesKey("app_lock_enabled") to "nope"))
-        val store = AppLockStore(backing)
+    fun `a value of the wrong type fails closed instead of throwing`() =
+        runBlocking {
+            val backing = FakePreferencesDataStore(preferencesOf(stringPreferencesKey("app_lock_enabled") to "nope"))
+            val store = AppLockStore(backing)
 
-        assertTrue(store.appLockEnabled.first())
-        assertTrue(store.isAppLockEnabled())
-        assertTrue(store.lockAtLaunch())
-    }
-
-    @Test
-    fun `an undeterminable lock starts the gate locked`() = runBlocking {
-        val backing = FakePreferencesDataStore().apply { readFailure = IllegalStateException("boom") }
-
-        assertTrue(AppLockStore(backing).lockAtLaunch())
-    }
+            assertTrue(store.appLockEnabled.first())
+            assertTrue(store.isAppLockEnabled())
+            assertTrue(store.lockAtLaunch())
+        }
 
     @Test
-    fun `a never armed healthy store starts the gate unlocked`() = runBlocking {
-        assertFalse(AppLockStore(FakePreferencesDataStore()).lockAtLaunch())
-    }
+    fun `an undeterminable lock starts the gate locked`() =
+        runBlocking {
+            val backing = FakePreferencesDataStore().apply { readFailure = IllegalStateException("boom") }
+
+            assertTrue(AppLockStore(backing).lockAtLaunch())
+        }
 
     @Test
-    fun `the corruption replacement value reads enabled`() = runBlocking {
-        val replacement = LOCKED_ON_CORRUPTION.handleCorruption(CorruptionException("corrupt"))
-
-        assertTrue(AppLockStore(FakePreferencesDataStore(replacement)).appLockEnabled.first())
-    }
-
-    @Test
-    fun `a corrupt file on disk reads enabled and the user can still turn the lock off`() = runBlocking {
-        temp.root.resolve("app_lock.preferences_pb").writeBytes(byteArrayOf(0x7f, 0x01, 0x02, 0x03, 0x55))
-        val store = AppLockStore(fileStore(FakePreferencesDataStore()))
-
-        assertTrue(store.appLockEnabled.first())
-
-        store.setAppLockEnabled(false)
-        assertFalse(store.appLockEnabled.first())
-    }
+    fun `a never armed healthy store starts the gate unlocked`() =
+        runBlocking {
+            assertFalse(AppLockStore(FakePreferencesDataStore()).lockAtLaunch())
+        }
 
     @Test
-    fun `a lock armed before the update stays armed and the old key is gone`() = runBlocking {
-        val oldStore = FakePreferencesDataStore(
-            preferencesOf(lockKey to true, stringPreferencesKey("accent") to "AMBER"),
-        )
-        val store = AppLockStore(fileStore(oldStore))
+    fun `the corruption replacement value reads enabled`() =
+        runBlocking {
+            val replacement = LOCKED_ON_CORRUPTION.handleCorruption(CorruptionException("corrupt"))
 
-        assertTrue(store.appLockEnabled.first())
-
-        val remaining = oldStore.snapshot().asMap()
-        assertFalse("the old store must not keep the key", lockKey in remaining)
-        assertEquals("neighbouring settings stay", "AMBER", remaining[stringPreferencesKey("accent")])
-    }
+            assertTrue(AppLockStore(FakePreferencesDataStore(replacement)).appLockEnabled.first())
+        }
 
     @Test
-    fun `an old store without the key migrates nothing and reads disabled`() = runBlocking {
-        val oldStore = FakePreferencesDataStore(preferencesOf(stringPreferencesKey("accent") to "AMBER"))
-        val store = AppLockStore(fileStore(oldStore))
+    fun `a corrupt file on disk reads enabled and the user can still turn the lock off`() =
+        runBlocking {
+            temp.root.resolve("app_lock.preferences_pb").writeBytes(byteArrayOf(0x7f, 0x01, 0x02, 0x03, 0x55))
+            val store = AppLockStore(fileStore(FakePreferencesDataStore()))
 
-        assertFalse(store.appLockEnabled.first())
-        assertEquals(0, oldStore.writes)
-    }
+            assertTrue(store.appLockEnabled.first())
+
+            store.setAppLockEnabled(false)
+            assertFalse(store.appLockEnabled.first())
+        }
 
     @Test
-    fun `a value already in the new store wins and the old one is left alone`() = runBlocking {
-        val oldStore = FakePreferencesDataStore(preferencesOf(lockKey to true))
-        val firstRunJob = SupervisorJob()
-        val firstRun = CoroutineScope(firstRunJob + Dispatchers.IO)
-        AppLockStore(
-            PreferenceDataStoreFactory.create(
-                scope = firstRun,
-                produceFile = { temp.root.resolve("app_lock.preferences_pb") },
-            ),
-        ).setAppLockEnabled(false)
-        // DataStore allows one live instance per file and releases it when its scope completes.
-        firstRunJob.cancel()
-        firstRunJob.join()
+    fun `a lock armed before the update stays armed and the old key is gone`() =
+        runBlocking {
+            val oldStore =
+                FakePreferencesDataStore(
+                    preferencesOf(lockKey to true, stringPreferencesKey("accent") to "AMBER"),
+                )
+            val store = AppLockStore(fileStore(oldStore))
 
-        val store = AppLockStore(fileStore(oldStore))
+            assertTrue(store.appLockEnabled.first())
 
-        assertFalse(store.appLockEnabled.first())
-        assertEquals(true, oldStore.snapshot().asMap()[lockKey])
-        assertEquals(0, oldStore.writes)
-    }
+            val remaining = oldStore.snapshot().asMap()
+            assertFalse("the old store must not keep the key", lockKey in remaining)
+            assertEquals("neighbouring settings stay", "AMBER", remaining[stringPreferencesKey("accent")])
+        }
+
+    @Test
+    fun `an old store without the key migrates nothing and reads disabled`() =
+        runBlocking {
+            val oldStore = FakePreferencesDataStore(preferencesOf(stringPreferencesKey("accent") to "AMBER"))
+            val store = AppLockStore(fileStore(oldStore))
+
+            assertFalse(store.appLockEnabled.first())
+            assertEquals(0, oldStore.writes)
+        }
+
+    @Test
+    fun `a value already in the new store wins and the old one is left alone`() =
+        runBlocking {
+            val oldStore = FakePreferencesDataStore(preferencesOf(lockKey to true))
+            val firstRunJob = SupervisorJob()
+            val firstRun = CoroutineScope(firstRunJob + Dispatchers.IO)
+            AppLockStore(
+                PreferenceDataStoreFactory.create(
+                    scope = firstRun,
+                    produceFile = { temp.root.resolve("app_lock.preferences_pb") },
+                ),
+            ).setAppLockEnabled(false)
+            // DataStore allows one live instance per file and releases it when its scope completes.
+            firstRunJob.cancel()
+            firstRunJob.join()
+
+            val store = AppLockStore(fileStore(oldStore))
+
+            assertFalse(store.appLockEnabled.first())
+            assertEquals(true, oldStore.snapshot().asMap()[lockKey])
+            assertEquals(0, oldStore.writes)
+        }
 }

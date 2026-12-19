@@ -12,21 +12,38 @@ plugins {
 // working app with crash reporting inert.
 val hasFirebaseConfig = file("google-services.json").exists()
 if (hasFirebaseConfig) {
-    apply(plugin = libs.plugins.google.services.get().pluginId)
-    apply(plugin = libs.plugins.firebase.crashlytics.get().pluginId)
+    apply(
+        plugin =
+            libs.plugins.google.services
+                .get()
+                .pluginId,
+    )
+    apply(
+        plugin =
+            libs.plugins.firebase.crashlytics
+                .get()
+                .pluginId,
+    )
 } else {
     logger.lifecycle(
         "FastMask: app/google-services.json not found — building without Firebase " +
             "Crashlytics. The app runs normally; crash reporting is inert. See README " +
-            "§ Building the project."
+            "§ Building the project.",
     )
 }
 
 // Play licence key and release keystore are never in the repository.
-fun envOrProperty(env: String, property: String, required: Boolean = false): String? =
+fun envOrProperty(
+    env: String,
+    property: String,
+    required: Boolean = false,
+): String? =
     System.getenv(env)
-        ?: if (required) project.property(property) as String
-        else project.findProperty(property) as String?
+        ?: if (required) {
+            project.property(property) as String
+        } else {
+            project.findProperty(property) as String?
+        }
 
 val playLicenseKey: String? = envOrProperty("FASTMASK_PLAY_LICENSE_KEY", "fastmask.playLicenseKey")
 val releaseKeystorePath: String? = envOrProperty("FASTMASK_KEYSTORE", "fastmask.keystore")
@@ -94,7 +111,7 @@ android {
             }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
         }
     }
@@ -121,6 +138,13 @@ android {
             isReturnDefaultValues = true
         }
     }
+
+    lint {
+        abortOnError = true
+        warningsAsErrors = true
+        checkDependencies = true
+        baseline = file("lint-baseline.xml")
+    }
 }
 
 // Unsigned/CI builds stay permissive, so `assembleRelease` without a keystore
@@ -131,9 +155,10 @@ android {
 // after a full R8 build — and it fails ahead of validateSigningRelease, which
 // would otherwise mask this error behind its own.
 gradle.taskGraph.whenReady {
-    val releasing = allTasks.any {
-        it.project == project && (it.name == "assembleRelease" || it.name == "bundleRelease")
-    }
+    val releasing =
+        allTasks.any {
+            it.project == project && (it.name == "assembleRelease" || it.name == "bundleRelease")
+        }
     if (!releasing) return@whenReady
 
     if (hasReleaseKeystore && playLicenseKey.isNullOrBlank()) {
@@ -142,7 +167,7 @@ gradle.taskGraph.whenReady {
                 "signatures cannot be verified, so a release build would reject every " +
                 "purchase and Pro could never be unlocked. Set FASTMASK_PLAY_LICENSE_KEY or " +
                 "the fastmask.playLicenseKey Gradle property (Play Console → Monetization " +
-                "setup → Licensing)."
+                "setup → Licensing).",
         )
     }
 }

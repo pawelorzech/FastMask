@@ -6,7 +6,6 @@ import java.net.URI
  * `res/xml/network_security_config.xml` cannot reference Kotlin, so it repeats [API_HOST].
  */
 object FastmailEndpoints {
-
     const val API_HOST = "api.fastmail.com"
 
     /** Fastmail-owned domain; a session may legitimately point at its subdomains. */

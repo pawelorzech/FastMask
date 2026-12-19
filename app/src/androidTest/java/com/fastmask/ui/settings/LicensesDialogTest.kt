@@ -16,7 +16,6 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class LicensesDialogTest {
-
     @get:Rule
     val compose = createComposeRule()
 
@@ -26,8 +25,10 @@ class LicensesDialogTest {
 
         compose.onNodeWithText(string(R.string.settings_licenses_title)).assertIsDisplayed()
         compose.onNodeWithText("Google Sans Flex (font)").assertIsDisplayed()
-        compose.onNodeWithText("SIL OPEN FONT LICENSE Version 1.1", substring = true)
-            .performScrollTo().assertIsDisplayed()
+        compose
+            .onNodeWithText("SIL OPEN FONT LICENSE Version 1.1", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
         compose.onNodeWithText("Material Symbols", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Apache License 2.0").performScrollTo().assertIsDisplayed()
     }

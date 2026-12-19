@@ -27,11 +27,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,7 +48,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -83,7 +80,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -94,6 +90,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.fastmask.R
+import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.ui.accessibility.politeLiveRegion
@@ -101,7 +98,6 @@ import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.adaptive.fastMaskKeyShortcuts
 import com.fastmask.ui.common.ContentWidth
-import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.ui.common.isCompactHeight
 import com.fastmask.ui.common.readableWidth
 import com.fastmask.ui.components.ConfirmDialog
@@ -156,11 +152,12 @@ fun MaskedEmailListScreen(
         val undo = pendingUndo ?: return@LaunchedEffect
         // Long, not Short: this snackbar is an undo affordance — 4 s is a tight
         // window to notice it mid screen transition and reach the action.
-        val result = snackbarHostState.showSnackbar(
-            message = archivedMessage,
-            actionLabel = undoLabel,
-            duration = SnackbarDuration.Long,
-        )
+        val result =
+            snackbarHostState.showSnackbar(
+                message = archivedMessage,
+                actionLabel = undoLabel,
+                duration = SnackbarDuration.Long,
+            )
         if (result == SnackbarResult.ActionPerformed) {
             viewModel.restoreMask(undo.id, undo.previousState)
         }
@@ -175,6 +172,7 @@ fun MaskedEmailListScreen(
     val copyAction = stringResource(R.string.create_email_copy_action)
     var pendingCreated by rememberSaveable { mutableStateOf<String?>(null) }
     var highlightEmail by rememberSaveable { mutableStateOf<String?>(null) }
+
     fun announceCreated(email: String) {
         pendingCreated = email
         highlightEmail = email
@@ -225,17 +223,19 @@ fun MaskedEmailListScreen(
         }
     }
     // stringResource() is composable: resolve it here, not inside the LaunchedEffect.
-    val createdMessage = pendingCreated?.let { email ->
-        stringResource(R.string.create_email_created, email)
-    }
+    val createdMessage =
+        pendingCreated?.let { email ->
+            stringResource(R.string.create_email_created, email)
+        }
     LaunchedEffect(pendingCreated) {
         val email = pendingCreated ?: return@LaunchedEffect
         val message = createdMessage ?: return@LaunchedEffect
-        val result = snackbarHostState.showSnackbar(
-            message = message,
-            actionLabel = copyAction,
-            duration = SnackbarDuration.Long,
-        )
+        val result =
+            snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = copyAction,
+                duration = SnackbarDuration.Long,
+            )
         if (result == SnackbarResult.ActionPerformed) {
             copyToClipboard(context, email)
         }
@@ -264,27 +264,30 @@ fun MaskedEmailListScreen(
     // recomposition (every search keystroke) hands every MaskRow a fresh pair and
     // defeats skipping. Take the mask as a parameter and remember one pair.
     val currentOnNavigateToDetail by rememberUpdatedState(onNavigateToDetail)
-    val onRowOpen = remember {
-        { email: MaskedEmail -> currentOnNavigateToDetail(email.id) }
-    }
-    val copySnackbar = remember { mutableStateOf<Job?>(null) }
-    val onRowCopy = remember(copiedFormat) {
-        copyRow@{ email: MaskedEmail ->
-            // A clipboard that refuses (some OEMs) is not confirmed with a haptic and a "copied" snackbar.
-            if (!copyToClipboard(context, email.email)) return@copyRow false
-            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-            // Copying several rows in a row must not queue a snackbar per copy: cancelling the
-            // previous show dismisses it, so the newest copy is confirmed at once.
-            copySnackbar.value?.cancel()
-            copySnackbar.value = scope.launch {
-                snackbarHostState.showSnackbar(
-                    copiedFormat.format(email.email),
-                    duration = SnackbarDuration.Short,
-                )
-            }
-            true
+    val onRowOpen =
+        remember {
+            { email: MaskedEmail -> currentOnNavigateToDetail(email.id) }
         }
-    }
+    val copySnackbar = remember { mutableStateOf<Job?>(null) }
+    val onRowCopy =
+        remember(copiedFormat) {
+            copyRow@{ email: MaskedEmail ->
+                // A clipboard that refuses (some OEMs) is not confirmed with a haptic and a "copied" snackbar.
+                if (!copyToClipboard(context, email.email)) return@copyRow false
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                // Copying several rows in a row must not queue a snackbar per copy: cancelling the
+                // previous show dismisses it, so the newest copy is confirmed at once.
+                copySnackbar.value?.cancel()
+                copySnackbar.value =
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            copiedFormat.format(email.email),
+                            duration = SnackbarDuration.Short,
+                        )
+                    }
+                true
+            }
+        }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner) {
@@ -298,9 +301,10 @@ fun MaskedEmailListScreen(
     var containerOrigin by remember { mutableStateOf(Offset.Zero) }
     var showTutorial by rememberSaveable { mutableStateOf(false) }
     var archiveConfirmId by rememberSaveable { mutableStateOf<String?>(null) }
-    val archiveConfirmEmail = remember(archiveConfirmId, uiState.emails) {
-        archiveConfirmId?.let { id -> uiState.emails.find { it.id == id && it.state != EmailState.DELETED } }
-    }
+    val archiveConfirmEmail =
+        remember(archiveConfirmId, uiState.emails) {
+            archiveConfirmId?.let { id -> uiState.emails.find { it.id == id && it.state != EmailState.DELETED } }
+        }
     // The target is gone (archived elsewhere, deleted, account switched): forget the id, or the
     // dialog would pop back up if a later refetch brought a mask with that id back. Not while the
     // list is still loading, where an empty list just means "not here yet".
@@ -346,28 +350,28 @@ fun MaskedEmailListScreen(
     }
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .then(
-                if (!inPane) {
-                    Modifier.fastMaskKeyShortcuts(
-                        onNewMask = onNavigateToCreate,
-                        onSearch = { runCatching { effectiveSearchFocus.requestFocus() } },
-                        onEscape = {
-                            if (uiState.searchQuery.isNotEmpty()) {
-                                viewModel.onSearchQueryChange("")
-                                focusManager.clearFocus()
-                                true
-                            } else {
-                                false
-                            }
-                        },
-                    )
-                } else {
-                    Modifier
-                },
-            )
-            .onGloballyPositioned { coords -> containerOrigin = coords.boundsInRoot().topLeft },
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .then(
+                    if (!inPane) {
+                        Modifier.fastMaskKeyShortcuts(
+                            onNewMask = onNavigateToCreate,
+                            onSearch = { runCatching { effectiveSearchFocus.requestFocus() } },
+                            onEscape = {
+                                if (uiState.searchQuery.isNotEmpty()) {
+                                    viewModel.onSearchQueryChange("")
+                                    focusManager.clearFocus()
+                                    true
+                                } else {
+                                    false
+                                }
+                            },
+                        )
+                    } else {
+                        Modifier
+                    },
+                ).onGloballyPositioned { coords -> containerOrigin = coords.boundsInRoot().topLeft },
     ) {
         MaskedEmailListContent(
             uiState = uiState,
@@ -395,7 +399,12 @@ fun MaskedEmailListScreen(
             onTutorialBounds = { target, bounds ->
                 tutorialBounds[target] = bounds.translate(-containerOrigin)
             },
-            demoBanner = { DemoBanner(onSignInClick = onSignInFromBanner, modifier = Modifier.padding(horizontal = ListGutter)) },
+            demoBanner = {
+                DemoBanner(
+                    onSignInClick = onSignInFromBanner,
+                    modifier = Modifier.padding(horizontal = ListGutter),
+                )
+            },
             // The scrim blocks touch but not screen readers: hide the subtree from
             // TalkBack while the tutorial is up.
             modifier = if (showTutorial) Modifier.clearAndSetSemantics { } else Modifier,
@@ -442,11 +451,12 @@ internal fun MaskedEmailListContent(
     // left ~30% of the height for the list. There the bar is the small one and
     // search + filters scroll away with the list.
     val compactHeight = isCompactHeight()
-    val scrollBehavior = if (compactHeight) {
-        TopAppBarDefaults.pinnedScrollBehavior()
-    } else {
-        TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    }
+    val scrollBehavior =
+        if (compactHeight) {
+            TopAppBarDefaults.pinnedScrollBehavior()
+        } else {
+            TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+        }
     val headerState = remember { CollapsingHeaderState() }
 
     val totalCount = uiState.emails.size
@@ -470,30 +480,33 @@ internal fun MaskedEmailListContent(
     val fabScroll = remember { FabScrollState() }
     val atTop by remember { derivedStateOf { !listState.canScrollBackward } }
     val fabExtended = atTop || fabScroll.scrollingUp
-    val showingList = !(uiState.isLoading && uiState.emails.isEmpty()) &&
-        !(uiState.error != null && uiState.emails.isEmpty()) &&
-        uiState.filteredEmails.isNotEmpty()
+    val showingList =
+        !(uiState.isLoading && uiState.emails.isEmpty()) &&
+            !(uiState.error != null && uiState.emails.isEmpty()) &&
+            uiState.filteredEmails.isNotEmpty()
     LaunchedEffect(showingList, compactHeight) {
         if (!showingList || !compactHeight) headerState.animateExpand(collapseSpec)
     }
 
     Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
-            modifier = Modifier
-                .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .nestedScroll(fabScroll.connection)
-                .then(if (compactHeight) Modifier.nestedScroll(headerState.connection) else Modifier),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .nestedScroll(fabScroll.connection)
+                    .then(if (compactHeight) Modifier.nestedScroll(headerState.connection) else Modifier),
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 val barTitle: @Composable () -> Unit = {
                     Text(
                         text = stringResource(R.string.email_list_title),
-                        style = if (compactHeight) {
-                            MaterialTheme.typography.titleLargeEmphasized
-                        } else {
-                            MaterialTheme.typography.displaySmallEmphasized
-                        },
+                        style =
+                            if (compactHeight) {
+                                MaterialTheme.typography.titleLargeEmphasized
+                            } else {
+                                MaterialTheme.typography.displaySmallEmphasized
+                            },
                         modifier = Modifier.screenHeading(),
                     )
                 }
@@ -502,11 +515,12 @@ internal fun MaskedEmailListContent(
                 // count, and the separator in the resource lets RTL locales reorder them.
                 val barSubtitle: @Composable () -> Unit = {
                     Text(
-                        text = stringResource(
-                            R.string.list_stats,
-                            pluralStringResource(R.plurals.list_stats_active, activeCount, activeCount),
-                            pluralStringResource(R.plurals.list_stats_total, totalCount, totalCount),
-                        ),
+                        text =
+                            stringResource(
+                                R.string.list_stats,
+                                pluralStringResource(R.plurals.list_stats_active, activeCount, activeCount),
+                                pluralStringResource(R.plurals.list_stats_total, totalCount, totalCount),
+                            ),
                     )
                 }
                 val barActions: @Composable RowScope.() -> Unit = {
@@ -520,10 +534,11 @@ internal fun MaskedEmailListContent(
                         }
                     }
                 }
-                val barColors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                )
+                val barColors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    )
                 if (compactHeight) {
                     TopAppBar(
                         title = barTitle,
@@ -551,216 +566,245 @@ internal fun MaskedEmailListContent(
         ) { paddingValues ->
             Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                // The list is a cached snapshot — say so. Showing masks that
-                // may since have been deleted or renamed without marking them
-                // stale would quietly misinform.
-                var lastCachedAt by remember { mutableStateOf(uiState.cachedAt) }
-                if (uiState.cachedAt != null) lastCachedAt = uiState.cachedAt
-                // A failed refresh puts an error banner on screen; two stacked banners
-                // both explaining the same trouble help nobody, so the error wins.
-                AnimatedVisibility(
-                    visible = uiState.cachedAt != null && uiState.inlineError == null,
-                    enter = expandVertically(expandSpatial) + fadeIn(enterEffects),
-                    exit = shrinkVertically(shrinkSpatial) + fadeOut(exitEffects),
-                ) {
-                    lastCachedAt?.let { cachedAt ->
-                        OfflineBanner(
-                            text = stringResource(
-                                R.string.list_offline_cached,
-                                RelativeTime.format(context, cachedAt),
-                            ),
-                            modifier = if (inPane) Modifier else Modifier.readableWidth(ContentWidth.List),
-                        )
-                    }
-                }
-
-                // A manual refresh can fail while the previous good list is
-                // still usable. Keep the data on screen, but do not turn the
-                // failed request into a silent no-op.
-                var lastInlineError by remember { mutableStateOf(uiState.inlineError) }
-                if (uiState.inlineError != null) lastInlineError = uiState.inlineError
-                AnimatedVisibility(
-                    visible = uiState.inlineError != null,
-                    enter = expandVertically(expandSpatial) + fadeIn(enterEffects),
-                    exit = shrinkVertically(shrinkSpatial) + fadeOut(exitEffects),
-                ) {
-                    lastInlineError?.let { error ->
-                        InlineErrorBanner(
-                            error = error,
-                            onRetry = onRefresh,
-                            onReauthenticate = onReauthenticate,
-                            onDismiss = onDismissError,
-                            modifier = (if (inPane) Modifier else Modifier.readableWidth(ContentWidth.List))
-                                .padding(horizontal = ListGutter, vertical = 4.dp),
-                        )
-                    }
-                }
-
-                // Once the app bar collapses, this block takes the bar's scrolled
-                // colour and real breathing room, so bar + search + filters read as
-                // one header. In landscape the whole block scrolls away with the list.
-                val background = MaterialTheme.colorScheme.background
-                val scrolledBackground = MaterialTheme.colorScheme.surfaceContainer
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(if (compactHeight) with(headerState) { Modifier.collapsing() }
-                        else Modifier)
-                        .then(if (compactHeight) Modifier.draggable(headerState.dragState, Orientation.Vertical) else Modifier)
-                        .drawBehind {
-                            val headerColor = if (compactHeight) {
-                                background
-                            } else {
-                                lerp(background, scrolledBackground, scrollBehavior.state.collapsedFraction)
-                            }
-                            drawRect(headerColor)
+                    // The list is a cached snapshot — say so. Showing masks that
+                    // may since have been deleted or renamed without marking them
+                    // stale would quietly misinform.
+                    var lastCachedAt by remember { mutableStateOf(uiState.cachedAt) }
+                    if (uiState.cachedAt != null) lastCachedAt = uiState.cachedAt
+                    // A failed refresh puts an error banner on screen; two stacked banners
+                    // both explaining the same trouble help nobody, so the error wins.
+                    AnimatedVisibility(
+                        visible = uiState.cachedAt != null && uiState.inlineError == null,
+                        enter = expandVertically(expandSpatial) + fadeIn(enterEffects),
+                        exit = shrinkVertically(shrinkSpatial) + fadeOut(exitEffects),
+                    ) {
+                        lastCachedAt?.let { cachedAt ->
+                            OfflineBanner(
+                                text =
+                                    stringResource(
+                                        R.string.list_offline_cached,
+                                        RelativeTime.format(context, cachedAt),
+                                    ),
+                                modifier = if (inPane) Modifier else Modifier.readableWidth(ContentWidth.List),
+                            )
                         }
-                        .padding(top = 12.dp, bottom = 12.dp)
-                        .then(if (inPane) Modifier else Modifier.readableWidth(ContentWidth.List)),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    val gutterPx = with(LocalDensity.current) { ListGutter.toPx() }
-                    SearchField(
-                        query = uiState.searchQuery,
-                        onQueryChange = onSearchQueryChange,
-                        focusRequester = searchFocusRequester,
-                        modifier = Modifier.padding(horizontal = ListGutter).onGloballyPositioned { coords ->
-                            onTutorialBounds(TutorialTarget.SEARCH, coords.boundsInRoot())
-                        },
-                    )
-
-                    FilterGroup(
-                        selected = uiState.selectedFilter,
-                        counts = filterCounts,
-                        onSelect = onFilterSelect,
-                        modifier = Modifier.onGloballyPositioned { coords ->
-                            val full = coords.boundsInRoot()
-                            onTutorialBounds(TutorialTarget.FILTER, full.copy(left = full.left + gutterPx, right = full.right - gutterPx))
-                        },
-                    )
-
-                    // Live region for TalkBack: announces the hit count while searching. Without a
-                    // query the filter buttons already carry the counts, so it stays out of the way.
-                    val showResultCount = uiState.emails.isNotEmpty() && uiState.searchQuery.isNotBlank()
-                    val resultCountText = if (showResultCount) {
-                        stringResource(
-                            R.string.email_list_result_count,
-                            uiState.filteredEmails.size,
-                            uiState.emails.size,
-                        )
-                    } else {
-                        null
                     }
-                    // Shown by the first keystroke and hidden by the last one: keyboard-driven, so it
-                    // appears at once instead of expanding and pushing the list down.
-                    if (resultCountText != null) {
-                        Text(
-                            text = resultCountText,
-                            modifier = Modifier
+
+                    // A manual refresh can fail while the previous good list is
+                    // still usable. Keep the data on screen, but do not turn the
+                    // failed request into a silent no-op.
+                    var lastInlineError by remember { mutableStateOf(uiState.inlineError) }
+                    if (uiState.inlineError != null) lastInlineError = uiState.inlineError
+                    AnimatedVisibility(
+                        visible = uiState.inlineError != null,
+                        enter = expandVertically(expandSpatial) + fadeIn(enterEffects),
+                        exit = shrinkVertically(shrinkSpatial) + fadeOut(exitEffects),
+                    ) {
+                        lastInlineError?.let { error ->
+                            InlineErrorBanner(
+                                error = error,
+                                onRetry = onRefresh,
+                                onReauthenticate = onReauthenticate,
+                                onDismiss = onDismissError,
+                                modifier =
+                                    (if (inPane) Modifier else Modifier.readableWidth(ContentWidth.List))
+                                        .padding(horizontal = ListGutter, vertical = 4.dp),
+                            )
+                        }
+                    }
+
+                    // Once the app bar collapses, this block takes the bar's scrolled
+                    // colour and real breathing room, so bar + search + filters read as
+                    // one header. In landscape the whole block scrolls away with the list.
+                    val background = MaterialTheme.colorScheme.background
+                    val scrolledBackground = MaterialTheme.colorScheme.surfaceContainer
+                    Column(
+                        modifier =
+                            Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = ListGutter)
-                                .politeLiveRegion(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.End,
+                                .then(
+                                    if (compactHeight) {
+                                        with(headerState) { Modifier.collapsing() }
+                                    } else {
+                                        Modifier
+                                    },
+                                ).then(
+                                    if (compactHeight) {
+                                        Modifier.draggable(
+                                            headerState.dragState,
+                                            Orientation.Vertical,
+                                        )
+                                    } else {
+                                        Modifier
+                                    },
+                                ).drawBehind {
+                                    val headerColor =
+                                        if (compactHeight) {
+                                            background
+                                        } else {
+                                            lerp(background, scrolledBackground, scrollBehavior.state.collapsedFraction)
+                                        }
+                                    drawRect(headerColor)
+                                }.padding(top = 12.dp, bottom = 12.dp)
+                                .then(if (inPane) Modifier else Modifier.readableWidth(ContentWidth.List)),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        val gutterPx = with(LocalDensity.current) { ListGutter.toPx() }
+                        SearchField(
+                            query = uiState.searchQuery,
+                            onQueryChange = onSearchQueryChange,
+                            focusRequester = searchFocusRequester,
+                            modifier =
+                                Modifier.padding(horizontal = ListGutter).onGloballyPositioned { coords ->
+                                    onTutorialBounds(TutorialTarget.SEARCH, coords.boundsInRoot())
+                                },
                         )
-                    }
-                }
 
-                val listMode = when {
-                    uiState.isLoading && uiState.emails.isEmpty() -> ListContentMode.LOADING
-                    uiState.error != null && uiState.emails.isEmpty() -> ListContentMode.ERROR
-                    uiState.filteredEmails.isEmpty() && uiState.emails.isEmpty() -> ListContentMode.EMPTY
-                    uiState.filteredEmails.isEmpty() -> ListContentMode.NO_MATCHES
-                    else -> ListContentMode.LIST
-                }
-                var lastFullError by remember { mutableStateOf(uiState.error) }
-                if (uiState.error != null) lastFullError = uiState.error
+                        FilterGroup(
+                            selected = uiState.selectedFilter,
+                            counts = filterCounts,
+                            onSelect = onFilterSelect,
+                            modifier =
+                                Modifier.onGloballyPositioned { coords ->
+                                    val full = coords.boundsInRoot()
+                                    onTutorialBounds(
+                                        TutorialTarget.FILTER,
+                                        full.copy(
+                                            left = full.left + gutterPx,
+                                            right =
+                                                full.right - gutterPx,
+                                        ),
+                                    )
+                                },
+                        )
 
-                AnimatedContent(
-                    targetState = listMode,
-                    transitionSpec = {
-                        // A query reaching zero hits, or leaving zero, is a keystroke: no screen-level
-                        // transition between the list and "no matches". Loading, error and empty keep theirs.
-                        if (initialState in TypingModes && targetState in TypingModes) {
-                            EnterTransition.None togetherWith ExitTransition.None
-                        } else {
-                            (fadeIn(enterEffects) +
-                                slideInVertically(stateEnterOffset) { it / 16 } +
-                                scaleIn(stateEnterScale, initialScale = 0.96f)) togetherWith
-                                (fadeOut(exitEffects) + scaleOut(stateExitScale, targetScale = 0.96f))
-                        }
-                    },
-                    label = "listState",
-                    modifier = Modifier.fillMaxSize(),
-                ) { mode ->
-                    when (mode) {
-                        ListContentMode.LOADING -> {
-                            Column(Modifier.fillMaxSize()) {
-                                demoBanner()
-                                LoadingShimmer(
-                                    loadingDescription = stringResource(R.string.state_working),
+                        // Live region for TalkBack: announces the hit count while searching. Without a
+                        // query the filter buttons already carry the counts, so it stays out of the way.
+                        val showResultCount = uiState.emails.isNotEmpty() && uiState.searchQuery.isNotBlank()
+                        val resultCountText =
+                            if (showResultCount) {
+                                stringResource(
+                                    R.string.email_list_result_count,
+                                    uiState.filteredEmails.size,
+                                    uiState.emails.size,
                                 )
+                            } else {
+                                null
                             }
+                        // Shown by the first keystroke and hidden by the last one: keyboard-driven, so it
+                        // appears at once instead of expanding and pushing the list down.
+                        if (resultCountText != null) {
+                            Text(
+                                text = resultCountText,
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = ListGutter)
+                                        .politeLiveRegion(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.End,
+                            )
                         }
+                    }
 
-                        ListContentMode.ERROR -> {
-                            Column(Modifier.fillMaxSize()) {
-                                demoBanner()
-                                lastFullError?.let { error ->
-                                    ErrorState(
-                                        title = R.string.error_load_emails,
-                                        error = error,
-                                        onRetry = onRefresh,
-                                        onReauthenticate = onReauthenticate,
+                    val listMode =
+                        when {
+                            uiState.isLoading && uiState.emails.isEmpty() -> ListContentMode.LOADING
+                            uiState.error != null && uiState.emails.isEmpty() -> ListContentMode.ERROR
+                            uiState.filteredEmails.isEmpty() && uiState.emails.isEmpty() -> ListContentMode.EMPTY
+                            uiState.filteredEmails.isEmpty() -> ListContentMode.NO_MATCHES
+                            else -> ListContentMode.LIST
+                        }
+                    var lastFullError by remember { mutableStateOf(uiState.error) }
+                    if (uiState.error != null) lastFullError = uiState.error
+
+                    AnimatedContent(
+                        targetState = listMode,
+                        transitionSpec = {
+                            // A query reaching zero hits, or leaving zero, is a keystroke: no screen-level
+                            // transition between the list and "no matches". Loading, error and empty keep theirs.
+                            if (initialState in TypingModes && targetState in TypingModes) {
+                                EnterTransition.None togetherWith ExitTransition.None
+                            } else {
+                                (
+                                    fadeIn(enterEffects) +
+                                        slideInVertically(stateEnterOffset) { it / 16 } +
+                                        scaleIn(stateEnterScale, initialScale = 0.96f)
+                                ) togetherWith
+                                    (fadeOut(exitEffects) + scaleOut(stateExitScale, targetScale = 0.96f))
+                            }
+                        },
+                        label = "listState",
+                        modifier = Modifier.fillMaxSize(),
+                    ) { mode ->
+                        when (mode) {
+                            ListContentMode.LOADING -> {
+                                Column(Modifier.fillMaxSize()) {
+                                    demoBanner()
+                                    LoadingShimmer(
+                                        loadingDescription = stringResource(R.string.state_working),
                                     )
                                 }
                             }
-                        }
 
-                        ListContentMode.EMPTY -> {
-                            // Masks exist check handled in listMode; here the account has 0 masks.
-                            Column(Modifier.fillMaxSize()) {
-                                demoBanner()
-                                EmptyBlock()
+                            ListContentMode.ERROR -> {
+                                Column(Modifier.fillMaxSize()) {
+                                    demoBanner()
+                                    lastFullError?.let { error ->
+                                        ErrorState(
+                                            title = R.string.error_load_emails,
+                                            error = error,
+                                            onRetry = onRefresh,
+                                            onReauthenticate = onReauthenticate,
+                                        )
+                                    }
+                                }
                             }
-                        }
 
-                        ListContentMode.NO_MATCHES -> {
-                            // Masks exist but none match the search/filter → don't
-                            // show the "create your first mask" empty state, which
-                            // wrongly implies the account is empty.
-                            Column(Modifier.fillMaxSize()) {
-                                demoBanner()
-                                NoMatchesBlock(
-                                    hasQuery = uiState.searchQuery.isNotEmpty(),
-                                    onClearSearch = { onSearchQueryChange("") },
-                                    hasFilter = uiState.selectedFilter != EmailFilter.ALL,
-                                    onShowAll = { onFilterSelect(EmailFilter.ALL) },
+                            ListContentMode.EMPTY -> {
+                                // Masks exist check handled in listMode; here the account has 0 masks.
+                                Column(Modifier.fillMaxSize()) {
+                                    demoBanner()
+                                    EmptyBlock()
+                                }
+                            }
+
+                            ListContentMode.NO_MATCHES -> {
+                                // Masks exist but none match the search/filter → don't
+                                // show the "create your first mask" empty state, which
+                                // wrongly implies the account is empty.
+                                Column(Modifier.fillMaxSize()) {
+                                    demoBanner()
+                                    NoMatchesBlock(
+                                        hasQuery = uiState.searchQuery.isNotEmpty(),
+                                        onClearSearch = { onSearchQueryChange("") },
+                                        hasFilter = uiState.selectedFilter != EmailFilter.ALL,
+                                        onShowAll = { onFilterSelect(EmailFilter.ALL) },
+                                    )
+                                }
+                            }
+
+                            ListContentMode.LIST -> {
+                                MaskList(
+                                    uiState = uiState,
+                                    listState = listState,
+                                    highlightEmail = highlightEmail,
+                                    onRefresh = onRefresh,
+                                    onRowOpen = onRowOpen,
+                                    onRowCopy = onRowCopy,
+                                    onTutorialBounds = onTutorialBounds,
+                                    demoBanner = demoBanner,
+                                    selectedEmailId = selectedEmailId,
+                                    inPane = inPane,
+                                    onRowToggleState = onRowToggleState,
+                                    onRowRequestArchive = onRowRequestArchive,
                                 )
                             }
-                        }
-
-                        ListContentMode.LIST -> {
-                            MaskList(
-                                uiState = uiState,
-                                listState = listState,
-                                highlightEmail = highlightEmail,
-                                onRefresh = onRefresh,
-                                onRowOpen = onRowOpen,
-                                onRowCopy = onRowCopy,
-                                onTutorialBounds = onTutorialBounds,
-                                demoBanner = demoBanner,
-                                selectedEmailId = selectedEmailId,
-                                inPane = inPane,
-                                onRowToggleState = onRowToggleState,
-                                onRowRequestArchive = onRowRequestArchive,
-                            )
                         }
                     }
                 }
             }
-        }
         }
 
         // Tap-outside target behind the open FAB menu. Placed above Scaffold so it covers
@@ -768,14 +812,15 @@ internal fun MaskedEmailListContent(
         val closeMenuLabel = stringResource(R.string.list_fab_close_menu)
         if (menuExpanded) {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = null,
-                        indication = null,
-                        onClickLabel = closeMenuLabel,
-                        role = Role.Button,
-                    ) { menuExpanded = false },
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = null,
+                            indication = null,
+                            onClickLabel = closeMenuLabel,
+                            role = Role.Button,
+                        ) { menuExpanded = false },
             )
         }
 
@@ -793,12 +838,14 @@ internal fun MaskedEmailListContent(
                 menuExpanded = false
                 onRandomMask()
             },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding(),
-            buttonModifier = Modifier.onGloballyPositioned { coords ->
-                onTutorialBounds(TutorialTarget.CREATE_FAB, coords.boundsInRoot())
-            },
+            modifier =
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding(),
+            buttonModifier =
+                Modifier.onGloballyPositioned { coords ->
+                    onTutorialBounds(TutorialTarget.CREATE_FAB, coords.boundsInRoot())
+                },
         )
     }
 }

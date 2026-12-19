@@ -11,15 +11,15 @@ package com.fastmask.data.api
  * diagnosis until a masked-email call fails with an opaque server error.
  */
 object MaskedEmailScope {
-
     fun accountId(session: JmapSession): String? {
         val primaryAccountId = session.primaryAccounts[FastmailEndpoints.MASKED_EMAIL_CAPABILITY]
         if (!primaryAccountId.isNullOrBlank()) {
             return primaryAccountId
         }
 
-        return session.accounts.entries.singleOrNull { (_, account) ->
-            account.accountCapabilities.containsKey(FastmailEndpoints.MASKED_EMAIL_CAPABILITY)
-        }?.key
+        return session.accounts.entries
+            .singleOrNull { (_, account) ->
+                account.accountCapabilities.containsKey(FastmailEndpoints.MASKED_EMAIL_CAPABILITY)
+            }?.key
     }
 }

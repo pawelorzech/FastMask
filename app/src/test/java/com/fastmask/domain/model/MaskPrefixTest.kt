@@ -5,7 +5,6 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MaskPrefixTest {
-
     @Test
     fun `empty and well-formed prefixes are valid`() {
         assertNull(MaskPrefix.validate(""))

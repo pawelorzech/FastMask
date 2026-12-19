@@ -1,10 +1,10 @@
 package com.fastmask.ui.theme
 
-import java.io.File
-import java.nio.ByteBuffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.nio.ByteBuffer
 
 /**
  * The bundled Google Sans Flex file is a subset of the 3.9 MB full variable font
@@ -13,10 +13,14 @@ import org.junit.Test
  * Android APIs.
  */
 class FontSubsetTest {
-
     private val font = File("src/main/res/font/google_sans_flex.ttf")
 
-    private data class Axis(val tag: String, val min: Float, val default: Float, val max: Float)
+    private data class Axis(
+        val tag: String,
+        val min: Float,
+        val default: Float,
+        val max: Float,
+    )
 
     private fun fixed(raw: Int) = raw / 65536f
 

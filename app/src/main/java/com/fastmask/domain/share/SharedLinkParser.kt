@@ -11,7 +11,9 @@ import com.fastmask.domain.model.MaskedEmailMetadata
  * link back to the integrator's record, and `description` must be short,
  * user-supplied and must not repeat the domain.
  */
-data class SharePrefill(val forDomain: String)
+data class SharePrefill(
+    val forDomain: String,
+)
 
 object SharedLinkParser {
     private val trailingPunctuation: Set<Char> = setOf('.', ',', ';', ':', '!', '?', ')', ']', '}', '"', '\'')
@@ -34,10 +36,11 @@ object SharedLinkParser {
         while (index < input.length) {
             val schemeEnd: Int? = schemeCandidateEnd(input, index)
             if (schemeEnd != null) {
-                val prefill: SharePrefill? = prefillFromCandidate(
-                    rawCandidate = input.substring(index, schemeEnd),
-                    hasScheme = true,
-                )
+                val prefill: SharePrefill? =
+                    prefillFromCandidate(
+                        rawCandidate = input.substring(index, schemeEnd),
+                        hasScheme = true,
+                    )
                 if (prefill != null) {
                     return prefill
                 }
@@ -57,14 +60,15 @@ object SharedLinkParser {
                 continue
             }
 
-            val prefill: SharePrefill? = if (hasForbiddenSchemelessPrefix(input, index)) {
-                null
-            } else {
-                prefillFromCandidate(
-                    rawCandidate = input.substring(index, schemelessEnd),
-                    hasScheme = false,
-                )
-            }
+            val prefill: SharePrefill? =
+                if (hasForbiddenSchemelessPrefix(input, index)) {
+                    null
+                } else {
+                    prefillFromCandidate(
+                        rawCandidate = input.substring(index, schemelessEnd),
+                        hasScheme = false,
+                    )
+                }
             if (prefill != null) {
                 return prefill
             }
@@ -74,7 +78,10 @@ object SharedLinkParser {
         return null
     }
 
-    private fun prefillFromCandidate(rawCandidate: String, hasScheme: Boolean): SharePrefill? {
+    private fun prefillFromCandidate(
+        rawCandidate: String,
+        hasScheme: Boolean,
+    ): SharePrefill? {
         val candidate: String = rawCandidate.trimEnd { it in trailingPunctuation }
         if (candidate.isEmpty()) {
             return null
@@ -91,12 +98,16 @@ object SharedLinkParser {
         return SharePrefill(forDomain = forDomain)
     }
 
-    private fun schemeCandidateEnd(text: CharSequence, start: Int): Int? {
-        val schemeLength: Int = when {
-            text.regionMatches(start, "https://", 0, 8, ignoreCase = true) -> 8
-            text.regionMatches(start, "http://", 0, 7, ignoreCase = true) -> 7
-            else -> return null
-        }
+    private fun schemeCandidateEnd(
+        text: CharSequence,
+        start: Int,
+    ): Int? {
+        val schemeLength: Int =
+            when {
+                text.regionMatches(start, "https://", 0, 8, ignoreCase = true) -> 8
+                text.regionMatches(start, "http://", 0, 7, ignoreCase = true) -> 7
+                else -> return null
+            }
         var end: Int = start + schemeLength
         while (end < text.length && isUrlRunChar(text[end])) {
             end++
@@ -104,7 +115,10 @@ object SharedLinkParser {
         return end
     }
 
-    private fun hostRunEnd(text: CharSequence, start: Int): Int {
+    private fun hostRunEnd(
+        text: CharSequence,
+        start: Int,
+    ): Int {
         if (!text[start].isLetterOrDigit()) {
             return start
         }
@@ -115,7 +129,11 @@ object SharedLinkParser {
         return cursor
     }
 
-    private fun schemelessCandidateEnd(text: CharSequence, start: Int, runEnd: Int): Int? {
+    private fun schemelessCandidateEnd(
+        text: CharSequence,
+        start: Int,
+        runEnd: Int,
+    ): Int? {
         var sawDot: Boolean = false
         for (cursor in start until runEnd) {
             if (text[cursor] == '.') {
@@ -158,7 +176,10 @@ object SharedLinkParser {
      * "domain" called file.txt. Nothing else in prose puts a slash immediately
      * before a host.
      */
-    private fun hasForbiddenSchemelessPrefix(text: CharSequence, start: Int): Boolean {
+    private fun hasForbiddenSchemelessPrefix(
+        text: CharSequence,
+        start: Int,
+    ): Boolean {
         var cursor: Int = start - 1
         while (cursor >= 0 && text[cursor].isWhitespace()) {
             cursor--
@@ -169,16 +190,20 @@ object SharedLinkParser {
         return text[cursor] == '/'
     }
 
-    private fun extractAuthority(candidate: String, hasScheme: Boolean): String? {
-        val authorityStart: Int = if (hasScheme) {
-            val separator: Int = candidate.indexOf("://")
-            if (separator < 0) {
-                return null
+    private fun extractAuthority(
+        candidate: String,
+        hasScheme: Boolean,
+    ): String? {
+        val authorityStart: Int =
+            if (hasScheme) {
+                val separator: Int = candidate.indexOf("://")
+                if (separator < 0) {
+                    return null
+                }
+                separator + 3
+            } else {
+                0
             }
-            separator + 3
-        } else {
-            0
-        }
         if (authorityStart >= candidate.length) {
             return null
         }
@@ -215,15 +240,11 @@ object SharedLinkParser {
         return topLevelLabel.length >= 2 && topLevelLabel.all(::isAsciiLetter)
     }
 
-    private fun isHostRunChar(char: Char): Boolean =
-        char.isLetterOrDigit() || char == '-' || char == '.'
+    private fun isHostRunChar(char: Char): Boolean = char.isLetterOrDigit() || char == '-' || char == '.'
 
-    private fun isHostLabelChar(char: Char): Boolean =
-        char.isLetterOrDigit() || char == '-'
+    private fun isHostLabelChar(char: Char): Boolean = char.isLetterOrDigit() || char == '-'
 
-    private fun isUrlRunChar(char: Char): Boolean =
-        !char.isWhitespace() && char != '<' && char != '>' && char != '"' && char != '\''
+    private fun isUrlRunChar(char: Char): Boolean = !char.isWhitespace() && char != '<' && char != '>' && char != '"' && char != '\''
 
-    private fun isAsciiLetter(char: Char): Boolean =
-        char in 'a'..'z' || char in 'A'..'Z'
+    private fun isAsciiLetter(char: Char): Boolean = char in 'a'..'z' || char in 'A'..'Z'
 }

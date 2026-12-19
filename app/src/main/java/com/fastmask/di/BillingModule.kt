@@ -14,7 +14,6 @@ import dagger.hilt.components.SingletonComponent
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class BillingModule {
-
     @Binds
     abstract fun bindBillingDataSource(impl: PlayBillingDataSource): BillingDataSource
 

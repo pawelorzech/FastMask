@@ -43,7 +43,6 @@ import java.util.zip.ZipFile
  * drift these guards exist to stop.
  */
 class CrashReportingPrivacyTest {
-
     /** The one file allowed to name the Firebase SDK (used in failure messages). */
     private val seamFile = "src/main/java/com/fastmask/data/crash/FirebaseCrashlyticsReporter.kt"
 
@@ -62,10 +61,11 @@ class CrashReportingPrivacyTest {
             "${method.name}(${method.parameterTypes.joinToString { it.simpleName }})"
         }
 
-        val declared = CrashReporter::class.java.declaredMethods
-            .filterNot { it.isSynthetic || it.isBridge }
-            .map(signature)
-            .sorted()
+        val declared =
+            CrashReporter::class.java.declaredMethods
+                .filterNot { it.isSynthetic || it.isBridge }
+                .map(signature)
+                .sorted()
 
         assertEquals(
             "CrashReporter must stay two data-free switches. Anything that takes a " +
@@ -108,12 +108,13 @@ class CrashReportingPrivacyTest {
         // A facade is named after the FILE, and both seam files are named after their class, so
         // the names are derived from the real classes: renaming a class breaks this at compile
         // time. Renaming only the file would still pass silently (the limit of this check).
-        val facades = listOf(
-            FirebaseCrashlyticsReporter::class.java.name + "Kt",
-            CrashReporter::class.java.name + "Kt",
-        ).filter { name ->
-            runCatching { Class.forName(name, false, javaClass.classLoader) }.isSuccess
-        }
+        val facades =
+            listOf(
+                FirebaseCrashlyticsReporter::class.java.name + "Kt",
+                CrashReporter::class.java.name + "Kt",
+            ).filter { name ->
+                runCatching { Class.forName(name, false, javaClass.classLoader) }.isSuccess
+            }
 
         assertTrue(
             "top-level declarations appeared in the crash reporting seam:\n" +
@@ -133,10 +134,11 @@ class CrashReportingPrivacyTest {
      */
     @Test
     fun `the seam implementation exposes no method beyond the two switches`() {
-        val declared = FirebaseCrashlyticsReporter::class.java.declaredMethods
-            .filterNot { it.isSynthetic || it.isBridge }
-            .map { method -> "${method.name}(${method.parameterTypes.joinToString { it.simpleName }})" }
-            .sorted()
+        val declared =
+            FirebaseCrashlyticsReporter::class.java.declaredMethods
+                .filterNot { it.isSynthetic || it.isBridge }
+                .map { method -> "${method.name}(${method.parameterTypes.joinToString { it.simpleName }})" }
+                .sorted()
 
         assertEquals(
             seamShapeFailure,
@@ -163,7 +165,10 @@ class CrashReportingPrivacyTest {
      */
     @Test
     fun `only the seam class references the crash sdk in compiled code`() {
-        val location = CrashReporter::class.java.protectionDomain?.codeSource?.location
+        val location =
+            CrashReporter::class.java.protectionDomain
+                ?.codeSource
+                ?.location
         assertTrue(
             "cannot locate the compiled app classes, so this guard would pass " +
                 "vacuously — fix the lookup rather than deleting the test",
@@ -179,11 +184,14 @@ class CrashReportingPrivacyTest {
         val seamClass = "com/fastmask/data/crash/FirebaseCrashlyticsReporter"
         val generatedResourceClass = Regex("""^com/google/firebase/.*/R(\$[A-Za-z0-9_]+)?\.class$""")
 
-        val touching = classes.filterValues { bytes ->
-            val constants = String(bytes, Charsets.ISO_8859_1)
-            constants.contains("com/google/firebase/crashlytics") ||
-                constants.contains("com.google.firebase.crashlytics")
-        }.keys.sorted()
+        val touching =
+            classes
+                .filterValues { bytes ->
+                    val constants = String(bytes, Charsets.ISO_8859_1)
+                    constants.contains("com/google/firebase/crashlytics") ||
+                        constants.contains("com.google.firebase.crashlytics")
+                }.keys
+                .sorted()
 
         assertTrue(
             "no compiled class references the Crashlytics SDK — the seam is not wired, " +
@@ -191,11 +199,12 @@ class CrashReportingPrivacyTest {
             touching.contains("$seamClass.class"),
         )
 
-        val outside = touching.filterNot { name ->
-            name == "$seamClass.class" ||
-                name.startsWith("$seamClass\$") ||
-                generatedResourceClass.matches(name)
-        }
+        val outside =
+            touching.filterNot { name ->
+                name == "$seamClass.class" ||
+                    name.startsWith("$seamClass\$") ||
+                    generatedResourceClass.matches(name)
+            }
 
         assertTrue(
             "the Crashlytics SDK must be reachable from one class only, but these " +
@@ -211,17 +220,23 @@ class CrashReportingPrivacyTest {
     }
 
     /** Class name to bytes, from either a classes directory or a classes jar. */
-    private fun compiledClasses(location: File): Map<String, ByteArray> = when {
-        location.isDirectory -> location.walkTopDown()
-            .filter { it.isFile && it.extension == "class" }
-            .associate { it.toRelativeString(location).replace(File.separatorChar, '/') to it.readBytes() }
+    private fun compiledClasses(location: File): Map<String, ByteArray> =
+        when {
+            location.isDirectory ->
+                location
+                    .walkTopDown()
+                    .filter { it.isFile && it.extension == "class" }
+                    .associate { it.toRelativeString(location).replace(File.separatorChar, '/') to it.readBytes() }
 
-        else -> ZipFile(location).use { jar ->
-            jar.entries().asSequence()
-                .filter { !it.isDirectory && it.name.endsWith(".class") }
-                .associate { entry -> entry.name to jar.getInputStream(entry).use { it.readBytes() } }
+            else ->
+                ZipFile(location).use { jar ->
+                    jar
+                        .entries()
+                        .asSequence()
+                        .filter { !it.isDirectory && it.name.endsWith(".class") }
+                        .associate { entry -> entry.name to jar.getInputStream(entry).use { it.readBytes() } }
+                }
         }
-    }
 
     /**
      * README, the privacy policy and both store listings say the same thing:
@@ -244,24 +259,26 @@ class CrashReportingPrivacyTest {
         // Deliberately not a blanket "firebase-" match: firebase-crashlytics and
         // firebase-bom belong here, and a guard that fails on them would be
         // deleted rather than understood.
-        val forbidden = listOf(
-            "firebase-analytics",
-            "firebase-perf",
-            "firebase-inappmessaging",
-            "firebase-config",
-            "firebase-ml",
-            "play-services-measurement",
-            "play-services-ads",
-            "google-analytics",
-        )
+        val forbidden =
+            listOf(
+                "firebase-analytics",
+                "firebase-perf",
+                "firebase-inappmessaging",
+                "firebase-config",
+                "firebase-ml",
+                "play-services-measurement",
+                "play-services-ads",
+                "google-analytics",
+            )
 
-        val declared = buildFile.readLines().withIndex().flatMap { (index, line) ->
-            if (line.trimStart().startsWith("//")) {
-                emptyList()
-            } else {
-                forbidden.filter { line.contains(it) }.map { "build.gradle.kts:${index + 1}: $it" }
+        val declared =
+            buildFile.readLines().withIndex().flatMap { (index, line) ->
+                if (line.trimStart().startsWith("//")) {
+                    emptyList()
+                } else {
+                    forbidden.filter { line.contains(it) }.map { "build.gradle.kts:${index + 1}: $it" }
+                }
             }
-        }
 
         assertTrue(
             "the app claims no analytics, no advertising SDK and no profiling in " +
@@ -280,16 +297,18 @@ class CrashReportingPrivacyTest {
      */
     @Test
     fun `no analytics implementation is on the classpath`() {
-        val forbiddenClasses = listOf(
-            "com.google.firebase.analytics.FirebaseAnalytics",
-            "com.google.android.gms.measurement.internal.AppMeasurementService",
-            "com.google.firebase.perf.FirebasePerformance",
-            "com.google.android.gms.ads.identifier.AdvertisingIdClient",
-        )
+        val forbiddenClasses =
+            listOf(
+                "com.google.firebase.analytics.FirebaseAnalytics",
+                "com.google.android.gms.measurement.internal.AppMeasurementService",
+                "com.google.firebase.perf.FirebasePerformance",
+                "com.google.android.gms.ads.identifier.AdvertisingIdClient",
+            )
 
-        val present = forbiddenClasses.filter { name ->
-            runCatching { Class.forName(name, false, javaClass.classLoader) }.isSuccess
-        }
+        val present =
+            forbiddenClasses.filter { name ->
+                runCatching { Class.forName(name, false, javaClass.classLoader) }.isSuccess
+            }
 
         assertTrue(
             "an analytics or advertising SDK reached the classpath transitively:\n" +
@@ -311,9 +330,10 @@ class CrashReportingPrivacyTest {
     fun `session reporting is switched off in the manifest`() {
         val manifest = File("src/main/AndroidManifest.xml").readText()
 
-        val declaration = Regex(
-            """<meta-data\s+android:name="firebase_sessions_enabled"\s+android:value="false"\s*/>"""
-        )
+        val declaration =
+            Regex(
+                """<meta-data\s+android:name="firebase_sessions_enabled"\s+android:value="false"\s*/>""",
+            )
         assertTrue(
             "src/main/AndroidManifest.xml must declare firebase_sessions_enabled=false, " +
                 "otherwise the app pings Google on every launch and the privacy policy is wrong",

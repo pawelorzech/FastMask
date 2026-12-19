@@ -1,9 +1,10 @@
 package com.fastmask
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -15,8 +16,6 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.requestFocus
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.input.ImeAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -29,8 +28,8 @@ import com.fastmask.testutil.string
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import org.junit.After
-import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -50,7 +49,6 @@ import javax.inject.Inject
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
 class MainFlowsTest {
-
     @get:Rule(order = 0)
     val hiltRule = HiltAndroidRule(this)
 
@@ -82,17 +80,27 @@ class MainFlowsTest {
     /** Demo mode opens with coach marks over the whole list; see the shared helper for why order matters. */
     private fun enterDemoAndDismissTutorial() = composeRule.enterDemoAndDismissTutorial()
 
-    private fun awaitContentDescription(value: String, timeoutMillis: Long = 10_000) {
+    private fun awaitContentDescription(
+        value: String,
+        timeoutMillis: Long = 10_000,
+    ) {
         composeRule.waitUntil(timeoutMillis) {
-            composeRule.onAllNodesWithContentDescription(value)
-                .fetchSemanticsNodes().isNotEmpty()
+            composeRule
+                .onAllNodesWithContentDescription(value)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
         }
     }
 
-    private fun awaitText(text: String, timeoutMillis: Long = 10_000) {
+    private fun awaitText(
+        text: String,
+        timeoutMillis: Long = 10_000,
+    ) {
         composeRule.waitUntil(timeoutMillis) {
-            composeRule.onAllNodesWithText(text, substring = true)
-                .fetchSemanticsNodes().isNotEmpty()
+            composeRule
+                .onAllNodesWithText(text, substring = true)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
         }
     }
 
@@ -122,16 +130,20 @@ class MainFlowsTest {
         // so wait for the menu item to be the only match.
         composeRule.onNode(createFab()).performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText(string(R.string.email_list_create_fab))
-                .fetchSemanticsNodes().size == 1
+            composeRule
+                .onAllNodesWithText(string(R.string.email_list_create_fab))
+                .fetchSemanticsNodes()
+                .size == 1
         }
         composeRule.onNodeWithText(string(R.string.email_list_create_fab)).performClick()
         awaitText(string(R.string.create_email_title))
 
-        composeRule.onNodeWithContentDescription(string(R.string.create_email_description_label))
+        composeRule
+            .onNodeWithContentDescription(string(R.string.create_email_description_label))
             .performTextInput("Instrumented note")
         // Scroll to submit button and click it within Compose semantics tree.
-        composeRule.onNodeWithText(string(R.string.create_email_button))
+        composeRule
+            .onNodeWithText(string(R.string.create_email_button))
             .performScrollTo()
             .performClick()
 
@@ -199,8 +211,10 @@ class MainFlowsTest {
         awaitText(string(R.string.email_list_title))
         composeRule.waitForIdle()
         assertTrue(
-            composeRule.onAllNodesWithText(string(R.string.list_archived_snackbar))
-                .fetchSemanticsNodes().isEmpty(),
+            composeRule
+                .onAllNodesWithText(string(R.string.list_archived_snackbar))
+                .fetchSemanticsNodes()
+                .isEmpty(),
         )
     }
 
@@ -232,16 +246,20 @@ class MainFlowsTest {
             composeRule.mainClock.autoAdvance = true
         }
         composeRule.waitUntil(timeoutMillis = 35_000) {
-            composeRule.onAllNodesWithText(string(R.string.list_archived_snackbar))
-                .fetchSemanticsNodes().isEmpty()
+            composeRule
+                .onAllNodesWithText(string(R.string.list_archived_snackbar))
+                .fetchSemanticsNodes()
+                .isEmpty()
         }
 
         scenario.recreate()
         awaitText(string(R.string.email_list_title))
         composeRule.waitForIdle()
         assertTrue(
-            composeRule.onAllNodesWithText(string(R.string.list_archived_snackbar))
-                .fetchSemanticsNodes().isEmpty(),
+            composeRule
+                .onAllNodesWithText(string(R.string.list_archived_snackbar))
+                .fetchSemanticsNodes()
+                .isEmpty(),
         )
     }
 
@@ -253,12 +271,15 @@ class MainFlowsTest {
     /** Reads the number a filter chip shows, e.g. "Active" -> 8. */
     private fun filterCount(labelRes: Int): Int {
         val label = string(labelRes)
-        val node = composeRule.onAllNodesWithText(label, substring = true)
-            .fetchSemanticsNodes()
-            .firstOrNull { n ->
-                n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
-            } ?: return -1
-        return node.config.getOrNull(SemanticsProperties.Text)
+        val node =
+            composeRule
+                .onAllNodesWithText(label, substring = true)
+                .fetchSemanticsNodes()
+                .firstOrNull { n ->
+                    n.config.getOrNull(SemanticsProperties.Text)?.any { it.text == label } == true
+                } ?: return -1
+        return node.config
+            .getOrNull(SemanticsProperties.Text)
             ?.mapNotNull { it.text.toIntOrNull() }
             ?.firstOrNull() ?: -1
     }
@@ -269,19 +290,24 @@ class MainFlowsTest {
     fun searchNarrowsTheListAndClearingItRestoresEverything() {
         enterDemoAndDismissTutorial()
 
-        val before = composeRule.onAllNodesWithText("@", substring = true)
-            .fetchSemanticsNodes().size
+        val before =
+            composeRule
+                .onAllNodesWithText("@", substring = true)
+                .fetchSemanticsNodes()
+                .size
 
-        composeRule.onNodeWithContentDescription(
-            string(R.string.email_list_search_placeholder)
-        ).performTextInput("zzzz-no-such-mask")
+        composeRule
+            .onNodeWithContentDescription(
+                string(R.string.email_list_search_placeholder),
+            ).performTextInput("zzzz-no-such-mask")
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(string(R.string.email_list_no_matches)).assertIsDisplayed()
 
-        val clearSearch = composeRule.onNodeWithContentDescription(
-            string(R.string.email_list_clear_search),
-        )
+        val clearSearch =
+            composeRule.onNodeWithContentDescription(
+                string(R.string.email_list_clear_search),
+            )
         val minimumTouchPx = 48f * context.resources.displayMetrics.density
         // The 48dp guarantee is the touch target (M3 IconButton draws a 40dp container inside it).
         assertTrue(clearSearch.fetchSemanticsNode().touchBoundsInRoot.width >= minimumTouchPx - 1f)
@@ -289,8 +315,10 @@ class MainFlowsTest {
         composeRule.waitForIdle()
 
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("@", substring = true)
-                .fetchSemanticsNodes().size == before
+            composeRule
+                .onAllNodesWithText("@", substring = true)
+                .fetchSemanticsNodes()
+                .size == before
         }
     }
 
@@ -301,20 +329,24 @@ class MainFlowsTest {
         awaitContentDescription(string(R.string.email_detail_delete))
 
         // The fields live behind the Details edit toggle on the expressive screen.
-        composeRule.onNodeWithContentDescription(string(R.string.email_detail_edit_action))
+        composeRule
+            .onNodeWithContentDescription(string(R.string.email_detail_edit_action))
             .performScrollTo()
             .performClick()
         awaitContentDescription(string(R.string.email_detail_description_label))
 
-        val description = composeRule.onNodeWithContentDescription(
-            string(R.string.email_detail_description_label),
-        )
-        val domain = composeRule.onNodeWithContentDescription(
-            string(R.string.email_detail_domain_label),
-        )
-        val url = composeRule.onNodeWithContentDescription(
-            string(R.string.email_detail_url_label),
-        )
+        val description =
+            composeRule.onNodeWithContentDescription(
+                string(R.string.email_detail_description_label),
+            )
+        val domain =
+            composeRule.onNodeWithContentDescription(
+                string(R.string.email_detail_domain_label),
+            )
+        val url =
+            composeRule.onNodeWithContentDescription(
+                string(R.string.email_detail_url_label),
+            )
 
         assertEquals(
             ImeAction.Next,
@@ -361,12 +393,14 @@ class MainFlowsTest {
         // as a state description (the M3E rows expose it as `stateDescription` on the
         // row, next to the StateChip text) rather than only as a colour.
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodes(
-                SemanticsMatcher.expectValue(
-                    SemanticsProperties.StateDescription,
-                    string(R.string.state_enabled),
-                ),
-            ).fetchSemanticsNodes().isNotEmpty()
+            composeRule
+                .onAllNodes(
+                    SemanticsMatcher.expectValue(
+                        SemanticsProperties.StateDescription,
+                        string(R.string.state_enabled),
+                    ),
+                ).fetchSemanticsNodes()
+                .isNotEmpty()
         }
     }
 }

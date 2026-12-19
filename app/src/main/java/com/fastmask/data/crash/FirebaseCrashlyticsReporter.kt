@@ -51,7 +51,6 @@ import com.google.firebase.crashlytics.FirebaseCrashlytics
  * a diagnostics feature the user is allowed to switch off.
  */
 class FirebaseCrashlyticsReporter : CrashReporter {
-
     override fun setCollectionEnabled(enabled: Boolean) {
         FirebaseCrashlytics.getInstance().setCrashlyticsCollectionEnabled(enabled)
     }

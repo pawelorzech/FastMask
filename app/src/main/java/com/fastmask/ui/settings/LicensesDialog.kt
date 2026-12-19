@@ -31,17 +31,19 @@ private class BundledLicense(
 )
 
 // Proper names are not translated; the license texts are legal text and ship verbatim.
-private val bundledLicenses = listOf(
-    BundledLicense("Google Sans Flex (font)", "SIL Open Font License 1.1", R.raw.google_sans_flex_ofl),
-    BundledLicense("Material Symbols \"alternate_email\" (launcher icon)", "Apache License 2.0", R.raw.apache_2_0),
-)
+private val bundledLicenses =
+    listOf(
+        BundledLicense("Google Sans Flex (font)", "SIL Open Font License 1.1", R.raw.google_sans_flex_ofl),
+        BundledLicense("Material Symbols \"alternate_email\" (launcher icon)", "Apache License 2.0", R.raw.apache_2_0),
+    )
 
 private val PARAGRAPH_JOIN_REGEX = Regex("(?<=\\S)[ \\t]*\\r?\\n[ \\t]*(?=\\S)")
 private val HORIZONTAL_RULE_REGEX = Regex("-{5,}")
 
 /** The license files are hard-wrapped at about 80 columns, which leaves ragged half-lines in a narrower dialog. */
 private fun reflow(text: String): String =
-    text.replace(PARAGRAPH_JOIN_REGEX, " ")
+    text
+        .replace(PARAGRAPH_JOIN_REGEX, " ")
         .replace(HORIZONTAL_RULE_REGEX, "———")
 
 /** Both licenses (SIL OFL 1.1 font, Apache 2.0 icon glyph) require their text to accompany the software. */
@@ -50,11 +52,12 @@ private fun reflow(text: String): String =
 internal fun LicensesDialog(onDismiss: () -> Unit) {
     val resources = LocalContext.current.resources
     val texts by produceState<List<String>?>(initialValue = null, resources) {
-        value = withContext(Dispatchers.IO) {
-            bundledLicenses.map { license ->
-                reflow(resources.openRawResource(license.rawRes).bufferedReader().use { it.readText() })
+        value =
+            withContext(Dispatchers.IO) {
+                bundledLicenses.map { license ->
+                    reflow(resources.openRawResource(license.rawRes).bufferedReader().use { it.readText() })
+                }
             }
-        }
     }
     HingeAwareAlertDialog(
         onDismissRequest = onDismiss,

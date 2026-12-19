@@ -7,17 +7,16 @@ import retrofit2.http.POST
 import retrofit2.http.Url
 
 interface JmapService {
-
     @GET
     suspend fun getSession(
         @Url url: String,
-        @Header("Authorization") authHeader: String
+        @Header("Authorization") authHeader: String,
     ): JmapSession
 
     @POST
     suspend fun executeMethod(
         @Url url: String,
         @Header("Authorization") authHeader: String,
-        @Body request: JmapRequest
+        @Body request: JmapRequest,
     ): JmapResponse
 }

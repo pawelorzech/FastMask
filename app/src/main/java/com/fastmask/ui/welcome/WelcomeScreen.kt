@@ -1,7 +1,5 @@
 package com.fastmask.ui.welcome
 
-import com.fastmask.ui.components.expressive.MorphingShape
-import com.fastmask.ui.components.expressive.rememberMotionReduced
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.expandVertically
@@ -57,6 +55,8 @@ import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
 import com.fastmask.ui.components.ButtonLoadingLabel
 import com.fastmask.ui.components.ButtonLoadingStyle
+import com.fastmask.ui.components.expressive.MorphingShape
+import com.fastmask.ui.components.expressive.rememberMotionReduced
 import com.fastmask.ui.theme.FastMaskTheme
 import kotlinx.coroutines.delay
 
@@ -93,18 +93,20 @@ internal fun WelcomeContent(
 ) {
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { paddingValues ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
         ) {
             WelcomeHero(modifier = Modifier.weight(1f).fillMaxWidth())
 
             Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .readableWidth(ContentWidth.Form)
-                    .padding(horizontal = 24.dp)
-                    .padding(top = 8.dp, bottom = 24.dp),
+                modifier =
+                    Modifier
+                        .verticalScroll(rememberScrollState())
+                        .readableWidth(ContentWidth.Form)
+                        .padding(horizontal = 24.dp)
+                        .padding(top = 8.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
@@ -196,31 +198,34 @@ private fun WelcomeHero(modifier: Modifier = Modifier) {
     val playIntro = remember { !introPlayed }
     LaunchedEffect(Unit) { introPlayed = true }
 
-    val big = remember {
-        listOf(
-            MaterialShapes.Cookie9Sided,
-            MaterialShapes.Clover4Leaf,
-            MaterialShapes.Sunny,
-            MaterialShapes.Cookie4Sided,
-            MaterialShapes.Gem,
-        )
-    }
-    val medium = remember {
-        listOf(
-            MaterialShapes.Flower,
-            MaterialShapes.Circle,
-            MaterialShapes.Triangle,
-            MaterialShapes.Burst,
-        )
-    }
-    val small = remember {
-        listOf(
-            MaterialShapes.Pentagon,
-            MaterialShapes.Square,
-            MaterialShapes.Cookie6Sided,
-            MaterialShapes.Oval,
-        )
-    }
+    val big =
+        remember {
+            listOf(
+                MaterialShapes.Cookie9Sided,
+                MaterialShapes.Clover4Leaf,
+                MaterialShapes.Sunny,
+                MaterialShapes.Cookie4Sided,
+                MaterialShapes.Gem,
+            )
+        }
+    val medium =
+        remember {
+            listOf(
+                MaterialShapes.Flower,
+                MaterialShapes.Circle,
+                MaterialShapes.Triangle,
+                MaterialShapes.Burst,
+            )
+        }
+    val small =
+        remember {
+            listOf(
+                MaterialShapes.Pentagon,
+                MaterialShapes.Square,
+                MaterialShapes.Cookie6Sided,
+                MaterialShapes.Oval,
+            )
+        }
 
     BoxWithConstraints(
         modifier = modifier.clearAndSetSemantics { },
@@ -232,9 +237,10 @@ private fun WelcomeHero(modifier: Modifier = Modifier) {
                 polygons = big,
                 color = MaterialTheme.colorScheme.primaryContainer,
                 rotationStepDegrees = 45f,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .popIn(delayMillis = 0, playIntro = playIntro),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .popIn(delayMillis = 0, playIntro = playIntro),
             ) {
                 Icon(
                     imageVector = Icons.Filled.AlternateEmail,
@@ -248,29 +254,34 @@ private fun WelcomeHero(modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.tertiaryContainer,
                 startDelayMillis = 800L,
                 rotationStepDegrees = -60f,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = side * 0.04f, y = -side * 0.02f)
-                    .size(side * 0.44f)
-                    .popIn(delayMillis = 160, playIntro = playIntro),
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = side * 0.04f, y = -side * 0.02f)
+                        .size(side * 0.44f)
+                        .popIn(delayMillis = 160, playIntro = playIntro),
             )
             MorphingShape(
                 polygons = small,
                 color = MaterialTheme.colorScheme.primary,
                 startDelayMillis = 1600L,
                 rotationStepDegrees = 90f,
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .offset(x = side * 0.02f, y = -side * 0.04f)
-                    .size(side * 0.30f)
-                    .popIn(delayMillis = 320, playIntro = playIntro),
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .offset(x = side * 0.02f, y = -side * 0.04f)
+                        .size(side * 0.30f)
+                        .popIn(delayMillis = 320, playIntro = playIntro),
             )
         }
     }
 }
 
 @Composable
-private fun Modifier.popIn(delayMillis: Int, playIntro: Boolean): Modifier {
+private fun Modifier.popIn(
+    delayMillis: Int,
+    playIntro: Boolean,
+): Modifier {
     val settled = LocalInspectionMode.current || rememberMotionReduced() || !playIntro
     val progress = remember { Animatable(if (settled) 1f else 0f) }
     val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()

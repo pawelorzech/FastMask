@@ -8,6 +8,7 @@ import androidx.security.crypto.MasterKey
  * or alias makes already-written encrypted data unreadable.
  */
 internal fun appMasterKey(context: Context): MasterKey =
-    MasterKey.Builder(context)
+    MasterKey
+        .Builder(context)
         .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
         .build()

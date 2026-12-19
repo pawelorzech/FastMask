@@ -22,10 +22,11 @@ fun ShapeBadge(
     size: Dp = 44.dp,
 ) {
     Box(
-        modifier = Modifier
-            .size(size)
-            .clip(shape.toShape())
-            .background(MaterialTheme.colorScheme.primaryContainer),
+        modifier =
+            Modifier
+                .size(size)
+                .clip(shape.toShape())
+                .background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

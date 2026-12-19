@@ -32,7 +32,6 @@ import org.junit.Test
  * latch that a single `onCreate` call used to stand in for.
  */
 class NotificationPermissionPromptTest {
-
     private val preTiramisu = 32
     private val tiramisu = QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK
     private val current = 36
@@ -156,7 +155,9 @@ class NotificationPermissionPromptTest {
         }
     }
 
-    private class FakeNotificationPromptSetting(var shown: Boolean = false) : NotificationPromptSetting {
+    private class FakeNotificationPromptSetting(
+        var shown: Boolean = false,
+    ) : NotificationPromptSetting {
         val writes = mutableListOf<Boolean>()
 
         override suspend fun notificationPromptShown(): Boolean = shown
@@ -195,17 +196,22 @@ class NotificationPermissionPromptTest {
     fun `a deferred prompt does not consume the persisted ask`() {
         val setting = FakeNotificationPromptSetting(shown = false)
 
-        replay(listOf(Session(signedIn = true, locked = true), Session(signedIn = true, demoMode = true)), setting = setting)
+        replay(
+            listOf(Session(signedIn = true, locked = true), Session(signedIn = true, demoMode = true)),
+            setting = setting,
+        )
 
         assertTrue("locked or demo snapshots wrote the flag: ${setting.writes}", setting.writes.isEmpty())
     }
 
     @Test
     fun `a failing write does not break the ask or leak out`() {
-        val setting = object : NotificationPromptSetting {
-            override suspend fun notificationPromptShown() = false
-            override suspend fun setNotificationPromptShown(shown: Boolean) = throw java.io.IOException("disk full")
-        }
+        val setting =
+            object : NotificationPromptSetting {
+                override suspend fun notificationPromptShown() = false
+
+                override suspend fun setNotificationPromptShown(shown: Boolean) = throw java.io.IOException("disk full")
+            }
         val prompt = NotificationPrompt(36, setting, CoroutineScope(Dispatchers.Unconfined))
         runBlocking { prompt.load() }
 
@@ -215,10 +221,12 @@ class NotificationPermissionPromptTest {
 
     @Test
     fun `a failing flag read does not throw into startup and never asks`() {
-        val setting = object : NotificationPromptSetting {
-            override suspend fun notificationPromptShown(): Boolean = throw java.io.IOException("corrupt store")
-            override suspend fun setNotificationPromptShown(shown: Boolean) = Unit
-        }
+        val setting =
+            object : NotificationPromptSetting {
+                override suspend fun notificationPromptShown(): Boolean = throw java.io.IOException("corrupt store")
+
+                override suspend fun setNotificationPromptShown(shown: Boolean) = Unit
+            }
         val prompt = NotificationPrompt(36, setting, CoroutineScope(Dispatchers.Unconfined))
 
         runBlocking { prompt.load() }
@@ -233,13 +241,14 @@ class NotificationPermissionPromptTest {
      */
     @Test
     fun `signing in during the session triggers the prompt`() {
-        val answers = replay(
-            listOf(
-                Session(signedIn = false), // welcome
-                Session(signedIn = false), // login screen
-                Session(signedIn = true),  // token stored, list shown
+        val answers =
+            replay(
+                listOf(
+                    Session(signedIn = false), // welcome
+                    Session(signedIn = false), // login screen
+                    Session(signedIn = true), // token stored, list shown
+                ),
             )
-        )
         assertEquals(listOf(false, false, true), answers)
     }
 
@@ -248,15 +257,16 @@ class NotificationPermissionPromptTest {
         // Navigating away and back, a rotation, a resume — every one of these
         // pushes another snapshot. None of them may re-open the dialog, and
         // none of them may wait for the persisted write to land first.
-        val answers = replay(
-            listOf(
-                Session(signedIn = false),
-                Session(signedIn = true),
-                Session(signedIn = true),
-                Session(signedIn = true),
-                Session(signedIn = true),
+        val answers =
+            replay(
+                listOf(
+                    Session(signedIn = false),
+                    Session(signedIn = true),
+                    Session(signedIn = true),
+                    Session(signedIn = true),
+                    Session(signedIn = true),
+                ),
             )
-        )
         assertEquals(
             "the gate asked ${answers.count { it }} time(s): $answers",
             1,
@@ -268,10 +278,11 @@ class NotificationPermissionPromptTest {
     @Test
     fun `a restart after the prompt does not ask again`() {
         // Second process: the persisted flag is true from the first run.
-        val answers = replay(
-            listOf(Session(signedIn = true), Session(signedIn = true)),
-            alreadyAsked = true,
-        )
+        val answers =
+            replay(
+                listOf(Session(signedIn = true), Session(signedIn = true)),
+                alreadyAsked = true,
+            )
         assertEquals(listOf(false, false), answers)
     }
 
@@ -279,28 +290,30 @@ class NotificationPermissionPromptTest {
     fun `an unlock during the session opens the deferred prompt`() {
         // Cold start straight onto the list, behind the app lock: the first
         // snapshots are gated, the one after the unlock asks.
-        val answers = replay(
-            listOf(
-                Session(signedIn = true, locked = true),
-                Session(signedIn = true, locked = true),
-                Session(signedIn = true, locked = false),
-                Session(signedIn = true, locked = false),
+        val answers =
+            replay(
+                listOf(
+                    Session(signedIn = true, locked = true),
+                    Session(signedIn = true, locked = true),
+                    Session(signedIn = true, locked = false),
+                    Session(signedIn = true, locked = false),
+                ),
             )
-        )
         assertEquals(listOf(false, false, true, false), answers)
     }
 
     @Test
     fun `a demo session that becomes a real one asks once, after the switch`() {
-        val answers = replay(
-            listOf(
-                Session(signedIn = true, demoMode = true),
-                Session(signedIn = true, demoMode = true),
-                Session(signedIn = false), // demo exited, back to welcome
-                Session(signedIn = true, demoMode = false),
-                Session(signedIn = true, demoMode = false),
+        val answers =
+            replay(
+                listOf(
+                    Session(signedIn = true, demoMode = true),
+                    Session(signedIn = true, demoMode = true),
+                    Session(signedIn = false), // demo exited, back to welcome
+                    Session(signedIn = true, demoMode = false),
+                    Session(signedIn = true, demoMode = false),
+                ),
             )
-        )
         assertEquals(listOf(false, false, false, true, false), answers)
     }
 }

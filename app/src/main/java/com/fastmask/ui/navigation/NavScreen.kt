@@ -72,12 +72,13 @@ private fun AnimatedContentScope.ScreenTransitionLayer(
     val dark = isSystemInDarkTheme()
     val maxScrim = if (dark) 0.28f else 0.12f
     val outlineColor = MaterialTheme.colorScheme.outlineVariant
-    val progressSpec = remember {
-        spring<Float>(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = 380f,
-        )
-    }
+    val progressSpec =
+        remember {
+            spring<Float>(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = 380f,
+            )
+        }
     val density = LocalDensity.current
     val modalCornerPx = with(density) { 24.dp.toPx() }
     val shadowSpanPx = with(density) { 12.dp.toPx() }
@@ -91,81 +92,83 @@ private fun AnimatedContentScope.ScreenTransitionLayer(
     }
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                val role = layerRole(entryId)
-                val edgeAlpha = (offScreenProgress * 12f).coerceIn(0f, 1f)
-                if (role == TransitionLayerRole.TOP_MODAL && edgeAlpha > 0.02f) {
-                    val corner = modalCornerPx * edgeAlpha
-                    shape = RoundedCornerShape(topStart = corner, topEnd = corner)
-                    clip = true
-                } else {
-                    clip = false
-                }
-            }
-            .drawWithContent {
-                drawContent()
-                val role = layerRole(entryId)
-                when (role) {
-                    TransitionLayerRole.NONE -> Unit
-                    TransitionLayerRole.UNDERNEATH -> {
-                        val scrimAlpha = (maxScrim * offScreenProgress).coerceIn(0f, maxScrim)
-                        if (scrimAlpha > 0.001f) {
-                            drawRect(Color.Black.copy(alpha = scrimAlpha))
-                        }
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val role = layerRole(entryId)
+                    val edgeAlpha = (offScreenProgress * 12f).coerceIn(0f, 1f)
+                    if (role == TransitionLayerRole.TOP_MODAL && edgeAlpha > 0.02f) {
+                        val corner = modalCornerPx * edgeAlpha
+                        shape = RoundedCornerShape(topStart = corner, topEnd = corner)
+                        clip = true
+                    } else {
+                        clip = false
                     }
+                }.drawWithContent {
+                    drawContent()
+                    val role = layerRole(entryId)
+                    when (role) {
+                        TransitionLayerRole.NONE -> Unit
+                        TransitionLayerRole.UNDERNEATH -> {
+                            val scrimAlpha = (maxScrim * offScreenProgress).coerceIn(0f, maxScrim)
+                            if (scrimAlpha > 0.001f) {
+                                drawRect(Color.Black.copy(alpha = scrimAlpha))
+                            }
+                        }
 
-                    TransitionLayerRole.TOP_HORIZONTAL -> {
-                        val edgeAlpha = (offScreenProgress * 12f).coerceIn(0f, 1f)
-                        if (edgeAlpha > 0.001f) {
-                            val shadowColor = Color.Black.copy(alpha = (if (dark) 0.36f else 0.14f) * edgeAlpha)
-                            if (layoutDirection == LayoutDirection.Ltr) {
+                        TransitionLayerRole.TOP_HORIZONTAL -> {
+                            val edgeAlpha = (offScreenProgress * 12f).coerceIn(0f, 1f)
+                            if (edgeAlpha > 0.001f) {
+                                val shadowColor = Color.Black.copy(alpha = (if (dark) 0.36f else 0.14f) * edgeAlpha)
+                                if (layoutDirection == LayoutDirection.Ltr) {
+                                    drawRect(
+                                        brush =
+                                            Brush.horizontalGradient(
+                                                colors = listOf(Color.Transparent, shadowColor),
+                                                startX = -shadowSpanPx,
+                                                endX = 0f,
+                                            ),
+                                        topLeft = Offset(-shadowSpanPx, 0f),
+                                        size = Size(shadowSpanPx, size.height),
+                                    )
+                                    drawRect(
+                                        color = outlineColor.copy(alpha = 0.6f * edgeAlpha),
+                                        topLeft = Offset.Zero,
+                                        size = Size(borderPx, size.height),
+                                    )
+                                } else {
+                                    drawRect(
+                                        brush =
+                                            Brush.horizontalGradient(
+                                                colors = listOf(shadowColor, Color.Transparent),
+                                                startX = size.width,
+                                                endX = size.width + shadowSpanPx,
+                                            ),
+                                        topLeft = Offset(size.width, 0f),
+                                        size = Size(shadowSpanPx, size.height),
+                                    )
+                                    drawRect(
+                                        color = outlineColor.copy(alpha = 0.6f * edgeAlpha),
+                                        topLeft = Offset(size.width - borderPx, 0f),
+                                        size = Size(borderPx, size.height),
+                                    )
+                                }
+                            }
+                        }
+
+                        TransitionLayerRole.TOP_MODAL -> {
+                            val edgeAlpha = (offScreenProgress * 12f).coerceIn(0f, 1f)
+                            if (edgeAlpha > 0.001f) {
                                 drawRect(
-                                    brush = Brush.horizontalGradient(
-                                        colors = listOf(Color.Transparent, shadowColor),
-                                        startX = -shadowSpanPx,
-                                        endX = 0f,
-                                    ),
-                                    topLeft = Offset(-shadowSpanPx, 0f),
-                                    size = Size(shadowSpanPx, size.height),
-                                )
-                                drawRect(
-                                    color = outlineColor.copy(alpha = 0.6f * edgeAlpha),
+                                    color = outlineColor.copy(alpha = 0.65f * edgeAlpha),
                                     topLeft = Offset.Zero,
-                                    size = Size(borderPx, size.height),
-                                )
-                            } else {
-                                drawRect(
-                                    brush = Brush.horizontalGradient(
-                                        colors = listOf(shadowColor, Color.Transparent),
-                                        startX = size.width,
-                                        endX = size.width + shadowSpanPx,
-                                    ),
-                                    topLeft = Offset(size.width, 0f),
-                                    size = Size(shadowSpanPx, size.height),
-                                )
-                                drawRect(
-                                    color = outlineColor.copy(alpha = 0.6f * edgeAlpha),
-                                    topLeft = Offset(size.width - borderPx, 0f),
-                                    size = Size(borderPx, size.height),
+                                    size = Size(size.width, borderPx),
                                 )
                             }
                         }
                     }
-
-                    TransitionLayerRole.TOP_MODAL -> {
-                        val edgeAlpha = (offScreenProgress * 12f).coerceIn(0f, 1f)
-                        if (edgeAlpha > 0.001f) {
-                            drawRect(
-                                color = outlineColor.copy(alpha = 0.65f * edgeAlpha),
-                                topLeft = Offset.Zero,
-                                size = Size(size.width, borderPx),
-                            )
-                        }
-                    }
-                }
-            },
+                },
     ) {
         content()
     }

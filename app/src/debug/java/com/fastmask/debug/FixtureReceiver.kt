@@ -17,12 +17,16 @@ import javax.inject.Inject
 class FixtureReceiver : BroadcastReceiver() {
     @Inject lateinit var demoRepository: DemoMaskedEmailRepositoryImpl
 
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
         val name = intent.getStringExtra("fixture")?.uppercase() ?: return
-        val fixture = runCatching { DemoFixture.valueOf(name) }.getOrNull() ?: run {
-            Log.w("FixtureReceiver", "unknown fixture $name")
-            return
-        }
+        val fixture =
+            runCatching { DemoFixture.valueOf(name) }.getOrNull() ?: run {
+                Log.w("FixtureReceiver", "unknown fixture $name")
+                return
+            }
         demoRepository.seed = { now -> fixtureMasks(fixture, now) }
         demoRepository.reseed()
         Log.i("FixtureReceiver", "fixture $fixture")

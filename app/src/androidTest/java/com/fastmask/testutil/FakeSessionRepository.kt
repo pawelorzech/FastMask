@@ -11,10 +11,16 @@ import kotlinx.coroutines.flow.StateFlow
  */
 class FakeSessionRepository : SessionRepository {
     override val session: StateFlow<Session> = MutableStateFlow(Session.SIGNED_OUT)
+
     override suspend fun current(): Session = session.value
+
     override suspend fun signIn(token: String): Result<Unit> = Result.success(Unit)
+
     override suspend fun enterDemo() = Unit
+
     override suspend fun signOut() = Unit
+
     override val tutorialCompleted: StateFlow<Boolean> = MutableStateFlow(false)
+
     override suspend fun completeTutorial() = Unit
 }

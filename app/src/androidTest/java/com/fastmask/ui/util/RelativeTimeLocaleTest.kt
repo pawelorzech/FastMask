@@ -4,11 +4,11 @@ import android.content.Context
 import android.content.res.Configuration
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import java.time.Instant
-import java.util.Locale
 import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
+import java.util.Locale
 
 /**
  * Relative times must read naturally in every locale. Until 1.13.2 they were
@@ -18,9 +18,10 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class RelativeTimeLocaleTest {
-
     private val now = 1_800_000_000L
+
     private fun ago(seconds: Long) = Instant.ofEpochSecond(now - seconds)
+
     private val fiveMonths = 5L * 31 * 24 * 3600
     private val fiveMinutes = 5L * 60
 
@@ -30,7 +31,10 @@ class RelativeTimeLocaleTest {
         return base.createConfigurationContext(config)
     }
 
-    private fun label(tag: String, secondsAgo: Long) = RelativeTime.format(context(tag), ago(secondsAgo), now)
+    private fun label(
+        tag: String,
+        secondsAgo: Long,
+    ) = RelativeTime.format(context(tag), ago(secondsAgo), now)
 
     @Test
     fun noLocaleKeepsTheEnglishMonthAbbreviation() {

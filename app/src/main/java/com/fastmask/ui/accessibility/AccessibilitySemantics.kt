@@ -9,6 +9,7 @@ import androidx.compose.ui.semantics.semantics
 fun Modifier.screenHeading(): Modifier = semantics { heading() }
 
 /** Announces text changes without interrupting the current screen-reader utterance. */
-fun Modifier.politeLiveRegion(): Modifier = semantics {
-    liveRegion = LiveRegionMode.Polite
-}
+fun Modifier.politeLiveRegion(): Modifier =
+    semantics {
+        liveRegion = LiveRegionMode.Polite
+    }

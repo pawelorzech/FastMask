@@ -29,7 +29,6 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class QuickMaskNotifierChannelTest {
-
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val manager = context.getSystemService(NotificationManager::class.java)
 
@@ -82,11 +81,12 @@ class QuickMaskNotifierChannelTest {
     fun theCreatedNotificationCarriesNoAddressAndOffersOpenAndUndo() {
         QuickMaskNotifier(context).showCreated(id = "mask-1", copied = true)
 
-        val posted = awaitNonNull("the created notification never reached the notification manager") {
-            manager.activeNotifications
-                .firstOrNull { it.id == createdNotificationId("mask-1") }
-                ?.notification
-        }
+        val posted =
+            awaitNonNull("the created notification never reached the notification manager") {
+                manager.activeNotifications
+                    .firstOrNull { it.id == createdNotificationId("mask-1") }
+                    ?.notification
+            }
 
         val title = posted.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
         val text = posted.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()

@@ -38,16 +38,32 @@ or a device (API 26+). Android Studio supplies its own JDK, so no `JAVA_HOME`
 setup is needed there.
 
 From the command line, `./gradlew connectedDebugAndroidTest` runs the instrumented
-suite against a booted emulator; `./gradlew testDebugUnitTest lintDebug` is the
-fast pre-commit gate.
+suite against a booted emulator; `./gradlew preCommitCheck` is the full local
+pre-commit gate.
 
-## Secret Scanning
+## Code Quality & Pre-Commit Hooks
 
-Enable the tracked pre-commit hook (runs `gitleaks protect --staged --redact --verbose --no-banner`) once per clone:
+Install the tracked Git pre-commit hook once per clone:
 
 ```bash
-git config core.hooksPath .githooks
+./gradlew installGitHooks
 ```
+
+This configures `core.hooksPath` to `.githooks`. On every commit,
+`.githooks/pre-commit` runs `gitleaks protect --staged --redact --verbose --no-banner`.
+On commits touching Kotlin, Gradle, or Android resource files, it also runs
+`./gradlew preCommitCheck` (`ktlintCheck`, `detekt`, strict `lintDebug`, and
+`testDebugUnitTest`). Docs-only commits skip Gradle automatically.
+
+```bash
+# Auto-format Kotlin files (official Kotlin style, 4 spaces)
+./gradlew ktlintFormat
+
+# Run the full local verification gate
+./gradlew preCommitCheck
+```
+
+## Secret Scanning
 
 Install `gitleaks` (required by `.githooks/pre-commit`):
 
@@ -63,4 +79,3 @@ Manual scan commands:
 gitleaks protect --staged --redact --verbose
 gitleaks detect --source . --redact --verbose
 ```
-

@@ -8,18 +8,24 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class LogMonetizationAnalytics @Inject constructor() : MonetizationAnalytics {
+class LogMonetizationAnalytics
+    @Inject
+    constructor() : MonetizationAnalytics {
+        override fun track(
+            event: MonetizationEvent,
+            source: String?,
+            detail: String?,
+        ) {
+            if (!BuildConfig.DEBUG) return
+            val suffix =
+                buildList {
+                    source?.let { add("source=$it") }
+                    detail?.let { add("detail=$it") }
+                }.joinToString(" ")
+            Log.d(TAG, "${event.name.lowercase()} $suffix".trim())
+        }
 
-    override fun track(event: MonetizationEvent, source: String?, detail: String?) {
-        if (!BuildConfig.DEBUG) return
-        val suffix = buildList {
-            source?.let { add("source=$it") }
-            detail?.let { add("detail=$it") }
-        }.joinToString(" ")
-        Log.d(TAG, "${event.name.lowercase()} $suffix".trim())
+        private companion object {
+            const val TAG = "FastMaskFunnel"
+        }
     }
-
-    private companion object {
-        const val TAG = "FastMaskFunnel"
-    }
-}

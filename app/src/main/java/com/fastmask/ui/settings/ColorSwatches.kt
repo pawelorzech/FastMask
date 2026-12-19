@@ -1,6 +1,5 @@
 package com.fastmask.ui.settings
 
-import com.fastmask.ui.components.expressive.drawMorph
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -45,10 +45,10 @@ import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import com.fastmask.R
 import com.fastmask.domain.model.Accent
-import androidx.compose.foundation.selection.selectableGroup
+import com.fastmask.ui.components.expressive.drawMorph
 import com.fastmask.ui.theme.FastMaskTheme
-import com.fastmask.ui.theme.style
 import com.fastmask.ui.theme.seedScheme
+import com.fastmask.ui.theme.style
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -127,43 +127,43 @@ private fun ColorSwatch(
     val dark = isSystemInDarkTheme()
 
     Box(
-        modifier = Modifier
-            .size(48.dp)
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-            }
-            .clip(CircleShape)
-            .selectable(
-                selected = selected,
-                interactionSource = interaction,
-                indication = ripple(),
-                role = Role.RadioButton,
-                onClick = onClick,
-            )
-            .semantics {
-                contentDescription = name
-                if (locked) stateDescription = lockedText
-            },
+        modifier =
+            Modifier
+                .size(48.dp)
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }.clip(CircleShape)
+                .selectable(
+                    selected = selected,
+                    interactionSource = interaction,
+                    indication = ripple(),
+                    role = Role.RadioButton,
+                    onClick = onClick,
+                ).semantics {
+                    contentDescription = name
+                    if (locked) stateDescription = lockedText
+                },
         contentAlignment = Alignment.Center,
     ) {
         val seedColor = accent.seedScheme(dark)?.primary
         Box(
-            modifier = Modifier
-                .size(40.dp)
-                .drawMorph(morph = { morph }, progress = { morphProgress }) { path ->
-                    if (seedColor == null) {
-                        clipPath(path) {
-                            val half = Size(size.width / 2f, size.height / 2f)
-                            drawRect(scheme.primary, Offset.Zero, half)
-                            drawRect(scheme.tertiary, Offset(half.width, 0f), half)
-                            drawRect(scheme.primaryContainer, Offset(0f, half.height), half)
-                            drawRect(scheme.secondaryContainer, Offset(half.width, half.height), half)
+            modifier =
+                Modifier
+                    .size(40.dp)
+                    .drawMorph(morph = { morph }, progress = { morphProgress }) { path ->
+                        if (seedColor == null) {
+                            clipPath(path) {
+                                val half = Size(size.width / 2f, size.height / 2f)
+                                drawRect(scheme.primary, Offset.Zero, half)
+                                drawRect(scheme.tertiary, Offset(half.width, 0f), half)
+                                drawRect(scheme.primaryContainer, Offset(0f, half.height), half)
+                                drawRect(scheme.secondaryContainer, Offset(half.width, half.height), half)
+                            }
+                        } else {
+                            drawPath(path, seedColor)
                         }
-                    } else {
-                        drawPath(path, seedColor)
-                    }
-                },
+                    },
             contentAlignment = Alignment.Center,
         ) {
             val checkTint: Color
@@ -176,16 +176,16 @@ private fun ColorSwatch(
                 checkBackdrop = false
             }
             Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .graphicsLayer {
-                        scaleX = checkScale
-                        scaleY = checkScale
-                        alpha = checkAlpha
-                    }
-                    .then(
-                        if (checkBackdrop) Modifier.clip(CircleShape).background(scheme.surface) else Modifier,
-                    ),
+                modifier =
+                    Modifier
+                        .size(24.dp)
+                        .graphicsLayer {
+                            scaleX = checkScale
+                            scaleY = checkScale
+                            alpha = checkAlpha
+                        }.then(
+                            if (checkBackdrop) Modifier.clip(CircleShape).background(scheme.surface) else Modifier,
+                        ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -198,11 +198,12 @@ private fun ColorSwatch(
         }
         if (locked) {
             Box(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(scheme.surfaceContainerHighest),
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(scheme.surfaceContainerHighest),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

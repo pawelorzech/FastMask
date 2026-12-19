@@ -15,9 +15,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class PendingShareTest {
-
-    private fun shareIntent(text: String = "https://github.com") =
-        Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+    private fun shareIntent(text: String = "https://github.com") = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
 
     @Test
     fun `a share delivered to onNewIntent is reported so the Activity may adopt its intent`() {
@@ -44,7 +42,10 @@ class PendingShareTest {
     fun `a consumed share is not routed again after recreation`() {
         val pending = PendingShare()
         pending.onCreate(shareIntent(), null)
-        pending.onRouted(com.fastmask.domain.share.ShareRoute.OpenCreate(null))
+        pending.onRouted(
+            com.fastmask.domain.share.ShareRoute
+                .OpenCreate(null),
+        )
         val state = Bundle()
         pending.save(state)
 

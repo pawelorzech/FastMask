@@ -4,7 +4,8 @@ package com.fastmask.domain.model
 enum class Session {
     SIGNED_OUT,
     ACCOUNT,
-    DEMO;
+    DEMO,
+    ;
 
     val isSignedIn: Boolean get() = this != SIGNED_OUT
     val isDemo: Boolean get() = this == DEMO

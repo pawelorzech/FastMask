@@ -8,11 +8,13 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class QuickMaskUndoReceiver : BroadcastReceiver() {
-
     @Inject
     lateinit var runner: QuickMaskRunner
 
-    override fun onReceive(context: Context, intent: Intent) {
+    override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
         val id = intent.getStringExtra(EXTRA_QUICK_MASK_ID)?.takeIf { it.isNotBlank() } ?: return
         // goAsync, not fire-and-forget: the work runs in the singleton runner's
         // scope, but once onReceive returns without a pending result the process

@@ -8,7 +8,6 @@ package com.fastmask.quickmask
  * older build.
  */
 internal object QuickMaskChannel {
-
     const val VERSION: Int = 2
 
     const val LEGACY_ID: String = "quick_mask"

@@ -46,7 +46,6 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class ScreenAccessibilityTest {
-
     @get:Rule
     val compose = createComposeRule()
 
@@ -58,8 +57,10 @@ class ScreenAccessibilityTest {
     fun loginTitleIsAHeading() {
         compose.setContent { FastMaskTheme { loginContent(LoginUiState()) } }
 
-        compose.onAllNodes(isHeadingNode and hasText(string(R.string.login_hero_accent), substring = true))
-            .onFirst().assertExists()
+        compose
+            .onAllNodes(isHeadingNode and hasText(string(R.string.login_hero_accent), substring = true))
+            .onFirst()
+            .assertExists()
     }
 
     @Test
@@ -100,11 +101,13 @@ class ScreenAccessibilityTest {
             }
         }
 
-        compose.onAllNodes(
-            isSelectableGroup and
-                hasAnyDescendant(hasText(string(R.string.state_enabled))) and
-                hasAnyDescendant(hasText(string(R.string.state_disabled))),
-        ).onFirst().assertExists()
+        compose
+            .onAllNodes(
+                isSelectableGroup and
+                    hasAnyDescendant(hasText(string(R.string.state_enabled))) and
+                    hasAnyDescendant(hasText(string(R.string.state_disabled))),
+            ).onFirst()
+            .assertExists()
     }
 
     @Test
@@ -129,8 +132,10 @@ class ScreenAccessibilityTest {
             }
         }
 
-        compose.onAllNodes(hasText(warning) and isPoliteLiveRegion, useUnmergedTree = true)
-            .onFirst().assertExists()
+        compose
+            .onAllNodes(hasText(warning) and isPoliteLiveRegion, useUnmergedTree = true)
+            .onFirst()
+            .assertExists()
     }
 
     @Test
@@ -140,8 +145,10 @@ class ScreenAccessibilityTest {
             FastMaskTheme { loginContent(LoginUiState(token = "x", error = LoginError.Message(R.string.error_auth))) }
         }
 
-        compose.onAllNodes(hasText(error) and isPoliteLiveRegion, useUnmergedTree = true)
-            .onFirst().assertExists()
+        compose
+            .onAllNodes(hasText(error) and isPoliteLiveRegion, useUnmergedTree = true)
+            .onFirst()
+            .assertExists()
     }
 
     @Test
@@ -151,8 +158,10 @@ class ScreenAccessibilityTest {
             FastMaskTheme { loginContent(LoginUiState(), settingsOpenFailed = true, initiallyExpanded = true) }
         }
 
-        compose.onAllNodes(hasText(hint) and isPoliteLiveRegion, useUnmergedTree = true)
-            .onFirst().assertExists()
+        compose
+            .onAllNodes(hasText(hint) and isPoliteLiveRegion, useUnmergedTree = true)
+            .onFirst()
+            .assertExists()
     }
 
     @Test
@@ -161,10 +170,12 @@ class ScreenAccessibilityTest {
             FastMaskTheme { listContent(MaskedEmailListUiState(isLoading = true)) }
         }
 
-        compose.onAllNodes(
-            hasContentDescription(string(R.string.state_working)) and isPoliteLiveRegion,
-            useUnmergedTree = true,
-        ).onFirst().assertExists()
+        compose
+            .onAllNodes(
+                hasContentDescription(string(R.string.state_working)) and isPoliteLiveRegion,
+                useUnmergedTree = true,
+            ).onFirst()
+            .assertExists()
     }
 
     @Test
@@ -177,19 +188,22 @@ class ScreenAccessibilityTest {
             }
         }
 
-        compose.onAllNodes(
-            hasAnyDescendant(hasText(string(R.string.error_network))) and isPoliteLiveRegion,
-            useUnmergedTree = true,
-        ).onFirst().assertExists()
+        compose
+            .onAllNodes(
+                hasAnyDescendant(hasText(string(R.string.error_network))) and isPoliteLiveRegion,
+                useUnmergedTree = true,
+            ).onFirst()
+            .assertExists()
     }
 
     @Test
     fun searchResultCountShowsFilteredOverTotalAndIsAnnouncedPolitely() {
-        val emails = listOf(
-            mask("alpha.one@example.com"),
-            mask("beta.two@example.com").copy(id = "2"),
-            mask("gamma.three@example.com").copy(id = "3"),
-        )
+        val emails =
+            listOf(
+                mask("alpha.one@example.com"),
+                mask("beta.two@example.com").copy(id = "2"),
+                mask("gamma.three@example.com").copy(id = "3"),
+            )
         // One of the three matches the query: the text must read "1/3", not "3/3" or "1/1".
         val expected = context.getString(R.string.email_list_result_count, 1, 3)
         compose.setContent {
@@ -198,8 +212,10 @@ class ScreenAccessibilityTest {
             }
         }
 
-        compose.onAllNodes(hasText(expected) and isPoliteLiveRegion, useUnmergedTree = true)
-            .onFirst().assertExists()
+        compose
+            .onAllNodes(hasText(expected) and isPoliteLiveRegion, useUnmergedTree = true)
+            .onFirst()
+            .assertExists()
     }
 
     // --- helpers -------------------------------------------------------------------
@@ -224,21 +240,22 @@ class ScreenAccessibilityTest {
     )
 
     @androidx.compose.runtime.Composable
-    private fun listContent(state: MaskedEmailListUiState) = MaskedEmailListContent(
-        uiState = state,
-        snackbarHostState = remember { SnackbarHostState() },
-        listState = rememberLazyListState(),
-        highlightEmail = null,
-        onSearchQueryChange = {},
-        onFilterSelect = {},
-        onRowOpen = {},
-        onRowCopy = { true },
-        onReauthenticate = {},
-        onRefresh = {},
-        onNavigateToCreate = {},
-        onRandomMask = {},
-        onNavigateToSettings = {},
-        onTutorialBounds = { _, _ -> },
-        demoBanner = {},
-    )
+    private fun listContent(state: MaskedEmailListUiState) =
+        MaskedEmailListContent(
+            uiState = state,
+            snackbarHostState = remember { SnackbarHostState() },
+            listState = rememberLazyListState(),
+            highlightEmail = null,
+            onSearchQueryChange = {},
+            onFilterSelect = {},
+            onRowOpen = {},
+            onRowCopy = { true },
+            onReauthenticate = {},
+            onRefresh = {},
+            onNavigateToCreate = {},
+            onRandomMask = {},
+            onNavigateToSettings = {},
+            onTutorialBounds = { _, _ -> },
+            demoBanner = {},
+        )
 }

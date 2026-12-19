@@ -4,9 +4,9 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.fastmask.domain.model.Accent
@@ -31,32 +31,33 @@ val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
 )
 
 @Singleton
-class SettingsDataStore @Inject constructor(
-    @ApplicationContext private val context: Context
-) : NotificationPromptSetting {
+class SettingsDataStore
+    @Inject
+    constructor(
+        @ApplicationContext private val context: Context,
+    ) : NotificationPromptSetting {
+        private val accentKey = stringPreferencesKey("accent")
 
-    private val accentKey = stringPreferencesKey("accent")
+        val accent: Flow<Accent> =
+            context.settingsDataStore.data.map { preferences ->
+                Accent.fromName(preferences[accentKey])
+            }
 
-    val accent: Flow<Accent> = context.settingsDataStore.data.map { preferences ->
-        Accent.fromName(preferences[accentKey])
-    }
+        suspend fun setAccent(accent: Accent) {
+            context.settingsDataStore.edit { preferences ->
+                preferences[accentKey] = accent.name
+            }
+        }
 
-    suspend fun setAccent(accent: Accent) {
-        context.settingsDataStore.edit { preferences ->
-            preferences[accentKey] = accent.name
+        private val notificationPromptShownKey = booleanPreferencesKey("notification_prompt_shown")
+
+        // A second `launch()` on a permanently denied permission returns instantly
+        // with no dialog, so the app must ask only once.
+        override suspend fun notificationPromptShown(): Boolean = context.settingsDataStore.data.first()[notificationPromptShownKey] ?: false
+
+        override suspend fun setNotificationPromptShown(shown: Boolean) {
+            context.settingsDataStore.edit { preferences ->
+                preferences[notificationPromptShownKey] = shown
+            }
         }
     }
-
-    private val notificationPromptShownKey = booleanPreferencesKey("notification_prompt_shown")
-
-    // A second `launch()` on a permanently denied permission returns instantly
-    // with no dialog, so the app must ask only once.
-    override suspend fun notificationPromptShown(): Boolean =
-        context.settingsDataStore.data.first()[notificationPromptShownKey] ?: false
-
-    override suspend fun setNotificationPromptShown(shown: Boolean) {
-        context.settingsDataStore.edit { preferences ->
-            preferences[notificationPromptShownKey] = shown
-        }
-    }
-}

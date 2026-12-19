@@ -45,16 +45,20 @@ class AppLockGate internal constructor(
      * before onStop, so a bundle from a process that later died in the background still
      * says "unlocked" from before the ON_STOP re-lock.
      */
-    fun restore(savedInstanceState: Bundle?, lockAtLaunch: Boolean) {
+    fun restore(
+        savedInstanceState: Bundle?,
+        lockAtLaunch: Boolean,
+    ) {
         restored = true
         val sameProcess = savedInstanceState?.getString(KEY_PROCESS_TOKEN) == processToken
         // A real backgrounding already happened while startup was still running, and the
         // bundle (written while unlocked) predates it: fail closed to the launch decision.
-        locked = if (savedInstanceState != null && sameProcess && !stoppedBeforeRestore) {
-            savedInstanceState.getBoolean(KEY_LOCKED, lockAtLaunch)
-        } else {
-            lockAtLaunch
-        }
+        locked =
+            if (savedInstanceState != null && sameProcess && !stoppedBeforeRestore) {
+                savedInstanceState.getBoolean(KEY_LOCKED, lockAtLaunch)
+            } else {
+                lockAtLaunch
+            }
         autoPromptPending = locked
     }
 
@@ -88,27 +92,37 @@ class AppLockGate internal constructor(
         }
     }
 
-    fun requestUnlock(activity: FragmentActivity, title: String) {
+    fun requestUnlock(
+        activity: FragmentActivity,
+        title: String,
+    ) {
         if (!locked || promptShowing || unlocked) return
         launchPrompt(activity, title)
     }
 
-    fun consumeAutoPrompt(activity: FragmentActivity, title: String) {
+    fun consumeAutoPrompt(
+        activity: FragmentActivity,
+        title: String,
+    ) {
         if (!autoPromptPending || !locked || unlocked || promptShowing) return
         launchPrompt(activity, title)
     }
 
-    private fun launchPrompt(activity: FragmentActivity, title: String) {
+    private fun launchPrompt(
+        activity: FragmentActivity,
+        title: String,
+    ) {
         promptShowing = true
-        val launched = launcher.show(
-            activity = activity,
-            title = title,
-            onSuccess = { unlocked = true },
-            // The device can no longer authenticate at all (screen lock
-            // removed): open rather than brick, as on a device without a lock.
-            onUnavailable = { locked = false },
-            onFinished = { promptShowing = false },
-        )
+        val launched =
+            launcher.show(
+                activity = activity,
+                title = title,
+                onSuccess = { unlocked = true },
+                // The device can no longer authenticate at all (screen lock
+                // removed): open rather than brick, as on a device without a lock.
+                onUnavailable = { locked = false },
+                onFinished = { promptShowing = false },
+            )
         if (launched) {
             autoPromptPending = false
         }

@@ -10,12 +10,19 @@ import org.junit.Test
  * site-bound mask got the avatar initial "H" and a row line starting with "https://".
  */
 class MaskedEmailSiteHostTest {
-
-    private fun mask(forDomain: String?) = MaskedEmail(
-        id = "m1", email = "warm.silk862@fastmail.com", state = EmailState.ENABLED,
-        forDomain = forDomain, description = null, createdBy = null, url = null,
-        emailPrefix = null, createdAt = null, lastMessageAt = null,
-    )
+    private fun mask(forDomain: String?) =
+        MaskedEmail(
+            id = "m1",
+            email = "warm.silk862@fastmail.com",
+            state = EmailState.ENABLED,
+            forDomain = forDomain,
+            description = null,
+            createdBy = null,
+            url = null,
+            emailPrefix = null,
+            createdAt = null,
+            lastMessageAt = null,
+        )
 
     @Test
     fun `origin is shown as a bare host`() {

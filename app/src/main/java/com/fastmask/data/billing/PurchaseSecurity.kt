@@ -18,21 +18,25 @@ import java.util.Base64
  * out of source only raises the bar against trivial APK patching.
  */
 object PurchaseSecurity {
-
     private const val KEY_FACTORY_ALGORITHM = "RSA"
     private const val SIGNATURE_ALGORITHM = "SHA1withRSA"
 
     @Volatile
     private var cachedPublicKey: Pair<String, PublicKey>? = null
 
-    fun verify(base64PublicKey: String, signedData: String, signature: String): Boolean {
+    fun verify(
+        base64PublicKey: String,
+        signedData: String,
+        signature: String,
+    ): Boolean {
         if (base64PublicKey.isBlank() || signedData.isBlank() || signature.isBlank()) return false
         return try {
             val publicKey = generatePublicKey(base64PublicKey)
-            val sig = Signature.getInstance(SIGNATURE_ALGORITHM).apply {
-                initVerify(publicKey)
-                update(signedData.toByteArray(Charsets.UTF_8))
-            }
+            val sig =
+                Signature.getInstance(SIGNATURE_ALGORITHM).apply {
+                    initVerify(publicKey)
+                    update(signedData.toByteArray(Charsets.UTF_8))
+                }
             sig.verify(Base64.getDecoder().decode(signature))
         } catch (e: Exception) {
             // Fail closed: an unverifiable purchase is never genuine.
@@ -45,8 +49,10 @@ object PurchaseSecurity {
             if (cachedRaw == base64PublicKey) return key
         }
         val decoded = Base64.getDecoder().decode(base64PublicKey)
-        val key = KeyFactory.getInstance(KEY_FACTORY_ALGORITHM)
-            .generatePublic(X509EncodedKeySpec(decoded))
+        val key =
+            KeyFactory
+                .getInstance(KEY_FACTORY_ALGORITHM)
+                .generatePublic(X509EncodedKeySpec(decoded))
         cachedPublicKey = base64PublicKey to key
         return key
     }

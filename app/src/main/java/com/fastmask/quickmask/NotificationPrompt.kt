@@ -10,7 +10,6 @@ internal class NotificationPrompt(
     private val setting: NotificationPromptSetting,
     private val scope: CoroutineScope,
 ) {
-
     // Until the persisted flag has been read, the safe answer is "already
     // asked": a startup race must never spend the one system prompt.
     @Volatile
@@ -29,14 +28,15 @@ internal class NotificationPrompt(
         locked: Boolean,
         demoMode: Boolean,
     ): Boolean {
-        val warranted = QuickMaskPolicy.shouldRequestNotificationPermission(
-            sdkInt = sdkInt,
-            permissionGranted = permissionGranted,
-            alreadyAsked = alreadyAsked,
-            signedIn = signedIn,
-            locked = locked,
-            demoMode = demoMode,
-        )
+        val warranted =
+            QuickMaskPolicy.shouldRequestNotificationPermission(
+                sdkInt = sdkInt,
+                permissionGranted = permissionGranted,
+                alreadyAsked = alreadyAsked,
+                signedIn = signedIn,
+                locked = locked,
+                demoMode = demoMode,
+            )
         if (!warranted) return false
 
         alreadyAsked = true

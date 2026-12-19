@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -21,8 +20,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -63,9 +62,10 @@ internal fun MaskList(
         }
     }
     val nowSec = remember(uiState.emails, minuteTick) { Instant.now().epochSecond }
-    val sections = remember(uiState.filteredEmails, nowSec) {
-        groupMasksBySection(uiState.filteredEmails, nowSec)
-    }
+    val sections =
+        remember(uiState.filteredEmails, nowSec) {
+            groupMasksBySection(uiState.filteredEmails, nowSec)
+        }
     val pullState = rememberPullToRefreshState()
     // Typing a query re-filters on every keystroke: rows then appear, leave and move at once.
     // Keyboard-driven changes never animate; archive, filter and refresh still do. The keystroke
@@ -81,85 +81,89 @@ internal fun MaskList(
     // Wide windows: the list keeps a readable column. Inside the two-pane workspace the
     // pane itself bounds the width, so no extra horizontal inset is added.
     BoxWithConstraints(Modifier.fillMaxSize()) {
-    val wideInset = if (inPane) 0.dp else ((maxWidth - ContentWidth.List) / 2).coerceAtLeast(0.dp)
-    PullToRefreshBox(
-        isRefreshing = uiState.isLoading,
-        onRefresh = onRefresh,
-        state = pullState,
-        modifier = Modifier.fillMaxSize(),
-        indicator = {
-            PullToRefreshDefaults.LoadingIndicator(
-                state = pullState,
-                isRefreshing = uiState.isLoading,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
-        },
-    ) {
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(start = wideInset, end = wideInset, top = 0.dp, bottom = 112.dp),
-            verticalArrangement = Arrangement.spacedBy(SegmentedGap),
-            modifier = Modifier
-                .fillMaxSize()
-                .onGloballyPositioned { coords ->
-                    onTutorialBounds(TutorialTarget.LIST, coords.boundsInRoot())
-                },
+        val wideInset = if (inPane) 0.dp else ((maxWidth - ContentWidth.List) / 2).coerceAtLeast(0.dp)
+        PullToRefreshBox(
+            isRefreshing = uiState.isLoading,
+            onRefresh = onRefresh,
+            state = pullState,
+            modifier = Modifier.fillMaxSize(),
+            indicator = {
+                PullToRefreshDefaults.LoadingIndicator(
+                    state = pullState,
+                    isRefreshing = uiState.isLoading,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            },
         ) {
-            item(key = "demo-banner", contentType = "demo-banner") {
-                Box(
-                    Modifier.animateItem(
-                        fadeInSpec = effects,
-                        placementSpec = spatial,
-                        fadeOutSpec = effects,
-                    ),
-                ) { demoBanner() }
-            }
-            sections.forEachIndexed { sectionIndex, section ->
-                item(key = "section-${section.section.name}", contentType = "section-header") {
-                    SectionHeader(
-                        text = stringResource(section.section.titleRes),
-                        modifier = Modifier
-                            .padding(horizontal = ListGutter)
-                            .animateItem(
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(start = wideInset, end = wideInset, top = 0.dp, bottom = 112.dp),
+                verticalArrangement = Arrangement.spacedBy(SegmentedGap),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .onGloballyPositioned { coords ->
+                            onTutorialBounds(TutorialTarget.LIST, coords.boundsInRoot())
+                        },
+            ) {
+                item(key = "demo-banner", contentType = "demo-banner") {
+                    Box(
+                        Modifier.animateItem(
+                            fadeInSpec = effects,
+                            placementSpec = spatial,
+                            fadeOutSpec = effects,
+                        ),
+                    ) { demoBanner() }
+                }
+                sections.forEachIndexed { sectionIndex, section ->
+                    item(key = "section-${section.section.name}", contentType = "section-header") {
+                        SectionHeader(
+                            text = stringResource(section.section.titleRes),
+                            modifier =
+                                Modifier
+                                    .padding(horizontal = ListGutter)
+                                    .animateItem(
+                                        fadeInSpec = effects,
+                                        placementSpec = spatial,
+                                        fadeOutSpec = effects,
+                                    ),
+                        )
+                    }
+                    itemsIndexed(
+                        items = section.items,
+                        key = { _, e -> e.id },
+                        // One row type: composition nodes are reused across rows while a 1000-mask list is flung.
+                        contentType = { _, _ -> "mask-row" },
+                    ) { index, email ->
+                        var rowModifier =
+                            Modifier.padding(horizontal = ListGutter).animateItem(
                                 fadeInSpec = effects,
                                 placementSpec = spatial,
                                 fadeOutSpec = effects,
-                            ),
-                    )
-                }
-                itemsIndexed(
-                    items = section.items,
-                    key = { _, e -> e.id },
-                    // One row type: composition nodes are reused across rows while a 1000-mask list is flung.
-                    contentType = { _, _ -> "mask-row" },
-                ) { index, email ->
-                    var rowModifier = Modifier.padding(horizontal = ListGutter).animateItem(
-                        fadeInSpec = effects,
-                        placementSpec = spatial,
-                        fadeOutSpec = effects,
-                    )
-                    if (sectionIndex == 0 && index == 0) {
-                        rowModifier = rowModifier.onGloballyPositioned { coords ->
-                            onTutorialBounds(TutorialTarget.FIRST_MASK, coords.boundsInRoot())
+                            )
+                        if (sectionIndex == 0 && index == 0) {
+                            rowModifier =
+                                rowModifier.onGloballyPositioned { coords ->
+                                    onTutorialBounds(TutorialTarget.FIRST_MASK, coords.boundsInRoot())
+                                }
                         }
+                        MaskRow(
+                            email = email,
+                            index = index,
+                            count = section.items.size,
+                            nowSec = nowSec,
+                            highlighted = highlightEmail != null && email.email == highlightEmail,
+                            selected = selectedEmailId != null && email.id == selectedEmailId,
+                            onOpen = onRowOpen,
+                            onCopy = onRowCopy,
+                            onToggleState = onRowToggleState,
+                            onRequestArchive = onRowRequestArchive,
+                            modifier = rowModifier,
+                        )
                     }
-                    MaskRow(
-                        email = email,
-                        index = index,
-                        count = section.items.size,
-                        nowSec = nowSec,
-                        highlighted = highlightEmail != null && email.email == highlightEmail,
-                        selected = selectedEmailId != null && email.id == selectedEmailId,
-                        onOpen = onRowOpen,
-                        onCopy = onRowCopy,
-                        onToggleState = onRowToggleState,
-                        onRequestArchive = onRowRequestArchive,
-                        modifier = rowModifier,
-                    )
                 }
             }
         }
-    }
     }
 }
 

@@ -12,22 +12,25 @@ import javax.inject.Singleton
  * diagnostics only" promise untrue.
  */
 @Singleton
-class AppUpdatePreferences @Inject constructor(@ApplicationContext context: Context) {
+class AppUpdatePreferences
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+    ) {
+        private val prefs: SharedPreferences =
+            context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        /**
+         * A version rather than a flag, so one "not now" silences only that release.
+         */
+        var dismissedVersionCode: Int
+            get() = prefs.getInt(KEY_DISMISSED_VERSION, AppUpdatePolicy.NO_VERSION)
+            set(value) {
+                prefs.edit().putInt(KEY_DISMISSED_VERSION, value).apply()
+            }
 
-    /**
-     * A version rather than a flag, so one "not now" silences only that release.
-     */
-    var dismissedVersionCode: Int
-        get() = prefs.getInt(KEY_DISMISSED_VERSION, AppUpdatePolicy.NO_VERSION)
-        set(value) {
-            prefs.edit().putInt(KEY_DISMISSED_VERSION, value).apply()
+        private companion object {
+            const val PREFS_NAME = "app_update_prefs"
+            const val KEY_DISMISSED_VERSION = "dismissed_update_version"
         }
-
-    private companion object {
-        const val PREFS_NAME = "app_update_prefs"
-        const val KEY_DISMISSED_VERSION = "dismissed_update_version"
     }
-}

@@ -16,30 +16,31 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class WelcomeViewModel @Inject constructor(
-    private val sessionRepository: SessionRepository,
-) : ViewModel() {
+class WelcomeViewModel
+    @Inject
+    constructor(
+        private val sessionRepository: SessionRepository,
+    ) : ViewModel() {
+        private val _uiState = MutableStateFlow(WelcomeUiState())
+        val uiState: StateFlow<WelcomeUiState> = _uiState.asStateFlow()
 
-    private val _uiState = MutableStateFlow(WelcomeUiState())
-    val uiState: StateFlow<WelcomeUiState> = _uiState.asStateFlow()
+        private val _events = Channel<WelcomeEvent>(Channel.BUFFERED)
+        val events: Flow<WelcomeEvent> = _events.receiveAsFlow()
 
-    private val _events = Channel<WelcomeEvent>(Channel.BUFFERED)
-    val events: Flow<WelcomeEvent> = _events.receiveAsFlow()
-
-    fun enterDemoMode() {
-        if (_uiState.value.isLoading) return
-        _uiState.update { it.copy(isLoading = true, errorRes = null) }
-        viewModelScope.launch {
-            val errorRes = sessionRepository.enterDemoOrErrorRes()
-            if (errorRes == null) {
-                // isLoading stays up: the screen is about to be left, and clearing it reopened the button for a few frames.
-                _events.send(WelcomeEvent.EnterDemo)
-            } else {
-                _uiState.update { it.copy(isLoading = false, errorRes = errorRes) }
+        fun enterDemoMode() {
+            if (_uiState.value.isLoading) return
+            _uiState.update { it.copy(isLoading = true, errorRes = null) }
+            viewModelScope.launch {
+                val errorRes = sessionRepository.enterDemoOrErrorRes()
+                if (errorRes == null) {
+                    // isLoading stays up: the screen is about to be left, and clearing it reopened the button for a few frames.
+                    _events.send(WelcomeEvent.EnterDemo)
+                } else {
+                    _uiState.update { it.copy(isLoading = false, errorRes = errorRes) }
+                }
             }
         }
     }
-}
 
 data class WelcomeUiState(
     val isLoading: Boolean = false,

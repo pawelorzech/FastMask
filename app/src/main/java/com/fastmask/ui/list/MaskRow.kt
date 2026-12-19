@@ -1,15 +1,12 @@
 package com.fastmask.ui.list
 
-import kotlinx.coroutines.delay
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.DropdownMenu
@@ -27,6 +25,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,7 +40,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.getTextLayoutResult
-import androidx.compose.ui.semantics.selected as semanticsSelected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
@@ -57,10 +55,12 @@ import com.fastmask.ui.adaptive.maskAddressDragSource
 import com.fastmask.ui.adaptive.onSecondaryClick
 import com.fastmask.ui.components.expressive.MaskAvatar
 import com.fastmask.ui.components.expressive.SegmentedRow
-import com.fastmask.ui.components.expressive.segmentedShape
 import com.fastmask.ui.components.expressive.labelRes
+import com.fastmask.ui.components.expressive.segmentedShape
 import com.fastmask.ui.util.RelativeTime
 import com.fastmask.ui.util.RelativeTimeBuckets
+import kotlinx.coroutines.delay
+import androidx.compose.ui.semantics.selected as semanticsSelected
 
 private const val CompactRowFontScale = 1.3f
 
@@ -86,12 +86,14 @@ internal fun MaskRow(
     val copyLabel = stringResource(R.string.list_copy_action)
     val stateLabel = stringResource(email.state.labelRes)
     // Key on the coarse bucket, not raw nowSec: a refresh must not re-run ICU formatting for rows whose bucket did not change.
-    val timeBucket = remember(email.lastActivityAt, nowSec) {
-        RelativeTimeBuckets.of(email.lastActivityAt?.epochSecond, nowSec)
-    }
-    val timeLabel = remember(timeBucket, context) {
-        RelativeTime.format(context, timeBucket)
-    }
+    val timeBucket =
+        remember(email.lastActivityAt, nowSec) {
+            RelativeTimeBuckets.of(email.lastActivityAt?.epochSecond, nowSec)
+        }
+    val timeLabel =
+        remember(timeBucket, context) {
+            RelativeTime.format(context, timeBucket)
+        }
     val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
     val domain = email.siteHost
     val note = email.description?.takeIf { it.isNotBlank() }
@@ -105,11 +107,12 @@ internal fun MaskRow(
     val highlightColor = MaterialTheme.colorScheme.primaryContainer
     val restingShape = segmentedShape(index, count)
 
-    val containerColor = if (selected) {
-        MaterialTheme.colorScheme.secondaryContainer
-    } else {
-        MaterialTheme.colorScheme.surfaceContainer
-    }
+    val containerColor =
+        if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        }
     var contextMenuExpanded by remember { mutableStateOf(false) }
     // The copy button says "done": a check for a moment after a copy that the clipboard accepted.
     var justCopied by remember { mutableStateOf(false) }
@@ -121,159 +124,172 @@ internal fun MaskRow(
     }
 
     Box(modifier = modifier) {
-    // State and time always sit under the address, never beside it: a trailing slot that is a time on one row and a
-    // chip of another width on the next made the same address wrap differently from row to row. The domain comes
-    // first: it says more about the mask than a free-text note, and a long note is the part that gets cut.
-    val supporting = listOfNotNull(
-        domain,
-        stateLabel.takeIf { email.state != EmailState.ENABLED },
-        // A mask that never received mail has no "last message": the time shown is its creation, and says so.
-        if (email.lastMessageAt == null) stringResource(R.string.create_email_created, timeLabel) else timeLabel,
-        note,
-    ).joinToString(" · ")
-    SegmentedRow(
-        index = index,
-        count = count,
-        onClick = { onOpen(email) },
-        containerColor = containerColor,
-        modifier = Modifier
-            .onSecondaryClick { contextMenuExpanded = true }
-            .maskAddressDragSource(email.email)
-            .drawWithContent {
-                drawContent()
-                if (highlightAlpha > 0.001f) {
-                    drawOutline(
-                        outline = restingShape.createOutline(size, layoutDirection, this),
-                        color = highlightColor,
-                        alpha = highlightAlpha,
-                    )
-                }
-            }
-            // The avatar's color is the only visual cue for the state; say it.
-            .semantics {
-                stateDescription = stateLabel
-                if (selected) semanticsSelected = true
-            },
-        leading = {
-            MaskAvatar(
-                seedText = email.avatarSeed,
-                state = email.state,
-                size = 40.dp,
-            )
-        },
-        supporting = if (supporting.isNotEmpty()) {
-            {
-                Text(
-                    text = supporting,
-                    maxLines = if (largeFont) 3 else 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        } else {
-            null
-        },
-        trailing = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                ActionTooltip(label = copyLabel) {
-                    IconButton(onClick = { if (onCopy(email)) justCopied = true }) {
-                        val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
-                        val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
-                        AnimatedContent(
-                            targetState = justCopied,
-                            transitionSpec = {
-                                (fadeIn(effects) + scaleIn(spatial, initialScale = 0.9f)) togetherWith
-                                    (fadeOut(effects) + scaleOut(spatial, targetScale = 0.9f))
-                            },
-                            label = "copyCheck",
-                        ) { copied ->
-                            Icon(
-                                imageVector = if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
-                                contentDescription = copyLabel,
+        // State and time always sit under the address, never beside it: a trailing slot that is a time on one row and a
+        // chip of another width on the next made the same address wrap differently from row to row. The domain comes
+        // first: it says more about the mask than a free-text note, and a long note is the part that gets cut.
+        val supporting =
+            listOfNotNull(
+                domain,
+                stateLabel.takeIf { email.state != EmailState.ENABLED },
+                // A mask that never received mail has no "last message": the time shown is its creation, and says so.
+                if (email.lastMessageAt ==
+                    null
+                ) {
+                    stringResource(R.string.create_email_created, timeLabel)
+                } else {
+                    timeLabel
+                },
+                note,
+            ).joinToString(" · ")
+        SegmentedRow(
+            index = index,
+            count = count,
+            onClick = { onOpen(email) },
+            containerColor = containerColor,
+            modifier =
+                Modifier
+                    .onSecondaryClick { contextMenuExpanded = true }
+                    .maskAddressDragSource(email.email)
+                    .drawWithContent {
+                        drawContent()
+                        if (highlightAlpha > 0.001f) {
+                            drawOutline(
+                                outline = restingShape.createOutline(size, layoutDirection, this),
+                                color = highlightColor,
+                                alpha = highlightAlpha,
                             )
                         }
                     }
-                }
-            }
-        },
-        headline = {
-            // The address is the row's identity. Masks sharing a long prefix differ at the end of
-            // the local part, so a local part that does not fit is cut in the middle, never at the
-            // end, and the @domain keeps its own line. Semantics carry the plain address (the drawn
-            // text has wrap hints and maybe an ellipsis) and expose the real layout for tests.
-            var addressLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
-            Column(
-                modifier = Modifier.clearAndSetSemantics {
-                    text = AnnotatedString(email.email)
-                    getTextLayoutResult { results ->
-                        addressLayout?.let { results.add(it); true } ?: false
-                    }
-                },
-            ) {
-                MiddleTruncatedText(
-                    text = email.localPart,
-                    maxLines = if (largeFont) 3 else 1,
-                    display = ::joinedLocal,
-                    onTextLayout = { addressLayout = it },
+                    // The avatar's color is the only visual cue for the state; say it.
+                    .semantics {
+                        stateDescription = stateLabel
+                        if (selected) semanticsSelected = true
+                    },
+            leading = {
+                MaskAvatar(
+                    seedText = email.avatarSeed,
+                    state = email.state,
+                    size = 40.dp,
                 )
-                if (email.domainPart.isNotEmpty()) {
-                    Text(
-                        text = "@" + email.domainPart,
-                        color = mutedColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            },
+            supporting =
+                if (supporting.isNotEmpty()) {
+                    {
+                        Text(
+                            text = supporting,
+                            maxLines = if (largeFont) 3 else 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                } else {
+                    null
+                },
+            trailing = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    ActionTooltip(label = copyLabel) {
+                        IconButton(onClick = { if (onCopy(email)) justCopied = true }) {
+                            val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                            val spatial = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+                            AnimatedContent(
+                                targetState = justCopied,
+                                transitionSpec = {
+                                    (fadeIn(effects) + scaleIn(spatial, initialScale = 0.9f)) togetherWith
+                                        (fadeOut(effects) + scaleOut(spatial, targetScale = 0.9f))
+                                },
+                                label = "copyCheck",
+                            ) { copied ->
+                                Icon(
+                                    imageVector = if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
+                                    contentDescription = copyLabel,
+                                )
+                            }
+                        }
+                    }
                 }
-            }
-        },
-    )
-
-    DropdownMenu(
-        expanded = contextMenuExpanded,
-        onDismissRequest = { contextMenuExpanded = false },
-    ) {
-        DropdownMenuItem(
-            text = { Text(stringResource(R.string.email_detail_copy_email)) },
-            leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
-            onClick = {
-                contextMenuExpanded = false
-                onCopy(email)
+            },
+            headline = {
+                // The address is the row's identity. Masks sharing a long prefix differ at the end of
+                // the local part, so a local part that does not fit is cut in the middle, never at the
+                // end, and the @domain keeps its own line. Semantics carry the plain address (the drawn
+                // text has wrap hints and maybe an ellipsis) and expose the real layout for tests.
+                var addressLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+                Column(
+                    modifier =
+                        Modifier.clearAndSetSemantics {
+                            text = AnnotatedString(email.email)
+                            getTextLayoutResult { results ->
+                                addressLayout?.let {
+                                    results.add(it)
+                                    true
+                                } ?: false
+                            }
+                        },
+                ) {
+                    MiddleTruncatedText(
+                        text = email.localPart,
+                        maxLines = if (largeFont) 3 else 1,
+                        display = ::joinedLocal,
+                        onTextLayout = { addressLayout = it },
+                    )
+                    if (email.domainPart.isNotEmpty()) {
+                        Text(
+                            text = "@" + email.domainPart,
+                            color = mutedColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             },
         )
-        if (email.state != EmailState.DELETED && onToggleState != null) {
-            val isActive = email.state.isActive
+
+        DropdownMenu(
+            expanded = contextMenuExpanded,
+            onDismissRequest = { contextMenuExpanded = false },
+        ) {
             DropdownMenuItem(
-                text = {
-                    Text(
-                        stringResource(
-                            if (isActive) R.string.context_disable_mask else R.string.context_enable_mask,
-                        ),
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = if (isActive) Icons.Filled.Block else Icons.Filled.CheckCircle,
-                        contentDescription = null,
-                    )
-                },
+                text = { Text(stringResource(R.string.email_detail_copy_email)) },
+                leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
                 onClick = {
                     contextMenuExpanded = false
-                    onToggleState(email)
+                    onCopy(email)
                 },
             )
+            if (email.state != EmailState.DELETED && onToggleState != null) {
+                val isActive = email.state.isActive
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(
+                                if (isActive) R.string.context_disable_mask else R.string.context_enable_mask,
+                            ),
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (isActive) Icons.Filled.Block else Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                        )
+                    },
+                    onClick = {
+                        contextMenuExpanded = false
+                        onToggleState(email)
+                    },
+                )
+            }
+            if (email.state != EmailState.DELETED && onRequestArchive != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.email_detail_delete)) },
+                    leadingIcon = { Icon(Icons.Filled.Archive, contentDescription = null) },
+                    onClick = {
+                        contextMenuExpanded = false
+                        onRequestArchive(email)
+                    },
+                )
+            }
         }
-        if (email.state != EmailState.DELETED && onRequestArchive != null) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.email_detail_delete)) },
-                leadingIcon = { Icon(Icons.Filled.Archive, contentDescription = null) },
-                onClick = {
-                    contextMenuExpanded = false
-                    onRequestArchive(email)
-                },
-            )
-        }
-    }
     }
 }

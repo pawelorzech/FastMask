@@ -20,29 +20,34 @@ interface ReviewLauncher {
 }
 
 @Singleton
-class PlayReviewLauncher @Inject constructor() : ReviewLauncher {
+class PlayReviewLauncher
+    @Inject
+    constructor() : ReviewLauncher {
+        override suspend fun launch(activity: Activity): Boolean =
+            runSuspendCatching {
+                val manager = ReviewManagerFactory.create(activity)
+                val info = manager.awaitReviewInfo() ?: return@runSuspendCatching false
+                manager.awaitReviewFlow(activity, info)
+            }.getOrDefault(false)
 
-    override suspend fun launch(activity: Activity): Boolean = runSuspendCatching {
-        val manager = ReviewManagerFactory.create(activity)
-        val info = manager.awaitReviewInfo() ?: return@runSuspendCatching false
-        manager.awaitReviewFlow(activity, info)
-    }.getOrDefault(false)
-
-    // Base `review` artifact, NOT `review-ktx`: the KTX one references a Play services annotation
-    // that is not on the classpath and R8 fails the release build on it. Two short wrappers cost
-    // less than a -dontwarn.
-    private suspend fun ReviewManager.awaitReviewInfo(): ReviewInfo? =
-        suspendCancellableCoroutine { continuation ->
-            requestReviewFlow().addOnCompleteListener { task ->
-                continuation.resume(if (task.isSuccessful) task.result else null)
+        // Base `review` artifact, NOT `review-ktx`: the KTX one references a Play services annotation
+        // that is not on the classpath and R8 fails the release build on it. Two short wrappers cost
+        // less than a -dontwarn.
+        private suspend fun ReviewManager.awaitReviewInfo(): ReviewInfo? =
+            suspendCancellableCoroutine { continuation ->
+                requestReviewFlow().addOnCompleteListener { task ->
+                    continuation.resume(if (task.isSuccessful) task.result else null)
+                }
             }
-        }
 
-    // Play does not reveal whether the user rated anything, only that the flow finished.
-    private suspend fun ReviewManager.awaitReviewFlow(activity: Activity, info: ReviewInfo): Boolean =
-        suspendCancellableCoroutine { continuation ->
-            launchReviewFlow(activity, info).addOnCompleteListener { task ->
-                continuation.resume(task.isSuccessful)
+        // Play does not reveal whether the user rated anything, only that the flow finished.
+        private suspend fun ReviewManager.awaitReviewFlow(
+            activity: Activity,
+            info: ReviewInfo,
+        ): Boolean =
+            suspendCancellableCoroutine { continuation ->
+                launchReviewFlow(activity, info).addOnCompleteListener { task ->
+                    continuation.resume(task.isSuccessful)
+                }
             }
-        }
-}
+    }

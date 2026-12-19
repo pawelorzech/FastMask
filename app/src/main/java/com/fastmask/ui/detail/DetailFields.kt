@@ -25,19 +25,20 @@ import com.fastmask.ui.util.RelativeTime
 @Composable
 internal fun ReadFields(email: MaskedEmail) {
     val dash = "—"
-    val rows = listOf(
-        stringResource(R.string.email_detail_description_label) to
-            (email.description?.takeIf { it.isNotBlank() } ?: dash),
-        stringResource(R.string.email_detail_domain_label) to
-            (email.forDomain?.takeIf { it.isNotBlank() } ?: dash),
-        stringResource(R.string.email_detail_url_label) to
-            (email.url?.takeIf { it.isNotBlank() } ?: dash),
-        stringResource(R.string.email_detail_created) to
-            (email.createdAt?.let { RelativeTime.full(it) } ?: dash),
-        stringResource(R.string.email_detail_last_message) to
-            (email.lastMessageAt?.let { RelativeTime.full(it) } ?: stringResource(R.string.time_never)),
-        stringResource(R.string.email_detail_created_by) to (email.createdBy ?: dash),
-    )
+    val rows =
+        listOf(
+            stringResource(R.string.email_detail_description_label) to
+                (email.description?.takeIf { it.isNotBlank() } ?: dash),
+            stringResource(R.string.email_detail_domain_label) to
+                (email.forDomain?.takeIf { it.isNotBlank() } ?: dash),
+            stringResource(R.string.email_detail_url_label) to
+                (email.url?.takeIf { it.isNotBlank() } ?: dash),
+            stringResource(R.string.email_detail_created) to
+                (email.createdAt?.let { RelativeTime.full(it) } ?: dash),
+            stringResource(R.string.email_detail_last_message) to
+                (email.lastMessageAt?.let { RelativeTime.full(it) } ?: stringResource(R.string.time_never)),
+            stringResource(R.string.email_detail_created_by) to (email.createdBy ?: dash),
+        )
     SegmentedGroup(count = rows.size) { index ->
         val (label, value) = rows[index]
         SegmentedRow(

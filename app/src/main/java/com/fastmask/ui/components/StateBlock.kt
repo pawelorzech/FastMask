@@ -35,10 +35,11 @@ internal fun StateBlock(
     action: (@Composable () -> Unit)? = null,
 ) {
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(contentPadding)
-            .then(if (liveRegion) Modifier.politeLiveRegion() else Modifier),
+        modifier =
+            modifier
+                .fillMaxSize()
+                .padding(contentPadding)
+                .then(if (liveRegion) Modifier.politeLiveRegion() else Modifier),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

@@ -37,12 +37,12 @@ fun billingPurchase(
     purchaseToken = token,
 )
 
-val testProduct = ProProduct(
-    formattedPrice = "€4.99",
-)
+val testProduct =
+    ProProduct(
+        formattedPrice = "€4.99",
+    )
 
 class FakeBillingDataSource : BillingDataSource {
-
     val updates = MutableSharedFlow<BillingResponse<List<BillingPurchase>>>(extraBufferCapacity = 8)
     override val purchaseUpdates: SharedFlow<BillingResponse<List<BillingPurchase>>> = updates
 
@@ -57,12 +57,9 @@ class FakeBillingDataSource : BillingDataSource {
     val acknowledgedTokens = mutableListOf<String>()
     var launchCalls = 0
 
-    override suspend fun queryProduct(productId: String): BillingResponse<ProProduct?> =
-        productResponse
+    override suspend fun queryProduct(productId: String): BillingResponse<ProProduct?> = productResponse
 
-    override suspend fun queryPurchases(): BillingResponse<List<BillingPurchase>> {
-        return purchasesResponse
-    }
+    override suspend fun queryPurchases(): BillingResponse<List<BillingPurchase>> = purchasesResponse
 
     override suspend fun acknowledge(purchaseToken: String): BillingResponse<Unit> {
         acknowledgedTokens += purchaseToken
@@ -85,7 +82,6 @@ class FakeBillingDataSource : BillingDataSource {
 class FakeProRepository(
     initialStatus: ProStatus = ProStatus.FREE,
 ) : ProRepository {
-
     val statusFlow = MutableStateFlow(initialStatus)
     override val proStatus: StateFlow<ProStatus> = statusFlow.asStateFlow()
 
@@ -95,6 +91,7 @@ class FakeProRepository(
     override val events: Flow<ProPurchaseEvent> = eventsChannel.receiveAsFlow()
 
     var drainCalls = 0
+
     override fun drainPendingEvents() {
         drainCalls++
         while (eventsChannel.tryReceive().isSuccess) { /* discard */ }
@@ -120,17 +117,23 @@ class FakeProRepository(
         return purchaseLaunch
     }
 
-    override suspend fun restore(): RestoreResult {
-        return restoreResult
-    }
+    override suspend fun restore(): RestoreResult = restoreResult
 }
 
 class FakeMonetizationAnalytics : MonetizationAnalytics {
-    data class Tracked(val event: MonetizationEvent, val source: String?, val detail: String?)
+    data class Tracked(
+        val event: MonetizationEvent,
+        val source: String?,
+        val detail: String?,
+    )
 
     val tracked = mutableListOf<Tracked>()
 
-    override fun track(event: MonetizationEvent, source: String?, detail: String?) {
+    override fun track(
+        event: MonetizationEvent,
+        source: String?,
+        detail: String?,
+    ) {
         tracked += Tracked(event, source, detail)
     }
 

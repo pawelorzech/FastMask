@@ -27,12 +27,13 @@ import androidx.graphics.shapes.RoundedPolygon
 import com.fastmask.domain.model.EmailState
 import com.fastmask.ui.theme.FastMaskTheme
 
-internal fun polygonFor(state: EmailState): RoundedPolygon = when (state) {
-    EmailState.ENABLED -> MaterialShapes.Sunny
-    EmailState.PENDING -> MaterialShapes.SoftBurst
-    EmailState.DISABLED -> MaterialShapes.Circle
-    EmailState.DELETED -> MaterialShapes.Square
-}
+internal fun polygonFor(state: EmailState): RoundedPolygon =
+    when (state) {
+        EmailState.ENABLED -> MaterialShapes.Sunny
+        EmailState.PENDING -> MaterialShapes.SoftBurst
+        EmailState.DISABLED -> MaterialShapes.Circle
+        EmailState.DELETED -> MaterialShapes.Square
+    }
 
 @Composable
 fun StateMorphAvatar(
@@ -77,13 +78,13 @@ fun StateMorphAvatar(
     val content by animateColorAsState(pair.content, effects, label = "avatarContent")
 
     Box(
-        modifier = modifier
-            .size(size)
-            // Drawn, not clipped: see drawMorph. Morph and progress are read in the draw phase.
-            .drawMorph(morph = { morph }, progress = { progress.value }) { path ->
-                drawPath(path, container)
-            }
-            .clearAndSetSemantics { },
+        modifier =
+            modifier
+                .size(size)
+                // Drawn, not clipped: see drawMorph. Morph and progress are read in the draw phase.
+                .drawMorph(morph = { morph }, progress = { progress.value }) { path ->
+                    drawPath(path, container)
+                }.clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
         Text(

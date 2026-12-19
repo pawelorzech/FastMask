@@ -1,13 +1,13 @@
 package com.fastmask
 
+import androidx.security.crypto.EncryptedFile
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.security.crypto.EncryptedFile
 import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.appMasterKey
-import kotlinx.coroutines.runBlocking
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -25,7 +25,6 @@ import java.time.Instant
  */
 @RunWith(AndroidJUnit4::class)
 class MaskedEmailCacheTest {
-
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
     private val cache = MaskedEmailCache(context)
     private val cacheFile = File(context.filesDir, "masked_emails_cache.bin")
@@ -36,8 +35,10 @@ class MaskedEmailCacheTest {
     private val owner = "owner-a"
     private val otherOwner = "owner-b"
 
-
-    private fun mask(id: String, state: EmailState = EmailState.ENABLED) = MaskedEmail(
+    private fun mask(
+        id: String,
+        state: EmailState = EmailState.ENABLED,
+    ) = MaskedEmail(
         id = id,
         email = "$id@fastmail.com",
         state = state,
@@ -50,7 +51,10 @@ class MaskedEmailCacheTest {
         lastMessageAt = Instant.parse("2026-07-20T08:00:00Z"),
     )
 
-    private fun store(masks: List<MaskedEmail>, at: Instant = takenAt) {
+    private fun store(
+        masks: List<MaskedEmail>,
+        at: Instant = takenAt,
+    ) {
         runBlocking { cache.refresh(owner, at) { Result.success(masks) } }
     }
 
@@ -131,12 +135,13 @@ class MaskedEmailCacheTest {
      */
     @Test
     fun aFetchThatFinishesAfterSignOutLeavesNothingBehind() {
-        val result = runBlocking {
-            cache.refresh(owner, takenAt) {
-                cache.clear() // the sign-out lands while the fetch is still in flight
-                Result.success(listOf(mask("after-logout")))
+        val result =
+            runBlocking {
+                cache.refresh(owner, takenAt) {
+                    cache.clear() // the sign-out lands while the fetch is still in flight
+                    Result.success(listOf(mask("after-logout")))
+                }
             }
-        }
 
         assertEquals("the caller still gets its answer", listOf("after-logout"), result.getOrThrow().map { it.id })
         assertNull("a superseded write must not resurrect the snapshot", cache.read(owner))
@@ -173,12 +178,15 @@ class MaskedEmailCacheTest {
         // What an upgrade from the previous build finds on disk: a snapshot with
         // no owner field, encrypted under the same key and file name.
         val legacy = """{"cachedAtEpochMs":${takenAt.toEpochMilli()},"masks":[{"id":"legacy","email":"legacy@fastmail.com","state":"ENABLED"}]}"""
-        EncryptedFile.Builder(
-            context,
-            cacheFile,
-            appMasterKey(context),
-            EncryptedFile.FileEncryptionScheme.AES256_GCM_HKDF_4KB,
-        ).build().openFileOutput().use { it.write(legacy.toByteArray()) }
+        EncryptedFile
+            .Builder(
+                context,
+                cacheFile,
+                appMasterKey(context),
+                EncryptedFile.FileEncryptionScheme.AES256_GCM_HKDF_4KB,
+            ).build()
+            .openFileOutput()
+            .use { it.write(legacy.toByteArray()) }
         assertTrue("legacy file should be on disk", cacheFile.exists())
 
         assertNull(cache.read(owner))
@@ -198,8 +206,10 @@ class MaskedEmailCacheTest {
     @Test
     fun aStrandedTempFileDoesNotDestroyTheLiveSnapshot() {
         store(listOf(mask("good")))
-        File(context.filesDir, "cache_staging").apply { mkdirs() }
-            .resolve("masked_emails_cache.bin").writeBytes(ByteArray(32) { 0x5A })
+        File(context.filesDir, "cache_staging")
+            .apply { mkdirs() }
+            .resolve("masked_emails_cache.bin")
+            .writeBytes(ByteArray(32) { 0x5A })
 
         assertEquals(listOf("good"), cache.read(owner)?.masks?.map { it.id })
     }

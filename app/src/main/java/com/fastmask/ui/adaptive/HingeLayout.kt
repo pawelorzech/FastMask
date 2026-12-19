@@ -55,42 +55,47 @@ fun HingeAwareDialog(
 
     Dialog(
         onDismissRequest = onDismissRequest,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            blurBehindRadius = if (blurBehind) 16.dp else 0.dp,
-        ),
+        properties =
+            DialogProperties(
+                usePlatformDefaultWidth = false,
+                blurBehindRadius = if (blurBehind) 16.dp else 0.dp,
+            ),
     ) {
         BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .onGloballyPositioned { coords ->
-                    val b = coords.boundsInWindow()
-                    windowLeftPx = b.left
-                    windowTopPx = b.top
-                }
-                // The dialog window spans the display so the platform never sees an outside tap;
-                // dismiss on taps beside the card while the card itself consumes taps.
-                .pointerInput(onDismissRequest) { detectTapGestures { onDismissRequest() } },
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { coords ->
+                        val b = coords.boundsInWindow()
+                        windowLeftPx = b.left
+                        windowTopPx = b.top
+                    }
+                    // The dialog window spans the display so the platform never sees an outside tap;
+                    // dismiss on taps beside the card while the card itself consumes taps.
+                    .pointerInput(onDismissRequest) { detectTapGestures { onDismissRequest() } },
         ) {
             val vHinge = posture.separatingVerticalHinges.firstOrNull()
-            val hHinge = if (posture.isTabletop) {
-                posture.separatingHorizontalHinges.firstOrNull()
-                    ?: posture.allHorizontalHinges.firstOrNull()
-            } else {
-                null
-            }
+            val hHinge =
+                if (posture.isTabletop) {
+                    posture.separatingHorizontalHinges.firstOrNull()
+                        ?: posture.allHorizontalHinges.firstOrNull()
+                } else {
+                    null
+                }
             when {
                 vHinge != null -> {
                     val hingeRightDp = with(density) { (vHinge.right - windowLeftPx).coerceAtLeast(0f).toDp() }
-                    val startOffset = if (hingeRightDp > 0.dp && hingeRightDp < maxWidth - 120.dp) {
-                        hingeRightDp + 12.dp
-                    } else {
-                        maxWidth / 2 + 12.dp
-                    }
+                    val startOffset =
+                        if (hingeRightDp > 0.dp && hingeRightDp < maxWidth - 120.dp) {
+                            hingeRightDp + 12.dp
+                        } else {
+                            maxWidth / 2 + 12.dp
+                        }
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(start = startOffset, end = 16.dp, top = 16.dp, bottom = 16.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .padding(start = startOffset, end = 16.dp, top = 16.dp, bottom = 16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
@@ -105,15 +110,17 @@ fun HingeAwareDialog(
                 }
                 hHinge != null -> {
                     val hingeBottomDp = with(density) { (hHinge.bottom - windowTopPx).coerceAtLeast(0f).toDp() }
-                    val topOffset = if (hingeBottomDp > 0.dp && hingeBottomDp < maxHeight - 120.dp) {
-                        hingeBottomDp + 12.dp
-                    } else {
-                        maxHeight / 2 + 12.dp
-                    }
+                    val topOffset =
+                        if (hingeBottomDp > 0.dp && hingeBottomDp < maxHeight - 120.dp) {
+                            hingeBottomDp + 12.dp
+                        } else {
+                            maxHeight / 2 + 12.dp
+                        }
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(top = topOffset, start = 24.dp, end = 24.dp, bottom = 16.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .padding(top = topOffset, start = 24.dp, end = 24.dp, bottom = 16.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
@@ -173,9 +180,10 @@ fun HingeAwareAlertDialog(
                 if (icon != null) {
                     CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.iconContentColor) {
                         Box(
-                            modifier = Modifier
-                                .padding(bottom = 16.dp)
-                                .align(Alignment.CenterHorizontally),
+                            modifier =
+                                Modifier
+                                    .padding(bottom = 16.dp)
+                                    .align(Alignment.CenterHorizontally),
                         ) {
                             icon()
                         }
@@ -185,9 +193,10 @@ fun HingeAwareAlertDialog(
                     CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.titleContentColor) {
                         ProvideTextStyle(MaterialTheme.typography.headlineSmall) {
                             Box(
-                                modifier = Modifier
-                                    .padding(bottom = 16.dp)
-                                    .align(if (icon != null) Alignment.CenterHorizontally else Alignment.Start),
+                                modifier =
+                                    Modifier
+                                        .padding(bottom = 16.dp)
+                                        .align(if (icon != null) Alignment.CenterHorizontally else Alignment.Start),
                             ) {
                                 title()
                             }
@@ -198,10 +207,11 @@ fun HingeAwareAlertDialog(
                     CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.textContentColor) {
                         ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
                             Box(
-                                modifier = Modifier
-                                    .weight(weight = 1f, fill = false)
-                                    .padding(bottom = 24.dp)
-                                    .align(Alignment.Start),
+                                modifier =
+                                    Modifier
+                                        .weight(weight = 1f, fill = false)
+                                        .padding(bottom = 24.dp)
+                                        .align(Alignment.Start),
                             ) {
                                 text()
                             }

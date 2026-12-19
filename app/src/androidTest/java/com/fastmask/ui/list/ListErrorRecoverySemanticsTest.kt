@@ -1,7 +1,7 @@
 package com.fastmask.ui.list
 
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -22,12 +22,10 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ListErrorRecoverySemanticsTest {
-
     @get:Rule
     val compose = createComposeRule()
 
-    private fun string(res: Int) =
-        InstrumentationRegistry.getInstrumentation().targetContext.getString(res)
+    private fun string(res: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(res)
 
     private val retryError = UiError(R.string.error_network, UiErrorAction.RETRY)
     private val reauthError = UiError(R.string.error_auth, UiErrorAction.REAUTHENTICATE)
@@ -72,7 +70,8 @@ class ListErrorRecoverySemanticsTest {
         }
 
         compose.onNodeWithText(string(R.string.error_retry)).assertDoesNotExist()
-        compose.onNodeWithText(string(R.string.settings_signin_with_fastmail))
+        compose
+            .onNodeWithText(string(R.string.settings_signin_with_fastmail))
             .assertHasClickAction()
             .performClick()
 
@@ -113,7 +112,8 @@ class ListErrorRecoverySemanticsTest {
             }
         }
 
-        compose.onNodeWithText(string(R.string.settings_signin_with_fastmail))
+        compose
+            .onNodeWithText(string(R.string.settings_signin_with_fastmail))
             .assertHasClickAction()
             .performClick()
 

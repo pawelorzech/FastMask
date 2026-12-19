@@ -36,11 +36,12 @@ import com.fastmask.ui.welcome.WelcomeScreen
  * always the list. No list entry on the stack means nothing is shown.
  */
 private fun NavController.postToList(result: ListResult) {
-    val list = try {
-        getBackStackEntry(NavRoutes.EMAIL_LIST)
-    } catch (_: IllegalArgumentException) {
-        return
-    }
+    val list =
+        try {
+            getBackStackEntry(NavRoutes.EMAIL_LIST)
+        } catch (_: IllegalArgumentException) {
+            return
+        }
     list.savedStateHandle.postListResult(result)
 }
 
@@ -111,12 +112,13 @@ fun FastMaskNavHost(
         appScreen(
             route = NavRoutes.LOGIN,
             layerRoles = layerRoles,
-            arguments = listOf(
-                navArgument(NavRoutes.ARG_LOGIN_MODAL) {
-                    type = NavType.BoolType
-                    defaultValue = false
-                },
-            ),
+            arguments =
+                listOf(
+                    navArgument(NavRoutes.ARG_LOGIN_MODAL) {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    },
+                ),
         ) { entry ->
             val isModal = entry.arguments?.getBoolean(NavRoutes.ARG_LOGIN_MODAL) == true
             LoginScreen(
@@ -193,12 +195,13 @@ fun FastMaskNavHost(
         appScreen(
             route = NavRoutes.PRO,
             layerRoles = layerRoles,
-            arguments = listOf(
-                navArgument(NavRoutes.ARG_SOURCE) {
-                    type = NavType.StringType
-                    defaultValue = PRO_SOURCE_SETTINGS
-                },
-            ),
+            arguments =
+                listOf(
+                    navArgument(NavRoutes.ARG_SOURCE) {
+                        type = NavType.StringType
+                        defaultValue = PRO_SOURCE_SETTINGS
+                    },
+                ),
         ) {
             ProScreen(
                 onNavigateBack = {
@@ -210,12 +213,13 @@ fun FastMaskNavHost(
         appScreen(
             route = NavRoutes.CREATE_EMAIL,
             layerRoles = layerRoles,
-            arguments = listOf(
-                navArgument(NavRoutes.ARG_FOR_DOMAIN) {
-                    type = NavType.StringType
-                    defaultValue = ""
-                },
-            ),
+            arguments =
+                listOf(
+                    navArgument(NavRoutes.ARG_FOR_DOMAIN) {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
+                ),
         ) {
             CreateMaskedEmailScreen(
                 onNavigateBack = {
@@ -235,9 +239,10 @@ fun FastMaskNavHost(
         appScreen(
             route = NavRoutes.EMAIL_DETAIL,
             layerRoles = layerRoles,
-            arguments = listOf(
-                navArgument(NavRoutes.ARG_EMAIL_ID) { type = NavType.StringType },
-            ),
+            arguments =
+                listOf(
+                    navArgument(NavRoutes.ARG_EMAIL_ID) { type = NavType.StringType },
+                ),
         ) {
             MaskedEmailDetailScreen(
                 onNavigateBack = {

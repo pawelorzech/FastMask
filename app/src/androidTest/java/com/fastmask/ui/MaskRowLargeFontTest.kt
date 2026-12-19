@@ -13,12 +13,12 @@ import com.fastmask.testutil.layoutOf
 import com.fastmask.testutil.mask
 import com.fastmask.testutil.overflowOf
 import com.fastmask.ui.list.MaskRow
-import java.time.Instant
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
 
 /**
  * Device audit: at the 200% font scale (a stock Android setting) every mask address in
@@ -28,7 +28,6 @@ import org.junit.runner.RunWith
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @RunWith(AndroidJUnit4::class)
 class MaskRowLargeFontTest {
-
     @get:Rule
     val compose = createComposeRule()
 
@@ -40,9 +39,12 @@ class MaskRowLargeFontTest {
                 Box(Modifier.width(360.dp)) {
                     MaskRow(
                         email = mask(address, note = "Quick test"),
-                        index = 0, count = 1,
-                        nowSec = Instant.now().epochSecond, highlighted = false,
-                        onOpen = {}, onCopy = { true },
+                        index = 0,
+                        count = 1,
+                        nowSec = Instant.now().epochSecond,
+                        highlighted = false,
+                        onOpen = {},
+                        onCopy = { true },
                     )
                 }
             }
@@ -61,9 +63,12 @@ class MaskRowLargeFontTest {
                 Box(Modifier.width(411.dp)) {
                     MaskRow(
                         email = mask(address, note = "Amazon"),
-                        index = 0, count = 1,
-                        nowSec = Instant.now().epochSecond, highlighted = false,
-                        onOpen = {}, onCopy = { true },
+                        index = 0,
+                        count = 1,
+                        nowSec = Instant.now().epochSecond,
+                        highlighted = false,
+                        onOpen = {},
+                        onCopy = { true },
                     )
                 }
             }
@@ -83,9 +88,12 @@ class MaskRowLargeFontTest {
                 Box(Modifier.width(328.dp)) {
                     MaskRow(
                         email = mask(address, note = "Amazon"),
-                        index = 0, count = 1,
-                        nowSec = Instant.now().epochSecond, highlighted = false,
-                        onOpen = {}, onCopy = { true },
+                        index = 0,
+                        count = 1,
+                        nowSec = Instant.now().epochSecond,
+                        highlighted = false,
+                        onOpen = {},
+                        onCopy = { true },
                     )
                 }
             }
@@ -104,9 +112,12 @@ class MaskRowLargeFontTest {
                 Box(Modifier.width(379.dp)) {
                     MaskRow(
                         email = mask(address, note = "Sklep"),
-                        index = 0, count = 1,
-                        nowSec = Instant.now().epochSecond, highlighted = false,
-                        onOpen = {}, onCopy = { true },
+                        index = 0,
+                        count = 1,
+                        nowSec = Instant.now().epochSecond,
+                        highlighted = false,
+                        onOpen = {},
+                        onCopy = { true },
                     )
                 }
             }
@@ -121,5 +132,7 @@ class MaskRowLargeFontTest {
 
     /** The local part as drawn, without the invisible wrap hints. */
     private fun drawnLocal(node: androidx.compose.ui.semantics.SemanticsNode): String =
-        layoutOf(node).layoutInput.text.text.filterNot { it == '\u2060' || it == '\u200B' }
+        layoutOf(node)
+            .layoutInput.text.text
+            .filterNot { it == '\u2060' || it == '\u200B' }
 }

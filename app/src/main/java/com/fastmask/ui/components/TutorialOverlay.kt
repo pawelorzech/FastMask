@@ -52,8 +52,8 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.tooling.preview.Preview
@@ -110,19 +110,20 @@ fun TutorialOverlay(
         val step = steps[safeIndex]
 
         Box(
-            modifier = modifier
-                .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                ) { /* swallow */ }
-                // The scrim swallowed touches but not semantics: claim traversal for this
-                // subtree and sort it first, so the overlay is modal for a screen reader
-                // as it already is for the finger.
-                .semantics {
-                    isTraversalGroup = true
-                    traversalIndex = -1f
-                },
+            modifier =
+                modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { /* swallow */ }
+                    // The scrim swallowed touches but not semantics: claim traversal for this
+                    // subtree and sort it first, so the overlay is modal for a screen reader
+                    // as it already is for the finger.
+                    .semantics {
+                        isTraversalGroup = true
+                        traversalIndex = -1f
+                    },
         ) {
             ScrimWithCutout(targetBounds = step.targetBounds)
 
@@ -135,23 +136,26 @@ fun TutorialOverlay(
                 targetState = safeIndex,
                 transitionSpec = {
                     val forward = targetState > initialState
-                    val slideIn = slideIntoContainer(
-                        towards = if (forward) SlideDirection.Start else SlideDirection.End,
-                        animationSpec = slideInSpec,
-                    ) { it / 3 } + fadeIn(fadeInSpec)
-                    val slideOut = slideOutOfContainer(
-                        towards = if (forward) SlideDirection.Start else SlideDirection.End,
-                        animationSpec = slideOutSpec,
-                    ) { it / 3 } + fadeOut(fadeOutSpec)
+                    val slideIn =
+                        slideIntoContainer(
+                            towards = if (forward) SlideDirection.Start else SlideDirection.End,
+                            animationSpec = slideInSpec,
+                        ) { it / 3 } + fadeIn(fadeInSpec)
+                    val slideOut =
+                        slideOutOfContainer(
+                            towards = if (forward) SlideDirection.Start else SlideDirection.End,
+                            animationSpec = slideOutSpec,
+                        ) { it / 3 } + fadeOut(fadeOutSpec)
                     slideIn togetherWith slideOut
                 },
                 label = "tutorial-step",
-                modifier = Modifier
-                    .fillMaxSize()
-                    .animateEnterExit(
-                        enter = scaleIn(motion.defaultSpatialSpec(), initialScale = 0.92f),
-                        exit = scaleOut(motion.fastSpatialSpec(), targetScale = 0.92f),
-                    ),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .animateEnterExit(
+                            enter = scaleIn(motion.defaultSpatialSpec(), initialScale = 0.92f),
+                            exit = scaleOut(motion.fastSpatialSpec(), targetScale = 0.92f),
+                        ),
             ) { idx ->
                 val active = steps[idx]
                 // AnimatedContent keeps the outgoing and incoming TooltipBubble mounted for
@@ -170,13 +174,14 @@ fun TutorialOverlay(
                             currentStep = idx + 1
                         }
                     },
-                    modifier = if (isEntering) {
-                        Modifier.politeLiveRegion()
-                    } else {
-                        // `Modifier.semantics { invisibleToUser() }` is @ExperimentalComposeUiApi;
-                        // `clearAndSetSemantics` is not.
-                        Modifier.clearAndSetSemantics { }
-                    },
+                    modifier =
+                        if (isEntering) {
+                            Modifier.politeLiveRegion()
+                        } else {
+                            // `Modifier.semantics { invisibleToUser() }` is @ExperimentalComposeUiApi;
+                            // `clearAndSetSemantics` is not.
+                            Modifier.clearAndSetSemantics { }
+                        },
                 )
             }
         }
@@ -190,9 +195,10 @@ private fun ScrimWithCutout(targetBounds: Rect?) {
     val radiusPx = with(density) { CutoutCornerRadius.toPx() }
     val scrim = MaterialTheme.colorScheme.scrim.copy(alpha = 0.72f)
 
-    val padded = targetBounds?.let {
-        Rect(it.left - padPx, it.top - padPx, it.right + padPx, it.bottom + padPx)
-    }
+    val padded =
+        targetBounds?.let {
+            Rect(it.left - padPx, it.top - padPx, it.right + padPx, it.bottom + padPx)
+        }
     val animated by animateRectAsState(
         targetValue = padded ?: Rect.Zero,
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Rect>(),
@@ -200,9 +206,10 @@ private fun ScrimWithCutout(targetBounds: Rect?) {
     )
 
     Canvas(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
     ) {
         drawRect(color = scrim, size = size)
         if (padded != null) {
@@ -249,17 +256,17 @@ private fun TooltipBubble(
             contentColor = MaterialTheme.colorScheme.onSurface,
             tonalElevation = 3.dp,
             shadowElevation = 6.dp,
-            modifier = Modifier
-                .align(if (atTop) Alignment.TopCenter else Alignment.BottomCenter)
-                .then(if (atTop) Modifier.statusBarsPadding() else Modifier.navigationBarsPadding())
-                .padding(
-                    start = ScreenEdgePadding,
-                    end = ScreenEdgePadding,
-                    top = if (atTop) TooltipEdgeMargin else 0.dp,
-                    bottom = if (atTop) 0.dp else TooltipEdgeMargin,
-                )
-                .fillMaxWidth()
-                .widthIn(max = TooltipMaxWidth),
+            modifier =
+                Modifier
+                    .align(if (atTop) Alignment.TopCenter else Alignment.BottomCenter)
+                    .then(if (atTop) Modifier.statusBarsPadding() else Modifier.navigationBarsPadding())
+                    .padding(
+                        start = ScreenEdgePadding,
+                        end = ScreenEdgePadding,
+                        top = if (atTop) TooltipEdgeMargin else 0.dp,
+                        bottom = if (atTop) 0.dp else TooltipEdgeMargin,
+                    ).fillMaxWidth()
+                    .widthIn(max = TooltipMaxWidth),
         ) {
             Column(modifier = Modifier.padding(TooltipPadding)) {
                 Text(
@@ -287,7 +294,14 @@ private fun TooltipBubble(
                     }
                     TextButton(onClick = onNext) {
                         Text(
-                            text = if (isLast) stringResource(R.string.tutorial_done) else stringResource(R.string.tutorial_next),
+                            text =
+                                if (isLast) {
+                                    stringResource(
+                                        R.string.tutorial_done,
+                                    )
+                                } else {
+                                    stringResource(R.string.tutorial_next)
+                                },
                             style = MaterialTheme.typography.labelLargeEmphasized,
                         )
                     }
@@ -297,18 +311,19 @@ private fun TooltipBubble(
     }
 }
 
-private val previewSteps = listOf(
-    TutorialStep(
-        title = "Your masked emails",
-        description = "Each address forwards mail to your inbox while hiding your real email.",
-        targetBounds = Rect(Offset(40f, 400f), Size(1000f, 700f)),
-    ),
-    TutorialStep(
-        title = "Create a new mask",
-        description = "Tap here to generate a fresh address for any service.",
-        targetBounds = Rect(Offset(700f, 1900f), Size(340f, 168f)),
-    ),
-)
+private val previewSteps =
+    listOf(
+        TutorialStep(
+            title = "Your masked emails",
+            description = "Each address forwards mail to your inbox while hiding your real email.",
+            targetBounds = Rect(Offset(40f, 400f), Size(1000f, 700f)),
+        ),
+        TutorialStep(
+            title = "Create a new mask",
+            description = "Tap here to generate a fresh address for any service.",
+            targetBounds = Rect(Offset(700f, 1900f), Size(340f, 168f)),
+        ),
+    )
 
 @Preview(name = "Tutorial", showBackground = true, widthDp = 411, heightDp = 860)
 @Composable

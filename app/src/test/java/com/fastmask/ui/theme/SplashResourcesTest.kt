@@ -1,8 +1,8 @@
 package com.fastmask.ui.theme
 
-import java.io.File
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * The cold-start splash is the first frame users see and cannot be covered by a
@@ -11,16 +11,23 @@ import org.junit.Test
  * "Privacy Fold" envelope, and a dark-mode launch flashed a light screen.
  */
 class SplashResourcesTest {
-
     private val res = File("src/main/res")
 
     private fun splashStyle(dir: String): String? =
-        File(res, "$dir/themes.xml").takeIf { it.exists() }?.readText()
-            ?.let { Regex("""<style name="Theme\.FastMask\.Splash".*?</style>""", RegexOption.DOT_MATCHES_ALL).find(it)?.value }
+        File(res, "$dir/themes.xml")
+            .takeIf { it.exists() }
+            ?.readText()
+            ?.let {
+                Regex(
+                    """<style name="Theme\.FastMask\.Splash".*?</style>""",
+                    RegexOption.DOT_MATCHES_ALL,
+                ).find(it)?.value
+            }
 
-    private fun item(style: String, name: String): String? =
-        Regex("""<item name="$name">(.*?)</item>""").find(style)?.groupValues?.get(1)
-
+    private fun item(
+        style: String,
+        name: String,
+    ): String? = Regex("""<item name="$name">(.*?)</item>""").find(style)?.groupValues?.get(1)
 
     @Test
     fun darkModeHasItsOwnSplashBackground() {

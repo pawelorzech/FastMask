@@ -44,10 +44,14 @@ internal fun StatusControl(
     AnimatedContent(
         targetState = state == EmailState.DELETED,
         transitionSpec = {
-            (fadeIn(motion.defaultEffects) +
-                scaleIn(motion.defaultSpatial, initialScale = 0.92f)) togetherWith
-                (fadeOut(motion.fastEffects) +
-                    scaleOut(motion.fastSpatial, targetScale = 0.92f)) using
+            (
+                fadeIn(motion.defaultEffects) +
+                    scaleIn(motion.defaultSpatial, initialScale = 0.92f)
+            ) togetherWith
+                (
+                    fadeOut(motion.fastEffects) +
+                        scaleOut(motion.fastSpatial, targetScale = 0.92f)
+                ) using
                 SizeTransform(clip = false) { _, _ -> motion.defaultSpatialSize }
         },
         label = "statusControl",
@@ -60,9 +64,10 @@ internal fun StatusControl(
                     onEnable()
                 },
                 enabled = !busy,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = height),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = height),
                 shapes = ButtonDefaults.shapes(),
                 contentPadding = ButtonDefaults.contentPaddingFor(height),
             ) {

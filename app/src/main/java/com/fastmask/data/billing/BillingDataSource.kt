@@ -5,7 +5,6 @@ import com.fastmask.domain.repository.ProProduct
 import kotlinx.coroutines.flow.SharedFlow
 
 interface BillingDataSource {
-
     /** Emissions from Play's PurchasesUpdatedListener (buy flow results). */
     val purchaseUpdates: SharedFlow<BillingResponse<List<BillingPurchase>>>
 
@@ -17,7 +16,10 @@ interface BillingDataSource {
     suspend fun acknowledge(purchaseToken: String): BillingResponse<Unit>
 
     /** Ok means the Play sheet was launched; the outcome arrives on [purchaseUpdates]. */
-    suspend fun launchBillingFlow(activity: Activity, productId: String): BillingResponse<Unit>
+    suspend fun launchBillingFlow(
+        activity: Activity,
+        productId: String,
+    ): BillingResponse<Unit>
 }
 
 data class BillingPurchase(
@@ -29,8 +31,13 @@ data class BillingPurchase(
 )
 
 sealed class BillingResponse<out T> {
-    data class Ok<T>(val value: T) : BillingResponse<T>()
-    data class Error(val code: BillingErrorCode) : BillingResponse<Nothing>()
+    data class Ok<T>(
+        val value: T,
+    ) : BillingResponse<T>()
+
+    data class Error(
+        val code: BillingErrorCode,
+    ) : BillingResponse<Nothing>()
 }
 
 enum class BillingErrorCode {

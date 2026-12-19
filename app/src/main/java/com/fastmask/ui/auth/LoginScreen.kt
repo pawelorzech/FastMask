@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -12,7 +13,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -84,18 +84,17 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.fastmask.R
-import com.fastmask.ui.common.ContentWidth
-import com.fastmask.ui.common.readableWidth
-import com.fastmask.ui.components.expressive.ExpressiveTextField
+import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.accessibility.screenHeading
-import com.fastmask.core.platform.openExternalIntent
+import com.fastmask.ui.common.ContentWidth
+import com.fastmask.ui.common.readableWidth
 import com.fastmask.ui.components.ButtonLoadingLabel
 import com.fastmask.ui.components.ButtonLoadingStyle
+import com.fastmask.ui.components.expressive.ExpressiveTextField
 import com.fastmask.ui.theme.FastMaskTheme
 import kotlinx.coroutines.launch
 
@@ -143,17 +142,22 @@ fun LoginScreen(
         },
         onLogin = { viewModel.login() },
         onOpenTokenSettings = {
-            settingsOpenFailed = !openExternalIntent(
-                context,
-                // BROWSABLE narrows the candidates to real browsers: a bare ACTION_VIEW https
-                // intent matches any component declaring that filter, and the destination is
-                // the page where the user is about to type their Fastmail password.
-                Intent(Intent.ACTION_VIEW, Uri.parse(TOKEN_SETTINGS_URL))
-                    .addCategory(Intent.CATEGORY_BROWSABLE),
-            )
+            settingsOpenFailed =
+                !openExternalIntent(
+                    context,
+                    // BROWSABLE narrows the candidates to real browsers: a bare ACTION_VIEW https
+                    // intent matches any component declaring that filter, and the destination is
+                    // the page where the user is about to type their Fastmail password.
+                    Intent(Intent.ACTION_VIEW, Uri.parse(TOKEN_SETTINGS_URL))
+                        .addCategory(Intent.CATEGORY_BROWSABLE),
+                )
         },
         onEnterDemo = viewModel::enterDemoMode,
-        onBack = onNavigateBack ?: { backDispatcher?.onBackPressed(); Unit },
+        onBack =
+            onNavigateBack ?: {
+                backDispatcher?.onBackPressed()
+                Unit
+            },
     )
 }
 
@@ -190,30 +194,33 @@ internal fun LoginContent(
                     IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
                         Icon(
                             imageVector = if (isModal) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(
-                                if (isModal) R.string.action_close else R.string.navigate_back,
-                            ),
+                            contentDescription =
+                                stringResource(
+                                    if (isModal) R.string.action_close else R.string.navigate_back,
+                                ),
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
+                colors =
+                    TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    ),
                 scrollBehavior = scrollBehavior,
             )
         },
     ) { paddingValues ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .consumeWindowInsets(paddingValues)
-                .imePadding()
-                .verticalScroll(rememberScrollState())
-                .readableWidth(ContentWidth.Form)
-                .padding(horizontal = 24.dp)
-                .padding(top = 4.dp, bottom = 32.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .consumeWindowInsets(paddingValues)
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .readableWidth(ContentWidth.Form)
+                    .padding(horizontal = 24.dp)
+                    .padding(top = 4.dp, bottom = 32.dp),
         ) {
             // Gaps are padding on each item, not Arrangement.spacedBy: the
             // collapsed AnimatedVisibility items below would still be given a gap.
@@ -268,17 +275,19 @@ internal fun LoginContent(
                             ) { visible ->
                                 Icon(
                                     imageVector = if (visible) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                    contentDescription = stringResource(
-                                        if (visible) R.string.login_hide_token else R.string.login_show_token,
-                                    ),
+                                    contentDescription =
+                                        stringResource(
+                                            if (visible) R.string.login_hide_token else R.string.login_show_token,
+                                        ),
                                 )
                             }
                         }
                     }
                 },
-                supportingText = uiState.errorRes?.let { res ->
-                    { Text(text = stringResource(res), modifier = Modifier.politeLiveRegion()) }
-                },
+                supportingText =
+                    uiState.errorRes?.let { res ->
+                        { Text(text = stringResource(res), modifier = Modifier.politeLiveRegion()) }
+                    },
                 isError = uiState.errorRes != null,
                 visualTransformation = if (showToken) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
@@ -390,22 +399,23 @@ private fun LoginHero() {
     val heroSuffix = stringResource(R.string.login_hero_suffix)
     val accentColor = MaterialTheme.colorScheme.primary
     val accentStart = heroCombined.indexOf(heroAccent)
-    val annotated = buildAnnotatedString {
-        if (heroAccent.isNotEmpty() && accentStart >= 0) {
-            val accentEnd = accentStart + heroAccent.length
-            append(heroCombined.substring(0, accentStart))
-            withStyle(SpanStyle(color = accentColor)) {
-                append(heroCombined.substring(accentStart, accentEnd))
+    val annotated =
+        buildAnnotatedString {
+            if (heroAccent.isNotEmpty() && accentStart >= 0) {
+                val accentEnd = accentStart + heroAccent.length
+                append(heroCombined.substring(0, accentStart))
+                withStyle(SpanStyle(color = accentColor)) {
+                    append(heroCombined.substring(accentStart, accentEnd))
+                }
+                append(heroCombined.substring(accentEnd))
+            } else {
+                // A translation edit broke containment of the accent fragment
+                // inside login_hero. Render the whole line plain rather than crash
+                // or highlight the wrong text.
+                append(heroCombined)
             }
-            append(heroCombined.substring(accentEnd))
-        } else {
-            // A translation edit broke containment of the accent fragment
-            // inside login_hero. Render the whole line plain rather than crash
-            // or highlight the wrong text.
-            append(heroCombined)
+            append(heroSuffix)
         }
-        append(heroSuffix)
-    }
     Text(
         text = annotated,
         style = MaterialTheme.typography.headlineLargeEmphasized,
@@ -442,16 +452,16 @@ private fun HowToCard(
     ) {
         Column {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .clickable(
-                        interactionSource = interaction,
-                        indication = LocalIndication.current,
-                        role = Role.Button,
-                        onClick = { expanded = !expanded },
-                    )
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .clickable(
+                            interactionSource = interaction,
+                            indication = LocalIndication.current,
+                            role = Role.Button,
+                            onClick = { expanded = !expanded },
+                        ).padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -477,13 +487,14 @@ private fun HowToCard(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    val steps = listOf(
-                        stringResource(R.string.login_instructions_step1),
-                        stringResource(R.string.login_instructions_step2),
-                        stringResource(R.string.login_instructions_step3),
-                        stringResource(R.string.login_instructions_step4),
-                        stringResource(R.string.login_instructions_step5),
-                    )
+                    val steps =
+                        listOf(
+                            stringResource(R.string.login_instructions_step1),
+                            stringResource(R.string.login_instructions_step2),
+                            stringResource(R.string.login_instructions_step3),
+                            stringResource(R.string.login_instructions_step4),
+                            stringResource(R.string.login_instructions_step5),
+                        )
                     steps.forEachIndexed { index, step ->
                         Row {
                             Text(
@@ -512,7 +523,10 @@ private fun HowToCard(
 }
 
 @Composable
-private fun SpringVisibility(visible: Boolean, content: @Composable () -> Unit) {
+private fun SpringVisibility(
+    visible: Boolean,
+    content: @Composable () -> Unit,
+) {
     val motion = MaterialTheme.motionScheme
     AnimatedVisibility(
         visible = visible,
@@ -567,23 +581,26 @@ private fun LoginEmptyDarkPreview() = LoginPreviewHost(previewIdle, dark = true)
 
 @Preview(name = "Login shape warning + steps", showBackground = true, widthDp = 360, heightDp = 1000)
 @Composable
-private fun LoginWarningPreview() = LoginPreviewHost(
-    LoginUiState(token = "abcd-not-a-token", warningRes = R.string.login_token_warning_shape),
-    showToken = true,
-    initiallyExpanded = true,
-)
+private fun LoginWarningPreview() =
+    LoginPreviewHost(
+        LoginUiState(token = "abcd-not-a-token", warningRes = R.string.login_token_warning_shape),
+        showToken = true,
+        initiallyExpanded = true,
+    )
 
 @Preview(name = "Login missing scope error", showBackground = true, widthDp = 360, heightDp = 800)
 @Composable
-private fun LoginScopeErrorPreview() = LoginPreviewHost(
-    LoginUiState(
-        token = "fmu1-0000",
-        error = LoginError.MissingScope,
-    ),
-)
+private fun LoginScopeErrorPreview() =
+    LoginPreviewHost(
+        LoginUiState(
+            token = "fmu1-0000",
+            error = LoginError.MissingScope,
+        ),
+    )
 
 @Preview(name = "Login loading", showBackground = true, widthDp = 360, heightDp = 800)
 @Composable
-private fun LoginLoadingPreview() = LoginPreviewHost(
-    LoginUiState(token = "fmu1-0000", operation = LoginOperation.LOGIN),
-)
+private fun LoginLoadingPreview() =
+    LoginPreviewHost(
+        LoginUiState(token = "fmu1-0000", operation = LoginOperation.LOGIN),
+    )

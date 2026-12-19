@@ -27,8 +27,8 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -44,21 +44,21 @@ import androidx.navigation.compose.rememberNavController
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.data.local.AppLockStore
 import com.fastmask.data.local.SettingsDataStore
+import com.fastmask.data.review.ReviewPrompter
+import com.fastmask.data.update.AppUpdateController
+import com.fastmask.data.update.AppUpdateUiState
 import com.fastmask.domain.model.Accent
-import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.ProRepository
+import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.quickmask.NotificationPrompt
 import com.fastmask.ui.adaptive.ProvideFastMaskAdaptiveInfo
-import com.fastmask.ui.lock.LockScreen
 import com.fastmask.ui.lock.AppLockGate
+import com.fastmask.ui.lock.LockScreen
 import com.fastmask.ui.navigation.FastMaskNavHost
 import com.fastmask.ui.navigation.NavRoutes
 import com.fastmask.ui.navigation.PendingShare
 import com.fastmask.ui.navigation.RoutePendingShare
 import com.fastmask.ui.theme.FastMaskTheme
-import com.fastmask.data.review.ReviewPrompter
-import com.fastmask.data.update.AppUpdateController
-import com.fastmask.data.update.AppUpdateUiState
 import com.fastmask.ui.update.UpdateReadyDialog
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
@@ -72,7 +72,6 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
-
     @Inject
     lateinit var sessionRepository: SessionRepository
 
@@ -136,11 +135,13 @@ class MainActivity : AppCompatActivity() {
         // by Play after ~3 days, so the retry cadence matters. Deliberately NOT
         // gated on MONETIZATION_ENABLED: the kill-switch hides entry points,
         // but a purchase that was already charged must still get acknowledged.
-        lifecycle.addObserver(LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                lifecycleScope.launch { proRepository.refresh() }
-            }
-        })
+        lifecycle.addObserver(
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME) {
+                    lifecycleScope.launch { proRepository.refresh() }
+                }
+            },
+        )
 
         // On every resume, not only on a cold start: re-enters an interrupted
         // immediate update and notices a download that finished meanwhile.
@@ -158,8 +159,9 @@ class MainActivity : AppCompatActivity() {
                 reviewPrompter.due.collect { due ->
                     if (!due) return@collect
                     delay(REVIEW_DELAY_MS)
-                    val blocked = (lockGate.locked && appLockStore.lockAtLaunch()) ||
-                        appUpdateController.state.value == AppUpdateUiState.ReadyToInstall
+                    val blocked =
+                        (lockGate.locked && appLockStore.lockAtLaunch()) ||
+                            appUpdateController.state.value == AppUpdateUiState.ReadyToInstall
                     if (reviewPrompter.due.value && !blocked) reviewPrompter.launch(this@MainActivity)
                 }
             }
@@ -171,12 +173,14 @@ class MainActivity : AppCompatActivity() {
         // ON_STOP on the outgoing instance while the user is still mid-session; only a real
         // backgrounding counts. Before restore() the lock preference is not known yet, so the
         // gate just remembers the stop and restore() then ignores the bundle (lockAtLaunch rules).
-        lifecycle.addObserver(LifecycleEventObserver { _, event ->
-            // Unknown (null, before the first composition) counts as enabled: fail closed.
-            if (event == Lifecycle.Event.ON_STOP && !isChangingConfigurations && appLockEnabledNow != false) {
-                lockGate.onStopped()
-            }
-        })
+        lifecycle.addObserver(
+            LifecycleEventObserver { _, event ->
+                // Unknown (null, before the first composition) counts as enabled: fail closed.
+                if (event == Lifecycle.Event.ON_STOP && !isChangingConfigurations && appLockEnabledNow != false) {
+                    lockGate.onStopped()
+                }
+            },
+        )
 
         // The splash stays up until this block has picked the start destination,
         // so a signed-in user never sees Welcome flash by.
@@ -184,26 +188,28 @@ class MainActivity : AppCompatActivity() {
             // Its own read: a failure of the reads below must not change the lock decision.
             val lockRead = async(Dispatchers.IO) { appLockStore.lockAtLaunch() }
             var cachedAccent = Accent.DEFAULT
-            val startDestination = runSuspendCatching {
-                val signedIn = withContext(Dispatchers.IO) {
-                    coroutineScope {
-                        // The token check constructs EncryptedSharedPreferences —
-                        // Tink + Android Keystore, the slowest read here. Launch it
-                        // FIRST so its initialization overlaps the DataStore reads
-                        // below instead of queuing behind them on the splash clock.
-                        val session = async { sessionRepository.current() }
-                        // For the accent: a Pro user's first frame is themed from the cache.
-                        val proCached = async { proRepository.awaitCached() }
-                        cachedAccent = settingsDataStore.accent.first()
-                        notificationPrompt.load()
-                        proCached.await()
-                        session.await().isSignedIn
-                    }
+            val startDestination =
+                runSuspendCatching {
+                    val signedIn =
+                        withContext(Dispatchers.IO) {
+                            coroutineScope {
+                                // The token check constructs EncryptedSharedPreferences —
+                                // Tink + Android Keystore, the slowest read here. Launch it
+                                // FIRST so its initialization overlaps the DataStore reads
+                                // below instead of queuing behind them on the splash clock.
+                                val session = async { sessionRepository.current() }
+                                // For the accent: a Pro user's first frame is themed from the cache.
+                                val proCached = async { proRepository.awaitCached() }
+                                cachedAccent = settingsDataStore.accent.first()
+                                notificationPrompt.load()
+                                proCached.await()
+                                session.await().isSignedIn
+                            }
+                        }
+                    if (signedIn) NavRoutes.EMAIL_LIST else NavRoutes.WELCOME
+                }.getOrElse {
+                    NavRoutes.WELCOME
                 }
-                if (signedIn) NavRoutes.EMAIL_LIST else NavRoutes.WELCOME
-            }.getOrElse {
-                NavRoutes.WELCOME
-            }
             // The lock engages from the preference alone, never the entitlement:
             // Pro gates turning it on, so a lapsed purchase cannot disarm a lock
             // the user chose, and turning it off is always allowed.
@@ -222,102 +228,104 @@ class MainActivity : AppCompatActivity() {
                 SideEffect { appLockEnabledNow = appLockEnabled }
 
                 ProvideFastMaskAdaptiveInfo {
-                FastMaskTheme(accent = accent) {
-                    Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        color = MaterialTheme.colorScheme.background
-                    ) {
-                        // The controller lives OUTSIDE the lock gate: a
-                        // lock/unlock cycle must not destroy the back stack and
-                        // the screen ViewModels (half-typed create form, unsaved
-                        // edit). Only the NavHost content is gated.
-                        val navController = rememberNavController()
-                        val session by sessionRepository.session.collectAsState()
-                        val signedIn = session.isSignedIn
-                        // Re-evaluated on every session change, not once at launch: a user
-                        // who starts signed out and signs in without leaving must still be
-                        // asked.
-                        LaunchedEffect(session, isLocked) {
-                            maybeRequestNotificationPermission(
-                                signedIn = signedIn,
-                                locked = isLocked,
-                                demoMode = session.isDemo,
-                            )
-                        }
-
-                        val motion = MaterialTheme.motionScheme
-                        val unlockSpatial = motion.defaultSpatialSpec<Float>()
-                        val unlockFadeIn = motion.defaultEffectsSpec<Float>()
-                        val unlockFadeOut = motion.fastEffectsSpec<Float>()
-
-                        AnimatedContent(
-                            targetState = isLocked,
-                            transitionSpec = {
-                                if (initialState && !targetState) {
-                                    ContentTransform(
-                                        targetContentEnter = scaleIn(unlockSpatial, initialScale = 0.94f) + fadeIn(unlockFadeIn),
-                                        initialContentExit = scaleOut(unlockSpatial, targetScale = 1.08f) + fadeOut(unlockFadeOut),
-                                        targetContentZIndex = -1f,
-                                        sizeTransform = null,
-                                    )
-                                } else {
-                                    // Relocking covers the screen immediately with zero animation leak.
-                                    ContentTransform(
-                                        targetContentEnter = EnterTransition.None,
-                                        initialContentExit = ExitTransition.None,
-                                        targetContentZIndex = 1f,
-                                        sizeTransform = null,
-                                    )
-                                }
-                            },
-                            label = "lockGate",
-                        ) { locked ->
-                            if (locked) {
-                                LockScreen(
-                                    onUnlockClick = ::requestUnlock,
-                                    promptActive = lockGate.promptShowing,
-                                    unlocked = lockGate.unlocked || !isLocked,
-                                    confirmHaptic = lockGate.unlocked,
-                                    onUnlockedAnimationFinished = lockGate::onUnlockAnimationFinished,
+                    FastMaskTheme(accent = accent) {
+                        Surface(
+                            modifier = Modifier.fillMaxSize(),
+                            color = MaterialTheme.colorScheme.background,
+                        ) {
+                            // The controller lives OUTSIDE the lock gate: a
+                            // lock/unlock cycle must not destroy the back stack and
+                            // the screen ViewModels (half-typed create form, unsaved
+                            // edit). Only the NavHost content is gated.
+                            val navController = rememberNavController()
+                            val session by sessionRepository.session.collectAsState()
+                            val signedIn = session.isSignedIn
+                            // Re-evaluated on every session change, not once at launch: a user
+                            // who starts signed out and signs in without leaving must still be
+                            // asked.
+                            LaunchedEffect(session, isLocked) {
+                                maybeRequestNotificationPermission(
+                                    signedIn = signedIn,
+                                    locked = isLocked,
+                                    demoMode = session.isDemo,
                                 )
-                                val lifecycleOwner = LocalLifecycleOwner.current
-                                LaunchedEffect(lifecycleOwner, lockGate.autoPromptPending) {
-                                    if (!lockGate.autoPromptPending) return@LaunchedEffect
-                                    lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                                        lockGate.consumeAutoPrompt(
-                                            this@MainActivity,
-                                            getString(R.string.app_lock_prompt_title),
+                            }
+
+                            val motion = MaterialTheme.motionScheme
+                            val unlockSpatial = motion.defaultSpatialSpec<Float>()
+                            val unlockFadeIn = motion.defaultEffectsSpec<Float>()
+                            val unlockFadeOut = motion.fastEffectsSpec<Float>()
+
+                            AnimatedContent(
+                                targetState = isLocked,
+                                transitionSpec = {
+                                    if (initialState && !targetState) {
+                                        ContentTransform(
+                                            targetContentEnter =
+                                                scaleIn(unlockSpatial, initialScale = 0.94f) + fadeIn(unlockFadeIn),
+                                            initialContentExit =
+                                                scaleOut(unlockSpatial, targetScale = 1.08f) + fadeOut(unlockFadeOut),
+                                            targetContentZIndex = -1f,
+                                            sizeTransform = null,
+                                        )
+                                    } else {
+                                        // Relocking covers the screen immediately with zero animation leak.
+                                        ContentTransform(
+                                            targetContentEnter = EnterTransition.None,
+                                            initialContentExit = ExitTransition.None,
+                                            targetContentZIndex = 1f,
+                                            sizeTransform = null,
                                         )
                                     }
-                                }
-                            } else {
-                                RoutePendingShare(
-                                    pending = pendingShare,
-                                    signedIn = signedIn,
-                                    locked = locked,
-                                    navController = navController,
-                                )
-                                FastMaskNavHost(
-                                    navController = navController,
-                                    startDestination = startDestination
-                                )
-
-                                // Inside the unlocked branch on purpose: a restart
-                                // prompt must not be the first thing drawn over the
-                                // biometric gate. It reappears on the next check
-                                // anyway, and the download it offers to install is
-                                // not going anywhere.
-                                val updateState by appUpdateController.state.collectAsStateWithLifecycle()
-                                if (updateState == AppUpdateUiState.ReadyToInstall) {
-                                    UpdateReadyDialog(
-                                        onInstall = appUpdateController::completeInstall,
-                                        onDismiss = appUpdateController::dismissInstallPrompt,
+                                },
+                                label = "lockGate",
+                            ) { locked ->
+                                if (locked) {
+                                    LockScreen(
+                                        onUnlockClick = ::requestUnlock,
+                                        promptActive = lockGate.promptShowing,
+                                        unlocked = lockGate.unlocked || !isLocked,
+                                        confirmHaptic = lockGate.unlocked,
+                                        onUnlockedAnimationFinished = lockGate::onUnlockAnimationFinished,
                                     )
+                                    val lifecycleOwner = LocalLifecycleOwner.current
+                                    LaunchedEffect(lifecycleOwner, lockGate.autoPromptPending) {
+                                        if (!lockGate.autoPromptPending) return@LaunchedEffect
+                                        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                                            lockGate.consumeAutoPrompt(
+                                                this@MainActivity,
+                                                getString(R.string.app_lock_prompt_title),
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    RoutePendingShare(
+                                        pending = pendingShare,
+                                        signedIn = signedIn,
+                                        locked = locked,
+                                        navController = navController,
+                                    )
+                                    FastMaskNavHost(
+                                        navController = navController,
+                                        startDestination = startDestination,
+                                    )
+
+                                    // Inside the unlocked branch on purpose: a restart
+                                    // prompt must not be the first thing drawn over the
+                                    // biometric gate. It reappears on the next check
+                                    // anyway, and the download it offers to install is
+                                    // not going anywhere.
+                                    val updateState by appUpdateController.state.collectAsStateWithLifecycle()
+                                    if (updateState == AppUpdateUiState.ReadyToInstall) {
+                                        UpdateReadyDialog(
+                                            onInstall = appUpdateController::completeInstall,
+                                            onDismiss = appUpdateController::dismissInstallPrompt,
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
                 }
             }
         }
@@ -346,10 +354,26 @@ class MainActivity : AppCompatActivity() {
             KeyboardShortcutGroup(
                 getString(R.string.shortcuts_group_masks),
                 listOf(
-                    KeyboardShortcutInfo(getString(R.string.shortcut_new_mask), KeyEvent.KEYCODE_N, KeyEvent.META_CTRL_ON),
-                    KeyboardShortcutInfo(getString(R.string.shortcut_search), KeyEvent.KEYCODE_F, KeyEvent.META_CTRL_ON),
-                    KeyboardShortcutInfo(getString(R.string.shortcut_copy_selected), KeyEvent.KEYCODE_C, KeyEvent.META_CTRL_ON),
-                    KeyboardShortcutInfo(getString(R.string.shortcut_archive_selected), KeyEvent.KEYCODE_FORWARD_DEL, 0),
+                    KeyboardShortcutInfo(
+                        getString(R.string.shortcut_new_mask),
+                        KeyEvent.KEYCODE_N,
+                        KeyEvent.META_CTRL_ON,
+                    ),
+                    KeyboardShortcutInfo(
+                        getString(R.string.shortcut_search),
+                        KeyEvent.KEYCODE_F,
+                        KeyEvent.META_CTRL_ON,
+                    ),
+                    KeyboardShortcutInfo(
+                        getString(R.string.shortcut_copy_selected),
+                        KeyEvent.KEYCODE_C,
+                        KeyEvent.META_CTRL_ON,
+                    ),
+                    KeyboardShortcutInfo(
+                        getString(R.string.shortcut_archive_selected),
+                        KeyEvent.KEYCODE_FORWARD_DEL,
+                        0,
+                    ),
                     KeyboardShortcutInfo(getString(R.string.shortcut_close_pane), KeyEvent.KEYCODE_ESCAPE, 0),
                     KeyboardShortcutInfo(getString(R.string.shortcut_next_mask), KeyEvent.KEYCODE_DPAD_DOWN, 0),
                     KeyboardShortcutInfo(getString(R.string.shortcut_previous_mask), KeyEvent.KEYCODE_DPAD_UP, 0),
@@ -365,22 +389,23 @@ class MainActivity : AppCompatActivity() {
         locked: Boolean,
         demoMode: Boolean,
     ) {
-        val granted = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
-        val shouldAsk = notificationPrompt.shouldAsk(
-            permissionGranted = granted,
-            signedIn = signedIn,
-            locked = locked,
-            demoMode = demoMode,
-        )
+        val granted =
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        val shouldAsk =
+            notificationPrompt.shouldAsk(
+                permissionGranted = granted,
+                signedIn = signedIn,
+                locked = locked,
+                demoMode = demoMode,
+            )
         if (!shouldAsk) return
 
         // A launcher not registered for this lifecycle state throws.
         runCatching { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
     }
-
 
     private companion object {
         const val REVIEW_DELAY_MS = 1_500L

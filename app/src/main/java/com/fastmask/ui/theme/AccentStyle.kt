@@ -15,13 +15,14 @@ internal class AccentStyle(
 )
 
 internal val Accent.style: AccentStyle
-    get() = when (this) {
-        Accent.DYNAMIC -> AccentStyle(null, null, MaterialShapes.Circle, R.string.accent_dynamic)
-        Accent.AMBER -> AccentStyle(AmberLight, AmberDark, MaterialShapes.Cookie4Sided, R.string.accent_amber)
-        Accent.INK -> AccentStyle(InkLight, InkDark, MaterialShapes.Cookie9Sided, R.string.accent_ink)
-        Accent.SAGE -> AccentStyle(SageLight, SageDark, MaterialShapes.Clover4Leaf, R.string.accent_sage)
-        Accent.PLUM -> AccentStyle(PlumLight, PlumDark, MaterialShapes.Flower, R.string.accent_plum)
-        Accent.COBALT -> AccentStyle(CobaltLight, CobaltDark, MaterialShapes.Pentagon, R.string.accent_cobalt)
-    }
+    get() =
+        when (this) {
+            Accent.DYNAMIC -> AccentStyle(null, null, MaterialShapes.Circle, R.string.accent_dynamic)
+            Accent.AMBER -> AccentStyle(AmberLight, AmberDark, MaterialShapes.Cookie4Sided, R.string.accent_amber)
+            Accent.INK -> AccentStyle(InkLight, InkDark, MaterialShapes.Cookie9Sided, R.string.accent_ink)
+            Accent.SAGE -> AccentStyle(SageLight, SageDark, MaterialShapes.Clover4Leaf, R.string.accent_sage)
+            Accent.PLUM -> AccentStyle(PlumLight, PlumDark, MaterialShapes.Flower, R.string.accent_plum)
+            Accent.COBALT -> AccentStyle(CobaltLight, CobaltDark, MaterialShapes.Pentagon, R.string.accent_cobalt)
+        }
 
 internal fun Accent.seedScheme(dark: Boolean): ColorScheme? = if (dark) style.dark else style.light

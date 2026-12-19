@@ -35,15 +35,19 @@ internal enum class TransitionLayerRole {
     TOP_MODAL,
 }
 
-private val WorkspaceRoutes = setOf(
-    NavRoutes.EMAIL_LIST,
-    NavRoutes.EMAIL_DETAIL,
-    NavRoutes.SETTINGS,
-    NavRoutes.CREATE_EMAIL,
-    NavRoutes.PRO,
-)
+private val WorkspaceRoutes =
+    setOf(
+        NavRoutes.EMAIL_LIST,
+        NavRoutes.EMAIL_DETAIL,
+        NavRoutes.SETTINGS,
+        NavRoutes.CREATE_EMAIL,
+        NavRoutes.PRO,
+    )
 
-private fun isModalDestination(route: String?, isModalLogin: Boolean): Boolean =
+private fun isModalDestination(
+    route: String?,
+    isModalLogin: Boolean,
+): Boolean =
     route == NavRoutes.CREATE_EMAIL ||
         route == NavRoutes.PRO ||
         (route == NavRoutes.LOGIN && isModalLogin)
@@ -89,36 +93,38 @@ internal fun resolveTransitionStyle(
     return NavTransitionStyle.HIERARCHY_FORWARD
 }
 
-internal fun NavTransitionStyle.enterLayerRole(): TransitionLayerRole = when (this) {
-    NavTransitionStyle.HIERARCHY_FORWARD,
-    NavTransitionStyle.STEP_BACK_RESET,
-    -> TransitionLayerRole.TOP_HORIZONTAL
+internal fun NavTransitionStyle.enterLayerRole(): TransitionLayerRole =
+    when (this) {
+        NavTransitionStyle.HIERARCHY_FORWARD,
+        NavTransitionStyle.STEP_BACK_RESET,
+        -> TransitionLayerRole.TOP_HORIZONTAL
 
-    NavTransitionStyle.HIERARCHY_BACKWARD,
-    NavTransitionStyle.MODAL_CLOSE,
-    -> TransitionLayerRole.UNDERNEATH
+        NavTransitionStyle.HIERARCHY_BACKWARD,
+        NavTransitionStyle.MODAL_CLOSE,
+        -> TransitionLayerRole.UNDERNEATH
 
-    NavTransitionStyle.MODAL_OPEN -> TransitionLayerRole.TOP_MODAL
+        NavTransitionStyle.MODAL_OPEN -> TransitionLayerRole.TOP_MODAL
 
-    NavTransitionStyle.SESSION_ENTER,
-    NavTransitionStyle.SESSION_EXIT,
-    -> TransitionLayerRole.NONE
-}
+        NavTransitionStyle.SESSION_ENTER,
+        NavTransitionStyle.SESSION_EXIT,
+        -> TransitionLayerRole.NONE
+    }
 
-internal fun NavTransitionStyle.exitLayerRole(): TransitionLayerRole = when (this) {
-    NavTransitionStyle.HIERARCHY_FORWARD,
-    NavTransitionStyle.STEP_BACK_RESET,
-    NavTransitionStyle.MODAL_OPEN,
-    -> TransitionLayerRole.UNDERNEATH
+internal fun NavTransitionStyle.exitLayerRole(): TransitionLayerRole =
+    when (this) {
+        NavTransitionStyle.HIERARCHY_FORWARD,
+        NavTransitionStyle.STEP_BACK_RESET,
+        NavTransitionStyle.MODAL_OPEN,
+        -> TransitionLayerRole.UNDERNEATH
 
-    NavTransitionStyle.HIERARCHY_BACKWARD -> TransitionLayerRole.TOP_HORIZONTAL
+        NavTransitionStyle.HIERARCHY_BACKWARD -> TransitionLayerRole.TOP_HORIZONTAL
 
-    NavTransitionStyle.MODAL_CLOSE -> TransitionLayerRole.TOP_MODAL
+        NavTransitionStyle.MODAL_CLOSE -> TransitionLayerRole.TOP_MODAL
 
-    NavTransitionStyle.SESSION_ENTER,
-    NavTransitionStyle.SESSION_EXIT,
-    -> TransitionLayerRole.NONE
-}
+        NavTransitionStyle.SESSION_ENTER,
+        NavTransitionStyle.SESSION_EXIT,
+        -> TransitionLayerRole.NONE
+    }
 
 internal fun NavBackStackEntry.isModalLogin(): Boolean =
     destination.route == NavRoutes.LOGIN &&
@@ -143,14 +149,16 @@ internal fun rememberNavMotionSpecs(): NavMotionSpecs {
         NavMotionSpecs(
             // Critically damped springs for full-screen edge slides prevent overshoot past 0px
             // that would expose a narrow gap along the trailing or bottom screen edge.
-            horizontalSlide = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = 380f,
-            ),
-            verticalSlide = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = 340f,
-            ),
+            horizontalSlide =
+                spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = 380f,
+                ),
+            verticalSlide =
+                spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = 340f,
+                ),
             defaultSpatialFloat = defaultSpatial,
             slowSpatialFloat = slowSpatial,
             defaultEffectsFloat = defaultEffects,
@@ -170,51 +178,53 @@ internal fun AnimatedContentTransitionScope<NavBackStackEntry>.resolveStyle(isPo
 internal fun AnimatedContentTransitionScope<NavBackStackEntry>.enterTransitionFor(
     style: NavTransitionStyle,
     specs: NavMotionSpecs,
-): EnterTransition = when (style) {
-    NavTransitionStyle.HIERARCHY_FORWARD ->
-        slideIntoContainer(SlideDirection.Start, specs.horizontalSlide)
+): EnterTransition =
+    when (style) {
+        NavTransitionStyle.HIERARCHY_FORWARD ->
+            slideIntoContainer(SlideDirection.Start, specs.horizontalSlide)
 
-    NavTransitionStyle.HIERARCHY_BACKWARD ->
-        slideIntoContainer(SlideDirection.End, specs.horizontalSlide) { it / 4 }
+        NavTransitionStyle.HIERARCHY_BACKWARD ->
+            slideIntoContainer(SlideDirection.End, specs.horizontalSlide) { it / 4 }
 
-    NavTransitionStyle.STEP_BACK_RESET ->
-        slideIntoContainer(SlideDirection.End, specs.horizontalSlide)
+        NavTransitionStyle.STEP_BACK_RESET ->
+            slideIntoContainer(SlideDirection.End, specs.horizontalSlide)
 
-    NavTransitionStyle.MODAL_OPEN ->
-        slideIntoContainer(SlideDirection.Up, specs.verticalSlide)
+        NavTransitionStyle.MODAL_OPEN ->
+            slideIntoContainer(SlideDirection.Up, specs.verticalSlide)
 
-    NavTransitionStyle.MODAL_CLOSE ->
-        scaleIn(specs.defaultSpatialFloat, initialScale = 0.94f)
+        NavTransitionStyle.MODAL_CLOSE ->
+            scaleIn(specs.defaultSpatialFloat, initialScale = 0.94f)
 
-    NavTransitionStyle.SESSION_ENTER ->
-        scaleIn(specs.slowSpatialFloat, initialScale = 0.90f) + fadeIn(specs.defaultEffectsFloat)
+        NavTransitionStyle.SESSION_ENTER ->
+            scaleIn(specs.slowSpatialFloat, initialScale = 0.90f) + fadeIn(specs.defaultEffectsFloat)
 
-    NavTransitionStyle.SESSION_EXIT ->
-        scaleIn(specs.slowSpatialFloat, initialScale = 1.06f) + fadeIn(specs.defaultEffectsFloat)
-}
+        NavTransitionStyle.SESSION_EXIT ->
+            scaleIn(specs.slowSpatialFloat, initialScale = 1.06f) + fadeIn(specs.defaultEffectsFloat)
+    }
 
 internal fun AnimatedContentTransitionScope<NavBackStackEntry>.exitTransitionFor(
     style: NavTransitionStyle,
     specs: NavMotionSpecs,
-): ExitTransition = when (style) {
-    NavTransitionStyle.HIERARCHY_FORWARD ->
-        slideOutOfContainer(SlideDirection.Start, specs.horizontalSlide) { it / 4 }
+): ExitTransition =
+    when (style) {
+        NavTransitionStyle.HIERARCHY_FORWARD ->
+            slideOutOfContainer(SlideDirection.Start, specs.horizontalSlide) { it / 4 }
 
-    NavTransitionStyle.HIERARCHY_BACKWARD ->
-        slideOutOfContainer(SlideDirection.End, specs.horizontalSlide)
+        NavTransitionStyle.HIERARCHY_BACKWARD ->
+            slideOutOfContainer(SlideDirection.End, specs.horizontalSlide)
 
-    NavTransitionStyle.STEP_BACK_RESET ->
-        slideOutOfContainer(SlideDirection.End, specs.horizontalSlide) { it / 4 }
+        NavTransitionStyle.STEP_BACK_RESET ->
+            slideOutOfContainer(SlideDirection.End, specs.horizontalSlide) { it / 4 }
 
-    NavTransitionStyle.MODAL_OPEN ->
-        scaleOut(specs.defaultSpatialFloat, targetScale = 0.94f)
+        NavTransitionStyle.MODAL_OPEN ->
+            scaleOut(specs.defaultSpatialFloat, targetScale = 0.94f)
 
-    NavTransitionStyle.MODAL_CLOSE ->
-        slideOutOfContainer(SlideDirection.Down, specs.verticalSlide)
+        NavTransitionStyle.MODAL_CLOSE ->
+            slideOutOfContainer(SlideDirection.Down, specs.verticalSlide)
 
-    NavTransitionStyle.SESSION_ENTER ->
-        scaleOut(specs.slowSpatialFloat, targetScale = 1.08f) + fadeOut(specs.defaultEffectsFloat)
+        NavTransitionStyle.SESSION_ENTER ->
+            scaleOut(specs.slowSpatialFloat, targetScale = 1.08f) + fadeOut(specs.defaultEffectsFloat)
 
-    NavTransitionStyle.SESSION_EXIT ->
-        scaleOut(specs.slowSpatialFloat, targetScale = 0.90f) + fadeOut(specs.defaultEffectsFloat)
-}
+        NavTransitionStyle.SESSION_EXIT ->
+            scaleOut(specs.slowSpatialFloat, targetScale = 0.90f) + fadeOut(specs.defaultEffectsFloat)
+    }

@@ -37,7 +37,9 @@ sealed interface AppUpdateDecision {
 
     data object CompleteInstall : AppUpdateDecision
 
-    data class Start(val type: AppUpdateFlowType) : AppUpdateDecision
+    data class Start(
+        val type: AppUpdateFlowType,
+    ) : AppUpdateDecision
 }
 
 /**
@@ -55,7 +57,6 @@ sealed interface AppUpdateDecision {
  * launch, which is the only thing that separates it from a flexible one.
  */
 object AppUpdatePolicy {
-
     /**
      * Play documents 0–5 with no meaning attached to any value; 4 is Google's own suggested line
      * between "worth interrupting for" and "not". A release only reaches the blocking flow if a
@@ -102,19 +103,20 @@ object AppUpdatePolicy {
                     AppUpdateDecision.None
                 }
 
-            AppUpdateAvailability.AVAILABLE -> when {
-                urgent && snapshot.isImmediateAllowed ->
-                    AppUpdateDecision.Start(AppUpdateFlowType.IMMEDIATE)
+            AppUpdateAvailability.AVAILABLE ->
+                when {
+                    urgent && snapshot.isImmediateAllowed ->
+                        AppUpdateDecision.Start(AppUpdateFlowType.IMMEDIATE)
 
-                // Play can refuse a flow type per device and per update (a device short on
-                // storage, an update Play will only install immediately). An urgent release whose
-                // immediate flow is not allowed falls back to flexible rather than to nothing:
-                // some route to the fix beats none.
-                !snapshot.isFlexibleAllowed -> AppUpdateDecision.None
-                hasPromptedThisProcess -> AppUpdateDecision.None
-                dismissedVersionCode == snapshot.availableVersionCode -> AppUpdateDecision.None
-                else -> AppUpdateDecision.Start(AppUpdateFlowType.FLEXIBLE)
-            }
+                    // Play can refuse a flow type per device and per update (a device short on
+                    // storage, an update Play will only install immediately). An urgent release whose
+                    // immediate flow is not allowed falls back to flexible rather than to nothing:
+                    // some route to the fix beats none.
+                    !snapshot.isFlexibleAllowed -> AppUpdateDecision.None
+                    hasPromptedThisProcess -> AppUpdateDecision.None
+                    dismissedVersionCode == snapshot.availableVersionCode -> AppUpdateDecision.None
+                    else -> AppUpdateDecision.Start(AppUpdateFlowType.FLEXIBLE)
+                }
         }
     }
 }

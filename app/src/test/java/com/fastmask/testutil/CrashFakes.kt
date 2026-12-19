@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.flow
  * and the user's opt-out leaks a report anyway.
  */
 class FakeCrashReporter : CrashReporter {
-
     val calls = mutableListOf<String>()
 
     /**
@@ -47,7 +46,6 @@ class FakeCrashReporter : CrashReporter {
 class FakePreferencesDataStore(
     initial: Preferences = emptyPreferences(),
 ) : DataStore<Preferences> {
-
     private val state = MutableStateFlow(initial)
 
     /** Thrown by the data flow, the way a corrupted store surfaces. */
@@ -60,14 +58,13 @@ class FakePreferencesDataStore(
     var writes = 0
         private set
 
-    override val data: Flow<Preferences> = flow {
-        readFailure?.let { throw it }
-        emitAll(state)
-    }
+    override val data: Flow<Preferences> =
+        flow {
+            readFailure?.let { throw it }
+            emitAll(state)
+        }
 
-    override suspend fun updateData(
-        transform: suspend (t: Preferences) -> Preferences,
-    ): Preferences {
+    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
         writes++
         writeFailure?.let { throw it }
         val updated = transform(state.value)

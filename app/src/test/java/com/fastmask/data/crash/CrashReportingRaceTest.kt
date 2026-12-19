@@ -21,7 +21,6 @@ import java.io.IOException
 
 /** Ordering and fallback guarantees of [CrashReporting] that a plain sequential test cannot see. */
 class CrashReportingRaceTest {
-
     private val crashKey = booleanPreferencesKey("crash_reporting_enabled")
     private val reporter = FakeCrashReporter()
 
@@ -30,49 +29,50 @@ class CrashReportingRaceTest {
         private val inner: FakePreferencesDataStore,
         private val gate: CompletableDeferred<Unit>,
     ) : DataStore<Preferences> {
-        override val data: Flow<Preferences> = flow {
-            val snapshot = inner.snapshot()
-            gate.await()
-            emit(snapshot)
+        override val data: Flow<Preferences> =
+            flow {
+                val snapshot = inner.snapshot()
+                gate.await()
+                emit(snapshot)
+            }
+
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences = inner.updateData(transform)
+    }
+
+    @Test
+    fun `a slow startup read cannot overwrite a choice made while it was in flight`() =
+        runTest {
+            val inner = FakePreferencesDataStore()
+            val gate = CompletableDeferred<Unit>()
+            val crash = CrashReporting(SlowReadStore(inner, gate), reporter, isDebugBuild = false)
+
+            launch { crash.applyAtStartup() }
+            runCurrent() // startup is now parked on the read, holding the old value
+            launch { crash.setEnabled(false) }
+            runCurrent()
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(
+                "the user's opt-out must be the last word the SDK hears",
+                listOf("collection=true", "collection=false", "delete"),
+                reporter.calls,
+            )
+            assertEquals(false, inner.snapshot()[crashKey])
         }
 
-        override suspend fun updateData(
-            transform: suspend (t: Preferences) -> Preferences,
-        ): Preferences = inner.updateData(transform)
-    }
-
     @Test
-    fun `a slow startup read cannot overwrite a choice made while it was in flight`() = runTest {
-        val inner = FakePreferencesDataStore()
-        val gate = CompletableDeferred<Unit>()
-        val crash = CrashReporting(SlowReadStore(inner, gate), reporter, isDebugBuild = false)
+    fun `a transient read failure keeps showing a known opt-out`() =
+        runTest {
+            val store = FakePreferencesDataStore(preferencesOf(crashKey to false))
+            val crash = CrashReporting(store, reporter, isDebugBuild = false)
 
-        launch { crash.applyAtStartup() }
-        runCurrent() // startup is now parked on the read, holding the old value
-        launch { crash.setEnabled(false) }
-        runCurrent()
-        gate.complete(Unit)
-        advanceUntilIdle()
+            assertFalse(crash.enabled.first())
+            store.readFailure = IOException("transient")
 
-        assertEquals(
-            "the user's opt-out must be the last word the SDK hears",
-            listOf("collection=true", "collection=false", "delete"),
-            reporter.calls,
-        )
-        assertEquals(false, inner.snapshot()[crashKey])
-    }
-
-    @Test
-    fun `a transient read failure keeps showing a known opt-out`() = runTest {
-        val store = FakePreferencesDataStore(preferencesOf(crashKey to false))
-        val crash = CrashReporting(store, reporter, isDebugBuild = false)
-
-        assertFalse(crash.enabled.first())
-        store.readFailure = IOException("transient")
-
-        assertFalse(
-            "an unreadable store must not flip a known opt-out back to enabled",
-            crash.enabled.first(),
-        )
-    }
+            assertFalse(
+                "an unreadable store must not flip a known opt-out back to enabled",
+                crash.enabled.first(),
+            )
+        }
 }

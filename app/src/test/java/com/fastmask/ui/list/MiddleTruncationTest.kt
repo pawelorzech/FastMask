@@ -6,9 +6,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MiddleTruncationTest {
-
     private val longA = "aleksandra_wisniewska_kowalczyk_newsletter_2026_listopad_wyprzed.k3fz"
     private val longB = "aleksandra_wisniewska_kowalczyk_newsletter_2026_listopad_wyprzed.k3fa"
+
     private fun upTo(n: Int): (String) -> Boolean = { it.length <= n }
 
     @Test

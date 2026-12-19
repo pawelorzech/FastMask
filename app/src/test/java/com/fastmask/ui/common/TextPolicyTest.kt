@@ -5,7 +5,6 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TextPolicyTest {
-
     @Test
     fun `create treats blank as not set and trims the rest`() {
         assertNull("   ".trimToNull())

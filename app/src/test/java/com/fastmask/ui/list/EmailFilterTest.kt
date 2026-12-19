@@ -6,20 +6,30 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class EmailFilterTest {
-
-    private fun mask(id: String, state: EmailState) = MaskedEmail(
-        id = id, email = "$id@fastmail.com", state = state,
-        forDomain = null, description = null, createdBy = null,
-        url = null, emailPrefix = null, createdAt = null, lastMessageAt = null,
+    private fun mask(
+        id: String,
+        state: EmailState,
+    ) = MaskedEmail(
+        id = id,
+        email = "$id@fastmail.com",
+        state = state,
+        forDomain = null,
+        description = null,
+        createdBy = null,
+        url = null,
+        emailPrefix = null,
+        createdAt = null,
+        lastMessageAt = null,
     )
 
-    private val masks = listOf(
-        mask("a", EmailState.ENABLED),
-        mask("b", EmailState.PENDING),
-        mask("c", EmailState.DISABLED),
-        mask("d", EmailState.DELETED),
-        mask("e", EmailState.ENABLED),
-    )
+    private val masks =
+        listOf(
+            mask("a", EmailState.ENABLED),
+            mask("b", EmailState.PENDING),
+            mask("c", EmailState.DISABLED),
+            mask("d", EmailState.DELETED),
+            mask("e", EmailState.ENABLED),
+        )
 
     @Test
     fun `counts are exactly the sizes of what each filter admits`() {

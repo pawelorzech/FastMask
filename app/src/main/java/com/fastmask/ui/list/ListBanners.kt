@@ -22,20 +22,24 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun OfflineBanner(text: String, modifier: Modifier = Modifier) {
+internal fun OfflineBanner(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = ListGutter, vertical = 4.dp)
-            .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            // The one banner that changes what the data MEANS (these masks may no
-            // longer exist), so it announces itself as one phrase when it appears.
-            .semantics(mergeDescendants = true) {
-                liveRegion = LiveRegionMode.Polite
-                contentDescription = text
-            },
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(horizontal = ListGutter, vertical = 4.dp)
+                .clip(MaterialTheme.shapes.large)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                // The one banner that changes what the data MEANS (these masks may no
+                // longer exist), so it announces itself as one phrase when it appears.
+                .semantics(mergeDescendants = true) {
+                    liveRegion = LiveRegionMode.Polite
+                    contentDescription = text
+                },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {

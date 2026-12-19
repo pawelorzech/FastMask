@@ -4,11 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.width
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.outlined.Science
@@ -23,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -31,11 +31,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fastmask.R
-import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.core.QuietWriteFailure
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.ui.theme.FastMaskTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
-import com.fastmask.core.QuietWriteFailure
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -75,9 +75,10 @@ fun DemoBannerContent(
     // and the banner eats a third of the list, so stack it.
     val stacked = LocalDensity.current.fontScale >= STACKED_FONT_SCALE
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = if (stacked) 4.dp else 8.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(vertical = if (stacked) 4.dp else 8.dp),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -137,29 +138,30 @@ fun DemoBannerContent(
 private const val STACKED_FONT_SCALE = 1.5f
 
 @HiltViewModel
-class DemoBannerViewModel @Inject constructor(
-    private val sessionRepository: SessionRepository,
-) : ViewModel() {
+class DemoBannerViewModel
+    @Inject
+    constructor(
+        private val sessionRepository: SessionRepository,
+    ) : ViewModel() {
+        val session: StateFlow<Session> = sessionRepository.session
 
-    val session: StateFlow<Session> = sessionRepository.session
+        /** Observable so the banner's button is disabled while the sign-out runs. */
+        private val _exitInFlight = MutableStateFlow(false)
+        val exitInFlight: StateFlow<Boolean> = _exitInFlight.asStateFlow()
 
-    /** Observable so the banner's button is disabled while the sign-out runs. */
-    private val _exitInFlight = MutableStateFlow(false)
-    val exitInFlight: StateFlow<Boolean> = _exitInFlight.asStateFlow()
-
-    fun exitDemoMode(onDone: () -> Unit) {
-        // compareAndSet: two taps in one frame cannot both pass.
-        if (!_exitInFlight.compareAndSet(false, true)) return
-        viewModelScope.launch(QuietWriteFailure) {
-            try {
-                sessionRepository.signOut()
-                onDone()
-            } finally {
-                _exitInFlight.value = false
+        fun exitDemoMode(onDone: () -> Unit) {
+            // compareAndSet: two taps in one frame cannot both pass.
+            if (!_exitInFlight.compareAndSet(false, true)) return
+            viewModelScope.launch(QuietWriteFailure) {
+                try {
+                    sessionRepository.signOut()
+                    onDone()
+                } finally {
+                    _exitInFlight.value = false
+                }
             }
         }
     }
-}
 
 @Preview(name = "Demo banner", showBackground = true)
 @Composable

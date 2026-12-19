@@ -16,18 +16,18 @@ import javax.inject.Inject
 
 @HiltAndroidApp
 class FastMaskApplication : Application() {
-
     /**
      * A SupervisorJob alone does not stop an uncaught exception from reaching
      * the thread's default handler, which kills the process — during
      * `onCreate`, so before the app draws anything. The handler is what
      * actually makes these startup jobs non-fatal.
      */
-    private val startupErrorHandler = CoroutineExceptionHandler { _, error ->
-        if (BuildConfig.DEBUG) {
-            Log.w("FastMask", "Startup task failed", error)
+    private val startupErrorHandler =
+        CoroutineExceptionHandler { _, error ->
+            if (BuildConfig.DEBUG) {
+                Log.w("FastMask", "Startup task failed", error)
+            }
         }
-    }
 
     private val startupScope =
         CoroutineScope(SupervisorJob() + Dispatchers.IO + startupErrorHandler)

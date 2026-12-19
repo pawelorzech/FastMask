@@ -21,7 +21,6 @@ import org.junit.Test
  * scope. The fallback has to go.
  */
 class MaskedEmailScopeTest {
-
     private val mailCapability = "urn:ietf:params:jmap:mail"
     private val contactsCapability = "urn:ietf:params:jmap:contacts"
 
@@ -34,22 +33,26 @@ class MaskedEmailScopeTest {
         accounts = accounts,
     )
 
-    private fun account(vararg capabilities: String) = JmapAccount(
-        accountCapabilities = buildJsonObject {
-            capabilities.forEach { putJsonObject(it) { } }
-        },
-    )
+    private fun account(vararg capabilities: String) =
+        JmapAccount(
+            accountCapabilities =
+                buildJsonObject {
+                    capabilities.forEach { putJsonObject(it) { } }
+                },
+        )
 
     // --- the scope is present ----------------------------------------------
 
     @Test
     fun `primary masked email account is the account id`() {
-        val session = session(
-            primaryAccounts = mapOf(
-                mailCapability to "acc-mail",
-                FastmailEndpoints.MASKED_EMAIL_CAPABILITY to "acc-masked",
-            ),
-        )
+        val session =
+            session(
+                primaryAccounts =
+                    mapOf(
+                        mailCapability to "acc-mail",
+                        FastmailEndpoints.MASKED_EMAIL_CAPABILITY to "acc-masked",
+                    ),
+            )
 
         assertEquals("acc-masked", MaskedEmailScope.accountId(session))
     }
@@ -58,16 +61,19 @@ class MaskedEmailScopeTest {
 
     @Test
     fun `a token with only mail scope is rejected instead of borrowing the mail account`() {
-        val session = session(
-            primaryAccounts = mapOf(
-                mailCapability to "acc-mail",
-                contactsCapability to "acc-contacts",
-            ),
-            accounts = mapOf(
-                "acc-mail" to account(mailCapability),
-                "acc-contacts" to account(contactsCapability),
-            ),
-        )
+        val session =
+            session(
+                primaryAccounts =
+                    mapOf(
+                        mailCapability to "acc-mail",
+                        contactsCapability to "acc-contacts",
+                    ),
+                accounts =
+                    mapOf(
+                        "acc-mail" to account(mailCapability),
+                        "acc-contacts" to account(contactsCapability),
+                    ),
+            )
 
         assertNull(
             "a mail account id must never stand in for a masked-email account",
@@ -82,9 +88,10 @@ class MaskedEmailScopeTest {
 
     @Test
     fun `a blank masked email account id is rejected`() {
-        val session = session(
-            primaryAccounts = mapOf(FastmailEndpoints.MASKED_EMAIL_CAPABILITY to "   "),
-        )
+        val session =
+            session(
+                primaryAccounts = mapOf(FastmailEndpoints.MASKED_EMAIL_CAPABILITY to "   "),
+            )
 
         assertNull(MaskedEmailScope.accountId(session))
     }
@@ -95,11 +102,13 @@ class MaskedEmailScopeTest {
      */
     @Test
     fun `a lookalike capability key does not count as the masked email scope`() {
-        val session = session(
-            primaryAccounts = mapOf(
-                "${FastmailEndpoints.MASKED_EMAIL_CAPABILITY}v2" to "acc-other",
-            ),
-        )
+        val session =
+            session(
+                primaryAccounts =
+                    mapOf(
+                        "${FastmailEndpoints.MASKED_EMAIL_CAPABILITY}v2" to "acc-other",
+                    ),
+            )
 
         assertNull(MaskedEmailScope.accountId(session))
     }
@@ -116,25 +125,29 @@ class MaskedEmailScopeTest {
      */
     @Test
     fun `an account advertising the capability is used when the primary entry is missing`() {
-        val session = session(
-            primaryAccounts = mapOf(mailCapability to "acc-mail"),
-            accounts = mapOf(
-                "acc-mail" to account(mailCapability),
-                "acc-masked" to account(mailCapability, FastmailEndpoints.MASKED_EMAIL_CAPABILITY),
-            ),
-        )
+        val session =
+            session(
+                primaryAccounts = mapOf(mailCapability to "acc-mail"),
+                accounts =
+                    mapOf(
+                        "acc-mail" to account(mailCapability),
+                        "acc-masked" to account(mailCapability, FastmailEndpoints.MASKED_EMAIL_CAPABILITY),
+                    ),
+            )
 
         assertEquals("acc-masked", MaskedEmailScope.accountId(session))
     }
 
     @Test
     fun `multiple capable accounts are rejected when no primary account disambiguates them`() {
-        val session = session(
-            accounts = mapOf(
-                "acc-a" to account(FastmailEndpoints.MASKED_EMAIL_CAPABILITY),
-                "acc-b" to account(FastmailEndpoints.MASKED_EMAIL_CAPABILITY),
-            ),
-        )
+        val session =
+            session(
+                accounts =
+                    mapOf(
+                        "acc-a" to account(FastmailEndpoints.MASKED_EMAIL_CAPABILITY),
+                        "acc-b" to account(FastmailEndpoints.MASKED_EMAIL_CAPABILITY),
+                    ),
+            )
 
         assertNull(MaskedEmailScope.accountId(session))
     }
@@ -147,20 +160,22 @@ class MaskedEmailScopeTest {
      */
     @Test
     fun `a mail-only session does not authorize picking an account`() {
-        val session = session(
-            primaryAccounts = mapOf(mailCapability to "acc-mail"),
-            accounts = mapOf("acc-mail" to account(mailCapability)),
-        )
+        val session =
+            session(
+                primaryAccounts = mapOf(mailCapability to "acc-mail"),
+                accounts = mapOf("acc-mail" to account(mailCapability)),
+            )
 
         assertNull(MaskedEmailScope.accountId(session))
     }
 
     @Test
     fun `an empty masked email primary entry falls through to an account that advertises the scope`() {
-        val session = session(
-            primaryAccounts = mapOf(FastmailEndpoints.MASKED_EMAIL_CAPABILITY to ""),
-            accounts = mapOf("acc-masked" to account(FastmailEndpoints.MASKED_EMAIL_CAPABILITY)),
-        )
+        val session =
+            session(
+                primaryAccounts = mapOf(FastmailEndpoints.MASKED_EMAIL_CAPABILITY to ""),
+                accounts = mapOf("acc-masked" to account(FastmailEndpoints.MASKED_EMAIL_CAPABILITY)),
+            )
 
         assertEquals("acc-masked", MaskedEmailScope.accountId(session))
     }

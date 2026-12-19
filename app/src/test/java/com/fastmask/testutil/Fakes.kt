@@ -1,8 +1,8 @@
 package com.fastmask.testutil
 
+import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
-import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.UpdateMaskedEmailParams
@@ -12,8 +12,8 @@ import com.fastmask.domain.repository.SessionRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import java.time.Instant
 
 fun mask(
@@ -49,7 +49,6 @@ class FakeMaskedEmailRepository(
      */
     var singleResult: Result<MaskedEmail?>? = null,
 ) : MaskedEmailRepository {
-
     private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 64)
     override val changes: Flow<Unit> = _changes.asSharedFlow()
 
@@ -109,7 +108,10 @@ class FakeMaskedEmailRepository(
         return Result.success(mask("created"))
     }
 
-    override suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<Unit> {
+    override suspend fun updateMaskedEmail(
+        id: String,
+        params: UpdateMaskedEmailParams,
+    ): Result<Unit> {
         updateCalls++
         lastUpdateId = id
         lastUpdateParams = params
@@ -175,6 +177,8 @@ class FakeSessionRepository(
     }
 }
 
-class FakeAppLockSetting(var enabled: Boolean = false) : AppLockSetting {
+class FakeAppLockSetting(
+    var enabled: Boolean = false,
+) : AppLockSetting {
     override suspend fun isAppLockEnabled(): Boolean = enabled
 }

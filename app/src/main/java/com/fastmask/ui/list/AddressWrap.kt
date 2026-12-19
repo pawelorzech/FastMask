@@ -8,21 +8,31 @@ package com.fastmask.ui.list
  * Only for display: keep the plain address as the semantics text so TalkBack and
  * copy/search read the real address.
  */
-internal class AddressWrapParts(val local: String, val domain: String)
+internal class AddressWrapParts(
+    val local: String,
+    val domain: String,
+)
 
 internal fun addressWrapParts(address: String): AddressWrapParts {
     val at = address.indexOf('@')
     val local = if (at < 0) address else address.substring(0, at)
     val joined = joinedLocal(local)
-    return if (at < 0) AddressWrapParts(joined, "") else AddressWrapParts(joined + ZERO_WIDTH_SPACE, address.substring(at))
+    return if (at <
+        0
+    ) {
+        AddressWrapParts(joined, "")
+    } else {
+        AddressWrapParts(joined + ZERO_WIDTH_SPACE, address.substring(at))
+    }
 }
 
 internal const val WORD_JOINER = '⁠'
 internal const val ZERO_WIDTH_SPACE = '​'
 
 /** [local] with word joiners around its punctuation (the middle-cut ellipsis too), so lines fill up instead of breaking at `.`, `_` or `…`. */
-internal fun joinedLocal(local: String): String = buildString(local.length * 2) {
-    local.forEach { c ->
-        if (c.isLetterOrDigit()) append(c) else append(WORD_JOINER).append(c).append(WORD_JOINER)
+internal fun joinedLocal(local: String): String =
+    buildString(local.length * 2) {
+        local.forEach { c ->
+            if (c.isLetterOrDigit()) append(c) else append(WORD_JOINER).append(c).append(WORD_JOINER)
+        }
     }
-}

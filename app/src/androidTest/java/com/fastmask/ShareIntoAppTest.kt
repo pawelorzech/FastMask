@@ -22,7 +22,6 @@ import com.fastmask.testutil.launchOnFreshInstall
 import com.fastmask.testutil.string
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
-import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -31,6 +30,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import javax.inject.Inject
 
 /**
  * Text shared into FastMask (ACTION_SEND, text/plain) as the user experiences it:
@@ -52,7 +52,6 @@ import org.junit.runner.RunWith
 @HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
 class ShareIntoAppTest {
-
     @get:Rule(order = 0)
     val hiltRule = HiltAndroidRule(this)
 
@@ -187,12 +186,16 @@ class ShareIntoAppTest {
      * is also the list FAB's label.
      */
     private fun createScreenShown(): Boolean =
-        composeRule.onAllNodesWithContentDescription(string(R.string.create_email_domain_label))
-            .fetchSemanticsNodes().isNotEmpty()
+        composeRule
+            .onAllNodesWithContentDescription(string(R.string.create_email_domain_label))
+            .fetchSemanticsNodes()
+            .isNotEmpty()
 
     private fun listScreenShown(): Boolean =
-        composeRule.onAllNodesWithText(string(R.string.email_list_title))
-            .fetchSemanticsNodes().isNotEmpty()
+        composeRule
+            .onAllNodesWithText(string(R.string.email_list_title))
+            .fetchSemanticsNodes()
+            .isNotEmpty()
 
     private fun awaitCreateScreen() {
         composeRule.waitUntil(timeoutMillis = 10_000) { createScreenShown() }
@@ -208,9 +211,11 @@ class ShareIntoAppTest {
      * ImeAction off it.
      */
     private fun domainText(): String {
-        val config = composeRule.onNodeWithContentDescription(string(R.string.create_email_domain_label))
-            .fetchSemanticsNode()
-            .config
+        val config =
+            composeRule
+                .onNodeWithContentDescription(string(R.string.create_email_domain_label))
+                .fetchSemanticsNode()
+                .config
         return config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
     }
 

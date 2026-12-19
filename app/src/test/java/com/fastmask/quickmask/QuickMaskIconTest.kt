@@ -16,7 +16,6 @@ import kotlin.math.hypot
  * empty circle users reported.
  */
 class QuickMaskIconTest {
-
     private fun res(path: String) = File("src/main/res/$path")
 
     private val shortcutForeground = res("drawable/ic_shortcut_quick_mask_foreground.xml").readText()
@@ -57,11 +56,12 @@ class QuickMaskIconTest {
         val relative = vector("""<path android:pathData="m54,54h10v-20l-5,0z" />""")
         assertEquals(hypot(10.0, 20.0), maxRadiusFromCentre(relative), 1e-6)
 
-        val scaled = vector(
-            """<group android:scaleX="0.5" android:scaleY="0.5" android:pivotX="54" android:pivotY="54">
+        val scaled =
+            vector(
+                """<group android:scaleX="0.5" android:scaleY="0.5" android:pivotX="54" android:pivotY="54">
                  <path android:pathData="M54,54H94V64Z" />
                </group>""",
-        )
+            )
         assertEquals(hypot(20.0, 5.0), maxRadiusFromCentre(scaled), 1e-6)
     }
 
@@ -101,7 +101,11 @@ class QuickMaskIconTest {
         return PngInfo(intAt(16), intAt(20), bytes[25].toInt() in setOf(4, 6))
     }
 
-    private data class PngInfo(val width: Int, val height: Int, val hasAlpha: Boolean)
+    private data class PngInfo(
+        val width: Int,
+        val height: Int,
+        val hasAlpha: Boolean,
+    )
 
     private fun vector(body: String) = "<vector>$body</vector>"
 
@@ -120,8 +124,9 @@ class QuickMaskIconTest {
                 name == "group" && closing.isNotEmpty() -> groups.removeLast()
                 name == "group" -> groups.addLast(groupTransform(attrs, groups.lastOrNull()))
                 else -> {
-                    val data = Regex("""android:pathData="([^"]*)"""").find(attrs)?.groupValues?.get(1)
-                        ?: error("no pathData in <path $attrs>")
+                    val data =
+                        Regex("""android:pathData="([^"]*)"""").find(attrs)?.groupValues?.get(1)
+                            ?: error("no pathData in <path $attrs>")
                     val transform = groups.lastOrNull()
                     for ((x, y) in outlinePoints(data)) {
                         val (tx, ty) = transform?.apply(x, y) ?: (x to y)
@@ -144,29 +149,47 @@ class QuickMaskIconTest {
         val parent: GroupTransform?,
     ) {
         /** A group's own transform applies first, then its parents'. */
-        fun apply(x: Double, y: Double): Pair<Double, Double> {
+        fun apply(
+            x: Double,
+            y: Double,
+        ): Pair<Double, Double> {
             val tx = scaleX * (x - pivotX) + pivotX + translateX
             val ty = scaleY * (y - pivotY) + pivotY + translateY
             return parent?.apply(tx, ty) ?: (tx to ty)
         }
     }
 
-    private fun groupTransform(attrs: String, parent: GroupTransform?): GroupTransform {
-        fun attr(name: String, default: Double) =
-            Regex("""android:$name="(-?[\d.]+)(?:dp)?"""").find(attrs)?.groupValues?.get(1)?.toDouble() ?: default
+    private fun groupTransform(
+        attrs: String,
+        parent: GroupTransform?,
+    ): GroupTransform {
+        fun attr(
+            name: String,
+            default: Double,
+        ) = Regex("""android:$name="(-?[\d.]+)(?:dp)?"""")
+            .find(attrs)
+            ?.groupValues
+            ?.get(1)
+            ?.toDouble() ?: default
         assertEquals("a group rotation is not measured; extend the test first", 0.0, attr("rotation", 0.0), 0.0)
         return GroupTransform(
-            attr("scaleX", 1.0), attr("scaleY", 1.0),
-            attr("pivotX", 0.0), attr("pivotY", 0.0),
-            attr("translateX", 0.0), attr("translateY", 0.0),
+            attr("scaleX", 1.0),
+            attr("scaleY", 1.0),
+            attr("pivotX", 0.0),
+            attr("pivotY", 0.0),
+            attr("translateX", 0.0),
+            attr("translateY", 0.0),
             parent,
         )
     }
 
     /** Vertices plus points sampled along every curve segment of an SVG-style path. */
     private fun outlinePoints(pathData: String): List<Pair<Double, Double>> {
-        val tokens = Regex("""[MmLlHhVvCcSsQqTtZzAa]|-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?""")
-            .findAll(pathData).map { it.value }.toList()
+        val tokens =
+            Regex("""[MmLlHhVvCcSsQqTtZzAa]|-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?""")
+                .findAll(pathData)
+                .map { it.value }
+                .toList()
         val points = mutableListOf<Pair<Double, Double>>()
         var i = 0
         var cmd = ' '
@@ -176,6 +199,7 @@ class QuickMaskIconTest {
         var startY = 0.0
         var lastCtrl: Pair<Double, Double>? = null // previous curve's last control point, for S/T
         var lastWasCubic = false
+
         fun num() = tokens[i++].toDouble()
 
         while (i < tokens.size) {
@@ -192,34 +216,63 @@ class QuickMaskIconTest {
             var cubic = false
             var quad = false
             when (upper) {
-                'M' -> { x = ox + num(); y = oy + num(); startX = x; startY = y; points += x to y }
-                'L' -> { x = ox + num(); y = oy + num(); points += x to y }
-                'H' -> { x = ox + num(); points += x to y }
-                'V' -> { y = oy + num(); points += x to y }
+                'M' -> {
+                    x = ox + num()
+                    y = oy + num()
+                    startX = x
+                    startY = y
+                    points += x to y
+                }
+                'L' -> {
+                    x = ox + num()
+                    y = oy + num()
+                    points += x to y
+                }
+                'H' -> {
+                    x = ox + num()
+                    points += x to y
+                }
+                'V' -> {
+                    y = oy + num()
+                    points += x to y
+                }
                 'C', 'S' -> {
                     val from = x to y
-                    val c1 = when {
-                        upper == 'C' -> (ox + num()) to (oy + num())
-                        lastWasCubic -> (2 * x - lastCtrl!!.first) to (2 * y - lastCtrl!!.second)
-                        else -> from
-                    }
+                    val c1 =
+                        when {
+                            upper == 'C' -> (ox + num()) to (oy + num())
+                            lastWasCubic -> (2 * x - lastCtrl!!.first) to (2 * y - lastCtrl!!.second)
+                            else -> from
+                        }
                     val c2 = (ox + num()) to (oy + num())
                     val end = (ox + num()) to (oy + num())
                     points += sample { t -> bezier(t, listOf(from, c1, c2, end)) }
-                    lastCtrl = c2; x = end.first; y = end.second; cubic = true
+                    lastCtrl = c2
+                    x = end.first
+                    y = end.second
+                    cubic = true
                 }
                 'Q', 'T' -> {
                     val from = x to y
-                    val c1 = when {
-                        upper == 'Q' -> (ox + num()) to (oy + num())
-                        !lastWasCubic && lastCtrl != null -> (2 * x - lastCtrl!!.first) to (2 * y - lastCtrl!!.second)
-                        else -> from
-                    }
+                    val c1 =
+                        when {
+                            upper == 'Q' -> (ox + num()) to (oy + num())
+                            !lastWasCubic && lastCtrl != null ->
+                                (2 * x - lastCtrl!!.first) to
+                                    (2 * y - lastCtrl!!.second)
+                            else -> from
+                        }
                     val end = (ox + num()) to (oy + num())
                     points += sample { t -> bezier(t, listOf(from, c1, end)) }
-                    lastCtrl = c1; x = end.first; y = end.second; quad = true
+                    lastCtrl = c1
+                    x = end.first
+                    y = end.second
+                    quad = true
                 }
-                'Z' -> { x = startX; y = startY }
+                'Z' -> {
+                    x = startX
+                    y = startY
+                }
                 else -> error("path command '$cmd' is not supported by the outline measurement")
             }
             lastWasCubic = cubic
@@ -228,16 +281,19 @@ class QuickMaskIconTest {
         return points
     }
 
-    private fun sample(at: (Double) -> Pair<Double, Double>): List<Pair<Double, Double>> =
-        (0..CURVE_SAMPLES).map { at(it.toDouble() / CURVE_SAMPLES) }
+    private fun sample(at: (Double) -> Pair<Double, Double>): List<Pair<Double, Double>> = (0..CURVE_SAMPLES).map { at(it.toDouble() / CURVE_SAMPLES) }
 
     /** De Casteljau evaluation of a Bézier of any order at [t]. */
-    private fun bezier(t: Double, controls: List<Pair<Double, Double>>): Pair<Double, Double> {
+    private fun bezier(
+        t: Double,
+        controls: List<Pair<Double, Double>>,
+    ): Pair<Double, Double> {
         var pts = controls
         while (pts.size > 1) {
-            pts = pts.zipWithNext { a, b ->
-                (a.first + (b.first - a.first) * t) to (a.second + (b.second - a.second) * t)
-            }
+            pts =
+                pts.zipWithNext { a, b ->
+                    (a.first + (b.first - a.first) * t) to (a.second + (b.second - a.second) * t)
+                }
         }
         return pts.single()
     }

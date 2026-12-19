@@ -32,7 +32,10 @@ import com.fastmask.ui.theme.FastMaskTheme
 
 /** The label is the non-colour channel for the state. */
 @Composable
-fun StateChip(state: EmailState, modifier: Modifier = Modifier) {
+fun StateChip(
+    state: EmailState,
+    modifier: Modifier = Modifier,
+) {
     val motion = MaterialTheme.motionScheme
     val pair = state.statusColors()
     val containerColor by animateColorAsState(
@@ -52,13 +55,14 @@ fun StateChip(state: EmailState, modifier: Modifier = Modifier) {
     val sizeSpec = motion.defaultSpatialSpec<IntSize>()
 
     Box(
-        modifier = modifier
-            // A floor, not a fixed height: at 200% font the label is taller than 24dp and a
-            // fixed height would clip it.
-            .defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
-            .clip(CircleShape)
-            .background(containerColor)
-            .padding(horizontal = 10.dp, vertical = 2.dp),
+        modifier =
+            modifier
+                // A floor, not a fixed height: at 200% font the label is taller than 24dp and a
+                // fixed height would clip it.
+                .defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
+                .clip(CircleShape)
+                .background(containerColor)
+                .padding(horizontal = 10.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
         AnimatedContent(
