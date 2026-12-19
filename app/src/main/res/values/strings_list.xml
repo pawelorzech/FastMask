@@ -6,4 +6,5 @@
     <string name="list_section_this_month">This month</string>
     <string name="list_section_earlier">Earlier</string>
     <string name="list_fab_close_menu">Close menu</string>
+    <string name="list_more_actions">More actions</string>
 </resources>

@@ -1,6 +1,5 @@
 package com.fastmask.domain.repository
 
-import android.app.Activity
 import com.fastmask.domain.model.ProStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,8 +26,6 @@ interface ProRepository {
     suspend fun refresh(): RefreshResult
 
     suspend fun getProduct(): ProProduct?
-
-    suspend fun purchase(activity: Activity): PurchaseLaunch
 
     suspend fun restore(): RestoreResult
 }

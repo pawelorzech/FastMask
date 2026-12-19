@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="more_apps_title">Geliştiriciden daha fazlası</string>
+    <string name="more_apps_summary">%1$d diğer uygulama</string>
     <string name="more_apps_tagline_stash">Sonra oku, çevrimdışı, bir kez öde</string>
     <string name="more_apps_tagline_skim">FreshRSS ve Miniflux için RSS okuyucu</string>
     <string name="more_apps_tagline_nib">Ghost için mikroblog istemcisi</string>
