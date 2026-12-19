@@ -566,6 +566,55 @@ class MaskedEmailCacheUnitTest {
         assertEquals("m2", reader.peekMemory("m2")?.id)
     }
 
+    @Test
+    fun `refreshWithState preserves jmapState in memory before flush and restores it on cold read`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            storage = plainStorage(),
+        )
+        val m1 = mask("m1")
+        val m2 = mask("m2")
+
+        var observedInitial: CachedSnapshotState? = CachedSnapshotState(CachedMasks(emptyList(), takenAt), "sentinel")
+        val first = cache.refreshWithState(owner, takenAt) { current ->
+            observedInitial = current
+            Result.success(SyncedMasks(masks = listOf(m1), jmapState = "state-1"))
+        }
+
+        assertNull(observedInitial)
+        assertEquals(listOf(m1), first.getOrThrow())
+        // Before disk flush completes, readWithState serves the unwritten in-memory snapshot + jmapState.
+        val beforeFlush = cache.readWithState(owner)
+        assertEquals("state-1", beforeFlush?.jmapState)
+        assertEquals(listOf(m1), beforeFlush?.masks?.masks)
+
+        // A second refreshWithState before flush sees the prior jmapState from memory.
+        var observedBeforeSecond: CachedSnapshotState? = null
+        cache.refreshWithState(owner, takenAt.plusSeconds(10)) { current ->
+            observedBeforeSecond = current
+            Result.success(SyncedMasks(masks = listOf(m1, m2), jmapState = "state-2"))
+        }
+        assertEquals("state-1", observedBeforeSecond?.jmapState)
+
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+
+        // Cold instance reads masks and jmapState from disk.
+        val coldReader = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            storage = plainStorage(),
+        )
+        val restored = coldReader.readWithState(owner)
+        assertEquals("state-2", restored?.jmapState)
+        assertEquals(listOf("m1", "m2"), restored?.masks?.masks?.map { it.id })
+        assertEquals("m2", coldReader.peekMemory("m2")?.id)
+    }
+
     /**
      * Before-and-after benchmark on a 500-mask dataset comparing:
      * - Baseline (single shared lock across peekMemory + synchronous encrypted write in refresh + linear scan)
