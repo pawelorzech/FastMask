@@ -118,7 +118,7 @@ fun LoginScreen(
         viewModel.events.collect { event ->
             when (event) {
                 is LoginEvent.LoginSuccess -> onLoginSuccess()
-                is LoginEvent.EnterDemo -> onEnterDemo()
+                is LoginEvent.EnterDemo -> if (!isModal) onEnterDemo()
             }
         }
     }
@@ -151,7 +151,7 @@ fun LoginScreen(
                     .addCategory(Intent.CATEGORY_BROWSABLE),
             )
         },
-        onEnterDemo = viewModel::enterDemoMode,
+        onEnterDemo = if (isModal) ({}) else viewModel::enterDemoMode,
         onBack = onNavigateBack ?: { backDispatcher?.onBackPressed(); Unit },
     )
 }
@@ -360,18 +360,20 @@ internal fun LoginContent(
                 modifier = Modifier.padding(top = 20.dp),
             )
 
-            TextButton(
-                onClick = onEnterDemo,
-                enabled = !uiState.isLoading,
-                shapes = ButtonDefaults.shapes(),
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-            ) {
-                ButtonLoadingLabel(
-                    loading = demoBusy,
-                    loadingDescription = working,
-                    label = stringResource(R.string.login_try_demo),
-                    style = ButtonLoadingStyle.Crossfade,
-                )
+            if (!isModal) {
+                TextButton(
+                    onClick = onEnterDemo,
+                    enabled = !uiState.isLoading,
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                ) {
+                    ButtonLoadingLabel(
+                        loading = demoBusy,
+                        loadingDescription = working,
+                        label = stringResource(R.string.login_try_demo),
+                        style = ButtonLoadingStyle.Crossfade,
+                    )
+                }
             }
         }
     }
