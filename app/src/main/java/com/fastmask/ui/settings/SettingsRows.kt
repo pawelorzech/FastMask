@@ -7,6 +7,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -126,39 +127,48 @@ internal fun SettingsToggleRow(
     label: String,
     supporting: String,
     leading: @Composable () -> Unit,
-    checked: Boolean,
+    checked: Boolean?,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
     SegmentedRow(
         index = index,
         count = count,
-        checked = checked,
-        onCheckedChange = { enabled ->
-            haptic.performHapticFeedback(
-                if (enabled) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-            )
-            onCheckedChange(enabled)
-        },
+        checked = checked ?: false,
+        onCheckedChange =
+            checked?.let {
+                { enabled ->
+                    haptic.performHapticFeedback(
+                        if (enabled) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
+                    )
+                    onCheckedChange(enabled)
+                }
+            },
         leading = leading,
         supporting = { Text(supporting) },
         trailing = {
-            Switch(
-                checked = checked,
-                onCheckedChange = null,
-                thumbContent =
-                    if (checked) {
-                        {
-                            Icon(
-                                imageVector = Icons.Filled.Check,
-                                contentDescription = null,
-                                modifier = Modifier.size(SwitchDefaults.IconSize),
-                            )
-                        }
-                    } else {
-                        null
-                    },
-            )
+            if (checked != null) {
+                Switch(
+                    checked = checked,
+                    onCheckedChange = null,
+                    thumbContent =
+                        if (checked) {
+                            {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                )
+            } else {
+                // Reserve standard Material 3 Switch bounds while loading so the row
+                // never shifts layout or flashes an opposite switch position.
+                Spacer(Modifier.size(width = 52.dp, height = 32.dp))
+            }
         },
         headline = { Text(label) },
     )

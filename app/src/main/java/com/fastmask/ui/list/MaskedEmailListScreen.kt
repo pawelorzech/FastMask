@@ -80,7 +80,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -399,12 +398,7 @@ fun MaskedEmailListScreen(
             onTutorialBounds = { target, bounds ->
                 tutorialBounds[target] = bounds.translate(-containerOrigin)
             },
-            demoBanner = {
-                DemoBanner(
-                    onSignInClick = onSignInFromBanner,
-                    modifier = Modifier.padding(horizontal = ListGutter),
-                )
-            },
+            demoBanner = { DemoBanner(onSignInClick = onSignInFromBanner, modifier = Modifier.padding(horizontal = ListGutter)) },
             // The scrim blocks touch but not screen readers: hide the subtree from
             // TalkBack while the tutorial is up.
             modifier = if (showTutorial) Modifier.clearAndSetSemantics { } else Modifier,
@@ -628,16 +622,8 @@ internal fun MaskedEmailListContent(
                                     } else {
                                         Modifier
                                     },
-                                ).then(
-                                    if (compactHeight) {
-                                        Modifier.draggable(
-                                            headerState.dragState,
-                                            Orientation.Vertical,
-                                        )
-                                    } else {
-                                        Modifier
-                                    },
-                                ).drawBehind {
+                                ).then(if (compactHeight) Modifier.draggable(headerState.dragState, Orientation.Vertical) else Modifier)
+                                .drawBehind {
                                     val headerColor =
                                         if (compactHeight) {
                                             background
@@ -667,14 +653,7 @@ internal fun MaskedEmailListContent(
                             modifier =
                                 Modifier.onGloballyPositioned { coords ->
                                     val full = coords.boundsInRoot()
-                                    onTutorialBounds(
-                                        TutorialTarget.FILTER,
-                                        full.copy(
-                                            left = full.left + gutterPx,
-                                            right =
-                                                full.right - gutterPx,
-                                        ),
-                                    )
+                                    onTutorialBounds(TutorialTarget.FILTER, full.copy(left = full.left + gutterPx, right = full.right - gutterPx))
                                 },
                         )
 

@@ -8,12 +8,12 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.preferencesOf
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.crash.CrashReporter
+import com.fastmask.domain.crash.CrashReportingSetting
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
@@ -42,7 +42,7 @@ class CrashReporting(
     private val reporter: CrashReporter,
     private val isDebugBuild: Boolean,
     private val onFailure: (Throwable) -> Unit = {},
-) {
+) : CrashReportingSetting {
     private sealed interface Stored {
         data class Value(
             val enabled: Boolean,
@@ -90,7 +90,7 @@ class CrashReporting(
      * transient read failure must not flip a known opt-out back to "enabled".
      * With no prior answer it falls back to the default.
      */
-    val enabled: Flow<Boolean>
+    override val enabled: Flow<Boolean>
         get() =
             stored.map { current ->
                 if (current == Stored.Unreadable) {
@@ -99,10 +99,6 @@ class CrashReporting(
                     current.enabledOrDefault
                 }
             }
-
-    fun enabledBlocking(): Boolean =
-        lastKnown?.enabledOrDefault
-            ?: runCatching { runBlocking { enabled.first() } }.getOrDefault(DEFAULT_ENABLED)
 
     /**
      * Crashlytics auto-initialises with collection on, so the stored opt-out has
@@ -127,7 +123,7 @@ class CrashReporting(
      * (full disk) still leaves collection stopped for this session instead of
      * turning the opt-out into a silent no-op.
      */
-    suspend fun setEnabled(enabled: Boolean) {
+    override suspend fun setEnabled(enabled: Boolean) {
         applyLock.withLock {
             runSuspendCatching { applyToSdk(enabled) }.onFailure(onFailure)
             dataStore.edit { preferences -> preferences[KEY] = enabled }

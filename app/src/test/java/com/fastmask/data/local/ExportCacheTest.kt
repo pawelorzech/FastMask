@@ -1,6 +1,7 @@
 package com.fastmask.data.local
 
 import android.content.Context
+import com.fastmask.domain.repository.ExportOutcome
 import com.fastmask.testutil.mask
 import io.mockk.every
 import io.mockk.mockk

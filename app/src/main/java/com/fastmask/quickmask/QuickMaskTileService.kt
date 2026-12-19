@@ -17,8 +17,8 @@ class QuickMaskTileService : TileService() {
     override fun onClick() {
         super.onClick()
         unlockAndRun {
-            runner.createFromTile {
-                openAppAndCollapse()
+            runner.createFromTile { pendingQuickMaskNonce ->
+                openAppAndCollapse(pendingQuickMaskNonce)
                 true
             }
         }
@@ -52,12 +52,28 @@ class QuickMaskTileService : TileService() {
      * Suppressed here only, and only for that branch.
      */
     @SuppressLint("StartActivityAndCollapseDeprecated")
-    private fun openAppAndCollapse() {
+    private fun openAppAndCollapse(pendingQuickMaskNonce: String?) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startActivityAndCollapse(createAppPendingIntent(this, QuickMaskSlot.TILE_HAND_OFF))
+            val pendingIntent =
+                if (pendingQuickMaskNonce != null) {
+                    createPendingQuickMaskPendingIntent(
+                        this,
+                        QuickMaskSlot.TILE_HAND_OFF,
+                        pendingQuickMaskNonce,
+                    )
+                } else {
+                    createAppPendingIntent(this, QuickMaskSlot.TILE_HAND_OFF)
+                }
+            startActivityAndCollapse(pendingIntent)
         } else {
+            val intent =
+                if (pendingQuickMaskNonce != null) {
+                    createPendingQuickMaskLaunchIntent(this, pendingQuickMaskNonce)
+                } else {
+                    createAppLaunchIntent(this)
+                }
             @Suppress("DEPRECATION")
-            startActivityAndCollapse(createAppLaunchIntent(this))
+            startActivityAndCollapse(intent)
         }
     }
 }

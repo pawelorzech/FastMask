@@ -6,6 +6,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fastmask.R
+import com.fastmask.core.platform.ProPurchaseLauncher
 import com.fastmask.domain.analytics.MonetizationAnalytics
 import com.fastmask.domain.analytics.MonetizationEvent
 import com.fastmask.domain.model.ProStatus
@@ -35,6 +36,7 @@ class ProViewModel
     @Inject
     constructor(
         private val proRepository: ProRepository,
+        private val purchaseLauncher: ProPurchaseLauncher,
         private val analytics: MonetizationAnalytics,
         savedStateHandle: SavedStateHandle,
     ) : ViewModel() {
@@ -114,7 +116,7 @@ class ProViewModel
             // A stale grace timer from an earlier sheet must not clear this one's spinner.
             resumeJob?.cancel()
             viewModelScope.launch {
-                when (proRepository.purchase(activity)) {
+                when (purchaseLauncher.purchase(activity)) {
                     PurchaseLaunch.LAUNCHED -> purchaseLaunched = true
                     PurchaseLaunch.ALREADY_OWNED -> {
                         // Unlocked by this tap (bought elsewhere on this Play account); an

@@ -88,16 +88,6 @@ object FastMaskAdaptiveRules {
      */
     fun usesWorkspace(info: FastMaskAdaptiveInfo): Boolean = info.widthClass != FastMaskWidthClass.COMPACT && info.heightClass != FastMaskHeightClass.COMPACT
 
-    fun paneCount(info: FastMaskAdaptiveInfo): Int =
-        when (info.widthClass) {
-            FastMaskWidthClass.EXTRA_LARGE,
-            FastMaskWidthClass.LARGE,
-            FastMaskWidthClass.EXPANDED,
-            -> 2
-            FastMaskWidthClass.MEDIUM -> if (info.posture.hasSeparatingVerticalHinge) 2 else 1
-            FastMaskWidthClass.COMPACT -> 1
-        }
-
     /**
      * Panes only ever sit side by side: forcing [maxVerticalPartitions] = 1 avoids stacking
      * the detail pane below the list on tall portrait tablets.

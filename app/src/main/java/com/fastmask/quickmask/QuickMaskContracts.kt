@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.fastmask.MainActivity
+import java.util.UUID
 
 /**
  * QuickMaskActivity is not exported, so nothing outside this package can start
@@ -86,12 +87,93 @@ internal const val QUICK_MASK_PENDING_FLAGS: Int =
 
 internal const val EXTRA_QUICK_MASK_ID: String = "quick_mask_id"
 
+internal const val EXTRA_PENDING_ACTION: String = "com.fastmask.extra.PENDING_ACTION"
+internal const val EXTRA_QUICK_MASK_NONCE: String = "com.fastmask.extra.QUICK_MASK_NONCE"
+
+/**
+ * Typed pending action attached to [MainActivity] handoff intents when Quick Mask
+ * creation must wait behind [com.fastmask.ui.lock.AppLockGate].
+ */
+internal enum class PendingQuickMaskAction(
+    val wireValue: String,
+) {
+    CREATE_MASK("create_mask"),
+    ;
+
+    companion object {
+        fun fromWireValue(value: String?): PendingQuickMaskAction? = entries.firstOrNull { it.wireValue == value }
+    }
+}
+
+/**
+ * Bounded, one-time in-process nonce store for `LockRequired` handoffs.
+ *
+ * [MainActivity] stays `android:exported="true"`, so any app on the device can
+ * send it an intent carrying [EXTRA_PENDING_ACTION]. Requiring a random nonce
+ * issued inside this process and consumed at most once prevents external apps
+ * from forging mask creation or replaying an old intent.
+ */
+internal class QuickMaskNonceStore(
+    private val maxEntries: Int = MAX_PENDING_NONCES,
+) {
+    private val lock = Any()
+    private val nonces = LinkedHashMap<String, Unit>(maxEntries)
+
+    fun issue(): String =
+        synchronized(lock) {
+            val nonce = UUID.randomUUID().toString()
+            nonces[nonce] = Unit
+            while (nonces.size > maxEntries) {
+                val eldest = nonces.keys.iterator()
+                eldest.next()
+                eldest.remove()
+            }
+            nonce
+        }
+
+    fun contains(nonce: String?): Boolean {
+        if (nonce.isNullOrBlank()) return false
+        return synchronized(lock) { nonces.containsKey(nonce) }
+    }
+
+    fun consume(nonce: String?): Boolean {
+        if (nonce.isNullOrBlank()) return false
+        return synchronized(lock) { nonces.remove(nonce) != null }
+    }
+
+    private companion object {
+        const val MAX_PENDING_NONCES = 32
+    }
+}
+
+internal val QuickMaskHandoffNonces = QuickMaskNonceStore()
+
 internal fun createAppLaunchIntent(context: Context): Intent {
     val launchIntent =
         context.packageManager.getLaunchIntentForPackage(context.packageName)
             ?: Intent(context, MainActivity::class.java)
     return launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }
+
+/**
+ * Explicit [MainActivity] launch intent carrying a verified pending Quick Mask
+ * action. The nonce is also encoded in the data URI so [Intent.filterEquals]
+ * distinguishes pending handoff PendingIntents from plain app-open intents.
+ */
+internal fun createPendingQuickMaskLaunchIntent(
+    context: Context,
+    nonce: String,
+): Intent =
+    createAppLaunchIntent(context)
+        .setData(
+            Uri
+                .Builder()
+                .scheme("fastmask")
+                .authority("quickmask-pending")
+                .appendPath(nonce)
+                .build(),
+        ).putExtra(EXTRA_PENDING_ACTION, PendingQuickMaskAction.CREATE_MASK.wireValue)
+        .putExtra(EXTRA_QUICK_MASK_NONCE, nonce)
 
 internal fun createAppPendingIntent(
     context: Context,
@@ -108,6 +190,25 @@ internal fun createAppPendingIntent(
     context: Context,
     slot: QuickMaskSlot.OpensApp,
 ): PendingIntent = createAppPendingIntent(context, slot.openRequestCode)
+
+internal fun createPendingQuickMaskPendingIntent(
+    context: Context,
+    slot: QuickMaskSlot.OpensApp,
+    nonce: String,
+): PendingIntent =
+    PendingIntent.getActivity(
+        context,
+        slot.openRequestCode,
+        createPendingQuickMaskLaunchIntent(context, nonce),
+        QUICK_MASK_PENDING_FLAGS,
+    )
+
+internal fun extractPendingQuickMaskNonce(intent: Intent?): String? {
+    if (intent == null) return null
+    val action = PendingQuickMaskAction.fromWireValue(intent.getStringExtra(EXTRA_PENDING_ACTION))
+    if (action != PendingQuickMaskAction.CREATE_MASK) return null
+    return intent.getStringExtra(EXTRA_QUICK_MASK_NONCE)?.takeIf { it.isNotBlank() }
+}
 
 /**
  * The mask id is also encoded in the data URI: Intent.filterEquals ignores

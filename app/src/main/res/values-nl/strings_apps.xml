@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="more_apps_title">Meer van de maker</string>
+    <string name="more_apps_summary">%1$d andere apps</string>
     <string name="more_apps_tagline_stash">Later lezen, offline, eenmalig betalen</string>
     <string name="more_apps_tagline_skim">RSS-lezer voor FreshRSS en Miniflux</string>
     <string name="more_apps_tagline_nib">Microblogclient voor Ghost</string>

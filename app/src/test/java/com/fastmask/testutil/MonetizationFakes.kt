@@ -1,6 +1,7 @@
 package com.fastmask.testutil
 
 import android.app.Activity
+import com.fastmask.core.platform.ProPurchaseLauncher
 import com.fastmask.data.billing.BillingDataSource
 import com.fastmask.data.billing.BillingErrorCode
 import com.fastmask.data.billing.BillingPurchase
@@ -81,7 +82,8 @@ class FakeBillingDataSource : BillingDataSource {
 
 class FakeProRepository(
     initialStatus: ProStatus = ProStatus.FREE,
-) : ProRepository {
+) : ProRepository,
+    ProPurchaseLauncher {
     val statusFlow = MutableStateFlow(initialStatus)
     override val proStatus: StateFlow<ProStatus> = statusFlow.asStateFlow()
 

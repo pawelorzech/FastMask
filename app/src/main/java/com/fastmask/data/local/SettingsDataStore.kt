@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.NotificationPromptSetting
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -35,15 +36,16 @@ class SettingsDataStore
     @Inject
     constructor(
         @ApplicationContext private val context: Context,
-    ) : NotificationPromptSetting {
+    ) : NotificationPromptSetting,
+        AccentSetting {
         private val accentKey = stringPreferencesKey("accent")
 
-        val accent: Flow<Accent> =
+        override val accent: Flow<Accent> =
             context.settingsDataStore.data.map { preferences ->
                 Accent.fromName(preferences[accentKey])
             }
 
-        suspend fun setAccent(accent: Accent) {
+        override suspend fun setAccent(accent: Accent) {
             context.settingsDataStore.edit { preferences ->
                 preferences[accentKey] = accent.name
             }

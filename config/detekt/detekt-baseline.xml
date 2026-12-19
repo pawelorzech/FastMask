@@ -44,6 +44,7 @@
     <ID>LongMethod:MasksWorkspace.kt$@Composable fun MasksWorkspace( onNavigateToSettings: () -&gt; Unit, onSignInFromBanner: () -&gt; Unit, onReauthenticate: () -&gt; Unit, externalPendingResult: ListResult? = null, onExternalResultConsumed: (ListResult) -&gt; Unit = {}, workspaceViewModel: WorkspaceViewModel = hiltViewModel(), listViewModel: MaskedEmailListViewModel = hiltViewModel(), modifier: Modifier = Modifier, )</ID>
     <ID>LongMethod:NavMotionTest.kt$NavMotionTest$@Test fun `every navigation edge resolves to its logical M3 Expressive style and layer roles`()</ID>
     <ID>LongMethod:NavScreen.kt$@Composable private fun AnimatedContentScope.ScreenTransitionLayer( entryId: String, layerRole: (String) -&gt; TransitionLayerRole, content: @Composable () -&gt; Unit, )</ID>
+    <ID>LongMethod:NetworkModuleTest.kt$NetworkModuleTest$@Test fun `provideRetrofit serializes JmapRequest and deserializes JmapResponse`()</ID>
     <ID>LongMethod:ProScreen.kt$@Composable internal fun ProContent( state: ProUiState, snackbarHostState: SnackbarHostState, celebrate: Boolean, onClose: () -&gt; Unit, onBuy: () -&gt; Unit, onRetry: () -&gt; Unit, onRestore: () -&gt; Unit, onOpenLink: (String) -&gt; Unit, )</ID>
     <ID>LongMethod:QuickMaskIconTest.kt$QuickMaskIconTest$private fun outlinePoints(pathData: String): List&lt;Pair&lt;Double, Double&gt;&gt;</ID>
     <ID>LongMethod:SettingsScreen.kt$@Composable internal fun SettingsContent( state: SettingsViewState, snackbarHostState: SnackbarHostState, callbacks: SettingsCallbacks, )</ID>
@@ -54,14 +55,14 @@
     <ID>LongParameterList:DetailMotion.kt$Motion$( val fastEffects: FiniteAnimationSpec&lt;Float&gt;, val defaultEffects: FiniteAnimationSpec&lt;Float&gt;, val fastSpatial: FiniteAnimationSpec&lt;Float&gt;, val defaultSpatial: FiniteAnimationSpec&lt;Float&gt;, val fastSpatialOffset: FiniteAnimationSpec&lt;IntOffset&gt;, val defaultSpatialOffset: FiniteAnimationSpec&lt;IntOffset&gt;, val fastSpatialSize: FiniteAnimationSpec&lt;IntSize&gt;, val defaultSpatialSize: FiniteAnimationSpec&lt;IntSize&gt;, )</ID>
     <ID>LongParameterList:LoginScreen.kt$( uiState: LoginUiState, showToken: Boolean, settingsOpenFailed: Boolean, onTokenChange: (String) -&gt; Unit, onToggleShowToken: () -&gt; Unit, onPaste: () -&gt; Unit, onLogin: () -&gt; Unit, onOpenTokenSettings: () -&gt; Unit, onEnterDemo: () -&gt; Unit, onBack: () -&gt; Unit, isModal: Boolean = false, initiallyExpanded: Boolean = false, )</ID>
     <ID>LongParameterList:MaskList.kt$( uiState: MaskedEmailListUiState, listState: LazyListState, highlightEmail: String?, onRefresh: () -&gt; Unit, onRowOpen: (MaskedEmail) -&gt; Unit, onRowCopy: (MaskedEmail) -&gt; Boolean, onTutorialBounds: (TutorialTarget, Rect) -&gt; Unit, demoBanner: @Composable () -&gt; Unit, selectedEmailId: String? = null, inPane: Boolean = false, onRowToggleState: ((MaskedEmail) -&gt; Unit)? = null, onRowRequestArchive: ((MaskedEmail) -&gt; Unit)? = null, )</ID>
+    <ID>LongParameterList:MaskRow.kt$( expanded: Boolean, onDismissRequest: () -&gt; Unit, email: MaskedEmail, onCopy: (MaskedEmail) -&gt; Boolean, toggleActionLabel: String?, onToggleState: ((MaskedEmail) -&gt; Unit)?, archiveActionLabel: String?, onRequestArchive: ((MaskedEmail) -&gt; Unit)?, )</ID>
     <ID>LongParameterList:MaskedEmailDetailScreen.kt$( uiState: MaskedEmailDetailUiState, email: MaskedEmail, scrollState: ScrollState, onDescriptionChange: (String) -&gt; Unit, onForDomainChange: (String) -&gt; Unit, onUrlChange: (String) -&gt; Unit, onEnable: () -&gt; Unit, onDisable: () -&gt; Unit, onSaveChanges: () -&gt; Unit, onRetry: () -&gt; Unit, onReauthenticate: () -&gt; Unit, onStartEditing: () -&gt; Unit, onDiscardEdits: () -&gt; Unit, onCloseEditing: () -&gt; Unit, onCopyEmail: (String) -&gt; Boolean, onArchiveClick: () -&gt; Unit, )</ID>
     <ID>LongParameterList:MaskedEmailDetailScreen.kt$( uiState: MaskedEmailDetailUiState, snackbarHostState: SnackbarHostState, banner: @Composable () -&gt; Unit, onBack: () -&gt; Unit, onRetry: () -&gt; Unit, onReauthenticate: () -&gt; Unit, onDescriptionChange: (String) -&gt; Unit, onForDomainChange: (String) -&gt; Unit, onUrlChange: (String) -&gt; Unit, onEnable: () -&gt; Unit, onDisable: () -&gt; Unit, onSaveChanges: () -&gt; Unit, onStartEditing: () -&gt; Unit, onDiscardEdits: () -&gt; Unit, onCopyEmail: (String) -&gt; Boolean, onArchiveClick: () -&gt; Unit, showBackButton: Boolean = true, onCloseEditing: () -&gt; Unit = onDiscardEdits, )</ID>
     <ID>LongParameterList:MaskedEmailListScreen.kt$( uiState: MaskedEmailListUiState, snackbarHostState: SnackbarHostState, listState: LazyListState, highlightEmail: String?, onSearchQueryChange: (String) -&gt; Unit, onFilterSelect: (EmailFilter) -&gt; Unit, onRowOpen: (MaskedEmail) -&gt; Unit, onRowCopy: (MaskedEmail) -&gt; Boolean, onReauthenticate: () -&gt; Unit, onRefresh: () -&gt; Unit, onNavigateToCreate: () -&gt; Unit, onRandomMask: () -&gt; Unit, onNavigateToSettings: () -&gt; Unit, onTutorialBounds: (TutorialTarget, Rect) -&gt; Unit, demoBanner: @Composable () -&gt; Unit, modifier: Modifier = Modifier, onDismissError: (() -&gt; Unit)? = null, initialMenuExpanded: Boolean = false, selectedEmailId: String? = null, inPane: Boolean = false, searchFocusRequester: FocusRequester? = null, onRowToggleState: ((MaskedEmail) -&gt; Unit)? = null, onRowRequestArchive: ((MaskedEmail) -&gt; Unit)? = null, )</ID>
     <ID>LongParameterList:ProScreen.kt$( state: ProUiState, snackbarHostState: SnackbarHostState, celebrate: Boolean, onClose: () -&gt; Unit, onBuy: () -&gt; Unit, onRetry: () -&gt; Unit, onRestore: () -&gt; Unit, onOpenLink: (String) -&gt; Unit, )</ID>
-    <ID>LongParameterList:SettingsViewModel.kt$SettingsViewModel$( private val languageSettings: LanguageSettings, private val sessionRepository: SessionRepository, private val settingsDataStore: SettingsDataStore, private val appLockStore: AppLockStore, private val proRepository: ProRepository, private val maskedEmailRepository: MaskedEmailRepository, private val exportCache: ExportCache, private val analytics: MonetizationAnalytics, private val crashReporting: CrashReporting, )</ID>
+    <ID>LongParameterList:SettingsViewModel.kt$SettingsViewModel$( private val languageSetting: LanguageSetting, private val sessionRepository: SessionRepository, private val accentSetting: AccentSetting, private val appLockSetting: AppLockSetting, private val proRepository: ProRepository, private val maskedEmailRepository: MaskedEmailRepository, private val maskExporter: MaskExporter, private val analytics: MonetizationAnalytics, private val crashReportingSetting: CrashReportingSetting, )</ID>
     <ID>LoopWithTooManyJumpStatements:SharedLinkParser.kt$SharedLinkParser$while</ID>
     <ID>MatchingDeclarationName:AdaptiveLayout.kt$ContentWidth</ID>
-    <ID>MatchingDeclarationName:AddressWrap.kt$AddressWrapParts</ID>
     <ID>MatchingDeclarationName:ButtonLoadingLabel.kt$ButtonLoadingStyle</ID>
     <ID>MatchingDeclarationName:CollapsingHeader.kt$CollapsingHeaderState</ID>
     <ID>MatchingDeclarationName:CreateFabMenu.kt$FabScrollState</ID>
@@ -71,19 +72,36 @@
     <ID>MatchingDeclarationName:TutorialOverlay.kt$TutorialStep</ID>
     <ID>MaxLineLength:AdaptiveInfo.kt$FastMaskAdaptiveRules$fun</ID>
     <ID>MaxLineLength:AdaptiveInfo.kt$fun</ID>
-    <ID>MaxLineLength:AppLockStore.kt$AppLockMigration$override suspend fun shouldMigrate(currentData: Preferences): Boolean</ID>
     <ID>MaxLineLength:CrashReportingRaceTest.kt$CrashReportingRaceTest.SlowReadStore$override suspend fun updateData(transform: suspend (t: Preferences) -&gt; Preferences): Preferences</ID>
-    <ID>MaxLineLength:CrashReportingStore.kt$CrashOptOutMigration$override suspend fun shouldMigrate(currentData: Preferences): Boolean</ID>
+    <ID>MaxLineLength:CrashReportingTest.kt$CrashReportingTest$val store = FakePreferencesDataStore(preferencesOf(stringPreferencesKey("crash_reporting_enabled") to "nope"))</ID>
     <ID>MaxLineLength:DemoMaskedEmailRepositoryImpl.kt$DemoMaskedEmailRepositoryImpl$override suspend fun archiveMaskedEmail(id: String): Result&lt;Unit&gt;</ID>
     <ID>MaxLineLength:DemoMaskedEmailRepositoryImpl.kt$DemoMaskedEmailRepositoryImpl$override suspend fun getMaskedEmail(id: String): Result&lt;MaskedEmail?&gt;</ID>
     <ID>MaxLineLength:DemoMaskedEmailRepositoryImplTest.kt$DemoMaskedEmailRepositoryImplTest$private fun timestamps(masks: List&lt;MaskedEmail&gt;): List&lt;Instant&gt;</ID>
     <ID>MaxLineLength:EmailFilter.kt$EmailFilter.Companion$fun countsOf(emails: List&lt;MaskedEmail&gt;): Map&lt;EmailFilter, Int&gt;</ID>
+    <ID>MaxLineLength:ErrorMessages.kt$ErrorMessages$fun</ID>
     <ID>MaxLineLength:ExportCacheTest.kt$ExportCacheTest$private suspend fun ExportCache.exportMasks(vararg ids: String): ExportOutcome</ID>
     <ID>MaxLineLength:LockScreen.kt$targetValue = if (unlocked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer</ID>
+    <ID>MaxLineLength:MainActivity.kt$MainActivity$KeyboardShortcutInfo(getString(R.string.shortcut_archive_selected), KeyEvent.KEYCODE_FORWARD_DEL, 0)</ID>
+    <ID>MaxLineLength:MainActivity.kt$MainActivity$KeyboardShortcutInfo(getString(R.string.shortcut_copy_selected), KeyEvent.KEYCODE_C, KeyEvent.META_CTRL_ON)</ID>
+    <ID>MaxLineLength:MainActivity.kt$MainActivity$KeyboardShortcutInfo(getString(R.string.shortcut_new_mask), KeyEvent.KEYCODE_N, KeyEvent.META_CTRL_ON)</ID>
+    <ID>MaxLineLength:MainActivity.kt$MainActivity$KeyboardShortcutInfo(getString(R.string.shortcut_search), KeyEvent.KEYCODE_F, KeyEvent.META_CTRL_ON)</ID>
+    <ID>MaxLineLength:MainActivity.kt$MainActivity$initialContentExit = scaleOut(unlockSpatial, targetScale = 1.08f) + fadeOut(unlockFadeOut)</ID>
+    <ID>MaxLineLength:MainActivity.kt$MainActivity$targetContentEnter = scaleIn(unlockSpatial, initialScale = 0.94f) + fadeIn(unlockFadeIn)</ID>
+    <ID>MaxLineLength:MaskRow.kt$if (email.lastMessageAt == null) stringResource(R.string.create_email_created, timeLabel) else timeLabel</ID>
+    <ID>MaxLineLength:MaskRowActionsUiTest.kt$MaskRowActionsUiTest$private fun overflowOf(node: SemanticsNode): Boolean</ID>
     <ID>MaxLineLength:MaskedEmailCacheTest.kt$MaskedEmailCacheTest$val legacy = """{"cachedAtEpochMs":${takenAt.toEpochMilli()},"masks":[{"id":"legacy","email":"legacy@fastmail.com","state":"ENABLED"}]}"""</ID>
     <ID>MaxLineLength:MaskedEmailDetailPreviews.kt$private</ID>
     <ID>MaxLineLength:MaskedEmailDetailScreen.kt$if (isEditing) R.string.email_detail_edit_stop else R.string.email_detail_edit_action</ID>
     <ID>MaxLineLength:MaskedEmailDetailViewModel.kt$MaskedEmailDetailViewModel$private fun isCurrent(request: LoadRequest): Boolean</ID>
+    <ID>MaxLineLength:MaskedEmailListPreviews.kt$demoBanner = { if (showDemo) DemoBannerContent(onSignInClick = {}, modifier = Modifier.padding(horizontal = ListGutter)) }</ID>
+    <ID>MaxLineLength:MaskedEmailListPreviews.kt$previewMask("1", "amber.otter4821@fastmail.com", note = "Newsletter", domain = "news.ycombinator.com", ageSeconds = 600)</ID>
+    <ID>MaxLineLength:MaskedEmailListPreviews.kt$previewMask("2", "shop.brisk@fastmail.com", state = EmailState.PENDING, domain = "amazon.pl", ageSeconds = 3 * 3_600)</ID>
+    <ID>MaxLineLength:MaskedEmailListPreviews.kt$previewMask("3", "gh.calm1337@fastmail.com", note = "Work repos", domain = "github.com", ageSeconds = 2 * 86_400L)</ID>
+    <ID>MaxLineLength:MaskedEmailListPreviews.kt$previewMask("4", "travel.lucid.longaddress.that.truncates@fastmail.com", state = EmailState.DISABLED, domain = "booking.com", ageSeconds = 12 * 86_400L)</ID>
+    <ID>MaxLineLength:MaskedEmailListPreviews.kt$previewMask("5", "old.grove@fastmail.com", state = EmailState.DELETED, note = "Retired", ageSeconds = 90 * 86_400L)</ID>
+    <ID>MaxLineLength:MaskedEmailListScreen.kt$)</ID>
+    <ID>MaxLineLength:MaskedEmailListScreen.kt$demoBanner = { DemoBanner(onSignInClick = onSignInFromBanner, modifier = Modifier.padding(horizontal = ListGutter)) }</ID>
+    <ID>MaxLineLength:MaskedEmailListScreen.kt$onTutorialBounds(TutorialTarget.FILTER, full.copy(left = full.left + gutterPx, right = full.right - gutterPx))</ID>
     <ID>MaxLineLength:MaskedEmailRepositoryDispatcher.kt$MaskedEmailRepositoryDispatcher$override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result&lt;MaskedEmail&gt;</ID>
     <ID>MaxLineLength:MaskedEmailRepositoryDispatcher.kt$MaskedEmailRepositoryDispatcher$private suspend fun current(): MaskedEmailRepository</ID>
     <ID>MaxLineLength:NavRoutes.kt$NavRoutes$fun</ID>
@@ -91,15 +109,17 @@
     <ID>MaxLineLength:QuickMaskContracts.kt$internal</ID>
     <ID>MaxLineLength:QuickMaskCreatorTest.kt$QuickMaskCreatorTest$private fun messageFor(result: QuickMaskResult): Int</ID>
     <ID>MaxLineLength:QuickMaskIconTest.kt$QuickMaskIconTest$private fun sample(at: (Double) -&gt; Pair&lt;Double, Double&gt;): List&lt;Pair&lt;Double, Double&gt;&gt;</ID>
+    <ID>MaxLineLength:QuickMaskResumeAfterUnlockTest.kt$QuickMaskResumeAfterUnlockTest$assertTrue("resumeAfterUnlock must accept and queue work while handoff is still in flight", resumedDuringHandoff)</ID>
     <ID>MaxLineLength:RemoteFailureFixtures.kt$fun</ID>
     <ID>MaxLineLength:SessionRepositoryImplTest.kt$SessionRepositoryImplTest$private suspend</ID>
     <ID>MaxLineLength:SettingsDataStore.kt$SettingsDataStore$override suspend</ID>
+    <ID>MaxLineLength:SettingsScreen.kt$SettingsViewState(isPro = true, accent = Accent.PLUM, appLockEnabled = true, selectedLanguage = Language.ENGLISH)</ID>
     <ID>MaxLineLength:SharedLinkParser.kt$SharedLinkParser$private fun isUrlRunChar(char: Char): Boolean</ID>
     <ID>MaxLineLength:TestSupport.kt$fun</ID>
     <ID>MaxLineLength:TutorialOverlaySemanticsTest.kt$TutorialOverlaySemanticsTest$private fun SemanticsNode.nearestAncestorLiveRegion(): LiveRegionMode?</ID>
-    <ID>MaxLineLength:UiErrors.kt$UiErrors$fun</ID>
     <ID>ReturnCount:AppLock.kt$fun showUnlockPrompt( activity: FragmentActivity, title: String, onSuccess: () -&gt; Unit, onUnavailable: () -&gt; Unit, onFinished: () -&gt; Unit, ): Boolean</ID>
     <ID>ReturnCount:AppUpdateController.kt$AppUpdateController$fun onFlowResult(resultCode: Int)</ID>
+    <ID>ReturnCount:Fakes.kt$FakeMaskExporter$override suspend fun export(fetch: suspend () -&gt; Result&lt;List&lt;MaskedEmail&gt;&gt;): ExportOutcome</ID>
     <ID>ReturnCount:Fakes.kt$FakeMaskedEmailRepository$override suspend fun getMaskedEmail(id: String): Result&lt;MaskedEmail?&gt;</ID>
     <ID>ReturnCount:FastmailEndpoints.kt$FastmailEndpoints$fun isTrustedHttpsUrl(raw: String): Boolean</ID>
     <ID>ReturnCount:JmapApi.kt$JmapApi$private suspend fun ensureSession(token: String): CachedSession</ID>
@@ -109,8 +129,11 @@
     <ID>ReturnCount:MaskedEmailMetadata.kt$private fun normalizedOrigin(forDomain: String?): Result&lt;String?&gt;</ID>
     <ID>ReturnCount:NavMotion.kt$internal fun resolveTransitionStyle( fromRoute: String?, toRoute: String?, isPop: Boolean, fromIsModalLogin: Boolean = false, toIsModalLogin: Boolean = false, ): NavTransitionStyle</ID>
     <ID>ReturnCount:PlayBillingDataSource.kt$PlayBillingDataSource$override suspend fun launchBillingFlow( activity: Activity, productId: String, ): BillingResponse&lt;Unit&gt;</ID>
+    <ID>ReturnCount:QuickMaskContracts.kt$internal fun extractPendingQuickMaskNonce(intent: Intent?): String?</ID>
     <ID>ReturnCount:QuickMaskCreator.kt$QuickMaskCreator$suspend fun create(): QuickMaskResult</ID>
+    <ID>ReturnCount:QuickMaskCreator.kt$QuickMaskCreator$suspend fun createAfterUnlock(): QuickMaskResult</ID>
     <ID>ReturnCount:QuickMaskPolicy.kt$QuickMaskPolicy$fun shouldRequestNotificationPermission( sdkInt: Int, permissionGranted: Boolean, alreadyAsked: Boolean, signedIn: Boolean, locked: Boolean, demoMode: Boolean, ): Boolean</ID>
+    <ID>ReturnCount:QuickMaskRunner.kt$QuickMaskRunner$fun resumeAfterUnlock(nonce: String): Boolean</ID>
     <ID>ReturnCount:SettingsViewModel.kt$SettingsViewModel$fun onExportConfirmed()</ID>
     <ID>ReturnCount:ShareIntentPolicy.kt$ShareIntentPolicy$fun sharedText( isSend: Boolean, type: String?, text: CharSequence?, ): String?</ID>
     <ID>ReturnCount:SharedLinkParser.kt$SharedLinkParser$fun parse(text: CharSequence?): SharePrefill?</ID>
@@ -127,7 +150,6 @@
     <ID>TooGenericExceptionCaught:SingleFlight.kt$SingleFlight$t: Throwable</ID>
     <ID>TooGenericExceptionCaught:TokenStorage.kt$TokenStorage$e: Exception</ID>
     <ID>UnusedParameter:AppUpdateController.kt$AppUpdateController$activity: Activity</ID>
-    <ID>UnusedPrivateProperty:PlayBillingDataSource.kt$PlayBillingDataSource$@ApplicationScope private val scope: CoroutineScope</ID>
     <ID>UseCheckOrError:JmapApi.kt$JmapApi$throw IllegalStateException("Created email not found in response")</ID>
     <ID>UseCheckOrError:JmapApi.kt$JmapApi$throw IllegalStateException("Empty response")</ID>
     <ID>UseCheckOrError:JmapApi.kt$JmapApi$throw IllegalStateException("Invalid response format")</ID>

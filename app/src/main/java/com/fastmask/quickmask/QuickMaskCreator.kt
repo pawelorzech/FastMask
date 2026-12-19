@@ -45,6 +45,24 @@ class QuickMaskCreator
                 return QuickMaskResult.LockRequired
             }
 
+            return createMask()
+        }
+
+        /**
+         * Runs Quick Mask creation after [com.fastmask.MainActivity]'s biometric
+         * [com.fastmask.ui.lock.AppLockGate] has unlocked. Still re-checks the live
+         * session so signed-out and demo modes can never mint a mask.
+         */
+        suspend fun createAfterUnlock(): QuickMaskResult {
+            when (sessionRepository.current()) {
+                Session.SIGNED_OUT -> return QuickMaskResult.NotSignedIn
+                Session.DEMO -> return QuickMaskResult.DemoMode
+                Session.ACCOUNT -> Unit
+            }
+            return createMask()
+        }
+
+        private suspend fun createMask(): QuickMaskResult {
             val params = CreateMaskedEmailParams(state = EmailState.ENABLED)
             return maskedEmailRepository.createMaskedEmail(params).fold(
                 onSuccess = { mask ->

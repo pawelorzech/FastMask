@@ -1,5 +1,6 @@
 package com.fastmask.di
 
+import com.fastmask.core.platform.ProPurchaseLauncher
 import com.fastmask.data.analytics.LogMonetizationAnalytics
 import com.fastmask.data.billing.BillingDataSource
 import com.fastmask.data.billing.PlayBillingDataSource
@@ -19,6 +20,9 @@ abstract class BillingModule {
 
     @Binds
     abstract fun bindProRepository(impl: ProRepositoryImpl): ProRepository
+
+    @Binds
+    abstract fun bindProPurchaseLauncher(impl: ProRepositoryImpl): ProPurchaseLauncher
 
     @Binds
     abstract fun bindMonetizationAnalytics(impl: LogMonetizationAnalytics): MonetizationAnalytics

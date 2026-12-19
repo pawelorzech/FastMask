@@ -6,4 +6,5 @@
     <string name="list_section_this_month">Tháng này</string>
     <string name="list_section_earlier">Trước đó</string>
     <string name="list_fab_close_menu">Đóng menu</string>
+    <string name="list_more_actions">Thêm thao tác</string>
 </resources>

@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.fastmask.domain.model.Language
+import com.fastmask.domain.repository.LanguageSetting
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -54,7 +55,7 @@ class LanguageSettings internal constructor(
     private val dataStore: DataStore<Preferences>,
     private val sdkInt: Int,
     private val locales: AppLocales,
-) {
+) : LanguageSetting {
     @Inject
     constructor(
         @ApplicationContext context: Context,
@@ -73,7 +74,7 @@ class LanguageSettings internal constructor(
      * (collection start, own writes); a system change made while a collector is already running
      * shows up on [refresh].
      */
-    val language: Flow<Language?> =
+    override val language: Flow<Language?> =
         dataStore.data.map { preferences ->
             if (systemIsSourceOfTruth) currentSystemLanguage() else Language.fromCode(preferences[languageKey])
         }
@@ -86,7 +87,7 @@ class LanguageSettings internal constructor(
             Language.fromCode(dataStore.data.first()[languageKey])
         }
 
-    suspend fun set(language: Language?) {
+    override suspend fun set(language: Language?) {
         val code = language?.code
         dataStore.edit { preferences ->
             if (code == null) preferences.remove(languageKey) else preferences[languageKey] = code

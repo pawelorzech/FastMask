@@ -2,6 +2,7 @@ package com.fastmask.data.repository
 
 import android.app.Activity
 import com.fastmask.core.ApplicationScope
+import com.fastmask.core.platform.ProPurchaseLauncher
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.data.billing.BillingDataSource
 import com.fastmask.data.billing.BillingErrorCode
@@ -42,7 +43,8 @@ class ProRepositoryImpl
         private val analytics: MonetizationAnalytics,
         @ApplicationScope private val scope: CoroutineScope,
         private val reviewTrigger: ReviewTrigger,
-    ) : ProRepository {
+    ) : ProRepository,
+        ProPurchaseLauncher {
         private val _proStatus = MutableStateFlow(ProStatus.FREE)
         override val proStatus: StateFlow<ProStatus> = _proStatus.asStateFlow()
 

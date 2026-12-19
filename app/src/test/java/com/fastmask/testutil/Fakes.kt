@@ -1,12 +1,20 @@
 package com.fastmask.testutil
 
+import com.fastmask.domain.crash.CrashReportingSetting
+import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.Language
+import com.fastmask.domain.model.MaskCsv
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.UpdateMaskedEmailParams
+import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
+import com.fastmask.domain.repository.ExportOutcome
+import com.fastmask.domain.repository.LanguageSetting
+import com.fastmask.domain.repository.MaskExporter
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
 import kotlinx.coroutines.flow.Flow
@@ -14,6 +22,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import java.io.File
 import java.time.Instant
 
 fun mask(
@@ -178,7 +187,89 @@ class FakeSessionRepository(
 }
 
 class FakeAppLockSetting(
-    var enabled: Boolean = false,
+    enabled: Boolean = false,
 ) : AppLockSetting {
-    override suspend fun isAppLockEnabled(): Boolean = enabled
+    private val state = MutableStateFlow(enabled)
+    var enabled: Boolean
+        get() = state.value
+        set(value) {
+            state.value = value
+        }
+
+    val setCalls = mutableListOf<Boolean>()
+
+    override val appLockEnabled: Flow<Boolean> = state
+
+    override suspend fun isAppLockEnabled(): Boolean = state.value
+
+    override suspend fun setAppLockEnabled(enabled: Boolean) {
+        setCalls += enabled
+        state.value = enabled
+    }
+}
+
+class FakeAccentSetting(
+    initial: Accent = Accent.AMBER,
+) : AccentSetting {
+    val state = MutableStateFlow(initial)
+    val setCalls = mutableListOf<Accent>()
+
+    override val accent: Flow<Accent> = state
+
+    override suspend fun setAccent(accent: Accent) {
+        setCalls += accent
+        state.value = accent
+    }
+}
+
+class FakeLanguageSetting(
+    initial: Language? = null,
+) : LanguageSetting {
+    val state = MutableStateFlow(initial)
+    val setCalls = mutableListOf<Language?>()
+
+    override val language: Flow<Language?> = state
+
+    override suspend fun set(language: Language?) {
+        setCalls += language
+        state.value = language
+    }
+}
+
+class FakeCrashReportingSetting(
+    initial: Boolean = true,
+) : CrashReportingSetting {
+    val state = MutableStateFlow(initial)
+    val setCalls = mutableListOf<Boolean>()
+    var writeFailure: Throwable? = null
+
+    override val enabled: Flow<Boolean> = state
+
+    override suspend fun setEnabled(enabled: Boolean) {
+        setCalls += enabled
+        writeFailure?.let { throw it }
+        state.value = enabled
+    }
+}
+
+class FakeMaskExporter(
+    private val outputDir: () -> File,
+) : MaskExporter {
+    private var generation = 0L
+
+    fun cancelInFlight() {
+        generation++
+    }
+
+    override suspend fun export(fetch: suspend () -> Result<List<MaskedEmail>>): ExportOutcome {
+        val started = generation
+        val csv =
+            fetch()
+                .mapCatching { masks -> MaskCsv.build(masks) }
+                .getOrElse { return ExportOutcome.FetchFailed(it) }
+        if (started != generation) return ExportOutcome.Cancelled
+        val dir = outputDir().apply { mkdirs() }
+        val file = File(dir, "fastmask-masks-${System.nanoTime()}.csv").apply { writeText(csv) }
+        return ExportOutcome.Written(file)
+    }
 }

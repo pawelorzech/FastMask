@@ -72,8 +72,7 @@ class CrashReportingTest {
     @Test
     fun `a value of the wrong type shows the default instead of throwing`() =
         runTest {
-            val store =
-                FakePreferencesDataStore(preferencesOf(stringPreferencesKey("crash_reporting_enabled") to "nope"))
+            val store = FakePreferencesDataStore(preferencesOf(stringPreferencesKey("crash_reporting_enabled") to "nope"))
 
             assertTrue(crashReporting(store).enabled.first())
         }
@@ -88,27 +87,30 @@ class CrashReportingTest {
             assertTrue(thrown is IllegalStateException)
         }
 
-    // --- Synchronous seed for the switch ------------------------------------
+    // --- Async flow reads for the switch ------------------------------------
 
     @Test
-    fun `the seed shows a stored opt-out before anything has been read`() {
-        assertFalse(crashReporting(storeWith(false)).enabledBlocking())
-    }
+    fun `enabled flow shows a stored opt-out before anything else`() =
+        runTest {
+            assertFalse(crashReporting(storeWith(false)).enabled.first())
+        }
 
     @Test
-    fun `the seed defaults to enabled for an untouched install`() {
-        assertTrue(crashReporting().enabledBlocking())
-    }
+    fun `enabled flow defaults to enabled for an untouched install`() =
+        runTest {
+            assertTrue(crashReporting().enabled.first())
+        }
 
     @Test
-    fun `the seed defaults to enabled when the store cannot be read`() {
-        val store = FakePreferencesDataStore().apply { readFailure = IOException("corrupt") }
+    fun `enabled flow defaults to enabled when the store cannot be read`() =
+        runTest {
+            val store = FakePreferencesDataStore().apply { readFailure = IOException("corrupt") }
 
-        assertTrue(crashReporting(store).enabledBlocking())
-    }
+            assertTrue(crashReporting(store).enabled.first())
+        }
 
     @Test
-    fun `the seed follows a write without another read`() =
+    fun `enabled flow keeps the last definite answer over a later failed read`() =
         runTest {
             val store = FakePreferencesDataStore()
             val crash = crashReporting(store)
@@ -116,7 +118,7 @@ class CrashReportingTest {
             crash.setEnabled(false)
             store.readFailure = IOException("gone since")
 
-            assertFalse("the last definite answer wins over a later failed read", crash.enabledBlocking())
+            assertFalse("the last definite answer wins over a later failed read", crash.enabled.first())
         }
 
     // --- Startup: Missing vs Unreadable, the distinction that matters -------
@@ -343,7 +345,7 @@ class CrashReportingTest {
             assertTrue(thrown is IOException)
             assertEquals(listOf("collection=false", "delete"), reporter.calls)
             assertEquals(true, store.snapshot()[crashKey])
-            assertTrue("the seed must not claim an opt-out that was never stored", crash.enabledBlocking())
+            assertTrue("the flow must not claim an opt-out that was never stored", crash.enabled.first())
         }
 
     /**

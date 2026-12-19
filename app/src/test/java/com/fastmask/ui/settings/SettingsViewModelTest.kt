@@ -1,39 +1,29 @@
 package com.fastmask.ui.settings
 
-import android.content.Context
-import androidx.datastore.preferences.core.booleanPreferencesKey
-import androidx.datastore.preferences.core.preferencesOf
 import com.fastmask.R
-import com.fastmask.data.crash.CrashReporting
-import com.fastmask.data.local.AppLockStore
-import com.fastmask.data.local.ExportCache
-import com.fastmask.data.local.LanguageSettings
-import com.fastmask.data.local.SettingsDataStore
 import com.fastmask.domain.analytics.MonetizationEvent
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.ProStatus
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.SessionRepository
-import com.fastmask.testutil.FakeCrashReporter
+import com.fastmask.testutil.FakeAccentSetting
+import com.fastmask.testutil.FakeAppLockSetting
+import com.fastmask.testutil.FakeCrashReportingSetting
+import com.fastmask.testutil.FakeLanguageSetting
+import com.fastmask.testutil.FakeMaskExporter
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakeMonetizationAnalytics
-import com.fastmask.testutil.FakePreferencesDataStore
 import com.fastmask.testutil.FakeProRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.failureForStatus
 import com.fastmask.testutil.mask
-import io.mockk.coJustRun
-import io.mockk.coVerify
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -45,6 +35,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -52,67 +43,34 @@ class SettingsViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private val proRepository = FakeProRepository()
-    private val analytics = FakeMonetizationAnalytics()
-    private val maskRepository = FakeMaskedEmailRepository()
-
-    private val crashReporter = FakeCrashReporter()
-
-    /**
-     * A real [ExportCache] over a temp directory rather than a mock: the export
-     * path's whole point is that a file lands on disk, and the sign-out guard is
-     * state inside this class.
-     */
     @get:Rule
     val temp = TemporaryFolder()
 
-    private val exportCache: ExportCache by lazy {
-        ExportCache(
-            mockk<Context> { every { cacheDir } returns temp.newFolder("cache") },
-            mainDispatcherRule.dispatcher,
-        )
+    private val proRepository = FakeProRepository()
+    private val analytics = FakeMonetizationAnalytics()
+    private val maskRepository = FakeMaskedEmailRepository()
+    private val accentSetting = FakeAccentSetting(Accent.AMBER)
+    private val appLockSetting = FakeAppLockSetting(enabled = false)
+    private val languageSetting = FakeLanguageSetting(null)
+    private var crashReportingSetting = FakeCrashReportingSetting(initial = true)
+
+    private val maskExporter: FakeMaskExporter by lazy {
+        val dir = File(temp.newFolder("cache"), "exports")
+        FakeMaskExporter { dir }
     }
 
-    private val crashKey = booleanPreferencesKey("crash_reporting_enabled")
-
-    /** Backing store of the crash reporting preference; empty means opted in. */
-    private var crashStore = FakePreferencesDataStore()
-
-    private val settingsDataStore =
-        mockk<SettingsDataStore> {
-            every { accent } returns flowOf(Accent.AMBER)
-            coJustRun { setAccent(any()) }
-        }
-
-    private val appLockStore =
-        mockk<AppLockStore> {
-            every { appLockEnabled } returns flowOf(false)
-            every { enabledBlocking() } returns false
-            coJustRun { setAppLockEnabled(any()) }
-        }
-
-    private fun viewModel(sessionRepository: SessionRepository = FakeSessionRepository()): SettingsViewModel {
-        val languageSettings =
-            mockk<LanguageSettings>(relaxed = true) {
-                every { language } returns flowOf(null)
-            }
-        return SettingsViewModel(
-            languageSettings = languageSettings,
+    private fun viewModel(sessionRepository: SessionRepository = FakeSessionRepository()): SettingsViewModel =
+        SettingsViewModel(
+            languageSetting = languageSetting,
             sessionRepository = sessionRepository,
-            settingsDataStore = settingsDataStore,
-            appLockStore = appLockStore,
+            accentSetting = accentSetting,
+            appLockSetting = appLockSetting,
             proRepository = proRepository,
             maskedEmailRepository = maskRepository,
-            exportCache = exportCache,
+            maskExporter = maskExporter,
             analytics = analytics,
-            crashReporting =
-                CrashReporting(
-                    dataStore = crashStore,
-                    reporter = crashReporter,
-                    isDebugBuild = false,
-                ),
+            crashReportingSetting = crashReportingSetting,
         )
-    }
 
     private fun SettingsViewModel.requestAndConfirmExport() {
         onExportClick()
@@ -141,7 +99,7 @@ class SettingsViewModelTest {
             vm.onAccentSelected(Accent.SAGE)
             advanceUntilIdle()
 
-            coVerify { settingsDataStore.setAccent(Accent.SAGE) }
+            assertEquals(listOf(Accent.SAGE), accentSetting.setCalls)
         }
 
     // Wallpaper colors are free for everyone (the picker shows it unlocked), so
@@ -153,7 +111,7 @@ class SettingsViewModelTest {
             vm.onAccentSelected(Accent.DYNAMIC)
             advanceUntilIdle()
 
-            coVerify { settingsDataStore.setAccent(Accent.DYNAMIC) }
+            assertEquals(listOf(Accent.DYNAMIC), accentSetting.setCalls)
         }
 
     @Test
@@ -163,7 +121,7 @@ class SettingsViewModelTest {
             vm.onAccentSelected(Accent.SAGE)
             advanceUntilIdle()
 
-            coVerify(exactly = 0) { settingsDataStore.setAccent(any()) }
+            assertTrue(accentSetting.setCalls.isEmpty())
         }
 
     @Test
@@ -174,7 +132,7 @@ class SettingsViewModelTest {
             advanceUntilIdle()
 
             assertEquals(SettingsEvent.OpenPro("app_lock"), vm.events.first())
-            coVerify(exactly = 0) { appLockStore.setAppLockEnabled(any()) }
+            assertTrue(appLockSetting.setCalls.isEmpty())
         }
 
     @Test
@@ -184,7 +142,28 @@ class SettingsViewModelTest {
             vm.onAppLockToggled(false)
             advanceUntilIdle()
 
-            coVerify { appLockStore.setAppLockEnabled(false) }
+            assertEquals(listOf(false), appLockSetting.setCalls)
+        }
+
+    @Test
+    fun `app lock starts as null before storage emits and then reflects an armed lock`() =
+        runTest {
+            appLockSetting.enabled = true
+            val vm = viewModel()
+
+            assertNull(
+                "the switch must not paint OFF before storage emits for an armed lock",
+                vm.appLockEnabled.value,
+            )
+
+            val collector = launch { vm.appLockEnabled.collect { } }
+            advanceUntilIdle()
+            assertEquals(true, vm.appLockEnabled.value)
+
+            appLockSetting.enabled = false
+            advanceUntilIdle()
+            assertEquals(false, vm.appLockEnabled.value)
+            collector.cancel()
         }
 
     @Test
@@ -271,25 +250,17 @@ class SettingsViewModelTest {
             val event = vm.events.first()
             assertTrue(event is SettingsEvent.ShareCsv)
             assertEquals(1, maskRepository.getCalls)
-            // The event now carries the written file, not the string: producing it
-            // belongs to the ViewModel, which holds the ExportCache and can abandon
-            // an export whose fetch outlived the session.
             val csv = (event as SettingsEvent.ShareCsv).file.readText()
             assertTrue(csv.contains("one@fastmail.com"))
             assertTrue(csv.contains("two@fastmail.com"))
         }
 
-    // The CSV is the only copy of the account's masks on the device that is not
-    // Keystore-encrypted, so an export whose network fetch outlived a sign-out
-    // must never reach the disk. Nothing to age out an hour later.
     @Test
     fun `an export whose fetch outlived a sign-out is abandoned silently, not written and not an error`() =
         runTest {
             proRepository.statusFlow.value = ProStatus.PRO
             maskRepository.emails = listOf(mask("one"))
-            // The sign-out lands while the fetch is still in flight — after the
-            // ViewModel captured the generation, before the CSV is written.
-            maskRepository.beforeGet = { exportCache.clear() }
+            maskRepository.beforeGet = { maskExporter.cancelInFlight() }
             val vm = viewModel()
 
             vm.requestAndConfirmExport()
@@ -315,9 +286,6 @@ class SettingsViewModelTest {
             )
         }
 
-    // The export fetches every mask over the network first, so it must name the
-    // same causes the rest of the app names — "Export failed. Try again." on an
-    // offline device told the user to do the one thing that cannot work.
     @Test
     fun `export failure reports the network cause`() =
         runTest {
@@ -409,27 +377,23 @@ class SettingsViewModelTest {
         }
 
     // --- Crash reporting (opt-out) ---
-    // The preference / policy / ordering rules are covered in CrashReportingTest;
-    // these cover what the Settings screen adds on top.
 
-    /**
-     * The switch is rendered before the asynchronous flow has emitted, so its
-     * initial value is seeded synchronously from storage — the same way
-     * `appMode` is. A plain default painted the switch ON for the first frames
-     * of every entry into Settings, showing a user who had opted out the
-     * opposite of their own choice.
-     */
     @Test
-    fun `the crash reporting switch shows a stored opt-out from the very first frame`() =
+    fun `the crash reporting switch starts as null before storage emits and then shows a stored opt-out`() =
         runTest {
-            crashStore = FakePreferencesDataStore(preferencesOf(crashKey to false))
+            crashReportingSetting = FakeCrashReportingSetting(initial = false)
 
             val vm = viewModel()
 
-            assertFalse(
-                "the switch must never flash ON for someone who opted out",
+            assertNull(
+                "the switch must never flash ON before storage emits for someone who opted out",
                 vm.crashReportingEnabled.value,
             )
+
+            val collector = launch { vm.crashReportingEnabled.collect { } }
+            advanceUntilIdle()
+            assertEquals(false, vm.crashReportingEnabled.value)
+            collector.cancel()
         }
 
     @Test
@@ -439,41 +403,41 @@ class SettingsViewModelTest {
             val collector = launch { vm.crashReportingEnabled.collect { } }
             advanceUntilIdle()
 
-            assertTrue("an untouched install is opted in", vm.crashReportingEnabled.value)
+            assertEquals("an untouched install is opted in", true, vm.crashReportingEnabled.value)
 
-            crashStore.updateData { it.toMutablePreferences().apply { set(crashKey, false) } }
+            crashReportingSetting.state.value = false
             advanceUntilIdle()
-            assertFalse("an opt-out must show as off", vm.crashReportingEnabled.value)
+            assertEquals("an opt-out must show as off", false, vm.crashReportingEnabled.value)
 
-            crashStore.updateData { it.toMutablePreferences().apply { set(crashKey, true) } }
+            crashReportingSetting.state.value = true
             advanceUntilIdle()
-            assertTrue("opting back in must show as on", vm.crashReportingEnabled.value)
+            assertEquals("opting back in must show as on", true, vm.crashReportingEnabled.value)
 
             collector.cancel()
         }
 
     @Test
-    fun `opting out persists the choice and stops collection`() =
+    fun `opting out persists the choice`() =
         runTest {
             val vm = viewModel()
 
             vm.onCrashReportingToggled(false)
             advanceUntilIdle()
 
-            assertEquals(false, crashStore.snapshot()[crashKey])
-            assertEquals(listOf("collection=false", "delete"), crashReporter.calls)
+            assertEquals(listOf(false), crashReportingSetting.setCalls)
+            assertFalse(crashReportingSetting.state.value)
         }
 
-    /** A full disk must not turn an opt-out into a crash, nor into a no-op. */
+    /** A full disk must not turn an opt-out into a crash. */
     @Test
-    fun `a failed write still stops collection and does not crash`() =
+    fun `a failed write does not crash`() =
         runTest {
-            crashStore.writeFailure = IOException("No space left on device")
+            crashReportingSetting.writeFailure = IOException("No space left on device")
             val vm = viewModel()
 
             vm.onCrashReportingToggled(false)
             advanceUntilIdle()
 
-            assertEquals(listOf("collection=false", "delete"), crashReporter.calls)
+            assertEquals(listOf(false), crashReportingSetting.setCalls)
         }
 }

@@ -8,7 +8,7 @@
         errorLine2="                  ~~~~~~~~~">
         <location
             file="src/main/java/com/fastmask/ui/pro/ProViewModel.kt"
-            line="177"
+            line="179"
             column="19"/>
     </issue>
 
@@ -19,7 +19,7 @@
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/fastmask/MainActivity.kt"
-            line="395"
+            line="396"
             column="17"/>
     </issue>
 
@@ -30,7 +30,7 @@
         errorLine2="                                                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/fastmask/MainActivity.kt"
-            line="407"
+            line="408"
             column="61"/>
     </issue>
 
@@ -83,17 +83,6 @@
             file="../gradle/libs.versions.toml"
             line="2"
             column="7"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of com.google.gms.google-services than 4.5.0 is available: 4.6.0"
-        errorLine1="googleServices = &quot;4.5.0&quot;"
-        errorLine2="                 ~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="6"
-            column="18"/>
     </issue>
 
     <issue
@@ -208,23 +197,12 @@
 
     <issue
         id="GradleDependency"
-        message="A newer version of androidx.navigation:navigation-compose than 2.9.8 is available: 2.10.2"
-        errorLine1="navigationCompose = &quot;2.9.8&quot;"
-        errorLine2="                    ~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="21"
-            column="21"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
         message="A newer version of com.android.billingclient:billing than 8.3.0 is available: 9.2.1"
         errorLine1="billing = &quot;8.3.0&quot;"
         errorLine2="          ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="28"
+            line="27"
             column="11"/>
     </issue>
 
@@ -235,18 +213,7 @@
         errorLine2="            ~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="29"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="GradleDependency"
-        message="A newer version of androidx.datastore:datastore-preferences than 1.2.1 is available: 1.3.0"
-        errorLine1="datastore = &quot;1.2.1&quot;"
-        errorLine2="            ~~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="33"
+            line="28"
             column="13"/>
     </issue>
 
@@ -257,7 +224,7 @@
         errorLine2="              ~~~~~~~~~">
         <location
             file="../gradle/libs.versions.toml"
-            line="34"
+            line="33"
             column="15"/>
     </issue>
 
@@ -350,25 +317,14 @@
     </issue>
 
     <issue
-        id="NewerVersionAvailable"
-        message="A newer version of io.mockk:mockk than 1.13.9 is available: 1.14.13"
-        errorLine1="mockk = &quot;1.13.9&quot;"
-        errorLine2="        ~~~~~~~~">
+        id="VisibleForTests"
+        message="This method should only be accessed from tests or within private scope"
+        errorLine1="        savedStateHandle: SavedStateHandle = SavedStateHandle(),"
+        errorLine2="                                             ~~~~~~~~~~~~~~~~">
         <location
-            file="../gradle/libs.versions.toml"
-            line="38"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="NewerVersionAvailable"
-        message="A newer version of org.robolectric:robolectric than 4.17 is available: 4.18.1"
-        errorLine1="robolectric = &quot;4.17&quot;"
-        errorLine2="              ~~~~~~">
-        <location
-            file="../gradle/libs.versions.toml"
-            line="39"
-            column="15"/>
+            file="src/main/java/com/fastmask/ui/auth/LoginViewModel.kt"
+            line="31"
+            column="46"/>
     </issue>
 
     <issue
@@ -468,6 +424,17 @@
             file="src/main/res/values/strings.xml"
             line="26"
             column="116"/>
+    </issue>
+
+    <issue
+        id="PluralsCandidate"
+        message="Formatting %d followed by words (&quot;other&quot;): This should probably be a plural rather than a string"
+        errorLine1="    &lt;string name=&quot;more_apps_summary&quot;>%1$d other apps&lt;/string>"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings_apps.xml"
+            line="4"
+            column="5"/>
     </issue>
 
     <issue
@@ -585,7 +552,7 @@
         errorLine2="                                           ~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/fastmask/ui/settings/SettingsScreen.kt"
-            line="534"
+            line="556"
             column="44"/>
     </issue>
 
@@ -596,7 +563,7 @@
         errorLine2="                                           ~~~~~~~~~~~~~~~~~~~~">
         <location
             file="src/main/java/com/fastmask/ui/settings/SettingsScreen.kt"
-            line="534"
+            line="556"
             column="44"/>
     </issue>
 

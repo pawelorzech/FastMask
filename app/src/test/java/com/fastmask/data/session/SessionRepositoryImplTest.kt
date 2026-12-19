@@ -3,12 +3,12 @@ package com.fastmask.data.session
 import android.content.Context
 import com.fastmask.data.api.JmapApi
 import com.fastmask.data.local.ExportCache
-import com.fastmask.data.local.ExportOutcome
 import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.ExportOutcome
 import io.mockk.coEvery
 import io.mockk.coJustRun
 import io.mockk.every

@@ -46,11 +46,14 @@ import com.fastmask.data.local.AppLockStore
 import com.fastmask.data.local.SettingsDataStore
 import com.fastmask.data.review.ReviewPrompter
 import com.fastmask.data.update.AppUpdateController
-import com.fastmask.data.update.AppUpdateUiState
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.model.AppUpdateUiState
 import com.fastmask.domain.repository.ProRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.quickmask.NotificationPrompt
+import com.fastmask.quickmask.PendingQuickMask
+import com.fastmask.quickmask.QuickMaskRunner
+import com.fastmask.quickmask.RoutePendingQuickMask
 import com.fastmask.ui.adaptive.ProvideFastMaskAdaptiveInfo
 import com.fastmask.ui.lock.AppLockGate
 import com.fastmask.ui.lock.LockScreen
@@ -84,6 +87,9 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var proRepository: ProRepository
 
+    @Inject
+    lateinit var quickMaskRunner: QuickMaskRunner
+
     private var isReady = false
 
     // Registered as a field: the Activity Result API requires it before STARTED.
@@ -110,11 +116,13 @@ class MainActivity : AppCompatActivity() {
     /** Latest app-lock preference seen by the UI; null until the first composition. */
     private var appLockEnabledNow: Boolean? = null
     private val pendingShare = PendingShare()
+    private val pendingQuickMask = PendingQuickMask()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         pendingShare.onCreate(intent, savedInstanceState)
+        pendingQuickMask.onCreate(intent, savedInstanceState)
 
         if (!BuildConfig.DEBUG) {
             window.setFlags(
@@ -261,10 +269,8 @@ class MainActivity : AppCompatActivity() {
                                 transitionSpec = {
                                     if (initialState && !targetState) {
                                         ContentTransform(
-                                            targetContentEnter =
-                                                scaleIn(unlockSpatial, initialScale = 0.94f) + fadeIn(unlockFadeIn),
-                                            initialContentExit =
-                                                scaleOut(unlockSpatial, targetScale = 1.08f) + fadeOut(unlockFadeOut),
+                                            targetContentEnter = scaleIn(unlockSpatial, initialScale = 0.94f) + fadeIn(unlockFadeIn),
+                                            initialContentExit = scaleOut(unlockSpatial, targetScale = 1.08f) + fadeOut(unlockFadeOut),
                                             targetContentZIndex = -1f,
                                             sizeTransform = null,
                                         )
@@ -305,6 +311,12 @@ class MainActivity : AppCompatActivity() {
                                         locked = locked,
                                         navController = navController,
                                     )
+                                    RoutePendingQuickMask(
+                                        pending = pendingQuickMask,
+                                        session = session,
+                                        locked = locked,
+                                        onResume = quickMaskRunner::resumeAfterUnlock,
+                                    )
                                     FastMaskNavHost(
                                         navController = navController,
                                         startDestination = startDestination,
@@ -333,15 +345,20 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // Only a share replaces the launch intent: a held share (waiting behind the lock) is
-        // re-read from it after a rotation, and a non-share intent must not overwrite it.
-        if (pendingShare.onNewIntent(intent)) setIntent(intent)
+        // Only a share replaces the launch intent when a share is held behind the lock:
+        // a non-share intent must not overwrite an active PendingShare.
+        val handledShare = pendingShare.onNewIntent(intent)
+        val handledQuickMask = pendingQuickMask.onNewIntent(intent)
+        if (handledShare || (handledQuickMask && pendingShare.request == null)) {
+            setIntent(intent)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         lockGate.save(outState)
         pendingShare.save(outState)
+        pendingQuickMask.save(outState)
     }
 
     override fun onProvideKeyboardShortcuts(
@@ -354,26 +371,10 @@ class MainActivity : AppCompatActivity() {
             KeyboardShortcutGroup(
                 getString(R.string.shortcuts_group_masks),
                 listOf(
-                    KeyboardShortcutInfo(
-                        getString(R.string.shortcut_new_mask),
-                        KeyEvent.KEYCODE_N,
-                        KeyEvent.META_CTRL_ON,
-                    ),
-                    KeyboardShortcutInfo(
-                        getString(R.string.shortcut_search),
-                        KeyEvent.KEYCODE_F,
-                        KeyEvent.META_CTRL_ON,
-                    ),
-                    KeyboardShortcutInfo(
-                        getString(R.string.shortcut_copy_selected),
-                        KeyEvent.KEYCODE_C,
-                        KeyEvent.META_CTRL_ON,
-                    ),
-                    KeyboardShortcutInfo(
-                        getString(R.string.shortcut_archive_selected),
-                        KeyEvent.KEYCODE_FORWARD_DEL,
-                        0,
-                    ),
+                    KeyboardShortcutInfo(getString(R.string.shortcut_new_mask), KeyEvent.KEYCODE_N, KeyEvent.META_CTRL_ON),
+                    KeyboardShortcutInfo(getString(R.string.shortcut_search), KeyEvent.KEYCODE_F, KeyEvent.META_CTRL_ON),
+                    KeyboardShortcutInfo(getString(R.string.shortcut_copy_selected), KeyEvent.KEYCODE_C, KeyEvent.META_CTRL_ON),
+                    KeyboardShortcutInfo(getString(R.string.shortcut_archive_selected), KeyEvent.KEYCODE_FORWARD_DEL, 0),
                     KeyboardShortcutInfo(getString(R.string.shortcut_close_pane), KeyEvent.KEYCODE_ESCAPE, 0),
                     KeyboardShortcutInfo(getString(R.string.shortcut_next_mask), KeyEvent.KEYCODE_DPAD_DOWN, 0),
                     KeyboardShortcutInfo(getString(R.string.shortcut_previous_mask), KeyEvent.KEYCODE_DPAD_UP, 0),

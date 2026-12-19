@@ -7,6 +7,7 @@ import com.fastmask.data.crash.CrashReporting
 import com.fastmask.data.crash.FirebaseCrashlyticsReporter
 import com.fastmask.data.crash.crashReportingDataStore
 import com.fastmask.domain.crash.CrashReporter
+import com.fastmask.domain.crash.CrashReportingSetting
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -37,4 +38,8 @@ object CrashReportingModule {
                 }
             },
         )
+
+    @Provides
+    @Singleton
+    fun provideCrashReportingSetting(impl: CrashReporting): CrashReportingSetting = impl
 }

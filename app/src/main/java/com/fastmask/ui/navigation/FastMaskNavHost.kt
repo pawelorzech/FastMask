@@ -125,9 +125,12 @@ fun FastMaskNavHost(
                 onLoginSuccess = {
                     navController.resetTo(NavRoutes.EMAIL_LIST)
                 },
-                onEnterDemo = {
-                    navController.resetTo(NavRoutes.EMAIL_LIST)
-                },
+                onEnterDemo =
+                    if (isModal) {
+                        {}
+                    } else {
+                        { navController.resetTo(NavRoutes.EMAIL_LIST) }
+                    },
                 isModal = isModal,
                 onNavigateBack = {
                     if (navController.previousBackStackEntry != null) {

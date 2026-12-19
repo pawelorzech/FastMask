@@ -43,44 +43,11 @@ private fun previewMask(
 
 private val previewMasks =
     listOf(
-        previewMask(
-            "1",
-            "amber.otter4821@fastmail.com",
-            note = "Newsletter",
-            domain = "news.ycombinator.com",
-            ageSeconds = 600,
-        ),
-        previewMask(
-            "2",
-            "shop.brisk@fastmail.com",
-            state = EmailState.PENDING,
-            domain = "amazon.pl",
-            ageSeconds = 3 * 3_600,
-        ),
-        previewMask(
-            "3",
-            "gh.calm1337@fastmail.com",
-            note = "Work repos",
-            domain = "github.com",
-            ageSeconds =
-                2 * 86_400L,
-        ),
-        previewMask(
-            "4",
-            "travel.lucid.longaddress.that.truncates@fastmail.com",
-            state = EmailState.DISABLED,
-            domain = "booking.com",
-            ageSeconds =
-                12 * 86_400L,
-        ),
-        previewMask(
-            "5",
-            "old.grove@fastmail.com",
-            state = EmailState.DELETED,
-            note = "Retired",
-            ageSeconds =
-                90 * 86_400L,
-        ),
+        previewMask("1", "amber.otter4821@fastmail.com", note = "Newsletter", domain = "news.ycombinator.com", ageSeconds = 600),
+        previewMask("2", "shop.brisk@fastmail.com", state = EmailState.PENDING, domain = "amazon.pl", ageSeconds = 3 * 3_600),
+        previewMask("3", "gh.calm1337@fastmail.com", note = "Work repos", domain = "github.com", ageSeconds = 2 * 86_400L),
+        previewMask("4", "travel.lucid.longaddress.that.truncates@fastmail.com", state = EmailState.DISABLED, domain = "booking.com", ageSeconds = 12 * 86_400L),
+        previewMask("5", "old.grove@fastmail.com", state = EmailState.DELETED, note = "Retired", ageSeconds = 90 * 86_400L),
     )
 
 @Composable
@@ -106,14 +73,7 @@ private fun PreviewList(
             onRandomMask = {},
             onNavigateToSettings = {},
             onTutorialBounds = { _, _ -> },
-            demoBanner = {
-                if (showDemo) {
-                    DemoBannerContent(
-                        onSignInClick = {},
-                        modifier = Modifier.padding(horizontal = ListGutter),
-                    )
-                }
-            },
+            demoBanner = { if (showDemo) DemoBannerContent(onSignInClick = {}, modifier = Modifier.padding(horizontal = ListGutter)) },
             initialMenuExpanded = menuExpanded,
         )
     }

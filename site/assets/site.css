@@ -7,7 +7,7 @@
 }
 :root {
   --bg: #FFF8F0; --surface: #FFE6C8; --surface-2: #FFEFDC; --ink: #2B1708; --ink-soft: #5E4330;
-  --link: #753200; --amber: #C76B00; --glyph: #753200; --line: #E9CFAE; --focus: #1B5FD1;
+  --link: #753200; --amber: #9A4D00; --glyph: #753200; --line: #E9CFAE; --focus: #1B5FD1;
   --btn-bg: #753200; --btn-ink: #FFF8F0; --frame: #2B1708; --shadow: 0 18px 40px -18px rgb(117 50 0 / .45);
   --big: #FFE6C8;
 }
