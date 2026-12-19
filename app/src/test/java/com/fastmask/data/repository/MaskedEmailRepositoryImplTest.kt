@@ -41,9 +41,9 @@ class MaskedEmailRepositoryImplTest {
 
     init {
         coEvery { cache.refresh(any(), any(), any()) } coAnswers { thirdArg<FetchMasks>().invoke() }
-        coEvery { cache.mutate<Any>(any(), any(), any()) } coAnswers {
-            val action = secondArg<suspend () -> Result<Any>>()
-            val patch = thirdArg<(List<MaskedEmail>, Any) -> List<MaskedEmail>>()
+        coEvery { cache.mutate<Any>(any(), any(), any(), any()) } coAnswers {
+            val action = thirdArg<suspend () -> Result<Any>>()
+            val patch = arg<(List<MaskedEmail>, Any) -> List<MaskedEmail>>(3)
             action().onSuccess { value ->
                 cachedSnapshot = cachedSnapshot?.let { current -> patch(current, value) }
             }

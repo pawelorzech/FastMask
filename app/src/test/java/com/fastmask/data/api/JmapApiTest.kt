@@ -14,8 +14,12 @@ import com.fastmask.testutil.rawHttpException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -75,16 +79,20 @@ class JmapApiTest {
     }
 
     private class FakeJmapSessionStore(
-        var stored: PersistedJmapSession? = null,
+        @Volatile var stored: PersistedJmapSession? = null,
+        var onWrite: (() -> Unit)? = null,
+        var onClear: (() -> Unit)? = null,
     ) : JmapSessionStore {
-        var clearCalls = 0
-        var writeCalls = 0
+        @Volatile var clearCalls = 0
+        @Volatile var writeCalls = 0
         override fun read(): PersistedJmapSession? = stored
         override fun write(session: PersistedJmapSession) {
+            onWrite?.invoke()
             writeCalls++
             stored = session
         }
         override fun clear() {
+            onClear?.invoke()
             clearCalls++
             stored = null
         }
@@ -932,5 +940,108 @@ class JmapApiTest {
         job.join()
 
         assertNull("in-flight session fetch must not resurrect cleared store", store.stored)
+    }
+
+    @Test
+    fun `clearSession is serialized with in-flight session publication so stale metadata cannot survive sign-out`() {
+        val writeEntered = CountDownLatch(1)
+        val allowWriteToFinish = CountDownLatch(1)
+        val clearFinished = CountDownLatch(1)
+
+        val store = FakeJmapSessionStore(
+            onWrite = {
+                writeEntered.countDown()
+                assertTrue("timed out waiting to finish write", allowWriteToFinish.await(5, TimeUnit.SECONDS))
+            },
+        )
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = methodResponse("MaskedEmail/get", singleGetPayload("m1")),
+        )
+        val api = JmapApi(service, json, store)
+
+        val fetchThread = thread {
+            runBlocking { api.getSession("tok").getOrThrow() }
+        }
+        assertTrue("fetch should enter sessionStore.write", writeEntered.await(5, TimeUnit.SECONDS))
+
+        val clearThread = thread {
+            api.clearSession()
+            clearFinished.countDown()
+        }
+
+        // Because publication and invalidation share stateLock, clearSession() must wait
+        // until the in-flight write releases the lock instead of clearing before write finishes.
+        assertFalse(
+            "clearSession must not interleave ahead of in-flight publication",
+            clearFinished.await(100, TimeUnit.MILLISECONDS),
+        )
+
+        allowWriteToFinish.countDown()
+        fetchThread.join(5_000)
+        clearThread.join(5_000)
+
+        assertNull("persisted store must remain cleared after serialized clearSession", store.stored)
+
+        // Verify the in-memory cache was also cleared (not left populated by the earlier fetch).
+        store.onWrite = null
+        runBlocking { api.getMaskedEmails("tok").getOrThrow() }
+        assertEquals("in-memory cache must also have been cleared", 2, service.sessionFetches)
+    }
+
+    @Test
+    fun `in-flight fetch arriving while clearSession holds lock sees bumped generation and drops write`() {
+        val fetchArrived = CountDownLatch(1)
+        val allowFetchToPublish = CountDownLatch(1)
+        val clearEntered = CountDownLatch(1)
+        val allowClearToFinish = CountDownLatch(1)
+
+        val store = FakeJmapSessionStore(
+            stored = PersistedJmapSession(
+                ownerHash = "tok".sha256Hex(),
+                apiUrl = "https://api.fastmail.com/jmap/api/",
+                accountId = "acc-old",
+            ),
+            onClear = {
+                clearEntered.countDown()
+                assertTrue("timed out waiting to finish clear", allowClearToFinish.await(5, TimeUnit.SECONDS))
+            },
+        )
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = methodResponse("MaskedEmail/get", singleGetPayload("m1")),
+            onGetSession = {
+                fetchArrived.countDown()
+                assertTrue("timed out waiting to publish", allowFetchToPublish.await(5, TimeUnit.SECONDS))
+            },
+        )
+        val api = JmapApi(service, json, store)
+
+        val fetchThread = thread {
+            runBlocking { api.getSession("tok").getOrThrow() }
+        }
+        assertTrue(fetchArrived.await(5, TimeUnit.SECONDS))
+
+        val clearThread = thread {
+            api.clearSession()
+        }
+        assertTrue(clearEntered.await(5, TimeUnit.SECONDS))
+
+        // Let the fetch attempt to publish while clearSession() is mid-flight, then finish clearSession().
+        allowFetchToPublish.countDown()
+        Thread.sleep(50)
+        allowClearToFinish.countDown()
+
+        fetchThread.join(5_000)
+        clearThread.join(5_000)
+
+        assertEquals("stale fetch must not write to store after clearSession", 0, store.writeCalls)
+        assertNull(store.stored)
+
+        // Verify in-memory cache is also empty by confirming a subsequent call fetches again.
+        service.onGetSession = null
+        store.onClear = null
+        runBlocking { api.getMaskedEmails("tok").getOrThrow() }
+        assertEquals(2, service.sessionFetches)
     }
 }

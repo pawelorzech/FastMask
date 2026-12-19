@@ -11,7 +11,6 @@ import com.fastmask.domain.error.RateLimitedException
 import com.fastmask.domain.error.ServerErrorException
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.UpdateMaskedEmailParams
-import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -49,7 +48,11 @@ class JmapApi @Inject constructor(
     @Volatile
     private var cached: CachedSession? = null
     private val sessionMutex = Mutex()
-    private val sessionGeneration = AtomicLong(0)
+    // Serializes generation checks, in-memory/persisted session publication, and
+    // `clearSession()` invalidation so an in-flight fetch can never write stale
+    // metadata after sign-out clears it. Never held across network I/O.
+    private val stateLock = Any()
+    private var sessionGeneration = 0L
 
     private fun bearer(token: String) = "Bearer $token"
 
@@ -67,7 +70,7 @@ class JmapApi @Inject constructor(
         token: String,
         ownerHash: String = token.sha256Hex(),
     ): Pair<CachedSession, JmapSession> {
-        val gen = sessionGeneration.get()
+        val gen = synchronized(stateLock) { sessionGeneration }
         val session = jmapService.getSession(FastmailEndpoints.SESSION_URL, bearer(token))
         require(FastmailEndpoints.isTrustedHttpsUrl(session.apiUrl)) {
             "Untrusted apiUrl in session response"
@@ -80,43 +83,45 @@ class JmapApi @Inject constructor(
             accountId = accountId,
             fromPersistedStore = false,
         )
-        if (sessionGeneration.get() == gen) {
-            cached = resolved
-            runCatching {
-                sessionStore.write(
-                    PersistedJmapSession(
-                        ownerHash = ownerHash,
-                        apiUrl = session.apiUrl,
-                        accountId = accountId,
-                    )
-                )
-            }
-        }
+        publishSession(expectedGeneration = gen, resolved = resolved, persist = true)
         return resolved to session
     }
 
-    private fun loadPersistedSession(ownerHash: String): CachedSession? {
-        val gen = sessionGeneration.get()
+    private fun publishSession(
+        expectedGeneration: Long,
+        resolved: CachedSession,
+        persist: Boolean,
+    ) {
+        synchronized(stateLock) {
+            if (sessionGeneration != expectedGeneration) return
+            cached = resolved
+            if (persist) {
+                runCatching {
+                    sessionStore.write(
+                        PersistedJmapSession(
+                            ownerHash = resolved.ownerHash,
+                            apiUrl = resolved.apiUrl,
+                            accountId = resolved.accountId,
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun loadPersistedSession(ownerHash: String): CachedSession? = synchronized(stateLock) {
         val persisted = runCatching { sessionStore.read() }.getOrNull() ?: return null
         if (persisted.ownerHash != ownerHash) return null
-        if (persisted.accountId.isBlank()) {
+        if (persisted.accountId.isBlank() || !FastmailEndpoints.isTrustedHttpsUrl(persisted.apiUrl)) {
             runCatching { sessionStore.clear() }
             return null
         }
-        if (!FastmailEndpoints.isTrustedHttpsUrl(persisted.apiUrl)) {
-            runCatching { sessionStore.clear() }
-            return null
-        }
-        val resolved = CachedSession(
+        CachedSession(
             ownerHash = persisted.ownerHash,
             apiUrl = persisted.apiUrl,
             accountId = persisted.accountId,
             fromPersistedStore = true,
-        )
-        if (sessionGeneration.get() == gen) {
-            cached = resolved
-        }
-        return resolved
+        ).also { cached = it }
     }
 
     private suspend fun ensureSession(token: String): CachedSession {
@@ -137,14 +142,16 @@ class JmapApi @Inject constructor(
         token: String,
         stale: CachedSession,
     ): CachedSession = sessionMutex.withLock {
-        val current = cached
-        if (current != null && !current.fromPersistedStore && current.ownerHash == stale.ownerHash) {
-            return current
+        synchronized(stateLock) {
+            val current = cached
+            if (current != null && !current.fromPersistedStore && current.ownerHash == stale.ownerHash) {
+                return current
+            }
+            if (cached === stale) {
+                cached = null
+            }
+            runCatching { sessionStore.clear() }
         }
-        if (cached === stale) {
-            cached = null
-        }
-        runCatching { sessionStore.clear() }
         fetchAndCacheSession(token, stale.ownerHash).first
     }
 
@@ -318,9 +325,11 @@ class JmapApi @Inject constructor(
     }
 
     fun clearSession() {
-        sessionGeneration.incrementAndGet()
-        cached = null
-        runCatching { sessionStore.clear() }
+        synchronized(stateLock) {
+            sessionGeneration++
+            cached = null
+            runCatching { sessionStore.clear() }
+        }
     }
 
     private fun jmapSetException(operation: String, error: JmapSetError): Exception {

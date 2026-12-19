@@ -90,6 +90,7 @@ class MaskedEmailRepositoryImpl @Inject constructor(
             val create = params.normalized().getOrElse { return@withToken Result.failure(it) }
             cache.mutate(
                 owner = cacheOwner(token),
+                recordKey = { created -> created.id },
                 action = { jmapApi.createMaskedEmail(token, create).map { it.toDomain() } },
                 patch = { current, created -> current.filterNot { it.id == created.id } + created },
             )
@@ -101,6 +102,7 @@ class MaskedEmailRepositoryImpl @Inject constructor(
             val normalized = params.normalized().getOrElse { return@withToken Result.failure(it) }
             cache.mutate(
                 owner = cacheOwner(token),
+                recordKey = { id },
                 action = { jmapApi.updateMaskedEmail(token, id, normalized) },
                 patch = { current, _ ->
                     current.map { mask -> if (mask.id == id) mask.applyUpdate(normalized) else mask }
@@ -122,6 +124,7 @@ class MaskedEmailRepositoryImpl @Inject constructor(
             val archiveParams = UpdateMaskedEmailParams(state = EmailState.DELETED)
             cache.mutate(
                 owner = cacheOwner(token),
+                recordKey = { id },
                 action = {
                     jmapApi.updateMaskedEmail(
                         token = token,
@@ -140,6 +143,7 @@ class MaskedEmailRepositoryImpl @Inject constructor(
         withToken { token ->
             cache.mutate(
                 owner = cacheOwner(token),
+                recordKey = { id },
                 action = { jmapApi.deleteMaskedEmail(token, id) },
                 patch = { current, _ -> current.filterNot { it.id == id } },
             )
