@@ -62,8 +62,32 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reports
+          name: fastmask-reports-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             app/build/reports/
             app/build/test-results/
           retention-days: 7
+
+  site-drift:
+    name: Site drift check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - name: Verify generated site/ matches site-src/build.ts
+        shell: bash
+        run: |
+          set -euo pipefail
+          bun site-src/build.ts
+          git diff --exit-code site/
+          if [ -n "$(git status --porcelain site/)" ]; then
+            echo "::error::Generated site/ has uncommitted or untracked changes. Run 'bun site-src/build.ts' and commit site/."
+            git status --short site/
+            exit 1
+          fi

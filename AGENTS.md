@@ -40,3 +40,19 @@ setup is needed there.
 From the command line, `./gradlew connectedDebugAndroidTest` runs the instrumented
 suite against a booted emulator; `./gradlew testDebugUnitTest lintDebug` is the
 fast pre-commit gate.
+
+## Site & Release Parity
+
+```bash
+# Regenerate marketing site/ from site-src/build.ts and verify zero drift (mirrored in build.yml)
+bun site-src/build.ts && git diff --exit-code site/
+
+# Preview Cloudflare Workers site locally without deploying
+bunx wrangler deploy --dry-run
+
+# Local release build verification (unsigned unless FASTMASK_KEYSTORE + FASTMASK_PLAY_LICENSE_KEY are set)
+./gradlew bundleRelease assembleRelease --console=plain
+```
+
+- **Site CD (`.github/workflows/deploy-site.yml`):** Pull requests fail if `site/` drifts from `site-src/build.ts`. Merges to `main` touching `site/**`, `site-src/**`, or `wrangler.jsonc` deploy to `https://fastmask.pnut.pl` via the `cloudflare-production` environment.
+- **Release & Play publishing (`.github/workflows/release.yml`):** Pushing a `v<versionName>` tag matching `app/build.gradle.kts` builds the signed AAB and APK, computes `SHA256SUMS.txt`, attaches SLSA provenance via `actions/attest-build-provenance`, publishes a GitHub Release, and gates Google Play upload behind `google-play-production` approval. Use `workflow_dispatch` with `dry_run: true` to validate Play credentials before committing an edit.
