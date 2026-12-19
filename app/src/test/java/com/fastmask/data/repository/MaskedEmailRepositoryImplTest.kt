@@ -36,9 +36,18 @@ class MaskedEmailRepositoryImplTest {
     private val appScope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher())
     private val repo = MaskedEmailRepositoryImpl(jmapApi, tokenStorage, cache, UnconfinedTestDispatcher(), appScope)
 
-    // A relaxed mock would not run the fetch; the real cache does, then writes.
+    // A relaxed mock would not run the fetch or mutation action; the real cache does, then writes/patches.
+    private var cachedSnapshot: List<MaskedEmail>? = null
+
     init {
         coEvery { cache.refresh(any(), any(), any()) } coAnswers { thirdArg<FetchMasks>().invoke() }
+        coEvery { cache.mutate<Any>(any(), any(), any()) } coAnswers {
+            val action = secondArg<suspend () -> Result<Any>>()
+            val patch = thirdArg<(List<MaskedEmail>, Any) -> List<MaskedEmail>>()
+            action().onSuccess { value ->
+                cachedSnapshot = cachedSnapshot?.let { current -> patch(current, value) }
+            }
+        }
     }
 
     private fun dto(
@@ -296,6 +305,176 @@ class MaskedEmailRepositoryImplTest {
         assertEquals(1, changes)
         repo.archiveMaskedEmail("ok")
         assertEquals(2, changes)
+    }
+
+    // --- in-place cache patching on confirmed mutations --------------------
+
+    @Test
+    fun `createMaskedEmail patches cache in place by inserting the created mask`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        cachedSnapshot = listOf(
+            MaskedEmail(
+                id = "m1",
+                email = "m1@fastmail.com",
+                state = EmailState.ENABLED,
+                forDomain = null,
+                description = "existing",
+                createdBy = null,
+                url = null,
+                emailPrefix = null,
+                createdAt = null,
+                lastMessageAt = null,
+            ),
+        )
+        coEvery { jmapApi.createMaskedEmail("tok", any()) } returns Result.success(
+            MaskedEmailDto(
+                id = "m2",
+                email = "m2@fastmail.com",
+                state = EmailState.ENABLED,
+                forDomain = "https://example.com",
+                description = "new mask",
+            ),
+        )
+
+        val created = repo.createMaskedEmail(
+            CreateMaskedEmailParams(forDomain = "example.com", description = "new mask"),
+        ).getOrThrow()
+
+        assertEquals(listOf("m1", "m2"), cachedSnapshot?.map { it.id })
+        assertEquals(created, cachedSnapshot?.last())
+    }
+
+    @Test
+    fun `updateMaskedEmail patches cache in place with normalized fields`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        cachedSnapshot = listOf(
+            MaskedEmail(
+                id = "m1",
+                email = "m1@fastmail.com",
+                state = EmailState.ENABLED,
+                forDomain = "https://old.example",
+                description = "old",
+                createdBy = null,
+                url = "https://old.example/login",
+                emailPrefix = null,
+                createdAt = null,
+                lastMessageAt = null,
+            ),
+            MaskedEmail(
+                id = "m2",
+                email = "m2@fastmail.com",
+                state = EmailState.ENABLED,
+                forDomain = null,
+                description = "untouched",
+                createdBy = null,
+                url = null,
+                emailPrefix = null,
+                createdAt = null,
+                lastMessageAt = null,
+            ),
+        )
+        coEvery { jmapApi.updateMaskedEmail("tok", "m1", any()) } returns Result.success(Unit)
+
+        repo.updateMaskedEmail(
+            "m1",
+            UpdateMaskedEmailParams(
+                state = EmailState.DISABLED,
+                forDomain = "figma.com",
+                description = "updated",
+                url = "",
+            ),
+        ).getOrThrow()
+
+        val updated = cachedSnapshot!!.first { it.id == "m1" }
+        assertEquals(EmailState.DISABLED, updated.state)
+        assertEquals("https://figma.com", updated.forDomain)
+        assertEquals("updated", updated.description)
+        assertNull(updated.url)
+        assertEquals("untouched", cachedSnapshot!!.first { it.id == "m2" }.description)
+    }
+
+    @Test
+    fun `archiveMaskedEmail patches cache in place to DELETED state`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        cachedSnapshot = listOf(
+            MaskedEmail(
+                id = "m1",
+                email = "m1@fastmail.com",
+                state = EmailState.ENABLED,
+                forDomain = null,
+                description = "active",
+                createdBy = null,
+                url = null,
+                emailPrefix = null,
+                createdAt = null,
+                lastMessageAt = null,
+            ),
+        )
+        coEvery { jmapApi.updateMaskedEmail("tok", "m1", any()) } returns Result.success(Unit)
+
+        repo.archiveMaskedEmail("m1").getOrThrow()
+
+        assertEquals(EmailState.DELETED, cachedSnapshot!!.single().state)
+    }
+
+    @Test
+    fun `destroyMaskedEmail patches cache in place by removing the mask`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        cachedSnapshot = listOf(
+            MaskedEmail(
+                id = "m1",
+                email = "m1@fastmail.com",
+                state = EmailState.DELETED,
+                forDomain = null,
+                description = null,
+                createdBy = null,
+                url = null,
+                emailPrefix = null,
+                createdAt = null,
+                lastMessageAt = null,
+            ),
+            MaskedEmail(
+                id = "m2",
+                email = "m2@fastmail.com",
+                state = EmailState.ENABLED,
+                forDomain = null,
+                description = null,
+                createdBy = null,
+                url = null,
+                emailPrefix = null,
+                createdAt = null,
+                lastMessageAt = null,
+            ),
+        )
+        coEvery { jmapApi.deleteMaskedEmail("tok", "m1") } returns Result.success(Unit)
+
+        repo.destroyMaskedEmail("m1").getOrThrow()
+
+        assertEquals(listOf("m2"), cachedSnapshot?.map { it.id })
+    }
+
+    @Test
+    fun `a failed mutation leaves the cached snapshot untouched`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        val initial = listOf(
+            MaskedEmail(
+                id = "m1",
+                email = "m1@fastmail.com",
+                state = EmailState.ENABLED,
+                forDomain = null,
+                description = "original",
+                createdBy = null,
+                url = null,
+                emailPrefix = null,
+                createdAt = null,
+                lastMessageAt = null,
+            ),
+        )
+        cachedSnapshot = initial
+        coEvery { jmapApi.updateMaskedEmail("tok", "m1", any()) } returns Result.failure(java.io.IOException("offline"))
+
+        assertTrue(repo.updateMaskedEmail("m1", UpdateMaskedEmailParams(state = EmailState.DISABLED)).isFailure)
+        assertEquals(initial, cachedSnapshot)
     }
 }
 

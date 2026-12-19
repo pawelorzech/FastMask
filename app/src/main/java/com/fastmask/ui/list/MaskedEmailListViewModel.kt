@@ -157,7 +157,16 @@ class MaskedEmailListViewModel @Inject constructor(
 
     init {
         loadMaskedEmails()
-        viewModelScope.launch { maskedEmailRepository.changes.collect { refreshMaskedEmails() } }
+        viewModelScope.launch { maskedEmailRepository.changes.collect { onRepositoryChanged() } }
+    }
+
+    private suspend fun onRepositoryChanged() {
+        val cached = maskedEmailRepository.cachedMaskedEmails()
+        if (cached != null) {
+            _uiState.update { it.copy(emails = cached.masks.mostRecentFirst()) }
+        } else {
+            refreshMaskedEmails()
+        }
     }
 
     fun loadMaskedEmails() {

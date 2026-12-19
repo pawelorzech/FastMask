@@ -1,6 +1,8 @@
 package com.fastmask.di
 
 import com.fastmask.data.local.AppLockStore
+import com.fastmask.data.local.EncryptedJmapSessionStore
+import com.fastmask.data.local.JmapSessionStore
 import com.fastmask.data.repository.MaskedEmailRepositoryDispatcher
 import com.fastmask.data.session.SessionRepositoryImpl
 import com.fastmask.domain.repository.AppLockSetting
@@ -23,4 +25,7 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindMaskedEmailRepository(impl: MaskedEmailRepositoryDispatcher): MaskedEmailRepository
+
+    @Binds
+    abstract fun bindJmapSessionStore(impl: EncryptedJmapSessionStore): JmapSessionStore
 }

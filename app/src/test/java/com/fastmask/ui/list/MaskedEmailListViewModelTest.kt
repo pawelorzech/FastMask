@@ -608,4 +608,48 @@ class MaskedEmailListViewModelTest {
         assertEquals(EmailFilter.DISABLED, restored.uiState.value.selectedFilter)
         assertEquals(listOf("m2"), restored.uiState.value.filteredEmails.map { it.id })
     }
+
+    // --- patched cache consumption on local mutations ----------------------
+
+    @Test
+    fun `mutations update list from patched cache without triggering getMaskedEmails`() = runTest {
+        val m1 = mask("m1", state = EmailState.ENABLED, description = "old", createdAt = t1)
+        val m2 = mask("m2", state = EmailState.ENABLED, description = "created", createdAt = t2)
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(m1),
+            cached = CachedMasks(listOf(m1), cachedAt),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+        assertEquals(1, repo.getCalls)
+
+        // Create: cache is patched in place, change event fires -> list updates with 0 extra getMaskedEmails calls.
+        repo.cached = CachedMasks(listOf(m1, m2), cachedAt)
+        repo.createMaskedEmail(CreateMaskedEmailParams())
+        advanceUntilIdle()
+        assertEquals(1, repo.getCalls)
+        assertEquals(listOf("m2", "m1"), viewModel.uiState.value.emails.map { it.id })
+        assertEquals(null, viewModel.uiState.value.cachedAt)
+
+        // Update: cache is patched in place -> list reflects disabled state with 0 extra getMaskedEmails calls.
+        repo.cached = CachedMasks(listOf(m1.copy(state = EmailState.DISABLED), m2), cachedAt)
+        repo.updateMaskedEmail("m1", UpdateMaskedEmailParams(state = EmailState.DISABLED))
+        advanceUntilIdle()
+        assertEquals(1, repo.getCalls)
+        assertEquals(EmailState.DISABLED, viewModel.uiState.value.emails.first { it.id == "m1" }.state)
+
+        // Archive: cache is patched in place -> list reflects DELETED state with 0 extra getMaskedEmails calls.
+        repo.cached = CachedMasks(listOf(m1.copy(state = EmailState.DELETED), m2), cachedAt)
+        repo.archiveMaskedEmail("m1")
+        advanceUntilIdle()
+        assertEquals(1, repo.getCalls)
+        assertEquals(EmailState.DELETED, viewModel.uiState.value.emails.first { it.id == "m1" }.state)
+
+        // Destroy: cache is patched in place -> mask removed with 0 extra getMaskedEmails calls.
+        repo.cached = CachedMasks(listOf(m2), cachedAt)
+        repo.destroyMaskedEmail("m1")
+        advanceUntilIdle()
+        assertEquals(1, repo.getCalls)
+        assertEquals(listOf("m2"), viewModel.uiState.value.emails.map { it.id })
+    }
 }

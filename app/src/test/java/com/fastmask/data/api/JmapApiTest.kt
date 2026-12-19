@@ -1,5 +1,8 @@
 package com.fastmask.data.api
 
+import com.fastmask.core.sha256Hex
+import com.fastmask.data.local.JmapSessionStore
+import com.fastmask.data.local.PersistedJmapSession
 import com.fastmask.domain.auth.MaskedEmailScopeMissingException
 import com.fastmask.domain.error.AuthRejectedException
 import com.fastmask.domain.error.RateLimitedException
@@ -9,6 +12,9 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.testutil.rawHttpException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -38,6 +44,8 @@ class JmapApiTest {
         var response: JmapResponse? = null,
         var sessionFailure: Throwable? = null,
         var executeFailure: Throwable? = null,
+        var onGetSession: (suspend () -> Unit)? = null,
+        var onExecute: (suspend (Int, String, JmapRequest) -> JmapResponse?)? = null,
     ) : JmapService {
         var lastMethodUrl: String? = null
         var executeCount = 0
@@ -47,6 +55,7 @@ class JmapApiTest {
 
         override suspend fun getSession(url: String, authHeader: String): JmapSession {
             sessionFetches++
+            onGetSession?.invoke()
             return sessionFailure?.let { throw it } ?: session ?: error("no session configured")
         }
 
@@ -55,12 +64,29 @@ class JmapApiTest {
             authHeader: String,
             request: JmapRequest
         ): JmapResponse {
-            executeFailure?.let { throw it }
+            executeCount++
             lastMethodUrl = url
             lastRequest = request
             lastAuthHeader = authHeader
-            executeCount++
+            onExecute?.invoke(executeCount, url, request)?.let { return it }
+            executeFailure?.let { throw it }
             return response ?: error("no response configured")
+        }
+    }
+
+    private class FakeJmapSessionStore(
+        var stored: PersistedJmapSession? = null,
+    ) : JmapSessionStore {
+        var clearCalls = 0
+        var writeCalls = 0
+        override fun read(): PersistedJmapSession? = stored
+        override fun write(session: PersistedJmapSession) {
+            writeCalls++
+            stored = session
+        }
+        override fun clear() {
+            clearCalls++
+            stored = null
         }
     }
 
@@ -701,5 +727,210 @@ class JmapApiTest {
 
         assertTrue(result.isFailure)
         assertFalse(result.exceptionOrNull() is NullPointerException)
+    }
+
+    // --- persisted session metadata, validation & single-retry recovery ----
+
+    @Test
+    fun `cold start reuses persisted session metadata without calling getSession`() = runTest {
+        val store = FakeJmapSessionStore()
+        val firstService = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = methodResponse("MaskedEmail/get", singleGetPayload("m1")),
+        )
+        JmapApi(firstService, json, store).getMaskedEmails("tok").getOrThrow()
+        assertEquals(1, firstService.sessionFetches)
+        assertEquals(
+            PersistedJmapSession(
+                ownerHash = "tok".sha256Hex(),
+                apiUrl = "https://api.fastmail.com/jmap/api/",
+                accountId = "acc-1",
+            ),
+            store.stored,
+        )
+
+        // Simulate a cold start with a brand-new JmapApi instance sharing only the persisted store.
+        val coldService = FakeJmapService(
+            response = methodResponse("MaskedEmail/get", singleGetPayload("m1")),
+        )
+        val coldApi = JmapApi(coldService, json, store)
+
+        val masks = coldApi.getMaskedEmails("tok").getOrThrow()
+
+        assertEquals(listOf("m1"), masks.map { it.id })
+        assertEquals("cold start must skip GET /jmap/session", 0, coldService.sessionFetches)
+        assertEquals(1, coldService.executeCount)
+        assertEquals("https://api.fastmail.com/jmap/api/", coldService.lastMethodUrl)
+        assertEquals("acc-1", accountIdOfLastCall(coldService))
+    }
+
+    @Test
+    fun `persisted session with untrusted apiUrl is rejected cleared and refetched`() = runTest {
+        val store = FakeJmapSessionStore(
+            stored = PersistedJmapSession(
+                ownerHash = "tok".sha256Hex(),
+                apiUrl = "https://attacker.example/jmap/api/",
+                accountId = "acc-evil",
+            ),
+        )
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = methodResponse("MaskedEmail/get", singleGetPayload("m1")),
+        )
+        val api = JmapApi(service, json, store)
+
+        api.getMaskedEmails("tok").getOrThrow()
+
+        assertEquals(1, service.sessionFetches)
+        assertEquals(1, store.clearCalls)
+        assertEquals("https://api.fastmail.com/jmap/api/", service.lastMethodUrl)
+        assertEquals("acc-1", accountIdOfLastCall(service))
+        assertEquals("https://api.fastmail.com/jmap/api/", store.stored?.apiUrl)
+    }
+
+    @Test
+    fun `persisted session with mismatched ownerHash is rejected and refetched for new token`() = runTest {
+        val store = FakeJmapSessionStore(
+            stored = PersistedJmapSession(
+                ownerHash = "account-a-token".sha256Hex(),
+                apiUrl = "https://api.fastmail.com/jmap/api/",
+                accountId = "acc-a",
+            ),
+        )
+        val service = FakeJmapService(
+            session = session(
+                apiUrl = "https://api.fastmail.com/jmap/api/",
+                primaryAccounts = mapOf(FastmailEndpoints.MASKED_EMAIL_CAPABILITY to "acc-b"),
+            ),
+            response = methodResponse("MaskedEmail/get", singleGetPayload("m1")),
+        )
+        val api = JmapApi(service, json, store)
+
+        api.getMaskedEmails("account-b-token").getOrThrow()
+
+        assertEquals(1, service.sessionFetches)
+        assertEquals("acc-b", accountIdOfLastCall(service))
+        assertEquals("account-b-token".sha256Hex(), store.stored?.ownerHash)
+        assertEquals("acc-b", store.stored?.accountId)
+    }
+
+    @Test
+    fun `stale persisted session recovers once on accountNotFound and unknownCapability`() = runTest {
+        for (errorType in listOf("accountNotFound", "unknownCapability")) {
+            val store = FakeJmapSessionStore(
+                stored = PersistedJmapSession(
+                    ownerHash = "tok".sha256Hex(),
+                    apiUrl = "https://old.fastmail.com/jmap/api/",
+                    accountId = "acc-old",
+                ),
+            )
+            val service = FakeJmapService(
+                session = session(
+                    apiUrl = "https://api.fastmail.com/jmap/api/",
+                    primaryAccounts = mapOf(FastmailEndpoints.MASKED_EMAIL_CAPABILITY to "acc-new"),
+                ),
+                onExecute = { attempt, _, _ ->
+                    if (attempt == 1) {
+                        methodResponse("error", buildJsonObject { put("type", errorType) })
+                    } else {
+                        methodResponse("MaskedEmail/get", singleGetPayload("m1"))
+                    }
+                },
+            )
+            val api = JmapApi(service, json, store)
+
+            val result = api.getMaskedEmails("tok")
+
+            assertTrue("expected recovery for $errorType", result.isSuccess)
+            assertEquals(1, store.clearCalls)
+            assertEquals(1, service.sessionFetches)
+            assertEquals(2, service.executeCount)
+            assertEquals("https://api.fastmail.com/jmap/api/", service.lastMethodUrl)
+            assertEquals("acc-new", accountIdOfLastCall(service))
+            assertEquals("acc-new", store.stored?.accountId)
+        }
+    }
+
+    @Test
+    fun `stale persisted session recovers once on HTTP 404 and 410`() = runTest {
+        for (status in listOf(404, 410)) {
+            val store = FakeJmapSessionStore(
+                stored = PersistedJmapSession(
+                    ownerHash = "tok".sha256Hex(),
+                    apiUrl = "https://old.fastmail.com/jmap/api/",
+                    accountId = "acc-old",
+                ),
+            )
+            val service = FakeJmapService(
+                session = session(
+                    apiUrl = "https://api.fastmail.com/jmap/api/",
+                    primaryAccounts = mapOf(FastmailEndpoints.MASKED_EMAIL_CAPABILITY to "acc-new"),
+                ),
+                onExecute = { attempt, _, _ ->
+                    if (attempt == 1) throw rawHttpException(status)
+                    methodResponse("MaskedEmail/get", singleGetPayload("m1"))
+                },
+            )
+            val api = JmapApi(service, json, store)
+
+            val result = api.getMaskedEmails("tok")
+
+            assertTrue("expected recovery for HTTP $status", result.isSuccess)
+            assertEquals(1, store.clearCalls)
+            assertEquals(1, service.sessionFetches)
+            assertEquals(2, service.executeCount)
+            assertEquals("https://api.fastmail.com/jmap/api/", service.lastMethodUrl)
+            assertEquals("acc-new", store.stored?.accountId)
+        }
+    }
+
+    @Test
+    fun `stale session recovery retries only once when error persists`() = runTest {
+        val store = FakeJmapSessionStore(
+            stored = PersistedJmapSession(
+                ownerHash = "tok".sha256Hex(),
+                apiUrl = "https://old.fastmail.com/jmap/api/",
+                accountId = "acc-old",
+            ),
+        )
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = methodResponse("error", buildJsonObject { put("type", "accountNotFound") }),
+        )
+        val api = JmapApi(service, json, store)
+
+        val result = api.getMaskedEmails("tok")
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is JmapException)
+        assertEquals(1, service.sessionFetches)
+        assertEquals(2, service.executeCount)
+    }
+
+    @Test
+    fun `clearSession clears persisted store and blocks in-flight session writeback`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val store = FakeJmapSessionStore(
+            stored = PersistedJmapSession(
+                ownerHash = "tok".sha256Hex(),
+                apiUrl = "https://api.fastmail.com/jmap/api/",
+                accountId = "acc-1",
+            ),
+        )
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            onGetSession = { gate.await() },
+        )
+        val api = JmapApi(service, json, store)
+
+        val job = launch { api.getSession("tok") }
+        runCurrent()
+        api.clearSession()
+        assertNull(store.stored)
+
+        gate.complete(Unit)
+        job.join()
+
+        assertNull("in-flight session fetch must not resurrect cleared store", store.stored)
     }
 }

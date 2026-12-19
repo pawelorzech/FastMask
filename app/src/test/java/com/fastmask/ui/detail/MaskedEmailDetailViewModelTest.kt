@@ -206,13 +206,13 @@ class MaskedEmailDetailViewModelTest {
     }
 
     @Test
-    fun `cache seed renders the mask before the network answers`() = runTest {
+    fun `stale cache seed renders the mask before the network answers`() = runTest {
         val releaseNetwork = CompletableDeferred<Unit>()
         val repo = FakeMaskedEmailRepository(
             emails = listOf(mask("m1", description = "fresh")),
             cached = CachedMasks(
                 masks = listOf(mask("m1", description = "cached copy")),
-                cachedAt = Instant.now(),
+                cachedAt = Instant.now().minusSeconds(60),
             ),
         ).apply {
             beforeGetSingle = { releaseNetwork.await() }
@@ -227,6 +227,7 @@ class MaskedEmailDetailViewModelTest {
         advanceUntilIdle()
         // The fresh answer wins once it lands.
         assertEquals("fresh", viewModel.uiState.value.email?.description)
+        assertEquals(1, repo.getSingleCalls)
     }
 
     @Test
@@ -237,7 +238,7 @@ class MaskedEmailDetailViewModelTest {
                 emails = listOf(mask("m1", description = "fresh", forDomain = "fresh.com", url = "https://fresh.com")),
                 cached = CachedMasks(
                     masks = listOf(mask("m1", description = "cached", forDomain = "cached.com", url = "https://cached.com")),
-                    cachedAt = Instant.now(),
+                    cachedAt = Instant.now().minusSeconds(60),
                 ),
             ).apply { beforeGetSingle = { releaseNetwork.await() } }
             val viewModel = vm(repo)
@@ -259,16 +260,15 @@ class MaskedEmailDetailViewModelTest {
         }
     }
 
-    // A save that lands while the first network load is still parked used to skip
-    // its post-save reload (loadInFlight), so nothing refreshed after the write and
-    // the screen kept whatever the earlier, older fetch returned. The reload is
-    // now queued behind the in-flight one.
     @Test
-    fun `a save during an in-flight load still reloads afterwards`() = runTest {
+    fun `a save during an in-flight load applies locally and drops the stale load response`() = runTest {
         val release = CompletableDeferred<Unit>()
         val repo = FakeMaskedEmailRepository(
-            emails = listOf(mask("m1", description = "cached copy")),
-            cached = CachedMasks(masks = listOf(mask("m1", description = "cached copy")), cachedAt = Instant.now()),
+            emails = listOf(mask("m1", description = "stale server copy")),
+            cached = CachedMasks(
+                masks = listOf(mask("m1", description = "cached copy")),
+                cachedAt = Instant.now().minusSeconds(60),
+            ),
         ).apply { beforeGetSingle = { if (getSingleCalls == 1) release.await() } }
         val viewModel = vm(repo)
         runCurrent() // cache seed rendered; first network load parked
@@ -278,13 +278,14 @@ class MaskedEmailDetailViewModelTest {
         runCurrent()
         assertEquals(1, repo.updateCalls)
         assertEquals(1, repo.getSingleCalls)
+        assertNull(viewModel.uiState.value.updateOperation)
+        assertEquals("edited", viewModel.uiState.value.email?.description)
 
-        repo.emails = listOf(mask("m1", description = "edited"))
+        // When the older in-flight fetch finally lands, it must not overwrite the saved value.
         release.complete(Unit)
         advanceUntilIdle()
 
-        assertEquals("the post-save reload must still run", 2, repo.getSingleCalls)
-        assertNull(viewModel.uiState.value.updateOperation)
+        assertEquals("no post-save reload should be issued", 1, repo.getSingleCalls)
         assertEquals("edited", viewModel.uiState.value.email?.description)
     }
 
@@ -292,7 +293,7 @@ class MaskedEmailDetailViewModelTest {
     fun `network failure keeps cached content and degrades to inline error`() = runTest {
         val repo = FakeMaskedEmailRepository(
             emails = listOf(mask("m1", description = "cached copy")),
-            cached = CachedMasks(masks = listOf(mask("m1")), cachedAt = Instant.now()),
+            cached = CachedMasks(masks = listOf(mask("m1")), cachedAt = Instant.now().minusSeconds(60)),
             failure = IOException("offline"),
         )
         val viewModel = vm(repo)
@@ -308,7 +309,7 @@ class MaskedEmailDetailViewModelTest {
     fun `a retry that succeeds clears the inline error over the cached mask`() = runTest {
         val repo = FakeMaskedEmailRepository(
             emails = listOf(mask("m1", description = "fresh copy")),
-            cached = CachedMasks(masks = listOf(mask("m1")), cachedAt = Instant.now()),
+            cached = CachedMasks(masks = listOf(mask("m1")), cachedAt = Instant.now().minusSeconds(60)),
             failure = IOException("offline"),
         )
         val viewModel = vm(repo)
@@ -692,37 +693,39 @@ class MaskedEmailDetailViewModelTest {
     }
 
     @Test
-    fun `Updated is announced only after the reload lands`() = runTest {
+    fun `Updated is announced immediately after mutation without reloading`() = runTest {
         val release = CompletableDeferred<Unit>()
         val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
         val viewModel = vm(repo)
         advanceUntilIdle()
+        assertEquals(1, repo.getSingleCalls)
         val events = mutableListOf<MaskedEmailDetailEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
-        repo.beforeGetSingle = { release.await() }
+        repo.beforeUpdate = { release.await() }
 
         viewModel.disable()
         runCurrent()
-        runCurrent()
 
         assertEquals(1, repo.updateCalls)
-        assertTrue("no success claim while the reload is pending", events.isEmpty())
+        assertTrue("no success claim while the mutation is in flight", events.isEmpty())
         assertEquals(MaskedEmailDetailUpdate.TOGGLE_STATE, viewModel.uiState.value.updateOperation)
 
         release.complete(Unit)
         advanceUntilIdle()
         assertEquals(listOf<MaskedEmailDetailEvent>(MaskedEmailDetailEvent.Updated), events)
         assertNull(viewModel.uiState.value.updateOperation)
+        assertEquals(EmailState.DISABLED, viewModel.uiState.value.email?.state)
+        assertEquals("no post-mutation getMaskedEmail should run", 1, repo.getSingleCalls)
     }
 
     @Test
-    fun `a failed reload after a save shows the error and does not claim success`() = runTest {
+    fun `a failed save shows the error and does not claim success`() = runTest {
         val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", description = "old")))
         val viewModel = vm(repo)
         advanceUntilIdle()
         val events = mutableListOf<MaskedEmailDetailEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
-        repo.singleResult = Result.failure(IOException("offline"))
+        repo.failure = IOException("offline")
 
         viewModel.onDescriptionChange("new")
         viewModel.saveChanges()
@@ -731,6 +734,102 @@ class MaskedEmailDetailViewModelTest {
         assertTrue(events.isEmpty())
         assertNull(viewModel.uiState.value.updateOperation)
         assertNotNull(viewModel.uiState.value.error)
+    }
+
+    // --- fresh cache serving & zero redundant fetches ----------------------
+
+    @Test
+    fun `fresh cache skips getMaskedEmail on init and openEmail`() = runTest {
+        val now = Instant.parse("2026-07-24T09:00:10Z")
+        val m1 = mask("m1", description = "cached one")
+        val m2 = mask("m2", description = "cached two")
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(m1, m2),
+            cached = CachedMasks(masks = listOf(m1, m2), cachedAt = Instant.parse("2026-07-24T09:00:00Z")),
+        ).apply { peeked = m1 }
+        val viewModel = vm(repo, emailId = "m1")
+        viewModel.clockMillis = { now.toEpochMilli() }
+        advanceUntilIdle()
+
+        assertEquals(0, repo.getSingleCalls)
+        assertEquals("cached one", viewModel.uiState.value.email?.description)
+
+        repo.peeked = m2
+        viewModel.openEmail("m2")
+        advanceUntilIdle()
+
+        assertEquals(0, repo.getSingleCalls)
+        assertEquals("cached two", viewModel.uiState.value.email?.description)
+    }
+
+    @Test
+    fun `cache miss stale snapshot and explicit retry still call getMaskedEmail`() = runTest {
+        val now = Instant.parse("2026-07-24T09:01:00Z")
+        val m1 = mask("m1", description = "fresh one")
+        val m2 = mask("m2", description = "deep link")
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(m1, m2),
+            cached = CachedMasks(
+                masks = listOf(mask("m1", description = "stale one")),
+                cachedAt = Instant.parse("2026-07-24T09:00:00Z"),
+            ),
+        )
+        // Stale snapshot (> FRESH_CACHE_MS) fetches from server
+        val viewModel = vm(repo, emailId = "m1")
+        viewModel.clockMillis = { now.toEpochMilli() }
+        advanceUntilIdle()
+        assertEquals(1, repo.getSingleCalls)
+        assertEquals("fresh one", viewModel.uiState.value.email?.description)
+
+        // Cache miss (deep link to id not in cache) fetches from server even when snapshot is fresh
+        repo.cached = CachedMasks(masks = listOf(m1), cachedAt = now)
+        viewModel.openEmail("m2")
+        advanceUntilIdle()
+        assertEquals(2, repo.getSingleCalls)
+        assertEquals("deep link", viewModel.uiState.value.email?.description)
+
+        // Explicit retry via loadEmail() always fetches even when snapshot is fresh
+        repo.cached = CachedMasks(masks = listOf(m1, m2), cachedAt = now)
+        viewModel.loadEmail()
+        advanceUntilIdle()
+        assertEquals(3, repo.getSingleCalls)
+    }
+
+    @Test
+    fun `enable disable and saveChanges issue only one mutation call and zero getMaskedEmail calls`() = runTest {
+        val now = Instant.parse("2026-07-24T09:00:05Z")
+        val initial = mask("m1", state = EmailState.ENABLED, description = "old", forDomain = null)
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(initial),
+            cached = CachedMasks(masks = listOf(initial), cachedAt = Instant.parse("2026-07-24T09:00:00Z")),
+        ).apply { peeked = initial }
+        val viewModel = vm(repo, emailId = "m1")
+        viewModel.clockMillis = { now.toEpochMilli() }
+        advanceUntilIdle()
+        assertEquals(0, repo.getSingleCalls)
+
+        viewModel.disable()
+        advanceUntilIdle()
+        assertEquals(1, repo.updateCalls)
+        assertEquals(0, repo.getSingleCalls)
+        assertEquals(EmailState.DISABLED, viewModel.uiState.value.email?.state)
+
+        viewModel.enable()
+        advanceUntilIdle()
+        assertEquals(2, repo.updateCalls)
+        assertEquals(0, repo.getSingleCalls)
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.email?.state)
+
+        viewModel.startEditing()
+        viewModel.onDescriptionChange("updated")
+        viewModel.onForDomainChange("figma.com")
+        viewModel.saveChanges()
+        advanceUntilIdle()
+        assertEquals(3, repo.updateCalls)
+        assertEquals(0, repo.getSingleCalls)
+        assertEquals("updated", viewModel.uiState.value.email?.description)
+        assertEquals("https://figma.com", viewModel.uiState.value.email?.forDomain)
+        assertEquals(false, viewModel.uiState.value.isEditing)
     }
 
     @Test
