@@ -6,4 +6,5 @@
     <string name="list_section_this_month">Ce mois-ci</string>
     <string name="list_section_earlier">Plus ancien</string>
     <string name="list_fab_close_menu">Fermer le menu</string>
+    <string name="list_more_actions">Plus d’actions</string>
 </resources>

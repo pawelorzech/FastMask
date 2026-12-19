@@ -6,4 +6,5 @@
     <string name="list_section_this_month">เดือนนี้</string>
     <string name="list_section_earlier">ก่อนหน้านี้</string>
     <string name="list_fab_close_menu">ปิดเมนู</string>
+    <string name="list_more_actions">การทำงานเพิ่มเติม</string>
 </resources>
