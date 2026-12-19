@@ -1,8 +1,11 @@
 package com.fastmask.data.repository
 
 import com.fastmask.data.api.JmapApi
+import com.fastmask.data.api.MaskedEmailChangesResult
 import com.fastmask.data.api.MaskedEmailDto
+import com.fastmask.data.local.CachedSnapshotState
 import com.fastmask.data.local.MaskedEmailCache
+import com.fastmask.data.local.SyncedMasks
 import com.fastmask.core.ApplicationScope
 import com.fastmask.core.IoDispatcher
 import com.fastmask.core.sha256Hex
@@ -62,10 +65,69 @@ class MaskedEmailRepositoryImpl @Inject constructor(
 
     override suspend fun getMaskedEmails(): Result<List<MaskedEmail>> = withContext(ioDispatcher) {
         withToken { token ->
-            cache.refresh(owner = cacheOwner(token)) {
-                jmapApi.getMaskedEmails(token).map { dtos -> dtos.map { it.toDomain() } }
+            cache.refreshWithState(owner = cacheOwner(token)) { current ->
+                syncMasks(token, current)
             }
         }
+    }
+
+    private suspend fun syncMasks(
+        token: String,
+        current: CachedSnapshotState?,
+    ): Result<SyncedMasks> {
+        val initialState = current?.jmapState?.takeIf { it.isNotBlank() }
+            ?: return fetchFull(token)
+
+        val byId = LinkedHashMap<String, MaskedEmail>(current.masks.masks.size)
+        for (mask in current.masks.masks) {
+            byId[mask.id] = mask
+        }
+
+        var state = initialState
+        var pages = 0
+        while (pages < MAX_DELTA_PAGES) {
+            pages++
+            val deltaResult = jmapApi.getMaskedEmailChanges(token, sinceState = state)
+                .getOrElse { return Result.failure(it) }
+
+            when (deltaResult) {
+                MaskedEmailChangesResult.CannotCalculateChanges -> return fetchFull(token)
+                is MaskedEmailChangesResult.Delta -> {
+                    for (dto in deltaResult.created) {
+                        byId[dto.id] = dto.toDomain()
+                    }
+                    for (dto in deltaResult.updated) {
+                        byId[dto.id] = dto.toDomain()
+                    }
+                    for (id in deltaResult.changes.destroyed) {
+                        byId.remove(id)
+                    }
+                    state = deltaResult.changes.newState
+                    if (!deltaResult.changes.hasMoreChanges) {
+                        return Result.success(
+                            SyncedMasks(
+                                masks = byId.values.toList(),
+                                jmapState = state.ifBlank { null },
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+
+        return fetchFull(token)
+    }
+
+    private suspend fun fetchFull(token: String): Result<SyncedMasks> =
+        jmapApi.getMaskedEmailsWithState(token).map { response ->
+            SyncedMasks(
+                masks = response.list.map { it.toDomain() },
+                jmapState = response.state.ifBlank { null },
+            )
+        }
+
+    private companion object {
+        const val MAX_DELTA_PAGES = 5
     }
 
     override suspend fun getMaskedEmail(id: String): Result<MaskedEmail?> = withContext(ioDispatcher) {
