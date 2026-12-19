@@ -275,6 +275,109 @@ class MaskedEmailListViewModelTest {
     }
 
     @Test
+    fun `stale in-flight list snapshot completing after an upsert preserves the confirmed mutation`() = runTest {
+        val preMutationM1 = mask("m1", state = EmailState.ENABLED, description = "before", createdAt = t1)
+        val preMutationM2 = mask("m2", state = EmailState.ENABLED, description = "other", createdAt = t2)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(emails = listOf(preMutationM1, preMutationM2))
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+        assertEquals(1, repo.getCalls)
+
+        // Start a refresh whose response will carry the pre-mutation snapshot.
+        repo.beforeGet = {
+            if (repo.getCalls == 2) {
+                val snapshot = repo.emails
+                gate.await()
+                repo.emails = snapshot
+            }
+        }
+        viewModel.refreshMaskedEmails()
+        advanceUntilIdle()
+        assertEquals(2, repo.getCalls)
+
+        // Confirmed mutations arrive while the list load is still in flight.
+        val updatedM1 = preMutationM1.copy(state = EmailState.DISABLED, description = "after")
+        val createdM3 = mask("m3", state = EmailState.ENABLED, description = "created", createdAt = t3)
+        repo.emitChange(MaskedEmailChange.Upserted(updatedM1))
+        repo.emitChange(MaskedEmailChange.Upserted(createdM3))
+        advanceUntilIdle()
+
+        assertEquals(EmailState.DISABLED, viewModel.uiState.value.emails.first { it.id == "m1" }.state)
+        assertEquals("after", viewModel.uiState.value.emails.first { it.id == "m1" }.description)
+        assertEquals(listOf("m3", "m2", "m1"), viewModel.uiState.value.emails.map { it.id })
+
+        // Now the stale pre-mutation snapshot finishes: confirmed mutations must win.
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals("replaying deltas must not trigger an extra getMaskedEmails", 2, repo.getCalls)
+        assertEquals(listOf("m3", "m2", "m1"), viewModel.uiState.value.emails.map { it.id })
+        assertEquals(EmailState.DISABLED, viewModel.uiState.value.emails.first { it.id == "m1" }.state)
+        assertEquals("after", viewModel.uiState.value.emails.first { it.id == "m1" }.description)
+    }
+
+    @Test
+    fun `stale in-flight list snapshot completing after a destroy keeps the mask removed`() = runTest {
+        val m1 = mask("m1", state = EmailState.DELETED, createdAt = t2)
+        val m2 = mask("m2", state = EmailState.ENABLED, createdAt = t1)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        repo.beforeGet = {
+            if (repo.getCalls == 2) {
+                val snapshot = repo.emails
+                gate.await()
+                repo.emails = snapshot
+            }
+        }
+        viewModel.refreshMaskedEmails()
+        advanceUntilIdle()
+        assertEquals(2, repo.getCalls)
+
+        repo.destroyMaskedEmail("m1")
+        advanceUntilIdle()
+        assertEquals(listOf("m2"), viewModel.uiState.value.emails.map { it.id })
+
+        // Stale snapshot still contains m1; confirmed Destroy must win.
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(2, repo.getCalls)
+        assertEquals(listOf("m2"), viewModel.uiState.value.emails.map { it.id })
+    }
+
+    @Test
+    fun `multiple in-flight mutations replay in order onto a stale snapshot`() = runTest {
+        val m1 = mask("m1", state = EmailState.ENABLED, description = "orig", createdAt = t2)
+        val m2 = mask("m2", state = EmailState.ENABLED, description = "orig2", createdAt = t1)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+        repo.beforeGet = { if (repo.getCalls == 1) gate.await() }
+        val viewModel = vm(repo)
+        advanceUntilIdle() // init fetch parked on gate with pre-mutation snapshot [m1, m2]
+        assertEquals(1, repo.getCalls)
+
+        // Mutate m1 through several states ending in Destroyed, and m2 through two updates.
+        repo.emitChange(MaskedEmailChange.Upserted(m1.copy(state = EmailState.DISABLED)))
+        repo.emitChange(MaskedEmailChange.Upserted(m1.copy(state = EmailState.DELETED)))
+        repo.emitChange(MaskedEmailChange.Destroyed("m1"))
+        repo.emitChange(MaskedEmailChange.Upserted(m2.copy(state = EmailState.DISABLED, description = "mid")))
+        repo.emitChange(MaskedEmailChange.Upserted(m2.copy(state = EmailState.ENABLED, description = "final")))
+        advanceUntilIdle()
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, repo.getCalls)
+        assertEquals(listOf("m2"), viewModel.uiState.value.emails.map { it.id })
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.emails.single().state)
+        assertEquals("final", viewModel.uiState.value.emails.single().description)
+    }
+
+    @Test
     fun `a cold start fetches once even though the screen resumes right after`() = runTest {
         val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
         val viewModel = vm(repo)
