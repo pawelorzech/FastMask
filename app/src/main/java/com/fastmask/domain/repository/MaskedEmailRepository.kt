@@ -6,13 +6,20 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import kotlinx.coroutines.flow.Flow
 
+sealed interface MaskedEmailChange {
+    data class Upserted(val mask: MaskedEmail) : MaskedEmailChange
+    data class Destroyed(val id: String) : MaskedEmailChange
+    data object FullRefresh : MaskedEmailChange
+}
+
 interface MaskedEmailRepository {
     /**
-     * Emits once after every SUCCESSFUL mutation. Hot, no replay: a collector sees
-     * only changes made while it is collecting, and bursts may be conflated into
-     * one signal.
+     * Emits a typed delta after every SUCCESSFUL mutation, or [MaskedEmailChange.FullRefresh]
+     * when a full reload is required (such as demo fixture reseeding, a batched get fallback,
+     * or event buffer overflow). Hot, no replay: a collector sees only changes made while
+     * it is collecting.
      */
-    val changes: Flow<Unit>
+    val changes: Flow<MaskedEmailChange>
 
     suspend fun getMaskedEmails(): Result<List<MaskedEmail>>
 
@@ -35,14 +42,20 @@ interface MaskedEmailRepository {
     suspend fun cachedMaskedEmails(): CachedMasks?
 
     suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail>
-    suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<Unit>
+
+    /**
+     * @return `Result.success(mask)` with the server-confirmed mask from the batched
+     *   `MaskedEmail/set` + `MaskedEmail/get` request, or `Result.success(null)` if the
+     *   mutation succeeded on the server but the batched read-back was unavailable.
+     */
+    suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<MaskedEmail?>
 
     /**
      * REVERSIBLE archive: moves the mask to [com.fastmask.domain.model.EmailState.DELETED].
      * Mail bounces, the address stays on the account, and restoring it is a
      * state flip back.
      */
-    suspend fun archiveMaskedEmail(id: String): Result<Unit>
+    suspend fun archiveMaskedEmail(id: String): Result<MaskedEmail?>
 
     /**
      * IRREVERSIBLE removal (JMAP `destroy`). The mask stops existing.

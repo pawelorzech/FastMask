@@ -8,6 +8,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import com.fastmask.domain.model.CachedMasks
+import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.model.EmailState
 import com.fastmask.testutil.FakeMaskedEmailRepository
@@ -259,12 +260,11 @@ class MaskedEmailDetailViewModelTest {
         }
     }
 
-    // A save that lands while the first network load is still parked used to skip
-    // its post-save reload (loadInFlight), so nothing refreshed after the write and
-    // the screen kept whatever the earlier, older fetch returned. The reload is
-    // now queued behind the in-flight one.
+    // A save that lands while the first network load is still parked applies its
+    // server-confirmed mask directly and advances generation so the older parked
+    // load cannot overwrite it with stale pre-save data.
     @Test
-    fun `a save during an in-flight load still reloads afterwards`() = runTest {
+    fun `a save during an in-flight load applies directly and drops the stale load`() = runTest {
         val release = CompletableDeferred<Unit>()
         val repo = FakeMaskedEmailRepository(
             emails = listOf(mask("m1", description = "cached copy")),
@@ -277,13 +277,15 @@ class MaskedEmailDetailViewModelTest {
         viewModel.saveChanges()
         runCurrent()
         assertEquals(1, repo.updateCalls)
-        assertEquals(1, repo.getSingleCalls)
+        assertEquals("must not issue a follow-up getMaskedEmail", 1, repo.getSingleCalls)
+        assertNull(viewModel.uiState.value.updateOperation)
+        assertEquals("edited", viewModel.uiState.value.email?.description)
 
-        repo.emails = listOf(mask("m1", description = "edited"))
+        // Release the older initial load carrying stale data; it must not overwrite the save.
         release.complete(Unit)
         advanceUntilIdle()
 
-        assertEquals("the post-save reload must still run", 2, repo.getSingleCalls)
+        assertEquals(1, repo.getSingleCalls)
         assertNull(viewModel.uiState.value.updateOperation)
         assertEquals("edited", viewModel.uiState.value.email?.description)
     }
@@ -692,36 +694,79 @@ class MaskedEmailDetailViewModelTest {
     }
 
     @Test
-    fun `Updated is announced only after the reload lands`() = runTest {
+    fun `saveChanges enable and disable apply confirmed mask with zero follow-up getMaskedEmail calls`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.ENABLED, description = "old"))
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+        assertEquals(1, repo.getSingleCalls)
+
+        val events = mutableListOf<MaskedEmailDetailEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
+
+        viewModel.startEditing()
+        viewModel.onDescriptionChange("updated")
+        viewModel.saveChanges()
+        advanceUntilIdle()
+        assertEquals(1, repo.updateCalls)
+        assertEquals("saveChanges must not issue a follow-up getMaskedEmail", 1, repo.getSingleCalls)
+        assertNull(viewModel.uiState.value.updateOperation)
+        assertEquals("updated", viewModel.uiState.value.email?.description)
+        assertEquals(false, viewModel.uiState.value.isEditing)
+        assertEquals(1, events.count { it == MaskedEmailDetailEvent.Updated })
+
+        viewModel.disable()
+        advanceUntilIdle()
+        assertEquals(2, repo.updateCalls)
+        assertEquals("disable must not issue a follow-up getMaskedEmail", 1, repo.getSingleCalls)
+        assertNull(viewModel.uiState.value.updateOperation)
+        assertEquals(EmailState.DISABLED, viewModel.uiState.value.email?.state)
+        assertEquals(2, events.count { it == MaskedEmailDetailEvent.Updated })
+
+        viewModel.enable()
+        advanceUntilIdle()
+        assertEquals(3, repo.updateCalls)
+        assertEquals("enable must not issue a follow-up getMaskedEmail", 1, repo.getSingleCalls)
+        assertNull(viewModel.uiState.value.updateOperation)
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.email?.state)
+        assertEquals(3, events.count { it == MaskedEmailDetailEvent.Updated })
+    }
+
+    @Test
+    fun `Updated is announced only after the batched update lands`() = runTest {
         val release = CompletableDeferred<Unit>()
         val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
         val viewModel = vm(repo)
         advanceUntilIdle()
         val events = mutableListOf<MaskedEmailDetailEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
-        repo.beforeGetSingle = { release.await() }
+        repo.beforeUpdate = { release.await() }
 
         viewModel.disable()
         runCurrent()
         runCurrent()
 
         assertEquals(1, repo.updateCalls)
-        assertTrue("no success claim while the reload is pending", events.isEmpty())
+        assertEquals(1, repo.getSingleCalls)
+        assertTrue("no success claim while the batched update is pending", events.isEmpty())
         assertEquals(MaskedEmailDetailUpdate.TOGGLE_STATE, viewModel.uiState.value.updateOperation)
 
         release.complete(Unit)
         advanceUntilIdle()
         assertEquals(listOf<MaskedEmailDetailEvent>(MaskedEmailDetailEvent.Updated), events)
         assertNull(viewModel.uiState.value.updateOperation)
+        assertEquals(1, repo.getSingleCalls)
     }
 
     @Test
-    fun `a failed reload after a save shows the error and does not claim success`() = runTest {
+    fun `a failed fallback reload when batched get returned null shows the error and does not claim success`() = runTest {
         val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", description = "old")))
         val viewModel = vm(repo)
         advanceUntilIdle()
         val events = mutableListOf<MaskedEmailDetailEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
+        repo.updateResult = Result.success(null)
         repo.singleResult = Result.failure(IOException("offline"))
 
         viewModel.onDescriptionChange("new")
@@ -794,7 +839,7 @@ private class ArchiveHookRepository(
     private val inner: FakeMaskedEmailRepository,
     var onArchive: suspend () -> Unit = {},
 ) : MaskedEmailRepository by inner {
-    override suspend fun archiveMaskedEmail(id: String): Result<Unit> {
+    override suspend fun archiveMaskedEmail(id: String): Result<MaskedEmail?> {
         onArchive()
         return inner.archiveMaskedEmail(id)
     }
