@@ -40,3 +40,27 @@ setup is needed there.
 From the command line, `./gradlew connectedDebugAndroidTest` runs the instrumented
 suite against a booted emulator; `./gradlew testDebugUnitTest lintDebug` is the
 fast pre-commit gate.
+
+## Secret Scanning
+
+Enable the tracked pre-commit hook (runs `gitleaks protect --staged --redact --verbose --no-banner`) once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+Install `gitleaks` (required by `.githooks/pre-commit`):
+
+```bash
+# macOS
+brew install gitleaks
+# Linux: download the release archive from https://github.com/gitleaks/gitleaks/releases
+```
+
+Manual scan commands:
+
+```bash
+gitleaks protect --staged --redact --verbose
+gitleaks detect --source . --redact --verbose
+```
+
