@@ -19,7 +19,11 @@ jobs:
     # diff has nothing for a code reviewer to say, and the `build` job is the
     # check that actually decides whether a bump is safe. Skipping keeps the
     # red X off bumps without weakening any real gate.
-    if: github.actor != 'dependabot[bot]'
+    #
+    # This is also a public repository and the job holds CLAUDE_CODE_OAUTH_TOKEN,
+    # so only review PRs opened by the repository owner (preventing external/fork
+    # PRs from driving the agent).
+    if: github.actor != 'dependabot[bot]' && github.event.pull_request.author_association == 'OWNER'
 
     runs-on: ubuntu-latest
     permissions:
@@ -33,6 +37,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Run Claude Code Review
         id: claude-review
