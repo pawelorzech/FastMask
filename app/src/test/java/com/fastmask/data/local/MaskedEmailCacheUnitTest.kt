@@ -218,7 +218,7 @@ class MaskedEmailCacheUnitTest {
     }
 
     @Test
-    fun `clear immediately hides masks from peekMemory and prevents in-flight write from recreating cache file`() = runBlocking {
+    fun `clear serializes with in-flight write and leaves neither memory nor disk files behind`() = runBlocking {
         val writeStarted = CountDownLatch(1)
         val allowWriteFinish = CountDownLatch(1)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -239,29 +239,25 @@ class MaskedEmailCacheUnitTest {
             assertNotNull(cache.peekMemory("secret"))
             assertTrue(writeStarted.await(5, TimeUnit.SECONDS))
 
-            // Start clear() on another thread: it clears memory immediately, then waits for diskLock.
+            // Start clear() on another thread while the in-flight write holds diskLock.
+            val clearStarted = CountDownLatch(1)
             val clearDone = CountDownLatch(1)
             val clearThread = Thread {
+                clearStarted.countDown()
                 cache.clear()
                 clearDone.countDown()
             }
             clearThread.start()
+            assertTrue(clearStarted.await(5, TimeUnit.SECONDS))
 
-            // Wait briefly for clear() to clear memoryCache before releasing the in-flight write.
-            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2)
-            while (cache.peekMemory("secret") != null && System.nanoTime() < deadline) {
-                Thread.yield()
-            }
-            assertNull("clear() must immediately hide cached masks from peekMemory", cache.peekMemory("secret"))
-
-            // Now let the in-flight write finish its encryption step.
+            // Let the in-flight write finish; clear() acquires diskLock next, invalidates memory, and deletes disk files.
             allowWriteFinish.countDown()
             assertTrue("clear() should finish after in-flight write releases diskLock", clearDone.await(5, TimeUnit.SECONDS))
             cache.awaitPendingWrites()
 
             assertNull(cache.peekMemory("secret"))
             assertNull(cache.read(owner))
-            assertFalse("cache file must not be recreated after clear", File(tempDir, "masked_emails_cache.bin").exists())
+            assertFalse("cache file must not remain after clear", File(tempDir, "masked_emails_cache.bin").exists())
             assertFalse(
                 "staging file must not remain after clear",
                 File(File(tempDir, "cache_staging"), "masked_emails_cache.bin").exists(),
@@ -270,6 +266,155 @@ class MaskedEmailCacheUnitTest {
             allowWriteFinish.countDown()
             scope.cancel()
         }
+    }
+
+    @Test
+    fun `read racing sign-out clear cannot repopulate memory from old disk file`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            // 1) Deterministic race: read() is inside storage.read() when clear() is called.
+            val seedCache = MaskedEmailCache(
+                filesDirProvider = { tempDir },
+                appScope = scope,
+                ioDispatcher = Dispatchers.IO,
+                storage = plainStorage(),
+            )
+            seedCache.refresh(owner, takenAt) { Result.success(listOf(mask("old-secret"))) }
+            seedCache.awaitPendingWrites()
+
+            val readEntered = CountDownLatch(1)
+            val allowReadFinish = CountDownLatch(1)
+            val racingCache = MaskedEmailCache(
+                filesDirProvider = { tempDir },
+                appScope = scope,
+                ioDispatcher = Dispatchers.IO,
+                storage = plainStorage(
+                    onRead = { file ->
+                        readEntered.countDown()
+                        assertTrue(allowReadFinish.await(5, TimeUnit.SECONDS))
+                        file.readBytes()
+                    },
+                ),
+            )
+
+            val readThread = Thread { racingCache.read(owner) }
+            readThread.start()
+            assertTrue(readEntered.await(5, TimeUnit.SECONDS))
+
+            val clearDone = CountDownLatch(1)
+            val clearThread = Thread {
+                racingCache.clear()
+                clearDone.countDown()
+            }
+            clearThread.start()
+            allowReadFinish.countDown()
+            readThread.join(5_000)
+            assertTrue(clearDone.await(5, TimeUnit.SECONDS))
+
+            assertNull("peekMemory must be null after clear racing read", racingCache.peekMemory("old-secret"))
+            assertNull("read must be null after clear racing read", racingCache.read(owner))
+            assertFalse("cache file must be deleted", File(tempDir, "masked_emails_cache.bin").exists())
+
+            // 2) Repeated concurrent races between cold read() and clear() on the same disk file.
+            repeat(50) { round ->
+                val roundMask = mask("round-$round")
+                seedCache.refresh(owner, takenAt) { Result.success(listOf(roundMask)) }
+                seedCache.awaitPendingWrites()
+
+                val coldCache = MaskedEmailCache(
+                    filesDirProvider = { tempDir },
+                    appScope = scope,
+                    ioDispatcher = Dispatchers.IO,
+                    storage = plainStorage(),
+                )
+                val ready = CountDownLatch(2)
+                val start = CountDownLatch(1)
+                val tRead = Thread {
+                    ready.countDown()
+                    start.await(5, TimeUnit.SECONDS)
+                    coldCache.read(owner)
+                }
+                val tClear = Thread {
+                    ready.countDown()
+                    start.await(5, TimeUnit.SECONDS)
+                    coldCache.clear()
+                }
+                tRead.start()
+                tClear.start()
+                assertTrue(ready.await(5, TimeUnit.SECONDS))
+                start.countDown()
+                tRead.join(5_000)
+                tClear.join(5_000)
+
+                assertNull("round $round: peekMemory must not be repopulated after clear", coldCache.peekMemory("round-$round"))
+                assertNull("round $round: read must return null after clear", coldCache.read(owner))
+                assertFalse("round $round: cache file must not exist after clear", File(tempDir, "masked_emails_cache.bin").exists())
+            }
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `failed async write keeps latest in-memory snapshot instead of regressing to older disk snapshot`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        var failWrites = false
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            storage = plainStorage(
+                onWrite = { file, bytes ->
+                    if (failWrites) throw java.io.IOException("simulated disk full")
+                    file.writeBytes(bytes)
+                },
+            ),
+        )
+
+        // Seed v1 onto disk.
+        val v1 = mask("v1")
+        cache.refresh(owner, takenAt) { Result.success(listOf(v1)) }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertTrue(File(tempDir, "masked_emails_cache.bin").exists())
+        assertEquals(listOf("v1"), cache.read(owner)?.masks?.map { it.id })
+
+        // Fail async persistence for v2 while v1 remains on disk.
+        failWrites = true
+        val v2 = mask("v2")
+        val v2Time = takenAt.plusSeconds(60)
+        cache.refresh(owner, v2Time) { Result.success(listOf(v2)) }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+
+        // After the writer job drains, read() and peekMemory() must keep v2 and not regress to v1 on disk.
+        val afterFailure = cache.read(owner)
+        assertEquals(listOf("v2"), afterFailure?.masks?.map { it.id })
+        assertEquals(v2Time, afterFailure?.cachedAt)
+        assertSame(v2, cache.peekMemory("v2"))
+        assertNull(cache.peekMemory("v1"))
+        assertEquals(listOf("v2"), cache.read(owner)?.masks?.map { it.id })
+
+        // A newer refresh succeeds and supersedes v2.
+        failWrites = false
+        val v3 = mask("v3")
+        cache.refresh(owner, takenAt.plusSeconds(120)) { Result.success(listOf(v3)) }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertEquals(listOf("v3"), cache.read(owner)?.masks?.map { it.id })
+        assertSame(v3, cache.peekMemory("v3"))
+
+        // And clear() after a failed write drops both memory and disk.
+        failWrites = true
+        cache.refresh(owner, takenAt.plusSeconds(180)) { Result.success(listOf(mask("v4"))) }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertEquals(listOf("v4"), cache.read(owner)?.masks?.map { it.id })
+
+        cache.clear()
+        assertNull(cache.peekMemory("v4"))
+        assertNull(cache.read(owner))
+        assertFalse(File(tempDir, "masked_emails_cache.bin").exists())
     }
 
     @Test

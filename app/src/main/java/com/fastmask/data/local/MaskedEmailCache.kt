@@ -249,15 +249,15 @@ class MaskedEmailCache internal constructor(
      * account A's masks from being shown to account B if a sign-out cleanup failed.
      */
     fun read(owner: String): CachedMasks? = synchronized(diskLock) {
-        val generation = guard.current()
-        val entryBeforeRead = memoryCache
-        val hasPendingWriteForOwner = synchronized(stateLock) {
-            pendingWrite?.owner == owner ||
-                (writerJob != null && entryBeforeRead != null &&
-                    entryBeforeRead.owner == owner &&
-                    entryBeforeRead.fileLength == UNWRITTEN_FILE_STAT)
+        val (generation, entryBeforeRead) = synchronized(stateLock) {
+            guard.current() to memoryCache
         }
-        if (hasPendingWriteForOwner && entryBeforeRead != null && entryBeforeRead.owner == owner) {
+        if (
+            entryBeforeRead != null &&
+            entryBeforeRead.owner == owner &&
+            entryBeforeRead.generation == generation &&
+            entryBeforeRead.fileLength == UNWRITTEN_FILE_STAT
+        ) {
             return@synchronized entryBeforeRead.masks
         }
 
@@ -277,6 +277,7 @@ class MaskedEmailCache internal constructor(
             if (
                 entryBeforeRead != null &&
                 entryBeforeRead.owner == owner &&
+                entryBeforeRead.generation == generation &&
                 entryBeforeRead.fileLength == currentLength &&
                 entryBeforeRead.lastModified == currentModified
             ) {
@@ -310,20 +311,20 @@ class MaskedEmailCache internal constructor(
 
     fun clear() {
         val jobToCancel: Job?
-        synchronized(stateLock) {
-            guard.advance()
-            memoryCache = null
-            pendingWrite = null
-            jobToCancel = writerJob
-            writerJob = null
-        }
-        jobToCancel?.cancel()
         synchronized(diskLock) {
+            synchronized(stateLock) {
+                guard.advance()
+                memoryCache = null
+                pendingWrite = null
+                jobToCancel = writerJob
+                writerJob = null
+            }
             runCatching {
                 file.delete()
                 stagingFile.delete()
             }
         }
+        jobToCancel?.cancel()
     }
 
     /**
