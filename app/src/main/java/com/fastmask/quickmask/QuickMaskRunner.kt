@@ -10,7 +10,6 @@ import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.core.IoDispatcher
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -69,8 +68,11 @@ class QuickMaskRunner internal constructor(
 
     // A Quick Settings tile gives no feedback until the notification arrives, so
     // impatient taps would otherwise create several real masks that share one
-    // notification.
-    private val createInFlight = AtomicBoolean(false)
+    // notification. Post-unlock resumes that arrive while a launch or handoff is
+    // still winding down are queued behind it so the handoff is never dropped.
+    private val createLock = Any()
+    private var createInFlight = false
+    private var queuedAuthenticatedCreate = false
 
     /**
      * Ids whose undo has already been accepted. The notification's Undo button
@@ -110,17 +112,33 @@ class QuickMaskRunner internal constructor(
     /**
      * Validates and consumes a one-time in-process handoff [nonce] after
      * [com.fastmask.ui.lock.AppLockGate] unlocks, then runs authenticated Quick Mask
-     * creation. Returns `true` when the nonce was valid and creation was dispatched.
+     * creation (or queues it behind the currently in-flight operation if the runner
+     * is busy). Returns `true` when the nonce was valid and creation was dispatched
+     * or queued.
      */
     fun resumeAfterUnlock(nonce: String): Boolean {
-        if (!nonceStore.consume(nonce)) return false
-        launchAuthenticatedCreate()
+        val startNow = synchronized(createLock) {
+            if (createInFlight) {
+                if (queuedAuthenticatedCreate) return false
+                if (!nonceStore.consume(nonce)) return false
+                queuedAuthenticatedCreate = true
+                false
+            } else {
+                if (!nonceStore.consume(nonce)) return false
+                createInFlight = true
+                true
+            }
+        }
+        if (startNow) {
+            launchAuthenticatedCreate()
+        }
         return true
     }
 
     private fun launchCreate(handOff: AppHandOff) {
-        if (!createInFlight.compareAndSet(false, true)) {
-            return
+        synchronized(createLock) {
+            if (createInFlight) return
+            createInFlight = true
         }
         scope.launch {
             try {
@@ -144,15 +162,12 @@ class QuickMaskRunner internal constructor(
                     is QuickMaskResult.Failed -> notifyFailure(result.cause)
                 }
             } finally {
-                createInFlight.set(false)
+                finishCreateStep()
             }
         }
     }
 
     private fun launchAuthenticatedCreate() {
-        if (!createInFlight.compareAndSet(false, true)) {
-            return
-        }
         scope.launch {
             try {
                 val result = runSuspendCatching { quickMaskCreator.createAfterUnlock() }
@@ -166,8 +181,23 @@ class QuickMaskRunner internal constructor(
                     is QuickMaskResult.Failed -> notifyFailure(result.cause)
                 }
             } finally {
-                createInFlight.set(false)
+                finishCreateStep()
             }
+        }
+    }
+
+    private fun finishCreateStep() {
+        val runQueued = synchronized(createLock) {
+            if (queuedAuthenticatedCreate) {
+                queuedAuthenticatedCreate = false
+                true
+            } else {
+                createInFlight = false
+                false
+            }
+        }
+        if (runQueued) {
+            launchAuthenticatedCreate()
         }
     }
 

@@ -13,6 +13,7 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import io.mockk.verify
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -146,5 +147,91 @@ class QuickMaskResumeAfterUnlockTest {
 
         verify(exactly = 1) { notifier.showFailure(R.string.error_network) }
         verify(exactly = 0) { notifier.showCreated(any(), any()) }
+    }
+
+    @Test
+    fun `resumeAfterUnlock called during LockRequired handoff queues and creates mask once handoff finishes`() = runTest {
+        val clipboard = mockk<ClipboardManager>(relaxed = true)
+        val context = mockk<Context>(relaxed = true) {
+            every { getSystemService(Context.CLIPBOARD_SERVICE) } returns clipboard
+        }
+        mockkStatic(ClipData::class)
+        try {
+            every { ClipData.newPlainText(any(), any()) } returns mockk<ClipData>(relaxed = true)
+            coEvery { creator.create() } returns QuickMaskResult.LockRequired
+            coEvery { creator.createAfterUnlock() } returns QuickMaskResult.Created(
+                id = "m-handoff-race",
+                email = "race@fastmail.com",
+            )
+            val runner = runner(context)
+            var resumedDuringHandoff = false
+            var issuedNonce: String? = null
+
+            runner.createFromTile { nonce ->
+                issuedNonce = nonce
+                // Simulate MainActivity resuming synchronously before launchCreate's finally clears createInFlight.
+                resumedDuringHandoff = runner.resumeAfterUnlock(requireNotNull(nonce))
+                true
+            }
+            advanceUntilIdle()
+
+            assertTrue("resumeAfterUnlock must accept and queue work while handoff is still in flight", resumedDuringHandoff)
+            assertFalse("consumed nonce must not remain in store", nonceStore.contains(issuedNonce))
+            coVerify(exactly = 1) { creator.createAfterUnlock() }
+            verify(exactly = 1) { clipboard.setPrimaryClip(any()) }
+            verify(exactly = 1) { notifier.showCreated(id = "m-handoff-race", copied = true) }
+        } finally {
+            unmockkStatic(ClipData::class)
+        }
+    }
+
+    @Test
+    fun `resumeAfterUnlock while busy queues once and does not consume a second nonce while already queued`() = runTest {
+        val clipboard = mockk<ClipboardManager>(relaxed = true)
+        val context = mockk<Context>(relaxed = true) {
+            every { getSystemService(Context.CLIPBOARD_SERVICE) } returns clipboard
+        }
+        mockkStatic(ClipData::class)
+        try {
+            every { ClipData.newPlainText(any(), any()) } returns mockk<ClipData>(relaxed = true)
+            val inFlightCreate = CompletableDeferred<QuickMaskResult>()
+            coEvery { creator.create() } coAnswers { inFlightCreate.await() }
+            coEvery { creator.createAfterUnlock() } returnsMany listOf(
+                QuickMaskResult.Created(id = "m-queued-1", email = "queued1@fastmail.com"),
+                QuickMaskResult.Created(id = "m-queued-2", email = "queued2@fastmail.com"),
+            )
+            val runner = runner(context)
+            val firstNonce = nonceStore.issue()
+            val secondNonce = nonceStore.issue()
+
+            runner.createFromTile { true }
+            advanceUntilIdle()
+
+            // Runner is busy awaiting inFlightCreate: first resume is queued and consumes its nonce.
+            assertTrue(runner.resumeAfterUnlock(firstNonce))
+            assertFalse(nonceStore.contains(firstNonce))
+            coVerify(exactly = 0) { creator.createAfterUnlock() }
+
+            // A second resume while a resume is already queued must return false without consuming its nonce.
+            assertFalse(runner.resumeAfterUnlock(secondNonce))
+            assertTrue("unaccepted nonce must remain unconsumed", nonceStore.contains(secondNonce))
+            assertFalse(runner.resumeAfterUnlock("forged-while-busy"))
+
+            // Once the original create finishes, the queued authenticated create runs automatically.
+            inFlightCreate.complete(QuickMaskResult.NotSignedIn)
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { creator.createAfterUnlock() }
+            verify(exactly = 1) { notifier.showCreated(id = "m-queued-1", copied = true) }
+
+            // Now that the runner is idle again, the unconsumed second nonce can still be redeemed.
+            assertTrue(runner.resumeAfterUnlock(secondNonce))
+            advanceUntilIdle()
+
+            coVerify(exactly = 2) { creator.createAfterUnlock() }
+            verify(exactly = 1) { notifier.showCreated(id = "m-queued-2", copied = true) }
+        } finally {
+            unmockkStatic(ClipData::class)
+        }
     }
 }
