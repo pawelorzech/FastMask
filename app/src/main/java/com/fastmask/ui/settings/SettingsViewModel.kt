@@ -1,24 +1,23 @@
 package com.fastmask.ui.settings
 
-import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fastmask.R
-import com.fastmask.data.crash.CrashReporting
-import com.fastmask.data.local.AppLockStore
-import com.fastmask.data.local.ExportCache
-import com.fastmask.data.local.ExportOutcome
-import com.fastmask.data.local.LanguageSettings
-import com.fastmask.data.local.SettingsDataStore
 import com.fastmask.domain.analytics.MonetizationAnalytics
 import com.fastmask.domain.analytics.MonetizationEvent
+import com.fastmask.domain.crash.CrashReportingSetting
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.ProFeature
 import com.fastmask.ui.pro.PRO_SOURCE_SETTINGS
 import com.fastmask.domain.model.ProStatus
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.AccentSetting
+import com.fastmask.domain.repository.AppLockSetting
+import com.fastmask.domain.repository.ExportOutcome
+import com.fastmask.domain.repository.LanguageSetting
+import com.fastmask.domain.repository.MaskExporter
 import com.fastmask.domain.repository.ProRepository
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
@@ -40,15 +39,15 @@ import javax.inject.Inject
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    private val languageSettings: LanguageSettings,
+    private val languageSetting: LanguageSetting,
     private val sessionRepository: SessionRepository,
-    private val settingsDataStore: SettingsDataStore,
-    private val appLockStore: AppLockStore,
+    private val accentSetting: AccentSetting,
+    private val appLockSetting: AppLockSetting,
     private val proRepository: ProRepository,
     private val maskedEmailRepository: MaskedEmailRepository,
-    private val exportCache: ExportCache,
+    private val maskExporter: MaskExporter,
     private val analytics: MonetizationAnalytics,
-    private val crashReporting: CrashReporting,
+    private val crashReportingSetting: CrashReportingSetting,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -61,30 +60,30 @@ class SettingsViewModel @Inject constructor(
 
     val proStatus: StateFlow<ProStatus> = proRepository.proStatus
 
-    val accent: StateFlow<Accent> = settingsDataStore.accent.stateIn(
+    val accent: StateFlow<Accent> = accentSetting.accent.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = Accent.DEFAULT,
     )
 
-    val appLockEnabled: StateFlow<Boolean> = appLockStore.appLockEnabled.stateIn(
+    /** Null until DataStore emits, so an armed lock never flashes OFF on the first frame. */
+    val appLockEnabled: StateFlow<Boolean?> = appLockSetting.appLockEnabled.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        // Seeded from storage, so a user with the lock on does not see the switch OFF for the first frame.
-        initialValue = appLockStore.enabledBlocking(),
+        initialValue = null,
     )
 
-    /** Seeded from storage, not the opt-out default, so an opted-out user never sees the switch ON for the first frames. */
-    val crashReportingEnabled: StateFlow<Boolean> =
-        crashReporting.enabled.stateIn(
+    /** Null until DataStore emits, so an opted-out user never sees the switch ON on the first frame. */
+    val crashReportingEnabled: StateFlow<Boolean?> =
+        crashReportingSetting.enabled.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = crashReporting.enabledBlocking(),
+            initialValue = null,
         )
 
     fun onCrashReportingToggled(enabled: Boolean) {
         viewModelScope.launch(QuietWriteFailure) {
-            crashReporting.setEnabled(enabled)
+            crashReportingSetting.setEnabled(enabled)
         }
     }
 
@@ -94,7 +93,7 @@ class SettingsViewModel @Inject constructor(
 
     private fun loadCurrentLanguage() {
         viewModelScope.launch {
-            languageSettings.language.collect { language ->
+            languageSetting.language.collect { language ->
                 _uiState.update { it.copy(selectedLanguage = language) }
             }
         }
@@ -102,7 +101,7 @@ class SettingsViewModel @Inject constructor(
 
     fun onLanguageSelected(language: Language?) {
         viewModelScope.launch(QuietWriteFailure) {
-            languageSettings.set(language)
+            languageSetting.set(language)
             _uiState.update { it.copy(selectedLanguage = language) }
         }
     }
@@ -145,12 +144,12 @@ class SettingsViewModel @Inject constructor(
     fun onAccentSelected(accent: Accent) {
         // The picker locks Pro seeds, so a tap on one never reaches here without Pro.
         if (accent.isLockedFor(proStatus.value.isPro)) return
-        viewModelScope.launch(QuietWriteFailure) { settingsDataStore.setAccent(accent) }
+        viewModelScope.launch(QuietWriteFailure) { accentSetting.setAccent(accent) }
     }
 
     fun onAppLockToggled(enabled: Boolean) {
         if (enabled && !hasPro(ProFeature.APP_LOCK)) return
-        viewModelScope.launch(QuietWriteFailure) { appLockStore.setAppLockEnabled(enabled) }
+        viewModelScope.launch(QuietWriteFailure) { appLockSetting.setAppLockEnabled(enabled) }
     }
 
     fun onExportClick() {
@@ -176,7 +175,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             // finally: a throw or cancellation inside export must not leave the row spinning for good.
             try {
-                val outcome = exportCache.export { maskedEmailRepository.getMaskedEmails() }
+                val outcome = maskExporter.export { maskedEmailRepository.getMaskedEmails() }
                 when (outcome) {
                     is ExportOutcome.Written -> _events.send(SettingsEvent.ShareCsv(outcome.file))
                     ExportOutcome.WriteFailed -> _events.send(
@@ -194,8 +193,6 @@ class SettingsViewModel @Inject constructor(
             }
         }
     }
-
-    fun shareIntent(file: File): Intent = exportCache.shareIntent(file)
 }
 
 data class SettingsUiState(

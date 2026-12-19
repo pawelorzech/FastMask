@@ -7,7 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.remember
-import androidx.compose.ui.semantics.text
 import androidx.compose.ui.tooling.preview.Preview
 import com.fastmask.R
 import com.fastmask.domain.model.EmailState

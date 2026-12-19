@@ -12,7 +12,9 @@ import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.local.appMasterKey
 import com.fastmask.domain.model.EmailState
-import com.fastmask.domain.model.MaskedEmail
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -33,6 +35,7 @@ import java.time.Instant
 class EncryptedStorageMigrationTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
+    private val cacheScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val legacyPrefsFile = File(File(context.dataDir, "shared_prefs"), "fastmask_secure_prefs.xml")
     private val newTokenFile = File(context.filesDir, "api_token.v1.enc")
     private val cacheFile = File(context.filesDir, "masked_emails_cache.bin")
@@ -42,10 +45,12 @@ class EncryptedStorageMigrationTest {
     private val owner = "owner-upgrade-a"
     private val otherOwner = "owner-upgrade-b"
 
+    private fun newCache(): MaskedEmailCache = MaskedEmailCache(context, cacheScope, Dispatchers.IO)
+
     @Before
     fun clean() {
         TokenStorage(context).clearToken()
-        MaskedEmailCache(context).clear()
+        newCache().clear()
         legacyPrefsFile.delete()
         newTokenFile.delete()
         cacheFile.delete()
@@ -130,7 +135,7 @@ class EncryptedStorageMigrationTest {
         legacyStagingDir.mkdirs()
         File(legacyStagingDir, "masked_emails_cache.bin").writeBytes(ByteArray(16) { 0x5A })
 
-        val cache = MaskedEmailCache(context)
+        val cache = newCache()
         val restored = cache.read(owner)
 
         assertEquals(takenAt, restored?.cachedAt)
@@ -145,7 +150,7 @@ class EncryptedStorageMigrationTest {
         assertEquals(-1, raw.toString(Charsets.ISO_8859_1).indexOf("upgraded mask"))
 
         // Fresh instance simulates app restart after migration.
-        val restarted = MaskedEmailCache(context)
+        val restarted = newCache()
         val afterRestart = restarted.read(owner)
         assertEquals(takenAt, afterRestart?.cachedAt)
         assertEquals(restored?.masks, afterRestart?.masks)
@@ -157,7 +162,7 @@ class EncryptedStorageMigrationTest {
             """{"cachedAtEpochMs":${takenAt.toEpochMilli()},"owner":"$owner","masks":[{"id":"secret","email":"secret@fastmail.com","state":"ENABLED"}]}"""
         seedLegacyCache(legacyJson)
 
-        val cache = MaskedEmailCache(context)
+        val cache = newCache()
 
         assertNull(cache.read(otherOwner))
         assertFalse("Mismatched legacy cache file should be deleted", cacheFile.exists())

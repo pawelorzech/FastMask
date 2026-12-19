@@ -1,0 +1,281 @@
+package com.fastmask.ui.list
+
+import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import com.fastmask.R
+import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.ui.theme.FastMaskTheme
+import java.time.Instant
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class MaskRowActionsUiTest {
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private fun string(@StringRes id: Int): String =
+        ApplicationProvider.getApplicationContext<Context>().getString(id)
+
+    private fun mask(
+        email: String,
+        note: String? = null,
+        state: EmailState = EmailState.ENABLED,
+    ): MaskedEmail {
+        val now = Instant.now()
+        return MaskedEmail(
+            id = "1",
+            email = email,
+            state = state,
+            forDomain = null,
+            description = note,
+            createdBy = null,
+            url = null,
+            emailPrefix = null,
+            createdAt = now,
+            lastMessageAt = now,
+        )
+    }
+
+    private fun layoutOf(node: SemanticsNode): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        node.config.getOrNull(SemanticsActions.GetTextLayoutResult)!!.action!!.invoke(results)
+        return results.first()
+    }
+
+    private fun overflowOf(node: SemanticsNode): Boolean =
+        layoutOf(node).let { l -> (0 until l.lineCount).any { l.isLineEllipsized(it) } }
+
+    private fun drawnLocal(node: SemanticsNode): String =
+        layoutOf(node).layoutInput.text.text.filterNot { it == '\u2060' || it == '\u200B' }
+
+    @Test
+    fun overflowButtonOpensMenuAndInvokesToggleAndArchive() {
+        val email = mask("quiet.harbor942@fastmail.com", note = "Amazon", state = EmailState.ENABLED)
+        var toggled: MaskedEmail? = null
+        var archived: MaskedEmail? = null
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = Instant.now().epochSecond,
+                    highlighted = false,
+                    onOpen = {},
+                    onCopy = { true },
+                    onToggleState = { toggled = it },
+                    onRequestArchive = { archived = it },
+                )
+            }
+        }
+
+        val moreActions = string(R.string.list_more_actions)
+        composeRule.onNodeWithContentDescription(moreActions).assertIsDisplayed().performClick()
+        composeRule.onNodeWithText(string(R.string.context_disable_mask)).assertIsDisplayed().performClick()
+        assertEquals(email, toggled)
+
+        composeRule.onNodeWithContentDescription(moreActions).performClick()
+        composeRule.onNodeWithText(string(R.string.email_detail_delete)).assertIsDisplayed().performClick()
+        assertEquals(email, archived)
+    }
+
+    @Test
+    fun overflowButtonShowsEnableForDisabledMask() {
+        val email = mask("quiet.harbor942@fastmail.com", state = EmailState.DISABLED)
+        var toggled: MaskedEmail? = null
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = Instant.now().epochSecond,
+                    highlighted = false,
+                    onOpen = {},
+                    onCopy = { true },
+                    onToggleState = { toggled = it },
+                    onRequestArchive = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(string(R.string.list_more_actions)).performClick()
+        composeRule.onNodeWithText(string(R.string.context_enable_mask)).assertIsDisplayed().performClick()
+        assertEquals(email, toggled)
+    }
+
+    @Test
+    fun deletedRowHidesOverflowButton() {
+        val email = mask("quiet.harbor942@fastmail.com", state = EmailState.DELETED)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = Instant.now().epochSecond,
+                    highlighted = false,
+                    onOpen = {},
+                    onCopy = { true },
+                    onToggleState = {},
+                    onRequestArchive = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(string(R.string.list_more_actions)).assertDoesNotExist()
+    }
+
+    @Test
+    fun nullMutationCallbacksHideOverflowButton() {
+        val email = mask("quiet.harbor942@fastmail.com", state = EmailState.ENABLED)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = Instant.now().epochSecond,
+                    highlighted = false,
+                    onOpen = {},
+                    onCopy = { true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(string(R.string.list_more_actions)).assertDoesNotExist()
+    }
+
+    @Test
+    fun rowSemanticsExposeCustomAccessibilityActions() {
+        val email = mask("quiet.harbor942@fastmail.com", state = EmailState.ENABLED)
+        var toggled = false
+        var archived = false
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = Instant.now().epochSecond,
+                    highlighted = false,
+                    onOpen = {},
+                    onCopy = { true },
+                    onToggleState = { toggled = true },
+                    onRequestArchive = { archived = true },
+                )
+            }
+        }
+
+        val disableLabel = string(R.string.context_disable_mask)
+        val archiveLabel = string(R.string.email_detail_delete)
+        val rowNode = composeRule.onNode(hasText(email.email)).fetchSemanticsNode()
+        val actions = rowNode.config.getOrNull(SemanticsActions.CustomActions).orEmpty()
+
+        val disableAction = actions.firstOrNull { it.label == disableLabel }
+        val archiveAction = actions.firstOrNull { it.label == archiveLabel }
+        assertTrue("Expected custom action '$disableLabel' in $actions", disableAction != null)
+        assertTrue("Expected custom action '$archiveLabel' in $actions", archiveAction != null)
+
+        composeRule.runOnIdle {
+            disableAction!!.action()
+            archiveAction!!.action()
+        }
+        assertTrue(toggled)
+        assertTrue(archived)
+    }
+
+    @Test
+    fun narrowPhoneAddressStaysWholeWithBothTrailingButtons() {
+        val address = "quiet.harbor942@fastmail.com"
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1f)) {
+                FastMaskTheme {
+                    Box(Modifier.width(328.dp)) {
+                        MaskRow(
+                            email = mask(address, note = "Amazon"),
+                            index = 0,
+                            count = 1,
+                            nowSec = Instant.now().epochSecond,
+                            highlighted = false,
+                            onOpen = {},
+                            onCopy = { true },
+                            onToggleState = {},
+                            onRequestArchive = {},
+                        )
+                    }
+                }
+            }
+        }
+
+        val node = composeRule.onNode(hasText(address), useUnmergedTree = true).fetchSemanticsNode()
+        assertFalse(overflowOf(node))
+        val drawn = drawnLocal(node)
+        assertFalse("expected '$drawn' not to be middle-truncated", drawn.contains('…'))
+    }
+
+    @Test
+    fun largeFontAddressStaysReadableWithBothTrailingButtons() {
+        val address = "sharp.flame138@fastmask.com"
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+                FastMaskTheme {
+                    Box(Modifier.width(360.dp)) {
+                        MaskRow(
+                            email = mask(address, note = "Quick test"),
+                            index = 0,
+                            count = 1,
+                            nowSec = Instant.now().epochSecond,
+                            highlighted = false,
+                            onOpen = {},
+                            onCopy = { true },
+                            onToggleState = {},
+                            onRequestArchive = {},
+                        )
+                    }
+                }
+            }
+        }
+
+        val node = composeRule.onNode(hasText(address), useUnmergedTree = true).fetchSemanticsNode()
+        assertFalse(overflowOf(node))
+        val drawn = drawnLocal(node)
+        assertFalse("expected '$drawn' not to be middle-truncated", drawn.contains('…'))
+    }
+}

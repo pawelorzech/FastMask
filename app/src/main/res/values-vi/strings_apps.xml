@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="more_apps_title">Thêm từ tác giả</string>
+    <string name="more_apps_summary">%1$d ứng dụng khác</string>
     <string name="more_apps_tagline_stash">Đọc sau, ngoại tuyến, trả một lần</string>
     <string name="more_apps_tagline_skim">Trình đọc RSS cho FreshRSS và Miniflux</string>
     <string name="more_apps_tagline_nib">Ứng dụng microblog cho Ghost</string>

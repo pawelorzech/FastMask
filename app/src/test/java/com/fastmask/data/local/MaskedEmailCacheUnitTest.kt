@@ -1,36 +1,89 @@
 package com.fastmask.data.local
 
+import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
-import org.junit.Rule
+import org.junit.Before
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.GeneralSecurityException
 import java.time.Instant
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import javax.crypto.KeyGenerator
+import kotlin.system.measureNanoTime
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MaskedEmailCacheUnitTest {
 
-    @get:Rule
-    val tempFolder = TemporaryFolder()
+    private lateinit var tempDir: File
+    private val owner = "owner-a"
+    private val otherOwner = "owner-b"
+    private val takenAt: Instant = Instant.parse("2026-07-24T09:00:00Z")
 
-    private val takenAt = Instant.parse("2026-07-24T09:00:00Z")
-    private val ownerA = "owner-a"
-    private val ownerB = "owner-b"
+    private val failingLegacyReader = object : LegacyCacheReader {
+        override fun readBytes(file: File): ByteArray {
+            throw GeneralSecurityException("Not a legacy encrypted file")
+        }
+    }
 
-    private fun testCrypto(): AesGcmCrypto {
+    @Before
+    fun setUp() {
+        tempDir = Files.createTempDirectory("fastmask-cache-test").toFile()
+    }
+
+    @After
+    fun tearDown() {
+        tempDir.deleteRecursively()
+    }
+
+    private fun defaultTestCrypto(): AesGcmCrypto {
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         return AesGcmEnvelopeCipher(keyProvider = { key })
     }
 
-    private fun mask(id: String, state: EmailState = EmailState.ENABLED) = MaskedEmail(
+    private fun testCrypto(
+        delegate: AesGcmCrypto = defaultTestCrypto(),
+        onEncrypt: ((ByteArray, ByteArray) -> ByteArray)? = null,
+        onDecrypt: ((ByteArray, ByteArray) -> ByteArray)? = null,
+    ): AesGcmCrypto = object : AesGcmCrypto {
+        override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray =
+            onEncrypt?.invoke(plaintext, associatedData) ?: delegate.encrypt(plaintext, associatedData)
+
+        override fun decrypt(envelope: ByteArray, associatedData: ByteArray): ByteArray =
+            onDecrypt?.invoke(envelope, associatedData) ?: delegate.decrypt(envelope, associatedData)
+
+        override fun hasEnvelopeHeader(bytes: ByteArray): Boolean =
+            delegate.hasEnvelopeHeader(bytes)
+    }
+
+    private fun mask(
+        id: String,
+        state: EmailState = EmailState.ENABLED,
+        createdAt: Instant? = Instant.parse("2026-07-01T08:00:00Z"),
+    ) = MaskedEmail(
         id = id,
         email = "$id@fastmail.com",
         state = state,
@@ -39,55 +92,63 @@ class MaskedEmailCacheUnitTest {
         createdBy = "test",
         url = "https://example.com",
         emailPrefix = id,
-        createdAt = Instant.parse("2026-07-01T08:00:00Z"),
+        createdAt = createdAt,
         lastMessageAt = Instant.parse("2026-07-20T08:00:00Z"),
     )
 
-    private val failingLegacyReader = object : LegacyCacheReader {
-        override fun readBytes(file: File): ByteArray {
-            throw GeneralSecurityException("Not a legacy encrypted file")
-        }
-    }
-
     @Test
-    fun writeThenReadRoundTripsAndPersistsAcrossRestartWithoutStagingDir() = runBlocking {
-        val dir = tempFolder.newFolder("files")
+    fun writeThenReadRoundTripsAndPersistsAcrossRestartWithoutStagingDir() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
         val crypto = testCrypto()
-        val cache = MaskedEmailCache(dir, crypto, failingLegacyReader)
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
         val masks = listOf(mask("one"), mask("two", EmailState.DISABLED))
 
-        cache.refresh(ownerA, takenAt) { Result.success(masks) }
+        cache.refresh(owner, takenAt) { Result.success(masks) }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
 
         assertFalse(
             "cache_staging workaround must not be created",
-            File(dir, MaskedEmailCache.LEGACY_STAGING_DIR).exists(),
+            File(tempDir, MaskedEmailCache.LEGACY_STAGING_DIR).exists(),
         )
-        val file = File(dir, MaskedEmailCache.FILE_NAME)
+        val file = File(tempDir, MaskedEmailCache.FILE_NAME)
         assertTrue(file.exists())
         val raw = file.readBytes()
         assertTrue(crypto.hasEnvelopeHeader(raw))
         assertEquals(-1, raw.toString(Charsets.ISO_8859_1).indexOf("one@fastmail.com"))
 
         // Fresh instance simulates process restart.
-        val restarted = MaskedEmailCache(dir, crypto, failingLegacyReader)
-        val restored = restarted.read(ownerA)
+        val restarted = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
+        val restored = restarted.read(owner)
         assertEquals(takenAt, restored?.cachedAt)
         assertEquals(masks, restored?.masks)
     }
 
     @Test
-    fun lazyMigrationOfLegacySnapshotWithMatchingOwnerRewritesFileAndCleansStaging() {
-        val dir = tempFolder.newFolder("files")
+    fun lazyMigrationOfLegacySnapshotWithMatchingOwnerRewritesFileAndCleansStaging() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
         val crypto = testCrypto()
         val masks = listOf(mask("legacy-one"))
         val legacyJson = MaskedEmailSnapshotCodec.encode(
-            MaskedEmailSnapshotCodec.payload(masks, ownerA, takenAt),
+            MaskedEmailSnapshotCodec.payload(masks, owner, takenAt),
         ).toByteArray(Charsets.UTF_8)
 
-        val cacheFile = File(dir, MaskedEmailCache.FILE_NAME).apply {
+        val cacheFile = File(tempDir, MaskedEmailCache.FILE_NAME).apply {
             writeBytes("LEGACY_TINK_CIPHERTEXT".toByteArray(Charsets.UTF_8))
         }
-        val stagingDir = File(dir, MaskedEmailCache.LEGACY_STAGING_DIR).apply {
+        val stagingDir = File(tempDir, MaskedEmailCache.LEGACY_STAGING_DIR).apply {
             mkdirs()
             resolve(MaskedEmailCache.FILE_NAME).writeBytes(byteArrayOf(1, 2, 3))
         }
@@ -96,8 +157,14 @@ class MaskedEmailCacheUnitTest {
             override fun readBytes(file: File): ByteArray = legacyJson
         }
 
-        val cache = MaskedEmailCache(dir, crypto, legacyReader)
-        val migrated = cache.read(ownerA)
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = legacyReader,
+        )
+        val migrated = cache.read(owner)
 
         assertEquals(takenAt, migrated?.cachedAt)
         assertEquals(masks, migrated?.masks)
@@ -105,103 +172,814 @@ class MaskedEmailCacheUnitTest {
         assertFalse("Legacy cache_staging dir should be removed after migration", stagingDir.exists())
 
         // Fresh instance with a failing legacy reader must read back the migrated new-format file.
-        val restarted = MaskedEmailCache(dir, crypto, failingLegacyReader)
-        assertEquals(masks, restarted.read(ownerA)?.masks)
+        val restarted = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
+        assertEquals(masks, restarted.read(owner)?.masks)
     }
 
     @Test
-    fun legacySnapshotWithoutOwnerIsTreatedAsAbsentAndDeleted() {
-        val dir = tempFolder.newFolder("files")
+    fun legacySnapshotWithoutOwnerIsTreatedAsAbsentAndDeleted() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
         val legacyJson = """{"cachedAtEpochMs":${takenAt.toEpochMilli()},"masks":[{"id":"old","email":"old@fastmail.com","state":"ENABLED"}]}"""
-        val cacheFile = File(dir, MaskedEmailCache.FILE_NAME).apply {
+        val cacheFile = File(tempDir, MaskedEmailCache.FILE_NAME).apply {
             writeBytes("LEGACY_NO_OWNER".toByteArray(Charsets.UTF_8))
         }
-        val stagingDir = File(dir, MaskedEmailCache.LEGACY_STAGING_DIR).apply { mkdirs() }
+        val stagingDir = File(tempDir, MaskedEmailCache.LEGACY_STAGING_DIR).apply { mkdirs() }
         val legacyReader = object : LegacyCacheReader {
             override fun readBytes(file: File): ByteArray = legacyJson.toByteArray(Charsets.UTF_8)
         }
 
-        val cache = MaskedEmailCache(dir, testCrypto(), legacyReader)
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = testCrypto(),
+            legacyReader = legacyReader,
+        )
 
-        assertNull(cache.read(ownerA))
+        assertNull(cache.read(owner))
         assertFalse("Legacy ownerless file should be deleted", cacheFile.exists())
         assertFalse("Legacy cache_staging should be deleted", stagingDir.exists())
     }
 
     @Test
-    fun legacySnapshotWithMismatchedOwnerIsTreatedAsAbsentAndDeleted() {
-        val dir = tempFolder.newFolder("files")
+    fun legacySnapshotWithMismatchedOwnerIsTreatedAsAbsentAndDeleted() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
         val legacyJson = MaskedEmailSnapshotCodec.encode(
-            MaskedEmailSnapshotCodec.payload(listOf(mask("secret-a")), ownerA, takenAt),
+            MaskedEmailSnapshotCodec.payload(listOf(mask("secret-a")), owner, takenAt),
         ).toByteArray(Charsets.UTF_8)
-        val cacheFile = File(dir, MaskedEmailCache.FILE_NAME).apply {
+        val cacheFile = File(tempDir, MaskedEmailCache.FILE_NAME).apply {
             writeBytes("LEGACY_OWNER_A".toByteArray(Charsets.UTF_8))
         }
-        val stagingDir = File(dir, MaskedEmailCache.LEGACY_STAGING_DIR).apply { mkdirs() }
+        val stagingDir = File(tempDir, MaskedEmailCache.LEGACY_STAGING_DIR).apply { mkdirs() }
         val legacyReader = object : LegacyCacheReader {
             override fun readBytes(file: File): ByteArray = legacyJson
         }
 
-        val cache = MaskedEmailCache(dir, testCrypto(), legacyReader)
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = testCrypto(),
+            legacyReader = legacyReader,
+        )
 
-        assertNull(cache.read(ownerB))
+        assertNull(cache.read(otherOwner))
         assertFalse("Legacy mismatched-owner file should be deleted", cacheFile.exists())
         assertFalse(stagingDir.exists())
     }
 
     @Test
-    fun corruptCacheReadsAsNull() = runBlocking {
-        val dir = tempFolder.newFolder("files")
-        val cache = MaskedEmailCache(dir, testCrypto(), failingLegacyReader)
-        cache.refresh(ownerA, takenAt) { Result.success(listOf(mask("one"))) }
+    fun corruptCacheReadsAsNull() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = testCrypto(),
+            legacyReader = failingLegacyReader,
+        )
+        cache.refresh(owner, takenAt) { Result.success(listOf(mask("one"))) }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
 
-        File(dir, MaskedEmailCache.FILE_NAME).writeBytes(ByteArray(64) { 0x7A })
+        File(tempDir, MaskedEmailCache.FILE_NAME).writeBytes(ByteArray(64) { 0x7A })
 
-        assertNull(cache.read(ownerA))
+        assertNull(cache.read(owner))
     }
 
     @Test
-    fun strandedTempFileDoesNotAffectLiveSnapshot() = runBlocking {
-        val dir = tempFolder.newFolder("files")
-        val cache = MaskedEmailCache(dir, testCrypto(), failingLegacyReader)
-        cache.refresh(ownerA, takenAt) { Result.success(listOf(mask("good"))) }
+    fun strandedTempFileDoesNotAffectLiveSnapshot() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = testCrypto(),
+            legacyReader = failingLegacyReader,
+        )
+        cache.refresh(owner, takenAt) { Result.success(listOf(mask("good"))) }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
 
-        File(dir, MaskedEmailCache.TEMP_FILE_NAME).writeBytes(ByteArray(32) { 0x5A })
-        File(dir, MaskedEmailCache.LEGACY_STAGING_DIR).apply { mkdirs() }
+        File(tempDir, MaskedEmailCache.TEMP_FILE_NAME).writeBytes(ByteArray(32) { 0x5A })
+        File(tempDir, MaskedEmailCache.LEGACY_STAGING_DIR).apply { mkdirs() }
             .resolve(MaskedEmailCache.FILE_NAME).writeBytes(ByteArray(32) { 0x5A })
 
-        assertEquals(listOf("good"), cache.read(ownerA)?.masks?.map { it.id })
+        assertEquals(listOf("good"), cache.read(owner)?.masks?.map { it.id })
     }
 
     @Test
-    fun clearRemovesAllArtifactsAndSuppressesInFlightWrite() = runBlocking {
-        val dir = tempFolder.newFolder("files")
-        val cache = MaskedEmailCache(dir, testCrypto(), failingLegacyReader)
-        cache.refresh(ownerA, takenAt) { Result.success(listOf(mask("initial"))) }
-        val tempFile = File(dir, MaskedEmailCache.TEMP_FILE_NAME).apply { writeBytes(byteArrayOf(1)) }
-        val stagingDir = File(dir, MaskedEmailCache.LEGACY_STAGING_DIR).apply { mkdirs() }
+    fun clearRemovesAllArtifactsAndSuppressesInFlightWrite() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = testCrypto(),
+            legacyReader = failingLegacyReader,
+        )
+        cache.refresh(owner, takenAt) { Result.success(listOf(mask("initial"))) }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
 
-        val result = cache.refresh(ownerA, takenAt) {
+        val tempFile = File(tempDir, MaskedEmailCache.TEMP_FILE_NAME).apply { writeBytes(byteArrayOf(1)) }
+        val stagingDir = File(tempDir, MaskedEmailCache.LEGACY_STAGING_DIR).apply { mkdirs() }
+
+        val result = cache.refresh(owner, takenAt) {
             cache.clear()
             Result.success(listOf(mask("after-logout")))
         }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
 
         assertEquals(listOf("after-logout"), result.getOrThrow().map { it.id })
-        assertNull(cache.read(ownerA))
-        assertFalse(File(dir, MaskedEmailCache.FILE_NAME).exists())
+        assertNull(cache.read(owner))
+        assertFalse(File(tempDir, MaskedEmailCache.FILE_NAME).exists())
         assertFalse(tempFile.exists())
         assertFalse(stagingDir.exists())
     }
 
     @Test
-    fun failedFetchLeavesSnapshotAlone() = runBlocking {
-        val dir = tempFolder.newFolder("files")
-        val cache = MaskedEmailCache(dir, testCrypto(), failingLegacyReader)
-        cache.refresh(ownerA, takenAt) { Result.success(listOf(mask("good"))) }
+    fun failedFetchLeavesSnapshotAlone() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = testCrypto(),
+            legacyReader = failingLegacyReader,
+        )
+        cache.refresh(owner, takenAt) { Result.success(listOf(mask("good"))) }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
 
-        val result = cache.refresh(ownerA, takenAt) { Result.failure(IOException("offline")) }
+        val result = cache.refresh(owner, takenAt) { Result.failure(IOException("offline")) }
 
         assertTrue(result.isFailure)
-        assertEquals(listOf("good"), cache.read(ownerA)?.masks?.map { it.id })
+        assertEquals(listOf("good"), cache.read(owner)?.masks?.map { it.id })
+    }
+
+    @Test
+    fun `refresh returns fetched masks before disk encryption completes and updates peekMemory immediately`() = runBlocking {
+        val writeStarted = CountDownLatch(1)
+        val allowWriteFinish = CountDownLatch(1)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val baseCrypto = testCrypto()
+        try {
+            val cache = MaskedEmailCache(
+                filesDirProvider = { tempDir },
+                appScope = scope,
+                ioDispatcher = Dispatchers.IO,
+                crypto = testCrypto(
+                    delegate = baseCrypto,
+                    onEncrypt = { plaintext, aad ->
+                        writeStarted.countDown()
+                        assertTrue(allowWriteFinish.await(5, TimeUnit.SECONDS))
+                        baseCrypto.encrypt(plaintext, aad)
+                    },
+                ),
+                legacyReader = failingLegacyReader,
+            )
+            val m1 = mask("m1")
+            val m2 = mask("m2", EmailState.DISABLED)
+
+            val result = cache.refresh(owner, takenAt) { Result.success(listOf(m1, m2)) }
+
+            assertEquals(listOf(m1, m2), result.getOrThrow())
+            // Memory snapshot is immediately available even before disk write finishes.
+            assertSame(m1, cache.peekMemory("m1"))
+            assertSame(m2, cache.peekMemory("m2"))
+            assertFalse(
+                "disk file should not exist yet while encryption is blocked",
+                File(tempDir, MaskedEmailCache.FILE_NAME).exists(),
+            )
+            assertTrue("background writer should start on ioDispatcher", writeStarted.await(5, TimeUnit.SECONDS))
+
+            allowWriteFinish.countDown()
+            cache.awaitPendingWrites()
+
+            assertTrue(File(tempDir, MaskedEmailCache.FILE_NAME).exists())
+            assertEquals(listOf(m1, m2), cache.read(owner)?.masks)
+        } finally {
+            allowWriteFinish.countDown()
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `peekMemory never blocks while a slow disk write holds diskLock`() = runBlocking {
+        val writeStarted = CountDownLatch(1)
+        val allowWriteFinish = CountDownLatch(1)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val baseCrypto = testCrypto()
+        try {
+            val cache = MaskedEmailCache(
+                filesDirProvider = { tempDir },
+                appScope = scope,
+                ioDispatcher = Dispatchers.IO,
+                crypto = testCrypto(
+                    delegate = baseCrypto,
+                    onEncrypt = { plaintext, aad ->
+                        writeStarted.countDown()
+                        assertTrue(allowWriteFinish.await(5, TimeUnit.SECONDS))
+                        baseCrypto.encrypt(plaintext, aad)
+                    },
+                ),
+                legacyReader = failingLegacyReader,
+            )
+            val masks = (1..500).map { mask("m-$it") }
+            cache.refresh(owner, takenAt) { Result.success(masks) }
+            assertTrue("disk write should be in progress", writeStarted.await(5, TimeUnit.SECONDS))
+
+            // While diskLock is held indefinitely by the blocked write, peekMemory must return immediately.
+            val peeked = AtomicReference<MaskedEmail?>()
+            val elapsedNs = measureNanoTime {
+                peeked.set(cache.peekMemory("m-500"))
+            }
+
+            assertEquals("m-500", peeked.get()?.id)
+            assertTrue(
+                "peekMemory should complete in sub-millisecond time while disk write is blocked, took ${elapsedNs}ns",
+                elapsedNs < TimeUnit.MILLISECONDS.toNanos(5),
+            )
+
+            allowWriteFinish.countDown()
+            cache.awaitPendingWrites()
+        } finally {
+            allowWriteFinish.countDown()
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `peekMemory never blocks while a slow disk read holds diskLock`() = runBlocking {
+        val readStarted = CountDownLatch(1)
+        val allowReadFinish = CountDownLatch(1)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val baseCrypto = testCrypto()
+        try {
+            val seedCache = MaskedEmailCache(
+                filesDirProvider = { tempDir },
+                appScope = scope,
+                ioDispatcher = Dispatchers.IO,
+                crypto = baseCrypto,
+                legacyReader = failingLegacyReader,
+            )
+            val m1 = mask("m1")
+            seedCache.refresh(owner, takenAt) { Result.success(listOf(m1)) }
+            seedCache.awaitPendingWrites()
+
+            // New instance with a slow read; first refresh populates memory, then trigger a disk read
+            // by querying a different owner (or modifying file stats).
+            val cache = MaskedEmailCache(
+                filesDirProvider = { tempDir },
+                appScope = scope,
+                ioDispatcher = Dispatchers.IO,
+                crypto = testCrypto(
+                    delegate = baseCrypto,
+                    onDecrypt = { envelope, aad ->
+                        readStarted.countDown()
+                        assertTrue(allowReadFinish.await(5, TimeUnit.SECONDS))
+                        baseCrypto.decrypt(envelope, aad)
+                    },
+                ),
+                legacyReader = failingLegacyReader,
+            )
+            cache.refresh(owner, takenAt) { Result.success(listOf(m1)) }
+            cache.awaitPendingWrites()
+
+            // Start a slow read for otherOwner on another thread (misses memory owner check and holds diskLock).
+            val readJob = async(Dispatchers.IO) { cache.read(otherOwner) }
+            assertTrue("disk read should be in progress", readStarted.await(5, TimeUnit.SECONDS))
+
+            val peeked: MaskedEmail?
+            val elapsedNs = measureNanoTime {
+                peeked = cache.peekMemory("m1")
+            }
+
+            assertEquals("m1", peeked?.id)
+            assertTrue(
+                "peekMemory should not block on slow disk read, took ${elapsedNs}ns",
+                elapsedNs < TimeUnit.MILLISECONDS.toNanos(5),
+            )
+
+            allowReadFinish.countDown()
+            assertNull(readJob.await())
+        } finally {
+            allowReadFinish.countDown()
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `clear serializes with in-flight write and leaves neither memory nor disk files behind`() = runBlocking {
+        val writeStarted = CountDownLatch(1)
+        val allowWriteFinish = CountDownLatch(1)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val baseCrypto = testCrypto()
+        try {
+            val cache = MaskedEmailCache(
+                filesDirProvider = { tempDir },
+                appScope = scope,
+                ioDispatcher = Dispatchers.IO,
+                crypto = testCrypto(
+                    delegate = baseCrypto,
+                    onEncrypt = { plaintext, aad ->
+                        writeStarted.countDown()
+                        assertTrue(allowWriteFinish.await(5, TimeUnit.SECONDS))
+                        baseCrypto.encrypt(plaintext, aad)
+                    },
+                ),
+                legacyReader = failingLegacyReader,
+            )
+            cache.refresh(owner, takenAt) { Result.success(listOf(mask("secret"))) }
+            assertNotNull(cache.peekMemory("secret"))
+            assertTrue(writeStarted.await(5, TimeUnit.SECONDS))
+
+            // Start clear() on another thread while the in-flight write holds diskLock.
+            val clearStarted = CountDownLatch(1)
+            val clearDone = CountDownLatch(1)
+            val clearThread = Thread {
+                clearStarted.countDown()
+                cache.clear()
+                clearDone.countDown()
+            }
+            clearThread.start()
+            assertTrue(clearStarted.await(5, TimeUnit.SECONDS))
+
+            // Let the in-flight write finish; clear() acquires diskLock next, invalidates memory, and deletes disk files.
+            allowWriteFinish.countDown()
+            assertTrue("clear() should finish after in-flight write releases diskLock", clearDone.await(5, TimeUnit.SECONDS))
+            cache.awaitPendingWrites()
+
+            assertNull(cache.peekMemory("secret"))
+            assertNull(cache.read(owner))
+            assertFalse("cache file must not remain after clear", File(tempDir, MaskedEmailCache.FILE_NAME).exists())
+            assertFalse("temp file must not remain after clear", File(tempDir, MaskedEmailCache.TEMP_FILE_NAME).exists())
+            assertFalse(
+                "staging file must not remain after clear",
+                File(File(tempDir, MaskedEmailCache.LEGACY_STAGING_DIR), MaskedEmailCache.FILE_NAME).exists(),
+            )
+        } finally {
+            allowWriteFinish.countDown()
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `read racing sign-out clear cannot repopulate memory from old disk file`() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val baseCrypto = testCrypto()
+        try {
+            // 1) Deterministic race: read() is inside crypto.decrypt() when clear() is called.
+            val seedCache = MaskedEmailCache(
+                filesDirProvider = { tempDir },
+                appScope = scope,
+                ioDispatcher = Dispatchers.IO,
+                crypto = baseCrypto,
+                legacyReader = failingLegacyReader,
+            )
+            seedCache.refresh(owner, takenAt) { Result.success(listOf(mask("old-secret"))) }
+            seedCache.awaitPendingWrites()
+
+            val readEntered = CountDownLatch(1)
+            val allowReadFinish = CountDownLatch(1)
+            val racingCache = MaskedEmailCache(
+                filesDirProvider = { tempDir },
+                appScope = scope,
+                ioDispatcher = Dispatchers.IO,
+                crypto = testCrypto(
+                    delegate = baseCrypto,
+                    onDecrypt = { envelope, aad ->
+                        readEntered.countDown()
+                        assertTrue(allowReadFinish.await(5, TimeUnit.SECONDS))
+                        baseCrypto.decrypt(envelope, aad)
+                    },
+                ),
+                legacyReader = failingLegacyReader,
+            )
+
+            val readThread = Thread { racingCache.read(owner) }
+            readThread.start()
+            assertTrue(readEntered.await(5, TimeUnit.SECONDS))
+
+            val clearDone = CountDownLatch(1)
+            val clearThread = Thread {
+                racingCache.clear()
+                clearDone.countDown()
+            }
+            clearThread.start()
+            allowReadFinish.countDown()
+            readThread.join(5_000)
+            assertTrue(clearDone.await(5, TimeUnit.SECONDS))
+
+            assertNull("peekMemory must be null after clear racing read", racingCache.peekMemory("old-secret"))
+            assertNull("read must be null after clear racing read", racingCache.read(owner))
+            assertFalse("cache file must be deleted", File(tempDir, MaskedEmailCache.FILE_NAME).exists())
+
+            // 2) Repeated concurrent races between cold read() and clear() on the same disk file.
+            repeat(50) { round ->
+                val roundMask = mask("round-$round")
+                seedCache.refresh(owner, takenAt) { Result.success(listOf(roundMask)) }
+                seedCache.awaitPendingWrites()
+
+                val coldCache = MaskedEmailCache(
+                    filesDirProvider = { tempDir },
+                    appScope = scope,
+                    ioDispatcher = Dispatchers.IO,
+                    crypto = baseCrypto,
+                    legacyReader = failingLegacyReader,
+                )
+                val ready = CountDownLatch(2)
+                val start = CountDownLatch(1)
+                val tRead = Thread {
+                    ready.countDown()
+                    start.await(5, TimeUnit.SECONDS)
+                    coldCache.read(owner)
+                }
+                val tClear = Thread {
+                    ready.countDown()
+                    start.await(5, TimeUnit.SECONDS)
+                    coldCache.clear()
+                }
+                tRead.start()
+                tClear.start()
+                assertTrue(ready.await(5, TimeUnit.SECONDS))
+                start.countDown()
+                tRead.join(5_000)
+                tClear.join(5_000)
+
+                assertNull("round $round: peekMemory must not be repopulated after clear", coldCache.peekMemory("round-$round"))
+                assertNull("round $round: read must return null after clear", coldCache.read(owner))
+                assertFalse("round $round: cache file must not exist after clear", File(tempDir, MaskedEmailCache.FILE_NAME).exists())
+            }
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `failed async write keeps latest in-memory snapshot instead of regressing to older disk snapshot`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        var failWrites = false
+        val baseCrypto = testCrypto()
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = testCrypto(
+                delegate = baseCrypto,
+                onEncrypt = { plaintext, aad ->
+                    if (failWrites) throw IOException("simulated disk full")
+                    baseCrypto.encrypt(plaintext, aad)
+                },
+            ),
+            legacyReader = failingLegacyReader,
+        )
+
+        // Seed v1 onto disk.
+        val v1 = mask("v1")
+        cache.refresh(owner, takenAt) { Result.success(listOf(v1)) }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertTrue(File(tempDir, MaskedEmailCache.FILE_NAME).exists())
+        assertEquals(listOf("v1"), cache.read(owner)?.masks?.map { it.id })
+
+        // Fail async persistence for v2 while v1 remains on disk.
+        failWrites = true
+        val v2 = mask("v2")
+        val v2Time = takenAt.plusSeconds(60)
+        cache.refresh(owner, v2Time) { Result.success(listOf(v2)) }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+
+        // After the writer job drains, read() and peekMemory() must keep v2 and not regress to v1 on disk.
+        val afterFailure = cache.read(owner)
+        assertEquals(listOf("v2"), afterFailure?.masks?.map { it.id })
+        assertEquals(v2Time, afterFailure?.cachedAt)
+        assertSame(v2, cache.peekMemory("v2"))
+        assertNull(cache.peekMemory("v1"))
+        assertEquals(listOf("v2"), cache.read(owner)?.masks?.map { it.id })
+
+        // A newer refresh succeeds and supersedes v2.
+        failWrites = false
+        val v3 = mask("v3")
+        cache.refresh(owner, takenAt.plusSeconds(120)) { Result.success(listOf(v3)) }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertEquals(listOf("v3"), cache.read(owner)?.masks?.map { it.id })
+        assertSame(v3, cache.peekMemory("v3"))
+
+        // And clear() after a failed write drops both memory and disk.
+        failWrites = true
+        cache.refresh(owner, takenAt.plusSeconds(180)) { Result.success(listOf(mask("v4"))) }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertEquals(listOf("v4"), cache.read(owner)?.masks?.map { it.id })
+
+        cache.clear()
+        assertNull(cache.peekMemory("v4"))
+        assertNull(cache.read(owner))
+        assertFalse(File(tempDir, MaskedEmailCache.FILE_NAME).exists())
+    }
+
+    @Test
+    fun `clear cancels queued writes so they never hit disk`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val writeCount = AtomicInteger(0)
+        val baseCrypto = testCrypto()
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = testCrypto(
+                delegate = baseCrypto,
+                onEncrypt = { plaintext, aad ->
+                    writeCount.incrementAndGet()
+                    baseCrypto.encrypt(plaintext, aad)
+                },
+            ),
+            legacyReader = failingLegacyReader,
+        )
+
+        cache.refresh(owner, takenAt) { Result.success(listOf(mask("queued"))) }
+        assertNotNull(cache.peekMemory("queued"))
+
+        // Clear before the StandardTestDispatcher ever executes the queued writer coroutine.
+        cache.clear()
+        assertNull(cache.peekMemory("queued"))
+
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+
+        assertEquals(0, writeCount.get())
+        assertFalse(File(tempDir, MaskedEmailCache.FILE_NAME).exists())
+        assertNull(cache.read(owner))
+    }
+
+    @Test
+    fun `queued writes are conflated so only the newest valid ticket is written to disk`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val writeCount = AtomicInteger(0)
+        val baseCrypto = testCrypto()
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = testCrypto(
+                delegate = baseCrypto,
+                onEncrypt = { plaintext, aad ->
+                    writeCount.incrementAndGet()
+                    baseCrypto.encrypt(plaintext, aad)
+                },
+            ),
+            legacyReader = failingLegacyReader,
+        )
+
+        cache.refresh(owner, takenAt) { Result.success(listOf(mask("v1"))) }
+        cache.refresh(owner, takenAt.plusSeconds(10)) { Result.success(listOf(mask("v2"))) }
+        cache.refresh(owner, takenAt.plusSeconds(20)) { Result.success(listOf(mask("v3"))) }
+
+        assertEquals("v3", cache.peekMemory("v3")?.id)
+        assertNull(cache.peekMemory("v1"))
+
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+
+        assertEquals("intermediate queued writes should be conflated into one disk write", 1, writeCount.get())
+        assertEquals(listOf("v3"), cache.read(owner)?.masks?.map { it.id })
+    }
+
+    @Test
+    fun `older fetch finishing after newer fetch does not overwrite memory or disk`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = testCrypto(),
+            legacyReader = failingLegacyReader,
+        )
+        val slowGate = CompletableDeferred<Unit>()
+
+        val slowRefresh = async {
+            cache.refresh(owner, takenAt) {
+                slowGate.await()
+                Result.success(listOf(mask("old")))
+            }
+        }
+        testScheduler.runCurrent()
+
+        cache.refresh(owner, takenAt.plusSeconds(60)) {
+            Result.success(listOf(mask("new")))
+        }
+        slowGate.complete(Unit)
+        slowRefresh.await()
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+
+        assertEquals("new", cache.peekMemory("new")?.id)
+        assertNull(cache.peekMemory("old"))
+        assertEquals(listOf("new"), cache.read(owner)?.masks?.map { it.id })
+    }
+
+    @Test
+    fun `regression - write does not re-decode serialized payload and preserves exact instances`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = testCrypto(),
+            legacyReader = failingLegacyReader,
+        )
+        val preciseCreatedAt = Instant.ofEpochSecond(1_700_000_000L, 123_456L)
+        val preciseNow = Instant.ofEpochSecond(1_750_000_000L, 987_654L)
+        val original = mask("m1", createdAt = preciseCreatedAt)
+
+        cache.refresh(owner, preciseNow) { Result.success(listOf(original)) }
+        assertSame("peekMemory before disk flush should return original instance", original, cache.peekMemory("m1"))
+
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+
+        // If writeToDisk re-decoded via MaskedEmailSnapshotCodec.decoded(payload),
+        // it would allocate a new MaskedEmail and truncate sub-millisecond nanos.
+        val afterFlush = cache.peekMemory("m1")
+        assertSame("writeToDisk must not re-decode payload into new MaskedEmail instances", original, afterFlush)
+        assertEquals(preciseCreatedAt, afterFlush?.createdAt)
+        assertEquals(preciseNow, cache.read(owner)?.cachedAt)
+    }
+
+    @Test
+    fun `read publishes decoded disk snapshot to volatile memory index and enforces owner check`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val crypto = testCrypto()
+        val writer = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
+        writer.refresh(owner, takenAt) { Result.success(listOf(mask("m1"), mask("m2"))) }
+        testScheduler.advanceUntilIdle()
+        writer.awaitPendingWrites()
+
+        // Cold instance with empty memoryCache.
+        val reader = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
+        assertNull(reader.peekMemory("m1"))
+        assertNull(reader.read(otherOwner))
+        assertNull(reader.peekMemory("m1"))
+
+        val restored = reader.read(owner)
+        assertEquals(listOf("m1", "m2"), restored?.masks?.map { it.id })
+        assertEquals("m2", reader.peekMemory("m2")?.id)
+    }
+
+    /**
+     * Before-and-after benchmark on a 500-mask dataset comparing:
+     * - Baseline (single shared lock across peekMemory + synchronous encrypted write in refresh + linear scan)
+     * - Optimized MaskedEmailCache (lock-free @Volatile Map index + async conflated disk write)
+     */
+    @Test
+    fun `benchmark 500-mask peekMemory p99 under write contention and refresh completion latency`() = runBlocking {
+        val masks = (1..500).map { mask("mask-$it") }
+        val simulatedEncryptMs = 20L
+        val targetId = "mask-500" // worst case for linear scan
+
+        // --- BEFORE (faithful model of previous single-lock synchronous MaskedEmailCache) ---
+        val beforeDir = Files.createTempDirectory("fastmask-bench-before").toFile()
+        val beforeLock = Any()
+        var beforeMemory: CachedMasks? = null
+        val beforeFile = File(beforeDir, MaskedEmailCache.FILE_NAME)
+        val beforeStagingDir = File(beforeDir, MaskedEmailCache.LEGACY_STAGING_DIR).apply { mkdirs() }
+
+        fun beforeRefresh(list: List<MaskedEmail>): List<MaskedEmail> {
+            synchronized(beforeLock) {
+                val payload = MaskedEmailSnapshotCodec.payload(list, owner, takenAt)
+                val staging = File(beforeStagingDir, MaskedEmailCache.FILE_NAME)
+                staging.delete()
+                Thread.sleep(simulatedEncryptMs)
+                staging.writeBytes(MaskedEmailSnapshotCodec.encode(payload).toByteArray())
+                Files.move(staging.toPath(), beforeFile.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                // Previous code also re-decoded payload on every write.
+                beforeMemory = MaskedEmailSnapshotCodec.decode(MaskedEmailSnapshotCodec.encode(payload)).masks
+            }
+            return list
+        }
+
+        fun beforePeek(id: String): MaskedEmail? = synchronized(beforeLock) {
+            beforeMemory?.masks?.find { it.id == id }
+        }
+
+        // Warmup + measure BEFORE refresh latency
+        beforeRefresh(masks)
+        val beforeRefreshSamplesUs = (1..5).map {
+            measureNanoTime { beforeRefresh(masks) } / 1_000L
+        }
+
+        // Measure BEFORE peekMemory p99 while concurrent writes run
+        val beforeWriterRunning = AtomicInteger(1)
+        val beforeWriterThread = Thread {
+            while (beforeWriterRunning.get() == 1) {
+                beforeRefresh(masks)
+                Thread.sleep(2)
+            }
+        }
+        beforeWriterThread.start()
+        Thread.sleep(5)
+        val beforePeekSamplesUs = LongArray(200) {
+            val t = measureNanoTime { assertNotNull(beforePeek(targetId)) }
+            if (it % 20 == 0) Thread.sleep(1)
+            t / 1_000L
+        }.sorted()
+        beforeWriterRunning.set(0)
+        beforeWriterThread.join()
+        beforeDir.deleteRecursively()
+
+        // --- AFTER (new lock-free volatile snapshot + async conflated disk writer) ---
+        val afterScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val baseCrypto = testCrypto()
+        try {
+            val afterCache = MaskedEmailCache(
+                filesDirProvider = { tempDir },
+                appScope = afterScope,
+                ioDispatcher = Dispatchers.IO,
+                crypto = testCrypto(
+                    delegate = baseCrypto,
+                    onEncrypt = { plaintext, aad ->
+                        Thread.sleep(simulatedEncryptMs)
+                        baseCrypto.encrypt(plaintext, aad)
+                    },
+                ),
+                legacyReader = failingLegacyReader,
+            )
+
+            // Warmup + measure AFTER refresh latency
+            afterCache.refresh(owner, takenAt) { Result.success(masks) }
+            afterCache.awaitPendingWrites()
+            val afterRefreshSamplesUs = (1..5).map {
+                val t = measureNanoTime {
+                    afterCache.refresh(owner, takenAt) { Result.success(masks) }
+                } / 1_000L
+                t
+            }
+
+            // Measure AFTER peekMemory p99 while concurrent writes run
+            val afterWriterRunning = AtomicInteger(1)
+            val afterWriterThread = Thread {
+                runBlocking {
+                    while (afterWriterRunning.get() == 1) {
+                        afterCache.refresh(owner, takenAt) { Result.success(masks) }
+                        Thread.sleep(2)
+                    }
+                }
+            }
+            afterWriterThread.start()
+            Thread.sleep(5)
+            val afterPeekSamplesUs = LongArray(200) {
+                val t = measureNanoTime { assertNotNull(afterCache.peekMemory(targetId)) }
+                if (it % 20 == 0) Thread.sleep(1)
+                t / 1_000L
+            }.sorted()
+            afterWriterRunning.set(0)
+            afterWriterThread.join()
+            afterCache.awaitPendingWrites()
+
+            val beforePeekP99Us = beforePeekSamplesUs[(beforePeekSamplesUs.size * 99) / 100]
+            val afterPeekP99Us = afterPeekSamplesUs[(afterPeekSamplesUs.size * 99) / 100]
+            val beforeRefreshMedianUs = beforeRefreshSamplesUs.sorted()[beforeRefreshSamplesUs.size / 2]
+            val afterRefreshMedianUs = afterRefreshSamplesUs.sorted()[afterRefreshSamplesUs.size / 2]
+
+            println(
+                "BENCHMARK 500-mask: " +
+                    "peekMemory p99 BEFORE=${beforePeekP99Us}us AFTER=${afterPeekP99Us}us | " +
+                    "refresh median BEFORE=${beforeRefreshMedianUs}us AFTER=${afterRefreshMedianUs}us"
+            )
+
+            assertTrue(
+                "AFTER peekMemory p99 (${afterPeekP99Us}us) must be much faster than BEFORE (${beforePeekP99Us}us)",
+                afterPeekP99Us < 1_000L && afterPeekP99Us < beforePeekP99Us,
+            )
+            assertTrue(
+                "AFTER refresh median (${afterRefreshMedianUs}us) must not wait for ${simulatedEncryptMs}ms encryption (BEFORE=${beforeRefreshMedianUs}us)",
+                afterRefreshMedianUs < 5_000L && afterRefreshMedianUs < beforeRefreshMedianUs / 4,
+            )
+        } finally {
+            afterScope.cancel()
+        }
     }
 }
