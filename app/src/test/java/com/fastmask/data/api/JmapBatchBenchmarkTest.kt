@@ -14,7 +14,6 @@ import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.ui.detail.MaskedEmailDetailEvent
 import com.fastmask.ui.detail.MaskedEmailDetailViewModel
 import com.fastmask.ui.list.MaskedEmailListViewModel
-import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -50,6 +49,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import java.time.Instant
 
 /**

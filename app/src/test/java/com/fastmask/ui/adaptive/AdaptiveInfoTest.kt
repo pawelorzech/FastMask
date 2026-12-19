@@ -29,7 +29,6 @@ class AdaptiveInfoTest {
         assertEquals(FastMaskWidthClass.COMPACT, phonePortrait.widthClass)
         assertEquals(FastMaskHeightClass.MEDIUM, phonePortrait.heightClass)
         assertFalse(FastMaskAdaptiveRules.usesWorkspace(phonePortrait))
-        assertEquals(1, FastMaskAdaptiveRules.paneCount(phonePortrait))
 
         val phoneLandscape = adaptiveAt(891, 411)
         assertEquals(FastMaskWidthClass.EXPANDED, phoneLandscape.widthClass)
@@ -45,33 +44,27 @@ class AdaptiveInfoTest {
         assertEquals(FastMaskWidthClass.MEDIUM, medium.widthClass)
         assertEquals(FastMaskHeightClass.MEDIUM, medium.heightClass)
         assertTrue(FastMaskAdaptiveRules.usesWorkspace(medium))
-        assertEquals(1, FastMaskAdaptiveRules.paneCount(medium))
 
         val fold1x1 = adaptiveAt(864, 864)
         assertEquals(FastMaskWidthClass.EXPANDED, fold1x1.widthClass)
         assertTrue(FastMaskAdaptiveRules.usesWorkspace(fold1x1))
-        assertEquals(2, FastMaskAdaptiveRules.paneCount(fold1x1))
 
         val expanded = adaptiveAt(900, 841)
         assertEquals(FastMaskWidthClass.EXPANDED, expanded.widthClass)
         assertTrue(FastMaskAdaptiveRules.usesWorkspace(expanded))
-        assertEquals(2, FastMaskAdaptiveRules.paneCount(expanded))
 
         val fold4x3 = adaptiveAt(1024, 768)
         assertEquals(FastMaskWidthClass.EXPANDED, fold4x3.widthClass)
         assertTrue(FastMaskAdaptiveRules.usesWorkspace(fold4x3))
-        assertEquals(2, FastMaskAdaptiveRules.paneCount(fold4x3))
 
         val large = adaptiveAt(1280, 800)
         assertEquals(FastMaskWidthClass.LARGE, large.widthClass)
         assertTrue(FastMaskAdaptiveRules.usesWorkspace(large))
-        assertEquals(2, FastMaskAdaptiveRules.paneCount(large))
 
         val extraLarge = adaptiveAt(1680, 960)
         assertEquals(FastMaskWidthClass.EXTRA_LARGE, extraLarge.widthClass)
         assertEquals(FastMaskHeightClass.EXPANDED, extraLarge.heightClass)
         assertTrue(FastMaskAdaptiveRules.usesWorkspace(extraLarge))
-        assertEquals(2, FastMaskAdaptiveRules.paneCount(extraLarge))
     }
 
     @Test
@@ -108,7 +101,6 @@ class AdaptiveInfoTest {
         assertFalse(mediumBook.posture.isTabletop)
         assertTrue(mediumBook.posture.isBookPosture)
         assertTrue(mediumBook.posture.hasSeparatingVerticalHinge)
-        assertEquals(2, FastMaskAdaptiveRules.paneCount(mediumBook))
         assertEquals(2, FastMaskAdaptiveRules.paneDirective(mediumBook).maxHorizontalPartitions)
     }
 

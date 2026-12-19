@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="more_apps_title">নির্মাতার আরও অ্যাপ</string>
+    <string name="more_apps_summary">আরও %1$dটি অ্যাপ</string>
     <string name="more_apps_tagline_stash">পরে পড়ুন, অফলাইনে, একবারই পেমেন্ট</string>
     <string name="more_apps_tagline_skim">FreshRSS ও Miniflux-এর জন্য RSS রিডার</string>
     <string name="more_apps_tagline_nib">Ghost-এর জন্য মাইক্রোব্লগিং ক্লায়েন্ট</string>

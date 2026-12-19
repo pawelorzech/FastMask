@@ -6,4 +6,5 @@
     <string name="list_section_this_month">Questo mese</string>
     <string name="list_section_earlier">Precedenti</string>
     <string name="list_fab_close_menu">Chiudi menu</string>
+    <string name="list_more_actions">Altre azioni</string>
 </resources>

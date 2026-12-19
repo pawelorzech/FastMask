@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="more_apps_title">来自同一开发者</string>
+    <string name="more_apps_summary">其他 %1$d 款应用</string>
     <string name="more_apps_tagline_stash">稍后阅读，离线可用，一次付费</string>
     <string name="more_apps_tagline_skim">适用于 FreshRSS 和 Miniflux 的 RSS 阅读器</string>
     <string name="more_apps_tagline_nib">Ghost 微博客客户端</string>
