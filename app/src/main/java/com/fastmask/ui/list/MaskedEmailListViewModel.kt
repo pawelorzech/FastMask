@@ -11,6 +11,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.core.SingleFlight
 import com.fastmask.ui.common.UiError
@@ -157,7 +158,34 @@ class MaskedEmailListViewModel @Inject constructor(
 
     init {
         loadMaskedEmails()
-        viewModelScope.launch { maskedEmailRepository.changes.collect { refreshMaskedEmails() } }
+        viewModelScope.launch {
+            maskedEmailRepository.changes.collect { change ->
+                applyChange(change)
+            }
+        }
+    }
+
+    private fun applyChange(change: MaskedEmailChange) {
+        when (change) {
+            is MaskedEmailChange.Upserted -> {
+                _uiState.update { state ->
+                    val index = state.emails.indexOfFirst { it.id == change.mask.id }
+                    val updated = if (index >= 0) {
+                        state.emails.toMutableList().apply { set(index, change.mask) }
+                    } else {
+                        listOf(change.mask) + state.emails
+                    }
+                    state.copy(emails = updated.mostRecentFirst())
+                }
+            }
+            is MaskedEmailChange.Destroyed -> {
+                _uiState.update { state ->
+                    val updated = state.emails.filterNot { it.id == change.id }
+                    if (updated.size == state.emails.size) state else state.copy(emails = updated)
+                }
+            }
+            MaskedEmailChange.FullRefresh -> refreshMaskedEmails()
+        }
     }
 
     fun loadMaskedEmails() {

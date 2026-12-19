@@ -7,6 +7,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.model.normalized
+import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
@@ -28,8 +29,17 @@ class DemoMaskedEmailRepositoryImpl @Inject constructor() : MaskedEmailRepositor
 
     private val state = MutableStateFlow(demoMasks(Instant.now()))
 
-    private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    override val changes: Flow<Unit> = _changes.asSharedFlow()
+    private val _changes = MutableSharedFlow<MaskedEmailChange>(
+        extraBufferCapacity = CHANGES_BUFFER_CAPACITY,
+        onBufferOverflow = BufferOverflow.SUSPEND,
+    )
+    override val changes: Flow<MaskedEmailChange> = _changes.asSharedFlow()
+
+    private suspend fun emitChange(change: MaskedEmailChange) {
+        if (!_changes.tryEmit(change)) {
+            _changes.emit(MaskedEmailChange.FullRefresh)
+        }
+    }
 
     /** Restores the seed masks, dated relative to [now] so they look as fresh as when demo mode was first entered. */
     fun reset(now: Instant = Instant.now()) {
@@ -39,7 +49,7 @@ class DemoMaskedEmailRepositoryImpl @Inject constructor() : MaskedEmailRepositor
     /** [reset] plus a change signal, so an open list picks up a fixture swap at once. */
     internal fun reseed(now: Instant = Instant.now()) {
         reset(now)
-        _changes.tryEmit(Unit)
+        _changes.tryEmit(MaskedEmailChange.FullRefresh)
     }
 
     override suspend fun getMaskedEmails(): Result<List<MaskedEmail>> {
@@ -58,13 +68,13 @@ class DemoMaskedEmailRepositoryImpl @Inject constructor() : MaskedEmailRepositor
         val normalized = params.normalized().getOrElse { return Result.failure(it) }
         val newMask = buildNewMask(normalized)
         state.update { current -> current + newMask }
-        _changes.tryEmit(Unit)
+        emitChange(MaskedEmailChange.Upserted(newMask))
         return Result.success(newMask)
     }
 
-    override suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<Unit> {
+    override suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<MaskedEmail?> {
         val normalized = params.normalized().getOrElse { return Result.failure(it) }
-        return change(id) { mask ->
+        return updateInPlace(id) { mask ->
             mask.copy(
                 state = normalized.state ?: mask.state,
                 forDomain = normalized.forDomain ?: mask.forDomain,
@@ -74,27 +84,49 @@ class DemoMaskedEmailRepositoryImpl @Inject constructor() : MaskedEmailRepositor
         }
     }
 
-    override suspend fun archiveMaskedEmail(id: String): Result<Unit> =
-        change(id) { mask -> mask.copy(state = EmailState.DELETED) }
+    override suspend fun archiveMaskedEmail(id: String): Result<MaskedEmail?> =
+        updateInPlace(id) { mask -> mask.copy(state = EmailState.DELETED) }
 
-    override suspend fun destroyMaskedEmail(id: String): Result<Unit> = change(id) { null }
-
-    private fun change(id: String, transform: (MaskedEmail) -> MaskedEmail?): Result<Unit> {
+    override suspend fun destroyMaskedEmail(id: String): Result<Unit> {
         var found = false
         state.update { current ->
             found = false
-            current.mapNotNull { mask ->
+            current.filter { mask ->
                 if (mask.id == id) {
                     found = true
-                    transform(mask)
+                    false
+                } else {
+                    true
+                }
+            }
+        }
+        return if (found) {
+            emitChange(MaskedEmailChange.Destroyed(id))
+            Result.success(Unit)
+        } else {
+            Result.failure(NoSuchElementException("Demo mask not found: $id"))
+        }
+    }
+
+    private suspend fun updateInPlace(
+        id: String,
+        transform: (MaskedEmail) -> MaskedEmail,
+    ): Result<MaskedEmail?> {
+        var updatedMask: MaskedEmail? = null
+        state.update { current ->
+            updatedMask = null
+            current.map { mask ->
+                if (mask.id == id) {
+                    transform(mask).also { updatedMask = it }
                 } else {
                     mask
                 }
             }
         }
-        return if (found) {
-            _changes.tryEmit(Unit)
-            Result.success(Unit)
+        val confirmed = updatedMask
+        return if (confirmed != null) {
+            emitChange(MaskedEmailChange.Upserted(confirmed))
+            Result.success(confirmed)
         } else {
             Result.failure(NoSuchElementException("Demo mask not found: $id"))
         }
@@ -127,6 +159,7 @@ class DemoMaskedEmailRepositoryImpl @Inject constructor() : MaskedEmailRepositor
     }
 
     companion object {
+        private const val CHANGES_BUFFER_CAPACITY = 64
         private val WORDS_A = listOf(
             "quiet", "blue", "calm", "gentle", "warm", "bright", "clever",
             "swift", "mellow", "sharp", "bold", "kind", "wild", "soft"

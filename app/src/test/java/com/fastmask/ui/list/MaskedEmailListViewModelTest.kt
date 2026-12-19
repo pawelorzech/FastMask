@@ -11,6 +11,7 @@ import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.UpdateMaskedEmailParams
+import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.mask
@@ -182,39 +183,95 @@ class MaskedEmailListViewModelTest {
     // --- change signal and resume throttle -------------------------------
 
     @Test
-    fun `a mutation made right after a refresh still refreshes the list once`() = runTest {
-        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
+    fun `a create mutation patches the list via typed delta with zero full-list downloads`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", createdAt = t1)))
         val viewModel = vm(repo)
-        advanceUntilIdle() // init load; the clock never moves, so the resume throttle would block everything
+        advanceUntilIdle()
         assertEquals(1, repo.getCalls)
 
-        repo.emails = listOf(mask("m1"), mask("m2"))
-        repo.createMaskedEmail(CreateMaskedEmailParams())
+        repo.createMaskedEmail(CreateMaskedEmailParams(description = "new mask"))
         advanceUntilIdle()
 
-        assertEquals(2, repo.getCalls)
-        assertEquals(listOf("m1", "m2").toSet(), viewModel.uiState.value.emails.map { it.id }.toSet())
+        assertEquals("single-mask create must not trigger getMaskedEmails", 1, repo.getCalls)
+        assertEquals(setOf("m1", "created"), viewModel.uiState.value.emails.map { it.id }.toSet())
         assertEquals(false, viewModel.uiState.value.isLoading)
     }
 
     @Test
-    fun `update archive and destroy each trigger a refresh and a failed mutation does not`() = runTest {
-        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
-        vm(repo)
+    fun `update archive and destroy patch the list via typed deltas with zero getMaskedEmails calls`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED, description = "old", createdAt = t2),
+                mask("m2", state = EmailState.ENABLED, description = "other", createdAt = t1),
+            )
+        )
+        val viewModel = vm(repo)
         advanceUntilIdle()
+        assertEquals(1, repo.getCalls)
 
-        repo.updateMaskedEmail("m1", UpdateMaskedEmailParams(state = EmailState.DISABLED))
+        repo.updateMaskedEmail("m1", UpdateMaskedEmailParams(state = EmailState.DISABLED, description = "edited"))
         advanceUntilIdle()
+        assertEquals("update must not trigger getMaskedEmails", 1, repo.getCalls)
+        assertEquals(EmailState.DISABLED, viewModel.uiState.value.emails.first { it.id == "m1" }.state)
+        assertEquals("edited", viewModel.uiState.value.emails.first { it.id == "m1" }.description)
+
         repo.archiveMaskedEmail("m1")
         advanceUntilIdle()
+        assertEquals("archive must not trigger getMaskedEmails", 1, repo.getCalls)
+        assertEquals(EmailState.DELETED, viewModel.uiState.value.emails.first { it.id == "m1" }.state)
+
         repo.destroyMaskedEmail("m1")
         advanceUntilIdle()
-        assertEquals(4, repo.getCalls)
+        assertEquals("destroy must not trigger getMaskedEmails", 1, repo.getCalls)
+        assertEquals(listOf("m2"), viewModel.uiState.value.emails.map { it.id })
 
         repo.failure = IOException("offline")
-        repo.archiveMaskedEmail("m1")
+        repo.archiveMaskedEmail("m2")
         advanceUntilIdle()
-        assertEquals(4, repo.getCalls)
+        assertEquals(1, repo.getCalls)
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.emails.first { it.id == "m2" }.state)
+    }
+
+    @Test
+    fun `FullRefresh and pull-to-refresh still call getMaskedEmails`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+        assertEquals(1, repo.getCalls)
+
+        repo.emails = listOf(mask("m1"), mask("m2"))
+        repo.emitChange(MaskedEmailChange.FullRefresh)
+        advanceUntilIdle()
+        assertEquals(2, repo.getCalls)
+        assertEquals(setOf("m1", "m2"), viewModel.uiState.value.emails.map { it.id }.toSet())
+
+        viewModel.loadMaskedEmails()
+        advanceUntilIdle()
+        assertEquals(3, repo.getCalls)
+    }
+
+    @Test
+    fun `delta upsert re-sorts list and respects active filter`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("old", state = EmailState.ENABLED, createdAt = t1),
+                mask("mid", state = EmailState.ENABLED, createdAt = t2),
+            )
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+        viewModel.onFilterChange(EmailFilter.ENABLED)
+
+        // Updating "old" with a newer lastMessageAt promotes it to the top.
+        repo.emitChange(MaskedEmailChange.Upserted(mask("old", state = EmailState.ENABLED, createdAt = t1, lastMessageAt = t3)))
+        advanceUntilIdle()
+        assertEquals(listOf("old", "mid"), viewModel.uiState.value.filteredEmails.map { it.id })
+
+        // Disabling "old" removes it from the ENABLED filter without calling getMaskedEmails.
+        repo.emitChange(MaskedEmailChange.Upserted(mask("old", state = EmailState.DISABLED, createdAt = t1, lastMessageAt = t3)))
+        advanceUntilIdle()
+        assertEquals(listOf("mid"), viewModel.uiState.value.filteredEmails.map { it.id })
+        assertEquals(1, repo.getCalls)
     }
 
     @Test
@@ -268,7 +325,7 @@ class MaskedEmailListViewModelTest {
     // --- error mapping -----------------------------------------------------
 
     @Test
-    fun `restoreMask re-enables an archived mask and reloads`() = runTest {
+    fun `restoreMask re-enables an archived mask in place without reloading full list`() = runTest {
         val repo = FakeMaskedEmailRepository(
             emails = listOf(mask("m1", state = EmailState.DELETED))
         )
@@ -281,8 +338,8 @@ class MaskedEmailListViewModelTest {
         assertEquals(1, repo.updateCalls)
         assertEquals("m1", repo.lastUpdateId)
         assertEquals(EmailState.ENABLED, repo.lastUpdateParams?.state)
-        // reload fired after the successful restore
-        assertEquals(2, repo.getCalls)
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.emails.single().state)
+        assertEquals("restore must patch in place without calling getMaskedEmails", 1, repo.getCalls)
     }
 
     @Test

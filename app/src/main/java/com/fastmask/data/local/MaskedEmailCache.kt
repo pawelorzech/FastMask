@@ -91,32 +91,75 @@ class MaskedEmailCache @Inject constructor(
         synchronized(lock) {
             if (!guard.isCurrent(generation)) return
             if (!guard.claimWrite(ticket)) return
-            runCatching {
-                val payload = MaskedEmailSnapshotCodec.payload(masks, owner, now)
-                // EncryptedFile refuses to overwrite in place, hence temp file + rename.
-                val staging = stagingFile
-                staging.delete()
-                encryptedFile(staging).openFileOutput().use { out ->
-                    out.write(MaskedEmailSnapshotCodec.encode(payload).toByteArray())
-                }
-                // Atomic replace: delete-then-rename loses the last good snapshot
-                // if the process dies between the two.
-                val moved = runCatching {
-                    Files.move(staging.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE)
-                }.isSuccess
-                if (!moved) {
-                    staging.delete()
-                    memoryCache = null
-                } else {
-                    val target = file
-                    memoryCache = MemoryEntry(
-                        owner = owner,
-                        fileLength = target.length(),
-                        lastModified = target.lastModified(),
-                        masks = MaskedEmailSnapshotCodec.decoded(payload).masks,
-                    )
-                }
+            writeLocked(masks, owner, now)
+        }
+    }
+
+    private fun writeLocked(
+        masks: List<MaskedEmail>,
+        owner: String,
+        now: Instant,
+    ) {
+        runCatching {
+            val payload = MaskedEmailSnapshotCodec.payload(masks, owner, now)
+            // EncryptedFile refuses to overwrite in place, hence temp file + rename.
+            val staging = stagingFile
+            staging.delete()
+            encryptedFile(staging).openFileOutput().use { out ->
+                out.write(MaskedEmailSnapshotCodec.encode(payload).toByteArray())
             }
+            // Atomic replace: delete-then-rename loses the last good snapshot
+            // if the process dies between the two.
+            val moved = runCatching {
+                Files.move(staging.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            }.isSuccess
+            if (!moved) {
+                staging.delete()
+                memoryCache = null
+            } else {
+                val target = file
+                memoryCache = MemoryEntry(
+                    owner = owner,
+                    fileLength = target.length(),
+                    lastModified = target.lastModified(),
+                    masks = MaskedEmailSnapshotCodec.decoded(payload).masks,
+                )
+            }
+        }
+    }
+
+    /**
+     * Patches a single mask into an existing cached snapshot for [owner] without
+     * fabricating a partial snapshot when none exists yet.
+     */
+    fun upsert(owner: String, mask: MaskedEmail) {
+        patch(owner) { masks ->
+            val index = masks.indexOfFirst { it.id == mask.id }
+            if (index >= 0) {
+                masks.toMutableList().apply { set(index, mask) }
+            } else {
+                masks + mask
+            }
+        }
+    }
+
+    /**
+     * Removes a destroyed mask from an existing cached snapshot for [owner].
+     */
+    fun remove(owner: String, id: String) {
+        patch(owner) { masks ->
+            val filtered = masks.filterNot { it.id == id }
+            if (filtered.size == masks.size) null else filtered
+        }
+    }
+
+    private fun patch(owner: String, transform: (List<MaskedEmail>) -> List<MaskedEmail>?) {
+        synchronized(lock) {
+            val existing = readLocked(owner) ?: return
+            val updated = transform(existing.masks) ?: return
+            val ticket = guard.nextTicket()
+            if (!guard.claimWrite(ticket)) return
+            writeLocked(updated, owner, existing.cachedAt)
         }
     }
 
@@ -127,38 +170,40 @@ class MaskedEmailCache @Inject constructor(
      * account A's masks from being shown to account B if a sign-out cleanup failed.
      */
     fun read(owner: String): CachedMasks? = synchronized(lock) {
-        runCatching {
-            val target = file
-            if (!target.exists()) {
-                memoryCache = null
-                return@synchronized null
-            }
-            val currentLength = target.length()
-            val currentModified = target.lastModified()
-            val cached = memoryCache
-            if (
-                cached != null &&
-                cached.owner == owner &&
-                cached.fileLength == currentLength &&
-                cached.lastModified == currentModified
-            ) {
-                return@synchronized cached.masks
-            }
-            val bytes = encryptedFile(target).openFileInput().use { it.readBytes() }
-            val snapshot = MaskedEmailSnapshotCodec.decode(String(bytes))
-            if (snapshot.owner != owner) {
-                return@synchronized null
-            }
-            val result = snapshot.masks
-            memoryCache = MemoryEntry(
-                owner = owner,
-                fileLength = currentLength,
-                lastModified = currentModified,
-                masks = result,
-            )
-            result
-        }.getOrNull()
+        readLocked(owner)
     }
+
+    private fun readLocked(owner: String): CachedMasks? = runCatching {
+        val target = file
+        if (!target.exists()) {
+            memoryCache = null
+            return null
+        }
+        val currentLength = target.length()
+        val currentModified = target.lastModified()
+        val cached = memoryCache
+        if (
+            cached != null &&
+            cached.owner == owner &&
+            cached.fileLength == currentLength &&
+            cached.lastModified == currentModified
+        ) {
+            return cached.masks
+        }
+        val bytes = encryptedFile(target).openFileInput().use { it.readBytes() }
+        val snapshot = MaskedEmailSnapshotCodec.decode(String(bytes))
+        if (snapshot.owner != owner) {
+            return null
+        }
+        val result = snapshot.masks
+        memoryCache = MemoryEntry(
+            owner = owner,
+            fileLength = currentLength,
+            lastModified = currentModified,
+            masks = result,
+        )
+        result
+    }.getOrNull()
 
     fun peekMemory(id: String): MaskedEmail? = synchronized(lock) {
         memoryCache?.masks?.masks?.find { it.id == id }

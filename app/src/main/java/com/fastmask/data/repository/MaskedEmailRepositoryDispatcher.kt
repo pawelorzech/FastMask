@@ -4,6 +4,7 @@ import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.UpdateMaskedEmailParams
+import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
 import kotlinx.coroutines.flow.Flow
@@ -18,7 +19,7 @@ class MaskedEmailRepositoryDispatcher @Inject constructor(
     private val sessionRepository: SessionRepository,
 ) : MaskedEmailRepository {
 
-    override val changes: Flow<Unit> = merge(realRepo.changes, demoRepo.changes)
+    override val changes: Flow<MaskedEmailChange> = merge(realRepo.changes, demoRepo.changes)
 
     private suspend fun current(): MaskedEmailRepository =
         if (sessionRepository.current().isDemo) demoRepo else realRepo
@@ -44,10 +45,10 @@ class MaskedEmailRepositoryDispatcher @Inject constructor(
     override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> =
         current().createMaskedEmail(params)
 
-    override suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<Unit> =
+    override suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<MaskedEmail?> =
         current().updateMaskedEmail(id, params)
 
-    override suspend fun archiveMaskedEmail(id: String): Result<Unit> =
+    override suspend fun archiveMaskedEmail(id: String): Result<MaskedEmail?> =
         current().archiveMaskedEmail(id)
 
     override suspend fun destroyMaskedEmail(id: String): Result<Unit> =

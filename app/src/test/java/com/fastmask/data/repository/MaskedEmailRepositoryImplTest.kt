@@ -8,11 +8,13 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.UpdateMaskedEmailParams
+import com.fastmask.domain.repository.MaskedEmailChange
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import io.mockk.verify
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -117,7 +119,7 @@ class MaskedEmailRepositoryImplTest {
     fun `update keeps empty forDomain as an explicit clear`() = runTest {
         every { tokenStorage.getToken() } returns "tok"
         val update = slot<UpdateMaskedEmailParams>()
-        coEvery { jmapApi.updateMaskedEmail("tok", "m1", capture(update)) } returns Result.success(Unit)
+        coEvery { jmapApi.updateMaskedEmail("tok", "m1", capture(update)) } returns Result.success(dto())
 
         val result = repo.updateMaskedEmail("m1", UpdateMaskedEmailParams(forDomain = ""))
 
@@ -130,7 +132,7 @@ class MaskedEmailRepositoryImplTest {
     fun `clearing url is represented as json null intent rather than an empty url`() = runTest {
         every { tokenStorage.getToken() } returns "tok"
         val update = slot<UpdateMaskedEmailParams>()
-        coEvery { jmapApi.updateMaskedEmail("tok", "m1", capture(update)) } returns Result.success(Unit)
+        coEvery { jmapApi.updateMaskedEmail("tok", "m1", capture(update)) } returns Result.success(dto())
 
         repo.updateMaskedEmail("m1", UpdateMaskedEmailParams(url = "")).getOrThrow()
 
@@ -206,9 +208,13 @@ class MaskedEmailRepositoryImplTest {
     fun `archive flips state to deleted and never destroys`() = runTest {
         every { tokenStorage.getToken() } returns "tok"
         val update = slot<UpdateMaskedEmailParams>()
-        coEvery { jmapApi.updateMaskedEmail("tok", "m1", capture(update)) } returns Result.success(Unit)
+        coEvery { jmapApi.updateMaskedEmail("tok", "m1", capture(update)) } returns Result.success(
+            dto(state = EmailState.DELETED)
+        )
 
-        assertTrue(repo.archiveMaskedEmail("m1").isSuccess)
+        val result = repo.archiveMaskedEmail("m1")
+        assertTrue(result.isSuccess)
+        assertEquals(EmailState.DELETED, result.getOrThrow()?.state)
 
         assertEquals(EmailState.DELETED, update.captured.state)
         coVerify(exactly = 0) { jmapApi.deleteMaskedEmail(any(), any()) }
@@ -267,7 +273,7 @@ class MaskedEmailRepositoryImplTest {
         coEvery { jmapApi.updateMaskedEmail("tok", "m1", any()) } coAnswers {
             gate.await()
             completed = true
-            Result.success(Unit)
+            Result.success(dto())
         }
 
         val caller = launch { repo.updateMaskedEmail("m1", UpdateMaskedEmailParams(state = EmailState.ENABLED)) }
@@ -280,22 +286,54 @@ class MaskedEmailRepositoryImplTest {
         assertTrue(completed)
     }
 
-    // The list refetches off this signal, so it must follow success and only success.
+    // The list patches off typed deltas, so changes must follow success and carry the exact mutation.
     @Test
-    fun `a successful mutation announces a change and a failed one does not`() = runTest {
+    fun `a successful mutation announces a typed change, patches cache, and a failed one does not`() = runTest {
         every { tokenStorage.getToken() } returns "tok"
-        coEvery { jmapApi.updateMaskedEmail("tok", "ok", any()) } returns Result.success(Unit)
+        val disabledDto = dto(state = EmailState.DISABLED).copy(id = "ok")
+        val archivedDto = dto(state = EmailState.DELETED).copy(id = "ok")
+        coEvery {
+            jmapApi.updateMaskedEmail("tok", "ok", UpdateMaskedEmailParams(state = EmailState.DISABLED))
+        } returns Result.success(disabledDto)
+        coEvery {
+            jmapApi.updateMaskedEmail("tok", "ok", UpdateMaskedEmailParams(state = EmailState.DELETED))
+        } returns Result.success(archivedDto)
         coEvery { jmapApi.updateMaskedEmail("tok", "bad", any()) } returns Result.failure(java.io.IOException("offline"))
-        var changes = 0
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.changes.collect { changes++ } }
+        coEvery { jmapApi.deleteMaskedEmail("tok", "ok") } returns Result.success(Unit)
+        val changes = mutableListOf<MaskedEmailChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.changes.collect { changes += it } }
 
         repo.updateMaskedEmail("bad", UpdateMaskedEmailParams(state = EmailState.DISABLED))
-        assertEquals(0, changes)
+        assertEquals(0, changes.size)
 
         repo.updateMaskedEmail("ok", UpdateMaskedEmailParams(state = EmailState.DISABLED))
-        assertEquals(1, changes)
+        assertEquals(1, changes.size)
+        assertEquals(EmailState.DISABLED, (changes[0] as MaskedEmailChange.Upserted).mask.state)
+        verify(exactly = 1) { cache.upsert(any(), match { it.id == "ok" && it.state == EmailState.DISABLED }) }
+
         repo.archiveMaskedEmail("ok")
-        assertEquals(2, changes)
+        assertEquals(2, changes.size)
+        assertEquals(EmailState.DELETED, (changes[1] as MaskedEmailChange.Upserted).mask.state)
+        verify(exactly = 1) { cache.upsert(any(), match { it.id == "ok" && it.state == EmailState.DELETED }) }
+
+        repo.destroyMaskedEmail("ok")
+        assertEquals(3, changes.size)
+        assertEquals(MaskedEmailChange.Destroyed("ok"), changes[2])
+        verify(exactly = 1) { cache.remove(any(), "ok") }
+    }
+
+    @Test
+    fun `update with null batched get falls back to emitting FullRefresh`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        coEvery { jmapApi.updateMaskedEmail("tok", "m1", any()) } returns Result.success(null)
+        val changes = mutableListOf<MaskedEmailChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.changes.collect { changes += it } }
+
+        val result = repo.updateMaskedEmail("m1", UpdateMaskedEmailParams(state = EmailState.DISABLED))
+
+        assertTrue(result.isSuccess)
+        assertNull(result.getOrThrow())
+        assertEquals(listOf<MaskedEmailChange>(MaskedEmailChange.FullRefresh), changes)
     }
 }
 
