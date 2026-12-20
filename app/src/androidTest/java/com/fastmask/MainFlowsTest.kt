@@ -1,5 +1,9 @@
 package com.fastmask
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.os.Build
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
@@ -115,6 +119,11 @@ class MainFlowsTest {
     fun creatingAMaskReturnsToTheListWithTheNewMaskOnIt() {
         enterDemoAndDismissTutorial()
 
+        scenario.onActivity { activity ->
+            val clipboard = activity.getSystemService(ClipboardManager::class.java)
+            clipboard?.setPrimaryClip(ClipData.newPlainText("seed", "before-create"))
+        }
+
         val totalBefore = filterCount(R.string.filter_all)
 
         // The FAB opens a menu; "New mask" is its create entry. The extended FAB
@@ -145,8 +154,34 @@ class MainFlowsTest {
             filterCount(R.string.filter_all) == totalBefore + 1
         }
 
-        // The confirmation now lands on the list, naming the new address.
-        awaitText("@")
+        // Verify the newly created address was automatically copied to the clipboard
+        // and marked sensitive on Android 13+.
+        var copiedEmail: String? = null
+        var markedSensitive = false
+        composeRule.waitUntil(timeoutMillis = 10_000) {
+            scenario.onActivity { activity ->
+                val clip = activity.getSystemService(ClipboardManager::class.java)?.primaryClip
+                val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+                if (text != null && text.contains("@")) {
+                    copiedEmail = text
+                    markedSensitive = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        clip.description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true
+                    } else {
+                        true
+                    }
+                }
+            }
+            copiedEmail != null
+        }
+        val expectedEmail = requireNotNull(copiedEmail)
+        assertTrue("Expected EXTRA_IS_SENSITIVE on Android 13+", markedSensitive)
+
+        // The confirmation now lands on the list, confirming the copy without a redundant Copy action.
+        awaitText(context.getString(R.string.create_email_created_and_copied, expectedEmail))
+        assertTrue(
+            composeRule.onAllNodesWithText(string(R.string.create_email_copy_action))
+                .fetchSemanticsNodes().isEmpty(),
+        )
     }
 
     // --- archive + undo ---------------------------------------------------

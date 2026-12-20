@@ -159,7 +159,8 @@ data class CreateMaskedEmailUiState(
 ) {
     val isDirty: Boolean
         get() = emailPrefix.isNotEmpty() || forDomain != prefilledDomain ||
-            description.isNotEmpty() || url.isNotEmpty()
+            description.isNotEmpty() || url.isNotEmpty() ||
+            initialState != EmailState.ENABLED
 }
 
 sealed class CreateMaskedEmailEvent {
