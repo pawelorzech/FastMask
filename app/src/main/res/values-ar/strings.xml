@@ -13,7 +13,7 @@
     <string name="login_instructions_title">كيفية الحصول على رمز API:</string>
     <string name="login_instructions_step1">١. سجّل الدخول إلى تطبيق Fastmail</string>
     <string name="login_instructions_step2">٢. انتقل إلى الإعدادات > الخصوصية والأمان</string>
-    <string name="login_instructions_step3">٣. انقر على التكاملات > رموز API</string>
+    <string name="login_instructions_step3">التطبيقات المتصلة ورموز API → إدارة رموز API</string>
     <string name="login_instructions_step4">٤. أنشئ رمزاً جديداً بصلاحية \"Masked Email\"</string>
     <string name="login_instructions_step5">٥. انسخ الرمز والصقه أعلاه</string>
     <string name="login_open_token_settings">فتح إعدادات رموز Fastmail</string>
@@ -302,4 +302,10 @@
     <string name="settings_quick_mask_notifications">إشعارات القناع السريع</string>
     <string name="settings_quick_mask_notifications_on">مفعّلة · تؤكد الأقنعة الجديدة وتتيح التراجع</string>
     <string name="settings_quick_mask_notifications_off">متوقفة · فعّلها لتأكيد القناع السريع وزر التراجع</string>
+    <string name="create_duplicate_banner_title">يوجد قناع بالفعل لهذا النطاق</string>
+    <string name="create_duplicate_banner_title_multiple">يوجد %1$d أقنعة لهذا النطاق</string>
+    <string name="create_duplicate_open_action">فتح</string>
+    <string name="create_duplicate_copy_cd">نسخ القناع الموجود %1$s</string>
+    <string name="create_duplicate_open_cd">فتح القناع الموجود %1$s</string>
+    <string name="email_list_create_for_query">إنشاء قناع لـ \'%1$s\'</string>
 </resources>

@@ -13,7 +13,7 @@
     <string name="login_instructions_title">Как получить API токен:</string>
     <string name="login_instructions_step1">1. Войдите в веб-приложение Fastmail</string>
     <string name="login_instructions_step2">2. Перейдите в Настройки > Конфиденциальность и безопасность</string>
-    <string name="login_instructions_step3">3. Нажмите Интеграции > API токены</string>
+    <string name="login_instructions_step3">Подключённые приложения и API-токены → Управление API-токенами</string>
     <string name="login_instructions_step4">4. Создайте новый токен с правами \"Masked Email\"</string>
     <string name="login_instructions_step5">5. Скопируйте токен и вставьте выше</string>
     <string name="login_open_token_settings">Открыть настройки токенов Fastmail</string>
@@ -296,4 +296,10 @@
     <string name="settings_quick_mask_notifications">Уведомления быстрой маски</string>
     <string name="settings_quick_mask_notifications_on">Вкл. · Подтверждает новые маски и включает «Отменить»</string>
     <string name="settings_quick_mask_notifications_off">Выкл. · Включите для подтверждения быстрой маски и отмены</string>
+    <string name="create_duplicate_banner_title">Для этого домена уже есть маска</string>
+    <string name="create_duplicate_banner_title_multiple">Для этого домена уже есть маски: %1$d</string>
+    <string name="create_duplicate_open_action">Открыть</string>
+    <string name="create_duplicate_copy_cd">Копировать существующую маску %1$s</string>
+    <string name="create_duplicate_open_cd">Открыть существующую маску %1$s</string>
+    <string name="email_list_create_for_query">Создать маску для «%1$s»</string>
 </resources>

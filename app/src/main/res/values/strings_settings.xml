@@ -6,6 +6,21 @@
     <string name="settings_privacy_section">Privacy</string>
     <string name="settings_data_section">Data</string>
     <string name="settings_about_section">About</string>
+    <string name="settings_quick_access_section">Quick access</string>
+    <string name="settings_quick_access_demo_note">Quick-created masks require a real Fastmail account. Sign in to pin shortcuts and enable Undo notifications.</string>
+    <string name="settings_quick_access_tile_title">Quick Settings tile</string>
+    <string name="settings_quick_access_tile_description">Add New mask to Quick Settings for one-tap creation</string>
+    <string name="settings_quick_access_tile_manual_summary">Add New mask from your Quick Settings edit panel</string>
+    <string name="settings_quick_access_tile_manual_instructions">Swipe down twice from the top of your screen, tap the edit button in Quick Settings, and drag New mask into your active tiles.</string>
+    <string name="settings_quick_access_tile_added">Quick Settings tile added</string>
+    <string name="settings_quick_access_tile_already_added">Quick Settings tile is already added</string>
+    <string name="settings_quick_access_shortcut_title">Home screen shortcut</string>
+    <string name="settings_quick_access_shortcut_description">Pin a New mask shortcut directly to your home screen</string>
+    <string name="settings_quick_access_shortcut_manual_summary">Touch and hold the FastMask icon to drag New mask to your home screen</string>
+    <string name="settings_quick_access_shortcut_manual_instructions">Your launcher does not support one-tap pinning. Touch and hold the FastMask app icon, then drag New mask onto your home screen.</string>
+    <string name="settings_quick_access_shortcut_requested">Shortcut ready to place on your home screen</string>
+    <string name="settings_quick_access_share_title">Share to FastMask</string>
+    <string name="settings_quick_access_share_description">Share any link from your browser to FastMask to pre-fill the domain and URL</string>
     <string name="settings_licenses_title">Open-source licenses</string>
     <string name="settings_licenses_description">Fonts and icons used in FastMask</string>
 </resources>

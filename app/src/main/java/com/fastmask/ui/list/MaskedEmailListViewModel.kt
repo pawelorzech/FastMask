@@ -16,6 +16,7 @@ import com.fastmask.domain.model.SortDirection
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.core.SingleFlight
 import com.fastmask.ui.common.UiError
@@ -174,6 +175,8 @@ class MaskedEmailListViewModel @Inject constructor(
     private val minuteEpochFlow = MutableStateFlow(currentMinuteSec())
 
     private var lastFetchStartedAt: Long? = null
+    private var fetchInFlight = false
+    private val pendingDeltas = mutableListOf<MaskedEmailChange>()
 
     private val fetchFlight = SingleFlight<Boolean>(
         scope = viewModelScope,
@@ -184,6 +187,8 @@ class MaskedEmailListViewModel @Inject constructor(
                 _uiState.update { it.copy(isLoading = true, error = null) }
             }
             lastFetchStartedAt = clockMillis()
+            fetchInFlight = true
+            pendingDeltas.clear()
             suspend { fetchOnce(userInitiated) }
         },
     )
@@ -192,12 +197,34 @@ class MaskedEmailListViewModel @Inject constructor(
         observeDerivedState()
         observeMinuteTick()
         loadMaskedEmails()
-        viewModelScope.launch { maskedEmailRepository.changes.collect { refreshMaskedEmails() } }
+        viewModelScope.launch {
+            maskedEmailRepository.changes.collect { change ->
+                applyChange(change)
+            }
+        }
         viewModelScope.launch {
             maskSortSetting.sort.collect { sort ->
                 _uiState.update { if (it.sort == sort) it else it.copy(sort = sort) }
                 sortFlow.value = sort
             }
+        }
+    }
+
+    private fun applyChange(change: MaskedEmailChange) {
+        when (change) {
+            is MaskedEmailChange.Upserted -> {
+                if (fetchInFlight) pendingDeltas.add(change)
+                emailsFlow.update { emails ->
+                    emails.applyDelta(change).mostRecentFirst()
+                }
+            }
+            is MaskedEmailChange.Destroyed -> {
+                if (fetchInFlight) pendingDeltas.add(change)
+                emailsFlow.update { emails ->
+                    emails.applyDelta(change)
+                }
+            }
+            MaskedEmailChange.FullRefresh -> refreshMaskedEmails()
         }
     }
 
@@ -323,10 +350,17 @@ class MaskedEmailListViewModel @Inject constructor(
         error: UiError? = null,
     ) {
         val sorted = withContext(defaultDispatcher) { rawEmails.mostRecentFirst() }
+        val reconciled = if (pendingDeltas.isEmpty()) {
+            sorted
+        } else {
+            pendingDeltas.fold(sorted) { list, delta -> list.applyDelta(delta) }.mostRecentFirst()
+        }
+        fetchInFlight = false
+        pendingDeltas.clear()
         minuteEpochFlow.value = currentMinuteSec()
-        if (sorted != emailsFlow.value) {
-            emailsFlow.value = sorted
-            _uiState.first { it.emails === sorted }
+        if (reconciled != emailsFlow.value) {
+            emailsFlow.value = reconciled
+            _uiState.first { it.emails === emailsFlow.value }
         }
         _uiState.update {
             it.copy(
@@ -338,58 +372,66 @@ class MaskedEmailListViewModel @Inject constructor(
     }
 
     private suspend fun fetchOnce(userInitiated: Boolean) {
-        maskedEmailRepository.getMaskedEmails().fold(
-            onSuccess = { emails ->
-                applyFetchedEmails(emails, cachedAt = null)
-            },
-            onFailure = { error ->
-                lastFetchStartedAt = null
-                // The most common reason to open the app is reading back an address
-                // already created, which must not require a connection.
-                val cached = if (_uiState.value.emails.isEmpty()) {
-                    maskedEmailRepository.cachedMaskedEmails()
-                } else {
-                    null
-                }
-                val current = _uiState.value
-                when {
-                    // Already showing the offline snapshot and the refresh failed for lack of a
-                    // connection: the "Offline" banner says exactly that. A second error banner
-                    // on top of it would only repeat it.
-                    current.cachedAt != null && error is IOException -> {
-                        _uiState.update { it.copy(isLoading = false) }
+        try {
+            maskedEmailRepository.getMaskedEmails().fold(
+                onSuccess = { emails ->
+                    applyFetchedEmails(emails, cachedAt = null)
+                },
+                onFailure = { error ->
+                    lastFetchStartedAt = null
+                    // The most common reason to open the app is reading back an address
+                    // already created, which must not require a connection.
+                    val cached = if (emailsFlow.value.isEmpty() && _uiState.value.emails.isEmpty()) {
+                        maskedEmailRepository.cachedMaskedEmails()
+                    } else {
+                        null
                     }
-                    cached != null && cached.masks.isNotEmpty() -> {
-                        // Shown, never hidden: presenting stale masks as current
-                        // would be a quiet lie about which addresses still exist.
-                        // Only network failures fall back silently to the Offline banner;
-                        // non-network errors (e.g. revoked token, server error) still surface
-                        // via InlineErrorBanner so the user sees the sign-in or retry action.
-                        val fallbackError = if (error is IOException) {
-                            null
-                        } else {
-                            UiErrors.of(error, R.string.error_load_emails, retryable = true)
+                    val reconciledCached = cached?.let {
+                        pendingDeltas.fold(it.masks) { list, delta -> list.applyDelta(delta) }
+                    }
+                    val current = _uiState.value
+                    when {
+                        // Already showing the offline snapshot and the refresh failed for lack of a
+                        // connection: the "Offline" banner says exactly that. A second error banner
+                        // on top of it would only repeat it.
+                        current.cachedAt != null && error is IOException -> {
+                            _uiState.update { it.copy(isLoading = false) }
                         }
-                        applyFetchedEmails(
-                            cached.masks,
-                            cachedAt = cached.cachedAt,
-                            error = fallbackError,
-                        )
-                    }
-                    userInitiated || current.emails.isEmpty() -> {
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                error = UiErrors.of(error, R.string.error_load_emails, retryable = true),
+                        cached != null && reconciledCached != null && reconciledCached.isNotEmpty() -> {
+                            // Shown, never hidden: presenting stale masks as current
+                            // would be a quiet lie about which addresses still exist.
+                            // Only network failures fall back silently to the Offline banner;
+                            // non-network errors (e.g. revoked token, server error) still surface
+                            // via InlineErrorBanner so the user sees the sign-in or retry action.
+                            val fallbackError = if (error is IOException) {
+                                null
+                            } else {
+                                UiErrors.of(error, R.string.error_load_emails, retryable = true)
+                            }
+                            applyFetchedEmails(
+                                cached.masks,
+                                cachedAt = cached.cachedAt,
+                                error = fallbackError,
                             )
                         }
+                        userInitiated || current.emails.isEmpty() -> {
+                            _uiState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    error = UiErrors.of(error, R.string.error_load_emails, retryable = true),
+                                )
+                            }
+                        }
+                        else -> {
+                            _uiState.update { it.copy(isLoading = false) }
+                        }
                     }
-                    else -> {
-                        _uiState.update { it.copy(isLoading = false) }
-                    }
-                }
-            },
-        )
+                },
+            )
+        } finally {
+            fetchInFlight = false
+            pendingDeltas.clear()
+        }
     }
 
     fun onSearchQueryChange(query: String) {
@@ -477,6 +519,22 @@ data class MaskedEmailListUiState(
 ) {
     val inlineError: UiError?
         get() = error?.takeIf { emails.isNotEmpty() }
+}
+
+private fun List<MaskedEmail>.applyDelta(change: MaskedEmailChange): List<MaskedEmail> = when (change) {
+    is MaskedEmailChange.Upserted -> {
+        val index = indexOfFirst { it.id == change.mask.id }
+        if (index >= 0) {
+            toMutableList().apply { set(index, change.mask) }
+        } else {
+            listOf(change.mask) + this
+        }
+    }
+    is MaskedEmailChange.Destroyed -> {
+        val updated = filterNot { it.id == change.id }
+        if (updated.size == size) this else updated
+    }
+    MaskedEmailChange.FullRefresh -> this
 }
 
 private fun List<MaskedEmail>.mostRecentFirst(): List<MaskedEmail> =

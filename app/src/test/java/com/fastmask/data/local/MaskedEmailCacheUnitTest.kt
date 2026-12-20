@@ -850,6 +850,153 @@ class MaskedEmailCacheUnitTest {
     }
 
     @Test
+    fun `upsert and remove patch existing memory snapshot immediately and persist asynchronously preserving cachedAt`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val crypto = testCrypto()
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
+        val m1 = mask("m1", EmailState.ENABLED)
+        val m2 = mask("m2", EmailState.ENABLED)
+        cache.refreshWithState(owner, takenAt) {
+            Result.success(SyncedMasks(masks = listOf(m1, m2), jmapState = "state-1"))
+        }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+
+        // Update existing mask in place
+        val m1Updated = m1.copy(state = EmailState.DISABLED, description = "updated")
+        cache.upsert(owner, m1Updated)
+        assertSame(m1Updated, cache.peekMemory("m1"))
+        assertEquals(takenAt, cache.read(owner)?.cachedAt)
+        assertEquals("state-1", cache.readWithState(owner)?.jmapState)
+
+        // Append new mask
+        val m3 = mask("m3", EmailState.ENABLED)
+        cache.upsert(owner, m3)
+        assertSame(m3, cache.peekMemory("m3"))
+
+        // Remove mask
+        cache.remove(owner, "m2")
+        assertNull(cache.peekMemory("m2"))
+
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+
+        // Verify persisted disk snapshot from a cold reader
+        val coldReader = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
+        val restored = coldReader.readWithState(owner)
+        assertEquals("state-1", restored?.jmapState)
+        assertEquals(takenAt, restored?.masks?.cachedAt)
+        assertEquals(listOf("m1", "m3"), restored?.masks?.masks?.map { it.id })
+        assertEquals(EmailState.DISABLED, restored?.masks?.masks?.first { it.id == "m1" }?.state)
+    }
+
+    @Test
+    fun `upsert and remove on cold cache patch disk snapshot and do not fabricate when absent or wrong owner`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val crypto = testCrypto()
+        val emptyCache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
+        // No snapshot exists yet: upsert/remove must be a no-op
+        emptyCache.upsert(owner, mask("orphan"))
+        emptyCache.remove(owner, "orphan")
+        testScheduler.advanceUntilIdle()
+        emptyCache.awaitPendingWrites()
+        assertNull(emptyCache.peekMemory("orphan"))
+        assertNull(emptyCache.read(owner))
+        assertFalse(File(tempDir, "masked_emails_cache.bin").exists())
+
+        // Seed disk snapshot
+        emptyCache.refresh(owner, takenAt) { Result.success(listOf(mask("m1"), mask("m2"))) }
+        testScheduler.advanceUntilIdle()
+        emptyCache.awaitPendingWrites()
+
+        // Cold instance: wrong owner must not patch
+        val coldCache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
+        coldCache.upsert(otherOwner, mask("m1", EmailState.DISABLED))
+        coldCache.remove(otherOwner, "m2")
+        testScheduler.advanceUntilIdle()
+        coldCache.awaitPendingWrites()
+        assertEquals(EmailState.ENABLED, coldCache.read(owner)?.masks?.first { it.id == "m1" }?.state)
+
+        // Cold instance: matching owner patches from disk
+        val coldCache2 = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
+        val m1Disabled = mask("m1", EmailState.DISABLED)
+        coldCache2.upsert(owner, m1Disabled)
+        assertSame(m1Disabled, coldCache2.peekMemory("m1"))
+        testScheduler.advanceUntilIdle()
+        coldCache2.awaitPendingWrites()
+
+        val restored = coldCache2.read(owner)
+        assertEquals(takenAt, restored?.cachedAt)
+        assertEquals(EmailState.DISABLED, restored?.masks?.first { it.id == "m1" }?.state)
+    }
+
+    @Test
+    fun `upsert claims ticket so older in-flight refresh cannot overwrite patched mask`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = testCrypto(),
+            legacyReader = failingLegacyReader,
+        )
+        val m1Enabled = mask("m1", EmailState.ENABLED)
+        cache.refresh(owner, takenAt) { Result.success(listOf(m1Enabled)) }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+
+        val slowGate = CompletableDeferred<Unit>()
+        val slowRefresh = async {
+            cache.refresh(owner, takenAt.plusSeconds(10)) {
+                slowGate.await()
+                Result.success(listOf(m1Enabled))
+            }
+        }
+        testScheduler.runCurrent()
+
+        val m1Disabled = m1Enabled.copy(state = EmailState.DISABLED)
+        cache.upsert(owner, m1Disabled)
+
+        slowGate.complete(Unit)
+        slowRefresh.await()
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+
+        assertEquals(EmailState.DISABLED, cache.peekMemory("m1")?.state)
+        assertEquals(EmailState.DISABLED, cache.read(owner)?.masks?.single()?.state)
+    }
+
+    @Test
     fun `refreshWithState preserves jmapState in memory before flush and restores it on cold read`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val crypto = testCrypto()

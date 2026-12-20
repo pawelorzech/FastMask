@@ -6,6 +6,21 @@
     <string name="settings_privacy_section">Confidentialité</string>
     <string name="settings_data_section">Données</string>
     <string name="settings_about_section">À propos</string>
+    <string name="settings_quick_access_section">Accès rapide</string>
+    <string name="settings_quick_access_demo_note">Les masques rapides nécessitent un vrai compte Fastmail. Connectez-vous pour épingler des raccourcis et activer les notifications d\'annulation.</string>
+    <string name="settings_quick_access_tile_title">Tuile Paramètres rapides</string>
+    <string name="settings_quick_access_tile_description">Ajoutez Nouveau masque aux Paramètres rapides pour créer en un geste</string>
+    <string name="settings_quick_access_tile_manual_summary">Ajoutez Nouveau masque depuis le panneau d\'édition des Paramètres rapides</string>
+    <string name="settings_quick_access_tile_manual_instructions">Balayez deux fois vers le bas depuis le haut de l\'écran, appuyez sur le bouton de modification dans les Paramètres rapides et faites glisser Nouveau masque dans vos tuiles actives.</string>
+    <string name="settings_quick_access_tile_added">Tuile Paramètres rapides ajoutée</string>
+    <string name="settings_quick_access_tile_already_added">La tuile Paramètres rapides est déjà ajoutée</string>
+    <string name="settings_quick_access_shortcut_title">Raccourci sur l\'écran d\'accueil</string>
+    <string name="settings_quick_access_shortcut_description">Épinglez un raccourci Nouveau masque directement sur votre écran d\'accueil</string>
+    <string name="settings_quick_access_shortcut_manual_summary">Appuyez longuement sur l\'icône FastMask pour glisser Nouveau masque sur l\'écran d\'accueil</string>
+    <string name="settings_quick_access_shortcut_manual_instructions">Votre lanceur ne prend pas en charge l\'épinglage en un geste. Appuyez longuement sur l\'icône de l\'application FastMask, puis faites glisser Nouveau masque sur votre écran d\'accueil.</string>
+    <string name="settings_quick_access_shortcut_requested">Raccourci prêt à être placé sur votre écran d\'accueil</string>
+    <string name="settings_quick_access_share_title">Partager vers FastMask</string>
+    <string name="settings_quick_access_share_description">Partagez un lien depuis votre navigateur vers FastMask pour préremplir le domaine et l\'URL</string>
     <string name="settings_licenses_title">Licences open source</string>
     <string name="settings_licenses_description">Polices et icônes utilisées dans FastMask</string>
 </resources>

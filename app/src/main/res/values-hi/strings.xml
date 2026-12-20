@@ -13,7 +13,7 @@
     <string name="login_instructions_title">अपना API टोकन कैसे प्राप्त करें:</string>
     <string name="login_instructions_step1">1. Fastmail वेब ऐप में लॉग इन करें</string>
     <string name="login_instructions_step2">2. सेटिंग्स > गोपनीयता और सुरक्षा पर जाएं</string>
-    <string name="login_instructions_step3">3. इंटीग्रेशन > API टोकन पर क्लिक करें</string>
+    <string name="login_instructions_step3">कनेक्ट किए गए ऐप्स और API टोकन → API टोकन प्रबंधित करें</string>
     <string name="login_instructions_step4">4. \"Masked Email\" स्कोप के साथ एक नया टोकन बनाएं</string>
     <string name="login_instructions_step5">5. टोकन कॉपी करें और ऊपर पेस्ट करें</string>
     <string name="login_open_token_settings">Fastmail टोकन सेटिंग्स खोलें</string>
@@ -290,4 +290,10 @@
     <string name="settings_quick_mask_notifications">क्विक मास्क सूचनाएं</string>
     <string name="settings_quick_mask_notifications_on">चालू · नए मास्क की पुष्टि करता है और पूर्ववत करें सक्षम करता है</string>
     <string name="settings_quick_mask_notifications_off">बंद · क्विक मास्क पुष्टि और पूर्ववत करें के लिए चालू करें</string>
+    <string name="create_duplicate_banner_title">इस डोमेन के लिए मौजूदा मास्क</string>
+    <string name="create_duplicate_banner_title_multiple">इस डोमेन के लिए %1$d मौजूदा मास्क</string>
+    <string name="create_duplicate_open_action">खोलें</string>
+    <string name="create_duplicate_copy_cd">मौजूदा मास्क %1$s कॉपी करें</string>
+    <string name="create_duplicate_open_cd">मौजूदा मास्क %1$s खोलें</string>
+    <string name="email_list_create_for_query">\'%1$s\' के लिए मास्क बनाएं</string>
 </resources>

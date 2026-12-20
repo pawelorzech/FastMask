@@ -170,13 +170,14 @@ internal fun LoginContent(
     onEnterDemo: () -> Unit,
     onBack: () -> Unit,
     isModal: Boolean = false,
-    initiallyExpanded: Boolean = false,
+    initiallyExpanded: Boolean = !isModal,
 ) {
     val haptic = LocalHapticFeedback.current
     val working = stringResource(R.string.state_working)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val loginBusy = uiState.operation == LoginOperation.LOGIN
     val demoBusy = uiState.operation == LoginOperation.ENTER_DEMO
+    val showPromotedTokenSettings = uiState.token.isBlank() && !uiState.missingScope
     val buttonHeight = ButtonDefaults.MediumContainerHeight
 
     Scaffold(
@@ -294,8 +295,8 @@ internal fun LoginContent(
                 }
             }
 
-            // Shown here, not inside the collapsed HowToCard: both the card and the
-            // missing-scope button open the token page, and either can fail.
+            // Shown here, outside HowToCard: the promoted button, the card, and the
+            // missing-scope button all open the token page, and any of them can fail.
             SpringVisibility(visible = settingsOpenFailed) {
                 Text(
                     text = stringResource(R.string.login_open_browser_failed),
@@ -354,9 +355,21 @@ internal fun LoginContent(
                 )
             }
 
+            SpringVisibility(visible = showPromotedTokenSettings) {
+                FilledTonalButton(
+                    onClick = onOpenTokenSettings,
+                    enabled = !uiState.isLoading,
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                ) {
+                    Text(stringResource(R.string.login_open_token_settings))
+                }
+            }
+
             HowToCard(
                 onOpenTokenSettings = onOpenTokenSettings,
                 initiallyExpanded = initiallyExpanded,
+                showTokenSettingsButton = !showPromotedTokenSettings,
                 modifier = Modifier.padding(top = 20.dp),
             )
 
@@ -419,6 +432,7 @@ private fun LoginHero() {
 private fun HowToCard(
     onOpenTokenSettings: () -> Unit,
     initiallyExpanded: Boolean,
+    showTokenSettingsButton: Boolean,
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
@@ -500,11 +514,13 @@ private fun HowToCard(
                             )
                         }
                     }
-                    TextButton(
-                        onClick = onOpenTokenSettings,
-                        shapes = ButtonDefaults.shapes(),
-                    ) {
-                        Text(stringResource(R.string.login_open_token_settings))
+                    if (showTokenSettingsButton) {
+                        TextButton(
+                            onClick = onOpenTokenSettings,
+                            shapes = ButtonDefaults.shapes(),
+                        ) {
+                            Text(stringResource(R.string.login_open_token_settings))
+                        }
                     }
                 }
             }
@@ -537,7 +553,8 @@ private val previewIdle = LoginUiState()
 private fun LoginPreviewHost(
     state: LoginUiState,
     showToken: Boolean = false,
-    initiallyExpanded: Boolean = false,
+    isModal: Boolean = false,
+    initiallyExpanded: Boolean = !isModal,
     settingsOpenFailed: Boolean = false,
     dark: Boolean = false,
 ) {
@@ -553,6 +570,7 @@ private fun LoginPreviewHost(
             onOpenTokenSettings = {},
             onEnterDemo = {},
             onBack = {},
+            isModal = isModal,
             initiallyExpanded = initiallyExpanded,
         )
     }
