@@ -123,6 +123,7 @@ fun MaskedEmailListScreen(
     onResultConsumed: (ListResult) -> Unit = {},
     selectedEmailId: String? = null,
     inPane: Boolean = false,
+    onNavigateToCreateForQuery: ((String) -> Unit)? = null,
     onRandomCreated: ((id: String, email: String) -> Unit)? = null,
     onMaskArchived: ((id: String) -> Unit)? = null,
     searchFocusRequester: FocusRequester? = null,
@@ -399,6 +400,7 @@ fun MaskedEmailListScreen(
             onRefresh = viewModel::loadMaskedEmails,
             onDismissError = viewModel::dismissError,
             onNavigateToCreate = onNavigateToCreate,
+            onNavigateToCreateForQuery = onNavigateToCreateForQuery,
             onRandomMask = viewModel::createRandomMask,
             onNavigateToSettings = onNavigateToSettings,
             onTutorialBounds = { target, bounds ->
@@ -449,6 +451,7 @@ internal fun MaskedEmailListContent(
     searchFocusRequester: FocusRequester? = null,
     onRowToggleState: ((MaskedEmail) -> Unit)? = null,
     onRowRequestArchive: ((MaskedEmail) -> Unit)? = null,
+    onNavigateToCreateForQuery: ((String) -> Unit)? = null,
     onSortFieldSelect: (MaskSortField) -> Unit = {},
     onSortDirectionSelect: (SortDirection) -> Unit = {},
 ) {
@@ -783,6 +786,8 @@ internal fun MaskedEmailListContent(
                                 NoMatchesBlock(
                                     hasQuery = uiState.searchQuery.isNotEmpty(),
                                     onClearSearch = { onSearchQueryChange("") },
+                                    query = uiState.searchQuery,
+                                    onCreateForQuery = onNavigateToCreateForQuery,
                                     hasFilter = uiState.selectedFilter != EmailFilter.ALL,
                                     onShowAll = { onFilterSelect(EmailFilter.ALL) },
                                 )

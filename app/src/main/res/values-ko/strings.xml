@@ -276,4 +276,10 @@
     <string name="settings_quick_mask_notifications">빠른 마스크 알림</string>
     <string name="settings_quick_mask_notifications_on">켜짐 · 새 마스크 확인 및 실행 취소 사용</string>
     <string name="settings_quick_mask_notifications_off">꺼짐 · 빠른 마스크 확인 및 실행 취소를 위해 켜기</string>
+    <string name="create_duplicate_banner_title">이 도메인에 기존 마스크가 있습니다</string>
+    <string name="create_duplicate_banner_title_multiple">이 도메인에 기존 마스크 %1$d개가 있습니다</string>
+    <string name="create_duplicate_open_action">열기</string>
+    <string name="create_duplicate_copy_cd">기존 마스크 %1$s 복사</string>
+    <string name="create_duplicate_open_cd">기존 마스크 %1$s 열기</string>
+    <string name="email_list_create_for_query">\'%1$s\'용 마스크 만들기</string>
 </resources>

@@ -284,4 +284,10 @@
     <string name="settings_quick_mask_notifications">Powiadomienia szybkiej maski</string>
     <string name="settings_quick_mask_notifications_on">Włączone · Potwierdzają nowe maski i włączają Cofnij</string>
     <string name="settings_quick_mask_notifications_off">Wyłączone · Włącz, aby mieć potwierdzenie i przycisk Cofnij</string>
+    <string name="create_duplicate_banner_title">Istniejąca maska dla tej domeny</string>
+    <string name="create_duplicate_banner_title_multiple">%1$d istniejące maski dla tej domeny</string>
+    <string name="create_duplicate_open_action">Otwórz</string>
+    <string name="create_duplicate_copy_cd">Kopiuj istniejącą maskę %1$s</string>
+    <string name="create_duplicate_open_cd">Otwórz istniejącą maskę %1$s</string>
+    <string name="email_list_create_for_query">Utwórz maskę dla „%1$s”</string>
 </resources>

@@ -282,4 +282,10 @@
     <string name="settings_quick_mask_notifications">Сповіщення швидкої маски</string>
     <string name="settings_quick_mask_notifications_on">Увімкнено · Підтверджує нові маски та вмикає «Скасувати»</string>
     <string name="settings_quick_mask_notifications_off">Вимкнено · Увімкніть для підтвердження швидкої маски та скасування</string>
+    <string name="create_duplicate_banner_title">Для цього домену вже є маска</string>
+    <string name="create_duplicate_banner_title_multiple">Для цього домену вже є маски: %1$d</string>
+    <string name="create_duplicate_open_action">Відкрити</string>
+    <string name="create_duplicate_copy_cd">Копіювати наявну маску %1$s</string>
+    <string name="create_duplicate_open_cd">Відкрити наявну маску %1$s</string>
+    <string name="email_list_create_for_query">Створити маску для «%1$s»</string>
 </resources>

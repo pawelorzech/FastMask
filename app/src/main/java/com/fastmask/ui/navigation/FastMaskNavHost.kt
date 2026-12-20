@@ -14,6 +14,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.navArgument
+import com.fastmask.domain.share.SharePrefill
 import com.fastmask.ui.adaptive.FastMaskAdaptiveRules
 import com.fastmask.ui.adaptive.currentFastMaskAdaptiveInfo
 import com.fastmask.ui.auth.LoginScreen
@@ -161,6 +162,11 @@ fun FastMaskNavHost(
                     onNavigateToCreate = {
                         navController.navigate(NavRoutes.createEmail()) { launchSingleTop = true }
                     },
+                    onNavigateToCreateForQuery = { query ->
+                        navController.navigate(NavRoutes.createEmail(SharePrefill(forDomain = query))) {
+                            launchSingleTop = true
+                        }
+                    },
                     onNavigateToDetail = { emailId ->
                         navController.navigate(NavRoutes.emailDetail(emailId)) { launchSingleTop = true }
                     },
@@ -228,6 +234,9 @@ fun FastMaskNavHost(
                 onCreated = { email ->
                     navController.postToList(ListResult.Created(email))
                     navController.popBackStack()
+                },
+                onOpenExistingMask = { emailId ->
+                    navController.navigate(NavRoutes.emailDetail(emailId)) { launchSingleTop = true }
                 },
                 onSignInFromBanner = {
                     navController.resetTo(NavRoutes.login(modal = false))

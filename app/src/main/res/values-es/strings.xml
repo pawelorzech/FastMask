@@ -280,4 +280,10 @@
     <string name="settings_quick_mask_notifications">Notificaciones de máscara rápida</string>
     <string name="settings_quick_mask_notifications_on">Activadas · Confirman nuevas máscaras y habilitan Deshacer</string>
     <string name="settings_quick_mask_notifications_off">Desactivadas · Actívalas para confirmar máscaras rápidas y Deshacer</string>
+    <string name="create_duplicate_banner_title">Ya existe una máscara para este dominio</string>
+    <string name="create_duplicate_banner_title_multiple">Hay %1$d máscaras para este dominio</string>
+    <string name="create_duplicate_open_action">Abrir</string>
+    <string name="create_duplicate_copy_cd">Copiar la máscara existente %1$s</string>
+    <string name="create_duplicate_open_cd">Abrir la máscara existente %1$s</string>
+    <string name="email_list_create_for_query">Crear máscara para \'%1$s\'</string>
 </resources>

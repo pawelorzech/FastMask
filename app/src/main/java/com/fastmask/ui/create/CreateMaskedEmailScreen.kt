@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,14 +19,18 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -35,7 +40,12 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,6 +53,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +61,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -61,12 +76,18 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.fastmask.R
+import com.fastmask.core.platform.copyToClipboard
+import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.adaptive.ActionTooltip
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
 import com.fastmask.ui.components.rememberDiscardChangesGuard
@@ -93,9 +114,16 @@ fun CreateMaskedEmailScreen(
     onReauthenticate: () -> Unit,
     showDemoBanner: Boolean = true,
     onCreatedWithId: ((id: String, email: String) -> Unit)? = null,
+    onOpenExistingMask: (String) -> Unit = {},
     viewModel: CreateMaskedEmailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val copiedFormat = stringResource(R.string.list_copied_value)
+    val copySnackbar = remember { mutableStateOf<Job?>(null) }
 
     val onClose = rememberDiscardChangesGuard(uiState.isDirty, onLeave = onNavigateBack, isBusy = uiState.isLoading)
     val currentOnCreated by rememberUpdatedState(onCreated)
@@ -133,6 +161,20 @@ fun CreateMaskedEmailScreen(
         onStateChange = viewModel::onStateChange,
         onCreate = viewModel::create,
         onReauthenticate = onReauthenticate,
+        onCopyExistingMask = { email ->
+            if (copyToClipboard(context, email)) {
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                copySnackbar.value?.cancel()
+                copySnackbar.value = scope.launch {
+                    snackbarHostState.showSnackbar(
+                        copiedFormat.format(email),
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+            }
+        },
+        onOpenExistingMask = onOpenExistingMask,
+        snackbarHostState = snackbarHostState,
     )
 }
 
@@ -148,6 +190,9 @@ internal fun CreateMaskedEmailContent(
     onStateChange: (EmailState) -> Unit,
     onCreate: () -> Unit,
     onReauthenticate: () -> Unit,
+    onCopyExistingMask: (String) -> Unit = {},
+    onOpenExistingMask: (String) -> Unit = {},
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val scrollState = rememberScrollState()
     val barRaised by remember { derivedStateOf { scrollState.value > 0 } }
@@ -155,6 +200,7 @@ internal fun CreateMaskedEmailContent(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             ScrollRaisedTopBar(
                 raised = barRaised,
@@ -219,6 +265,24 @@ internal fun CreateMaskedEmailContent(
                     onNext = { descriptionFocus.requestFocus() },
                     modifier = Modifier.focusRequester(domainFocus),
                 )
+                AnimatedVisibility(
+                    visible = uiState.duplicateMasks.isNotEmpty(),
+                    enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                        expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                        shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
+                ) {
+                    val shownMatches = remember { mutableStateOf(uiState.duplicateMasks) }
+                    if (uiState.duplicateMasks.isNotEmpty()) shownMatches.value = uiState.duplicateMasks
+                    shownMatches.value.firstOrNull()?.let { topMask ->
+                        DuplicateDomainBanner(
+                            topMask = topMask,
+                            totalMatches = shownMatches.value.size,
+                            onCopy = { onCopyExistingMask(topMask.email) },
+                            onOpen = { onOpenExistingMask(topMask.id) },
+                        )
+                    }
+                }
                 MaskDescriptionField(
                     value = uiState.description,
                     onValueChange = onDescriptionChange,
@@ -298,6 +362,102 @@ internal fun CreateMaskedEmailContent(
     }
 }
 
+
+@Composable
+private fun DuplicateDomainBanner(
+    topMask: MaskedEmail,
+    totalMatches: Int,
+    onCopy: () -> Unit,
+    onOpen: () -> Unit,
+) {
+    val title = if (totalMatches > 1) {
+        stringResource(R.string.create_duplicate_banner_title_multiple, totalMatches)
+    } else {
+        stringResource(R.string.create_duplicate_banner_title)
+    }
+    val copyCd = stringResource(R.string.create_duplicate_copy_cd, topMask.email)
+    val openCd = stringResource(R.string.create_duplicate_open_cd, topMask.email)
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .politeLiveRegion()
+            .testTag("duplicate_domain_banner"),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    ) {
+        Column(
+            modifier = Modifier.padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Info,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Text(
+                text = topMask.email,
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 26.dp),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(
+                    onClick = onCopy,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
+                    modifier = Modifier.semantics { contentDescription = copyCd },
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ContentCopy,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.create_email_copy_action),
+                        style = MaterialTheme.typography.labelLargeEmphasized,
+                    )
+                }
+                TextButton(
+                    onClick = onOpen,
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
+                    modifier = Modifier.semantics { contentDescription = openCd },
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.create_duplicate_open_action),
+                        style = MaterialTheme.typography.labelLargeEmphasized,
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun PreviewCard(prefix: String) {

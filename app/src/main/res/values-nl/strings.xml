@@ -278,4 +278,10 @@
     <string name="settings_quick_mask_notifications">Meldingen voor snel masker</string>
     <string name="settings_quick_mask_notifications_on">Aan · Bevestigt nieuwe maskers en schakelt Ongedaan maken in</string>
     <string name="settings_quick_mask_notifications_off">Uit · Schakel in voor bevestiging en Ongedaan maken</string>
+    <string name="create_duplicate_banner_title">Bestaand masker voor dit domein</string>
+    <string name="create_duplicate_banner_title_multiple">%1$d bestaande maskers voor dit domein</string>
+    <string name="create_duplicate_open_action">Openen</string>
+    <string name="create_duplicate_copy_cd">Bestaand masker %1$s kopiëren</string>
+    <string name="create_duplicate_open_cd">Bestaand masker %1$s openen</string>
+    <string name="email_list_create_for_query">Masker maken voor \'%1$s\'</string>
 </resources>
