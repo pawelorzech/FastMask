@@ -70,6 +70,38 @@ class MaskedEmailSnapshotCodecTest {
                 """"state":"PENDING","description":"x","createdAtEpochMs":5}]}""",
             text,
         )
-        assertEquals(listOf(mask), MaskedEmailSnapshotCodec.decode(text).masks.masks)
+        val decoded = MaskedEmailSnapshotCodec.decode(text)
+        assertEquals(listOf(mask), decoded.masks.masks)
+        assertNull(decoded.jmapState)
+    }
+
+    @Test
+    fun `legacy snapshot decodes with null jmapState`() {
+        val snapshot = MaskedEmailSnapshotCodec.decode(legacyFile)
+
+        assertNull(snapshot.jmapState)
+    }
+
+    @Test
+    fun `jmapState round-trips through encode and decode`() {
+        val mask = MaskedEmail(
+            id = "m1", email = "a@fastmail.com", state = EmailState.ENABLED,
+            forDomain = null, description = "x", createdBy = null, url = null,
+            emailPrefix = null, createdAt = Instant.ofEpochMilli(5), lastMessageAt = null,
+        )
+
+        val text = MaskedEmailSnapshotCodec.encode(
+            MaskedEmailSnapshotCodec.payload(
+                masks = listOf(mask),
+                owner = "o",
+                now = Instant.ofEpochMilli(9),
+                jmapState = "state-42",
+            ),
+        )
+        val decoded = MaskedEmailSnapshotCodec.decode(text)
+
+        assertEquals("o", decoded.owner)
+        assertEquals("state-42", decoded.jmapState)
+        assertEquals(listOf(mask), decoded.masks.masks)
     }
 }

@@ -16,6 +16,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -28,12 +29,14 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.components.expressive.SectionHeader
 import com.fastmask.ui.components.expressive.SegmentedGap
+import com.fastmask.ui.util.RelativeTimeBuckets
 import kotlinx.coroutines.delay
 import java.time.Instant
 
@@ -63,23 +66,26 @@ internal fun MaskList(
         }
     }
     val nowSec = remember(uiState.emails, minuteTick) { Instant.now().epochSecond }
-    val sections = remember(uiState.filteredEmails, nowSec) {
-        groupMasksBySection(uiState.filteredEmails, nowSec)
-    }
+    val sections = uiState.sections
     val pullState = rememberPullToRefreshState()
-    // Typing a query re-filters on every keystroke: rows then appear, leave and move at once.
+    // Typing a query re-filters asynchronously: rows then appear, leave and move at once.
     // Keyboard-driven changes never animate; archive, filter and refresh still do. The keystroke
     // that empties the query counts too, so the full list comes back at once. A plain holder, not
     // state: recording the query must not recompose and switch the specs back mid-insertion.
-    val query = uiState.searchQuery
-    val lastQuery = remember { arrayOf(query) }
-    val searching = query.isNotBlank() || query != lastQuery[0]
-    SideEffect { lastQuery[0] = query }
+    val appliedQuery = uiState.appliedSearchQuery
+    val lastAppliedQuery = remember { arrayOf(appliedQuery) }
+    val searching = uiState.searchQuery.isNotBlank() ||
+        appliedQuery.isNotBlank() ||
+        appliedQuery != lastAppliedQuery[0]
+    SideEffect { lastAppliedQuery[0] = appliedQuery }
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>().takeUnless { searching }
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>().takeUnless { searching }
 
+    val sharedTextMeasurer = rememberTextMeasurer(cacheSize = 64)
+
     // Wide windows: the list keeps a readable column. Inside the two-pane workspace the
     // pane itself bounds the width, so no extra horizontal inset is added.
+    CompositionLocalProvider(LocalMiddleTruncationTextMeasurer provides sharedTextMeasurer) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val wideInset = if (inPane) 0.dp else ((maxWidth - ContentWidth.List) / 2).coerceAtLeast(0.dp)
     PullToRefreshBox(
@@ -115,17 +121,20 @@ internal fun MaskList(
                 ) { demoBanner() }
             }
             sections.forEachIndexed { sectionIndex, section ->
-                item(key = "section-${section.section.name}", contentType = "section-header") {
-                    SectionHeader(
-                        text = stringResource(section.section.titleRes),
-                        modifier = Modifier
-                            .padding(horizontal = ListGutter)
-                            .animateItem(
-                                fadeInSpec = effects,
-                                placementSpec = spatial,
-                                fadeOutSpec = effects,
-                            ),
-                    )
+                val titleRes = section.titleRes
+                if (titleRes != null) {
+                    item(key = "section-${section.key}", contentType = "section-header") {
+                        SectionHeader(
+                            text = stringResource(titleRes),
+                            modifier = Modifier
+                                .padding(horizontal = ListGutter)
+                                .animateItem(
+                                    fadeInSpec = effects,
+                                    placementSpec = spatial,
+                                    fadeOutSpec = effects,
+                                ),
+                        )
+                    }
                 }
                 itemsIndexed(
                     items = section.items,
@@ -143,11 +152,12 @@ internal fun MaskList(
                             onTutorialBounds(TutorialTarget.FIRST_MASK, coords.boundsInRoot())
                         }
                     }
+                    val timeBucket = RelativeTimeBuckets.of(email.lastActivityAt?.epochSecond, nowSec)
                     MaskRow(
                         email = email,
                         index = index,
                         count = section.items.size,
-                        nowSec = nowSec,
+                        timeBucket = timeBucket,
                         highlighted = highlightEmail != null && email.email == highlightEmail,
                         selected = selectedEmailId != null && email.id == selectedEmailId,
                         selectionMode = uiState.isSelectionMode,
@@ -163,6 +173,7 @@ internal fun MaskList(
                 }
             }
         }
+    }
     }
     }
 }

@@ -2,21 +2,45 @@ package com.fastmask.ui.list
 
 import androidx.annotation.StringRes
 import com.fastmask.R
+import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskSort
+import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.SortDirection
+import com.fastmask.ui.components.expressive.labelRes
 import com.fastmask.ui.util.RelativeTimeBuckets
 import com.fastmask.ui.util.RelativeTimeUnit
 
-internal enum class MaskTimeSection(@StringRes val titleRes: Int) {
+enum class MaskTimeSection(@param:StringRes val titleRes: Int) {
     TODAY(R.string.list_section_today),
     THIS_WEEK(R.string.list_section_this_week),
     THIS_MONTH(R.string.list_section_this_month),
     EARLIER(R.string.list_section_earlier),
+    NEVER_USED(R.string.list_section_never_used),
 }
 
-internal data class MaskSection(val section: MaskTimeSection, val items: List<MaskedEmail>)
+data class MaskSection(val section: MaskTimeSection, val items: List<MaskedEmail>)
 
-internal fun maskTimeSection(email: MaskedEmail, nowSec: Long): MaskTimeSection {
-    val moment = email.lastActivityAt?.epochSecond
+data class MaskListSection(
+    val key: String,
+    @param:StringRes val titleRes: Int?,
+    val items: List<MaskedEmail>,
+)
+
+internal fun maskTimeSection(
+    email: MaskedEmail,
+    nowSec: Long,
+    field: MaskSortField = MaskSortField.LAST_ACTIVITY,
+): MaskTimeSection {
+    val moment = when (field) {
+        MaskSortField.LAST_ACTIVITY -> email.lastActivityAt?.epochSecond
+        MaskSortField.LAST_MESSAGE -> {
+            val lastMessage = email.lastMessageAt ?: return MaskTimeSection.NEVER_USED
+            lastMessage.epochSecond
+        }
+        MaskSortField.CREATED_AT -> email.createdAt?.epochSecond
+        else -> email.lastActivityAt?.epochSecond
+    }
     return when (RelativeTimeBuckets.of(moment, nowSec).unit) {
         RelativeTimeUnit.JUST_NOW,
         RelativeTimeUnit.MINUTES,
@@ -29,7 +53,80 @@ internal fun maskTimeSection(email: MaskedEmail, nowSec: Long): MaskTimeSection 
     }
 }
 
-internal fun groupMasksBySection(emails: List<MaskedEmail>, nowSec: Long): List<MaskSection> =
-    emails.groupBy { maskTimeSection(it, nowSec) }
-        .toSortedMap()
-        .map { (section, items) -> MaskSection(section, items) }
+internal fun groupMasksBySection(emails: List<MaskedEmail>, nowSec: Long): List<MaskSection> {
+    if (emails.isEmpty()) return emptyList()
+    val today = ArrayList<MaskedEmail>()
+    val thisWeek = ArrayList<MaskedEmail>()
+    val thisMonth = ArrayList<MaskedEmail>()
+    val earlier = ArrayList<MaskedEmail>()
+    for (email in emails) {
+        when (maskTimeSection(email, nowSec)) {
+            MaskTimeSection.TODAY -> today.add(email)
+            MaskTimeSection.THIS_WEEK -> thisWeek.add(email)
+            MaskTimeSection.THIS_MONTH -> thisMonth.add(email)
+            MaskTimeSection.EARLIER,
+            MaskTimeSection.NEVER_USED -> earlier.add(email)
+        }
+    }
+    return buildList(4) {
+        if (today.isNotEmpty()) add(MaskSection(MaskTimeSection.TODAY, today))
+        if (thisWeek.isNotEmpty()) add(MaskSection(MaskTimeSection.THIS_WEEK, thisWeek))
+        if (thisMonth.isNotEmpty()) add(MaskSection(MaskTimeSection.THIS_MONTH, thisMonth))
+        if (earlier.isNotEmpty()) add(MaskSection(MaskTimeSection.EARLIER, earlier))
+    }
+}
+
+internal fun groupMasksForSort(
+    emails: List<MaskedEmail>,
+    sort: MaskSort,
+    nowSec: Long,
+): List<MaskListSection> {
+    if (emails.isEmpty()) return emptyList()
+    return when (sort.field) {
+        MaskSortField.LAST_ACTIVITY,
+        MaskSortField.LAST_MESSAGE,
+        MaskSortField.CREATED_AT -> {
+            val order = if (sort.direction == SortDirection.DESCENDING) {
+                MaskTimeSection.entries
+            } else {
+                MaskTimeSection.entries.reversed()
+            }
+            val grouped = emails.groupBy { maskTimeSection(it, nowSec, sort.field) }
+            order.mapNotNull { bucket ->
+                val items = grouped[bucket] ?: return@mapNotNull null
+                MaskListSection(
+                    key = "time-${bucket.name}",
+                    titleRes = bucket.titleRes,
+                    items = items,
+                )
+            }
+        }
+        MaskSortField.STATUS -> {
+            val statusOrder = listOf(
+                EmailState.ENABLED,
+                EmailState.PENDING,
+                EmailState.DISABLED,
+                EmailState.DELETED,
+            ).let { states ->
+                if (sort.direction == SortDirection.ASCENDING) states else states.reversed()
+            }
+            val grouped = emails.groupBy { it.state }
+            statusOrder.mapNotNull { state ->
+                val items = grouped[state] ?: return@mapNotNull null
+                MaskListSection(
+                    key = "status-${state.name}",
+                    titleRes = state.labelRes,
+                    items = items,
+                )
+            }
+        }
+        MaskSortField.SITE_DOMAIN,
+        MaskSortField.EMAIL_ADDRESS -> listOf(
+            MaskListSection(
+                key = "flat",
+                titleRes = null,
+                items = emails,
+            ),
+        )
+    }
+}

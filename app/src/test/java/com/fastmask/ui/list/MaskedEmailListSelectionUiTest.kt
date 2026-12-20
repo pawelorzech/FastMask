@@ -21,11 +21,13 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.SavedStateHandle
 import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.EmailState
+import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.mask
 import com.fastmask.ui.theme.FastMaskTheme
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -138,7 +140,9 @@ class MaskedEmailListSelectionUiTest {
         val viewModel = MaskedEmailListViewModel(
             maskedEmailRepository = repo,
             sessionRepository = FakeSessionRepository(),
+            maskSortSetting = FakeMaskSortSetting(),
             savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = Dispatchers.Unconfined,
         )
 
         composeRule.setContent {

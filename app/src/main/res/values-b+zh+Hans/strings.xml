@@ -51,6 +51,7 @@
     <string name="create_email_initial_state">初始状态</string>
     <string name="create_email_button">创建隐藏邮箱</string>
     <string name="create_email_created">已创建：%s</string>
+    <string name="create_email_created_and_copied">已创建并复制：%s</string>
     <string name="create_email_copy_action">复制</string>
     <string name="navigate_back">返回</string>
 

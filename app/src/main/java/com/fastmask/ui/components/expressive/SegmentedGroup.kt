@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
@@ -43,10 +44,30 @@ internal val SegmentOuterCorner: Dp = 20.dp
 
 internal val SegmentInnerCorner: Dp = 4.dp
 
+private val SingleSegmentShape = RoundedCornerShape(SegmentOuterCorner)
+private val TopSegmentShape = RoundedCornerShape(
+    topStart = SegmentOuterCorner,
+    topEnd = SegmentOuterCorner,
+    bottomEnd = SegmentInnerCorner,
+    bottomStart = SegmentInnerCorner,
+)
+private val BottomSegmentShape = RoundedCornerShape(
+    topStart = SegmentInnerCorner,
+    topEnd = SegmentInnerCorner,
+    bottomEnd = SegmentOuterCorner,
+    bottomStart = SegmentOuterCorner,
+)
+private val MiddleSegmentShape = RoundedCornerShape(SegmentInnerCorner)
+
 fun segmentedShape(index: Int, count: Int): RoundedCornerShape {
-    val top = if (index == 0) SegmentOuterCorner else SegmentInnerCorner
-    val bottom = if (index == count - 1) SegmentOuterCorner else SegmentInnerCorner
-    return RoundedCornerShape(topStart = top, topEnd = top, bottomEnd = bottom, bottomStart = bottom)
+    val isFirst = index == 0
+    val isLast = index == count - 1
+    return when {
+        isFirst && isLast -> SingleSegmentShape
+        isFirst -> TopSegmentShape
+        isLast -> BottomSegmentShape
+        else -> MiddleSegmentShape
+    }
 }
 
 @Composable
@@ -72,6 +93,7 @@ fun SegmentedRow(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     onLongClickLabel: String? = null,
+    selected: Boolean? = null,
     checked: Boolean = false,
     onCheckedChange: ((Boolean) -> Unit)? = null,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
@@ -88,6 +110,13 @@ fun SegmentedRow(
             indication = androidx.compose.material3.ripple(),
             role = Role.Switch,
             onValueChange = onCheckedChange,
+        )
+        selected != null && onClick != null -> Modifier.selectable(
+            selected = selected,
+            interactionSource = interaction,
+            indication = androidx.compose.material3.ripple(),
+            role = Role.RadioButton,
+            onClick = onClick,
         )
         onClick != null && onLongClick != null -> Modifier.combinedClickable(
             interactionSource = interaction,
@@ -151,32 +180,47 @@ internal fun SegmentedSurface(
     interactionModifier: Modifier = Modifier,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val pressed by interaction.collectIsPressedAsState()
-    // Only the press morphs. A row moving to the top or bottom of its group (a search re-filtering
-    // the list on every keystroke) takes its new corners at once.
-    val pressAmount by animateFloatAsState(
-        if (pressed) 1f else 0f,
-        MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "segPress",
-    )
-    val restingTop = if (index == 0) SegmentOuterCorner else SegmentInnerCorner
-    val restingBottom = if (index == count - 1) SegmentOuterCorner else SegmentInnerCorner
-    val top = lerp(restingTop, SegmentOuterCorner, pressAmount)
-    val bottom = lerp(restingBottom, SegmentOuterCorner, pressAmount)
-    // Spatial springs overshoot; a negative corner radius is invalid.
-    val t = top.coerceAtLeast(0.dp)
-    val b = bottom.coerceAtLeast(0.dp)
-    val shape = RoundedCornerShape(topStart = t, topEnd = t, bottomEnd = b, bottomStart = b)
+    val shape = if (!interactive) {
+        segmentedShape(index, count)
+    } else {
+        val pressed by interaction.collectIsPressedAsState()
+        // Only the press morphs. A row moving to the top or bottom of its group (a search re-filtering
+        // the list on every keystroke) takes its new corners at once.
+        val pressAmount by animateFloatAsState(
+            if (pressed) 1f else 0f,
+            MaterialTheme.motionScheme.fastSpatialSpec(),
+            label = "segPress",
+        )
+        if (pressAmount == 0f) {
+            segmentedShape(index, count)
+        } else {
+            val restingTop = if (index == 0) SegmentOuterCorner else SegmentInnerCorner
+            val restingBottom = if (index == count - 1) SegmentOuterCorner else SegmentInnerCorner
+            val top = lerp(restingTop, SegmentOuterCorner, pressAmount).coerceAtLeast(0.dp)
+            val bottom = lerp(restingBottom, SegmentOuterCorner, pressAmount).coerceAtLeast(0.dp)
+            // Spatial springs overshoot; a negative corner radius is invalid.
+            RoundedCornerShape(topStart = top, topEnd = top, bottomEnd = bottom, bottomStart = bottom)
+        }
+    }
+
+    val focusHoverModifier = if (interactive) {
+        Modifier.fastMaskFocusAndHover(
+            interactionSource = interaction,
+            shape = shape,
+            hoverOverlayColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f),
+            focusRingColor = MaterialTheme.colorScheme.primary,
+            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        )
+    } else {
+        Modifier
+    }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(containerColor)
-            .then(
-                if (interactive) Modifier.fastMaskFocusAndHover(interaction, shape)
-                else Modifier,
-            )
+            .then(focusHoverModifier)
             .then(interactionModifier)
             .defaultMinSize(minHeight = minHeight)
             .padding(horizontal = 16.dp, vertical = 12.dp),

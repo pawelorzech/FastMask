@@ -8,6 +8,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.MaskCsv
+import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.UpdateMaskedEmailParams
@@ -16,6 +17,7 @@ import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.ExportOutcome
 import com.fastmask.domain.repository.LanguageSetting
 import com.fastmask.domain.repository.MaskExporter
+import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
 import kotlinx.coroutines.flow.Flow
@@ -34,9 +36,10 @@ fun mask(
     url: String? = null,
     createdAt: Instant? = null,
     lastMessageAt: Instant? = null,
+    email: String = "$id@fastmail.com",
 ) = MaskedEmail(
     id = id,
-    email = "$id@fastmail.com",
+    email = email,
     state = state,
     forDomain = forDomain,
     description = description,
@@ -248,6 +251,18 @@ class FakeAccentSetting(initial: Accent = Accent.AMBER) : AccentSetting {
     override suspend fun setAccent(accent: Accent) {
         setCalls += accent
         state.value = accent
+    }
+}
+
+class FakeMaskSortSetting(initial: MaskSort = MaskSort.DEFAULT) : MaskSortSetting {
+    val state = MutableStateFlow(initial)
+    val setCalls = mutableListOf<MaskSort>()
+
+    override val sort: Flow<MaskSort> = state
+
+    override suspend fun setSort(sort: MaskSort) {
+        setCalls += sort
+        state.value = sort
     }
 }
 

@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Block
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Deselect
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -105,7 +107,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.fastmask.R
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.SortDirection
 import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.adaptive.ActionTooltip
@@ -206,8 +210,14 @@ fun MaskedEmailListScreen(
 
     val copyAction = stringResource(R.string.create_email_copy_action)
     var pendingCreated by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingCreatedCopied by rememberSaveable { mutableStateOf(false) }
     var highlightEmail by rememberSaveable { mutableStateOf<String?>(null) }
     fun announceCreated(email: String) {
+        val copied = copyToClipboard(context, email)
+        if (copied) {
+            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+        }
+        pendingCreatedCopied = copied
         pendingCreated = email
         highlightEmail = email
     }
@@ -269,20 +279,28 @@ fun MaskedEmailListScreen(
     }
     // stringResource() is composable: resolve it here, not inside the LaunchedEffect.
     val createdMessage = pendingCreated?.let { email ->
-        stringResource(R.string.create_email_created, email)
+        if (pendingCreatedCopied) {
+            stringResource(R.string.create_email_created_and_copied, email)
+        } else {
+            stringResource(R.string.create_email_created, email)
+        }
     }
     LaunchedEffect(pendingCreated) {
         val email = pendingCreated ?: return@LaunchedEffect
         val message = createdMessage ?: return@LaunchedEffect
+        val copied = pendingCreatedCopied
         val result = snackbarHostState.showSnackbar(
             message = message,
-            actionLabel = copyAction,
-            duration = SnackbarDuration.Long,
+            actionLabel = if (copied) null else copyAction,
+            duration = if (copied) SnackbarDuration.Short else SnackbarDuration.Long,
         )
-        if (result == SnackbarResult.ActionPerformed) {
-            copyToClipboard(context, email)
+        if (!copied && result == SnackbarResult.ActionPerformed) {
+            if (copyToClipboard(context, email)) {
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            }
         }
         pendingCreated = null
+        pendingCreatedCopied = false
     }
     // Keyed on whether the target is in the list, not on the list: every emission of
     // uiState.emails (each refetch) would otherwise restart the hold and scroll to the top again.
@@ -449,6 +467,8 @@ fun MaskedEmailListScreen(
                 haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
                 viewModel.onFilterChange(it)
             },
+            onSortFieldSelect = viewModel::onSortFieldChange,
+            onSortDirectionSelect = viewModel::onSortDirectionChange,
             onRowOpen = onRowOpen,
             onRowCopy = onRowCopy,
             onRowLongClick = { email -> viewModel.enterSelectionMode(email.id) },
@@ -470,7 +490,11 @@ fun MaskedEmailListScreen(
             onTutorialBounds = { target, bounds ->
                 tutorialBounds[target] = bounds.translate(-containerOrigin)
             },
-            demoBanner = { DemoBanner(onSignInClick = onSignInFromBanner, modifier = Modifier.padding(horizontal = ListGutter)) },
+            demoBanner = {
+                if (session.isDemo) {
+                    DemoBanner(onSignInClick = onSignInFromBanner, modifier = Modifier.padding(horizontal = ListGutter))
+                }
+            },
             // The scrim blocks touch but not screen readers: hide the subtree from
             // TalkBack while the tutorial is up.
             modifier = if (showTutorial) Modifier.clearAndSetSemantics { } else Modifier,
@@ -519,6 +543,8 @@ internal fun MaskedEmailListContent(
     onBulkRequestArchive: (() -> Unit)? = null,
     onRowToggleState: ((MaskedEmail) -> Unit)? = null,
     onRowRequestArchive: ((MaskedEmail) -> Unit)? = null,
+    onSortFieldSelect: (MaskSortField) -> Unit = {},
+    onSortDirectionSelect: (SortDirection) -> Unit = {},
 ) {
     val context = LocalContext.current
     // Phones in landscape: a large collapsing bar plus pinned search and filters
@@ -534,12 +560,16 @@ internal fun MaskedEmailListContent(
 
     val totalCount = uiState.emails.size
 
-    val filterCounts = remember(uiState.emails) { EmailFilter.countsOf(uiState.emails) }
+    val filterCounts = uiState.filterCounts
     val activeCount = filterCounts[EmailFilter.ENABLED] ?: 0
 
     var menuExpanded by rememberSaveable { mutableStateOf(initialMenuExpanded) }
+    var sortSheetVisible by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(uiState.isSelectionMode) {
-        if (uiState.isSelectionMode) menuExpanded = false
+        if (uiState.isSelectionMode) {
+            menuExpanded = false
+            sortSheetVisible = false
+        }
     }
     BackHandler(enabled = menuExpanded) { menuExpanded = false }
     BackHandler(enabled = uiState.isSelectionMode && !menuExpanded) { onExitSelectionMode?.invoke() }
@@ -654,6 +684,34 @@ internal fun MaskedEmailListContent(
                                         imageVector = Icons.Filled.Checklist,
                                         contentDescription = selectLabel,
                                     )
+                                }
+                            }
+                        }
+                        val sortTooltip = stringResource(R.string.list_sort_title)
+                        val sortDescription = stringResource(
+                            R.string.list_sort_action_description,
+                            stringResource(uiState.sort.field.labelRes),
+                            stringResource(uiState.sort.directionLabelRes()),
+                        )
+                        ActionTooltip(label = sortTooltip) {
+                            IconButton(onClick = { sortSheetVisible = true }) {
+                                Box(modifier = Modifier.size(28.dp)) {
+                                    Icon(
+                                        imageVector = Icons.Filled.SwapVert,
+                                        contentDescription = sortDescription,
+                                        modifier = Modifier.align(Alignment.Center),
+                                    )
+                                    if (!uiState.sort.isDefault) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .size(8.dp)
+                                                .background(
+                                                    color = MaterialTheme.colorScheme.primary,
+                                                    shape = CircleShape,
+                                                ),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -807,7 +865,11 @@ internal fun MaskedEmailListContent(
 
                     // Live region for TalkBack: announces the hit count while searching. Without a
                     // query the filter buttons already carry the counts, so it stays out of the way.
-                    val showResultCount = uiState.emails.isNotEmpty() && uiState.searchQuery.isNotBlank()
+                    // Wait for appliedSearchQuery to be non-blank too so we never flash an unfiltered
+                    // count while the first debounced keystroke is still pending.
+                    val showResultCount = uiState.emails.isNotEmpty() &&
+                        uiState.searchQuery.isNotBlank() &&
+                        uiState.appliedSearchQuery.isNotBlank()
                     val resultCountText = if (showResultCount) {
                         stringResource(
                             R.string.email_list_result_count,
@@ -968,6 +1030,15 @@ internal fun MaskedEmailListContent(
                 buttonModifier = Modifier.onGloballyPositioned { coords ->
                     onTutorialBounds(TutorialTarget.CREATE_FAB, coords.boundsInRoot())
                 },
+            )
+        }
+
+        if (sortSheetVisible) {
+            SortMasksBottomSheet(
+                sort = uiState.sort,
+                onSelectField = onSortFieldSelect,
+                onSelectDirection = onSortDirectionSelect,
+                onDismiss = { sortSheetVisible = false },
             )
         }
     }

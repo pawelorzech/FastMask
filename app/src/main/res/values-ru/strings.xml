@@ -51,6 +51,7 @@
     <string name="create_email_initial_state">Начальное состояние</string>
     <string name="create_email_button">Создать маску email</string>
     <string name="create_email_created">Создано: %s</string>
+    <string name="create_email_created_and_copied">Создано и скопировано: %s</string>
     <string name="create_email_copy_action">Копировать</string>
     <string name="navigate_back">Назад</string>
 

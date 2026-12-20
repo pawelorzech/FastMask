@@ -842,4 +842,248 @@ class JmapApiTest {
         assertTrue(result.succeededIds.isEmpty())
         assertTrue(result.failedIds.isEmpty())
     }
+
+    // --- properties projection & state token -------------------------------
+
+    @Test
+    fun `getMaskedEmailsWithState sends projected properties omitting emailPrefix and returns state`() = runTest {
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = methodResponse("MaskedEmail/get", singleGetPayload("m1")),
+        )
+        val api = JmapApi(service, json)
+
+        val response = api.getMaskedEmailsWithState("tok").getOrThrow()
+
+        assertEquals("s2", response.state)
+        assertEquals(listOf("m1"), response.list.map { it.id })
+
+        val arguments = service.lastRequest!!.methodCalls.single()[1] as JsonObject
+        val properties = (arguments["properties"] as JsonArray).map { (it as JsonPrimitive).content }
+        assertEquals(
+            listOf(
+                "id",
+                "email",
+                "state",
+                "forDomain",
+                "description",
+                "createdBy",
+                "url",
+                "createdAt",
+                "lastMessageAt",
+            ),
+            properties,
+        )
+        assertFalse("emailPrefix must be omitted from properties", "emailPrefix" in properties)
+    }
+
+    @Test
+    fun `getMaskedEmail single fetch also sends projected properties`() = runTest {
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = methodResponse("MaskedEmail/get", singleGetPayload("m1")),
+        )
+        val api = JmapApi(service, json)
+
+        api.getMaskedEmail("tok", "m1").getOrThrow()
+
+        val arguments = service.lastRequest!!.methodCalls.single()[1] as JsonObject
+        val properties = (arguments["properties"] as JsonArray).map { (it as JsonPrimitive).content }
+        assertEquals(JmapApi.MASKED_EMAIL_GET_PROPERTIES, properties)
+    }
+
+    // --- delta sync (MaskedEmail/changes + chained #ids) -------------------
+
+    private fun batchResponse(vararg entries: Triple<String, JsonObject, String>): JmapResponse =
+        JmapResponse(
+            methodResponses = entries.map { (name, payload, callId) ->
+                buildJsonArray {
+                    add(JsonPrimitive(name))
+                    add(payload)
+                    add(JsonPrimitive(callId))
+                }
+            }
+        )
+
+    @Test
+    fun `getMaskedEmailChanges batches changes with chained created and updated gets in one request`() = runTest {
+        val changesPayload = buildJsonObject {
+            put("accountId", "acc-1")
+            put("oldState", "s10")
+            put("newState", "s11")
+            put("hasMoreChanges", false)
+            put("created", buildJsonArray { add(JsonPrimitive("m2")) })
+            put("updated", buildJsonArray { add(JsonPrimitive("m1")) })
+            put("destroyed", buildJsonArray { add(JsonPrimitive("m0")) })
+        }
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = batchResponse(
+                Triple("MaskedEmail/changes", changesPayload, "c0"),
+                Triple("MaskedEmail/get", singleGetPayload("m2"), "c1"),
+                Triple("MaskedEmail/get", singleGetPayload("m1"), "c2"),
+            ),
+        )
+        val api = JmapApi(service, json)
+
+        val result = api.getMaskedEmailChanges("tok", sinceState = "s10").getOrThrow()
+
+        assertEquals("delta sync must be a single HTTP round trip", 1, service.executeCount)
+        assertEquals(FastmailEndpoints.CAPABILITIES, service.lastRequest!!.using)
+
+        val calls = service.lastRequest!!.methodCalls
+        assertEquals(3, calls.size)
+
+        // c0: MaskedEmail/changes
+        assertEquals("MaskedEmail/changes", (calls[0][0] as JsonPrimitive).content)
+        val c0Args = calls[0][1] as JsonObject
+        assertEquals(JsonPrimitive("acc-1"), c0Args["accountId"])
+        assertEquals(JsonPrimitive("s10"), c0Args["sinceState"])
+        assertEquals("c0", (calls[0][2] as JsonPrimitive).content)
+
+        // c1: MaskedEmail/get with #ids -> c0 /created + properties
+        assertEquals("MaskedEmail/get", (calls[1][0] as JsonPrimitive).content)
+        val c1Args = calls[1][1] as JsonObject
+        assertEquals(
+            buildJsonObject {
+                put("resultOf", "c0")
+                put("name", "MaskedEmail/changes")
+                put("path", "/created")
+            },
+            c1Args["#ids"],
+        )
+        assertEquals(
+            JmapApi.MASKED_EMAIL_GET_PROPERTIES,
+            (c1Args["properties"] as JsonArray).map { (it as JsonPrimitive).content },
+        )
+        assertEquals("c1", (calls[1][2] as JsonPrimitive).content)
+
+        // c2: MaskedEmail/get with #ids -> c0 /updated + properties
+        assertEquals("MaskedEmail/get", (calls[2][0] as JsonPrimitive).content)
+        val c2Args = calls[2][1] as JsonObject
+        assertEquals(
+            buildJsonObject {
+                put("resultOf", "c0")
+                put("name", "MaskedEmail/changes")
+                put("path", "/updated")
+            },
+            c2Args["#ids"],
+        )
+        assertEquals(
+            JmapApi.MASKED_EMAIL_GET_PROPERTIES,
+            (c2Args["properties"] as JsonArray).map { (it as JsonPrimitive).content },
+        )
+        assertEquals("c2", (calls[2][2] as JsonPrimitive).content)
+
+        val delta = result as MaskedEmailChangesResult.Delta
+        assertEquals("s10", delta.changes.oldState)
+        assertEquals("s11", delta.changes.newState)
+        assertFalse(delta.changes.hasMoreChanges)
+        assertEquals(listOf("m0"), delta.changes.destroyed)
+        assertEquals(listOf("m2"), delta.created.map { it.id })
+        assertEquals(listOf("m1"), delta.updated.map { it.id })
+    }
+
+    @Test
+    fun `getMaskedEmailChanges maps cannotCalculateChanges even when chained calls fail with resultReference`() = runTest {
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = batchResponse(
+                Triple("error", buildJsonObject { put("type", "cannotCalculateChanges") }, "c0"),
+                Triple("error", buildJsonObject { put("type", "resultReference") }, "c1"),
+                Triple("error", buildJsonObject { put("type", "resultReference") }, "c2"),
+            ),
+        )
+        val api = JmapApi(service, json)
+
+        val result = api.getMaskedEmailChanges("tok", sinceState = "stale").getOrThrow()
+
+        assertEquals(MaskedEmailChangesResult.CannotCalculateChanges, result)
+    }
+
+    @Test
+    fun `getMaskedEmailChanges maps unknownMethod to Unsupported even when chained calls fail with resultReference`() = runTest {
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = batchResponse(
+                Triple("error", buildJsonObject { put("type", "unknownMethod") }, "c0"),
+                Triple("error", buildJsonObject { put("type", "resultReference") }, "c1"),
+                Triple("error", buildJsonObject { put("type", "resultReference") }, "c2"),
+            ),
+        )
+        val api = JmapApi(service, json)
+
+        val result = api.getMaskedEmailChanges("tok", sinceState = "s1").getOrThrow()
+
+        assertEquals(MaskedEmailChangesResult.Unsupported, result)
+    }
+
+    @Test
+    fun `getMaskedEmailChanges remembers unknownMethod for the session until clearSession`() = runTest {
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = batchResponse(
+                Triple("error", buildJsonObject { put("type", "unknownMethod") }, "c0"),
+                Triple("error", buildJsonObject { put("type", "resultReference") }, "c1"),
+                Triple("error", buildJsonObject { put("type", "resultReference") }, "c2"),
+            ),
+        )
+        val api = JmapApi(service, json)
+
+        assertEquals(MaskedEmailChangesResult.Unsupported, api.getMaskedEmailChanges("tok", "s1").getOrThrow())
+        assertEquals(1, service.executeCount)
+
+        // Subsequent calls on the same session skip the network round trip.
+        assertEquals(MaskedEmailChangesResult.Unsupported, api.getMaskedEmailChanges("tok", "s2").getOrThrow())
+        assertEquals(1, service.executeCount)
+
+        // Clearing the session resets the capability probe.
+        api.clearSession()
+        assertEquals(MaskedEmailChangesResult.Unsupported, api.getMaskedEmailChanges("tok", "s2").getOrThrow())
+        assertEquals(2, service.executeCount)
+    }
+
+    @Test
+    fun `getMaskedEmailChanges surfaces non-cannotCalculateChanges errors as failure`() = runTest {
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = batchResponse(
+                Triple("error", buildJsonObject { put("type", "serverFail") }, "c0"),
+            ),
+        )
+        val api = JmapApi(service, json)
+
+        val result = api.getMaskedEmailChanges("tok", sinceState = "s1")
+
+        assertTrue(result.isFailure)
+        val ex = result.exceptionOrNull() as JmapException
+        assertEquals("serverFail", ex.errorType)
+    }
+
+    @Test
+    fun `getMaskedEmailChanges surfaces chained get error as failure`() = runTest {
+        val changesPayload = buildJsonObject {
+            put("accountId", "acc-1")
+            put("oldState", "s10")
+            put("newState", "s11")
+            put("hasMoreChanges", false)
+            put("created", buildJsonArray { })
+            put("updated", buildJsonArray { })
+            put("destroyed", buildJsonArray { })
+        }
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = batchResponse(
+                Triple("MaskedEmail/changes", changesPayload, "c0"),
+                Triple("MaskedEmail/get", singleGetPayload(), "c1"),
+                Triple("error", buildJsonObject { put("type", "serverFail") }, "c2"),
+            ),
+        )
+        val api = JmapApi(service, json)
+
+        val result = api.getMaskedEmailChanges("tok", sinceState = "s10")
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is JmapException)
+    }
 }

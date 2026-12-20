@@ -69,6 +69,7 @@ import com.fastmask.ui.components.expressive.SegmentedRow
 import com.fastmask.ui.components.expressive.segmentedShape
 import com.fastmask.ui.components.expressive.labelRes
 import com.fastmask.ui.util.RelativeTime
+import com.fastmask.ui.util.RelativeTimeBucket
 import com.fastmask.ui.util.RelativeTimeBuckets
 
 private const val CompactRowFontScale = 1.3f
@@ -83,6 +84,47 @@ internal fun MaskRow(
     index: Int,
     count: Int,
     nowSec: Long,
+    highlighted: Boolean,
+    onOpen: (MaskedEmail) -> Unit,
+    onCopy: (MaskedEmail) -> Boolean,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    selectionMode: Boolean = false,
+    isChecked: Boolean = false,
+    onLongClick: ((MaskedEmail) -> Unit)? = null,
+    onToggleSelection: ((MaskedEmail) -> Unit)? = null,
+    onToggleState: ((MaskedEmail) -> Unit)? = null,
+    onRequestArchive: ((MaskedEmail) -> Unit)? = null,
+) {
+    // Key on the coarse bucket, not raw nowSec: a refresh must not re-run ICU formatting for rows whose bucket did not change.
+    val timeBucket = remember(email.lastActivityAt, nowSec) {
+        RelativeTimeBuckets.of(email.lastActivityAt?.epochSecond, nowSec)
+    }
+    MaskRow(
+        email = email,
+        index = index,
+        count = count,
+        timeBucket = timeBucket,
+        highlighted = highlighted,
+        onOpen = onOpen,
+        onCopy = onCopy,
+        modifier = modifier,
+        selected = selected,
+        selectionMode = selectionMode,
+        isChecked = isChecked,
+        onLongClick = onLongClick,
+        onToggleSelection = onToggleSelection,
+        onToggleState = onToggleState,
+        onRequestArchive = onRequestArchive,
+    )
+}
+
+@Composable
+internal fun MaskRow(
+    email: MaskedEmail,
+    index: Int,
+    count: Int,
+    timeBucket: RelativeTimeBucket,
     highlighted: Boolean,
     onOpen: (MaskedEmail) -> Unit,
     onCopy: (MaskedEmail) -> Boolean,
@@ -113,10 +155,6 @@ internal fun MaskRow(
         stringResource(R.string.email_detail_delete)
     } else {
         null
-    }
-    // Key on the coarse bucket, not raw nowSec: a refresh must not re-run ICU formatting for rows whose bucket did not change.
-    val timeBucket = remember(email.lastActivityAt, nowSec) {
-        RelativeTimeBuckets.of(email.lastActivityAt?.epochSecond, nowSec)
     }
     val timeLabel = remember(timeBucket, context) {
         RelativeTime.format(context, timeBucket)
@@ -313,16 +351,18 @@ internal fun MaskRow(
                                     )
                                 }
                             }
-                            MaskRowContextMenu(
-                                expanded = contextMenuExpanded,
-                                onDismissRequest = { contextMenuExpanded = false },
-                                email = email,
-                                onCopy = onCopy,
-                                toggleActionLabel = toggleActionLabel,
-                                onToggleState = onToggleState,
-                                archiveActionLabel = archiveActionLabel,
-                                onRequestArchive = onRequestArchive,
-                            )
+                            if (contextMenuExpanded) {
+                                MaskRowContextMenu(
+                                    expanded = true,
+                                    onDismissRequest = { contextMenuExpanded = false },
+                                    email = email,
+                                    onCopy = onCopy,
+                                    toggleActionLabel = toggleActionLabel,
+                                    onToggleState = onToggleState,
+                                    archiveActionLabel = archiveActionLabel,
+                                    onRequestArchive = onRequestArchive,
+                                )
+                            }
                         }
                     }
                 }
@@ -333,12 +373,12 @@ internal fun MaskRow(
             // the local part, so a local part that does not fit is cut in the middle, never at the
             // end, and the @domain keeps its own line. Semantics carry the plain address (the drawn
             // text has wrap hints and maybe an ellipsis) and expose the real layout for tests.
-            var addressLayout by remember { mutableStateOf<TextLayoutResult?>(null) }
+            val addressLayoutRef = remember { arrayOfNulls<TextLayoutResult>(1) }
             Column(
                 modifier = Modifier.clearAndSetSemantics {
                     text = AnnotatedString(email.email)
                     getTextLayoutResult { results ->
-                        addressLayout?.let { results.add(it); true } ?: false
+                        addressLayoutRef[0]?.let { results.add(it); true } ?: false
                     }
                 },
             ) {
@@ -346,7 +386,7 @@ internal fun MaskRow(
                     text = email.localPart,
                     maxLines = if (largeFont) 3 else 1,
                     display = ::joinedLocal,
-                    onTextLayout = { addressLayout = it },
+                    onTextLayout = { addressLayoutRef[0] = it },
                 )
                 if (email.domainPart.isNotEmpty()) {
                     Text(
@@ -360,9 +400,9 @@ internal fun MaskRow(
         },
     )
 
-    if (!selectionMode && !showOverflowMenu) {
+    if (!selectionMode && !showOverflowMenu && contextMenuExpanded) {
         MaskRowContextMenu(
-            expanded = contextMenuExpanded,
+            expanded = true,
             onDismissRequest = { contextMenuExpanded = false },
             email = email,
             onCopy = onCopy,

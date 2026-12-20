@@ -11,18 +11,27 @@ import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskSort
+import com.fastmask.domain.model.MaskSortField
+import com.fastmask.domain.model.SortDirection
 import com.fastmask.domain.model.UpdateMaskedEmailParams
+import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.mask
 import java.io.IOException
 import java.time.Instant
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -34,8 +43,12 @@ class MaskedEmailListViewModelTest {
 
     private val session = FakeSessionRepository(initial = Session.ACCOUNT)
 
-    private fun vm(repo: FakeMaskedEmailRepository, savedStateHandle: SavedStateHandle = SavedStateHandle()) =
-        MaskedEmailListViewModel(repo, session, savedStateHandle)
+    private fun vm(
+        repo: FakeMaskedEmailRepository,
+        savedStateHandle: SavedStateHandle = SavedStateHandle(),
+        sortSetting: FakeMaskSortSetting = FakeMaskSortSetting(),
+        defaultDispatcher: CoroutineDispatcher = mainDispatcherRule.dispatcher,
+    ) = MaskedEmailListViewModel(repo, session, sortSetting, savedStateHandle, defaultDispatcher)
 
     private val t1: Instant = Instant.parse("2026-01-01T10:00:00Z")
     private val t2: Instant = Instant.parse("2026-02-01T10:00:00Z")
@@ -75,6 +88,7 @@ class MaskedEmailListViewModelTest {
         advanceUntilIdle()
 
         viewModel.onFilterChange(EmailFilter.ENABLED)
+        advanceUntilIdle()
 
         val ids = viewModel.uiState.value.filteredEmails.map { it.id }.toSet()
         // Previously PENDING was excluded here while the chip counted it.
@@ -96,12 +110,15 @@ class MaskedEmailListViewModelTest {
         advanceUntilIdle()
 
         viewModel.onSearchQueryChange("github")
+        advanceUntilIdle()
         assertEquals(listOf("m1"), viewModel.uiState.value.filteredEmails.map { it.id })
 
         viewModel.onSearchQueryChange("SHOP.EX")
+        advanceUntilIdle()
         assertEquals(listOf("m2"), viewModel.uiState.value.filteredEmails.map { it.id })
 
         viewModel.onSearchQueryChange("m3@")
+        advanceUntilIdle()
         assertEquals(listOf("m3"), viewModel.uiState.value.filteredEmails.map { it.id })
     }
 
@@ -116,8 +133,10 @@ class MaskedEmailListViewModelTest {
         advanceUntilIdle()
 
         viewModel.onSearchQueryChange("uniquepath")
+        advanceUntilIdle()
         assertEquals(setOf("active", "off"), viewModel.uiState.value.filteredEmails.map { it.id }.toSet())
         viewModel.onFilterChange(EmailFilter.ENABLED)
+        advanceUntilIdle()
         assertEquals(listOf("active"), viewModel.uiState.value.filteredEmails.map { it.id })
     }
 
@@ -148,6 +167,7 @@ class MaskedEmailListViewModelTest {
         advanceUntilIdle()
 
         viewModel.onSearchQueryChange("match")
+        advanceUntilIdle()
 
         assertEquals(listOf("new", "old"), viewModel.uiState.value.filteredEmails.map { it.id })
     }
@@ -629,6 +649,7 @@ class MaskedEmailListViewModelTest {
         advanceUntilIdle()
 
         viewModel.onSearchQueryChange("shop")
+        advanceUntilIdle()
         viewModel.enterSelectionMode("m1")
         assertTrue(viewModel.uiState.value.isSelectionMode)
         assertEquals(setOf("m1"), viewModel.uiState.value.selectedIds)
@@ -882,5 +903,174 @@ class MaskedEmailListViewModelTest {
         assertTrue(viewModel.uiState.value.isSelectionMode)
         assertEquals(setOf("m3"), viewModel.uiState.value.selectedIds)
         assertEquals(R.string.list_bulk_partial_error, viewModel.uiState.value.inlineError?.message)
+    }
+
+    // --- persisted sort ---------------------------------------------------
+
+    @Test
+    fun `changing sort field and direction reorders in memory and persists without network calls`() = runTest {
+        val sortSetting = FakeMaskSortSetting()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", email = "zebra@fastmail.com", forDomain = "zebra.com", createdAt = t3),
+                mask("m2", email = "alpha@fastmail.com", forDomain = "alpha.com", createdAt = t1),
+                mask("m3", email = "mid@fastmail.com", forDomain = null, createdAt = t2),
+            ),
+        )
+        val viewModel = vm(repo, sortSetting = sortSetting)
+        advanceUntilIdle()
+        assertEquals(1, repo.getCalls)
+
+        viewModel.onSortFieldChange(MaskSortField.SITE_DOMAIN)
+        advanceUntilIdle()
+
+        assertEquals(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING), viewModel.uiState.value.sort)
+        assertEquals(listOf("m2", "m1", "m3"), viewModel.uiState.value.filteredEmails.map { it.id })
+        assertEquals(listOf(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING)), sortSetting.setCalls)
+        assertEquals("sorting must not refetch from JMAP", 1, repo.getCalls)
+
+        viewModel.onSortDirectionChange(SortDirection.DESCENDING)
+        advanceUntilIdle()
+
+        assertEquals(listOf("m1", "m2", "m3"), viewModel.uiState.value.filteredEmails.map { it.id })
+        assertEquals(1, repo.getCalls)
+    }
+
+    @Test
+    fun `persisted sort is restored on startup in both online and offline cached modes`() = runTest {
+        val persisted = MaskSort(MaskSortField.CREATED_AT, SortDirection.ASCENDING)
+        val sortSetting = FakeMaskSortSetting(initial = persisted)
+        val repo = FakeMaskedEmailRepository(
+            failure = IOException("offline"),
+            cached = CachedMasks(
+                masks = listOf(
+                    mask("newest", createdAt = t3),
+                    mask("oldest", createdAt = t1),
+                    mask("middle", createdAt = t2),
+                ),
+                cachedAt = cachedAt,
+            ),
+        )
+        val viewModel = vm(repo, sortSetting = sortSetting)
+        advanceUntilIdle()
+
+        assertEquals(persisted, viewModel.uiState.value.sort)
+        assertEquals(listOf("oldest", "middle", "newest"), viewModel.uiState.value.filteredEmails.map { it.id })
+    }
+
+    // --- debouncing, immediate clear, reference reuse, and minute ticks ----
+
+    @Test
+    fun `search query updates synchronously while filtering debounces and clearing is immediate`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", description = "GitHub"),
+                mask("m2", description = "GitLab"),
+                mask("m3", description = "Stripe"),
+            ),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.onSearchQueryChange("g")
+        assertEquals("g", viewModel.uiState.value.searchQuery)
+        // Still pending debounce: appliedSearchQuery stays blank so TalkBack does not flash stale counts.
+        assertEquals("", viewModel.uiState.value.appliedSearchQuery)
+        assertEquals(3, viewModel.uiState.value.filteredEmails.size)
+
+        advanceTimeBy(MaskedEmailListViewModel.SEARCH_DEBOUNCE_MS - 1)
+        runCurrent()
+        assertEquals("", viewModel.uiState.value.appliedSearchQuery)
+
+        viewModel.onSearchQueryChange("github")
+        advanceTimeBy(MaskedEmailListViewModel.SEARCH_DEBOUNCE_MS)
+        runCurrent()
+        assertEquals("github", viewModel.uiState.value.appliedSearchQuery)
+        assertEquals(listOf("m1"), viewModel.uiState.value.filteredEmails.map { it.id })
+
+        // Clearing emits immediately without waiting for debounce.
+        viewModel.onSearchQueryChange("")
+        runCurrent()
+        assertEquals("", viewModel.uiState.value.searchQuery)
+        assertEquals("", viewModel.uiState.value.appliedSearchQuery)
+        assertEquals(3, viewModel.uiState.value.filteredEmails.size)
+    }
+
+    @Test
+    fun `unrelated state mutations reuse filteredEmails sections and filterCounts references`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED, description = "Alpha"),
+                mask("m2", state = EmailState.DISABLED, description = "Beta"),
+            ),
+        )
+        repo.beforeGet = { if (repo.getCalls == 2) gate.await() }
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val initial = viewModel.uiState.value
+        val initialFiltered = initial.filteredEmails
+        val initialSections = initial.sections
+        val initialCounts = initial.filterCounts
+
+        // 1. isLoading toggle via pull-to-refresh
+        viewModel.loadMaskedEmails()
+        runCurrent()
+        assertEquals(true, viewModel.uiState.value.isLoading)
+        assertSame(initialFiltered, viewModel.uiState.value.filteredEmails)
+        assertSame(initialSections, viewModel.uiState.value.sections)
+        assertSame(initialCounts, viewModel.uiState.value.filterCounts)
+
+        // 2. error mutation + dismissError
+        repo.failure = IOException("offline")
+        viewModel.toggleMaskState(mask("m1"))
+        runCurrent()
+        assertEquals(R.string.error_network, viewModel.uiState.value.error?.message)
+        assertSame(initialFiltered, viewModel.uiState.value.filteredEmails)
+        assertSame(initialSections, viewModel.uiState.value.sections)
+        assertSame(initialCounts, viewModel.uiState.value.filterCounts)
+
+        viewModel.dismissError()
+        assertSame(initialFiltered, viewModel.uiState.value.filteredEmails)
+        assertSame(initialSections, viewModel.uiState.value.sections)
+        assertSame(initialCounts, viewModel.uiState.value.filterCounts)
+
+        // 3. Direct copy for cachedAt and isCreatingRandom
+        val copied = initial.copy(cachedAt = cachedAt, isCreatingRandom = true)
+        assertSame(initialFiltered, copied.filteredEmails)
+        assertSame(initialSections, copied.sections)
+        assertSame(initialCounts, copied.filterCounts)
+
+        repo.failure = null
+        gate.complete(Unit)
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `minute-aligned clock tick regroups sections while uiState is collected`() = runTest {
+        var nowMs = Instant.parse("2026-06-15T12:00:00Z").toEpochMilli()
+        val maskNearBoundary = mask(
+            "boundary",
+            // 23 hours 59 minutes 30 seconds before 12:00:00Z -> TODAY at 12:00:00Z, THIS_WEEK at 12:01:00Z.
+            createdAt = Instant.ofEpochMilli(nowMs).minusSeconds(24 * 3_600L - 30L),
+        )
+        val repo = FakeMaskedEmailRepository(emails = listOf(maskNearBoundary))
+        val viewModel = vm(repo)
+        viewModel.clockMillis = { nowMs }
+        // Trigger a refresh so the initial minute tick uses our fake clock.
+        viewModel.refreshMaskedEmails()
+        advanceUntilIdle()
+
+        val collector = backgroundScope.launch { viewModel.uiState.collect() }
+        runCurrent()
+        assertEquals(listOf(MaskTimeSection.TODAY.titleRes), viewModel.uiState.value.sections.map { it.titleRes })
+
+        nowMs += MaskedEmailListViewModel.MINUTE_MS
+        advanceTimeBy(MaskedEmailListViewModel.MINUTE_MS)
+        runCurrent()
+
+        assertEquals(listOf(MaskTimeSection.THIS_WEEK.titleRes), viewModel.uiState.value.sections.map { it.titleRes })
+        collector.cancel()
     }
 }

@@ -51,6 +51,7 @@
     <string name="create_email_initial_state">초기 상태</string>
     <string name="create_email_button">마스크 이메일 생성</string>
     <string name="create_email_created">생성됨: %s</string>
+    <string name="create_email_created_and_copied">생성 및 복사됨: %s</string>
     <string name="create_email_copy_action">복사</string>
     <string name="navigate_back">뒤로</string>
 

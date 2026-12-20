@@ -1,5 +1,10 @@
 package com.fastmask.ui.list
 
+import com.fastmask.R
+import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskSort
+import com.fastmask.domain.model.MaskSortField
+import com.fastmask.domain.model.SortDirection
 import com.fastmask.testutil.mask
 import java.time.Instant
 import org.junit.Assert.assertEquals
@@ -53,5 +58,98 @@ class MaskTimeSectionTest {
             sections.map { it.section },
         )
         assertEquals(listOf("a", "b"), sections[0].items.map { it.id })
+    }
+
+    @Test
+    fun `last message sort separates never used masks and reverses buckets when ascending`() {
+        val masks = listOf(
+            mask("today", createdAt = ago(90 * 86_400L), lastMessageAt = ago(60)),
+            mask("earlier", createdAt = ago(90 * 86_400L), lastMessageAt = ago(60 * 86_400L)),
+            mask("never", createdAt = ago(60), lastMessageAt = null),
+        )
+
+        val desc = groupMasksForSort(masks, MaskSort(MaskSortField.LAST_MESSAGE, SortDirection.DESCENDING), nowSec)
+        assertEquals(
+            listOf(R.string.list_section_today, R.string.list_section_earlier, R.string.list_section_never_used),
+            desc.map { it.titleRes },
+        )
+
+        val asc = groupMasksForSort(masks.reversed(), MaskSort(MaskSortField.LAST_MESSAGE, SortDirection.ASCENDING), nowSec)
+        assertEquals(
+            listOf(R.string.list_section_never_used, R.string.list_section_earlier, R.string.list_section_today),
+            asc.map { it.titleRes },
+        )
+    }
+
+    @Test
+    fun `created date sort groups by createdAt rather than lastMessageAt`() {
+        val masks = listOf(
+            mask("oldCreatedNewMail", createdAt = ago(90 * 86_400L), lastMessageAt = ago(30)),
+            mask("newCreated", createdAt = ago(120), lastMessageAt = null),
+        )
+
+        val sections = groupMasksForSort(masks, MaskSort(MaskSortField.CREATED_AT, SortDirection.DESCENDING), nowSec)
+        assertEquals(listOf(R.string.list_section_today, R.string.list_section_earlier), sections.map { it.titleRes })
+        assertEquals(listOf("newCreated"), sections[0].items.map { it.id })
+        assertEquals(listOf("oldCreatedNewMail"), sections[1].items.map { it.id })
+    }
+
+    @Test
+    fun `status sort groups by EmailState in active-first and archived-first order`() {
+        val masks = listOf(
+            mask("archived", state = EmailState.DELETED),
+            mask("active", state = EmailState.ENABLED),
+            mask("off", state = EmailState.DISABLED),
+            mask("pending", state = EmailState.PENDING),
+        )
+
+        val activeFirst = groupMasksForSort(masks, MaskSort(MaskSortField.STATUS, SortDirection.ASCENDING), nowSec)
+        assertEquals(
+            listOf(R.string.state_enabled, R.string.state_pending, R.string.state_disabled, R.string.state_deleted),
+            activeFirst.map { it.titleRes },
+        )
+
+        val archivedFirst = groupMasksForSort(masks, MaskSort(MaskSortField.STATUS, SortDirection.DESCENDING), nowSec)
+        assertEquals(
+            listOf(R.string.state_deleted, R.string.state_disabled, R.string.state_pending, R.string.state_enabled),
+            archivedFirst.map { it.titleRes },
+        )
+    }
+
+    @Test
+    fun `site domain and email address sorts render a single flat section with no header`() {
+        val masks = listOf(mask("a"), mask("b"))
+
+        val byDomain = groupMasksForSort(masks, MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING), nowSec)
+        assertEquals(1, byDomain.size)
+        assertEquals(null, byDomain[0].titleRes)
+        assertEquals(listOf("a", "b"), byDomain[0].items.map { it.id })
+
+        val byEmail = groupMasksForSort(masks, MaskSort(MaskSortField.EMAIL_ADDRESS, SortDirection.DESCENDING), nowSec)
+        assertEquals(1, byEmail.size)
+        assertEquals(null, byEmail[0].titleRes)
+        assertEquals(listOf("a", "b"), byEmail[0].items.map { it.id })
+    }
+
+    @Test
+    fun `empty list produces no sections and all four buckets preserve enum order`() {
+        assertEquals(emptyList<MaskSection>(), groupMasksBySection(emptyList(), nowSec))
+
+        val masks = listOf(
+            mask("earlier", createdAt = ago(60 * 86_400L)),
+            mask("month", createdAt = ago(14 * 86_400L)),
+            mask("week", createdAt = ago(2 * 86_400L)),
+            mask("today", createdAt = ago(300)),
+        )
+        val sections = groupMasksBySection(masks, nowSec)
+        assertEquals(
+            listOf(
+                MaskTimeSection.TODAY,
+                MaskTimeSection.THIS_WEEK,
+                MaskTimeSection.THIS_MONTH,
+                MaskTimeSection.EARLIER,
+            ),
+            sections.map { it.section },
+        )
     }
 }
