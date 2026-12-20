@@ -788,6 +788,79 @@ class MaskedEmailDetailViewModelTest {
         releaseUpdate.complete(Unit)
         advanceUntilIdle()
     }
+
+    @Test
+    fun `toggle failure falls back to update mask error`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        repo.failure = RuntimeException("boom")
+        viewModel.disable()
+        advanceUntilIdle()
+
+        assertNull(viewModel.uiState.value.updateOperation)
+        assertEquals(
+            UiError(R.string.error_update_mask, UiErrorAction.NONE),
+            viewModel.uiState.value.error,
+        )
+    }
+
+    @Test
+    fun `stale toggle responses after switching masks are dropped`() = runTest {
+        val releaseFailure = CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED, description = "first"),
+                mask("m2", state = EmailState.ENABLED, description = "second"),
+            ),
+        )
+        val viewModel = vm(repo, "m1")
+        advanceUntilIdle()
+        val events = mutableListOf<MaskedEmailDetailEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
+
+        // Stale toggle failure for m1 after switching to m2 must not surface an error on m2.
+        repo.beforeUpdate = {
+            releaseFailure.await()
+            repo.failure = RuntimeException("boom")
+        }
+        viewModel.disable()
+        runCurrent()
+        viewModel.openEmail("m2")
+        advanceUntilIdle()
+        assertEquals("m2", viewModel.uiState.value.email?.id)
+        val loadsAfterSwitchToM2 = repo.getSingleCalls
+
+        releaseFailure.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals("m2", viewModel.uiState.value.email?.id)
+        assertNull(viewModel.uiState.value.error)
+        assertNull(viewModel.uiState.value.updateOperation)
+        assertTrue(events.isEmpty())
+        assertEquals(loadsAfterSwitchToM2, repo.getSingleCalls)
+
+        // Stale toggle success for m2 after switching back to m1 must not reload m2 or emit Updated.
+        val releaseSuccess = CompletableDeferred<Unit>()
+        repo.failure = null
+        repo.beforeUpdate = { releaseSuccess.await() }
+        viewModel.disable()
+        runCurrent()
+        viewModel.openEmail("m1")
+        advanceUntilIdle()
+        assertEquals("m1", viewModel.uiState.value.email?.id)
+        val loadsAfterSwitchToM1 = repo.getSingleCalls
+
+        releaseSuccess.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals("m1", viewModel.uiState.value.email?.id)
+        assertNull(viewModel.uiState.value.error)
+        assertNull(viewModel.uiState.value.updateOperation)
+        assertTrue(events.isEmpty())
+        assertEquals(loadsAfterSwitchToM1, repo.getSingleCalls)
+    }
 }
 
 private class ArchiveHookRepository(
