@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
@@ -51,6 +52,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -93,10 +96,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -531,7 +534,6 @@ internal fun MaskedEmailListContent(
     demoBanner: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     onDismissError: (() -> Unit)? = null,
-    initialMenuExpanded: Boolean = false,
     selectedEmailId: String? = null,
     inPane: Boolean = false,
     searchFocusRequester: FocusRequester? = null,
@@ -567,16 +569,13 @@ internal fun MaskedEmailListContent(
     val filterCounts = uiState.filterCounts
     val allMatchesCount = filterCounts[EmailFilter.ALL] ?: 0
 
-    var menuExpanded by rememberSaveable { mutableStateOf(initialMenuExpanded) }
     var sortSheetVisible by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(uiState.isSelectionMode) {
         if (uiState.isSelectionMode) {
-            menuExpanded = false
             sortSheetVisible = false
         }
     }
-    BackHandler(enabled = menuExpanded) { menuExpanded = false }
-    BackHandler(enabled = uiState.isSelectionMode && !menuExpanded) { onExitSelectionMode?.invoke() }
+    BackHandler(enabled = uiState.isSelectionMode) { onExitSelectionMode?.invoke() }
 
     val motion = MaterialTheme.motionScheme
     val collapseSpec = motion.defaultSpatialSpec<Float>()
@@ -680,6 +679,47 @@ internal fun MaskedEmailListContent(
                         )
                     }
                     val barActions: @Composable RowScope.() -> Unit = {
+                        val randomLabel = stringResource(R.string.list_random_mask)
+                        val workingDescription = stringResource(R.string.state_working)
+                        val randomFadeIn = motion.fastEffectsSpec<Float>()
+                        val randomScaleIn = motion.fastSpatialSpec<Float>()
+                        val randomFadeOut = motion.fastEffectsSpec<Float>()
+                        val randomScaleOut = motion.fastSpatialSpec<Float>()
+                        ActionTooltip(label = randomLabel) {
+                            IconButton(
+                                onClick = onRandomMask,
+                                enabled = !uiState.isCreatingRandom,
+                                modifier = Modifier
+                                    .testTag("random_mask_action")
+                                    .semantics {
+                                        contentDescription = randomLabel
+                                        if (uiState.isCreatingRandom) {
+                                            stateDescription = workingDescription
+                                        }
+                                    },
+                            ) {
+                                AnimatedContent(
+                                    targetState = uiState.isCreatingRandom,
+                                    transitionSpec = {
+                                        (fadeIn(randomFadeIn) + scaleIn(randomScaleIn, initialScale = 0.9f)) togetherWith
+                                            (fadeOut(randomFadeOut) + scaleOut(randomScaleOut, targetScale = 0.9f))
+                                    },
+                                    label = "randomMaskActionIcon",
+                                ) { loading ->
+                                    if (loading) {
+                                        LoadingIndicator(
+                                            modifier = Modifier.size(20.dp),
+                                            color = LocalContentColor.current,
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Filled.Casino,
+                                            contentDescription = null,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         if (uiState.emails.isNotEmpty() && onEnterSelectionMode != null) {
                             val selectLabel = stringResource(R.string.list_selection_select)
                             ActionTooltip(label = selectLabel) {
@@ -1015,43 +1055,17 @@ internal fun MaskedEmailListContent(
         }
         }
 
-        // Tap-outside target behind the open FAB menu. Placed above Scaffold so it covers
-        // the top app bar as well; M3 FAB menus draw no scrim, so it is invisible.
-        val closeMenuLabel = stringResource(R.string.list_fab_close_menu)
-        if (menuExpanded) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = null,
-                        indication = null,
-                        onClickLabel = closeMenuLabel,
-                        role = Role.Button,
-                    ) { menuExpanded = false },
-            )
-        }
-
-        // Placed outside Scaffold because FloatingActionButtonMenu already applies 16dp edge padding.
         if (!uiState.isSelectionMode) {
-            CreateFabMenu(
-                expanded = menuExpanded,
-                onExpandedChange = { menuExpanded = it },
+            CreateFab(
                 extended = fabExtended,
-                isCreating = uiState.isCreatingRandom,
-                onNewMask = {
-                    menuExpanded = false
-                    onNavigateToCreate()
-                },
-                onRandomMask = {
-                    menuExpanded = false
-                    onRandomMask()
-                },
+                onNewMask = onNavigateToCreate,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .navigationBarsPadding(),
-                buttonModifier = Modifier.onGloballyPositioned { coords ->
-                    onTutorialBounds(TutorialTarget.CREATE_FAB, coords.boundsInRoot())
-                },
+                    .navigationBarsPadding()
+                    .padding(16.dp)
+                    .onGloballyPositioned { coords ->
+                        onTutorialBounds(TutorialTarget.CREATE_FAB, coords.boundsInRoot())
+                    },
             )
         }
 

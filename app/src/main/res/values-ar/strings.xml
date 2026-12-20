@@ -49,6 +49,7 @@
     <string name="create_email_url_label">الرابط (اختياري)</string>
     <string name="mask_field_url_placeholder">مثال: https://example.com</string>
     <string name="create_email_initial_state">الحالة الأولية</string>
+    <string name="create_email_more_options">خيارات إضافية</string>
     <string name="create_email_button">إنشاء بريد مقنّع</string>
     <string name="create_email_created">تم الإنشاء: %s</string>
     <string name="create_email_created_and_copied">تم الإنشاء والنسخ: %s</string>

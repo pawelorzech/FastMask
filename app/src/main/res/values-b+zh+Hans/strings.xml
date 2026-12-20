@@ -49,6 +49,7 @@
     <string name="create_email_url_label">网址（可选）</string>
     <string name="mask_field_url_placeholder">例如：https://example.com</string>
     <string name="create_email_initial_state">初始状态</string>
+    <string name="create_email_more_options">更多选项</string>
     <string name="create_email_button">创建隐藏邮箱</string>
     <string name="create_email_created">已创建：%s</string>
     <string name="create_email_created_and_copied">已创建并复制：%s</string>
