@@ -273,6 +273,19 @@
     <string name="update_ready_message">Uma nova versão do FastMask foi transferida. Reiniciar leva um momento e as suas máscaras e definições são mantidas.</string>
     <string name="update_ready_install">Reiniciar agora</string>
     <string name="update_ready_later">Mais tarde</string>
+    <string name="email_list_no_matches_query">Nenhuma máscara corresponde à sua pesquisa.</string>
+    <string name="email_list_no_matches_query_any">Nenhuma máscara corresponde à sua pesquisa em nenhum estado.</string>
+    <string name="email_list_no_matches_filter">Nenhuma máscara em %1$s.</string>
+    <string name="email_list_show_all">Mostrar todos</string>
+    <string name="email_list_show_all_matches">Mostrar em Todos (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%1$d em %2$s</string>
+    <string name="email_list_result_count_other_statuses">%1$d em %2$s · %3$d em Todos</string>
+    <string name="email_list_result_count_none">0 resultados em qualquer estado</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="one">Nenhuma máscara em %1$s corresponde à sua pesquisa. %2$d resultado em Todos.</item>
+        <item quantity="many">Nenhuma máscara em %1$s corresponde à sua pesquisa. %2$d resultados em Todos.</item>
+        <item quantity="other">Nenhuma máscara em %1$s corresponde à sua pesquisa. %2$d resultados em Todos.</item>
+    </plurals>
     <string name="quick_mask_notification_rationale_title">Ativar notificações de máscara rápida?</string>
     <string name="quick_mask_notification_rationale_message">O FastMask só envia notificações para confirmar uma máscara rápida e oferecer o botão Desfazer. Seu endereço mascarado nunca aparece nas notificações.</string>
     <string name="quick_mask_notification_rationale_confirm">Permitir</string>

@@ -273,6 +273,19 @@
     <string name="update_ready_message">È stata scaricata una nuova versione di FastMask. Il riavvio richiede un attimo e le tue maschere e impostazioni vengono conservate.</string>
     <string name="update_ready_install">Riavvia ora</string>
     <string name="update_ready_later">Più tardi</string>
+    <string name="email_list_no_matches_query">Nessuna maschera corrisponde alla ricerca.</string>
+    <string name="email_list_no_matches_query_any">Nessuna maschera corrisponde alla ricerca in nessuno stato.</string>
+    <string name="email_list_no_matches_filter">Nessuna maschera in %1$s.</string>
+    <string name="email_list_show_all">Mostra tutte</string>
+    <string name="email_list_show_all_matches">Mostra in Tutte (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%1$d in %2$s</string>
+    <string name="email_list_result_count_other_statuses">%1$d in %2$s · %3$d in Tutte</string>
+    <string name="email_list_result_count_none">0 risultati in qualsiasi stato</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="one">Nessuna maschera in %1$s corrisponde alla ricerca. %2$d risultato in Tutte.</item>
+        <item quantity="many">Nessuna maschera in %1$s corrisponde alla ricerca. %2$d risultati in Tutte.</item>
+        <item quantity="other">Nessuna maschera in %1$s corrisponde alla ricerca. %2$d risultati in Tutte.</item>
+    </plurals>
     <string name="quick_mask_notification_rationale_title">Attivare le notifiche di maschera rapida?</string>
     <string name="quick_mask_notification_rationale_message">FastMask invia notifiche solo per confermare una maschera rapida e mostrare il pulsante Annulla. Il tuo indirizzo mascherato non viene mai mostrato nelle notifiche.</string>
     <string name="quick_mask_notification_rationale_confirm">Consenti</string>

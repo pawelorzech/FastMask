@@ -275,6 +275,20 @@
     <string name="update_ready_message">Загружена новая версия FastMask. Перезапуск займёт мгновение, ваши маски и настройки сохранятся.</string>
     <string name="update_ready_install">Перезапустить</string>
     <string name="update_ready_later">Позже</string>
+    <string name="email_list_no_matches_query">Ни одна маска не соответствует поиску.</string>
+    <string name="email_list_no_matches_query_any">Ни одна маска ни в одном статусе не соответствует поиску.</string>
+    <string name="email_list_no_matches_filter">Нет масок в разделе «%1$s».</string>
+    <string name="email_list_show_all">Показать все</string>
+    <string name="email_list_show_all_matches">Показать во Всех (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%1$d в «%2$s»</string>
+    <string name="email_list_result_count_other_statuses">%1$d в «%2$s» · %3$d во Всех</string>
+    <string name="email_list_result_count_none">0 совпадений во всех статусах</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="one">В разделе «%1$s» нет масок по вашему запросу. %2$d совпадение во Всех.</item>
+        <item quantity="few">В разделе «%1$s» нет масок по вашему запросу. %2$d совпадения во Всех.</item>
+        <item quantity="many">В разделе «%1$s» нет масок по вашему запросу. %2$d совпадений во Всех.</item>
+        <item quantity="other">В разделе «%1$s» нет масок по вашему запросу. %2$d совпадения во Всех.</item>
+    </plurals>
     <string name="quick_mask_notification_rationale_title">Включить уведомления быстрой маски?</string>
     <string name="quick_mask_notification_rationale_message">FastMask отправляет уведомления только для подтверждения быстрой маски и показа кнопки «Отменить». Ваш замаскированный адрес никогда не отображается в уведомлениях.</string>
     <string name="quick_mask_notification_rationale_confirm">Разрешить</string>
