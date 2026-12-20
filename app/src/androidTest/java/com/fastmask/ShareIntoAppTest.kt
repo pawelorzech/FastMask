@@ -142,12 +142,12 @@ class ShareIntoAppTest {
     }
 
     @Test
-    fun aShareWhileSignedOutStaysOnWelcomeAndIsNotRememberedForLater() {
+    fun aShareWhileSignedOutStaysOnLoginAndIsNotRememberedForLater() {
         deliverShare(SHARED_LINK)
         composeRule.waitForIdle()
 
         assertFalse("a signed-out share must not open the create form", createScreenShown())
-        composeRule.onNodeWithText(string(R.string.welcome_signin_cta)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.login_button)).assertIsDisplayed()
 
         // The share was told "no" (a toast), not parked: the demo entered afterwards
         // must not suddenly act on a link shared minutes earlier.

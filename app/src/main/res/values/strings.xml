@@ -11,7 +11,7 @@
     <string name="login_api_token_label">API Token</string>
     <string name="login_api_token_placeholder">Paste your Fastmail API token</string>
     <string name="login_paste_button">Paste</string>
-    <string name="login_button">Unlock</string>
+    <string name="login_button">Sign in</string>
     <string name="login_show_token">Show token</string>
     <string name="login_hide_token">Hide token</string>
     <string name="login_instructions_title">How to get your API token</string>

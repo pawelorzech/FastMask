@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -44,6 +45,7 @@ class LoginScreenGuideUiTest {
         isModal: Boolean = false,
         settingsOpenFailed: Boolean = false,
         onOpenTokenSettings: () -> Unit = {},
+        onBack: (() -> Unit)? = if (isModal) ({}) else null,
     ) {
         composeRule.setContent {
             FastMaskTheme {
@@ -57,7 +59,7 @@ class LoginScreenGuideUiTest {
                     onLogin = {},
                     onOpenTokenSettings = onOpenTokenSettings,
                     onEnterDemo = {},
-                    onBack = {},
+                    onBack = onBack,
                     isModal = isModal,
                 )
             }
@@ -66,27 +68,41 @@ class LoginScreenGuideUiTest {
     }
 
     @Test
-    fun firstRunOpensGuideAndShowsPromotedTokenSettingsWithoutDuplication() {
+    fun firstRunStartsWithCollapsedGuideSignInLabelAndNoBackButton() {
         renderContent(isModal = false)
 
-        composeRule.onNodeWithText(str(R.string.login_button)).assertIsNotEnabled()
+        assertEquals("Sign in", str(R.string.login_button))
+        composeRule.onNodeWithText("Sign in").assertIsDisplayed().assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription(str(R.string.navigate_back)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(str(R.string.action_close)).assertDoesNotExist()
+
         composeRule.onAllNodesWithText(str(R.string.login_open_token_settings))
             .assertCountEquals(1)
             .onFirst()
             .assertIsDisplayed()
             .assertIsEnabled()
 
+        // HowToCard is collapsed by default on initial load.
+        composeRule.onNodeWithText(str(R.string.login_instructions_step1)).assertDoesNotExist()
+        composeRule.onNodeWithText(str(R.string.login_try_demo)).performScrollTo().assertIsDisplayed()
+
+        // Expanding HowToCard reveals all five steps.
+        composeRule.onNodeWithText(str(R.string.login_instructions_title)).performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText(str(R.string.login_instructions_step1)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.login_instructions_step2)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.login_instructions_step3)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.login_instructions_step4)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.login_instructions_step5)).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(str(R.string.login_try_demo)).performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun modalModeKeepsGuideCollapsedAndShowsPromotedTokenSettings() {
+    fun modalModeShowsCloseButtonKeepsGuideCollapsedAndHidesDemo() {
         renderContent(isModal = true)
+
+        composeRule.onNodeWithContentDescription(str(R.string.action_close)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(str(R.string.navigate_back)).assertDoesNotExist()
+        composeRule.onNodeWithText("Sign in").assertIsDisplayed().assertIsNotEnabled()
 
         composeRule.onAllNodesWithText(str(R.string.login_open_token_settings))
             .assertCountEquals(1)
@@ -97,6 +113,58 @@ class LoginScreenGuideUiTest {
         composeRule.onNodeWithText(str(R.string.login_instructions_step1)).assertDoesNotExist()
         composeRule.onNodeWithText(str(R.string.login_instructions_step3)).assertDoesNotExist()
         composeRule.onNodeWithText(str(R.string.login_try_demo)).assertDoesNotExist()
+    }
+
+    @Test
+    fun loginScreenHidesBackButtonWhenRootAndEntersDemoOnTap() {
+        var enteredDemo = false
+        val viewModel = LoginViewModel(FakeSessionRepository())
+        composeRule.setContent {
+            FastMaskTheme {
+                LoginScreen(
+                    onLoginSuccess = {},
+                    onEnterDemo = { enteredDemo = true },
+                    isModal = false,
+                    onNavigateBack = null,
+                    viewModel = viewModel,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription(str(R.string.navigate_back)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(str(R.string.action_close)).assertDoesNotExist()
+        assertEquals("Unlock", str(R.string.app_lock_unlock))
+        assertEquals("Unlock", str(R.string.settings_colors_unlock))
+
+        composeRule.onNodeWithText(str(R.string.login_try_demo)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertTrue("tapping Try demo should invoke onEnterDemo", enteredDemo)
+    }
+
+    @Test
+    fun loginScreenShowsCloseButtonAndHidesDemoWhenModal() {
+        var closed = false
+        val viewModel = LoginViewModel(FakeSessionRepository())
+        composeRule.setContent {
+            FastMaskTheme {
+                LoginScreen(
+                    onLoginSuccess = {},
+                    onEnterDemo = {},
+                    isModal = true,
+                    onNavigateBack = { closed = true },
+                    viewModel = viewModel,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(str(R.string.login_try_demo)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(str(R.string.action_close))
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+        assertTrue("tapping Close should invoke onNavigateBack", closed)
     }
 
     @Test
@@ -115,26 +183,25 @@ class LoginScreenGuideUiTest {
                     onLogin = {},
                     onOpenTokenSettings = {},
                     onEnterDemo = {},
-                    onBack = {},
+                    onBack = null,
                     isModal = false,
                 )
             }
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText(str(R.string.login_instructions_step1)).performScrollTo().assertIsDisplayed()
+        // Starts collapsed by default.
+        composeRule.onNodeWithText(str(R.string.login_instructions_step1)).assertDoesNotExist()
+        composeRule.onNodeWithText(str(R.string.login_open_token_settings)).performScrollTo().assertIsDisplayed()
 
-        // Collapse HowToCard and verify collapsed state survives restoration.
+        // Expand HowToCard and verify expanded state survives restoration.
         composeRule.onNodeWithText(str(R.string.login_instructions_title)).performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(str(R.string.login_instructions_step1)).assertDoesNotExist()
+        composeRule.onNodeWithText(str(R.string.login_instructions_step1)).performScrollTo().assertIsDisplayed()
 
         restorationTester.emulateSavedInstanceStateRestore()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(str(R.string.login_instructions_step1)).assertDoesNotExist()
-
-        // Promoted button stays accessible even while HowToCard is collapsed.
-        composeRule.onNodeWithText(str(R.string.login_open_token_settings)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.login_instructions_step1)).performScrollTo().assertIsDisplayed()
     }
 
     @Test
@@ -142,12 +209,13 @@ class LoginScreenGuideUiTest {
         renderContent(uiState = LoginUiState(token = "fmu1-example"), isModal = false)
 
         composeRule.onNodeWithText(str(R.string.login_button)).assertIsEnabled()
-        composeRule.onAllNodesWithText(str(R.string.login_open_token_settings)).assertCountEquals(1)
+        // While HowToCard is collapsed, the promoted button is hidden so no token settings button shows.
+        composeRule.onNodeWithText(str(R.string.login_open_token_settings)).assertDoesNotExist()
 
-        // Collapsing HowToCard removes the card's button, confirming the promoted button is hidden.
+        // Expanding HowToCard reveals the card's token settings action.
         composeRule.onNodeWithText(str(R.string.login_instructions_title)).performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(str(R.string.login_open_token_settings)).assertDoesNotExist()
+        composeRule.onAllNodesWithText(str(R.string.login_open_token_settings)).assertCountEquals(1)
     }
 
     @Test
