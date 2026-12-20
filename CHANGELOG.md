@@ -6,6 +6,21 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.19.0] — 2026-12-20
+
+### Added
+- Multi-select mode in the mask list with batched enable, disable and archive (confirmation, undo, partial-failure report).
+- Persisted sort sheet (last activity, last message, created, site, address, status).
+- Search shows per-filter counts and offers create-for-query and show-all in empty states; the create screen shows a banner when a mask for the domain already exists.
+- Quick Mask notification can label the new mask; Settings has a Quick Access section; the notification prompt waits for first Quick Mask use; the sign-in guide links to Fastmail token settings.
+
+### Changed
+- Token and cache storage moved to Android Keystore AES-GCM with migration from the old store.
+- Refresh uses JMAP MaskedEmail/changes delta sync; updates are batched.
+
+### Build
+- `versionCode` 45 → 46, `versionName` "1.18.3" → "1.19.0".
+
 ## [1.18.3] — 2026-12-17
 
 ### Fixed

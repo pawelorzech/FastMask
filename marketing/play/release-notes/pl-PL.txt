@@ -1,8 +1,8 @@
-Nowości w 1.18.3
+Nowości w 1.19.0
 
-• Wiersze masek są czytelniejsze: stan i czas pod adresem, a kopiowanie kończy się ptaszkiem
-• Filtr bez wyników podpowiada „Wszystkie”, a pusta lista ma jeden przycisk Nowa maska
-• Kopiowanie potwierdza się tylko wtedy, gdy schowek przyjął adres
-• Domeny spoza alfabetu łacińskiego działają przy maskach przypisanych do strony
-• Wylogowanie w trakcie eksportu CSV nie pokazuje już błędu
-• Spokojniejsze animacje, kolory zmieniają się od razu
+• Zaznacz kilka masek i włącz, wyłącz albo zarchiwizuj je jednym ruchem
+• Sortuj listę po aktywności, dacie, stronie lub adresie
+• Wyszukiwarka pokazuje liczby w filtrach i podpowiada maskę dla wpisanej frazy
+• Przy tworzeniu maski dostaniesz ostrzeżenie, gdy dla tej strony już jakaś jest
+• Szybką maskę nazwiesz prosto z powiadomienia, a w Ustawieniach jest sekcja Szybki dostęp
+• Szybsze odświeżanie i pewniejsze przechowywanie tokenu
