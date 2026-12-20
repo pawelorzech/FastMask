@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AlternateEmail
-import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -68,11 +67,11 @@ import com.fastmask.ui.adaptive.FastMaskAdaptiveInfo
 import com.fastmask.ui.adaptive.FastMaskAdaptiveRules
 import com.fastmask.ui.adaptive.currentFastMaskAdaptiveInfo
 import com.fastmask.ui.adaptive.fastMaskKeyShortcuts
-import com.fastmask.ui.components.ConfirmDialog
+import com.fastmask.ui.components.ArchiveMaskDialog
+import com.fastmask.ui.components.DiscardChangesDialog
 import com.fastmask.ui.components.expressive.MorphingShape
 import com.fastmask.ui.create.CreateMaskedEmailScreen
 import com.fastmask.ui.create.CreateMaskedEmailViewModel
-import com.fastmask.ui.detail.DiscardChangesDialog
 import com.fastmask.ui.detail.MaskedEmailDetailScreen
 import com.fastmask.ui.detail.MaskedEmailDetailViewModel
 import com.fastmask.ui.list.ListResult
@@ -162,12 +161,7 @@ fun MasksWorkspace(
         }
     }
     if (archiveTarget != null) {
-        ConfirmDialog(
-            icon = Icons.Filled.Archive,
-            title = stringResource(R.string.email_detail_delete_dialog_title),
-            message = stringResource(R.string.email_detail_delete_dialog_message),
-            confirmText = stringResource(R.string.email_detail_delete_confirm),
-            dismissText = stringResource(R.string.action_cancel),
+        ArchiveMaskDialog(
             onConfirm = {
                 keyboardArchiveConfirmId = null
                 listViewModel.archiveMask(archiveTarget)
