@@ -55,9 +55,9 @@ import com.fastmask.ui.adaptive.ProvideFastMaskAdaptiveInfo
 import com.fastmask.ui.lock.LockScreen
 import com.fastmask.ui.lock.AppLockGate
 import com.fastmask.ui.navigation.FastMaskNavHost
-import com.fastmask.ui.navigation.NavRoutes
 import com.fastmask.ui.navigation.PendingShare
 import com.fastmask.ui.navigation.RoutePendingShare
+import com.fastmask.ui.routes.NavRoutes
 import com.fastmask.ui.theme.FastMaskTheme
 import com.fastmask.data.review.ReviewPrompter
 import com.fastmask.data.update.AppUpdateController
