@@ -295,15 +295,31 @@ class CreateMaskedEmailViewModelTest {
     // --- the discard guard reads the state, not the screen -----------------
 
     @Test
-    fun `any typed field makes the form dirty`() = runTest {
+    fun `any edited field or non-default initial state makes the form dirty`() = runTest {
         val clean = CreateMaskedEmailUiState()
         assertFalse(clean.isDirty)
         assertEquals(true, clean.copy(emailPrefix = "a").isDirty)
         assertEquals(true, clean.copy(forDomain = "a.com").isDirty)
         assertEquals(true, clean.copy(description = "d").isDirty)
         assertEquals(true, clean.copy(url = "https://a.com").isDirty)
-        // Picking Disabled alone is not typed input worth a discard dialog.
-        assertFalse(clean.copy(initialState = EmailState.DISABLED).isDirty)
+        assertTrue(clean.copy(initialState = EmailState.DISABLED).isDirty)
+    }
+
+    @Test
+    fun `toggling initial state marks the form dirty until restored or reset`() = runTest {
+        val viewModel = vm(FakeMaskedEmailRepository())
+        assertFalse(viewModel.uiState.value.isDirty)
+
+        viewModel.onStateChange(EmailState.DISABLED)
+        assertTrue(viewModel.uiState.value.isDirty)
+
+        viewModel.onStateChange(EmailState.ENABLED)
+        assertFalse(viewModel.uiState.value.isDirty)
+
+        viewModel.onStateChange(EmailState.DISABLED)
+        viewModel.resetForm()
+        assertFalse(viewModel.uiState.value.isDirty)
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.initialState)
     }
 
     @Test

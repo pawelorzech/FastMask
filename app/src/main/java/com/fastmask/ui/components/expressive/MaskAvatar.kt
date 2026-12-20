@@ -8,19 +8,39 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.RoundedPolygon
+import androidx.graphics.shapes.toPath
 import com.fastmask.domain.model.EmailState
 import com.fastmask.ui.theme.FastMaskTheme
+
+private class RoundedPolygonShape(private val polygon: RoundedPolygon) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val path = polygon.toPath().asComposePath()
+        val matrix = Matrix().apply { scale(size.width, size.height) }
+        path.transform(matrix)
+        return Outline.Generic(path)
+    }
+}
 
 private val MaskAvatarPolygons: List<RoundedPolygon> = listOf(
     MaterialShapes.Cookie4Sided,
@@ -32,6 +52,8 @@ private val MaskAvatarPolygons: List<RoundedPolygon> = listOf(
     MaterialShapes.Cookie6Sided,
     MaterialShapes.Triangle,
 )
+
+internal val MaskAvatarShapes: List<Shape> = MaskAvatarPolygons.map(::RoundedPolygonShape)
 
 internal fun maskAvatarShapeIndex(seedText: String, shapeCount: Int): Int =
     Math.floorMod(seedText.hashCode(), shapeCount)
@@ -47,9 +69,7 @@ fun MaskAvatar(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
 ) {
-    val polygons = MaskAvatarPolygons
-    val polygon = polygons[maskAvatarShapeIndex(seedText, polygons.size)]
-    val shape = polygon.toShape()
+    val shape = MaskAvatarShapes[maskAvatarShapeIndex(seedText, MaskAvatarShapes.size)]
     val pair = state.statusColors()
     Box(
         modifier = modifier
