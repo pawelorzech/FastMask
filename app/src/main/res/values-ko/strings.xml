@@ -13,7 +13,7 @@
     <string name="login_instructions_title">API 토큰 얻는 방법:</string>
     <string name="login_instructions_step1">1. Fastmail 웹 앱에 로그인</string>
     <string name="login_instructions_step2">2. 설정 > 개인정보 및 보안으로 이동</string>
-    <string name="login_instructions_step3">3. 통합 > API 토큰 클릭</string>
+    <string name="login_instructions_step3">연결된 앱 및 API 토큰 → API 토큰 관리</string>
     <string name="login_instructions_step4">4. \"Masked Email\" 범위로 새 토큰 생성</string>
     <string name="login_instructions_step5">5. 토큰을 복사하여 위에 붙여넣기</string>
     <string name="login_open_token_settings">Fastmail 토큰 설정 열기</string>

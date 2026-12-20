@@ -13,7 +13,7 @@
     <string name="login_instructions_title">كيفية الحصول على رمز API:</string>
     <string name="login_instructions_step1">١. سجّل الدخول إلى تطبيق Fastmail</string>
     <string name="login_instructions_step2">٢. انتقل إلى الإعدادات > الخصوصية والأمان</string>
-    <string name="login_instructions_step3">٣. انقر على التكاملات > رموز API</string>
+    <string name="login_instructions_step3">التطبيقات المتصلة ورموز API → إدارة رموز API</string>
     <string name="login_instructions_step4">٤. أنشئ رمزاً جديداً بصلاحية \"Masked Email\"</string>
     <string name="login_instructions_step5">٥. انسخ الرمز والصقه أعلاه</string>
     <string name="login_open_token_settings">فتح إعدادات رموز Fastmail</string>

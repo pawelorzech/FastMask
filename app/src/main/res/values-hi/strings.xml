@@ -13,7 +13,7 @@
     <string name="login_instructions_title">अपना API टोकन कैसे प्राप्त करें:</string>
     <string name="login_instructions_step1">1. Fastmail वेब ऐप में लॉग इन करें</string>
     <string name="login_instructions_step2">2. सेटिंग्स > गोपनीयता और सुरक्षा पर जाएं</string>
-    <string name="login_instructions_step3">3. इंटीग्रेशन > API टोकन पर क्लिक करें</string>
+    <string name="login_instructions_step3">कनेक्ट किए गए ऐप्स और API टोकन → API टोकन प्रबंधित करें</string>
     <string name="login_instructions_step4">4. \"Masked Email\" स्कोप के साथ एक नया टोकन बनाएं</string>
     <string name="login_instructions_step5">5. टोकन कॉपी करें और ऊपर पेस्ट करें</string>
     <string name="login_open_token_settings">Fastmail टोकन सेटिंग्स खोलें</string>
