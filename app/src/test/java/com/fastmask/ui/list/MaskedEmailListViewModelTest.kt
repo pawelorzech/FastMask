@@ -961,6 +961,40 @@ class MaskedEmailListViewModelTest {
     }
 
     @Test
+    fun `filterCounts scope to applied search query while activeCount stays account-wide`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("active1", state = EmailState.ENABLED, description = "GitHub"),
+                mask("active2", state = EmailState.PENDING, description = "Bank alert"),
+                mask("archived", state = EmailState.DELETED, description = "Old bank"),
+            ),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        assertEquals(2, viewModel.uiState.value.activeCount)
+        assertEquals(3, viewModel.uiState.value.filterCounts[EmailFilter.ALL])
+        assertEquals(2, viewModel.uiState.value.filterCounts[EmailFilter.ENABLED])
+        assertEquals(1, viewModel.uiState.value.filterCounts[EmailFilter.DELETED])
+
+        viewModel.onSearchQueryChange("bank")
+        advanceUntilIdle()
+
+        assertEquals(2, viewModel.uiState.value.activeCount)
+        assertEquals(2, viewModel.uiState.value.filterCounts[EmailFilter.ALL])
+        assertEquals(1, viewModel.uiState.value.filterCounts[EmailFilter.ENABLED])
+        assertEquals(0, viewModel.uiState.value.filterCounts[EmailFilter.DISABLED])
+        assertEquals(1, viewModel.uiState.value.filterCounts[EmailFilter.DELETED])
+
+        viewModel.onSearchQueryChange("")
+        runCurrent()
+
+        assertEquals(2, viewModel.uiState.value.activeCount)
+        assertEquals(3, viewModel.uiState.value.filterCounts[EmailFilter.ALL])
+        assertEquals(2, viewModel.uiState.value.filterCounts[EmailFilter.ENABLED])
+    }
+
+    @Test
     fun `unrelated state mutations reuse filteredEmails sections and filterCounts references`() = runTest {
         val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
         val repo = FakeMaskedEmailRepository(

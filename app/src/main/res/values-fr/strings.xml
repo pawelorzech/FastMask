@@ -273,6 +273,19 @@
     <string name="update_ready_message">Une nouvelle version de FastMask a été téléchargée. Le redémarrage prend un instant et vos masques et réglages sont conservés.</string>
     <string name="update_ready_install">Redémarrer maintenant</string>
     <string name="update_ready_later">Plus tard</string>
+    <string name="email_list_no_matches_query">Aucun alias ne correspond à votre recherche.</string>
+    <string name="email_list_no_matches_query_any">Aucun alias ne correspond à votre recherche, quel que soit le statut.</string>
+    <string name="email_list_no_matches_filter">Aucun alias dans %1$s.</string>
+    <string name="email_list_show_all">Tout afficher</string>
+    <string name="email_list_show_all_matches">Afficher dans Tous (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%1$d dans %2$s</string>
+    <string name="email_list_result_count_other_statuses">%1$d dans %2$s · %3$d dans Tous</string>
+    <string name="email_list_result_count_none">0 résultat dans tous les statuts</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="one">Aucun alias dans %1$s ne correspond à votre recherche. %2$d résultat dans Tous.</item>
+        <item quantity="many">Aucun alias dans %1$s ne correspond à votre recherche. %2$d résultats dans Tous.</item>
+        <item quantity="other">Aucun alias dans %1$s ne correspond à votre recherche. %2$d résultats dans Tous.</item>
+    </plurals>
     <string name="quick_mask_notification_rationale_title">Activer les notifications de masque rapide ?</string>
     <string name="quick_mask_notification_rationale_message">FastMask envoie des notifications uniquement pour confirmer un masque rapide et proposer le bouton Annuler. Votre adresse masquée n\'apparaît jamais dans les notifications.</string>
     <string name="quick_mask_notification_rationale_confirm">Autoriser</string>

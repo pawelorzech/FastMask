@@ -7,18 +7,24 @@ import org.junit.Test
 
 class EmailFilterTest {
 
-    private fun mask(id: String, state: EmailState) = MaskedEmail(
+    private fun mask(
+        id: String,
+        state: EmailState,
+        forDomain: String? = null,
+        description: String? = null,
+        url: String? = null,
+    ) = MaskedEmail(
         id = id, email = "$id@fastmail.com", state = state,
-        forDomain = null, description = null, createdBy = null,
-        url = null, emailPrefix = null, createdAt = null, lastMessageAt = null,
+        forDomain = forDomain, description = description, createdBy = null,
+        url = url, emailPrefix = null, createdAt = null, lastMessageAt = null,
     )
 
     private val masks = listOf(
-        mask("a", EmailState.ENABLED),
-        mask("b", EmailState.PENDING),
-        mask("c", EmailState.DISABLED),
-        mask("d", EmailState.DELETED),
-        mask("e", EmailState.ENABLED),
+        mask("a", EmailState.ENABLED, forDomain = "github.com"),
+        mask("b", EmailState.PENDING, description = "Banking alerts"),
+        mask("c", EmailState.DISABLED, url = "https://billing.example.org/bank"),
+        mask("d", EmailState.DELETED, description = "Old bank account"),
+        mask("e", EmailState.ENABLED, forDomain = "shop.example.com"),
     )
 
     @Test
@@ -52,6 +58,55 @@ class EmailFilterTest {
         val counts = EmailFilter.countsOf(large)
         EmailFilter.entries.forEach { filter ->
             assertEquals(filter.name, large.count(filter::matches), counts[filter])
+        }
+    }
+
+    @Test
+    fun `blank and whitespace queries keep account totals`() {
+        val totals = EmailFilter.countsOf(masks)
+        assertEquals(totals, EmailFilter.countsOf(masks, ""))
+        assertEquals(totals, EmailFilter.countsOf(masks, "   \t  "))
+    }
+
+    @Test
+    fun `non-blank query scopes counts across email description domain and url`() {
+        val bankCounts = EmailFilter.countsOf(masks, "BANK")
+        assertEquals(3, bankCounts[EmailFilter.ALL])
+        assertEquals(1, bankCounts[EmailFilter.ENABLED])
+        assertEquals(1, bankCounts[EmailFilter.DISABLED])
+        assertEquals(1, bankCounts[EmailFilter.DELETED])
+
+        val domainCounts = EmailFilter.countsOf(masks, "github.com")
+        assertEquals(1, domainCounts[EmailFilter.ALL])
+        assertEquals(1, domainCounts[EmailFilter.ENABLED])
+        assertEquals(0, domainCounts[EmailFilter.DISABLED])
+        assertEquals(0, domainCounts[EmailFilter.DELETED])
+
+        val emailCounts = EmailFilter.countsOf(masks, "d@fastmail")
+        assertEquals(1, emailCounts[EmailFilter.ALL])
+        assertEquals(0, emailCounts[EmailFilter.ENABLED])
+        assertEquals(0, emailCounts[EmailFilter.DISABLED])
+        assertEquals(1, emailCounts[EmailFilter.DELETED])
+    }
+
+    @Test
+    fun `non-matching query produces zero for every filter`() {
+        val counts = EmailFilter.countsOf(masks, "zzzz-no-match")
+        EmailFilter.entries.forEach { filter ->
+            assertEquals(filter.name, 0, counts[filter])
+        }
+    }
+
+    @Test
+    fun `query-scoped counts never exceed account totals`() {
+        val totals = EmailFilter.countsOf(masks)
+        for (query in listOf("", " ", "bank", "example", "d@", "no-match")) {
+            val scoped = EmailFilter.countsOf(masks, query)
+            EmailFilter.entries.forEach { filter ->
+                val count = scoped.getValue(filter)
+                val total = totals.getValue(filter)
+                assert(count <= total) { "Expected $count <= $total for $filter with query='$query'" }
+            }
         }
     }
 }

@@ -279,6 +279,22 @@
     <string name="update_ready_message">تم تنزيل إصدار جديد من FastMask. تستغرق إعادة التشغيل لحظة، وسيتم الاحتفاظ بأقنعتك وإعداداتك.</string>
     <string name="update_ready_install">إعادة التشغيل الآن</string>
     <string name="update_ready_later">لاحقًا</string>
+    <string name="email_list_no_matches_query">لا توجد عناوين مقنَّعة تطابق بحثك.</string>
+    <string name="email_list_no_matches_query_any">لا توجد عناوين مقنَّعة تطابق بحثك في أي حالة.</string>
+    <string name="email_list_no_matches_filter">لا توجد عناوين مقنَّعة في %1$s.</string>
+    <string name="email_list_show_all">عرض الكل</string>
+    <string name="email_list_show_all_matches">عرض في الكل (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%1$d في %2$s</string>
+    <string name="email_list_result_count_other_statuses">%1$d في %2$s · %3$d في الكل</string>
+    <string name="email_list_result_count_none">0 نتائج في أي حالة</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="zero">لا توجد عناوين مقنَّعة في %1$s تطابق بحثك. %2$d نتيجة في الكل.</item>
+        <item quantity="one">لا توجد عناوين مقنَّعة في %1$s تطابق بحثك. نتيجة واحدة (%2$d) في الكل.</item>
+        <item quantity="two">لا توجد عناوين مقنَّعة في %1$s تطابق بحثك. نتيجتان (%2$d) في الكل.</item>
+        <item quantity="few">لا توجد عناوين مقنَّعة في %1$s تطابق بحثك. %2$d نتائج في الكل.</item>
+        <item quantity="many">لا توجد عناوين مقنَّعة في %1$s تطابق بحثك. %2$d نتيجة في الكل.</item>
+        <item quantity="other">لا توجد عناوين مقنَّعة في %1$s تطابق بحثك. %2$d نتيجة في الكل.</item>
+    </plurals>
     <string name="quick_mask_notification_rationale_title">تفعيل إشعارات القناع السريع؟</string>
     <string name="quick_mask_notification_rationale_message">يرسل FastMask إشعارات فقط لتأكيد القناع السريع وتوفير زر التراجع. لا يظهر عنوانك المقنّع في الإشعارات أبداً.</string>
     <string name="quick_mask_notification_rationale_confirm">سماح</string>

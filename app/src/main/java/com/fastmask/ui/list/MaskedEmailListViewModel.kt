@@ -245,9 +245,11 @@ class MaskedEmailListViewModel @Inject constructor(
         val emailsWithCountsFlow = emailsFlow
             .map { emails ->
                 withContext(defaultDispatcher) {
+                    val accountCounts = EmailFilter.countsOf(emails)
                     EmailsWithCounts(
                         emails = emails,
-                        filterCounts = EmailFilter.countsOf(emails),
+                        accountFilterCounts = accountCounts,
+                        activeCount = accountCounts[EmailFilter.ENABLED] ?: 0,
                     )
                 }
             }
@@ -259,9 +261,15 @@ class MaskedEmailListViewModel @Inject constructor(
             sortFlow,
         ) { emailsWithCounts, query, filter, sort ->
             withContext(defaultDispatcher) {
+                val filterCounts = if (query.isBlank()) {
+                    emailsWithCounts.accountFilterCounts
+                } else {
+                    EmailFilter.countsOf(emailsWithCounts.emails, query)
+                }
                 FilteredWithCounts(
                     emails = emailsWithCounts.emails,
-                    filterCounts = emailsWithCounts.filterCounts,
+                    filterCounts = filterCounts,
+                    activeCount = emailsWithCounts.activeCount,
                     appliedQuery = query,
                     sort = sort,
                     filteredEmails = filterMasks(emailsWithCounts.emails, query, filter)
@@ -281,6 +289,7 @@ class MaskedEmailListViewModel @Inject constructor(
                     filteredEmails = filtered.filteredEmails,
                     sections = groupMasksForSort(filtered.filteredEmails, filtered.sort, nowSec),
                     filterCounts = filtered.filterCounts,
+                    activeCount = filtered.activeCount,
                 )
             }
         }
@@ -294,6 +303,7 @@ class MaskedEmailListViewModel @Inject constructor(
                         filteredEmails = derived.filteredEmails,
                         sections = derived.sections,
                         filterCounts = derived.filterCounts,
+                        activeCount = derived.activeCount,
                     )
                 }
             }
@@ -458,12 +468,14 @@ class MaskedEmailListViewModel @Inject constructor(
 
     private data class EmailsWithCounts(
         val emails: List<MaskedEmail>,
-        val filterCounts: Map<EmailFilter, Int>,
+        val accountFilterCounts: Map<EmailFilter, Int>,
+        val activeCount: Int,
     )
 
     private data class FilteredWithCounts(
         val emails: List<MaskedEmail>,
         val filterCounts: Map<EmailFilter, Int>,
+        val activeCount: Int,
         val appliedQuery: String,
         val sort: MaskSort,
         val filteredEmails: List<MaskedEmail>,
@@ -475,6 +487,7 @@ class MaskedEmailListViewModel @Inject constructor(
         val filteredEmails: List<MaskedEmail>,
         val sections: List<MaskListSection>,
         val filterCounts: Map<EmailFilter, Int>,
+        val activeCount: Int,
     )
 
     companion object {
@@ -501,7 +514,8 @@ data class MaskedEmailListUiState(
     val filteredEmails: List<MaskedEmail> = filterMasks(emails, appliedSearchQuery, selectedFilter)
         .sortedWith(sort.comparator()),
     val sections: List<MaskListSection> = groupMasksForSort(filteredEmails, sort, Instant.now().epochSecond),
-    val filterCounts: Map<EmailFilter, Int> = EmailFilter.countsOf(emails),
+    val filterCounts: Map<EmailFilter, Int> = EmailFilter.countsOf(emails, appliedSearchQuery),
+    val activeCount: Int = emails.count(EmailFilter.ENABLED::matches),
 ) {
     val inlineError: UiError?
         get() = error?.takeIf { emails.isNotEmpty() }
