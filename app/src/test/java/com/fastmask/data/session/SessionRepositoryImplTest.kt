@@ -6,6 +6,7 @@ import com.fastmask.data.local.ExportCache
 import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
+import com.fastmask.domain.error.AuthRejectedException
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.ExportOutcome
@@ -254,5 +255,67 @@ class SessionRepositoryImplTest {
         val thrown = runCatching { repository().signIn("fmu1-token") }.exceptionOrNull()
 
         assertTrue(thrown is kotlinx.coroutines.CancellationException)
+    }
+
+    @Test
+    fun `successful sign in keeps the validated JMAP session instead of clearing it`() = runTest {
+        val export = writeExport()
+
+        assertTrue(repository().signIn("fmu1-token").isSuccess)
+
+        assertFalse(export.exists())
+        verify { maskCache.clear() }
+        verify(exactly = 0) { jmapApi.clearSession() }
+    }
+
+    @Test
+    fun `network failure during sign in preserves active account caches and session`() = runTest {
+        hasToken = true
+        val repository = repository()
+        assertEquals(Session.ACCOUNT, repository.current())
+        val export = writeExport()
+        coEvery { jmapApi.getSession(any()) } returns Result.failure(java.io.IOException("offline"))
+
+        assertTrue(repository.signIn("fmu1-new-token").isFailure)
+
+        assertTrue(export.exists())
+        verify(exactly = 0) { maskCache.clear() }
+        verify(exactly = 0) { jmapApi.clearSession() }
+        assertTrue(hasToken)
+        assertEquals(Session.ACCOUNT, repository.session.value)
+    }
+
+    @Test
+    fun `rejected token during sign in preserves active account caches and session`() = runTest {
+        hasToken = true
+        val repository = repository()
+        assertEquals(Session.ACCOUNT, repository.current())
+        val export = writeExport()
+        coEvery { jmapApi.getSession(any()) } returns Result.failure(AuthRejectedException())
+
+        assertTrue(repository.signIn("fmu1-bad-token").isFailure)
+
+        assertTrue(export.exists())
+        verify(exactly = 0) { maskCache.clear() }
+        verify(exactly = 0) { jmapApi.clearSession() }
+        assertTrue(hasToken)
+        assertEquals(Session.ACCOUNT, repository.session.value)
+    }
+
+    @Test
+    fun `token storage failure during sign in preserves active account caches and session`() = runTest {
+        hasToken = true
+        val repository = repository()
+        assertEquals(Session.ACCOUNT, repository.current())
+        val export = writeExport()
+        every { tokenStorage.saveToken(any()) } throws java.io.IOException("keystore unavailable")
+
+        assertTrue(repository.signIn("fmu1-new-token").isFailure)
+
+        assertTrue(export.exists())
+        verify(exactly = 0) { maskCache.clear() }
+        verify(exactly = 0) { jmapApi.clearSession() }
+        assertTrue(hasToken)
+        assertEquals(Session.ACCOUNT, repository.session.value)
     }
 }
