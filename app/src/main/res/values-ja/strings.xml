@@ -262,4 +262,15 @@
     <string name="update_ready_message">FastMask の新しいバージョンをダウンロードしました。再起動には少し時間がかかりますが、マスクと設定はそのまま保持されます。</string>
     <string name="update_ready_install">今すぐ再起動</string>
     <string name="update_ready_later">後で</string>
+    <string name="email_list_no_matches_query">検索条件に一致するマスクはありません。</string>
+    <string name="email_list_no_matches_query_any">どのステータスにも検索条件に一致するマスクはありません。</string>
+    <string name="email_list_no_matches_filter">「%1$s」にマスクはありません。</string>
+    <string name="email_list_show_all">すべて表示</string>
+    <string name="email_list_show_all_matches">すべてで表示 (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%2$sに%1$d件</string>
+    <string name="email_list_result_count_other_statuses">%2$sに%1$d件 · すべてに%3$d件</string>
+    <string name="email_list_result_count_none">すべてのステータスで0件</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="other">「%1$s」に一致するマスクはありません。すべてに%2$d件の一致があります。</item>
+    </plurals>
 </resources>

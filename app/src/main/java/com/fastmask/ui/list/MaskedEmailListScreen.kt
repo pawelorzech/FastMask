@@ -445,9 +445,12 @@ internal fun MaskedEmailListContent(
     val headerState = remember { CollapsingHeaderState() }
 
     val totalCount = uiState.emails.size
+    val activeCount = remember(uiState.emails) { uiState.emails.count(EmailFilter.ENABLED::matches) }
 
-    val filterCounts = remember(uiState.emails) { EmailFilter.countsOf(uiState.emails) }
-    val activeCount = filterCounts[EmailFilter.ENABLED] ?: 0
+    val filterCounts = remember(uiState.emails, uiState.searchQuery) {
+        EmailFilter.countsOf(uiState.emails, uiState.searchQuery)
+    }
+    val allMatchesCount = filterCounts[EmailFilter.ALL] ?: 0
 
     var menuExpanded by rememberSaveable { mutableStateOf(initialMenuExpanded) }
     BackHandler(enabled = menuExpanded) { menuExpanded = false }
@@ -638,11 +641,26 @@ internal fun MaskedEmailListContent(
                     // query the filter buttons already carry the counts, so it stays out of the way.
                     val showResultCount = uiState.emails.isNotEmpty() && uiState.searchQuery.isNotBlank()
                     val resultCountText = if (showResultCount) {
-                        stringResource(
-                            R.string.email_list_result_count,
-                            uiState.filteredEmails.size,
-                            uiState.emails.size,
-                        )
+                        val filterMatches = uiState.filteredEmails.size
+                        when {
+                            uiState.selectedFilter == EmailFilter.ALL -> stringResource(
+                                R.string.email_list_result_count,
+                                filterMatches,
+                                uiState.emails.size,
+                            )
+                            allMatchesCount == 0 -> stringResource(R.string.email_list_result_count_none)
+                            allMatchesCount > filterMatches -> stringResource(
+                                R.string.email_list_result_count_other_statuses,
+                                filterMatches,
+                                stringResource(uiState.selectedFilter.labelRes),
+                                allMatchesCount,
+                            )
+                            else -> stringResource(
+                                R.string.email_list_result_count_in_filter,
+                                filterMatches,
+                                stringResource(uiState.selectedFilter.labelRes),
+                            )
+                        }
                     } else {
                         null
                     }
@@ -728,9 +746,10 @@ internal fun MaskedEmailListContent(
                             Column(Modifier.fillMaxSize()) {
                                 demoBanner()
                                 NoMatchesBlock(
-                                    hasQuery = uiState.searchQuery.isNotEmpty(),
+                                    hasQuery = uiState.searchQuery.isNotBlank(),
                                     onClearSearch = { onSearchQueryChange("") },
-                                    hasFilter = uiState.selectedFilter != EmailFilter.ALL,
+                                    selectedFilter = uiState.selectedFilter,
+                                    allMatchesCount = allMatchesCount,
                                     onShowAll = { onFilterSelect(EmailFilter.ALL) },
                                 )
                             }

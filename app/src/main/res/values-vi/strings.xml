@@ -262,4 +262,15 @@
     <string name="update_ready_message">Phiên bản mới của FastMask đã được tải xuống. Khởi động lại chỉ mất một lát, mask và cài đặt của bạn vẫn được giữ nguyên.</string>
     <string name="update_ready_install">Khởi động lại ngay</string>
     <string name="update_ready_later">Để sau</string>
+    <string name="email_list_no_matches_query">Không có email ẩn danh nào khớp với tìm kiếm của bạn.</string>
+    <string name="email_list_no_matches_query_any">Không có email ẩn danh nào khớp với tìm kiếm ở bất kỳ trạng thái nào.</string>
+    <string name="email_list_no_matches_filter">Không có email ẩn danh nào trong %1$s.</string>
+    <string name="email_list_show_all">Hiện tất cả</string>
+    <string name="email_list_show_all_matches">Hiện trong Tất cả (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%1$d trong %2$s</string>
+    <string name="email_list_result_count_other_statuses">%1$d trong %2$s · %3$d trong Tất cả</string>
+    <string name="email_list_result_count_none">0 kết quả ở mọi trạng thái</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="other">Không có email ẩn danh nào trong %1$s khớp với tìm kiếm. Có %2$d kết quả trong Tất cả.</item>
+    </plurals>
 </resources>

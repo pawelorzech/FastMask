@@ -262,4 +262,15 @@
     <string name="update_ready_message">已下载新版本的 FastMask。重新启动只需片刻，您的掩码和设置将保留。</string>
     <string name="update_ready_install">立即重新启动</string>
     <string name="update_ready_later">稍后</string>
+    <string name="email_list_no_matches_query">没有隐藏邮箱匹配您的搜索。</string>
+    <string name="email_list_no_matches_query_any">任何状态下都没有隐藏邮箱匹配您的搜索。</string>
+    <string name="email_list_no_matches_filter">“%1$s”中没有隐藏邮箱。</string>
+    <string name="email_list_show_all">显示全部</string>
+    <string name="email_list_show_all_matches">在全部中显示 (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%2$s 中有 %1$d 个</string>
+    <string name="email_list_result_count_other_statuses">%2$s 中 %1$d 个 · 全部中 %3$d 个</string>
+    <string name="email_list_result_count_none">所有状态下均无匹配项</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="other">“%1$s”中没有隐藏邮箱匹配您的搜索。全部中有 %2$d 个匹配项。</item>
+    </plurals>
 </resources>

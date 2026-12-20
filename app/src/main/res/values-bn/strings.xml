@@ -264,4 +264,16 @@
     <string name="update_ready_message">FastMask-এর নতুন সংস্করণ ডাউনলোড হয়েছে। পুনরায় চালু হতে এক মুহূর্ত লাগবে, আপনার মাস্ক ও সেটিংস সংরক্ষিত থাকবে।</string>
     <string name="update_ready_install">এখনই পুনরায় চালু করুন</string>
     <string name="update_ready_later">পরে</string>
+    <string name="email_list_no_matches_query">আপনার অনুসন্ধানের সাথে কোনো মাস্ক মেলেনি।</string>
+    <string name="email_list_no_matches_query_any">কোনো অবস্থাতেই আপনার অনুসন্ধানের সাথে কোনো মাস্ক মেলেনি।</string>
+    <string name="email_list_no_matches_filter">%1$s-এ কোনো মাস্ক নেই।</string>
+    <string name="email_list_show_all">সব দেখান</string>
+    <string name="email_list_show_all_matches">সব-এ দেখান (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%2$s-এ %1$dটি</string>
+    <string name="email_list_result_count_other_statuses">%2$s-এ %1$dটি · সব-এ %3$dটি</string>
+    <string name="email_list_result_count_none">কোনো অবস্থাতেই ০টি মিল</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="one">%1$s-এ আপনার অনুসন্ধানের সাথে কোনো মাস্ক মেলেনি। সব-এ %2$dটি মিল রয়েছে।</item>
+        <item quantity="other">%1$s-এ আপনার অনুসন্ধানের সাথে কোনো মাস্ক মেলেনি। সব-এ %2$dটি মিল রয়েছে।</item>
+    </plurals>
 </resources>

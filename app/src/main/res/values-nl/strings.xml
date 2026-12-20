@@ -264,4 +264,16 @@
     <string name="update_ready_message">Een nieuwe versie van FastMask is gedownload. Opnieuw starten duurt even; je maskers en instellingen blijven bewaard.</string>
     <string name="update_ready_install">Nu opnieuw starten</string>
     <string name="update_ready_later">Later</string>
+    <string name="email_list_no_matches_query">Geen maskers komen overeen met je zoekopdracht.</string>
+    <string name="email_list_no_matches_query_any">Geen maskers komen overeen met je zoekopdracht in welke status dan ook.</string>
+    <string name="email_list_no_matches_filter">Geen maskers in %1$s.</string>
+    <string name="email_list_show_all">Alles tonen</string>
+    <string name="email_list_show_all_matches">Toon in Alle (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%1$d in %2$s</string>
+    <string name="email_list_result_count_other_statuses">%1$d in %2$s · %3$d in Alle</string>
+    <string name="email_list_result_count_none">0 resultaten in alle statussen</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="one">Geen maskers in %1$s komen overeen met je zoekopdracht. %2$d resultaat in Alle.</item>
+        <item quantity="other">Geen maskers in %1$s komen overeen met je zoekopdracht. %2$d resultaten in Alle.</item>
+    </plurals>
 </resources>

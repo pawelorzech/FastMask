@@ -264,4 +264,16 @@
     <string name="update_ready_message">Eine neue Version von FastMask wurde heruntergeladen. Der Neustart dauert einen Moment, deine Masken und Einstellungen bleiben erhalten.</string>
     <string name="update_ready_install">Jetzt neu starten</string>
     <string name="update_ready_later">Später</string>
+    <string name="email_list_no_matches_query">Keine Masken passen zu Ihrer Suche.</string>
+    <string name="email_list_no_matches_query_any">In keinem Status passen Masken zu Ihrer Suche.</string>
+    <string name="email_list_no_matches_filter">Keine Masken in %1$s.</string>
+    <string name="email_list_show_all">Alle anzeigen</string>
+    <string name="email_list_show_all_matches">In Alle anzeigen (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%1$d in %2$s</string>
+    <string name="email_list_result_count_other_statuses">%1$d in %2$s · %3$d in Alle</string>
+    <string name="email_list_result_count_none">0 Treffer in allen Status</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="one">Keine Masken in %1$s passen zu Ihrer Suche. %2$d Treffer in Alle.</item>
+        <item quantity="other">Keine Masken in %1$s passen zu Ihrer Suche. %2$d Treffer in Alle.</item>
+    </plurals>
 </resources>

@@ -264,4 +264,16 @@
     <string name="update_ready_message">FastMask का नया संस्करण डाउनलोड हो गया है। पुनः आरंभ में एक पल लगेगा, और आपके मास्क और सेटिंग्स सुरक्षित रहेंगे।</string>
     <string name="update_ready_install">अभी पुनः आरंभ करें</string>
     <string name="update_ready_later">बाद में</string>
+    <string name="email_list_no_matches_query">आपकी खोज से कोई मास्क मेल नहीं खाता।</string>
+    <string name="email_list_no_matches_query_any">किसी भी स्थिति में आपकी खोज से कोई मास्क मेल नहीं खाता।</string>
+    <string name="email_list_no_matches_filter">%1$s में कोई मास्क नहीं है।</string>
+    <string name="email_list_show_all">सभी दिखाएँ</string>
+    <string name="email_list_show_all_matches">सभी में दिखाएँ (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%2$s में %1$d</string>
+    <string name="email_list_result_count_other_statuses">%2$s में %1$d · सभी में %3$d</string>
+    <string name="email_list_result_count_none">किसी भी स्थिति में 0 परिणाम</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="one">%1$s में आपकी खोज से कोई मास्क मेल नहीं खाता। सभी में %2$d परिणाम है।</item>
+        <item quantity="other">%1$s में आपकी खोज से कोई मास्क मेल नहीं खाता। सभी में %2$d परिणाम हैं।</item>
+    </plurals>
 </resources>

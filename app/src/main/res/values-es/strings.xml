@@ -266,4 +266,17 @@
     <string name="update_ready_message">Se ha descargado una nueva versión de FastMask. Reiniciar lleva un momento y tus máscaras y ajustes se conservan.</string>
     <string name="update_ready_install">Reiniciar ahora</string>
     <string name="update_ready_later">Más tarde</string>
+    <string name="email_list_no_matches_query">Ninguna máscara coincide con tu búsqueda.</string>
+    <string name="email_list_no_matches_query_any">Ninguna máscara coincide con tu búsqueda en ningún estado.</string>
+    <string name="email_list_no_matches_filter">No hay máscaras en %1$s.</string>
+    <string name="email_list_show_all">Mostrar todos</string>
+    <string name="email_list_show_all_matches">Mostrar en Todos (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%1$d en %2$s</string>
+    <string name="email_list_result_count_other_statuses">%1$d en %2$s · %3$d en Todos</string>
+    <string name="email_list_result_count_none">0 resultados en cualquier estado</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="one">Ninguna máscara en %1$s coincide con tu búsqueda. %2$d resultado en Todos.</item>
+        <item quantity="many">Ninguna máscara en %1$s coincide con tu búsqueda. %2$d resultados en Todos.</item>
+        <item quantity="other">Ninguna máscara en %1$s coincide con tu búsqueda. %2$d resultados en Todos.</item>
+    </plurals>
 </resources>

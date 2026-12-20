@@ -264,4 +264,16 @@
     <string name="update_ready_message">FastMask’in yeni bir sürümü indirildi. Yeniden başlatma bir an sürer; maskeleriniz ve ayarlarınız korunur.</string>
     <string name="update_ready_install">Şimdi yeniden başlat</string>
     <string name="update_ready_later">Daha sonra</string>
+    <string name="email_list_no_matches_query">Aramanızla eşleşen maske yok.</string>
+    <string name="email_list_no_matches_query_any">Hiçbir durumda aramanızla eşleşen maske yok.</string>
+    <string name="email_list_no_matches_filter">%1$s içinde maske yok.</string>
+    <string name="email_list_show_all">Tümünü göster</string>
+    <string name="email_list_show_all_matches">Tümü içinde göster (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%2$s içinde %1$d</string>
+    <string name="email_list_result_count_other_statuses">%2$s içinde %1$d · Tümü içinde %3$d</string>
+    <string name="email_list_result_count_none">Tüm durumlarda 0 eşleşme</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="one">%1$s içinde aramanızla eşleşen maske yok. Tümü içinde %2$d eşleşme var.</item>
+        <item quantity="other">%1$s içinde aramanızla eşleşen maske yok. Tümü içinde %2$d eşleşme var.</item>
+    </plurals>
 </resources>

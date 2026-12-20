@@ -41,6 +41,15 @@
     <!-- Shown when masks exist but none match the active search/filter. -->
     <string name="email_list_no_matches">No matches</string>
     <string name="email_list_no_matches_sub">No masks match your search or filter.</string>
+    <string name="email_list_no_matches_query">No masks match your search.</string>
+    <string name="email_list_no_matches_query_any">No masks match your search in any status.</string>
+    <string name="email_list_no_matches_filter">No masks in %1$s.</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="one">No masks in %1$s match your search. %2$d match in All.</item>
+        <item quantity="other">No masks in %1$s match your search. %2$d matches in All.</item>
+    </plurals>
+    <string name="email_list_show_all">Show all</string>
+    <string name="email_list_show_all_matches">Show in All (%1$d)</string>
     <string name="list_copy_action">Copy address</string>
     <string name="list_archived_snackbar">Mask archived</string>
     <string name="list_undo">Undo</string>
@@ -264,6 +273,9 @@
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Working…</string>
     <string name="email_list_result_count">Masks: %1$d/%2$d</string>
+    <string name="email_list_result_count_in_filter">%1$d in %2$s</string>
+    <string name="email_list_result_count_other_statuses">%1$d in %2$s · %3$d in All</string>
+    <string name="email_list_result_count_none">0 matches in any status</string>
     <!-- In-app updates -->
     <string name="update_ready_title">Update ready</string>
     <string name="update_ready_message">A new version of FastMask has been downloaded. Restarting takes a moment, and your masks and settings are kept.</string>
