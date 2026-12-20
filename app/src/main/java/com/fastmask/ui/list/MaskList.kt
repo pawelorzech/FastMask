@@ -61,18 +61,18 @@ internal fun MaskList(
         }
     }
     val nowSec = remember(uiState.emails, minuteTick) { Instant.now().epochSecond }
-    val sections = remember(uiState.filteredEmails, nowSec) {
-        groupMasksBySection(uiState.filteredEmails, nowSec)
-    }
+    val sections = uiState.sections
     val pullState = rememberPullToRefreshState()
-    // Typing a query re-filters on every keystroke: rows then appear, leave and move at once.
+    // Typing a query re-filters asynchronously: rows then appear, leave and move at once.
     // Keyboard-driven changes never animate; archive, filter and refresh still do. The keystroke
     // that empties the query counts too, so the full list comes back at once. A plain holder, not
     // state: recording the query must not recompose and switch the specs back mid-insertion.
-    val query = uiState.searchQuery
-    val lastQuery = remember { arrayOf(query) }
-    val searching = query.isNotBlank() || query != lastQuery[0]
-    SideEffect { lastQuery[0] = query }
+    val appliedQuery = uiState.appliedSearchQuery
+    val lastAppliedQuery = remember { arrayOf(appliedQuery) }
+    val searching = uiState.searchQuery.isNotBlank() ||
+        appliedQuery.isNotBlank() ||
+        appliedQuery != lastAppliedQuery[0]
+    SideEffect { lastAppliedQuery[0] = appliedQuery }
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>().takeUnless { searching }
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>().takeUnless { searching }
 

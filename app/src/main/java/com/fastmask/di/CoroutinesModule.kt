@@ -3,6 +3,7 @@ package com.fastmask.di
 import android.util.Log
 import com.fastmask.BuildConfig
 import com.fastmask.core.ApplicationScope
+import com.fastmask.core.DefaultDispatcher
 import com.fastmask.core.IoDispatcher
 import dagger.Module
 import dagger.Provides
@@ -34,4 +35,8 @@ object CoroutinesModule {
     @Provides
     @IoDispatcher
     fun provideIoDispatcher(): CoroutineDispatcher = Dispatchers.IO
+
+    @Provides
+    @DefaultDispatcher
+    fun provideDefaultDispatcher(): CoroutineDispatcher = Dispatchers.Default
 }

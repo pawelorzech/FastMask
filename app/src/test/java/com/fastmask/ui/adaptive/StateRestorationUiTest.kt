@@ -30,6 +30,7 @@ import com.fastmask.ui.settings.SettingsCallbacks
 import com.fastmask.ui.settings.SettingsContent
 import com.fastmask.ui.settings.SettingsViewState
 import com.fastmask.ui.theme.FastMaskTheme
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -122,11 +123,11 @@ class StateRestorationUiTest {
         val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", description = "GitHub")))
         val session = FakeSessionRepository(initial = Session.ACCOUNT)
 
-        val first = MaskedEmailListViewModel(repo, session, handle)
+        val first = MaskedEmailListViewModel(repo, session, handle, Dispatchers.Unconfined)
         first.onSearchQueryChange("github")
         first.onFilterChange(EmailFilter.ENABLED)
 
-        val restored = MaskedEmailListViewModel(repo, session, handle)
+        val restored = MaskedEmailListViewModel(repo, session, handle, Dispatchers.Unconfined)
         assertEquals("github", restored.uiState.value.searchQuery)
         assertEquals(EmailFilter.ENABLED, restored.uiState.value.selectedFilter)
     }

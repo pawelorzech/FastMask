@@ -446,7 +446,7 @@ internal fun MaskedEmailListContent(
 
     val totalCount = uiState.emails.size
 
-    val filterCounts = remember(uiState.emails) { EmailFilter.countsOf(uiState.emails) }
+    val filterCounts = uiState.filterCounts
     val activeCount = filterCounts[EmailFilter.ENABLED] ?: 0
 
     var menuExpanded by rememberSaveable { mutableStateOf(initialMenuExpanded) }
@@ -636,7 +636,11 @@ internal fun MaskedEmailListContent(
 
                     // Live region for TalkBack: announces the hit count while searching. Without a
                     // query the filter buttons already carry the counts, so it stays out of the way.
-                    val showResultCount = uiState.emails.isNotEmpty() && uiState.searchQuery.isNotBlank()
+                    // Wait for appliedSearchQuery to be non-blank too so we never flash an unfiltered
+                    // count while the first debounced keystroke is still pending.
+                    val showResultCount = uiState.emails.isNotEmpty() &&
+                        uiState.searchQuery.isNotBlank() &&
+                        uiState.appliedSearchQuery.isNotBlank()
                     val resultCountText = if (showResultCount) {
                         stringResource(
                             R.string.email_list_result_count,

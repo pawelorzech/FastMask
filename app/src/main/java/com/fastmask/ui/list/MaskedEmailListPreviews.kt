@@ -130,7 +130,8 @@ private fun ListErrorPreview() = PreviewList(
 @Preview(name = "List offline", showBackground = true, heightDp = 800)
 @Composable
 private fun ListOfflinePreview() = PreviewList(
-    populated().copy(
+    MaskedEmailListUiState(
+        emails = previewMasks,
         cachedAt = Instant.now().minusSeconds(7_200),
         selectedFilter = EmailFilter.ENABLED,
     ),
