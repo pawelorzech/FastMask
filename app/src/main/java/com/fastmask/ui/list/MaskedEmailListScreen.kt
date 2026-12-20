@@ -168,8 +168,14 @@ fun MaskedEmailListScreen(
 
     val copyAction = stringResource(R.string.create_email_copy_action)
     var pendingCreated by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingCreatedCopied by rememberSaveable { mutableStateOf(false) }
     var highlightEmail by rememberSaveable { mutableStateOf<String?>(null) }
     fun announceCreated(email: String) {
+        val copied = copyToClipboard(context, email)
+        if (copied) {
+            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+        }
+        pendingCreatedCopied = copied
         pendingCreated = email
         highlightEmail = email
     }
@@ -220,20 +226,28 @@ fun MaskedEmailListScreen(
     }
     // stringResource() is composable: resolve it here, not inside the LaunchedEffect.
     val createdMessage = pendingCreated?.let { email ->
-        stringResource(R.string.create_email_created, email)
+        if (pendingCreatedCopied) {
+            stringResource(R.string.create_email_created_and_copied, email)
+        } else {
+            stringResource(R.string.create_email_created, email)
+        }
     }
     LaunchedEffect(pendingCreated) {
         val email = pendingCreated ?: return@LaunchedEffect
         val message = createdMessage ?: return@LaunchedEffect
+        val copied = pendingCreatedCopied
         val result = snackbarHostState.showSnackbar(
             message = message,
-            actionLabel = copyAction,
-            duration = SnackbarDuration.Long,
+            actionLabel = if (copied) null else copyAction,
+            duration = if (copied) SnackbarDuration.Short else SnackbarDuration.Long,
         )
-        if (result == SnackbarResult.ActionPerformed) {
-            copyToClipboard(context, email)
+        if (!copied && result == SnackbarResult.ActionPerformed) {
+            if (copyToClipboard(context, email)) {
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            }
         }
         pendingCreated = null
+        pendingCreatedCopied = false
     }
     // Keyed on whether the target is in the list, not on the list: every emission of
     // uiState.emails (each refetch) would otherwise restart the hold and scroll to the top again.
@@ -384,7 +398,11 @@ fun MaskedEmailListScreen(
             onTutorialBounds = { target, bounds ->
                 tutorialBounds[target] = bounds.translate(-containerOrigin)
             },
-            demoBanner = { DemoBanner(onSignInClick = onSignInFromBanner, modifier = Modifier.padding(horizontal = ListGutter)) },
+            demoBanner = {
+                if (session.isDemo) {
+                    DemoBanner(onSignInClick = onSignInFromBanner, modifier = Modifier.padding(horizontal = ListGutter))
+                }
+            },
             // The scrim blocks touch but not screen readers: hide the subtree from
             // TalkBack while the tutorial is up.
             modifier = if (showTutorial) Modifier.clearAndSetSemantics { } else Modifier,
@@ -440,7 +458,7 @@ internal fun MaskedEmailListContent(
 
     val totalCount = uiState.emails.size
 
-    val filterCounts = remember(uiState.emails) { EmailFilter.countsOf(uiState.emails) }
+    val filterCounts = uiState.filterCounts
     val activeCount = filterCounts[EmailFilter.ENABLED] ?: 0
 
     var menuExpanded by rememberSaveable { mutableStateOf(initialMenuExpanded) }
@@ -630,7 +648,11 @@ internal fun MaskedEmailListContent(
 
                     // Live region for TalkBack: announces the hit count while searching. Without a
                     // query the filter buttons already carry the counts, so it stays out of the way.
-                    val showResultCount = uiState.emails.isNotEmpty() && uiState.searchQuery.isNotBlank()
+                    // Wait for appliedSearchQuery to be non-blank too so we never flash an unfiltered
+                    // count while the first debounced keystroke is still pending.
+                    val showResultCount = uiState.emails.isNotEmpty() &&
+                        uiState.searchQuery.isNotBlank() &&
+                        uiState.appliedSearchQuery.isNotBlank()
                     val resultCountText = if (showResultCount) {
                         stringResource(
                             R.string.email_list_result_count,

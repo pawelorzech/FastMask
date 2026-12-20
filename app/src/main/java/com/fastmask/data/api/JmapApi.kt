@@ -32,6 +32,8 @@ class JmapApi @Inject constructor(
         val session: JmapSession,
     ) {
         val apiUrl: String get() = session.apiUrl
+        @Volatile
+        var changesSupported: Boolean = true
     }
 
     @Volatile
@@ -66,21 +68,98 @@ class JmapApi @Inject constructor(
         }
     }
 
-    suspend fun getMaskedEmails(token: String): Result<List<MaskedEmailDto>> = remote {
+    suspend fun getMaskedEmails(token: String): Result<List<MaskedEmailDto>> =
+        getMaskedEmailsWithState(token).map { it.list }
+
+    suspend fun getMaskedEmailsWithState(token: String): Result<MaskedEmailGetResponse> = remote {
         fetchMaskedEmails(token, ids = null)
     }
 
     suspend fun getMaskedEmail(token: String, id: String): Result<MaskedEmailDto?> =
         remote {
-            fetchMaskedEmails(token, ids = listOf(id)).firstOrNull()
+            fetchMaskedEmails(token, ids = listOf(id)).list.firstOrNull()
         }
 
-    private suspend fun fetchMaskedEmails(token: String, ids: List<String>?): List<MaskedEmailDto> =
+    suspend fun getMaskedEmailChanges(
+        token: String,
+        sinceState: String,
+    ): Result<MaskedEmailChangesResult> = remote {
+        val session = ensureSession(token)
+        if (!session.changesSupported) {
+            return@remote MaskedEmailChangesResult.Unsupported
+        }
+        val responses = executeBatch(
+            token = token,
+            calls = listOf(
+                JmapMethodCall(
+                    method = "MaskedEmail/changes",
+                    callId = CHANGES_CALL_ID,
+                    args = { put("sinceState", JsonPrimitive(sinceState)) },
+                ),
+                JmapMethodCall(
+                    method = "MaskedEmail/get",
+                    callId = CREATED_GET_CALL_ID,
+                    args = {
+                        put("#ids", resultReference(CHANGES_CALL_ID, "MaskedEmail/changes", "/created"))
+                        putProperties()
+                    },
+                ),
+                JmapMethodCall(
+                    method = "MaskedEmail/get",
+                    callId = UPDATED_GET_CALL_ID,
+                    args = {
+                        put("#ids", resultReference(CHANGES_CALL_ID, "MaskedEmail/changes", "/updated"))
+                        putProperties()
+                    },
+                ),
+            ),
+        )
+
+        val changesResponse = responses[CHANGES_CALL_ID]
+            ?: throw IllegalStateException("Missing response for call ID: $CHANGES_CALL_ID")
+        if (changesResponse.name == "error") {
+            val errorType = (changesResponse.data["type"] as? JsonPrimitive)?.content
+            when (errorType) {
+                ERROR_CANNOT_CALCULATE_CHANGES -> return@remote MaskedEmailChangesResult.CannotCalculateChanges
+                ERROR_UNKNOWN_METHOD -> {
+                    session.changesSupported = false
+                    return@remote MaskedEmailChangesResult.Unsupported
+                }
+            }
+            throw JmapException("JMAP Error: $errorType", errorType)
+        }
+
+        val changes = json.decodeFromJsonElement<MaskedEmailChangesResponse>(changesResponse.data)
+        val created = responses.decodeCall<MaskedEmailGetResponse>(CREATED_GET_CALL_ID).list
+        val updated = responses.decodeCall<MaskedEmailGetResponse>(UPDATED_GET_CALL_ID).list
+
+        MaskedEmailChangesResult.Delta(
+            changes = changes,
+            created = created,
+            updated = updated,
+        )
+    }
+
+    private suspend fun fetchMaskedEmails(token: String, ids: List<String>?): MaskedEmailGetResponse =
         call<MaskedEmailGetResponse>(token, "MaskedEmail/get") {
             ids?.let { idList ->
                 put("ids", buildJsonArray { idList.forEach { add(JsonPrimitive(it)) } })
             }
-        }.list
+            putProperties()
+        }
+
+    private fun JsonObjectBuilder.putProperties() {
+        put("properties", buildJsonArray {
+            MASKED_EMAIL_GET_PROPERTIES.forEach { add(JsonPrimitive(it)) }
+        })
+    }
+
+    private fun resultReference(resultOf: String, name: String, path: String): JsonObject =
+        buildJsonObject {
+            put("resultOf", JsonPrimitive(resultOf))
+            put("name", JsonPrimitive(name))
+            put("path", JsonPrimitive(path))
+        }
 
     suspend fun createMaskedEmail(
         token: String,
@@ -140,19 +219,17 @@ class JmapApi @Inject constructor(
         val responses = executeBatch(
             token = token,
             calls = listOf(
-                MethodCall(method = "MaskedEmail/set", callId = SET_CALL_ID) {
+                JmapMethodCall(method = "MaskedEmail/set", callId = SET_CALL_ID) {
                     put("update", buildJsonObject { put(id, updateObject) })
                 },
-                MethodCall(method = "MaskedEmail/get", callId = GET_CALL_ID) {
+                JmapMethodCall(method = "MaskedEmail/get", callId = GET_CALL_ID) {
                     put("ids", buildJsonArray { add(JsonPrimitive(id)) })
+                    putProperties()
                 },
             ),
         )
 
-        val setMethodResponse = findMethodResponse(responses, SET_CALL_ID, fallbackIndex = 0)
-            ?: throw IllegalStateException("Empty response")
-        val setData = unwrapMethodResponse(setMethodResponse)
-        val setResponse = json.decodeFromJsonElement<MaskedEmailSetResponse>(setData)
+        val setResponse = responses.decodeCall<MaskedEmailSetResponse>(SET_CALL_ID)
 
         setResponse.notUpdated?.get(id)?.let { error ->
             throw jmapSetException("Failed to update", error)
@@ -164,14 +241,12 @@ class JmapApi @Inject constructor(
 
         // MaskedEmail/set is confirmed. If the batched MaskedEmail/get failed, was omitted,
         // or did not include the id, degrade safely to null without losing the confirmed mutation.
-        val getMethodResponse = findMethodResponse(responses, GET_CALL_ID, fallbackIndex = 1)
-            ?: return@remote null
-        if ((getMethodResponse.getOrNull(0) as? JsonPrimitive)?.content == "error") {
+        val getResponse = responses[GET_CALL_ID] ?: return@remote null
+        if (getResponse.name == "error") {
             return@remote null
         }
-        val getData = getMethodResponse.getOrNull(1) as? JsonObject ?: return@remote null
         runCatching {
-            json.decodeFromJsonElement<MaskedEmailGetResponse>(getData).list.firstOrNull { it.id == id }
+            json.decodeFromJsonElement<MaskedEmailGetResponse>(getResponse.data).list.firstOrNull { it.id == id }
         }.getOrNull()
     }
 
@@ -189,36 +264,19 @@ class JmapApi @Inject constructor(
         }
     }
 
-    private class MethodCall(
-        val method: String,
-        val callId: String,
-        val args: JsonObjectBuilder.() -> Unit,
-    )
-
     private suspend inline fun <reified T> call(
         token: String,
         method: String,
         noinline args: JsonObjectBuilder.() -> Unit,
-    ): T = json.decodeFromJsonElement(callRaw(token, method, args))
-
-    private suspend fun callRaw(
-        token: String,
-        method: String,
-        args: JsonObjectBuilder.() -> Unit,
-    ): JsonObject {
-        val responses = executeBatch(
-            token = token,
-            calls = listOf(MethodCall(method = method, callId = SET_CALL_ID, args = args)),
-        )
-        val methodResponse = responses.firstOrNull()
-            ?: throw IllegalStateException("Empty response")
-        return unwrapMethodResponse(methodResponse)
-    }
+    ): T = executeBatch(
+        token = token,
+        calls = listOf(JmapMethodCall(method = method, callId = SINGLE_CALL_ID, args = args)),
+    ).decodeCall(SINGLE_CALL_ID)
 
     private suspend fun executeBatch(
         token: String,
-        calls: List<MethodCall>,
-    ): List<kotlinx.serialization.json.JsonArray> {
+        calls: List<JmapMethodCall>,
+    ): Map<String, JmapMethodResponse> {
         val session = ensureSession(token)
 
         val methodCalls = calls.map { call ->
@@ -240,30 +298,45 @@ class JmapApi @Inject constructor(
                 methodCalls = methodCalls,
             ),
         )
-        return response.methodResponses
+
+        if (response.methodResponses.isEmpty()) {
+            throw IllegalStateException("Empty response")
+        }
+
+        val byCallId = LinkedHashMap<String, JmapMethodResponse>(response.methodResponses.size)
+        for (entry in response.methodResponses) {
+            val name = (entry.getOrNull(0) as? JsonPrimitive)?.content
+                ?: throw IllegalStateException("Invalid response format")
+            val data = entry.getOrNull(1) as? JsonObject
+                ?: throw IllegalStateException("Invalid response format")
+            val callId = (entry.getOrNull(2) as? JsonPrimitive)?.content
+                ?: throw IllegalStateException("Invalid response format")
+            byCallId[callId] = JmapMethodResponse(name = name, data = data, callId = callId)
+        }
+        return byCallId
     }
 
-    private fun findMethodResponse(
-        responses: List<kotlinx.serialization.json.JsonArray>,
-        callId: String,
-        fallbackIndex: Int,
-    ): kotlinx.serialization.json.JsonArray? {
-        return responses.firstOrNull { entry ->
-            (entry.getOrNull(2) as? JsonPrimitive)?.content == callId
-        } ?: responses.getOrNull(fallbackIndex)?.takeIf { entry ->
-            val actualCallId = (entry.getOrNull(2) as? JsonPrimitive)?.content
-            actualCallId == null || actualCallId == callId
+    private inline fun <reified T> Map<String, JmapMethodResponse>.decodeCall(callId: String): T {
+        val response = this[callId]
+            ?: throw IllegalStateException("Missing response for call ID: $callId")
+        if (response.name == "error") {
+            val errorType = (response.data["type"] as? JsonPrimitive)?.content
+            throw JmapException("JMAP Error: $errorType", errorType)
         }
+        return json.decodeFromJsonElement(response.data)
     }
 
-    private fun unwrapMethodResponse(methodResponse: kotlinx.serialization.json.JsonArray): JsonObject {
-        val data = methodResponse.getOrNull(1) as? JsonObject
-        if ((methodResponse.getOrNull(0) as? JsonPrimitive)?.content == "error") {
-            val errorType = (data?.get("type") as? JsonPrimitive)?.content
-            throw JmapException("JMAP Error: $errorType")
-        }
-        return data ?: throw IllegalStateException("Invalid response format")
-    }
+    private class JmapMethodCall(
+        val method: String,
+        val callId: String,
+        val args: JsonObjectBuilder.() -> Unit,
+    )
+
+    private class JmapMethodResponse(
+        val name: String,
+        val data: JsonObject,
+        val callId: String,
+    )
 
     fun clearSession() {
         cached = null
@@ -274,18 +347,48 @@ class JmapApi @Inject constructor(
         return if (error.type == "rateLimit") {
             RateLimitedException(message)
         } else {
-            JmapException(message)
+            JmapException(message, error.type)
         }
     }
 
-    private companion object {
+    internal companion object {
         const val CREATE_ID = "new1"
+        const val SINGLE_CALL_ID = "0"
         const val SET_CALL_ID = "0"
         const val GET_CALL_ID = "1"
+        const val CHANGES_CALL_ID = "c0"
+        const val CREATED_GET_CALL_ID = "c1"
+        const val UPDATED_GET_CALL_ID = "c2"
+        const val ERROR_CANNOT_CALCULATE_CHANGES = "cannotCalculateChanges"
+        const val ERROR_UNKNOWN_METHOD = "unknownMethod"
+
+        val MASKED_EMAIL_GET_PROPERTIES = listOf(
+            "id",
+            "email",
+            "state",
+            "forDomain",
+            "description",
+            "createdBy",
+            "url",
+            "createdAt",
+            "lastMessageAt",
+        )
     }
 }
 
-class JmapException(message: String) : Exception(message)
+sealed interface MaskedEmailChangesResult {
+    data class Delta(
+        val changes: MaskedEmailChangesResponse,
+        val created: List<MaskedEmailDto>,
+        val updated: List<MaskedEmailDto>,
+    ) : MaskedEmailChangesResult
+
+    data object CannotCalculateChanges : MaskedEmailChangesResult
+
+    data object Unsupported : MaskedEmailChangesResult
+}
+
+class JmapException(message: String, val errorType: String? = null) : Exception(message)
 
 
 internal fun Throwable.asDomainFailure(): Throwable = when {

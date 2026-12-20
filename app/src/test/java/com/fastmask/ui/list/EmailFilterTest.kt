@@ -35,4 +35,23 @@ class EmailFilterTest {
         assertEquals(3, EmailFilter.countsOf(masks)[EmailFilter.ENABLED])
         assertEquals(5, EmailFilter.countsOf(masks)[EmailFilter.ALL])
     }
+
+    @Test
+    fun `countsOf returns zero for every filter on an empty list`() {
+        val counts = EmailFilter.countsOf(emptyList())
+        assertEquals(EmailFilter.entries.size, counts.size)
+        EmailFilter.entries.forEach { filter ->
+            assertEquals(filter.name, 0, counts[filter])
+        }
+    }
+
+    @Test
+    fun `countsOf matches every filter predicate across 1000 masks`() {
+        val states = EmailState.entries
+        val large = List(1_000) { i -> mask("m$i", states[i % states.size]) }
+        val counts = EmailFilter.countsOf(large)
+        EmailFilter.entries.forEach { filter ->
+            assertEquals(filter.name, large.count(filter::matches), counts[filter])
+        }
+    }
 }

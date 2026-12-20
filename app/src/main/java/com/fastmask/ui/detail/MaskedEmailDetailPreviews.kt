@@ -41,6 +41,7 @@ private fun PreviewHost(uiState: MaskedEmailDetailUiState) {
             banner = {},
             onBack = {},
             onRetry = {},
+            onDismissError = {},
             onReauthenticate = {},
             onDescriptionChange = {},
             onForDomainChange = {},
@@ -49,7 +50,7 @@ private fun PreviewHost(uiState: MaskedEmailDetailUiState) {
             onDisable = {},
             onSaveChanges = {},
             onStartEditing = {},
-            onDiscardEdits = {},
+            onCloseEditing = {},
             onCopyEmail = { true },
             onArchiveClick = {},
         )

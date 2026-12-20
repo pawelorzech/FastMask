@@ -31,7 +31,18 @@ data class JmapResponse(
 
 @Serializable
 data class MaskedEmailGetResponse(
+    val state: String = "",
     val list: List<MaskedEmailDto>,
+)
+
+@Serializable
+data class MaskedEmailChangesResponse(
+    val oldState: String,
+    val newState: String,
+    val hasMoreChanges: Boolean = false,
+    val created: List<String> = emptyList(),
+    val updated: List<String> = emptyList(),
+    val destroyed: List<String> = emptyList(),
 )
 
 @Serializable

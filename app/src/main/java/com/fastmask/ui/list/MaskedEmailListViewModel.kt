@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fastmask.R
+import com.fastmask.core.DefaultDispatcher
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
@@ -18,15 +19,26 @@ import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.fastmask.core.QuietWriteFailure
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.time.Instant
 import javax.inject.Inject
 
 @HiltViewModel
@@ -34,6 +46,7 @@ class MaskedEmailListViewModel @Inject constructor(
     private val maskedEmailRepository: MaskedEmailRepository,
     private val sessionRepository: SessionRepository,
     private val savedStateHandle: SavedStateHandle,
+    @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
     private val _events = Channel<MaskedEmailListEvent>(Channel.BUFFERED)
@@ -127,19 +140,33 @@ class MaskedEmailListViewModel @Inject constructor(
         _uiState.update { if (it.error == null) it else it.copy(error = null) }
     }
 
+    internal var clockMillis: () -> Long = System::currentTimeMillis
+
+    private fun currentMinuteSec(): Long = (clockMillis() / MINUTE_MS) * 60L
+
+    private val initialSearchQuery = savedStateHandle.get<String>(KEY_SEARCH_QUERY)
+        ?.take(MAX_SEARCH_QUERY_LENGTH)
+        .orEmpty()
+    private val initialSelectedFilter = savedStateHandle.get<String>(KEY_SELECTED_FILTER)
+        ?.let { name -> runCatching { EmailFilter.valueOf(name) }.getOrNull() }
+        ?: EmailFilter.ALL
+
     private val _uiState = MutableStateFlow(
         MaskedEmailListUiState(
-            searchQuery = savedStateHandle.get<String>(KEY_SEARCH_QUERY)
-                ?.take(MAX_SEARCH_QUERY_LENGTH)
-                .orEmpty(),
-            selectedFilter = savedStateHandle.get<String>(KEY_SELECTED_FILTER)
-                ?.let { name -> runCatching { EmailFilter.valueOf(name) }.getOrNull() }
-                ?: EmailFilter.ALL,
+            searchQuery = initialSearchQuery,
+            selectedFilter = initialSelectedFilter,
+            appliedSearchQuery = initialSearchQuery,
+            filteredEmails = emptyList(),
+            sections = emptyList(),
+            filterCounts = EMPTY_FILTER_COUNTS,
         ),
     )
     val uiState: StateFlow<MaskedEmailListUiState> = _uiState.asStateFlow()
 
-    internal var clockMillis: () -> Long = System::currentTimeMillis
+    private val emailsFlow = MutableStateFlow<List<MaskedEmail>>(emptyList())
+    private val searchQueryFlow = MutableStateFlow(initialSearchQuery)
+    private val selectedFilterFlow = MutableStateFlow(initialSelectedFilter)
+    private val minuteEpochFlow = MutableStateFlow(currentMinuteSec())
 
     private var lastFetchStartedAt: Long? = null
     private var fetchInFlight = false
@@ -161,6 +188,8 @@ class MaskedEmailListViewModel @Inject constructor(
     )
 
     init {
+        observeDerivedState()
+        observeMinuteTick()
         loadMaskedEmails()
         viewModelScope.launch {
             maskedEmailRepository.changes.collect { change ->
@@ -173,18 +202,104 @@ class MaskedEmailListViewModel @Inject constructor(
         when (change) {
             is MaskedEmailChange.Upserted -> {
                 if (fetchInFlight) pendingDeltas.add(change)
-                _uiState.update { state ->
-                    state.copy(emails = state.emails.applyDelta(change).mostRecentFirst())
+                emailsFlow.update { emails ->
+                    emails.applyDelta(change).mostRecentFirst()
                 }
             }
             is MaskedEmailChange.Destroyed -> {
                 if (fetchInFlight) pendingDeltas.add(change)
-                _uiState.update { state ->
-                    val updated = state.emails.applyDelta(change)
-                    if (updated === state.emails) state else state.copy(emails = updated)
+                emailsFlow.update { emails ->
+                    emails.applyDelta(change)
                 }
             }
             MaskedEmailChange.FullRefresh -> refreshMaskedEmails()
+        }
+    }
+
+    @OptIn(FlowPreview::class)
+    private fun observeDerivedState() {
+        var isFirstQuery = true
+        val debouncedQueryFlow = searchQueryFlow
+            .debounce { query ->
+                if (isFirstQuery || query.isBlank()) {
+                    isFirstQuery = false
+                    0L
+                } else {
+                    SEARCH_DEBOUNCE_MS
+                }
+            }
+            .distinctUntilChanged()
+
+        val emailsWithCountsFlow = emailsFlow
+            .map { emails ->
+                withContext(defaultDispatcher) {
+                    EmailsWithCounts(
+                        emails = emails,
+                        filterCounts = EmailFilter.countsOf(emails),
+                    )
+                }
+            }
+
+        val filteredFlow = combine(
+            emailsWithCountsFlow,
+            debouncedQueryFlow,
+            selectedFilterFlow,
+        ) { emailsWithCounts, query, filter ->
+            withContext(defaultDispatcher) {
+                FilteredWithCounts(
+                    emails = emailsWithCounts.emails,
+                    filterCounts = emailsWithCounts.filterCounts,
+                    appliedQuery = query,
+                    filteredEmails = filterMasks(emailsWithCounts.emails, query, filter),
+                )
+            }
+        }
+
+        val derivedFlow = combine(
+            filteredFlow,
+            minuteEpochFlow,
+        ) { filtered, nowSec ->
+            withContext(defaultDispatcher) {
+                DerivedListData(
+                    emails = filtered.emails,
+                    appliedQuery = filtered.appliedQuery,
+                    filteredEmails = filtered.filteredEmails,
+                    sections = groupMasksBySection(filtered.filteredEmails, nowSec),
+                    filterCounts = filtered.filterCounts,
+                )
+            }
+        }
+
+        viewModelScope.launch {
+            derivedFlow.collect { derived ->
+                _uiState.update { state ->
+                    state.copy(
+                        emails = derived.emails,
+                        appliedSearchQuery = derived.appliedQuery,
+                        filteredEmails = derived.filteredEmails,
+                        sections = derived.sections,
+                        filterCounts = derived.filterCounts,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun observeMinuteTick() {
+        viewModelScope.launch {
+            _uiState.subscriptionCount
+                .map { it > 0 }
+                .distinctUntilChanged()
+                .collectLatest { hasSubscribers ->
+                    if (hasSubscribers) {
+                        while (true) {
+                            minuteEpochFlow.value = currentMinuteSec()
+                            val nowMs = clockMillis()
+                            val delayMs = (MINUTE_MS - Math.floorMod(nowMs, MINUTE_MS)).coerceAtLeast(1L)
+                            delay(delayMs)
+                        }
+                    }
+                }
         }
     }
 
@@ -204,25 +319,43 @@ class MaskedEmailListViewModel @Inject constructor(
         if (last == null || clockMillis() - last > STALE_AFTER_MS) refreshMaskedEmails()
     }
 
+    private suspend fun applyFetchedEmails(
+        rawEmails: List<MaskedEmail>,
+        cachedAt: Instant?,
+    ) {
+        val sorted = withContext(defaultDispatcher) { rawEmails.mostRecentFirst() }
+        val reconciled = if (pendingDeltas.isEmpty()) {
+            sorted
+        } else {
+            pendingDeltas.fold(sorted) { list, delta -> list.applyDelta(delta) }.mostRecentFirst()
+        }
+        fetchInFlight = false
+        pendingDeltas.clear()
+        minuteEpochFlow.value = currentMinuteSec()
+        if (reconciled != emailsFlow.value) {
+            emailsFlow.value = reconciled
+            _uiState.first { it.emails === emailsFlow.value }
+        }
+        _uiState.update {
+            it.copy(
+                isLoading = false,
+                cachedAt = cachedAt,
+                error = null,
+            )
+        }
+    }
+
     private suspend fun fetchOnce(userInitiated: Boolean) {
         try {
             maskedEmailRepository.getMaskedEmails().fold(
                 onSuccess = { emails ->
-                    val reconciled = pendingDeltas.fold(emails) { list, delta -> list.applyDelta(delta) }
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            emails = reconciled.mostRecentFirst(),
-                            cachedAt = null,
-                            error = null,
-                        )
-                    }
+                    applyFetchedEmails(emails, cachedAt = null)
                 },
                 onFailure = { error ->
                     lastFetchStartedAt = null
                     // The most common reason to open the app is reading back an address
                     // already created, which must not require a connection.
-                    val cached = if (_uiState.value.emails.isEmpty()) {
+                    val cached = if (emailsFlow.value.isEmpty() && _uiState.value.emails.isEmpty()) {
                         maskedEmailRepository.cachedMaskedEmails()
                     } else {
                         null
@@ -230,25 +363,29 @@ class MaskedEmailListViewModel @Inject constructor(
                     val reconciledCached = cached?.let {
                         pendingDeltas.fold(it.masks) { list, delta -> list.applyDelta(delta) }
                     }
-                    _uiState.update {
-                        when {
-                            // Already showing the offline snapshot and the refresh failed for lack of a
-                            // connection: the "Offline" banner says exactly that. A second error banner
-                            // on top of it would only repeat it.
-                            it.cachedAt != null && error is IOException -> it.copy(isLoading = false)
-                            cached != null && reconciledCached != null && reconciledCached.isNotEmpty() -> it.copy(
-                                isLoading = false,
-                                emails = reconciledCached.mostRecentFirst(),
-                                // Shown, never hidden: presenting stale masks as current
-                                // would be a quiet lie about which addresses still exist.
-                                cachedAt = cached.cachedAt,
-                                error = null,
-                            )
-                            userInitiated || it.emails.isEmpty() -> it.copy(
-                                isLoading = false,
-                                error = UiErrors.of(error, R.string.error_load_emails, retryable = true),
-                            )
-                            else -> it.copy(isLoading = false)
+                    val current = _uiState.value
+                    when {
+                        // Already showing the offline snapshot and the refresh failed for lack of a
+                        // connection: the "Offline" banner says exactly that. A second error banner
+                        // on top of it would only repeat it.
+                        current.cachedAt != null && error is IOException -> {
+                            _uiState.update { it.copy(isLoading = false) }
+                        }
+                        cached != null && reconciledCached != null && reconciledCached.isNotEmpty() -> {
+                            // Shown, never hidden: presenting stale masks as current
+                            // would be a quiet lie about which addresses still exist.
+                            applyFetchedEmails(reconciledCached, cachedAt = cached.cachedAt)
+                        }
+                        userInitiated || current.emails.isEmpty() -> {
+                            _uiState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    error = UiErrors.of(error, R.string.error_load_emails, retryable = true),
+                                )
+                            }
+                        }
+                        else -> {
+                            _uiState.update { it.copy(isLoading = false) }
                         }
                     }
                 },
@@ -265,18 +402,43 @@ class MaskedEmailListViewModel @Inject constructor(
         val boundedQuery = query.take(MAX_SEARCH_QUERY_LENGTH)
         savedStateHandle[KEY_SEARCH_QUERY] = boundedQuery
         _uiState.update { it.copy(searchQuery = boundedQuery) }
+        searchQueryFlow.value = boundedQuery
     }
 
     fun onFilterChange(filter: EmailFilter) {
         savedStateHandle[KEY_SELECTED_FILTER] = filter.name
         _uiState.update { it.copy(selectedFilter = filter) }
+        selectedFilterFlow.value = filter
     }
+
+    private data class EmailsWithCounts(
+        val emails: List<MaskedEmail>,
+        val filterCounts: Map<EmailFilter, Int>,
+    )
+
+    private data class FilteredWithCounts(
+        val emails: List<MaskedEmail>,
+        val filterCounts: Map<EmailFilter, Int>,
+        val appliedQuery: String,
+        val filteredEmails: List<MaskedEmail>,
+    )
+
+    private data class DerivedListData(
+        val emails: List<MaskedEmail>,
+        val appliedQuery: String,
+        val filteredEmails: List<MaskedEmail>,
+        val sections: List<MaskSection>,
+        val filterCounts: Map<EmailFilter, Int>,
+    )
 
     companion object {
         internal const val MAX_SEARCH_QUERY_LENGTH = 256
         internal const val STALE_AFTER_MS = 30_000L
+        internal const val SEARCH_DEBOUNCE_MS = 150L
+        internal const val MINUTE_MS = 60_000L
         private const val KEY_SEARCH_QUERY = "search_query"
         private const val KEY_SELECTED_FILTER = "selected_filter"
+        private val EMPTY_FILTER_COUNTS: Map<EmailFilter, Int> = EmailFilter.countsOf(emptyList())
     }
 }
 
@@ -284,17 +446,17 @@ data class MaskedEmailListUiState(
     val isLoading: Boolean = false,
     val emails: List<MaskedEmail> = emptyList(),
     val searchQuery: String = "",
-    val cachedAt: java.time.Instant? = null,
+    val cachedAt: Instant? = null,
     val selectedFilter: EmailFilter = EmailFilter.ALL,
     val error: UiError? = null,
     val isCreatingRandom: Boolean = false,
+    val appliedSearchQuery: String = searchQuery,
+    val filteredEmails: List<MaskedEmail> = filterMasks(emails, appliedSearchQuery, selectedFilter),
+    val sections: List<MaskSection> = groupMasksBySection(filteredEmails, Instant.now().epochSecond),
+    val filterCounts: Map<EmailFilter, Int> = EmailFilter.countsOf(emails),
 ) {
     val inlineError: UiError?
         get() = error?.takeIf { emails.isNotEmpty() }
-
-    val filteredEmails: List<MaskedEmail> by lazy(LazyThreadSafetyMode.NONE) {
-        filterMasks(emails, searchQuery, selectedFilter)
-    }
 }
 
 private fun List<MaskedEmail>.applyDelta(change: MaskedEmailChange): List<MaskedEmail> = when (change) {

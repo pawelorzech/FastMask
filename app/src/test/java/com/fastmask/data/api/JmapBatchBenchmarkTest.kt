@@ -3,7 +3,9 @@
 package com.fastmask.data.api
 
 import androidx.lifecycle.SavedStateHandle
+import com.fastmask.data.local.CachedSnapshotState
 import com.fastmask.data.local.MaskedEmailCache
+import com.fastmask.data.local.SyncedMasks
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.repository.MaskedEmailRepositoryImpl
 import com.fastmask.domain.model.EmailState
@@ -285,8 +287,8 @@ class JmapBatchBenchmarkTest {
             // --- AFTER (batched JMAP set+get + typed delta in ViewModels) -------
             val tokenStorage = mockk<TokenStorage> { every { getToken() } returns "tok" }
             val cache = mockk<MaskedEmailCache>(relaxed = true)
-            coEvery { cache.refresh(any(), any(), any()) } coAnswers {
-                thirdArg<suspend () -> Result<List<MaskedEmail>>>().invoke()
+            coEvery { cache.refreshWithState(any(), any(), any()) } coAnswers {
+                thirdArg<suspend (CachedSnapshotState?) -> Result<SyncedMasks>>().invoke(null).map { it.masks }
             }
             val repo = MaskedEmailRepositoryImpl(api, tokenStorage, cache, Dispatchers.IO, appScope)
 
@@ -294,6 +296,7 @@ class JmapBatchBenchmarkTest {
                 maskedEmailRepository = repo,
                 sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
                 savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = Dispatchers.Default,
             )
             val detailVm = MaskedEmailDetailViewModel(
                 savedStateHandle = SavedStateHandle(mapOf("emailId" to "mask-42")),
