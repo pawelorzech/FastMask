@@ -51,6 +51,7 @@
     <string name="create_email_initial_state">初期状態</string>
     <string name="create_email_button">マスクメールを作成</string>
     <string name="create_email_created">作成完了：%s</string>
+    <string name="create_email_created_and_copied">作成してコピーしました：%s</string>
     <string name="create_email_copy_action">コピー</string>
     <string name="navigate_back">戻る</string>
 

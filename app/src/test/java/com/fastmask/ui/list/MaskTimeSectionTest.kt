@@ -54,4 +54,26 @@ class MaskTimeSectionTest {
         )
         assertEquals(listOf("a", "b"), sections[0].items.map { it.id })
     }
+
+    @Test
+    fun `empty list produces no sections and all four buckets preserve enum order`() {
+        assertEquals(emptyList<MaskSection>(), groupMasksBySection(emptyList(), nowSec))
+
+        val masks = listOf(
+            mask("earlier", createdAt = ago(60 * 86_400L)),
+            mask("month", createdAt = ago(14 * 86_400L)),
+            mask("week", createdAt = ago(2 * 86_400L)),
+            mask("today", createdAt = ago(300)),
+        )
+        val sections = groupMasksBySection(masks, nowSec)
+        assertEquals(
+            listOf(
+                MaskTimeSection.TODAY,
+                MaskTimeSection.THIS_WEEK,
+                MaskTimeSection.THIS_MONTH,
+                MaskTimeSection.EARLIER,
+            ),
+            sections.map { it.section },
+        )
+    }
 }
