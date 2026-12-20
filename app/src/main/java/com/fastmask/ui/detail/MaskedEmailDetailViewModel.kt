@@ -1,5 +1,6 @@
 package com.fastmask.ui.detail
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -374,65 +375,48 @@ class MaskedEmailDetailViewModel @Inject constructor(
 
     fun disable() = updateState(EmailState.DISABLED)
 
-    private fun updateState(newState: EmailState) {
-        val targetId = currentEmailId
-        if (targetId.isEmpty() || _uiState.value.isUpdating || _uiState.value.isDeleting) return
-        val requestGeneration = generation
-        lastFailedOperation = null
-        _uiState.update { it.copy(updateOperation = MaskedEmailDetailUpdate.TOGGLE_STATE, error = null) }
-        viewModelScope.launch {
-            maskedEmailRepository.updateMaskedEmail(targetId, UpdateMaskedEmailParams(state = newState)).fold(
-                onSuccess = {
-                    if (targetId != currentEmailId || requestGeneration != generation) return@fold
-                    lastFailedOperation = null
-                    // Updated is announced by the reload once it lands; it also ends the operation.
-                    loadFlight.request(
-                        LoadRequest(
-                            emailId = targetId,
-                            resetEdits = false,
-                            generation = generation,
-                            completesUpdate = true,
-                        )
-                    )
-                },
-                onFailure = { error ->
-                    if (targetId != currentEmailId || requestGeneration != generation) return@fold
-                    val uiError = UiErrors.of(error, R.string.error_update_mask, retryable = true)
-                    lastFailedOperation = if (uiError.action == UiErrorAction.RETRY) {
-                        FailedOperation.ToggleState(newState)
-                    } else {
-                        null
-                    }
-                    _uiState.update {
-                        it.copy(
-                            updateOperation = null,
-                            error = uiError
-                        )
-                    }
-                }
-            )
-        }
-    }
+    private fun updateState(newState: EmailState) = runUpdate(
+        operation = MaskedEmailDetailUpdate.TOGGLE_STATE,
+        params = UpdateMaskedEmailParams(state = newState),
+        fallbackError = R.string.error_update_mask,
+        failedOperation = FailedOperation.ToggleState(newState),
+    )
 
     fun saveChanges() {
+        val state = _uiState.value
+        val params = state.pendingChanges ?: return
+        runUpdate(
+            operation = MaskedEmailDetailUpdate.SAVE_CHANGES,
+            params = params,
+            fallbackError = R.string.email_detail_error_save,
+            failedOperation = FailedOperation.SaveChanges,
+            savedDraft = SavedDraft(
+                description = state.editedDescription,
+                forDomain = state.editedForDomain,
+                url = state.editedUrl,
+            ),
+        )
+    }
+
+    private fun runUpdate(
+        operation: MaskedEmailDetailUpdate,
+        params: UpdateMaskedEmailParams,
+        @StringRes fallbackError: Int,
+        failedOperation: FailedOperation,
+        savedDraft: SavedDraft? = null,
+    ) {
         val targetId = currentEmailId
         val state = _uiState.value
         if (targetId.isEmpty() || state.isUpdating || state.isDeleting) return
-        val params = state.pendingChanges ?: return
         val requestGeneration = generation
-        val savedDraft = SavedDraft(
-            description = state.editedDescription,
-            forDomain = state.editedForDomain,
-            url = state.editedUrl,
-        )
-
         lastFailedOperation = null
-        _uiState.update { it.copy(updateOperation = MaskedEmailDetailUpdate.SAVE_CHANGES, error = null) }
+        _uiState.update { it.copy(updateOperation = operation, error = null) }
         viewModelScope.launch {
             maskedEmailRepository.updateMaskedEmail(targetId, params).fold(
                 onSuccess = {
                     if (targetId != currentEmailId || requestGeneration != generation) return@fold
                     lastFailedOperation = null
+                    // Updated is announced by the reload once it lands; it also ends the operation.
                     loadFlight.request(
                         LoadRequest(
                             emailId = targetId,
@@ -445,16 +429,16 @@ class MaskedEmailDetailViewModel @Inject constructor(
                 },
                 onFailure = { error ->
                     if (targetId != currentEmailId || requestGeneration != generation) return@fold
-                    val uiError = UiErrors.of(error, R.string.email_detail_error_save, retryable = true)
+                    val uiError = UiErrors.of(error, fallbackError, retryable = true)
                     lastFailedOperation = if (uiError.action == UiErrorAction.RETRY) {
-                        FailedOperation.SaveChanges
+                        failedOperation
                     } else {
                         null
                     }
                     _uiState.update {
                         it.copy(
                             updateOperation = null,
-                            error = uiError
+                            error = uiError,
                         )
                     }
                 }

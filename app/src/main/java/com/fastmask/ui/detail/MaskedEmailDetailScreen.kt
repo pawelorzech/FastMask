@@ -27,7 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
@@ -73,8 +72,9 @@ import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.ui.list.MiddleTruncatedText
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.common.readableWidth
-import com.fastmask.ui.components.ConfirmDialog
+import com.fastmask.ui.components.ArchiveMaskDialog
 import com.fastmask.ui.components.DemoBanner
+import com.fastmask.ui.components.DiscardChangesDialog
 import com.fastmask.ui.components.ErrorState
 import com.fastmask.ui.components.InlineErrorBanner
 import com.fastmask.ui.components.ScrollRaisedTopBar
@@ -142,12 +142,7 @@ fun MaskedEmailDetailScreen(
     }
 
     if (archiveDialogForId != null && archiveDialogForId == shownEmailId) {
-        ConfirmDialog(
-            icon = Icons.Filled.Archive,
-            title = stringResource(R.string.email_detail_delete_dialog_title),
-            message = stringResource(R.string.email_detail_delete_dialog_message),
-            confirmText = stringResource(R.string.email_detail_delete_confirm),
-            dismissText = stringResource(R.string.action_cancel),
+        ArchiveMaskDialog(
             onConfirm = {
                 archiveDialogForId = null
                 viewModel.delete()
