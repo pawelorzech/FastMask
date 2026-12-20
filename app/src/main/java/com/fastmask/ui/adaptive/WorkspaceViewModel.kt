@@ -19,6 +19,11 @@ sealed interface WorkspaceDetailPane {
     data object Create : WorkspaceDetailPane
 }
 
+sealed interface PendingWorkspaceNavigation {
+    data class SelectEmail(val emailId: String) : PendingWorkspaceNavigation
+    data object OpenCreate : PendingWorkspaceNavigation
+}
+
 /**
  * Persists the two-pane workspace selection (open mask detail or create form) and shared
  * list results across fold/unfold, rotation, and process death.
@@ -37,53 +42,88 @@ class WorkspaceViewModel @Inject constructor(
         get() = (_detailPane.value as? WorkspaceDetailPane.Detail)?.emailId
 
     /**
-     * A mask the user asked for while the open detail had unsaved edits. Non-null means the
-     * workspace shows the discard-changes dialog; the selection itself has not moved yet.
+     * A pane switch the user asked for while the active pane held unsaved edits. Non-null means
+     * the workspace shows the discard-changes dialog; the active pane has not moved yet.
      */
-    val pendingSelection: StateFlow<String?> = savedStateHandle.getStateFlow<String?>(KEY_PENDING, null)
+    private val _pendingNavigation = MutableStateFlow(restorePendingNavigation(savedStateHandle))
+    val pendingNavigation: StateFlow<PendingWorkspaceNavigation?> = _pendingNavigation.asStateFlow()
 
     /**
-     * Selects [emailId] unless the open detail holds unsaved edits ([detailHasUnsavedEdits]),
-     * in which case the switch waits for [confirmPendingSelection] or [dismissPendingSelection].
+     * Selects [emailId] unless the active pane holds unsaved edits ([hasUnsavedChanges]),
+     * in which case the switch waits for [confirmPendingNavigation] or [dismissPendingNavigation].
      */
-    fun requestSelectEmail(emailId: String, detailHasUnsavedEdits: Boolean) {
+    fun requestSelectEmail(emailId: String, hasUnsavedChanges: Boolean) {
         if (emailId == selectedEmailId) return
-        if (detailHasUnsavedEdits && _detailPane.value is WorkspaceDetailPane.Detail) {
-            savedStateHandle[KEY_PENDING] = emailId
+        if (hasUnsavedChanges && _detailPane.value != WorkspaceDetailPane.None) {
+            setPendingNavigation(PendingWorkspaceNavigation.SelectEmail(emailId))
         } else {
             selectEmail(emailId)
         }
     }
 
-    /** Discards the draft by switching: the detail ViewModel resets its edits in openEmail. */
-    fun confirmPendingSelection() {
-        val target = savedStateHandle.get<String>(KEY_PENDING) ?: return
-        selectEmail(target)
+    /**
+     * Opens the create pane unless the active pane holds unsaved edits ([hasUnsavedChanges]),
+     * in which case the switch waits for [confirmPendingNavigation] or [dismissPendingNavigation].
+     */
+    fun requestOpenCreate(hasUnsavedChanges: Boolean) {
+        if (_detailPane.value is WorkspaceDetailPane.Create) return
+        if (hasUnsavedChanges && _detailPane.value != WorkspaceDetailPane.None) {
+            setPendingNavigation(PendingWorkspaceNavigation.OpenCreate)
+        } else {
+            openCreate()
+        }
     }
 
-    fun dismissPendingSelection() {
-        savedStateHandle[KEY_PENDING] = null
+    /** Completes the pending pane switch after the caller has cleared any discarded draft. */
+    fun confirmPendingNavigation() {
+        when (val target = _pendingNavigation.value) {
+            null -> return
+            is PendingWorkspaceNavigation.SelectEmail -> selectEmail(target.emailId)
+            PendingWorkspaceNavigation.OpenCreate -> openCreate()
+        }
+    }
+
+    fun dismissPendingNavigation() {
+        setPendingNavigation(null)
     }
 
     fun selectEmail(emailId: String) {
-        savedStateHandle[KEY_PENDING] = null
+        setPendingNavigation(null)
         savedStateHandle[KEY_MODE] = MODE_DETAIL
         savedStateHandle[KEY_EMAIL_ID] = emailId
         _detailPane.value = WorkspaceDetailPane.Detail(emailId)
     }
 
     fun openCreate() {
-        savedStateHandle[KEY_PENDING] = null
+        setPendingNavigation(null)
         savedStateHandle[KEY_MODE] = MODE_CREATE
         savedStateHandle.remove<String>(KEY_EMAIL_ID)
         _detailPane.value = WorkspaceDetailPane.Create
     }
 
     fun clearDetail() {
-        savedStateHandle[KEY_PENDING] = null
+        setPendingNavigation(null)
         savedStateHandle[KEY_MODE] = MODE_NONE
         savedStateHandle.remove<String>(KEY_EMAIL_ID)
         _detailPane.value = WorkspaceDetailPane.None
+    }
+
+    private fun setPendingNavigation(target: PendingWorkspaceNavigation?) {
+        when (target) {
+            null -> {
+                savedStateHandle.remove<String>(KEY_PENDING_MODE)
+                savedStateHandle.remove<String>(KEY_PENDING_EMAIL_ID)
+            }
+            is PendingWorkspaceNavigation.SelectEmail -> {
+                savedStateHandle[KEY_PENDING_MODE] = MODE_DETAIL
+                savedStateHandle[KEY_PENDING_EMAIL_ID] = target.emailId
+            }
+            PendingWorkspaceNavigation.OpenCreate -> {
+                savedStateHandle[KEY_PENDING_MODE] = MODE_CREATE
+                savedStateHandle.remove<String>(KEY_PENDING_EMAIL_ID)
+            }
+        }
+        _pendingNavigation.value = target
     }
 
     fun onMaskCreated(id: String, email: String) {
@@ -113,7 +153,8 @@ class WorkspaceViewModel @Inject constructor(
     private companion object {
         const val KEY_MODE = "ws_detail_mode"
         const val KEY_EMAIL_ID = "ws_detail_email_id"
-        const val KEY_PENDING = "ws_pending_selection"
+        const val KEY_PENDING_MODE = "ws_pending_nav_mode"
+        const val KEY_PENDING_EMAIL_ID = "ws_pending_nav_email_id"
 
         const val MODE_NONE = "none"
         const val MODE_DETAIL = "detail"
@@ -127,6 +168,15 @@ class WorkspaceViewModel @Inject constructor(
                     ?: WorkspaceDetailPane.None
                 MODE_CREATE -> WorkspaceDetailPane.Create
                 else -> WorkspaceDetailPane.None
+            }
+
+        fun restorePendingNavigation(handle: SavedStateHandle): PendingWorkspaceNavigation? =
+            when (handle.get<String>(KEY_PENDING_MODE)) {
+                MODE_DETAIL -> handle.get<String>(KEY_PENDING_EMAIL_ID)
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { PendingWorkspaceNavigation.SelectEmail(it) }
+                MODE_CREATE -> PendingWorkspaceNavigation.OpenCreate
+                else -> null
             }
     }
 }
