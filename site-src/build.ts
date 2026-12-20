@@ -155,18 +155,18 @@ const faqPl: Faq[] = [
 const shots = (lang: Lang) =>
   lang === "en"
     ? [
-        ["app-01", "FastMask list of masked emails grouped by date, with search and Active, Off and Archived filters", "Every mask at a glance"],
+        ["app-01", "FastMask list of masked emails with select and sort buttons, search, and Active, Off and Archived filters with counts", "Every mask at a glance"],
         ["app-02", "A mask's detail screen with a big Copy email address button and an Active and Off switch", "Copy, switch on or off, edit"],
         ["app-03", "New mask form with a live preview of the address, and prefix, domain, note and URL fields", "Create a mask with a live preview"],
-        ["app-04", "The list with the add button open, showing Random mask and New mask", "Or tap Random mask"],
+        ["app-04", "Selection mode with two masks selected and Enable, Disable and Archive actions at the bottom", "Select several, switch off at once"],
         ["app-05", "Settings with color themes, language, app lock and crash report switch", "Colors, language, app lock"],
         ["app-06", "The mask list in the dark theme", "Light and dark"],
       ]
     : [
-        ["app-01", "Lista masek e-mail w FastMask pogrupowana według dat, z wyszukiwarką i filtrami Aktywne, Wyłączone i Zarchiwizowane", "Wszystkie maski na jednym ekranie"],
+        ["app-01", "Lista masek e-mail w FastMask z przyciskami zaznaczania i sortowania, wyszukiwarką oraz filtrami Aktywne, Wyłączone i Zarchiwizowane z licznikami", "Wszystkie maski na jednym ekranie"],
         ["app-02", "Ekran szczegółów maski z dużym przyciskiem kopiowania adresu i przełącznikiem Aktywna/Wyłączona", "Kopiuj, włączaj i wyłączaj, edytuj"],
         ["app-03", "Formularz nowej maski z podglądem adresu na żywo oraz polami prefiksu, domeny, notatki i adresu URL", "Nowa maska z podglądem na żywo"],
-        ["app-04", "Lista z otwartym przyciskiem dodawania: Losowa maska i Nowa maska", "Albo losowa maska jednym dotknięciem"],
+        ["app-04", "Tryb zaznaczania z dwiema zaznaczonymi maskami i przyciskami Włącz, Wyłącz i Archiwizuj na dole", "Zaznacz kilka, wyłącz naraz"],
         ["app-05", "Ustawienia z motywami kolorystycznymi, językiem, blokadą aplikacji i przełącznikiem raportów o awariach", "Kolory, język, blokada aplikacji"],
         ["app-06", "Lista masek w ciemnym motywie", "Jasny i ciemny motyw"],
       ];
@@ -312,11 +312,12 @@ function home(lang: Lang): string {
       <p class="kicker">A masked email is a forwarding address that keeps your real inbox private. Use a different one for every website, see which one leaked or got sold, and turn that one off.</p>
     </div>
     <ul class="feat" id="features">
-      <li><strong>Every mask at a glance</strong><span>Sorted by latest activity, with search and Active, Off and Archived filters with live counts.</span></li>
+      <li><strong>Every mask at a glance</strong><span>Sorted by latest activity, or by last message, date created, site or address (FastMask remembers your choice). Search and Active, Off and Archived filters show live counts.</span></li>
+      <li><strong>Select several</strong><span>Turn many masks on or off, or archive them together, with undo.</span></li>
       <li><strong>One-tap copy</strong><span>Copy an address straight from the list or the detail screen. Android 13 and newer is told the copied address is sensitive.</span></li>
       <li><strong>Create in seconds</strong><span>Random address, or choose a prefix, site or domain, note, URL and initial state.</span></li>
       <li><strong>Switch off, archive, undo</strong><span>Switch a mask between Active and Off, archive it so new mail bounces, and undo an archive.</span></li>
-      <li><strong>Create from anywhere</strong><span>Quick Settings tile, long-press launcher shortcut, or share a link to FastMask to open a pre-filled form.</span></li>
+      <li><strong>Create from anywhere</strong><span>Quick Settings tile, long-press launcher shortcut, or share a link to FastMask to open a pre-filled form. Name a Quick Mask right from its notification.</span></li>
       <li><strong>Offline reading</strong><span>The last downloaded list stays readable without a connection, as an encrypted snapshot.</span></li>
       <li><strong>Try it first</strong><span>Demo mode shows everything with no account or token. Demo changes are never saved.</span></li>
       <li><strong>20 languages</strong><span>Including right-to-left layouts and an in-app language picker.</span></li>
@@ -401,11 +402,12 @@ ${faqHtml(faq)}
       <p class="kicker">Maska e-mail to adres przekierowujący, który chroni prawdziwą skrzynkę. Dla każdej strony inny adres, widzisz, który wyciekł albo został sprzedany, i wyłączasz właśnie ten.</p>
     </div>
     <ul class="feat" id="features">
-      <li><strong>Wszystkie maski na jednym ekranie</strong><span>Posortowane według ostatniej aktywności, z wyszukiwarką i filtrami Aktywne, Wyłączone i Zarchiwizowane z licznikami.</span></li>
+      <li><strong>Wszystkie maski na jednym ekranie</strong><span>Domyślnie od ostatniej aktywności, ale możesz sortować też po ostatniej wiadomości, dacie utworzenia, stronie albo adresie (wybór zostaje zapamiętany). Wyszukiwarka i filtry Aktywne, Wyłączone, Zarchiwizowane pokazują liczniki.</span></li>
+      <li><strong>Zaznacz kilka</strong><span>Włączasz, wyłączasz albo archiwizujesz wiele masek naraz, z możliwością cofnięcia.</span></li>
       <li><strong>Kopiowanie jednym dotknięciem</strong><span>Adres kopiujesz z listy albo ze szczegółów. Android 13 i nowszy dostaje informację, że skopiowany adres jest wrażliwy.</span></li>
       <li><strong>Nowa maska w kilka sekund</strong><span>Losowy adres albo własny prefiks, strona lub domena, notatka, adres URL i stan początkowy.</span></li>
       <li><strong>Wyłącz, zarchiwizuj, cofnij</strong><span>Przełączasz maskę między Aktywną a Wyłączoną, archiwizujesz ją (nowe maile są odrzucane) i cofasz archiwizację.</span></li>
-      <li><strong>Tworzenie skądkolwiek</strong><span>Kafelek szybkich ustawień, skrót po przytrzymaniu ikony albo udostępnienie linku do FastMask, które otwiera wypełniony formularz.</span></li>
+      <li><strong>Tworzenie skądkolwiek</strong><span>Kafelek szybkich ustawień, skrót po przytrzymaniu ikony albo udostępnienie linku do FastMask, które otwiera wypełniony formularz. Szybką maskę nazwiesz od razu z powiadomienia.</span></li>
       <li><strong>Odczyt bez internetu</strong><span>Ostatnio pobrana lista zostaje czytelna bez połączenia, jako zaszyfrowana migawka.</span></li>
       <li><strong>Najpierw wypróbuj</strong><span>Tryb demo pokazuje wszystko bez konta i tokenu. Zmiany w demo nigdy się nie zapisują.</span></li>
       <li><strong>20 języków</strong><span>Z układami od prawej do lewej i wyborem języka w aplikacji.</span></li>
@@ -648,7 +650,7 @@ write(
 
 ## What it is
 - Native Android client for Fastmail Masked Email, talking to Fastmail's JMAP API directly (no FastMask server).
-- Browse and search masks sorted by latest activity; filter Active, Off, Archived; create (random or with prefix, domain, note, URL); edit; switch off; archive with undo.
+- Browse and search masks sorted by latest activity (or last message, date created, site, address); filter Active, Off, Archived with counts; select several for bulk enable, disable or archive; create (random or with prefix, domain, note, URL); edit; switch off; archive with undo.
 - Create from a Quick Settings tile, a launcher shortcut or by sharing a link to the app. Demo mode needs no account. 20 languages.
 - Encrypted offline snapshot of the last downloaded list.
 

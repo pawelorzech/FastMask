@@ -1,76 +1,67 @@
 # Google Play Store listing — polski
 
 ## Nazwa aplikacji (max 50 znaków)
-**FastMask – maski e‑mail Fastmail**
-(34 znaki)
+**FastMask – maski Fastmail**
+(25)
 
 ## Krótki opis (max 80 znaków)
-**Menedżer masek e‑mail Fastmail. Open source, prywatne, bez reklam.**
-(66 znaków)
+**Twórz, kopiuj i wyłączaj maskowane adresy Fastmail. Prywatnie, open source.**
+(75)
 
 ## Pełny opis (max 4000 znaków)
 
-FastMask to szybki, prywatny, natywny klient Androida do zarządzania maskami e‑mail z Fastmaila.
+FastMask to szybka, prywatna aplikacja na Androida, w której z konta Fastmail tworzysz maskowane adresy e-mail i aliasy e-mail.
 
-**Maski e‑mail** to jednorazowe adresy przekierowujące, które chronią Twoją prawdziwą skrzynkę. Daj innym adres do każdej usługi, sprawdzaj kto wyciekł Twoje dane i wyłączaj te, które zostały nadużyte — bez podawania prawdziwego maila gdziekolwiek.
+Maskowany email to adres przekierowujący, czyli alias, który chroni Twoją prawdziwą skrzynkę. Daj każdej stronie osobny adres, sprawdź, kto go wyciekł lub sprzedał, i wyłącz go, gdy tylko zacznie się spam. Twój prawdziwy e-mail zostaje tylko Twój.
 
-FastMask przenosi funkcje masek dostępne w webowym Fastmailu na telefon, w spokojnym, pozbawionym rozpraszaczy interfejsie zaprojektowanym pod jedno: wejść, skopiować lub stworzyć adres i wrócić do tego, co robiłeś.
+FastMask przenosi maskowane adresy Fastmaila na telefon w spokojnej, natywnej aplikacji zrobionej do jednego zadania: wejść, skopiować albo utworzyć adres i wrócić do tego, co robisz.
 
-⸻ FUNKCJE ⸻
+CO MOŻESZ ZROBIĆ
+• Zobaczyć wszystkie maski naraz, od ostatniej aktywności, z wyszukiwarką i filtrami Aktywne / Wyłączone / Archiwum, które pokazują liczbę masek
+• Posortować maski po aktywności, ostatniej wiadomości, dacie utworzenia, stronie albo adresie; wybór zostaje zapamiętany
+• Zaznaczyć kilka masek i włączyć, wyłączyć albo zarchiwizować je naraz, z możliwością cofnięcia
+• Zobaczyć w wyszukiwarce, ile wyników jest w każdym filtrze, i jednym dotknięciem utworzyć maskę dla wpisanej frazy
+• Skopiować adres jednym dotknięciem
+• Utworzyć maskę z prefiksem, domeną, notatką i linkiem albo dotknąć „Losowa maska” i od razu mieć nowy adres. Jeśli maska dla tej strony już istnieje, dostaniesz ostrzeżenie, a nowy adres trafi do schowka
+• Włączać i wyłączać maski, archiwizować je i cofać archiwizację
+• Edytować notatkę, domenę i link maski
+• Tworzyć maskę z kafelka Szybkich ustawień, skrótu aplikacji albo udostępniając link do FastMask, a Szybką maskę nazwać od razu z powiadomienia
+• Wypróbować wszystko w trybie demo, bez konta
 
-• Pełna lista masek, sortowana po ostatniej aktywności (nie po dacie utworzenia)
-• Tworzenie nowych masek z własnym opisem i przypisaniem do domeny
-• Włączanie, wyłączanie i archiwizacja masek bez utraty adresu
-• Edycja opisu, domeny i adresu przekierowania
-• Zaszyfrowany podgląd ostatnio pobranej listy także bez sieci
-• Quick Mask: tworzenie z udostępnionej strony, kafelka i skrótu ikony
-• Kopiowanie do schowka jednym dotknięciem z delikatnym haptic feedback
-• Wyszukiwanie i filtrowanie po statusie: Aktywne / Wyłączone / Zarchiwizowane
-• Szybkie statystyki: ile maili każda maska odebrała i kiedy ostatnio
-• Opcjonalne jednorazowe Pro: blokada aplikacji i dodatkowe akcenty, bez subskrypcji
-• Bezpieczne aktualizacje bezpośrednio przez Google Play
-• Ustawienia: wybór języka, przełącznik raportów o awariach, kontakt i wylogowanie
+WYGLĄD
+• Material 3 Expressive: sprężysta animacja, kształty, które płynnie się zmieniają, i duża, czytelna typografia
+• Kolory z Twojej tapety na Androidzie 12 i nowszym
+• Krój Google Sans Flex, jasny i ciemny motyw, ikona motywowa
+• Czytelna przy dużych rozmiarach czcionki, z obsługą czytnika ekranu
 
-⸻ DESIGN ⸻
+FASTMASK PRO (jednorazowy zakup, bez subskrypcji)
+• Pięć motywów kolorystycznych
+• Blokada aplikacji odciskiem palca, twarzą albo blokadą ekranu
+• Eksport masek do pliku CSV
+Pro wspiera niezależną aplikację open source.
 
-• Paleta warm‑ink — pergamin i atramentowy granat, zamiast typowego niebieskiego
-• Nagłówki Instrument Serif, treść Inter Tight, adresy JetBrains Mono
-• Tryb jasny i ciemny, oba zgodne z motywem systemu
-• Material 3 z własną, wyrazistą skalą kształtów i nową ikoną Privacy Fold
-• Subtelna, oszczędna animacja — nigdy nie przeszkadza
+PRYWATNOŚĆ
+• Bez reklam, bez analityki, bez naszego konta
+• Twój token API Fastmaila jest zaszyfrowany na urządzeniu
+• Aplikacja łączy się bezpośrednio z Fastmailem przez HTTPS, bez żadnych serwerów pośrednich
+• Opcjonalne raporty awarii przez Google Firebase Crashlytics pomagają naprawiać błędy; nigdy nie zawierają Twoich masek, adresu e-mail ani tokenu i możesz je wyłączyć w Ustawieniach
+• Zrzuty ekranu i nagrywanie ekranu aplikacji są zablokowane, żeby chronić Twoje adresy
+• Open source na licencji MIT, więc wszystko możesz sprawdzić sam
 
-⸻ PRYWATNOŚĆ I BEZPIECZEŃSTWO ⸻
+JĘZYKI
+Polski, angielski, hiszpański, niemiecki, francuski, włoski, portugalski, niderlandzki, rosyjski, ukraiński, turecki, arabski, hindi, bengalski, chiński (uproszczony), japoński, koreański, wietnamski, tajski i indonezyjski.
 
-• Bez śledzenia, bez analityki, bez reklam. Nie ma tu Google Analytics, identyfikatora reklamowego, śledzenia ekranów ani profilowania.
-• Token API Fastmaila jest szyfrowany na urządzeniu przez EncryptedSharedPreferences
-• Aplikacja łączy się bezpośrednio z api.fastmail.com przez HTTPS — żadnych pośredników
-• Network Security Config przypina zaufanie do systemowego magazynu CA
-• Wydania Release nie logują żadnego ruchu sieciowego
-• Ekrany mają FLAG_SECURE — token nie trafia do zrzutów ani nagrań ekranu
-• Raporty o awariach: domyślnie włączone, wyłączasz w ustawieniach. Preferencja i żądanie usunięcia raportów oczekujących zapisują się od razu; zgodnie z dokumentacją Firebase wyłączenie automatycznego zbierania obowiązuje od następnego uruchomienia aplikacji. Raport nigdy nie zawiera masek, opisów, domen, tokenu API ani adresu e‑mail.
-• Open source na licencji MIT — wszystko możesz sam zweryfikować. SDK Crashlytics jest wołane z dokładnie jednego pliku, nie ma czym przekazać do raportu żadnych danych, a test wywala build, gdyby któreś z tego się zmieniło.
+WYMAGANIA
+• Android 8.0 lub nowszy
+• Konto Fastmail (dowolny płatny plan) i token API z dostępem do Masked Email
 
-⸻ JĘZYKI ⸻
+Na start utwórz token w Fastmailu: Ustawienia → Prywatność i bezpieczeństwo → Integracje → Tokeny API, z zakresem Masked Email. Wklej go raz w FastMask i gotowe.
 
-Pełne tłumaczenia: polski, angielski, hiszpański, niemiecki, francuski, włoski, portugalski, niderlandzki, rosyjski, ukraiński, turecki, arabski, hindi, bengalski, chiński (uproszczony), japoński, koreański, wietnamski, tajski, indonezyjski.
+BRAK POWIĄZAŃ Z FASTMAILEM
+FastMask to nieoficjalny, niezależny klient. Nie jest powiązany z Fastmail Pty Ltd ani przez nią wspierany. „Fastmail” to znak towarowy Fastmail Pty Ltd, używany tu wyłącznie do opisania usługi, z którą aplikacja współpracuje.
 
-⸻ WYMAGANIA ⸻
-
-• Android 8.0 (API 26) lub nowszy
-• Konto Fastmail z dostępem do tokenu API (dowolny płatny plan)
-
-Aby zacząć, w ustawieniach Fastmaila wygeneruj token API (Settings → Privacy & Security → Integrations → API tokens, zakres: Masked Email, odczyt i zapis), wklej go raz do FastMaska i działasz.
-
-⸻ NIEOFICJALNY KLIENT ⸻
-
-FastMask to nieoficjalna aplikacja społecznościowa. Nie jest powiązana z Fastmail Pty Ltd ani przez nich wspierana. "Fastmail" to znak towarowy Fastmail Pty Ltd, użyty tu wyłącznie do opisania usługi, z którą aplikacja się integruje.
-
-⸻ OPEN SOURCE ⸻
-
-Kod źródłowy, zgłoszenia i historia wydań:
-https://github.com/pawelorzech/FastMask
-
-Licencja MIT. Pull requesty mile widziane.
+OPEN SOURCE
+Kod źródłowy i zgłoszenia błędów: https://github.com/pawelorzech/FastMask
 
 ## Co nowego (max 500 znaków) — v1.5.1
 **v1.5.1 — debiut na Play Store**

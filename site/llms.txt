@@ -4,7 +4,7 @@
 
 ## What it is
 - Native Android client for Fastmail Masked Email, talking to Fastmail's JMAP API directly (no FastMask server).
-- Browse and search masks sorted by latest activity; filter Active, Off, Archived; create (random or with prefix, domain, note, URL); edit; switch off; archive with undo.
+- Browse and search masks sorted by latest activity (or last message, date created, site, address); filter Active, Off, Archived with counts; select several for bulk enable, disable or archive; create (random or with prefix, domain, note, URL); edit; switch off; archive with undo.
 - Create from a Quick Settings tile, a launcher shortcut or by sharing a link to the app. Demo mode needs no account. 20 languages.
 - Encrypted offline snapshot of the last downloaded list.
 

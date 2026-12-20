@@ -1,76 +1,67 @@
 # Google Play Store listing — English (default)
 
 ## App name (max 50 chars)
-**FastMask – Fastmail Masked Email**
-(38 chars)
+**FastMask – Fastmail Masks**
+(25)
 
 ## Short description (max 80 chars)
-**Manage Fastmail masked email addresses. Open-source, private, no ad tracking.**
-(77 chars)
+**Fastmail masked email app: create, copy and turn off aliases. Open source.**
+(74)
 
 ## Full description (max 4000 chars)
 
-FastMask is a fast, private, native Android client for managing your Fastmail masked email addresses.
+FastMask is a fast, private Android app for your Fastmail account: create, copy and turn off your Fastmail masked email addresses, the email aliases that keep your real inbox hidden.
 
-**Masked emails** are disposable forwarding addresses that protect your real inbox. Use a different one for every website, track who leaked your data, and switch off any address that gets abused — without giving up your real email anywhere.
+Masked emails are forwarding addresses that keep your real inbox private. Email masking lets you give every site its own address, see who leaked or sold it, and switch it off the moment spam starts. Your real email stays yours: better email privacy, one address per site.
 
-FastMask brings the masked-email features that already exist on Fastmail's web app to your phone, in a calm, distraction-free interface designed for one thing: getting in, copying or creating an address, and getting back to whatever you were doing.
+FastMask brings Fastmail's masked email to your phone in a calm, native app built for one job: get in, copy or create an address, get back to what you were doing.
 
-⸻ FEATURES ⸻
+WHAT YOU CAN DO
+• See every mask at a glance, latest activity first, with search and Active / Off / Archived filters that show their counts
+• Sort by activity, last message, date created, site or address; FastMask remembers your choice
+• Select several masks and turn them on or off or archive them together, with undo
+• Search shows how many matches sit in each filter and offers to create a mask for what you typed
+• Copy an address with one tap
+• Create a mask with a prefix, domain, note and link, or tap "Random mask" for a fresh address instantly. If you already have a mask for that site you get a warning, and the new address is copied for you
+• Turn masks on or off, archive them, and undo an archive
+• Edit a mask's note, domain and link
+• Create a mask from the Quick Settings tile, the app shortcut, or by sharing a link to FastMask, and name a Quick Mask right from its notification
+• Try everything first in demo mode, no account needed
 
-• View all your masks in a clean list, sorted by latest activity (not creation date)
-• Create new masks with custom descriptions and domain associations
-• Enable, disable, or archive masks without losing the address
-• Edit description, domain, and forwarding URL
-• An encrypted snapshot of the last downloaded list when you are offline
-• Quick Mask creation from a shared page, Quick Settings tile, or app shortcut
-• One-tap copy to clipboard with subtle haptic feedback
-• Search and filter by Active / Off / Archived
-• Quick stats: how many messages each mask has received, when the last one arrived
-• Optional one-time Pro unlock for app lock and extra accents — no subscription
-• Safe updates delivered directly by Google Play
-• Settings screen with language picker, crash-report switch, contact link, and logout
+DESIGN
+• Material 3 Expressive: springy motion, shapes that morph as things change, and big, clear type
+• Colors come from your wallpaper on Android 12 and newer
+• Google Sans Flex typography, light and dark themes, a themed app icon
+• Readable at large font sizes, with screen reader support throughout
 
-⸻ DESIGN ⸻
+FASTMASK PRO (one-time purchase, no subscription)
+• Five color themes
+• App lock with your fingerprint, face or screen lock
+• Export your masks as a CSV file
+Pro supports an independent, open-source app.
 
-• Warm-ink palette — parchment cream and ink navy, not the usual blue
-• Instrument Serif headings, Inter Tight body, JetBrains Mono for addresses
-• Light and dark mode, both following your system setting
-• Material 3 with a distinctive shape scale and the new Privacy Fold icon
-• Subtle, restrained motion — never in the way
+PRIVACY
+• No ads, no analytics, no account of ours
+• Your Fastmail API token is encrypted on your device
+• The app talks directly to Fastmail over HTTPS, with no servers in between
+• Optional crash reports through Google Firebase Crashlytics help fix bugs; they never include your masks, email or token, and you can turn them off in Settings
+• Screenshots and screen recording of the app are blocked to protect your addresses
+• Open source under the MIT License, so you can check all of this yourself
 
-⸻ PRIVACY & SECURITY ⸻
+LANGUAGES
+English, Polish, Spanish, German, French, Italian, Portuguese, Dutch, Russian, Ukrainian, Turkish, Arabic, Hindi, Bengali, Chinese (Simplified), Japanese, Korean, Vietnamese, Thai and Indonesian.
 
-• No tracking, no analytics, no ads. There is no Google Analytics in this app, no advertising ID, no event or screen tracking, no user profiling.
-• Your Fastmail API token is encrypted on-device using EncryptedSharedPreferences
-• The app talks directly to api.fastmail.com over HTTPS — no servers in the middle
-• Network Security Config pins trust to the system CA store
-• Release builds log nothing about your network traffic
-• Screens are FLAG_SECURE — the token never leaks to screenshots or screen recording
-• Crash reports: on by default and switchable off in Settings. The preference and queued-report deletion request are immediate; Firebase documents that automatic collection is disabled from the next app launch. Reports never contain your addresses, descriptions, domains, API token or email.
-• Open source under MIT license — verify everything for yourself. The Crashlytics SDK is called from exactly one file, there is no way to pass data into a report, and a test fails the build if either ever changes.
+REQUIREMENTS
+• Android 8.0 or newer
+• A Fastmail account (any paid plan) and an API token with Masked Email access
 
-⸻ LANGUAGES ⸻
+To start, create a token in Fastmail: Settings → Privacy & Security → Integrations → API tokens, with the Masked Email scope. Paste it into FastMask once and you're in.
 
-Full UI translations: English, Polish, Spanish, German, French, Italian, Portuguese, Dutch, Russian, Ukrainian, Turkish, Arabic, Hindi, Bengali, Chinese (Simplified), Japanese, Korean, Vietnamese, Thai, Indonesian.
+NOT AFFILIATED WITH FASTMAIL
+FastMask is an unofficial, independent client. It is not affiliated with or endorsed by Fastmail Pty Ltd. "Fastmail" is a trademark of Fastmail Pty Ltd, used only to describe the service this app works with.
 
-⸻ REQUIREMENTS ⸻
-
-• Android 8.0 (API 26) or higher
-• A Fastmail account with API token access (any paid plan)
-
-To get started, create an API token in Fastmail Settings → Privacy & Security → Integrations → API tokens (scope: Masked Email, read/write), paste it into FastMask once, and you're in.
-
-⸻ NOT AFFILIATED WITH FASTMAIL ⸻
-
-FastMask is an unofficial, community-built client. It is not affiliated with or endorsed by Fastmail Pty Ltd. "Fastmail" is a trademark of Fastmail Pty Ltd, used here only to describe the service this app integrates with.
-
-⸻ OPEN SOURCE ⸻
-
-Source code, issue tracker, and release history:
-https://github.com/pawelorzech/FastMask
-
-Released under the MIT License. Pull requests welcome.
+OPEN SOURCE
+Source code and issue tracker: https://github.com/pawelorzech/FastMask
 
 ## What's new (max 500 chars) — v1.5.1
 **v1.5.1 — Play Store launch**

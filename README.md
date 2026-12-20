@@ -35,7 +35,9 @@ FastMask talks directly to Fastmail's JMAP API using a token limited to the **Ma
 ### Core features
 
 - Browse masks in a searchable list, sorted by latest activity.
+- Sort by last activity, last message, date created, site or address; the choice is remembered.
 - Filter by **All**, **Active**, **Off**, or **Archived**, with live counts.
+- Select several masks to enable, disable or archive them together, with undo.
 - Create a random address or choose an optional prefix, site/domain, note, URL, and initial state.
 - Copy an address from the list or detail screen.
 - Edit metadata and switch a mask between Active and Off.
