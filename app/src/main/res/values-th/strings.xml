@@ -51,6 +51,7 @@
     <string name="create_email_initial_state">สถานะเริ่มต้น</string>
     <string name="create_email_button">สร้างอีเมลซ่อน</string>
     <string name="create_email_created">สร้างแล้ว: %s</string>
+    <string name="create_email_created_and_copied">สร้างและคัดลอกแล้ว: %s</string>
     <string name="create_email_copy_action">คัดลอก</string>
     <string name="navigate_back">กลับ</string>
 

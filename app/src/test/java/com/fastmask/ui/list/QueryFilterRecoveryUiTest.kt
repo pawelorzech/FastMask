@@ -78,6 +78,15 @@ class QueryFilterRecoveryUiTest {
         )
     }
 
+    private fun MaskedEmailListUiState.withQueryOrFilter(
+        searchQuery: String = this.searchQuery,
+        selectedFilter: EmailFilter = this.selectedFilter,
+    ): MaskedEmailListUiState = MaskedEmailListUiState(
+        emails = emails,
+        searchQuery = searchQuery,
+        selectedFilter = selectedFilter,
+    )
+
     private fun filterChipTexts(label: String): List<String> =
         composeRule.onNode(hasText(label) and hasClickAction())
             .fetchSemanticsNode()
@@ -105,8 +114,8 @@ class QueryFilterRecoveryUiTest {
                     snackbarHostState = remember { SnackbarHostState() },
                     listState = rememberLazyListState(),
                     highlightEmail = null,
-                    onSearchQueryChange = { uiState = uiState.copy(searchQuery = it) },
-                    onFilterSelect = { uiState = uiState.copy(selectedFilter = it) },
+                    onSearchQueryChange = { uiState = uiState.withQueryOrFilter(searchQuery = it) },
+                    onFilterSelect = { uiState = uiState.withQueryOrFilter(selectedFilter = it) },
                     onRowOpen = {},
                     onRowCopy = { true },
                     onReauthenticate = {},
@@ -166,8 +175,8 @@ class QueryFilterRecoveryUiTest {
                     snackbarHostState = remember { SnackbarHostState() },
                     listState = rememberLazyListState(),
                     highlightEmail = null,
-                    onSearchQueryChange = { uiState = uiState.copy(searchQuery = it) },
-                    onFilterSelect = { uiState = uiState.copy(selectedFilter = it) },
+                    onSearchQueryChange = { uiState = uiState.withQueryOrFilter(searchQuery = it) },
+                    onFilterSelect = { uiState = uiState.withQueryOrFilter(selectedFilter = it) },
                     onRowOpen = {},
                     onRowCopy = { true },
                     onReauthenticate = {},
@@ -223,8 +232,8 @@ class QueryFilterRecoveryUiTest {
                     snackbarHostState = remember { SnackbarHostState() },
                     listState = rememberLazyListState(),
                     highlightEmail = null,
-                    onSearchQueryChange = { uiState = uiState.copy(searchQuery = it) },
-                    onFilterSelect = { uiState = uiState.copy(selectedFilter = it) },
+                    onSearchQueryChange = { uiState = uiState.withQueryOrFilter(searchQuery = it) },
+                    onFilterSelect = { uiState = uiState.withQueryOrFilter(selectedFilter = it) },
                     onRowOpen = {},
                     onRowCopy = { true },
                     onReauthenticate = {},
@@ -267,8 +276,8 @@ class QueryFilterRecoveryUiTest {
                     snackbarHostState = remember { SnackbarHostState() },
                     listState = rememberLazyListState(),
                     highlightEmail = null,
-                    onSearchQueryChange = { uiState = uiState.copy(searchQuery = it) },
-                    onFilterSelect = { uiState = uiState.copy(selectedFilter = it) },
+                    onSearchQueryChange = { uiState = uiState.withQueryOrFilter(searchQuery = it) },
+                    onFilterSelect = { uiState = uiState.withQueryOrFilter(selectedFilter = it) },
                     onRowOpen = {},
                     onRowCopy = { true },
                     onReauthenticate = {},
@@ -287,7 +296,7 @@ class QueryFilterRecoveryUiTest {
             string(R.string.email_list_result_count_other_statuses, 1, activeLabel, 2),
         ).assertIsDisplayed()
 
-        uiState = uiState.copy(searchQuery = "shop")
+        uiState = uiState.withQueryOrFilter(searchQuery = "shop")
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(

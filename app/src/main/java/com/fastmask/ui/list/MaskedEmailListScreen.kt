@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -99,7 +98,7 @@ import com.fastmask.ui.common.ContentWidth
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.ui.common.isCompactHeight
 import com.fastmask.ui.common.readableWidth
-import com.fastmask.ui.components.ConfirmDialog
+import com.fastmask.ui.components.ArchiveMaskDialog
 import com.fastmask.ui.components.DemoBanner
 import com.fastmask.ui.components.ErrorState
 import com.fastmask.ui.components.InlineErrorBanner
@@ -169,8 +168,14 @@ fun MaskedEmailListScreen(
 
     val copyAction = stringResource(R.string.create_email_copy_action)
     var pendingCreated by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingCreatedCopied by rememberSaveable { mutableStateOf(false) }
     var highlightEmail by rememberSaveable { mutableStateOf<String?>(null) }
     fun announceCreated(email: String) {
+        val copied = copyToClipboard(context, email)
+        if (copied) {
+            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+        }
+        pendingCreatedCopied = copied
         pendingCreated = email
         highlightEmail = email
     }
@@ -221,20 +226,28 @@ fun MaskedEmailListScreen(
     }
     // stringResource() is composable: resolve it here, not inside the LaunchedEffect.
     val createdMessage = pendingCreated?.let { email ->
-        stringResource(R.string.create_email_created, email)
+        if (pendingCreatedCopied) {
+            stringResource(R.string.create_email_created_and_copied, email)
+        } else {
+            stringResource(R.string.create_email_created, email)
+        }
     }
     LaunchedEffect(pendingCreated) {
         val email = pendingCreated ?: return@LaunchedEffect
         val message = createdMessage ?: return@LaunchedEffect
+        val copied = pendingCreatedCopied
         val result = snackbarHostState.showSnackbar(
             message = message,
-            actionLabel = copyAction,
-            duration = SnackbarDuration.Long,
+            actionLabel = if (copied) null else copyAction,
+            duration = if (copied) SnackbarDuration.Short else SnackbarDuration.Long,
         )
-        if (result == SnackbarResult.ActionPerformed) {
-            copyToClipboard(context, email)
+        if (!copied && result == SnackbarResult.ActionPerformed) {
+            if (copyToClipboard(context, email)) {
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            }
         }
         pendingCreated = null
+        pendingCreatedCopied = false
     }
     // Keyed on whether the target is in the list, not on the list: every emission of
     // uiState.emails (each refetch) would otherwise restart the hold and scroll to the top again.
@@ -309,12 +322,7 @@ fun MaskedEmailListScreen(
     val focusManager = LocalFocusManager.current
 
     if (archiveConfirmEmail != null) {
-        ConfirmDialog(
-            icon = Icons.Filled.Archive,
-            title = stringResource(R.string.email_detail_delete_dialog_title),
-            message = stringResource(R.string.email_detail_delete_dialog_message),
-            confirmText = stringResource(R.string.email_detail_delete_confirm),
-            dismissText = stringResource(R.string.action_cancel),
+        ArchiveMaskDialog(
             onConfirm = {
                 archiveConfirmId = null
                 viewModel.archiveMask(archiveConfirmEmail)
@@ -390,7 +398,11 @@ fun MaskedEmailListScreen(
             onTutorialBounds = { target, bounds ->
                 tutorialBounds[target] = bounds.translate(-containerOrigin)
             },
-            demoBanner = { DemoBanner(onSignInClick = onSignInFromBanner, modifier = Modifier.padding(horizontal = ListGutter)) },
+            demoBanner = {
+                if (session.isDemo) {
+                    DemoBanner(onSignInClick = onSignInFromBanner, modifier = Modifier.padding(horizontal = ListGutter))
+                }
+            },
             // The scrim blocks touch but not screen readers: hide the subtree from
             // TalkBack while the tutorial is up.
             modifier = if (showTutorial) Modifier.clearAndSetSemantics { } else Modifier,
@@ -445,11 +457,9 @@ internal fun MaskedEmailListContent(
     val headerState = remember { CollapsingHeaderState() }
 
     val totalCount = uiState.emails.size
-    val activeCount = remember(uiState.emails) { uiState.emails.count(EmailFilter.ENABLED::matches) }
+    val activeCount = uiState.activeCount
 
-    val filterCounts = remember(uiState.emails, uiState.searchQuery) {
-        EmailFilter.countsOf(uiState.emails, uiState.searchQuery)
-    }
+    val filterCounts = uiState.filterCounts
     val allMatchesCount = filterCounts[EmailFilter.ALL] ?: 0
 
     var menuExpanded by rememberSaveable { mutableStateOf(initialMenuExpanded) }
@@ -639,7 +649,11 @@ internal fun MaskedEmailListContent(
 
                     // Live region for TalkBack: announces the hit count while searching. Without a
                     // query the filter buttons already carry the counts, so it stays out of the way.
-                    val showResultCount = uiState.emails.isNotEmpty() && uiState.searchQuery.isNotBlank()
+                    // Wait for appliedSearchQuery to be non-blank too so we never flash an unfiltered
+                    // count while the first debounced keystroke is still pending.
+                    val showResultCount = uiState.emails.isNotEmpty() &&
+                        uiState.searchQuery.isNotBlank() &&
+                        uiState.appliedSearchQuery.isNotBlank()
                     val resultCountText = if (showResultCount) {
                         val filterMatches = uiState.filteredEmails.size
                         when {
@@ -746,7 +760,7 @@ internal fun MaskedEmailListContent(
                             Column(Modifier.fillMaxSize()) {
                                 demoBanner()
                                 NoMatchesBlock(
-                                    hasQuery = uiState.searchQuery.isNotBlank(),
+                                    hasQuery = uiState.appliedSearchQuery.isNotBlank(),
                                     onClearSearch = { onSearchQueryChange("") },
                                     selectedFilter = uiState.selectedFilter,
                                     allMatchesCount = allMatchesCount,

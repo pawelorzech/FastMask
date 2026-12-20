@@ -18,8 +18,26 @@ enum class EmailFilter(
 
     companion object {
         fun countsOf(emails: List<MaskedEmail>, query: String = ""): Map<EmailFilter, Int> {
-            val scoped = if (query.isNotBlank()) emails.filter { it.matchesQuery(query) } else emails
-            return entries.associateWith { filter -> scoped.count(filter::matches) }
+            val hasQuery = query.isNotBlank()
+            var all = 0
+            var enabled = 0
+            var disabled = 0
+            var deleted = 0
+            for (email in emails) {
+                if (hasQuery && !email.matchesQuery(query)) continue
+                all++
+                when (email.state) {
+                    EmailState.ENABLED, EmailState.PENDING -> enabled++
+                    EmailState.DISABLED -> disabled++
+                    EmailState.DELETED -> deleted++
+                }
+            }
+            return mapOf(
+                ALL to all,
+                ENABLED to enabled,
+                DISABLED to disabled,
+                DELETED to deleted,
+            )
         }
     }
 }

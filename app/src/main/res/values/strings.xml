@@ -77,6 +77,7 @@
     <string name="create_email_initial_state">Initial state</string>
     <string name="create_email_button">Create mask</string>
     <string name="create_email_created">Created: %s</string>
+    <string name="create_email_created_and_copied">Created and copied: %s</string>
     <string name="create_email_copy_action">Copy</string>
     <string name="error_create_mask">Could not create mask</string>
     <!-- Prefix field validation errors. -->

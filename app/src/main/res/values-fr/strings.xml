@@ -51,6 +51,7 @@
     <string name="create_email_initial_state">État initial</string>
     <string name="create_email_button">Créer l\'email masqué</string>
     <string name="create_email_created">Créé : %s</string>
+    <string name="create_email_created_and_copied">Créé et copié : %s</string>
     <string name="create_email_copy_action">Copier</string>
     <string name="navigate_back">Retour</string>
 

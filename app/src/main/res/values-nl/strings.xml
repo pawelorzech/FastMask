@@ -51,6 +51,7 @@
     <string name="create_email_initial_state">Beginstatus</string>
     <string name="create_email_button">Gemaskeerde e-mail aanmaken</string>
     <string name="create_email_created">Aangemaakt: %s</string>
+    <string name="create_email_created_and_copied">Aangemaakt en gekopieerd: %s</string>
     <string name="create_email_copy_action">Kopiëren</string>
     <string name="navigate_back">Terug</string>
 
