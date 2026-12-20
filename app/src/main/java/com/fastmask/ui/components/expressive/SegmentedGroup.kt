@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
@@ -67,6 +68,7 @@ fun SegmentedRow(
     count: Int,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    selected: Boolean? = null,
     checked: Boolean = false,
     onCheckedChange: ((Boolean) -> Unit)? = null,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
@@ -83,6 +85,13 @@ fun SegmentedRow(
             indication = androidx.compose.material3.ripple(),
             role = Role.Switch,
             onValueChange = onCheckedChange,
+        )
+        selected != null && onClick != null -> Modifier.selectable(
+            selected = selected,
+            interactionSource = interaction,
+            indication = androidx.compose.material3.ripple(),
+            role = Role.RadioButton,
+            onClick = onClick,
         )
         onClick != null -> Modifier.clickable(
             interactionSource = interaction,

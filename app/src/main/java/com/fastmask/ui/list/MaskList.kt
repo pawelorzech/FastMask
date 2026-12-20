@@ -61,8 +61,8 @@ internal fun MaskList(
         }
     }
     val nowSec = remember(uiState.emails, minuteTick) { Instant.now().epochSecond }
-    val sections = remember(uiState.filteredEmails, nowSec) {
-        groupMasksBySection(uiState.filteredEmails, nowSec)
+    val sections = remember(uiState.filteredEmails, uiState.sort, nowSec) {
+        groupMasksForSort(uiState.filteredEmails, uiState.sort, nowSec)
     }
     val pullState = rememberPullToRefreshState()
     // Typing a query re-filters on every keystroke: rows then appear, leave and move at once.
@@ -113,17 +113,20 @@ internal fun MaskList(
                 ) { demoBanner() }
             }
             sections.forEachIndexed { sectionIndex, section ->
-                item(key = "section-${section.section.name}", contentType = "section-header") {
-                    SectionHeader(
-                        text = stringResource(section.section.titleRes),
-                        modifier = Modifier
-                            .padding(horizontal = ListGutter)
-                            .animateItem(
-                                fadeInSpec = effects,
-                                placementSpec = spatial,
-                                fadeOutSpec = effects,
-                            ),
-                    )
+                val titleRes = section.titleRes
+                if (titleRes != null) {
+                    item(key = "section-${section.key}", contentType = "section-header") {
+                        SectionHeader(
+                            text = stringResource(titleRes),
+                            modifier = Modifier
+                                .padding(horizontal = ListGutter)
+                                .animateItem(
+                                    fadeInSpec = effects,
+                                    placementSpec = spatial,
+                                    fadeOutSpec = effects,
+                                ),
+                        )
+                    }
                 }
                 itemsIndexed(
                     items = section.items,

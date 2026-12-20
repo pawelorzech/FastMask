@@ -7,4 +7,19 @@
     <string name="list_section_earlier">আগের</string>
     <string name="list_fab_close_menu">মেনু বন্ধ করুন</string>
     <string name="list_more_actions">আরও অ্যাকশন</string>
+    <string name="list_section_never_used">কখনই ব্যবহৃত হয়নি</string>
+    <string name="list_sort_title">মাস্ক সাজান</string>
+    <string name="list_sort_action_description">মাস্ক সাজান: %1$s, %2$s</string>
+    <string name="list_sort_last_activity">সর্বশেষ কার্যকলাপ</string>
+    <string name="list_sort_last_message">সর্বশেষ বার্তা</string>
+    <string name="list_sort_created_date">তৈরির তারিখ</string>
+    <string name="list_sort_site_domain">সাইট ডোমেইন</string>
+    <string name="list_sort_email_address">ইমেল ঠিকানা</string>
+    <string name="list_sort_status">অবস্থা</string>
+    <string name="list_sort_direction_newest">নতুন আগে</string>
+    <string name="list_sort_direction_oldest">পুরোনো আগে</string>
+    <string name="list_sort_direction_a_to_z">A থেকে Z</string>
+    <string name="list_sort_direction_z_to_a">Z থেকে A</string>
+    <string name="list_sort_direction_active_first">সক্রিয় আগে</string>
+    <string name="list_sort_direction_archived_first">আর্কাইভ করা আগে</string>
 </resources>

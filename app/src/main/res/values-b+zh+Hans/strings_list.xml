@@ -7,4 +7,19 @@
     <string name="list_section_earlier">更早</string>
     <string name="list_fab_close_menu">关闭菜单</string>
     <string name="list_more_actions">更多操作</string>
+    <string name="list_section_never_used">从未使用</string>
+    <string name="list_sort_title">排序掩码</string>
+    <string name="list_sort_action_description">排序掩码：%1$s，%2$s</string>
+    <string name="list_sort_last_activity">最近活动</string>
+    <string name="list_sort_last_message">最近邮件</string>
+    <string name="list_sort_created_date">创建日期</string>
+    <string name="list_sort_site_domain">网站域名</string>
+    <string name="list_sort_email_address">电子邮件地址</string>
+    <string name="list_sort_status">状态</string>
+    <string name="list_sort_direction_newest">最新优先</string>
+    <string name="list_sort_direction_oldest">最早优先</string>
+    <string name="list_sort_direction_a_to_z">A 到 Z</string>
+    <string name="list_sort_direction_z_to_a">Z 到 A</string>
+    <string name="list_sort_direction_active_first">启用优先</string>
+    <string name="list_sort_direction_archived_first">已归档优先</string>
 </resources>

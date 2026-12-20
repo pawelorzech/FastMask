@@ -7,4 +7,19 @@
     <string name="list_section_earlier">Precedenti</string>
     <string name="list_fab_close_menu">Chiudi menu</string>
     <string name="list_more_actions">Altre azioni</string>
+    <string name="list_section_never_used">Mai utilizzato</string>
+    <string name="list_sort_title">Ordina maschere</string>
+    <string name="list_sort_action_description">Ordina maschere: %1$s, %2$s</string>
+    <string name="list_sort_last_activity">Ultima attività</string>
+    <string name="list_sort_last_message">Ultimo messaggio</string>
+    <string name="list_sort_created_date">Data di creazione</string>
+    <string name="list_sort_site_domain">Dominio del sito</string>
+    <string name="list_sort_email_address">Indirizzo e-mail</string>
+    <string name="list_sort_status">Stato</string>
+    <string name="list_sort_direction_newest">Più recenti prima</string>
+    <string name="list_sort_direction_oldest">Meno recenti prima</string>
+    <string name="list_sort_direction_a_to_z">Dalla A alla Z</string>
+    <string name="list_sort_direction_z_to_a">Dalla Z alla A</string>
+    <string name="list_sort_direction_active_first">Attive prima</string>
+    <string name="list_sort_direction_archived_first">Archiviate prima</string>
 </resources>

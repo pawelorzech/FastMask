@@ -8,8 +8,12 @@ import com.fastmask.R
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskSort
+import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.SortDirection
 import com.fastmask.domain.model.UpdateMaskedEmailParams
+import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.core.SingleFlight
@@ -32,6 +36,7 @@ import javax.inject.Inject
 class MaskedEmailListViewModel @Inject constructor(
     private val maskedEmailRepository: MaskedEmailRepository,
     private val sessionRepository: SessionRepository,
+    private val maskSortSetting: MaskSortSetting,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -158,6 +163,11 @@ class MaskedEmailListViewModel @Inject constructor(
     init {
         loadMaskedEmails()
         viewModelScope.launch { maskedEmailRepository.changes.collect { refreshMaskedEmails() } }
+        viewModelScope.launch {
+            maskSortSetting.sort.collect { sort ->
+                _uiState.update { if (it.sort == sort) it else it.copy(sort = sort) }
+            }
+        }
     }
 
     fun loadMaskedEmails() {
@@ -235,6 +245,22 @@ class MaskedEmailListViewModel @Inject constructor(
         _uiState.update { it.copy(selectedFilter = filter) }
     }
 
+    fun onSortFieldChange(field: MaskSortField) {
+        updateSort(_uiState.value.sort.withField(field))
+    }
+
+    fun onSortDirectionChange(direction: SortDirection) {
+        updateSort(_uiState.value.sort.copy(direction = direction))
+    }
+
+    private fun updateSort(sort: MaskSort) {
+        if (_uiState.value.sort == sort) return
+        _uiState.update { it.copy(sort = sort) }
+        viewModelScope.launch(QuietWriteFailure) {
+            maskSortSetting.setSort(sort)
+        }
+    }
+
     companion object {
         internal const val MAX_SEARCH_QUERY_LENGTH = 256
         internal const val STALE_AFTER_MS = 30_000L
@@ -249,6 +275,7 @@ data class MaskedEmailListUiState(
     val searchQuery: String = "",
     val cachedAt: java.time.Instant? = null,
     val selectedFilter: EmailFilter = EmailFilter.ALL,
+    val sort: MaskSort = MaskSort.DEFAULT,
     val error: UiError? = null,
     val isCreatingRandom: Boolean = false,
 ) {
@@ -256,7 +283,7 @@ data class MaskedEmailListUiState(
         get() = error?.takeIf { emails.isNotEmpty() }
 
     val filteredEmails: List<MaskedEmail> by lazy(LazyThreadSafetyMode.NONE) {
-        filterMasks(emails, searchQuery, selectedFilter)
+        filterMasks(emails, searchQuery, selectedFilter).sortedWith(sort.comparator())
     }
 }
 

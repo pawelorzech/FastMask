@@ -7,4 +7,19 @@
     <string name="list_section_earlier">Ранее</string>
     <string name="list_fab_close_menu">Закрыть меню</string>
     <string name="list_more_actions">Другие действия</string>
+    <string name="list_section_never_used">Не использовались</string>
+    <string name="list_sort_title">Сортировка масок</string>
+    <string name="list_sort_action_description">Сортировка масок: %1$s, %2$s</string>
+    <string name="list_sort_last_activity">Последняя активность</string>
+    <string name="list_sort_last_message">Последнее письмо</string>
+    <string name="list_sort_created_date">Дата создания</string>
+    <string name="list_sort_site_domain">Домен сайта</string>
+    <string name="list_sort_email_address">Адрес эл. почты</string>
+    <string name="list_sort_status">Статус</string>
+    <string name="list_sort_direction_newest">Сначала новые</string>
+    <string name="list_sort_direction_oldest">Сначала старые</string>
+    <string name="list_sort_direction_a_to_z">От A до Z</string>
+    <string name="list_sort_direction_z_to_a">От Z до A</string>
+    <string name="list_sort_direction_active_first">Сначала активные</string>
+    <string name="list_sort_direction_archived_first">Сначала архивные</string>
 </resources>

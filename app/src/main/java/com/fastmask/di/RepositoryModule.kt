@@ -10,6 +10,7 @@ import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.LanguageSetting
 import com.fastmask.domain.repository.MaskExporter
+import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
 import dagger.Binds
@@ -29,6 +30,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindAccentSetting(impl: SettingsDataStore): AccentSetting
+
+    @Binds
+    abstract fun bindMaskSortSetting(impl: SettingsDataStore): MaskSortSetting
 
     @Binds
     abstract fun bindLanguageSetting(impl: LanguageSettings): LanguageSetting

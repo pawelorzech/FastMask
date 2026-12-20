@@ -10,7 +10,11 @@ import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskSort
+import com.fastmask.domain.model.MaskSortField
+import com.fastmask.domain.model.SortDirection
 import com.fastmask.domain.model.UpdateMaskedEmailParams
+import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.mask
@@ -29,8 +33,11 @@ class MaskedEmailListViewModelTest {
 
     private val session = FakeSessionRepository(initial = Session.ACCOUNT)
 
-    private fun vm(repo: FakeMaskedEmailRepository, savedStateHandle: SavedStateHandle = SavedStateHandle()) =
-        MaskedEmailListViewModel(repo, session, savedStateHandle)
+    private fun vm(
+        repo: FakeMaskedEmailRepository,
+        savedStateHandle: SavedStateHandle = SavedStateHandle(),
+        sortSetting: FakeMaskSortSetting = FakeMaskSortSetting(),
+    ) = MaskedEmailListViewModel(repo, session, sortSetting, savedStateHandle)
 
     private val t1: Instant = Instant.parse("2026-01-01T10:00:00Z")
     private val t2: Instant = Instant.parse("2026-02-01T10:00:00Z")
@@ -607,5 +614,58 @@ class MaskedEmailListViewModelTest {
         assertEquals("github", restored.uiState.value.searchQuery)
         assertEquals(EmailFilter.DISABLED, restored.uiState.value.selectedFilter)
         assertEquals(listOf("m2"), restored.uiState.value.filteredEmails.map { it.id })
+    }
+
+    // --- persisted sort ---------------------------------------------------
+
+    @Test
+    fun `changing sort field and direction reorders in memory and persists without network calls`() = runTest {
+        val sortSetting = FakeMaskSortSetting()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", email = "zebra@fastmail.com", forDomain = "zebra.com", createdAt = t3),
+                mask("m2", email = "alpha@fastmail.com", forDomain = "alpha.com", createdAt = t1),
+                mask("m3", email = "mid@fastmail.com", forDomain = null, createdAt = t2),
+            ),
+        )
+        val viewModel = vm(repo, sortSetting = sortSetting)
+        advanceUntilIdle()
+        assertEquals(1, repo.getCalls)
+
+        viewModel.onSortFieldChange(MaskSortField.SITE_DOMAIN)
+        advanceUntilIdle()
+
+        assertEquals(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING), viewModel.uiState.value.sort)
+        assertEquals(listOf("m2", "m1", "m3"), viewModel.uiState.value.filteredEmails.map { it.id })
+        assertEquals(listOf(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING)), sortSetting.setCalls)
+        assertEquals("sorting must not refetch from JMAP", 1, repo.getCalls)
+
+        viewModel.onSortDirectionChange(SortDirection.DESCENDING)
+        advanceUntilIdle()
+
+        assertEquals(listOf("m1", "m2", "m3"), viewModel.uiState.value.filteredEmails.map { it.id })
+        assertEquals(1, repo.getCalls)
+    }
+
+    @Test
+    fun `persisted sort is restored on startup in both online and offline cached modes`() = runTest {
+        val persisted = MaskSort(MaskSortField.CREATED_AT, SortDirection.ASCENDING)
+        val sortSetting = FakeMaskSortSetting(initial = persisted)
+        val repo = FakeMaskedEmailRepository(
+            failure = IOException("offline"),
+            cached = CachedMasks(
+                masks = listOf(
+                    mask("newest", createdAt = t3),
+                    mask("oldest", createdAt = t1),
+                    mask("middle", createdAt = t2),
+                ),
+                cachedAt = cachedAt,
+            ),
+        )
+        val viewModel = vm(repo, sortSetting = sortSetting)
+        advanceUntilIdle()
+
+        assertEquals(persisted, viewModel.uiState.value.sort)
+        assertEquals(listOf("oldest", "middle", "newest"), viewModel.uiState.value.filteredEmails.map { it.id })
     }
 }
