@@ -1,6 +1,7 @@
 package com.fastmask.data.repository
 
 import com.fastmask.data.demo.demoMasks
+import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
@@ -74,18 +75,60 @@ class DemoMaskedEmailRepositoryImpl @Inject constructor() : MaskedEmailRepositor
 
     override suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<MaskedEmail?> {
         val normalized = params.normalized().getOrElse { return Result.failure(it) }
-        return updateInPlace(id) { mask ->
-            mask.copy(
-                state = normalized.state ?: mask.state,
-                forDomain = normalized.forDomain ?: mask.forDomain,
-                description = normalized.description ?: mask.description,
-                url = if (normalized.clearsUrl) null else normalized.urlToSet ?: mask.url,
-            )
+        return updateInPlace(id) { mask -> applyUpdate(mask, normalized) }
+    }
+
+    override suspend fun updateMaskedEmails(
+        updates: Map<String, UpdateMaskedEmailParams>,
+    ): Result<BatchMutationResult> {
+        if (updates.isEmpty()) {
+            return Result.success(BatchMutationResult(emptySet(), emptySet()))
         }
+        val normalized = LinkedHashMap<String, UpdateMaskedEmailParams>(updates.size)
+        for ((id, params) in updates) {
+            normalized[id] = params.normalized().getOrElse { return Result.failure(it) }
+        }
+        var succeededIds = emptySet<String>()
+        state.update { current ->
+            val found = LinkedHashSet<String>()
+            val next = current.map { mask ->
+                val patch = normalized[mask.id]
+                if (patch != null) {
+                    found += mask.id
+                    applyUpdate(mask, patch)
+                } else {
+                    mask
+                }
+            }
+            succeededIds = found
+            next
+        }
+        val failedIds = normalized.keys.filterTo(LinkedHashSet()) { it !in succeededIds }
+        if (succeededIds.isNotEmpty()) {
+            emitChange(MaskedEmailChange.FullRefresh)
+        }
+        return Result.success(BatchMutationResult(succeededIds = succeededIds, failedIds = failedIds))
     }
 
     override suspend fun archiveMaskedEmail(id: String): Result<MaskedEmail?> =
         updateInPlace(id) { mask -> mask.copy(state = EmailState.DELETED) }
+
+    override suspend fun archiveMaskedEmails(ids: Collection<String>): Result<BatchMutationResult> {
+        val uniqueIds = ids.toSet()
+        if (uniqueIds.isEmpty()) {
+            return Result.success(BatchMutationResult(emptySet(), emptySet()))
+        }
+        val archiveParams = UpdateMaskedEmailParams(state = EmailState.DELETED)
+        return updateMaskedEmails(uniqueIds.associateWith { archiveParams })
+    }
+
+    private fun applyUpdate(mask: MaskedEmail, normalized: UpdateMaskedEmailParams): MaskedEmail =
+        mask.copy(
+            state = normalized.state ?: mask.state,
+            forDomain = normalized.forDomain ?: mask.forDomain,
+            description = normalized.description ?: mask.description,
+            url = if (normalized.clearsUrl) null else normalized.urlToSet ?: mask.url,
+        )
 
     override suspend fun destroyMaskedEmail(id: String): Result<Unit> {
         var found = false

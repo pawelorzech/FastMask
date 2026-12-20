@@ -1,5 +1,6 @@
 package com.fastmask.data.repository
 
+import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.MaskedEmail
@@ -48,8 +49,15 @@ class MaskedEmailRepositoryDispatcher @Inject constructor(
     override suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<MaskedEmail?> =
         current().updateMaskedEmail(id, params)
 
+    override suspend fun updateMaskedEmails(
+        updates: Map<String, UpdateMaskedEmailParams>,
+    ): Result<BatchMutationResult> = current().updateMaskedEmails(updates)
+
     override suspend fun archiveMaskedEmail(id: String): Result<MaskedEmail?> =
         current().archiveMaskedEmail(id)
+
+    override suspend fun archiveMaskedEmails(ids: Collection<String>): Result<BatchMutationResult> =
+        current().archiveMaskedEmails(ids)
 
     override suspend fun destroyMaskedEmail(id: String): Result<Unit> =
         current().destroyMaskedEmail(id)

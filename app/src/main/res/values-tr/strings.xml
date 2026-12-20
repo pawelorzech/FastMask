@@ -290,6 +290,27 @@
     <string name="settings_quick_mask_notifications">Hızlı Maske bildirimleri</string>
     <string name="settings_quick_mask_notifications_on">Açık · Yeni maskeleri onaylar ve Geri Al düğmesini etkinleştirir</string>
     <string name="settings_quick_mask_notifications_off">Kapalı · Hızlı Maske onayı ve Geri Al için açın</string>
+    <!-- Bulk selection -->
+    <string name="list_selection_select">Seç</string>
+    <string name="list_selection_close">Seçimden çık</string>
+    <string name="list_selection_select_all">Tümünü seç</string>
+    <string name="list_selection_deselect_all">Seçimi kaldır</string>
+    <string name="list_bulk_enable">Etkinleştir</string>
+    <string name="list_bulk_disable">Devre dışı bırak</string>
+    <string name="list_bulk_archive_dialog_message">Bu maskelere gönderilen postalar geri dönecektir. Bunları daha sonra geri yükleyebilirsiniz.</string>
+    <string name="list_bulk_partial_error">%1$d maske güncellenemedi.</string>
+    <plurals name="list_selection_count">
+        <item quantity="one">%d seçildi</item>
+        <item quantity="other">%d seçildi</item>
+    </plurals>
+    <plurals name="list_bulk_archive_dialog_title">
+        <item quantity="one">%d maske arşivlensin mi?</item>
+        <item quantity="other">%d maske arşivlensin mi?</item>
+    </plurals>
+    <plurals name="list_bulk_archived_snackbar">
+        <item quantity="one">%d maske arşivlendi</item>
+        <item quantity="other">%d maske arşivlendi</item>
+    </plurals>
     <string name="create_duplicate_banner_title">Bu alan adı için mevcut maske</string>
     <string name="create_duplicate_banner_title_multiple">Bu alan adı için %1$d mevcut maske</string>
     <string name="create_duplicate_open_action">Aç</string>

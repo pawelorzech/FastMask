@@ -293,6 +293,27 @@
     <string name="settings_quick_mask_notifications">Notifiche maschera rapida</string>
     <string name="settings_quick_mask_notifications_on">Attive · Confermano le nuove maschere e abilitano Annulla</string>
     <string name="settings_quick_mask_notifications_off">Disattive · Attiva per conferma maschera rapida e Annulla</string>
+    <!-- Bulk selection -->
+    <string name="list_selection_select">Seleziona</string>
+    <string name="list_selection_close">Esci dalla selezione</string>
+    <string name="list_selection_select_all">Seleziona tutto</string>
+    <string name="list_selection_deselect_all">Deseleziona tutto</string>
+    <string name="list_bulk_enable">Attiva</string>
+    <string name="list_bulk_disable">Disattiva</string>
+    <string name="list_bulk_archive_dialog_message">La posta inviata a queste maschere verrà respinta. Puoi ripristinarle in seguito.</string>
+    <string name="list_bulk_partial_error">Impossibile aggiornare %1$d maschere.</string>
+    <plurals name="list_selection_count">
+        <item quantity="one">%d selezionata</item>
+        <item quantity="other">%d selezionate</item>
+    </plurals>
+    <plurals name="list_bulk_archive_dialog_title">
+        <item quantity="one">Archiviare %d maschera?</item>
+        <item quantity="other">Archiviare %d maschere?</item>
+    </plurals>
+    <plurals name="list_bulk_archived_snackbar">
+        <item quantity="one">%d maschera archiviata</item>
+        <item quantity="other">%d maschere archiviate</item>
+    </plurals>
     <string name="create_duplicate_banner_title">Maschera esistente per questo dominio</string>
     <string name="create_duplicate_banner_title_multiple">%1$d maschere esistenti per questo dominio</string>
     <string name="create_duplicate_open_action">Apri</string>

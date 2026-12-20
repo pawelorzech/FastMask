@@ -295,6 +295,27 @@
     <string name="settings_quick_mask_notifications">Quick Mask notifications</string>
     <string name="settings_quick_mask_notifications_on">On · Confirms new masks and enables Undo</string>
     <string name="settings_quick_mask_notifications_off">Off · Turn on for Quick Mask confirmation and Undo</string>
+    <!-- Bulk selection -->
+    <string name="list_selection_select">Select</string>
+    <string name="list_selection_close">Exit selection</string>
+    <string name="list_selection_select_all">Select all</string>
+    <string name="list_selection_deselect_all">Deselect all</string>
+    <string name="list_bulk_enable">Enable</string>
+    <string name="list_bulk_disable">Disable</string>
+    <string name="list_bulk_archive_dialog_message">Mail sent to these masks will bounce. You can restore them later.</string>
+    <string name="list_bulk_partial_error">%1$d masks could not be updated.</string>
+    <plurals name="list_selection_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="list_bulk_archive_dialog_title">
+        <item quantity="one">Archive %d mask?</item>
+        <item quantity="other">Archive %d masks?</item>
+    </plurals>
+    <plurals name="list_bulk_archived_snackbar">
+        <item quantity="one">%d mask archived</item>
+        <item quantity="other">%d masks archived</item>
+    </plurals>
     <string name="create_duplicate_banner_title">Existing mask for this domain</string>
     <string name="create_duplicate_banner_title_multiple">%1$d existing masks for this domain</string>
     <string name="create_duplicate_open_action">Open</string>

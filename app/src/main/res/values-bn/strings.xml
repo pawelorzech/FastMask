@@ -290,6 +290,27 @@
     <string name="settings_quick_mask_notifications">দ্রুত মাস্ক বিজ্ঞপ্তি</string>
     <string name="settings_quick_mask_notifications_on">চালু · নতুন মাস্ক নিশ্চিত করে এবং পূর্বাবস্থায় ফেরানো সক্রিয় করে</string>
     <string name="settings_quick_mask_notifications_off">বন্ধ · দ্রুত মাস্ক নিশ্চিতকরণ ও পূর্বাবস্থায় ফেরাতে চালু করুন</string>
+    <!-- Bulk selection -->
+    <string name="list_selection_select">নির্বাচন করুন</string>
+    <string name="list_selection_close">নির্বাচন বন্ধ করুন</string>
+    <string name="list_selection_select_all">সব নির্বাচন করুন</string>
+    <string name="list_selection_deselect_all">সব অনির্বাচন করুন</string>
+    <string name="list_bulk_enable">সক্রিয় করুন</string>
+    <string name="list_bulk_disable">নিষ্ক্রিয় করুন</string>
+    <string name="list_bulk_archive_dialog_message">এই মাস্কগুলোতে পাঠানো মেইল বাউন্স হবে। আপনি পরে এগুলো পুনরুদ্ধার করতে পারবেন।</string>
+    <string name="list_bulk_partial_error">%1$dটি মাস্ক আপডেট করা যায়নি।</string>
+    <plurals name="list_selection_count">
+        <item quantity="one">%dটি নির্বাচিত</item>
+        <item quantity="other">%dটি নির্বাচিত</item>
+    </plurals>
+    <plurals name="list_bulk_archive_dialog_title">
+        <item quantity="one">%dটি মাস্ক আর্কাইভ করবেন?</item>
+        <item quantity="other">%dটি মাস্ক আর্কাইভ করবেন?</item>
+    </plurals>
+    <plurals name="list_bulk_archived_snackbar">
+        <item quantity="one">%dটি মাস্ক আর্কাইভ করা হয়েছে</item>
+        <item quantity="other">%dটি মাস্ক আর্কাইভ করা হয়েছে</item>
+    </plurals>
     <string name="create_duplicate_banner_title">এই ডোমেইনের জন্য বিদ্যমান মাস্ক</string>
     <string name="create_duplicate_banner_title_multiple">এই ডোমেইনের জন্য %1$dটি বিদ্যমান মাস্ক</string>
     <string name="create_duplicate_open_action">খুলুন</string>

@@ -75,7 +75,11 @@ internal fun InlineErrorBanner(
                 modifier = Modifier.size(20.dp),
             )
             Text(
-                text = stringResource(error.message),
+                text = if (error.formatArgs.isEmpty()) {
+                    stringResource(error.message)
+                } else {
+                    stringResource(error.message, *error.formatArgs.toTypedArray())
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f),
             )

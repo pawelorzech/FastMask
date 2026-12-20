@@ -242,6 +242,10 @@ fun MasksWorkspace(
                 },
                 onEscape = {
                     when {
+                        listUiState.isSelectionMode -> {
+                            listViewModel.exitSelectionMode()
+                            true
+                        }
                         listUiState.searchQuery.isNotEmpty() -> {
                             listViewModel.onSearchQueryChange("")
                             focusManager.clearFocus()
@@ -299,6 +303,11 @@ fun MasksWorkspace(
                     },
                     onMaskArchived = { archivedId ->
                         if (selectedEmailId == archivedId) {
+                            workspaceViewModel.clearDetail()
+                        }
+                    },
+                    onMasksArchived = { archivedIds ->
+                        if (selectedEmailId != null && selectedEmailId in archivedIds) {
                             workspaceViewModel.clearDetail()
                         }
                     },

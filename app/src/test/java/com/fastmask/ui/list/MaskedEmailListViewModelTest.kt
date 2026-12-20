@@ -7,6 +7,7 @@ import com.fastmask.R
 import com.fastmask.domain.model.Session
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.ui.common.UiErrorAction
+import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
@@ -23,13 +24,16 @@ import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -867,6 +871,277 @@ class MaskedEmailListViewModelTest {
         assertEquals("github", restored.uiState.value.searchQuery)
         assertEquals(EmailFilter.DISABLED, restored.uiState.value.selectedFilter)
         assertEquals(listOf("m2"), restored.uiState.value.filteredEmails.map { it.id })
+    }
+
+    // --- multi-select and bulk actions ------------------------------------
+
+    @Test
+    fun `selection mode enters toggles selects all visible and exits cleanly`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED, description = "shop"),
+                mask("m2", state = EmailState.DISABLED, description = "shop"),
+                mask("m3", state = EmailState.ENABLED, description = "bank"),
+            ),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.onSearchQueryChange("shop")
+        advanceUntilIdle()
+        viewModel.enterSelectionMode("m1")
+        assertTrue(viewModel.uiState.value.isSelectionMode)
+        assertEquals(setOf("m1"), viewModel.uiState.value.selectedIds)
+
+        viewModel.toggleSelectAllVisible()
+        assertEquals(setOf("m1", "m2"), viewModel.uiState.value.selectedIds)
+        assertTrue(viewModel.uiState.value.allVisibleSelected)
+
+        viewModel.toggleSelectAllVisible()
+        assertTrue(viewModel.uiState.value.selectedIds.isEmpty())
+        assertFalse(viewModel.uiState.value.allVisibleSelected)
+
+        viewModel.toggleSelection("m2")
+        assertEquals(setOf("m2"), viewModel.uiState.value.selectedIds)
+
+        viewModel.exitSelectionMode()
+        assertFalse(viewModel.uiState.value.isSelectionMode)
+        assertTrue(viewModel.uiState.value.selectedIds.isEmpty())
+    }
+
+    @Test
+    fun `refresh prunes selected ids that are no longer present`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1"), mask("m2")))
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.toggleSelection("m2")
+        assertEquals(setOf("m1", "m2"), viewModel.uiState.value.selectedIds)
+
+        repo.emails = listOf(mask("m1"))
+        viewModel.refreshMaskedEmails()
+        advanceUntilIdle()
+
+        assertEquals(setOf("m1"), viewModel.uiState.value.selectedIds)
+    }
+
+    @Test
+    fun `bulk disable and enable update only eligible masks in one batch and exit selection`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("active1", state = EmailState.ENABLED),
+                mask("pending1", state = EmailState.PENDING),
+                mask("off1", state = EmailState.DISABLED),
+            ),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.enterSelectionMode("active1")
+        viewModel.toggleSelection("pending1")
+        viewModel.toggleSelection("off1")
+        viewModel.bulkDisableSelected()
+        advanceUntilIdle()
+
+        assertEquals(1, repo.batchUpdateCalls)
+        assertEquals(
+            mapOf(
+                "active1" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                "pending1" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+            ),
+            repo.lastBatchUpdates,
+        )
+        assertFalse(viewModel.uiState.value.isSelectionMode)
+        assertTrue(viewModel.uiState.value.selectedIds.isEmpty())
+
+        viewModel.enterSelectionMode("off1")
+        viewModel.bulkEnableSelected()
+        advanceUntilIdle()
+
+        assertEquals(2, repo.batchUpdateCalls)
+        assertEquals(
+            mapOf("off1" to UpdateMaskedEmailParams(state = EmailState.ENABLED)),
+            repo.lastBatchUpdates,
+        )
+    }
+
+    @Test
+    fun `bulk archive emits exact prior states and restoreMasks restores each mask`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.PENDING),
+                mask("m3", state = EmailState.DISABLED),
+                mask("m4", state = EmailState.DELETED),
+            ),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collector = launch { viewModel.events.collect { events += it } }
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.toggleSelection("m2")
+        viewModel.toggleSelection("m3")
+        viewModel.toggleSelection("m4")
+        viewModel.bulkArchiveSelected()
+        advanceUntilIdle()
+
+        assertEquals(1, repo.batchArchiveCalls)
+        assertEquals(setOf("m1", "m2", "m3"), repo.lastBatchArchiveIds?.toSet())
+        val archivedEvent = events.filterIsInstance<MaskedEmailListEvent.MasksBulkArchived>().single()
+        assertEquals(
+            mapOf(
+                "m1" to EmailState.ENABLED,
+                "m2" to EmailState.PENDING,
+                "m3" to EmailState.DISABLED,
+            ),
+            archivedEvent.previousStates,
+        )
+
+        viewModel.restoreMasks(archivedEvent.previousStates)
+        advanceUntilIdle()
+
+        assertEquals(1, repo.batchUpdateCalls)
+        assertEquals(
+            mapOf(
+                "m1" to UpdateMaskedEmailParams(state = EmailState.ENABLED),
+                "m2" to UpdateMaskedEmailParams(state = EmailState.PENDING),
+                "m3" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+            ),
+            repo.lastBatchUpdates,
+        )
+        collector.cancel()
+    }
+
+    @Test
+    fun `partial bulk failure keeps failed ids selected and shows inline error`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.ENABLED),
+                mask("m3", state = EmailState.ENABLED),
+            ),
+        )
+        repo.batchResult = Result.success(
+            BatchMutationResult(succeededIds = setOf("m1", "m3"), failedIds = setOf("m2")),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.toggleSelection("m2")
+        viewModel.toggleSelection("m3")
+        viewModel.bulkDisableSelected()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isSelectionMode)
+        assertEquals(setOf("m2"), viewModel.uiState.value.selectedIds)
+        assertEquals(R.string.list_bulk_partial_error, viewModel.uiState.value.inlineError?.message)
+        assertEquals(listOf(1), viewModel.uiState.value.inlineError?.formatArgs)
+    }
+
+    @Test
+    fun `bulk actions while viewing offline cached snapshot report network error without mutating`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            failure = IOException("offline"),
+            cached = CachedMasks(listOf(mask("m1", state = EmailState.ENABLED)), cachedAt),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.bulkDisableSelected()
+        advanceUntilIdle()
+
+        assertEquals(0, repo.batchUpdateCalls)
+        assertEquals(R.string.error_network, viewModel.uiState.value.inlineError?.message)
+    }
+
+    @Test
+    fun `exiting selection during bulk work does not leak failed ids into the next selection`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.ENABLED),
+                mask("m3", state = EmailState.ENABLED),
+            ),
+        )
+        repo.beforeBatchUpdate = { gate.await() }
+        repo.batchResult = Result.success(
+            BatchMutationResult(succeededIds = setOf("m1"), failedIds = setOf("m2")),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.toggleSelection("m2")
+        viewModel.bulkArchiveSelected()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isBulkUpdating)
+
+        // User exits selection mode (e.g. via system Back) before the bulk request finishes.
+        viewModel.exitSelectionMode()
+        assertFalse(viewModel.uiState.value.isSelectionMode)
+        assertTrue(viewModel.uiState.value.selectedIds.isEmpty())
+
+        // Partial response lands after selection was exited.
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isBulkUpdating)
+        assertFalse(viewModel.uiState.value.isSelectionMode)
+        assertTrue(viewModel.uiState.value.selectedIds.isEmpty())
+        assertEquals(R.string.list_bulk_partial_error, viewModel.uiState.value.inlineError?.message)
+
+        // Next long-press must start a clean selection containing only the newly chosen mask.
+        viewModel.enterSelectionMode("m3")
+        assertTrue(viewModel.uiState.value.isSelectionMode)
+        assertEquals(setOf("m3"), viewModel.uiState.value.selectedIds)
+
+        repo.beforeBatchUpdate = null
+        repo.batchResult = null
+        viewModel.bulkDisableSelected()
+        advanceUntilIdle()
+        assertEquals(mapOf("m3" to UpdateMaskedEmailParams(state = EmailState.DISABLED)), repo.lastBatchUpdates)
+    }
+
+    @Test
+    fun `starting a new selection before an in-flight bulk result lands preserves the new selection`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.ENABLED),
+                mask("m3", state = EmailState.ENABLED),
+            ),
+        )
+        repo.beforeBatchUpdate = { gate.await() }
+        repo.batchResult = Result.success(
+            BatchMutationResult(succeededIds = setOf("m1"), failedIds = setOf("m2")),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.toggleSelection("m2")
+        viewModel.bulkDisableSelected()
+        advanceUntilIdle()
+
+        // Exit and immediately begin a brand-new selection while the first request is still running.
+        viewModel.exitSelectionMode()
+        viewModel.enterSelectionMode("m3")
+        assertEquals(setOf("m3"), viewModel.uiState.value.selectedIds)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isSelectionMode)
+        assertEquals(setOf("m3"), viewModel.uiState.value.selectedIds)
+        assertEquals(R.string.list_bulk_partial_error, viewModel.uiState.value.inlineError?.message)
     }
 
     // --- persisted sort ---------------------------------------------------

@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fastmask.R
 import com.fastmask.core.DefaultDispatcher
+import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
@@ -20,6 +21,7 @@ import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.core.SingleFlight
 import com.fastmask.ui.common.UiError
+import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.ui.common.UiErrors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import com.fastmask.core.QuietWriteFailure
@@ -135,6 +137,220 @@ class MaskedEmailListViewModel @Inject constructor(
                     }
                 },
             )
+        }
+    }
+
+    // Bumped on every selection session start/exit so an in-flight bulk result only
+    // updates selectedIds or closes selection mode for the session that launched it.
+    private var selectionSessionId: Long = 0L
+
+    fun enterSelectionMode(initialId: String? = null) {
+        if (!_uiState.value.isSelectionMode) {
+            selectionSessionId++
+        }
+        _uiState.update { state ->
+            val baseSelected = if (state.isSelectionMode) state.selectedIds else emptySet()
+            val nextSelected = if (initialId != null && state.emails.any { it.id == initialId }) {
+                baseSelected + initialId
+            } else {
+                baseSelected
+            }
+            state.copy(isSelectionMode = true, selectedIds = nextSelected)
+        }
+    }
+
+    fun toggleSelection(id: String) {
+        val snapshot = _uiState.value
+        if (snapshot.emails.none { it.id == id }) return
+        if (!snapshot.isSelectionMode) {
+            selectionSessionId++
+        }
+        _uiState.update { state ->
+            if (state.emails.none { it.id == id }) return@update state
+            val baseSelected = if (state.isSelectionMode) state.selectedIds else emptySet()
+            val nextSelected = if (id in baseSelected) {
+                baseSelected - id
+            } else {
+                baseSelected + id
+            }
+            state.copy(isSelectionMode = true, selectedIds = nextSelected)
+        }
+    }
+
+    fun toggleSelectAllVisible() {
+        val snapshot = _uiState.value
+        if (snapshot.filteredEmails.isEmpty()) return
+        if (!snapshot.isSelectionMode) {
+            selectionSessionId++
+        }
+        _uiState.update { state ->
+            val visibleIds = state.filteredEmails.map { it.id }
+            if (visibleIds.isEmpty()) return@update state
+            val baseSelected = if (state.isSelectionMode) state.selectedIds else emptySet()
+            val allSelected = visibleIds.all { it in baseSelected }
+            val nextSelected = if (allSelected) {
+                baseSelected - visibleIds.toSet()
+            } else {
+                baseSelected + visibleIds
+            }
+            state.copy(isSelectionMode = true, selectedIds = nextSelected)
+        }
+    }
+
+    fun exitSelectionMode() {
+        if (_uiState.value.isSelectionMode || _uiState.value.selectedIds.isNotEmpty()) {
+            selectionSessionId++
+        }
+        _uiState.update { state ->
+            if (!state.isSelectionMode && state.selectedIds.isEmpty()) {
+                state
+            } else {
+                state.copy(isSelectionMode = false, selectedIds = emptySet())
+            }
+        }
+    }
+
+    fun bulkEnableSelected() {
+        val targets = _uiState.value.selectedEmails.filter { !it.state.isActive }
+        runBulkStateUpdate(
+            targets = targets,
+            targetState = EmailState.ENABLED,
+            fallbackErrorRes = R.string.error_update_mask,
+        )
+    }
+
+    fun bulkDisableSelected() {
+        val targets = _uiState.value.selectedEmails.filter { it.state.isActive }
+        runBulkStateUpdate(
+            targets = targets,
+            targetState = EmailState.DISABLED,
+            fallbackErrorRes = R.string.error_update_mask,
+        )
+    }
+
+    fun bulkArchiveSelected() {
+        val snapshot = _uiState.value
+        if (snapshot.isBulkUpdating) return
+        if (snapshot.cachedAt != null) {
+            _uiState.update { it.copy(error = UiError(R.string.error_network, UiErrorAction.NONE)) }
+            return
+        }
+        val targets = snapshot.selectedEmails.filter { it.state != EmailState.DELETED }
+        if (targets.isEmpty()) return
+        val requestSessionId = selectionSessionId
+        val previousStates = targets.associate { it.id to it.state }
+        clearMutationError()
+        _uiState.update { it.copy(isBulkUpdating = true) }
+        viewModelScope.launch {
+            val result = try {
+                maskedEmailRepository.archiveMaskedEmails(targets.map { it.id })
+            } finally {
+                _uiState.update { it.copy(isBulkUpdating = false) }
+            }
+            result.fold(
+                onSuccess = { batch ->
+                    val archivedPrevious = previousStates.filterKeys { it in batch.succeededIds }
+                    if (archivedPrevious.isNotEmpty()) {
+                        _events.send(MaskedEmailListEvent.MasksBulkArchived(archivedPrevious))
+                    }
+                    applyBulkOutcome(batch, requestSessionId)
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(error = UiErrors.of(error, R.string.email_detail_error_delete, retryable = false))
+                    }
+                },
+            )
+        }
+    }
+
+    fun restoreMasks(previousStates: Map<String, EmailState>) {
+        if (previousStates.isEmpty()) return
+        if (_uiState.value.cachedAt != null) {
+            _uiState.update { it.copy(error = UiError(R.string.error_network, UiErrorAction.NONE)) }
+            return
+        }
+        clearMutationError()
+        val updates = previousStates.mapValues { (_, state) -> UpdateMaskedEmailParams(state = state) }
+        viewModelScope.launch {
+            maskedEmailRepository.updateMaskedEmails(updates).fold(
+                onSuccess = { batch ->
+                    if (batch.hasFailures) {
+                        _uiState.update {
+                            it.copy(
+                                error = UiError(
+                                    message = R.string.list_bulk_partial_error,
+                                    action = UiErrorAction.NONE,
+                                    formatArgs = listOf(batch.failedIds.size),
+                                ),
+                            )
+                        }
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
+                    }
+                },
+            )
+        }
+    }
+
+    private fun runBulkStateUpdate(
+        targets: List<MaskedEmail>,
+        targetState: EmailState,
+        @StringRes fallbackErrorRes: Int,
+    ) {
+        val snapshot = _uiState.value
+        if (snapshot.isBulkUpdating) return
+        if (snapshot.cachedAt != null) {
+            _uiState.update { it.copy(error = UiError(R.string.error_network, UiErrorAction.NONE)) }
+            return
+        }
+        if (targets.isEmpty()) return
+        val requestSessionId = selectionSessionId
+        clearMutationError()
+        _uiState.update { it.copy(isBulkUpdating = true) }
+        val patch = UpdateMaskedEmailParams(state = targetState)
+        val updates = targets.associate { it.id to patch }
+        viewModelScope.launch {
+            val result = try {
+                maskedEmailRepository.updateMaskedEmails(updates)
+            } finally {
+                _uiState.update { it.copy(isBulkUpdating = false) }
+            }
+            result.fold(
+                onSuccess = { batch -> applyBulkOutcome(batch, requestSessionId) },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(error = UiErrors.of(error, fallbackErrorRes, retryable = false))
+                    }
+                },
+            )
+        }
+    }
+
+    private fun applyBulkOutcome(batch: BatchMutationResult, requestSessionId: Long) {
+        val sameSession = selectionSessionId == requestSessionId
+        if (batch.hasFailures) {
+            _uiState.update { state ->
+                val nextSelected = if (sameSession && state.isSelectionMode) {
+                    val validIds = state.emails.mapTo(HashSet(state.emails.size)) { it.id }
+                    batch.failedIds.filterTo(LinkedHashSet()) { it in validIds }
+                } else {
+                    state.selectedIds
+                }
+                state.copy(
+                    selectedIds = nextSelected,
+                    error = UiError(
+                        message = R.string.list_bulk_partial_error,
+                        action = UiErrorAction.NONE,
+                        formatArgs = listOf(batch.failedIds.size),
+                    ),
+                )
+            }
+        } else if (sameSession && _uiState.value.isSelectionMode) {
+            exitSelectionMode()
         }
     }
 
@@ -297,12 +513,19 @@ class MaskedEmailListViewModel @Inject constructor(
         viewModelScope.launch {
             derivedFlow.collect { derived ->
                 _uiState.update { state ->
+                    val prunedSelectedIds = if (state.selectedIds.isEmpty()) {
+                        state.selectedIds
+                    } else {
+                        val validIds = derived.emails.mapTo(HashSet(derived.emails.size)) { it.id }
+                        state.selectedIds.filterTo(LinkedHashSet()) { it in validIds }
+                    }
                     state.copy(
                         emails = derived.emails,
                         appliedSearchQuery = derived.appliedQuery,
                         filteredEmails = derived.filteredEmails,
                         sections = derived.sections,
                         filterCounts = derived.filterCounts,
+                        selectedIds = prunedSelectedIds,
                         activeCount = derived.activeCount,
                     )
                 }
@@ -347,6 +570,7 @@ class MaskedEmailListViewModel @Inject constructor(
     private suspend fun applyFetchedEmails(
         rawEmails: List<MaskedEmail>,
         cachedAt: Instant?,
+        userInitiated: Boolean,
         error: UiError? = null,
     ) {
         val sorted = withContext(defaultDispatcher) { rawEmails.mostRecentFirst() }
@@ -366,7 +590,11 @@ class MaskedEmailListViewModel @Inject constructor(
             it.copy(
                 isLoading = false,
                 cachedAt = cachedAt,
-                error = error,
+                error = when {
+                    error != null -> error
+                    cachedAt != null || userInitiated || it.error?.action != UiErrorAction.NONE -> null
+                    else -> it.error
+                },
             )
         }
     }
@@ -375,7 +603,7 @@ class MaskedEmailListViewModel @Inject constructor(
         try {
             maskedEmailRepository.getMaskedEmails().fold(
                 onSuccess = { emails ->
-                    applyFetchedEmails(emails, cachedAt = null)
+                    applyFetchedEmails(emails, cachedAt = null, userInitiated = userInitiated)
                 },
                 onFailure = { error ->
                     lastFetchStartedAt = null
@@ -411,6 +639,7 @@ class MaskedEmailListViewModel @Inject constructor(
                             applyFetchedEmails(
                                 cached.masks,
                                 cachedAt = cached.cachedAt,
+                                userInitiated = userInitiated,
                                 error = fallbackError,
                             )
                         }
@@ -510,6 +739,9 @@ data class MaskedEmailListUiState(
     val sort: MaskSort = MaskSort.DEFAULT,
     val error: UiError? = null,
     val isCreatingRandom: Boolean = false,
+    val selectedIds: Set<String> = emptySet(),
+    val isSelectionMode: Boolean = false,
+    val isBulkUpdating: Boolean = false,
     val appliedSearchQuery: String = searchQuery,
     val filteredEmails: List<MaskedEmail> = filterMasks(emails, appliedSearchQuery, selectedFilter)
         .sortedWith(sort.comparator()),
@@ -519,6 +751,22 @@ data class MaskedEmailListUiState(
 ) {
     val inlineError: UiError?
         get() = error?.takeIf { emails.isNotEmpty() }
+
+    val selectedEmails: List<MaskedEmail> by lazy(LazyThreadSafetyMode.NONE) {
+        if (selectedIds.isEmpty()) emptyList() else emails.filter { it.id in selectedIds }
+    }
+
+    val allVisibleSelected: Boolean
+        get() = filteredEmails.isNotEmpty() && filteredEmails.all { it.id in selectedIds }
+
+    val canBulkEnable: Boolean
+        get() = selectedEmails.any { !it.state.isActive }
+
+    val canBulkDisable: Boolean
+        get() = selectedEmails.any { it.state.isActive }
+
+    val canBulkArchive: Boolean
+        get() = selectedEmails.any { it.state != EmailState.DELETED }
 }
 
 private fun List<MaskedEmail>.applyDelta(change: MaskedEmailChange): List<MaskedEmail> = when (change) {
@@ -544,5 +792,6 @@ sealed interface MaskedEmailListEvent {
     data class RandomCreated(val email: String, val id: String = "") : MaskedEmailListEvent
     data class RandomFailed(@StringRes val messageRes: Int) : MaskedEmailListEvent
     data class MaskArchived(val id: String, val previousState: EmailState) : MaskedEmailListEvent
+    data class MasksBulkArchived(val previousStates: Map<String, EmailState>) : MaskedEmailListEvent
 }
 
