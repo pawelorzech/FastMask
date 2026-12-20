@@ -42,6 +42,8 @@ class MaskedEmailDetailViewModel @Inject constructor(
     // under the current generation, so A -> B -> A cannot apply the first, older A response.
     private var generation = 0
 
+    private var lastFailedOperation: FailedOperation? = null
+
     val emailId: String
         get() = currentEmailId
 
@@ -77,6 +79,13 @@ class MaskedEmailDetailViewModel @Inject constructor(
 
     private val _events = Channel<MaskedEmailDetailEvent>(Channel.BUFFERED)
     val events: Flow<MaskedEmailDetailEvent> = _events.receiveAsFlow()
+
+    private sealed interface FailedOperation {
+        data object Load : FailedOperation
+        data class ToggleState(val targetState: EmailState) : FailedOperation
+        data object SaveChanges : FailedOperation
+        data object Delete : FailedOperation
+    }
 
     private data class SavedDraft(
         val description: String,
@@ -139,6 +148,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
         val sameSavedId = savedStateHandle.get<String>(NavRoutes.ARG_EMAIL_ID) == newEmailId
         currentEmailId = newEmailId
         generation++
+        lastFailedOperation = null
         savedStateHandle[NavRoutes.ARG_EMAIL_ID] = newEmailId
         if (!sameSavedId) {
             clearSavedDrafts()
@@ -173,7 +183,35 @@ class MaskedEmailDetailViewModel @Inject constructor(
     fun loadEmail(resetEdits: Boolean = true) {
         val targetId = currentEmailId
         if (targetId.isEmpty()) return
+        lastFailedOperation = null
         loadFlight.request(LoadRequest(emailId = targetId, resetEdits = resetEdits, generation = generation))
+    }
+
+    fun dismissError() {
+        lastFailedOperation = null
+        _uiState.update { if (it.error == null) it else it.copy(error = null) }
+    }
+
+    fun retryError() {
+        val state = _uiState.value
+        if (currentEmailId.isEmpty() || state.isUpdating || state.isDeleting) return
+        val failed = lastFailedOperation
+        if (failed == null) {
+            dismissError()
+            return
+        }
+        when (failed) {
+            FailedOperation.Load -> loadEmail()
+            is FailedOperation.ToggleState -> updateState(failed.targetState)
+            FailedOperation.SaveChanges -> {
+                if (state.pendingChanges == null) {
+                    dismissError()
+                } else {
+                    saveChanges()
+                }
+            }
+            FailedOperation.Delete -> delete()
+        }
     }
 
     private fun isCurrent(request: LoadRequest): Boolean =
@@ -190,6 +228,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
             onSuccess = { email ->
                 if (!isCurrent(request)) return@fold
                 if (email != null) {
+                    lastFailedOperation = null
                     applyLoadedEmail(email, request)
                     _uiState.update { it.copy(error = null) }
                     announceUpdated(request)
@@ -197,6 +236,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
                     // Server does not know this id: deleted elsewhere,
                     // or a stale deep link. Full-screen only when nothing
                     // is on screen yet.
+                    lastFailedOperation = FailedOperation.Load
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -208,11 +248,13 @@ class MaskedEmailDetailViewModel @Inject constructor(
             },
             onFailure = { error ->
                 if (!isCurrent(request)) return@fold
+                val uiError = UiErrors.of(error, R.string.email_detail_error_load, retryable = true)
+                lastFailedOperation = if (uiError.action == UiErrorAction.RETRY) FailedOperation.Load else null
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         updateOperation = if (request.completesUpdate) null else it.updateOperation,
-                        error = UiErrors.of(error, R.string.email_detail_error_load, retryable = true)
+                        error = uiError
                     )
                 }
             }
@@ -310,6 +352,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
     fun discardEdits() {
         // A save or delete in flight owns the draft; the UI disables Cancel then, and so must we.
         if (_uiState.value.isUpdating || _uiState.value.isDeleting) return
+        lastFailedOperation = null
         clearSavedDrafts()
         _uiState.update {
             val email = it.email
@@ -336,6 +379,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
         operation = MaskedEmailDetailUpdate.TOGGLE_STATE,
         params = UpdateMaskedEmailParams(state = newState),
         fallbackError = R.string.error_update_mask,
+        failedOperation = FailedOperation.ToggleState(newState),
     )
 
     fun saveChanges() {
@@ -345,6 +389,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
             operation = MaskedEmailDetailUpdate.SAVE_CHANGES,
             params = params,
             fallbackError = R.string.email_detail_error_save,
+            failedOperation = FailedOperation.SaveChanges,
             savedDraft = SavedDraft(
                 description = state.editedDescription,
                 forDomain = state.editedForDomain,
@@ -357,16 +402,20 @@ class MaskedEmailDetailViewModel @Inject constructor(
         operation: MaskedEmailDetailUpdate,
         params: UpdateMaskedEmailParams,
         @StringRes fallbackError: Int,
+        failedOperation: FailedOperation,
         savedDraft: SavedDraft? = null,
     ) {
         val targetId = currentEmailId
         val state = _uiState.value
         if (targetId.isEmpty() || state.isUpdating || state.isDeleting) return
+        val requestGeneration = generation
+        lastFailedOperation = null
         _uiState.update { it.copy(updateOperation = operation, error = null) }
         viewModelScope.launch {
             maskedEmailRepository.updateMaskedEmail(targetId, params).fold(
                 onSuccess = {
-                    if (targetId != currentEmailId) return@fold
+                    if (targetId != currentEmailId || requestGeneration != generation) return@fold
+                    lastFailedOperation = null
                     // Updated is announced by the reload once it lands; it also ends the operation.
                     loadFlight.request(
                         LoadRequest(
@@ -379,11 +428,17 @@ class MaskedEmailDetailViewModel @Inject constructor(
                     )
                 },
                 onFailure = { error ->
-                    if (targetId != currentEmailId) return@fold
+                    if (targetId != currentEmailId || requestGeneration != generation) return@fold
+                    val uiError = UiErrors.of(error, fallbackError, retryable = true)
+                    lastFailedOperation = if (uiError.action == UiErrorAction.RETRY) {
+                        failedOperation
+                    } else {
+                        null
+                    }
                     _uiState.update {
                         it.copy(
                             updateOperation = null,
-                            error = UiErrors.of(error, fallbackError, retryable = false)
+                            error = uiError,
                         )
                     }
                 }
@@ -394,14 +449,17 @@ class MaskedEmailDetailViewModel @Inject constructor(
     fun delete() {
         val targetId = currentEmailId
         if (targetId.isEmpty() || _uiState.value.isDeleting || _uiState.value.isUpdating) return
+        val requestGeneration = generation
         // Sampled before the call: a reload landing while the request is in flight must not
         // turn "was DISABLED" into whatever the screen shows afterwards.
         val previousState = _uiState.value.email?.state ?: EmailState.ENABLED
+        lastFailedOperation = null
         _uiState.update { it.copy(isDeleting = true, error = null) }
         viewModelScope.launch {
             maskedEmailRepository.archiveMaskedEmail(targetId).fold(
                 onSuccess = {
-                    if (targetId != currentEmailId) return@fold
+                    if (targetId != currentEmailId || requestGeneration != generation) return@fold
+                    lastFailedOperation = null
                     // Carry the pre-archive state so Undo restores it exactly: a DISABLED
                     // mask must not come back accepting mail.
                     _events.send(MaskedEmailDetailEvent.Deleted(id = targetId, previousState = previousState))
@@ -409,11 +467,17 @@ class MaskedEmailDetailViewModel @Inject constructor(
                     _uiState.update { it.copy(isDeleting = false) }
                 },
                 onFailure = { error ->
-                    if (targetId != currentEmailId) return@fold
+                    if (targetId != currentEmailId || requestGeneration != generation) return@fold
+                    val uiError = UiErrors.of(error, R.string.email_detail_error_delete, retryable = true)
+                    lastFailedOperation = if (uiError.action == UiErrorAction.RETRY) {
+                        FailedOperation.Delete
+                    } else {
+                        null
+                    }
                     _uiState.update {
                         it.copy(
                             isDeleting = false,
-                            error = UiErrors.of(error, R.string.email_detail_error_delete, retryable = false)
+                            error = uiError
                         )
                     }
                 }
