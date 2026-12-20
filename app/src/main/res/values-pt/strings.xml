@@ -273,4 +273,11 @@
     <string name="update_ready_message">Uma nova versão do FastMask foi transferida. Reiniciar leva um momento e as suas máscaras e definições são mantidas.</string>
     <string name="update_ready_install">Reiniciar agora</string>
     <string name="update_ready_later">Mais tarde</string>
+    <string name="quick_mask_notification_rationale_title">Ativar notificações de máscara rápida?</string>
+    <string name="quick_mask_notification_rationale_message">O FastMask só envia notificações para confirmar uma máscara rápida e oferecer o botão Desfazer. Seu endereço mascarado nunca aparece nas notificações.</string>
+    <string name="quick_mask_notification_rationale_confirm">Permitir</string>
+    <string name="quick_mask_notification_rationale_dismiss">Agora não</string>
+    <string name="settings_quick_mask_notifications">Notificações de máscara rápida</string>
+    <string name="settings_quick_mask_notifications_on">Ativadas · Confirmam novas máscaras e habilitam Desfazer</string>
+    <string name="settings_quick_mask_notifications_off">Desativadas · Ative para confirmação de máscara rápida e Desfazer</string>
 </resources>

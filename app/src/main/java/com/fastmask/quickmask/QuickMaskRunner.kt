@@ -1,6 +1,7 @@
 package com.fastmask.quickmask
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import com.fastmask.BuildConfig
 import com.fastmask.R
@@ -9,6 +10,7 @@ import com.fastmask.core.runSuspendCatching
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.core.IoDispatcher
+import com.fastmask.domain.repository.NotificationPromptSetting
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -34,7 +36,9 @@ class QuickMaskRunner internal constructor(
     private val quickMaskCreator: QuickMaskCreator,
     private val notifier: QuickMaskNotifier,
     private val dispatcher: CoroutineDispatcher,
-    private val nonceStore: QuickMaskNonceStore,
+    private val nonceStore: QuickMaskNonceStore = QuickMaskHandoffNonces,
+    private val notificationPromptSetting: NotificationPromptSetting? = null,
+    private val sdkInt: Int = Build.VERSION.SDK_INT,
 ) {
     @Inject
     constructor(
@@ -42,12 +46,15 @@ class QuickMaskRunner internal constructor(
         quickMaskCreator: QuickMaskCreator,
         notifier: QuickMaskNotifier,
         @IoDispatcher dispatcher: CoroutineDispatcher,
+        notificationPromptSetting: NotificationPromptSetting,
     ) : this(
         context = context,
         quickMaskCreator = quickMaskCreator,
         notifier = notifier,
         dispatcher = dispatcher,
         nonceStore = QuickMaskHandoffNonces,
+        notificationPromptSetting = notificationPromptSetting,
+        sdkInt = Build.VERSION.SDK_INT,
     )
 
     /**
@@ -211,7 +218,12 @@ class QuickMaskRunner internal constructor(
         val copied = withContext(Dispatchers.Main) {
             copyToClipboard(context, result.email)
         }
-        notifier.showCreated(id = result.id, copied = copied)
+        val posted = notifier.showCreated(id = result.id, copied = copied)
+        if (!posted && sdkInt >= QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK) {
+            notificationPromptSetting?.let { setting ->
+                runSuspendCatching { setting.setQuickMaskUsed(true) }
+            }
+        }
     }
 
     /**

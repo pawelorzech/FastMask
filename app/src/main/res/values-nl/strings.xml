@@ -271,4 +271,11 @@
     <string name="update_ready_message">Een nieuwe versie van FastMask is gedownload. Opnieuw starten duurt even; je maskers en instellingen blijven bewaard.</string>
     <string name="update_ready_install">Nu opnieuw starten</string>
     <string name="update_ready_later">Later</string>
+    <string name="quick_mask_notification_rationale_title">Meldingen voor snel masker inschakelen?</string>
+    <string name="quick_mask_notification_rationale_message">FastMask stuurt alleen meldingen om een snel masker te bevestigen en een knop Ongedaan maken te tonen. Je gemaskeerde adres staat nooit in meldingen.</string>
+    <string name="quick_mask_notification_rationale_confirm">Toestaan</string>
+    <string name="quick_mask_notification_rationale_dismiss">Niet nu</string>
+    <string name="settings_quick_mask_notifications">Meldingen voor snel masker</string>
+    <string name="settings_quick_mask_notifications_on">Aan · Bevestigt nieuwe maskers en schakelt Ongedaan maken in</string>
+    <string name="settings_quick_mask_notifications_off">Uit · Schakel in voor bevestiging en Ongedaan maken</string>
 </resources>

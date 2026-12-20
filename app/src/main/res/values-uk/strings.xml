@@ -275,4 +275,11 @@
     <string name="update_ready_message">Завантажено нову версію FastMask. Перезапуск триватиме мить, ваші маски й налаштування збережуться.</string>
     <string name="update_ready_install">Перезапустити</string>
     <string name="update_ready_later">Пізніше</string>
+    <string name="quick_mask_notification_rationale_title">Увімкнути сповіщення швидкої маски?</string>
+    <string name="quick_mask_notification_rationale_message">FastMask надсилає сповіщення лише для підтвердження швидкої маски та показу кнопки «Скасувати». Ваша замаскована адреса ніколи не показується у сповіщеннях.</string>
+    <string name="quick_mask_notification_rationale_confirm">Дозволити</string>
+    <string name="quick_mask_notification_rationale_dismiss">Не зараз</string>
+    <string name="settings_quick_mask_notifications">Сповіщення швидкої маски</string>
+    <string name="settings_quick_mask_notifications_on">Увімкнено · Підтверджує нові маски та вмикає «Скасувати»</string>
+    <string name="settings_quick_mask_notifications_off">Вимкнено · Увімкніть для підтвердження швидкої маски та скасування</string>
 </resources>

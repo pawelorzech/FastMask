@@ -269,4 +269,11 @@
     <string name="update_ready_message">Versi baru FastMask telah diunduh. Mulai ulang hanya sebentar, dan mask serta pengaturan Anda tetap tersimpan.</string>
     <string name="update_ready_install">Mulai ulang sekarang</string>
     <string name="update_ready_later">Nanti</string>
+    <string name="quick_mask_notification_rationale_title">Aktifkan notifikasi Quick Mask?</string>
+    <string name="quick_mask_notification_rationale_message">FastMask hanya mengirim notifikasi untuk mengonfirmasi Quick Mask dan menampilkan tombol Urungkan. Alamat tersamar Anda tidak pernah ditampilkan di notifikasi.</string>
+    <string name="quick_mask_notification_rationale_confirm">Izinkan</string>
+    <string name="quick_mask_notification_rationale_dismiss">Nanti saja</string>
+    <string name="settings_quick_mask_notifications">Notifikasi Quick Mask</string>
+    <string name="settings_quick_mask_notifications_on">Aktif · Mengonfirmasi mask baru dan mengaktifkan Urungkan</string>
+    <string name="settings_quick_mask_notifications_off">Nonaktif · Aktifkan untuk konfirmasi Quick Mask dan Urungkan</string>
 </resources>

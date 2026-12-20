@@ -279,4 +279,11 @@
     <string name="update_ready_message">تم تنزيل إصدار جديد من FastMask. تستغرق إعادة التشغيل لحظة، وسيتم الاحتفاظ بأقنعتك وإعداداتك.</string>
     <string name="update_ready_install">إعادة التشغيل الآن</string>
     <string name="update_ready_later">لاحقًا</string>
+    <string name="quick_mask_notification_rationale_title">تفعيل إشعارات القناع السريع؟</string>
+    <string name="quick_mask_notification_rationale_message">يرسل FastMask إشعارات فقط لتأكيد القناع السريع وتوفير زر التراجع. لا يظهر عنوانك المقنّع في الإشعارات أبداً.</string>
+    <string name="quick_mask_notification_rationale_confirm">سماح</string>
+    <string name="quick_mask_notification_rationale_dismiss">ليس الآن</string>
+    <string name="settings_quick_mask_notifications">إشعارات القناع السريع</string>
+    <string name="settings_quick_mask_notifications_on">مفعّلة · تؤكد الأقنعة الجديدة وتتيح التراجع</string>
+    <string name="settings_quick_mask_notifications_off">متوقفة · فعّلها لتأكيد القناع السريع وزر التراجع</string>
 </resources>

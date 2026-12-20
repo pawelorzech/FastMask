@@ -276,4 +276,11 @@
     <string name="update_ready_message">A new version of FastMask has been downloaded. Restarting takes a moment, and your masks and settings are kept.</string>
     <string name="update_ready_install">Restart now</string>
     <string name="update_ready_later">Later</string>
+    <string name="quick_mask_notification_rationale_title">Turn on Quick Mask notifications?</string>
+    <string name="quick_mask_notification_rationale_message">FastMask only sends notifications to confirm a Quick Mask and offer an Undo button. Your masked address is never shown in notifications.</string>
+    <string name="quick_mask_notification_rationale_confirm">Allow</string>
+    <string name="quick_mask_notification_rationale_dismiss">Not now</string>
+    <string name="settings_quick_mask_notifications">Quick Mask notifications</string>
+    <string name="settings_quick_mask_notifications_on">On · Confirms new masks and enables Undo</string>
+    <string name="settings_quick_mask_notifications_off">Off · Turn on for Quick Mask confirmation and Undo</string>
 </resources>
