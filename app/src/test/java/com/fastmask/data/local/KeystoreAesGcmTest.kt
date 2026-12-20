@@ -4,11 +4,20 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.security.GeneralSecurityException
+import java.security.InvalidKeyException
+import java.security.Key
+import java.security.KeyStoreException
+import java.security.ProviderException
+import java.security.UnrecoverableKeyException
+import javax.crypto.AEADBadTagException
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
+import javax.crypto.spec.SecretKeySpec
 
 class KeystoreAesGcmTest {
 
@@ -114,25 +123,218 @@ class KeystoreAesGcmTest {
     }
 
     @Test
-    fun encryptRetriesOnceAfterResettingBrokenKey() {
+    fun encryptRetriesOnceWithoutDeletingKeyOnTransientFailure() {
+        val key = generateTestKey()
+        var attempts = 0
         var resetCalled = false
-        var activeKey: SecretKey? = null
         val cipher = AesGcmEnvelopeCipher(
             keyProvider = {
-                activeKey ?: throw GeneralSecurityException("Keystore entry corrupted")
+                attempts++
+                if (attempts == 1) throw ProviderException("Transient Keystore binder error")
+                key
             },
-            resetKey = {
-                resetCalled = true
-                activeKey = generateTestKey()
-            },
+            resetKey = { resetCalled = true },
         )
         val aad = "com.fastmask.token.v1".toByteArray(Charsets.UTF_8)
-        val plaintext = "recovered".toByteArray(Charsets.UTF_8)
+        val plaintext = "recovered-without-reset".toByteArray(Charsets.UTF_8)
 
         val envelope = cipher.encrypt(plaintext, aad)
 
-        assertTrue(resetCalled)
+        assertEquals(2, attempts)
+        assertFalse("Transient failure must not delete the Keystore key", resetCalled)
+        assertArrayEquals(plaintext, cipher.decrypt(envelope, aad))
+    }
+
+    @Test
+    fun encryptDoesNotDeleteKeyOnPersistentTransientKeystoreException() {
+        var attempts = 0
+        var resetCalled = false
+        val cipher = AesGcmEnvelopeCipher(
+            keyProvider = {
+                attempts++
+                throw KeyStoreException("Keystore unavailable")
+            },
+            resetKey = { resetCalled = true },
+        )
+
+        assertThrows(KeyStoreException::class.java) {
+            cipher.encrypt(
+                "secret".toByteArray(Charsets.UTF_8),
+                "com.fastmask.token.v1".toByteArray(Charsets.UTF_8),
+            )
+        }
+
+        assertEquals(2, attempts)
+        assertFalse("Persistent KeyStoreException must not delete the Keystore key", resetCalled)
+    }
+
+    @Test
+    fun encryptResetsKeyOnlyAfterFreshKeyStillFailsCipherInitWithInvalidKeyException() {
+        val brokenKey: SecretKey = SecretKeySpec(ByteArray(5) { 0x01 }, "AES")
+        val freshGoodKey = generateTestKey()
+        var activeKey: SecretKey = brokenKey
+        var providerCalls = 0
+        var resetCalls = 0
+        val cipher = AesGcmEnvelopeCipher(
+            keyProvider = {
+                providerCalls++
+                activeKey
+            },
+            resetKey = {
+                resetCalls++
+                activeKey = freshGoodKey
+            },
+        )
+        val aad = "com.fastmask.token.v1".toByteArray(Charsets.UTF_8)
+        val plaintext = "recovered-after-permanent-invalidation".toByteArray(Charsets.UTF_8)
+
+        val envelope = cipher.encrypt(plaintext, aad)
+
+        assertEquals("Should try once, retry once without delete, then encrypt after reset", 3, providerCalls)
+        assertEquals(1, resetCalls)
         assertNotEquals(0, envelope.size)
         assertArrayEquals(plaintext, cipher.decrypt(envelope, aad))
+    }
+
+    @Test
+    fun encryptPropagatesInvalidKeyExceptionWithoutResetWhenNoResetCallback() {
+        val brokenKey: SecretKey = SecretKeySpec(ByteArray(5) { 0x01 }, "AES")
+        val cipher = AesGcmEnvelopeCipher(keyProvider = { brokenKey })
+
+        assertThrows(InvalidKeyException::class.java) {
+            cipher.encrypt(
+                "secret".toByteArray(Charsets.UTF_8),
+                "com.fastmask.token.v1".toByteArray(Charsets.UTF_8),
+            )
+        }
+    }
+
+    @Test
+    fun decryptThrowsCorruptEnvelopeExceptionForMalformedHeader() {
+        val key = generateTestKey()
+        val cipher = AesGcmEnvelopeCipher(keyProvider = { key })
+
+        assertThrows(CorruptEnvelopeException::class.java) {
+            cipher.decrypt(ByteArray(32) { 0x42 }, "com.fastmask.token.v1".toByteArray(Charsets.UTF_8))
+        }
+    }
+
+    @Test
+    fun decryptThrowsAeadBadTagExceptionForWrongKey() {
+        val encryptCipher = AesGcmEnvelopeCipher(keyProvider = { generateTestKey() })
+        val decryptCipher = AesGcmEnvelopeCipher(keyProvider = { generateTestKey() })
+        val aad = "com.fastmask.token.v1".toByteArray(Charsets.UTF_8)
+        val envelope = encryptCipher.encrypt("secret".toByteArray(Charsets.UTF_8), aad)
+
+        assertThrows(AEADBadTagException::class.java) {
+            decryptCipher.decrypt(envelope, aad)
+        }
+    }
+
+    @Test
+    fun keystoreKeyManagerCreatesKeyOnlyWhenAliasIsAbsent() {
+        val createdKey = generateTestKey()
+        var createCount = 0
+        var aliasPresent = false
+        var storedKey: Key? = null
+        val manager = KeystoreKeyManager(
+            alias = "test-alias",
+            openKeyStore = {
+                object : KeyStoreBackend {
+                    override fun containsAlias(alias: String): Boolean = aliasPresent
+                    override fun getKey(alias: String): Key? = storedKey
+                    override fun deleteEntry(alias: String) {
+                        aliasPresent = false
+                        storedKey = null
+                    }
+                }
+            },
+            generateKey = {
+                createCount++
+                aliasPresent = true
+                storedKey = createdKey
+                createdKey
+            },
+        )
+
+        assertSame(createdKey, manager.getOrCreateKey())
+        assertSame(createdKey, manager.getOrCreateKey())
+        assertEquals(1, createCount)
+    }
+
+    @Test
+    fun keystoreKeyManagerPropagatesContainsAliasExceptionWithoutOverwritingKey() {
+        var createCount = 0
+        val manager = KeystoreKeyManager(
+            alias = "test-alias",
+            openKeyStore = {
+                object : KeyStoreBackend {
+                    override fun containsAlias(alias: String): Boolean {
+                        throw ProviderException("Transient OEM Keystore failure")
+                    }
+                    override fun getKey(alias: String): Key? = null
+                    override fun deleteEntry(alias: String) = Unit
+                }
+            },
+            generateKey = {
+                createCount++
+                generateTestKey()
+            },
+        )
+
+        assertThrows(ProviderException::class.java) {
+            manager.getOrCreateKey()
+        }
+        assertEquals("Key must not be regenerated when containsAlias throws", 0, createCount)
+    }
+
+    @Test
+    fun keystoreKeyManagerPropagatesGetKeyExceptionWithoutOverwritingKey() {
+        var createCount = 0
+        val manager = KeystoreKeyManager(
+            alias = "test-alias",
+            openKeyStore = {
+                object : KeyStoreBackend {
+                    override fun containsAlias(alias: String): Boolean = true
+                    override fun getKey(alias: String): Key? {
+                        throw UnrecoverableKeyException("Direct boot / transient Keystore error")
+                    }
+                    override fun deleteEntry(alias: String) = Unit
+                }
+            },
+            generateKey = {
+                createCount++
+                generateTestKey()
+            },
+        )
+
+        assertThrows(UnrecoverableKeyException::class.java) {
+            manager.getOrCreateKey()
+        }
+        assertEquals("Key must not be regenerated when getKey throws", 0, createCount)
+    }
+
+    @Test
+    fun keystoreKeyManagerGetExistingKeyThrowsKeyMissingOnlyWhenAliasAbsent() {
+        var createCount = 0
+        val manager = KeystoreKeyManager(
+            alias = "test-alias",
+            openKeyStore = {
+                object : KeyStoreBackend {
+                    override fun containsAlias(alias: String): Boolean = false
+                    override fun getKey(alias: String): Key? = null
+                    override fun deleteEntry(alias: String) = Unit
+                }
+            },
+            generateKey = {
+                createCount++
+                generateTestKey()
+            },
+        )
+
+        assertThrows(KeyMissingException::class.java) {
+            manager.getExistingKey()
+        }
+        assertEquals(0, createCount)
     }
 }

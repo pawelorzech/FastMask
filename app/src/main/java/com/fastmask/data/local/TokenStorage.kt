@@ -1,8 +1,10 @@
 package com.fastmask.data.local
 
 import android.content.Context
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
+import javax.crypto.AEADBadTagException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -39,24 +41,31 @@ class TokenStorage internal constructor(
     fun getToken(): String? = synchronized(lock) {
         val target = tokenFile
         if (target.exists()) {
-            val token = runCatching {
+            val result = runCatching {
                 val plaintext = crypto.decrypt(target.readBytes(), AAD)
                 String(plaintext, Charsets.UTF_8)
-            }.getOrNull()
+            }
+            val token = result.getOrNull()
             if (token != null) {
                 if (legacyStore.hasLegacyStore()) {
                     runCatching { legacyStore.deleteLegacyStore() }
                 }
                 return@synchronized token
             }
-            // Corrupt file or unreadable Keystore entry (e.g. OS restore without
-            // the key). Clear the corrupt store so the app routes to sign-in
-            // cleanly instead of crash-looping.
-            runCatching {
-                target.delete()
-                tempFile.delete()
-                legacyStore.deleteLegacyStore()
+            val error = result.exceptionOrNull()
+            if (error != null && isPermanentDecryptFailure(error)) {
+                // Corrupt envelope, GCM tag mismatch, or missing/invalidated
+                // Keystore entry (e.g. OS restore without the key). Clear the
+                // unreadable store so the app routes to sign-in cleanly instead
+                // of crash-looping.
+                runCatching {
+                    target.delete()
+                    tempFile.delete()
+                    legacyStore.deleteLegacyStore()
+                }
             }
+            // Transient Keystore/provider/I/O failures return null for this
+            // call without deleting the token file so the next read can retry.
             return@synchronized null
         }
 
@@ -110,6 +119,12 @@ class TokenStorage internal constructor(
     fun hasToken(): Boolean {
         return getToken() != null
     }
+
+    private fun isPermanentDecryptFailure(error: Throwable): Boolean =
+        error is CorruptEnvelopeException ||
+            error is KeyMissingException ||
+            error is AEADBadTagException ||
+            error is KeyPermanentlyInvalidatedException
 
     companion object {
         internal const val FILE_NAME = "api_token.v1.enc"
