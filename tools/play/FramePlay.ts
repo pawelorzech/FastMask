@@ -3,8 +3,9 @@
  *
  *   bun tools/play/FramePlay.ts <rawEnDir> <rawPlDir> <outDir>
  *
- * Each raw dir holds list.png, select.png and sort.png (apksim screenshots of the debug build in
- * demo mode, `--profile phone`, pl-PL for the Polish set). Output: <outDir>/{en-US,pl-PL}/phoneScreenshots/NN.png.
+ * Each raw dir holds list.png, select.png, sort.png and dup.png (apksim screenshots of the debug build in
+ * demo mode, `--profile phone`, pl-PL for the Polish set; dup.png needs `FixtureReceiver --ez cache true` and amazon.com typed in the create
+ * form). A plain status bar (9:41, Wi-Fi, battery) is drawn over each capture, like the older shots 5-6. Output: <outDir>/{en-US,pl-PL}/phoneScreenshots/NN.png.
  */
 import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -17,8 +18,9 @@ const shots: { raw: string; south?: boolean; en: string; pl: string }[] = [
   { raw: "list", en: "Every mask,\\nat a glance", pl: "Wszystkie maski\\njak na dłoni" },
   { raw: "select", en: "Select several,\\nswitch off at once", pl: "Zaznacz kilka,\\nwyłącz naraz" },
   { raw: "sort", south: true, en: "Sort the way\\nyou think", pl: "Sortuj tak,\\njak myślisz" },
+  { raw: "dup", en: "A heads-up before\\nyou duplicate", pl: "Ostrzeżenie, zanim\\nzdublujesz maskę" },
 ];
-const W = 1080, H = 1920, PW = 900, PH = 1560, TOP = 380, BG = "#DCE3FB", INK = "#1E2A55";
+const W = 1080, H = 1920, PW = 900, PH = 1560, STRIP = 58, INK_BAR = "#1B1B1F", TOP = 380, BG = "#DCE3FB", INK = "#1E2A55";
 
 function run(args: string[]) {
   const r = spawnSync("magick", args, { encoding: "utf8" });
@@ -30,9 +32,18 @@ for (const [lang, dir, key] of [["en-US", rawEn, "en"], ["pl-PL", rawPl, "pl"]] 
   mkdirSync(out, { recursive: true });
   shots.forEach((s, i) => {
     const phone = join(out, `.phone${i}.png`);
-    // Scale to 900 wide, keep the top 1560 px, round the corners, add an ink outline.
+    // Scale to 900 wide, keep 1560 px (the sort sheet sits at the bottom, so keep the top inset strip plus the bottom part).
+    const src = join(resolve(dir), `${s.raw}.png`);
+    const base = join(out, `.base${i}.png`);
+    if (s.south) {
+      run([src, "-resize", `${PW}x`, "(", "+clone", "-gravity", "North", "-crop", `${PW}x${STRIP}+0+0`, "+repage", ")", "(", "-clone", "0", "-gravity", "South", "-crop", `${PW}x${PH - STRIP}+0+0`, "+repage", ")", "-delete", "0", "-append", base]);
+    } else {
+      run([src, "-resize", `${PW}x`, "-gravity", "North", "-crop", `${PW}x${PH}+0+0`, "+repage", base]);
+    }
     run([
-      join(resolve(dir), `${s.raw}.png`), "-resize", `${PW}x`, "-gravity", s.south ? "South" : "North", "-crop", `${PW}x${PH}+0+0`, "+repage",
+      base, "-font", font, "-fill", INK_BAR, "-stroke", "none", "-pointsize", "30", "-gravity", "NorthWest", "-annotate", "+40+16", "9:41",
+      "-draw", "path 'M 826,46 L 807,27 A 27,27 0 0,1 845,27 Z'",
+      "-draw", "roundrectangle 856,22 869,46 3,3", "-draw", "rectangle 860,19 865,22",
       "(", "-size", `${PW}x${PH}`, "xc:black", "-fill", "white", "-draw", `roundrectangle 0,0 ${PW - 1},${PH + 80} 72,72`, ")",
       "-alpha", "off", "-compose", "CopyOpacity", "-composite",
       phone,
@@ -46,6 +57,6 @@ for (const [lang, dir, key] of [["en-US", rawEn, "en"], ["pl-PL", rawPl, "pl"]] 
       join(out, `${String(i + 1).padStart(2, "0")}.png`),
     ]);
   });
-  spawnSync("sh", ["-c", `rm -f "${out}"/.phone*.png`]);
+  spawnSync("sh", ["-c", `rm -f "${out}"/.phone*.png "${out}"/.base*.png`]);
 }
 console.log("framed", outArg);

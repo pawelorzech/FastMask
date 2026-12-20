@@ -28,6 +28,13 @@ class DemoMaskedEmailRepositoryImpl @Inject constructor() : MaskedEmailRepositor
     @Volatile
     internal var seed: (Instant) -> List<MaskedEmail> = ::demoMasks
 
+    /**
+     * Debug builds (FixtureReceiver, `--ez cache true`) flip this so screens that read the cached list, such as the
+     * create screen duplicate warning, can be captured in demo mode. Nothing in release sets it.
+     */
+    @Volatile
+    internal var exposeCache: Boolean = false
+
     private val state = MutableStateFlow(demoMasks(Instant.now()))
 
     private val _changes = MutableSharedFlow<MaskedEmailChange>(
@@ -63,7 +70,8 @@ class DemoMaskedEmailRepositoryImpl @Inject constructor() : MaskedEmailRepositor
 
     override fun peekMaskedEmail(id: String): MaskedEmail? = state.value.find { it.id == id }
 
-    override suspend fun cachedMaskedEmails(): CachedMasks? = null
+    override suspend fun cachedMaskedEmails(): CachedMasks? =
+        if (exposeCache) CachedMasks(state.value, Instant.now()) else null
 
     override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> {
         val normalized = params.normalized().getOrElse { return Result.failure(it) }

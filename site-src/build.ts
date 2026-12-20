@@ -161,6 +161,7 @@ const shots = (lang: Lang) =>
         ["app-04", "Selection mode with two masks selected and Enable, Disable and Archive actions at the bottom", "Select several, switch off at once"],
         ["app-05", "Settings with color themes, language, app lock and crash report switch", "Colors, language, app lock"],
         ["app-06", "The mask list in the dark theme", "Light and dark"],
+        ["app-07", "New mask form with a banner warning that a mask for this domain already exists, showing it with Copy and Open buttons", "A warning before you duplicate a site"],
       ]
     : [
         ["app-01", "Lista masek e-mail w FastMask z przyciskami zaznaczania i sortowania, wyszukiwarką oraz filtrami Aktywne, Wyłączone i Zarchiwizowane z licznikami", "Wszystkie maski na jednym ekranie"],
@@ -169,6 +170,7 @@ const shots = (lang: Lang) =>
         ["app-04", "Tryb zaznaczania z dwiema zaznaczonymi maskami i przyciskami Włącz, Wyłącz i Archiwizuj na dole", "Zaznacz kilka, wyłącz naraz"],
         ["app-05", "Ustawienia z motywami kolorystycznymi, językiem, blokadą aplikacji i przełącznikiem raportów o awariach", "Kolory, język, blokada aplikacji"],
         ["app-06", "Lista masek w ciemnym motywie", "Jasny i ciemny motyw"],
+        ["app-07", "Formularz nowej maski z ostrzeżeniem, że maska dla tej domeny już istnieje, z przyciskami Kopiuj i Otwórz", "Ostrzeżenie, zanim zdublujesz stronę"],
       ];
 
 // ---------- page shell ----------
@@ -315,7 +317,7 @@ function home(lang: Lang): string {
       <li><strong>Every mask at a glance</strong><span>Sorted by latest activity, or by last message, date created, site or address (FastMask remembers your choice). Search and Active, Off and Archived filters show live counts.</span></li>
       <li><strong>Select several</strong><span>Turn many masks on or off, or archive them together, with undo.</span></li>
       <li><strong>One-tap copy</strong><span>Copy an address straight from the list or the detail screen. Android 13 and newer is told the copied address is sensitive.</span></li>
-      <li><strong>Create in seconds</strong><span>Random address, or choose a prefix, site or domain, note, URL and initial state.</span></li>
+      <li><strong>Create in seconds</strong><span>Random address, or choose a prefix, site or domain, note, URL and initial state. If you already have a mask for that site, a warning shows it, and the new address is copied for you.</span></li>
       <li><strong>Switch off, archive, undo</strong><span>Switch a mask between Active and Off, archive it so new mail bounces, and undo an archive.</span></li>
       <li><strong>Create from anywhere</strong><span>Quick Settings tile, long-press launcher shortcut, or share a link to FastMask to open a pre-filled form. Name a Quick Mask right from its notification.</span></li>
       <li><strong>Offline reading</strong><span>The last downloaded list stays readable without a connection, as an encrypted snapshot.</span></li>
@@ -328,7 +330,7 @@ function home(lang: Lang): string {
 <section class="wrap shotsec" aria-labelledby="shots-h">
   <h2 id="shots-h">The app</h2>
   <div class="shots">
-${figures(lang, 6)}
+${figures(lang, 7)}
   </div>
 </section>
 
@@ -405,7 +407,7 @@ ${faqHtml(faq)}
       <li><strong>Wszystkie maski na jednym ekranie</strong><span>Domyślnie od ostatniej aktywności, ale możesz sortować też po ostatniej wiadomości, dacie utworzenia, stronie albo adresie (wybór zostaje zapamiętany). Wyszukiwarka i filtry Aktywne, Wyłączone, Zarchiwizowane pokazują liczniki.</span></li>
       <li><strong>Zaznacz kilka</strong><span>Włączasz, wyłączasz albo archiwizujesz wiele masek naraz, z możliwością cofnięcia.</span></li>
       <li><strong>Kopiowanie jednym dotknięciem</strong><span>Adres kopiujesz z listy albo ze szczegółów. Android 13 i nowszy dostaje informację, że skopiowany adres jest wrażliwy.</span></li>
-      <li><strong>Nowa maska w kilka sekund</strong><span>Losowy adres albo własny prefiks, strona lub domena, notatka, adres URL i stan początkowy.</span></li>
+      <li><strong>Nowa maska w kilka sekund</strong><span>Losowy adres albo własny prefiks, strona lub domena, notatka, adres URL i stan początkowy. Jeśli maska dla tej strony już istnieje, ostrzeżenie ją pokaże, a nowy adres zostanie skopiowany za Ciebie.</span></li>
       <li><strong>Wyłącz, zarchiwizuj, cofnij</strong><span>Przełączasz maskę między Aktywną a Wyłączoną, archiwizujesz ją (nowe maile są odrzucane) i cofasz archiwizację.</span></li>
       <li><strong>Tworzenie skądkolwiek</strong><span>Kafelek szybkich ustawień, skrót po przytrzymaniu ikony albo udostępnienie linku do FastMask, które otwiera wypełniony formularz. Szybką maskę nazwiesz od razu z powiadomienia.</span></li>
       <li><strong>Odczyt bez internetu</strong><span>Ostatnio pobrana lista zostaje czytelna bez połączenia, jako zaszyfrowana migawka.</span></li>
@@ -418,7 +420,7 @@ ${faqHtml(faq)}
 <section class="wrap shotsec" aria-labelledby="shots-h">
   <h2 id="shots-h">Aplikacja</h2>
   <div class="shots">
-${figures(lang, 6)}
+${figures(lang, 7)}
   </div>
 </section>
 
@@ -520,11 +522,13 @@ function intent(lang: Lang): string {
 
   <h2>Step 3. Create and manage masks</h2>
   <ul>
-    <li><strong>Create:</strong> tap Random mask for a fresh address, or New mask to choose a prefix, site or domain, note, URL and initial state. A preview of the address updates as you type.</li>
+    <li><strong>Create:</strong> tap Random mask for a fresh address, or New mask to choose a prefix, site or domain, note, URL and initial state. A preview of the address updates as you type. If a mask for that site already exists, a warning shows it with Copy and Open buttons, and the new address is copied for you.</li>
     <li><strong>Copy:</strong> one tap from the list or the detail screen.</li>
+    <li><strong>Find and sort:</strong> search shows how many matches sit in each filter and offers to create a mask for what you typed. Sort by last activity, last message, date created, site or address; FastMask remembers your choice.</li>
+    <li><strong>Select several:</strong> turn masks on or off or archive them together, with undo.</li>
     <li><strong>Switch off:</strong> set a mask to Off when a site starts sending spam. The address stays yours; mail to it stops being delivered.</li>
     <li><strong>Archive and undo:</strong> archive a mask so new mail bounces, and restore it with Undo.</li>
-    <li><strong>Create from anywhere:</strong> use the Quick Settings tile, the long-press launcher shortcut, or share a link to FastMask to open a pre-filled form.</li>
+    <li><strong>Create from anywhere:</strong> use the Quick Settings tile, the long-press launcher shortcut, or share a link to FastMask to open a pre-filled form. You can name a Quick Mask right from its notification.</li>
   </ul>
 
   <h2>What needs the token, and what FastMask does with it</h2>
@@ -570,11 +574,13 @@ function intent(lang: Lang): string {
 
   <h2>Krok 3. Twórz maski i nimi zarządzaj</h2>
   <ul>
-    <li><strong>Tworzenie:</strong> Losowa maska daje świeży adres, Nowa maska pozwala wybrać prefiks, stronę lub domenę, notatkę, adres URL i stan początkowy. Podgląd adresu aktualizuje się na bieżąco.</li>
+    <li><strong>Tworzenie:</strong> Losowa maska daje świeży adres, Nowa maska pozwala wybrać prefiks, stronę lub domenę, notatkę, adres URL i stan początkowy. Podgląd adresu aktualizuje się na bieżąco. Jeśli maska dla tej strony już istnieje, ostrzeżenie pokaże ją z przyciskami Kopiuj i Otwórz, a nowy adres zostanie skopiowany za Ciebie.</li>
     <li><strong>Kopiowanie:</strong> jedno dotknięcie na liście albo w szczegółach.</li>
+    <li><strong>Szukanie i sortowanie:</strong> wyszukiwarka pokazuje, ile trafień jest w każdym filtrze, i proponuje utworzenie maski dla wpisanej frazy. Sortuj według ostatniej aktywności, ostatniej wiadomości, daty utworzenia, strony albo adresu; FastMask zapamiętuje wybór.</li>
+    <li><strong>Zaznaczanie kilku:</strong> włączaj, wyłączaj albo archiwizuj kilka masek naraz, z możliwością cofnięcia.</li>
     <li><strong>Wyłączanie:</strong> ustaw maskę na Wyłączoną, gdy strona zaczyna słać spam. Adres dalej jest Twój, poczta na niego przestaje być dostarczana.</li>
     <li><strong>Archiwizacja i cofanie:</strong> zarchiwizuj maskę, żeby nowe maile były odrzucane, i przywróć ją przyciskiem Cofnij.</li>
-    <li><strong>Tworzenie skądkolwiek:</strong> kafelek szybkich ustawień, skrót po przytrzymaniu ikony albo udostępnienie linku do FastMask, które otwiera wypełniony formularz.</li>
+    <li><strong>Tworzenie skądkolwiek:</strong> kafelek szybkich ustawień, skrót po przytrzymaniu ikony albo udostępnienie linku do FastMask, które otwiera wypełniony formularz. Szybką maskę nazwiesz od razu w jej powiadomieniu.</li>
   </ul>
 
   <h2>Co wymaga tokenu i co z nim robi FastMask</h2>
@@ -704,7 +710,7 @@ const copy = (from: string, to: string) => {
   mkdirSync(dirname(join(SITE, to)), { recursive: true });
   copyFileSync(join(ROOT, from), join(SITE, to));
 };
-for (let i = 1; i <= 6; i++) copy(`docs/assets/app-0${i}.webp`, `assets/app-0${i}.webp`);
+for (let i = 1; i <= 7; i++) copy(`docs/assets/app-0${i}.webp`, `assets/app-0${i}.webp`);
 copy("docs/assets/favicon.png", "assets/favicon.png");
 copy("docs/assets/apple-touch-icon.png", "assets/apple-touch-icon.png");
 copy("docs/assets/og.png", "assets/og.png");
