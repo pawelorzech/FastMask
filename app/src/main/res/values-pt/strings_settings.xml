@@ -6,6 +6,21 @@
     <string name="settings_privacy_section">Privacidade</string>
     <string name="settings_data_section">Dados</string>
     <string name="settings_about_section">Sobre</string>
+    <string name="settings_quick_access_section">Acesso rápido</string>
+    <string name="settings_quick_access_demo_note">Máscaras rápidas exigem uma conta real do Fastmail. Entre para fixar atalhos e ativar notificações com Desfazer.</string>
+    <string name="settings_quick_access_tile_title">Bloco de Configurações rápidas</string>
+    <string name="settings_quick_access_tile_description">Adicione Nova máscara às Configurações rápidas para criar com um toque</string>
+    <string name="settings_quick_access_tile_manual_summary">Adicione Nova máscara no painel de edição das Configurações rápidas</string>
+    <string name="settings_quick_access_tile_manual_instructions">Deslize para baixo duas vezes a partir do topo da tela, toque no botão de editar nas Configurações rápidas e arraste Nova máscara para os blocos ativos.</string>
+    <string name="settings_quick_access_tile_added">Bloco de Configurações rápidas adicionado</string>
+    <string name="settings_quick_access_tile_already_added">O bloco de Configurações rápidas já foi adicionado</string>
+    <string name="settings_quick_access_shortcut_title">Atalho na tela inicial</string>
+    <string name="settings_quick_access_shortcut_description">Fixe um atalho de Nova máscara diretamente na sua tela inicial</string>
+    <string name="settings_quick_access_shortcut_manual_summary">Mantenha pressionado o ícone do FastMask para arrastar Nova máscara para a tela inicial</string>
+    <string name="settings_quick_access_shortcut_manual_instructions">Seu iniciador não oferece suporte para fixar com um toque. Mantenha pressionado o ícone do app FastMask e arraste Nova máscara para a tela inicial.</string>
+    <string name="settings_quick_access_shortcut_requested">Atalho pronto para colocar na sua tela inicial</string>
+    <string name="settings_quick_access_share_title">Compartilhar com o FastMask</string>
+    <string name="settings_quick_access_share_description">Compartilhe qualquer link do navegador com o FastMask para preencher domínio e URL</string>
     <string name="settings_licenses_title">Licenças de código aberto</string>
     <string name="settings_licenses_description">Fontes e ícones usados no FastMask</string>
 </resources>

@@ -6,6 +6,21 @@
     <string name="settings_privacy_section">Privacy</string>
     <string name="settings_data_section">Dati</string>
     <string name="settings_about_section">Informazioni</string>
+    <string name="settings_quick_access_section">Accesso rapido</string>
+    <string name="settings_quick_access_demo_note">Le maschere rapide richiedono un vero account Fastmail. Accedi per fissare le scorciatoie e attivare le notifiche con Annulla.</string>
+    <string name="settings_quick_access_tile_title">Riquadro Impostazioni rapide</string>
+    <string name="settings_quick_access_tile_description">Aggiungi Nuova maschera alle Impostazioni rapide per crearla con un tocco</string>
+    <string name="settings_quick_access_tile_manual_summary">Aggiungi Nuova maschera dal pannello di modifica delle Impostazioni rapide</string>
+    <string name="settings_quick_access_tile_manual_instructions">Scorri verso il basso due volte dalla parte superiore dello schermo, tocca il pulsante di modifica nelle Impostazioni rapide e trascina Nuova maschera tra i riquadri attivi.</string>
+    <string name="settings_quick_access_tile_added">Riquadro Impostazioni rapide aggiunto</string>
+    <string name="settings_quick_access_tile_already_added">Il riquadro Impostazioni rapide è già stato aggiunto</string>
+    <string name="settings_quick_access_shortcut_title">Scorciatoia sulla schermata Home</string>
+    <string name="settings_quick_access_shortcut_description">Fissa una scorciatoia Nuova maschera direttamente sulla schermata Home</string>
+    <string name="settings_quick_access_shortcut_manual_summary">Tieni premuta l\'icona di FastMask per trascinare Nuova maschera sulla schermata Home</string>
+    <string name="settings_quick_access_shortcut_manual_instructions">Il tuo launcher non supporta il fissaggio con un tocco. Tieni premuta l\'icona dell\'app FastMask, quindi trascina Nuova maschera sulla schermata Home.</string>
+    <string name="settings_quick_access_shortcut_requested">Scorciatoia pronta per essere posizionata sulla schermata Home</string>
+    <string name="settings_quick_access_share_title">Condividi con FastMask</string>
+    <string name="settings_quick_access_share_description">Condividi qualsiasi link dal browser a FastMask per precompilare dominio e URL</string>
     <string name="settings_licenses_title">Licenze open source</string>
     <string name="settings_licenses_description">Caratteri e icone usati in FastMask</string>
 </resources>

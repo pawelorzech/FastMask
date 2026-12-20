@@ -6,6 +6,21 @@
     <string name="settings_privacy_section">গোপনীয়তা</string>
     <string name="settings_data_section">ডেটা</string>
     <string name="settings_about_section">সম্পর্কে</string>
+    <string name="settings_quick_access_section">দ্রুত অ্যাক্সেস</string>
+    <string name="settings_quick_access_demo_note">দ্রুত মাস্ক তৈরি করতে একটি আসল Fastmail অ্যাকাউন্ট প্রয়োজন। শর্টকাট পিন করতে এবং পূর্বাবস্থায় ফেরানোর বিজ্ঞপ্তি চালু করতে সাইন ইন করুন।</string>
+    <string name="settings_quick_access_tile_title">কুইক সেটিংস টাইল</string>
+    <string name="settings_quick_access_tile_description">এক ট্যাপে তৈরি করতে কুইক সেটিংসে নতুন মাস্ক যোগ করুন</string>
+    <string name="settings_quick_access_tile_manual_summary">আপনার কুইক সেটিংস সম্পাদনা প্যানেল থেকে নতুন মাস্ক যোগ করুন</string>
+    <string name="settings_quick_access_tile_manual_instructions">স্ক্রিনের ওপর থেকে দুবার নিচে সোয়াইপ করুন, কুইক সেটিংসে সম্পাদনা বোতামে ট্যাপ করুন এবং নতুন মাস্ক আপনার সক্রিয় টাইলগুলোতে টেনে আনুন।</string>
+    <string name="settings_quick_access_tile_added">কুইক সেটিংস টাইল যোগ করা হয়েছে</string>
+    <string name="settings_quick_access_tile_already_added">কুইক সেটিংস টাইল ইতিমধ্যেই যোগ করা আছে</string>
+    <string name="settings_quick_access_shortcut_title">হোম স্ক্রিন শর্টকাট</string>
+    <string name="settings_quick_access_shortcut_description">সরাসরি আপনার হোম স্ক্রিনে একটি নতুন মাস্ক শর্টকাট পিন করুন</string>
+    <string name="settings_quick_access_shortcut_manual_summary">নতুন মাস্ক হোম স্ক্রিনে টেনে আনতে FastMask আইকনটি চেপে ধরুন</string>
+    <string name="settings_quick_access_shortcut_manual_instructions">আপনার লঞ্চার এক-ট্যাপ পিনিং সমর্থন করে না। FastMask অ্যাপ আইকনটি চেপে ধরুন, তারপর নতুন মাস্ক আপনার হোম স্ক্রিনে টেনে আনুন।</string>
+    <string name="settings_quick_access_shortcut_requested">শর্টকাটটি আপনার হোম স্ক্রিনে রাখার জন্য প্রস্তুত</string>
+    <string name="settings_quick_access_share_title">FastMask-এ শেয়ার করুন</string>
+    <string name="settings_quick_access_share_description">ডোমেইন এবং URL স্বয়ংক্রিয়ভাবে পূরণ করতে ব্রাউজার থেকে যেকোনো লিঙ্ক FastMask-এ শেয়ার করুন</string>
     <string name="settings_licenses_title">ওপেন-সোর্স লাইসেন্স</string>
     <string name="settings_licenses_description">FastMask-এ ব্যবহৃত ফন্ট ও আইকন</string>
 </resources>

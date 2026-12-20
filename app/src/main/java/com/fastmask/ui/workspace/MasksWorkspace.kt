@@ -282,6 +282,12 @@ fun MasksWorkspace(
             AnimatedPane(Modifier.preferredWidth(380.dp).focusGroup().testTag("pane_masks_list")) {
                 MaskedEmailListScreen(
                     onNavigateToCreate = openCreate,
+                    onNavigateToCreateForQuery = { query ->
+                        if (!isActivePaneBusy()) {
+                            createVm.resetForm(forDomain = query)
+                            openCreate()
+                        }
+                    },
                     onNavigateToDetail = selectEmail,
                     onNavigateToSettings = onNavigateToSettings,
                     onSignInFromBanner = onSignInFromBanner,
@@ -340,6 +346,10 @@ fun MasksWorkspace(
                             onCreatedWithId = { id, email ->
                                 createVm.resetForm()
                                 workspaceViewModel.onMaskCreated(id = id, email = email)
+                            },
+                            onOpenExistingMask = { emailId ->
+                                createVm.resetForm()
+                                workspaceViewModel.selectEmail(emailId)
                             },
                             onSignInFromBanner = onSignInFromBanner,
                             onReauthenticate = onReauthenticate,

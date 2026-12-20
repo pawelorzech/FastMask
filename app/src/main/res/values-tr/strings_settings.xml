@@ -6,6 +6,21 @@
     <string name="settings_privacy_section">Gizlilik</string>
     <string name="settings_data_section">Veri</string>
     <string name="settings_about_section">Hakkında</string>
+    <string name="settings_quick_access_section">Hızlı erişim</string>
+    <string name="settings_quick_access_demo_note">Hızlı oluşturulan maskeler gerçek bir Fastmail hesabı gerektirir. Kısayolları sabitlemek ve Geri al bildirimlerini açmak için giriş yapın.</string>
+    <string name="settings_quick_access_tile_title">Hızlı Ayarlar kutucuğu</string>
+    <string name="settings_quick_access_tile_description">Tek dokunuşla oluşturmak için Yeni maske kutucuğunu Hızlı Ayarlar\'a ekleyin</string>
+    <string name="settings_quick_access_tile_manual_summary">Hızlı Ayarlar düzenleme panelinden Yeni maske kutucuğunu ekleyin</string>
+    <string name="settings_quick_access_tile_manual_instructions">Ekranın üstünden iki kez aşağı kaydırın, Hızlı Ayarlar\'da düzenle düğmesine dokunun ve Yeni maske kutucuğunu etkin kutucuklara sürükleyin.</string>
+    <string name="settings_quick_access_tile_added">Hızlı Ayarlar kutucuğu eklendi</string>
+    <string name="settings_quick_access_tile_already_added">Hızlı Ayarlar kutucuğu zaten ekli</string>
+    <string name="settings_quick_access_shortcut_title">Ana ekran kısayolu</string>
+    <string name="settings_quick_access_shortcut_description">Doğrudan ana ekranınıza Yeni maske kısayolu sabitleyin</string>
+    <string name="settings_quick_access_shortcut_manual_summary">Yeni maske kısayolunu ana ekrana sürüklemek için FastMask simgesine basılı tutun</string>
+    <string name="settings_quick_access_shortcut_manual_instructions">Başlatıcınız tek dokunuşla sabitlemeyi desteklemiyor. FastMask uygulama simgesine basılı tutun, ardından Yeni maske kısayolunu ana ekranınıza sürükleyin.</string>
+    <string name="settings_quick_access_shortcut_requested">Kısayol ana ekranınıza yerleştirilmeye hazır</string>
+    <string name="settings_quick_access_share_title">FastMask ile paylaş</string>
+    <string name="settings_quick_access_share_description">Alan adını ve URL\'yi otomatik doldurmak için tarayıcınızdan herhangi bir bağlantıyı FastMask ile paylaşın</string>
     <string name="settings_licenses_title">Açık kaynak lisansları</string>
     <string name="settings_licenses_description">FastMask\'te kullanılan yazı tipleri ve simgeler</string>
 </resources>

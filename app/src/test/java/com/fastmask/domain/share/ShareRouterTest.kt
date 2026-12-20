@@ -188,10 +188,58 @@ class ShareRouterTest {
         listOf(
             ShareRoute.OpenCreate(github),
             ShareRoute.OpenCreate(null),
+            ShareRoute.OpenDetail("mask-1"),
             ShareRoute.RejectSignedOut,
             ShareRoute.Idle,
         ).forEach { route ->
             assertTrue("$route leaves the share pending forever", ShareRouter.consumes(route))
         }
+    }
+
+    // --- masked email resolution ---------------------------------------------
+
+    @Test
+    fun `a shared masked email address in cache routes directly to OpenDetail`() {
+        val cached = listOf(
+            com.fastmask.testutil.mask(id = "mask-42").copy(email = "quiet.harbor942@fastmail.com"),
+        )
+        val raw = "Unsubscribe quiet.harbor942@fastmail.com."
+        val req = ShareInbox().offer(prefill = SharedLinkParser.parse(raw), rawText = raw)
+
+        val route = ShareRouter.route(req, signedIn = true, locked = false, cachedMasks = cached)
+
+        assertEquals(ShareRoute.OpenDetail("mask-42"), route)
+    }
+
+    @Test
+    fun `a shared email address not in cache falls back to OpenCreate`() {
+        val cached = listOf(
+            com.fastmask.testutil.mask(id = "mask-42").copy(email = "quiet.harbor942@fastmail.com"),
+        )
+        val raw = "someone.else@example.com"
+        val prefill = SharedLinkParser.parse(raw)
+        val req = ShareInbox().offer(prefill = prefill, rawText = raw)
+
+        val route = ShareRouter.route(req, signedIn = true, locked = false, cachedMasks = cached)
+
+        assertEquals(ShareRoute.OpenCreate(prefill), route)
+    }
+
+    @Test
+    fun `a matched masked email share still waits behind the lock and rejects when signed out`() {
+        val cached = listOf(
+            com.fastmask.testutil.mask(id = "mask-42").copy(email = "quiet.harbor942@fastmail.com"),
+        )
+        val raw = "quiet.harbor942@fastmail.com"
+        val req = ShareInbox().offer(prefill = SharedLinkParser.parse(raw), rawText = raw)
+
+        assertEquals(
+            ShareRoute.WaitForUnlock,
+            ShareRouter.route(req, signedIn = true, locked = true, cachedMasks = cached),
+        )
+        assertEquals(
+            ShareRoute.RejectSignedOut,
+            ShareRouter.route(req, signedIn = false, locked = false, cachedMasks = cached),
+        )
     }
 }

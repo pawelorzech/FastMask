@@ -345,6 +345,66 @@ class CreateMaskedEmailViewModelTest {
         assertEquals("https://edited.example/login", state.url)
         assertEquals(EmailState.DISABLED, state.initialState)
     }
+
+    // --- live duplicate-domain matching (local cache only) -----------------
+
+    @Test
+    fun `prefilled domain surfaces cached duplicate masks without calling network APIs`() = runTest {
+        val disabledMask = com.fastmask.testutil.mask(
+            id = "m-disabled",
+            state = EmailState.DISABLED,
+            forDomain = "https://www.github.com",
+        )
+        val enabledMask = com.fastmask.testutil.mask(
+            id = "m-enabled",
+            state = EmailState.ENABLED,
+            forDomain = "http://github.com",
+        )
+        val repo = FakeMaskedEmailRepository(
+            cached = com.fastmask.domain.model.CachedMasks(
+                masks = listOf(disabledMask, enabledMask),
+                cachedAt = java.time.Instant.now(),
+            ),
+        )
+
+        val viewModel = vm(repo, forDomain = "https://github.com")
+        advanceUntilIdle()
+
+        assertEquals(listOf("m-enabled", "m-disabled"), viewModel.uiState.value.duplicateMasks.map { it.id })
+        assertEquals(0, repo.getCalls)
+        assertEquals(0, repo.getSingleCalls)
+    }
+
+    @Test
+    fun `typing a domain updates duplicate matches live without calling network APIs`() = runTest {
+        val figmaMask = com.fastmask.testutil.mask(
+            id = "m-figma",
+            state = EmailState.ENABLED,
+            forDomain = "https://www.figma.com",
+        )
+        val repo = FakeMaskedEmailRepository(
+            cached = com.fastmask.domain.model.CachedMasks(
+                masks = listOf(figmaMask),
+                cachedAt = java.time.Instant.now(),
+            ),
+        )
+
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.duplicateMasks.isEmpty())
+
+        viewModel.onDomainChange("figma.com")
+        assertEquals(listOf("m-figma"), viewModel.uiState.value.duplicateMasks.map { it.id })
+
+        viewModel.onDomainChange("other.example")
+        assertTrue(viewModel.uiState.value.duplicateMasks.isEmpty())
+
+        viewModel.resetForm(forDomain = "http://FIGMA.COM")
+        advanceUntilIdle()
+        assertEquals("http://FIGMA.COM", viewModel.uiState.value.forDomain)
+        assertEquals(listOf("m-figma"), viewModel.uiState.value.duplicateMasks.map { it.id })
+        assertEquals(0, repo.getCalls)
+    }
 }
 
 /** Holds createMaskedEmail until [gate] completes, so a test can act while the request is in flight. */

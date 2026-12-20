@@ -21,9 +21,11 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
@@ -70,6 +72,7 @@ internal fun SettingsRow(
     labelColor: Color = Color.Unspecified,
     showProgress: Boolean = false,
     progressDescription: String? = null,
+    enabled: Boolean = true,
 ) {
     val motion = MaterialTheme.motionScheme
     val fastEffects = motion.fastEffectsSpec<Float>()
@@ -95,22 +98,53 @@ internal fun SettingsRow(
         null
     }
 
+    val baseModifier = if (showProgress && progressDescription != null) {
+        Modifier
+            .politeLiveRegion()
+            .semantics { stateDescription = progressDescription }
+    } else {
+        Modifier
+    }
+    val rowModifier = if (enabled) {
+        baseModifier
+    } else {
+        baseModifier
+            .alpha(0.38f)
+            .semantics { disabled() }
+    }
+
     SegmentedRow(
         index = index,
         count = count,
-        modifier = if (showProgress && progressDescription != null) {
-            Modifier
-                .politeLiveRegion()
-                .semantics { stateDescription = progressDescription }
-        } else {
-            Modifier
-        },
+        modifier = rowModifier,
         // A row that shows progress is mid-operation: a second tap must not start another.
-        onClick = { if (!showProgress) onClick() },
+        onClick = if (enabled) {
+            { if (!showProgress) onClick() }
+        } else {
+            null
+        },
         leading = leading,
         supporting = supporting?.let { text -> { Text(text) } },
         trailing = trailingSlot,
         headline = { Text(text = label, color = labelColor) },
+    )
+}
+
+@Composable
+internal fun SettingsInfoRow(
+    index: Int,
+    count: Int,
+    label: String,
+    supporting: String,
+    leading: @Composable () -> Unit,
+) {
+    SegmentedRow(
+        index = index,
+        count = count,
+        onClick = null,
+        leading = leading,
+        supporting = { Text(supporting) },
+        headline = { Text(label) },
     )
 }
 

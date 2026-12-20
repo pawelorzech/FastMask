@@ -1,13 +1,21 @@
 package com.fastmask.ui.list
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material3.Button
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -15,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.ui.accessibility.politeLiveRegion
@@ -38,9 +47,12 @@ internal fun EmptyBlock() {
 internal fun NoMatchesBlock(
     hasQuery: Boolean,
     onClearSearch: () -> Unit,
+    query: String = "",
+    onCreateForQuery: ((String) -> Unit)? = null,
     hasFilter: Boolean = false,
     onShowAll: () -> Unit = {},
 ) {
+    val trimmedQuery = query.trim()
     StateBlock(
         icon = Icons.Filled.SearchOff,
         title = stringResource(R.string.email_list_no_matches),
@@ -49,8 +61,32 @@ internal fun NoMatchesBlock(
         action = when {
             hasQuery -> {
                 {
-                    FilledTonalButton(onClick = onClearSearch) {
-                        Text(stringResource(R.string.email_list_clear_search))
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (trimmedQuery.isNotEmpty() && onCreateForQuery != null) {
+                            val createLabel = stringResource(R.string.email_list_create_for_query, trimmedQuery)
+                            Button(
+                                onClick = { onCreateForQuery(trimmedQuery) },
+                                modifier = Modifier.semantics { contentDescription = createLabel },
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = createLabel,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        FilledTonalButton(onClick = onClearSearch) {
+                            Text(stringResource(R.string.email_list_clear_search))
+                        }
                     }
                 }
             }

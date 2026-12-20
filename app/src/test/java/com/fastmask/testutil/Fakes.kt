@@ -18,6 +18,7 @@ import com.fastmask.domain.repository.ExportOutcome
 import com.fastmask.domain.repository.LanguageSetting
 import com.fastmask.domain.repository.MaskExporter
 import com.fastmask.domain.repository.MaskSortSetting
+import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.NotificationStatus
@@ -64,10 +65,19 @@ class FakeMaskedEmailRepository(
      * from a transport failure.
      */
     var singleResult: Result<MaskedEmail?>? = null,
+    /**
+     * Overrides what [updateMaskedEmail] and [archiveMaskedEmail] answer when non-null;
+     * lets a test exercise the batched-get fallback (`Result.success(null)`).
+     */
+    var updateResult: Result<MaskedEmail?>? = null,
 ) : MaskedEmailRepository {
 
-    private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 64)
-    override val changes: Flow<Unit> = _changes.asSharedFlow()
+    private val _changes = MutableSharedFlow<MaskedEmailChange>(extraBufferCapacity = 64)
+    override val changes: Flow<MaskedEmailChange> = _changes.asSharedFlow()
+
+    fun emitChange(change: MaskedEmailChange) {
+        _changes.tryEmit(change)
+    }
 
     override suspend fun cachedMaskedEmails(): CachedMasks? = cached
 
@@ -127,18 +137,54 @@ class FakeMaskedEmailRepository(
         createCalls++
         lastCreateParams = params
         failure?.let { return Result.failure(it) }
-        _changes.tryEmit(Unit)
-        return Result.success(mask("created"))
+        val created = mask(
+            id = "created",
+            state = params.state,
+            description = params.description,
+            forDomain = params.forDomain,
+            url = params.url,
+        )
+        emails = emails.filterNot { it.id == created.id } + created
+        _changes.tryEmit(MaskedEmailChange.Upserted(created))
+        return Result.success(created)
     }
 
-    override suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<Unit> {
+    override suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<MaskedEmail?> {
         updateCalls++
         lastUpdateId = id
         lastUpdateParams = params
+        val before = emails.find { it.id == id }
         beforeUpdate?.invoke()
         failure?.let { return Result.failure(it) }
-        _changes.tryEmit(Unit)
-        return Result.success(Unit)
+        updateResult?.let { result ->
+            result.onSuccess { updated ->
+                if (updated != null) {
+                    emails = emails.map { if (it.id == id) updated else it }
+                    _changes.tryEmit(MaskedEmailChange.Upserted(updated))
+                } else {
+                    _changes.tryEmit(MaskedEmailChange.FullRefresh)
+                }
+            }
+            return result
+        }
+        val after = emails.find { it.id == id }
+        val updated = if (after != null && after != before) {
+            after
+        } else {
+            after?.copy(
+                state = params.state ?: after.state,
+                forDomain = params.forDomain ?: after.forDomain,
+                description = params.description ?: after.description,
+                url = if (params.clearsUrl) null else params.urlToSet ?: after.url,
+            )
+        }
+        if (updated != null) {
+            emails = emails.map { if (it.id == id) updated else it }
+            _changes.tryEmit(MaskedEmailChange.Upserted(updated))
+        } else {
+            _changes.tryEmit(MaskedEmailChange.FullRefresh)
+        }
+        return Result.success(updated)
     }
 
     override suspend fun updateMaskedEmails(
@@ -148,19 +194,36 @@ class FakeMaskedEmailRepository(
         lastBatchUpdates = updates
         beforeBatchUpdate?.invoke()
         batchResult?.let { result ->
-            if (result.getOrNull()?.hasSuccesses == true) _changes.tryEmit(Unit)
+            if (result.getOrNull()?.hasSuccesses == true) _changes.tryEmit(MaskedEmailChange.FullRefresh)
             return result
         }
         failure?.let { return Result.failure(it) }
-        if (updates.isNotEmpty()) _changes.tryEmit(Unit)
+        if (updates.isNotEmpty()) _changes.tryEmit(MaskedEmailChange.FullRefresh)
         return Result.success(BatchMutationResult(succeededIds = updates.keys.toSet(), failedIds = emptySet()))
     }
 
-    override suspend fun archiveMaskedEmail(id: String): Result<Unit> {
+    override suspend fun archiveMaskedEmail(id: String): Result<MaskedEmail?> {
         archiveCalls++
         failure?.let { return Result.failure(it) }
-        _changes.tryEmit(Unit)
-        return Result.success(Unit)
+        updateResult?.let { result ->
+            result.onSuccess { archived ->
+                if (archived != null) {
+                    emails = emails.map { if (it.id == id) archived else it }
+                    _changes.tryEmit(MaskedEmailChange.Upserted(archived))
+                } else {
+                    _changes.tryEmit(MaskedEmailChange.FullRefresh)
+                }
+            }
+            return result
+        }
+        val updated = emails.find { it.id == id }?.copy(state = EmailState.DELETED)
+        if (updated != null) {
+            emails = emails.map { if (it.id == id) updated else it }
+            _changes.tryEmit(MaskedEmailChange.Upserted(updated))
+        } else {
+            _changes.tryEmit(MaskedEmailChange.FullRefresh)
+        }
+        return Result.success(updated)
     }
 
     override suspend fun archiveMaskedEmails(ids: Collection<String>): Result<BatchMutationResult> {
@@ -168,11 +231,11 @@ class FakeMaskedEmailRepository(
         lastBatchArchiveIds = ids.toList()
         beforeBatchUpdate?.invoke()
         batchResult?.let { result ->
-            if (result.getOrNull()?.hasSuccesses == true) _changes.tryEmit(Unit)
+            if (result.getOrNull()?.hasSuccesses == true) _changes.tryEmit(MaskedEmailChange.FullRefresh)
             return result
         }
         failure?.let { return Result.failure(it) }
-        if (ids.isNotEmpty()) _changes.tryEmit(Unit)
+        if (ids.isNotEmpty()) _changes.tryEmit(MaskedEmailChange.FullRefresh)
         return Result.success(BatchMutationResult(succeededIds = ids.toSet(), failedIds = emptySet()))
     }
 
@@ -180,7 +243,8 @@ class FakeMaskedEmailRepository(
         destroyCalls++
         lastDestroyId = id
         failure?.let { return Result.failure(it) }
-        _changes.tryEmit(Unit)
+        emails = emails.filterNot { it.id == id }
+        _changes.tryEmit(MaskedEmailChange.Destroyed(id))
         return Result.success(Unit)
     }
 }

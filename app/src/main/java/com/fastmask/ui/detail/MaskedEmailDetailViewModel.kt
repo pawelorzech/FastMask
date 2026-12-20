@@ -413,18 +413,14 @@ class MaskedEmailDetailViewModel @Inject constructor(
         _uiState.update { it.copy(updateOperation = operation, error = null) }
         viewModelScope.launch {
             maskedEmailRepository.updateMaskedEmail(targetId, params).fold(
-                onSuccess = {
+                onSuccess = { updated ->
                     if (targetId != currentEmailId || requestGeneration != generation) return@fold
                     lastFailedOperation = null
-                    // Updated is announced by the reload once it lands; it also ends the operation.
-                    loadFlight.request(
-                        LoadRequest(
-                            emailId = targetId,
-                            resetEdits = false,
-                            generation = generation,
-                            savedDraft = savedDraft,
-                            completesUpdate = true,
-                        )
+                    applyMutationResult(
+                        targetId = targetId,
+                        requestGeneration = requestGeneration,
+                        updated = updated,
+                        savedDraft = savedDraft,
                     )
                 },
                 onFailure = { error ->
@@ -442,6 +438,43 @@ class MaskedEmailDetailViewModel @Inject constructor(
                         )
                     }
                 }
+            )
+        }
+    }
+
+    private suspend fun applyMutationResult(
+        targetId: String,
+        requestGeneration: Int,
+        updated: MaskedEmail?,
+        savedDraft: SavedDraft?,
+    ) {
+        if (updated != null) {
+            // Advance generation so any older in-flight loadOnce cannot overwrite this
+            // newer server-confirmed mutation result.
+            generation++
+            applyLoadedEmail(
+                email = updated,
+                request = LoadRequest(
+                    emailId = targetId,
+                    resetEdits = false,
+                    generation = generation,
+                    savedDraft = savedDraft,
+                    completesUpdate = true,
+                ),
+            )
+            _uiState.update { it.copy(error = null) }
+            _events.send(MaskedEmailDetailEvent.Updated)
+        } else {
+            // Safe fallback when MaskedEmail/set succeeded but batched MaskedEmail/get
+            // failed or omitted the id: fall back to a single-mask reload.
+            loadFlight.request(
+                LoadRequest(
+                    emailId = targetId,
+                    resetEdits = false,
+                    generation = requestGeneration,
+                    savedDraft = savedDraft,
+                    completesUpdate = true,
+                )
             )
         }
     }

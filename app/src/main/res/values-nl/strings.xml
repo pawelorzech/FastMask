@@ -13,7 +13,7 @@
     <string name="login_instructions_title">Hoe u uw API-token krijgt:</string>
     <string name="login_instructions_step1">1. Log in op de Fastmail web-app</string>
     <string name="login_instructions_step2">2. Ga naar Instellingen > Privacy en Beveiliging</string>
-    <string name="login_instructions_step3">3. Klik op Integraties > API-tokens</string>
+    <string name="login_instructions_step3">Gekoppelde apps en API-tokens → API-tokens beheren</string>
     <string name="login_instructions_step4">4. Maak een nieuw token met \"Masked Email\" scope</string>
     <string name="login_instructions_step5">5. Kopieer het token en plak het hierboven</string>
     <string name="login_open_token_settings">Fastmail-tokeninstellingen openen</string>
@@ -299,4 +299,10 @@
         <item quantity="one">%d masker gearchiveerd</item>
         <item quantity="other">%d maskers gearchiveerd</item>
     </plurals>
+    <string name="create_duplicate_banner_title">Bestaand masker voor dit domein</string>
+    <string name="create_duplicate_banner_title_multiple">%1$d bestaande maskers voor dit domein</string>
+    <string name="create_duplicate_open_action">Openen</string>
+    <string name="create_duplicate_copy_cd">Bestaand masker %1$s kopiëren</string>
+    <string name="create_duplicate_open_cd">Bestaand masker %1$s openen</string>
+    <string name="email_list_create_for_query">Masker maken voor \'%1$s\'</string>
 </resources>

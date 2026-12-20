@@ -63,4 +63,47 @@ internal object QuickMaskPolicy {
         if (demoMode) return false
         return signedIn
     }
+
+    enum class SettingsNotificationAction {
+        REQUEST_PERMISSION,
+        OPEN_SETTINGS,
+    }
+
+    /**
+     * Resolves what a user-initiated notification enablement action in Settings
+     * should do after any in-app rationale is confirmed.
+     *
+     * Intentionally ignores automatic rationale dismissal so user-initiated
+     * Settings requests are never permanently blocked by an earlier cold or
+     * unshown prompt.
+     */
+    fun resolveSettingsNotificationAction(
+        sdkInt: Int,
+        canPost: Boolean,
+        postPermissionGranted: Boolean,
+        alreadyAsked: Boolean,
+        shouldShowRationale: Boolean,
+    ): SettingsNotificationAction {
+        if (sdkInt < NOTIFICATION_PERMISSION_SDK) return SettingsNotificationAction.OPEN_SETTINGS
+        if (canPost || postPermissionGranted) return SettingsNotificationAction.OPEN_SETTINGS
+        return if (!alreadyAsked || shouldShowRationale) {
+            SettingsNotificationAction.REQUEST_PERMISSION
+        } else {
+            SettingsNotificationAction.OPEN_SETTINGS
+        }
+    }
+
+    /**
+     * Whether Settings should offer the brief Undo notification rationale right
+     * after the user pins the Quick Settings tile or home screen shortcut.
+     */
+    fun shouldOfferPostPinNotificationRationale(
+        sdkInt: Int,
+        canPost: Boolean,
+        postPermissionGranted: Boolean,
+        demoMode: Boolean,
+    ): Boolean = !demoMode &&
+        sdkInt >= NOTIFICATION_PERMISSION_SDK &&
+        !canPost &&
+        !postPermissionGranted
 }

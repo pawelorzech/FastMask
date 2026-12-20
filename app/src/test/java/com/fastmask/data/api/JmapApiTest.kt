@@ -461,6 +461,27 @@ class JmapApiTest {
 
     // --- set parsing: update ----------------------------------------------
 
+    private fun batchedUpdateResponse(
+        setPayload: JsonObject,
+        getPayload: JsonObject? = null,
+        getMethodName: String = "MaskedEmail/get",
+    ): JmapResponse = JmapResponse(
+        methodResponses = buildList {
+            add(buildJsonArray {
+                add(JsonPrimitive("MaskedEmail/set"))
+                add(setPayload)
+                add(JsonPrimitive("0"))
+            })
+            if (getPayload != null) {
+                add(buildJsonArray {
+                    add(JsonPrimitive(getMethodName))
+                    add(getPayload)
+                    add(JsonPrimitive("1"))
+                })
+            }
+        }
+    )
+
     @Test
     fun `update not confirmed by server is a failure`() = runTest {
         // Server responds without the id under `updated` — silent no-op.
@@ -477,7 +498,56 @@ class JmapApiTest {
     }
 
     @Test
-    fun `update confirmed under updated map succeeds`() = runTest {
+    fun `update sends batched set and get in one HTTP POST and returns authoritative dto`() = runTest {
+        val setPayload = buildJsonObject {
+            put("accountId", "acc-1")
+            putJsonObject("updated") { put("m1", JsonPrimitive(null as String?)) }
+        }
+        val getPayload = buildJsonObject {
+            put("accountId", "acc-1")
+            put("state", "s3")
+            put("list", buildJsonArray {
+                add(buildJsonObject {
+                    put("id", "m1")
+                    put("email", "m1@fastmail.com")
+                    put("state", "disabled")
+                    put("forDomain", "https://figma.com")
+                    put("description", "Normalized note")
+                })
+            })
+        }
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = batchedUpdateResponse(setPayload, getPayload)
+        )
+        val api = JmapApi(service, json)
+
+        val result = api.updateMaskedEmail(
+            "tok",
+            "m1",
+            UpdateMaskedEmailParams(state = EmailState.DISABLED, forDomain = "figma.com", description = "Normalized note"),
+        )
+
+        assertTrue(result.isSuccess)
+        assertEquals("must send exactly one HTTP POST", 1, service.executeCount)
+        val calls = service.lastRequest!!.methodCalls
+        assertEquals(2, calls.size)
+        assertEquals("MaskedEmail/set", (calls[0][0] as JsonPrimitive).content)
+        assertEquals("0", (calls[0][2] as JsonPrimitive).content)
+        assertEquals("MaskedEmail/get", (calls[1][0] as JsonPrimitive).content)
+        assertEquals("1", (calls[1][2] as JsonPrimitive).content)
+        val getArgs = calls[1][1] as JsonObject
+        assertEquals(listOf(JsonPrimitive("m1")), getArgs["ids"] as JsonArray)
+
+        val dto = result.getOrThrow()!!
+        assertEquals("m1", dto.id)
+        assertEquals(EmailState.DISABLED, dto.state)
+        assertEquals("https://figma.com", dto.forDomain)
+        assertEquals("Normalized note", dto.description)
+    }
+
+    @Test
+    fun `update confirmed under updated map succeeds even if batched get is omitted`() = runTest {
         val payload = buildJsonObject {
             put("accountId", "acc-1")
             putJsonObject("updated") { put("m1", JsonPrimitive(null as String?)) }
@@ -488,7 +558,64 @@ class JmapApiTest {
         )
         val api = JmapApi(service, json)
 
-        assertTrue(api.updateMaskedEmail("tok", "m1", UpdateMaskedEmailParams(description = "x")).isSuccess)
+        val result = api.updateMaskedEmail("tok", "m1", UpdateMaskedEmailParams(description = "x"))
+        assertTrue(result.isSuccess)
+        assertNull(result.getOrThrow())
+    }
+
+    @Test
+    fun `update falls back to null without failing when batched get returns jmap error or omits id`() = runTest {
+        val setPayload = buildJsonObject {
+            put("accountId", "acc-1")
+            putJsonObject("updated") { put("m1", JsonPrimitive(null as String?)) }
+        }
+        val errorGetService = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = batchedUpdateResponse(
+                setPayload = setPayload,
+                getPayload = buildJsonObject { put("type", "serverFail") },
+                getMethodName = "error",
+            ),
+        )
+        val errorGetResult = JmapApi(errorGetService, json)
+            .updateMaskedEmail("tok", "m1", UpdateMaskedEmailParams(description = "x"))
+        assertTrue(errorGetResult.isSuccess)
+        assertNull(errorGetResult.getOrThrow())
+
+        val omittedIdService = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = batchedUpdateResponse(
+                setPayload = setPayload,
+                getPayload = singleGetPayload("other"),
+            ),
+        )
+        val omittedIdResult = JmapApi(omittedIdService, json)
+            .updateMaskedEmail("tok", "m1", UpdateMaskedEmailParams(description = "x"))
+        assertTrue(omittedIdResult.isSuccess)
+        assertNull(omittedIdResult.getOrThrow())
+    }
+
+    @Test
+    fun `update rejected via notUpdated fails even if batched get succeeds`() = runTest {
+        val setPayload = buildJsonObject {
+            put("accountId", "acc-1")
+            putJsonObject("notUpdated") {
+                putJsonObject("m1") {
+                    put("type", "rateLimit")
+                    put("description", "slow down")
+                }
+            }
+        }
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = batchedUpdateResponse(setPayload, singleGetPayload("m1")),
+        )
+
+        val result = JmapApi(service, json)
+            .updateMaskedEmail("tok", "m1", UpdateMaskedEmailParams(description = "x"))
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is RateLimitedException)
     }
 
     @Test
@@ -499,13 +626,13 @@ class JmapApiTest {
         }
         val service = FakeJmapService(
             session = session("https://api.fastmail.com/jmap/api/"),
-            response = methodResponse("MaskedEmail/set", payload),
+            response = batchedUpdateResponse(payload, singleGetPayload("m1")),
         )
         val api = JmapApi(service, json)
 
         api.updateMaskedEmail("tok", "m1", UpdateMaskedEmailParams(url = "")).getOrThrow()
 
-        val arguments = service.lastRequest!!.methodCalls.single()[1] as JsonObject
+        val arguments = service.lastRequest!!.methodCalls[0][1] as JsonObject
         val update = arguments["update"] as JsonObject
         val patch = update["m1"] as JsonObject
         assertEquals(kotlinx.serialization.json.JsonNull, patch["url"])
@@ -519,7 +646,7 @@ class JmapApiTest {
         }
         val service = FakeJmapService(
             session = session("https://api.fastmail.com/jmap/api/"),
-            response = methodResponse("MaskedEmail/set", payload),
+            response = batchedUpdateResponse(payload, singleGetPayload("m1")),
         )
         val api = JmapApi(service, json)
 
@@ -533,7 +660,7 @@ class JmapApiTest {
                 url = "https://example.com",
             ),
         ).getOrThrow()
-        val full = (service.lastRequest!!.methodCalls.single()[1] as JsonObject)["update"] as JsonObject
+        val full = (service.lastRequest!!.methodCalls[0][1] as JsonObject)["update"] as JsonObject
         assertEquals(
             buildJsonObject {
                 put("state", "deleted")
@@ -545,7 +672,7 @@ class JmapApiTest {
         )
 
         api.updateMaskedEmail("tok", "m1", UpdateMaskedEmailParams(description = "x")).getOrThrow()
-        val partial = (service.lastRequest!!.methodCalls.single()[1] as JsonObject)["update"] as JsonObject
+        val partial = (service.lastRequest!!.methodCalls[0][1] as JsonObject)["update"] as JsonObject
         assertEquals(buildJsonObject { put("description", "x") }, partial["m1"])
     }
 
