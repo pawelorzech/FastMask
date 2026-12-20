@@ -144,4 +144,110 @@ class QuickMaskPolicyTest {
             (ids + codes).toSet().size,
         )
     }
+
+    // --- Settings notification action & post-pin rationale -------------------
+
+    @Test
+    fun `settings notification action requests permission on API 33+ when unasked or rationale allowed`() {
+        assertEquals(
+            QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION,
+            QuickMaskPolicy.resolveSettingsNotificationAction(
+                sdkInt = tiramisu,
+                canPost = false,
+                postPermissionGranted = false,
+                alreadyAsked = false,
+                shouldShowRationale = false,
+            ),
+        )
+        assertEquals(
+            QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION,
+            QuickMaskPolicy.resolveSettingsNotificationAction(
+                sdkInt = current,
+                canPost = false,
+                postPermissionGranted = false,
+                alreadyAsked = true,
+                shouldShowRationale = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `settings notification action opens system settings when permanently denied, enabled, or below API 33`() {
+        assertEquals(
+            QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS,
+            QuickMaskPolicy.resolveSettingsNotificationAction(
+                sdkInt = current,
+                canPost = false,
+                postPermissionGranted = false,
+                alreadyAsked = true,
+                shouldShowRationale = false,
+            ),
+        )
+        assertEquals(
+            QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS,
+            QuickMaskPolicy.resolveSettingsNotificationAction(
+                sdkInt = current,
+                canPost = true,
+                postPermissionGranted = true,
+                alreadyAsked = false,
+                shouldShowRationale = false,
+            ),
+        )
+        assertEquals(
+            QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS,
+            QuickMaskPolicy.resolveSettingsNotificationAction(
+                sdkInt = current,
+                canPost = false,
+                postPermissionGranted = true,
+                alreadyAsked = false,
+                shouldShowRationale = false,
+            ),
+        )
+        assertEquals(
+            QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS,
+            QuickMaskPolicy.resolveSettingsNotificationAction(
+                sdkInt = preTiramisu,
+                canPost = false,
+                postPermissionGranted = false,
+                alreadyAsked = false,
+                shouldShowRationale = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `post-pin rationale is offered only on API 33+ for real accounts without POST_NOTIFICATIONS`() {
+        assertTrue(
+            QuickMaskPolicy.shouldOfferPostPinNotificationRationale(
+                sdkInt = tiramisu,
+                canPost = false,
+                postPermissionGranted = false,
+                demoMode = false,
+            ),
+        )
+        assertFalse(
+            QuickMaskPolicy.shouldOfferPostPinNotificationRationale(
+                sdkInt = tiramisu,
+                canPost = false,
+                postPermissionGranted = false,
+                demoMode = true,
+            ),
+        )
+        assertFalse(
+            QuickMaskPolicy.shouldOfferPostPinNotificationRationale(
+                sdkInt = preTiramisu,
+                canPost = false,
+                postPermissionGranted = false,
+                demoMode = false,
+            ),
+        )
+        assertFalse(
+            QuickMaskPolicy.shouldOfferPostPinNotificationRationale(
+                sdkInt = current,
+                canPost = true,
+                postPermissionGranted = true,
+                demoMode = false,
+            ),
+        )
+    }
 }

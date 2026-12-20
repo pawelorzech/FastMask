@@ -6,6 +6,21 @@
     <string name="settings_privacy_section">Конфіденційність</string>
     <string name="settings_data_section">Дані</string>
     <string name="settings_about_section">Про застосунок</string>
+    <string name="settings_quick_access_section">Швидкий доступ</string>
+    <string name="settings_quick_access_demo_note">Швидке створення масок потребує справжнього облікового запису Fastmail. Увійдіть, щоб закріплювати ярлики та ввімкнути сповіщення зі скасуванням.</string>
+    <string name="settings_quick_access_tile_title">Плитка швидких налаштувань</string>
+    <string name="settings_quick_access_tile_description">Додайте «Нова маска» до швидких налаштувань для створення одним дотиком</string>
+    <string name="settings_quick_access_tile_manual_summary">Додайте «Нова маска» на панелі редагування швидких налаштувань</string>
+    <string name="settings_quick_access_tile_manual_instructions">Двічі проведіть униз від верхнього краю екрана, натисніть кнопку редагування у швидких налаштуваннях і перетягніть «Нова маска» до активних плиток.</string>
+    <string name="settings_quick_access_tile_added">Плитку швидких налаштувань додано</string>
+    <string name="settings_quick_access_tile_already_added">Плитку швидких налаштувань уже додано</string>
+    <string name="settings_quick_access_shortcut_title">Ярлик на головному екрані</string>
+    <string name="settings_quick_access_shortcut_description">Закріпіть ярлик «Нова маска» безпосередньо на головному екрані</string>
+    <string name="settings_quick_access_shortcut_manual_summary">Утримуйте значок FastMask, щоб перетягнути «Нова маска» на головний екран</string>
+    <string name="settings_quick_access_shortcut_manual_instructions">Ваш лаунчер не підтримує закріплення одним дотиком. Утримуйте значок додатка FastMask, а потім перетягніть «Нова маска» на головний екран.</string>
+    <string name="settings_quick_access_shortcut_requested">Ярлик готовий до розміщення на головному екрані</string>
+    <string name="settings_quick_access_share_title">Поділитися у FastMask</string>
+    <string name="settings_quick_access_share_description">Поділіться будь-яким посиланням із браузера у FastMask, щоб автоматично заповнити домен і URL</string>
     <string name="settings_licenses_title">Ліцензії відкритого коду</string>
     <string name="settings_licenses_description">Шрифти та значки, що використовуються у FastMask</string>
 </resources>

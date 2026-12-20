@@ -6,6 +6,21 @@
     <string name="settings_privacy_section">Privacy</string>
     <string name="settings_data_section">Gegevens</string>
     <string name="settings_about_section">Over</string>
+    <string name="settings_quick_access_section">Snelle toegang</string>
+    <string name="settings_quick_access_demo_note">Snel aangemaakte maskers vereisen een echt Fastmail-account. Log in om snelkoppelingen vast te zetten en meldingen met Ongedaan maken in te schakelen.</string>
+    <string name="settings_quick_access_tile_title">Snelle instellingen-tegel</string>
+    <string name="settings_quick_access_tile_description">Voeg Nieuw masker toe aan Snelle instellingen voor maken met één tik</string>
+    <string name="settings_quick_access_tile_manual_summary">Voeg Nieuw masker toe via het bewerkingspaneel van Snelle instellingen</string>
+    <string name="settings_quick_access_tile_manual_instructions">Veeg tweemaal omlaag vanaf de bovenkant van het scherm, tik op bewerken in Snelle instellingen en sleep Nieuw masker naar je actieve tegels.</string>
+    <string name="settings_quick_access_tile_added">Snelle instellingen-tegel toegevoegd</string>
+    <string name="settings_quick_access_tile_already_added">Snelle instellingen-tegel is al toegevoegd</string>
+    <string name="settings_quick_access_shortcut_title">Snelkoppeling op startscherm</string>
+    <string name="settings_quick_access_shortcut_description">Zet een snelkoppeling voor Nieuw masker direct vast op je startscherm</string>
+    <string name="settings_quick_access_shortcut_manual_summary">Houd het FastMask-pictogram ingedrukt om Nieuw masker naar je startscherm te slepen</string>
+    <string name="settings_quick_access_shortcut_manual_instructions">Je launcher ondersteunt vastzetten met één tik niet. Houd het FastMask-app-pictogram ingedrukt en sleep Nieuw masker naar je startscherm.</string>
+    <string name="settings_quick_access_shortcut_requested">Snelkoppeling klaar om op je startscherm te plaatsen</string>
+    <string name="settings_quick_access_share_title">Delen naar FastMask</string>
+    <string name="settings_quick_access_share_description">Deel een link uit je browser naar FastMask om domein en URL vooraf in te vullen</string>
     <string name="settings_licenses_title">Open-sourcelicenties</string>
     <string name="settings_licenses_description">Lettertypen en pictogrammen in FastMask</string>
 </resources>

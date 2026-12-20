@@ -6,6 +6,21 @@
     <string name="settings_privacy_section">Privasi</string>
     <string name="settings_data_section">Data</string>
     <string name="settings_about_section">Tentang</string>
+    <string name="settings_quick_access_section">Akses cepat</string>
+    <string name="settings_quick_access_demo_note">Masker cepat memerlukan akun Fastmail asli. Masuk untuk menyematkan pintasan dan mengaktifkan notifikasi Urungkan.</string>
+    <string name="settings_quick_access_tile_title">Ubin Pengaturan Cepat</string>
+    <string name="settings_quick_access_tile_description">Tambahkan Masker baru ke Pengaturan Cepat untuk pembuatan satu ketukan</string>
+    <string name="settings_quick_access_tile_manual_summary">Tambahkan Masker baru dari panel edit Pengaturan Cepat Anda</string>
+    <string name="settings_quick_access_tile_manual_instructions">Usap ke bawah dua kali dari bagian atas layar, ketuk tombol edit di Pengaturan Cepat, lalu seret Masker baru ke ubin aktif Anda.</string>
+    <string name="settings_quick_access_tile_added">Ubin Pengaturan Cepat ditambahkan</string>
+    <string name="settings_quick_access_tile_already_added">Ubin Pengaturan Cepat sudah ditambahkan</string>
+    <string name="settings_quick_access_shortcut_title">Pintasan layar utama</string>
+    <string name="settings_quick_access_shortcut_description">Sematkan pintasan Masker baru langsung ke layar utama Anda</string>
+    <string name="settings_quick_access_shortcut_manual_summary">Sentuh dan tahan ikon FastMask untuk menyeret Masker baru ke layar utama</string>
+    <string name="settings_quick_access_shortcut_manual_instructions">Peluncur Anda tidak mendukung penyematan satu ketukan. Sentuh dan tahan ikon aplikasi FastMask, lalu seret Masker baru ke layar utama Anda.</string>
+    <string name="settings_quick_access_shortcut_requested">Pintasan siap ditempatkan di layar utama Anda</string>
+    <string name="settings_quick_access_share_title">Bagikan ke FastMask</string>
+    <string name="settings_quick_access_share_description">Bagikan tautan apa pun dari browser Anda ke FastMask untuk mengisi domain dan URL secara otomatis</string>
     <string name="settings_licenses_title">Lisensi sumber terbuka</string>
     <string name="settings_licenses_description">Font dan ikon yang digunakan di FastMask</string>
 </resources>

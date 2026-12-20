@@ -6,6 +6,21 @@
     <string name="settings_privacy_section">隐私</string>
     <string name="settings_data_section">数据</string>
     <string name="settings_about_section">关于</string>
+    <string name="settings_quick_access_section">快速访问</string>
+    <string name="settings_quick_access_demo_note">快速创建掩码需要真实的 Fastmail 账户。登录后即可固定快捷方式并开启撤销通知。</string>
+    <string name="settings_quick_access_tile_title">快捷设置磁贴</string>
+    <string name="settings_quick_access_tile_description">将“新建掩码”添加到快捷设置，实现一键创建</string>
+    <string name="settings_quick_access_tile_manual_summary">在快捷设置编辑面板中添加“新建掩码”</string>
+    <string name="settings_quick_access_tile_manual_instructions">从屏幕顶部向下滑动两次，点击快捷设置中的编辑按钮，然后将“新建掩码”拖入常用磁贴。</string>
+    <string name="settings_quick_access_tile_added">已添加快捷设置磁贴</string>
+    <string name="settings_quick_access_tile_already_added">快捷设置磁贴已添加</string>
+    <string name="settings_quick_access_shortcut_title">主屏幕快捷方式</string>
+    <string name="settings_quick_access_shortcut_description">将“新建掩码”快捷方式直接固定到主屏幕</string>
+    <string name="settings_quick_access_shortcut_manual_summary">长按 FastMask 图标并将“新建掩码”拖到主屏幕</string>
+    <string name="settings_quick_access_shortcut_manual_instructions">当前桌面启动器不支持一键固定。请长按 FastMask 应用图标，然后将“新建掩码”拖到主屏幕。</string>
+    <string name="settings_quick_access_shortcut_requested">快捷方式已准备好添加到主屏幕</string>
+    <string name="settings_quick_access_share_title">分享到 FastMask</string>
+    <string name="settings_quick_access_share_description">从浏览器将任意链接分享到 FastMask，自动填入域名和网址</string>
     <string name="settings_licenses_title">开源许可</string>
     <string name="settings_licenses_description">FastMask 使用的字体和图标</string>
 </resources>
