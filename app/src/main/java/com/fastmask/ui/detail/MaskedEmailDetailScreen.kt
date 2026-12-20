@@ -27,7 +27,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
@@ -73,8 +72,9 @@ import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.ui.list.MiddleTruncatedText
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.common.readableWidth
-import com.fastmask.ui.components.ConfirmDialog
+import com.fastmask.ui.components.ArchiveMaskDialog
 import com.fastmask.ui.components.DemoBanner
+import com.fastmask.ui.components.DiscardChangesDialog
 import com.fastmask.ui.components.ErrorState
 import com.fastmask.ui.components.InlineErrorBanner
 import com.fastmask.ui.components.ScrollRaisedTopBar
@@ -142,12 +142,7 @@ fun MaskedEmailDetailScreen(
     }
 
     if (archiveDialogForId != null && archiveDialogForId == shownEmailId) {
-        ConfirmDialog(
-            icon = Icons.Filled.Archive,
-            title = stringResource(R.string.email_detail_delete_dialog_title),
-            message = stringResource(R.string.email_detail_delete_dialog_message),
-            confirmText = stringResource(R.string.email_detail_delete_confirm),
-            dismissText = stringResource(R.string.action_cancel),
+        ArchiveMaskDialog(
             onConfirm = {
                 archiveDialogForId = null
                 viewModel.delete()
@@ -166,7 +161,8 @@ fun MaskedEmailDetailScreen(
         },
         showBackButton = showBackButton,
         onBack = onBack,
-        onRetry = { viewModel.loadEmail() },
+        onRetry = viewModel::retryError,
+        onDismissError = viewModel::dismissError,
         onReauthenticate = onReauthenticate,
         onDescriptionChange = viewModel::onDescriptionChange,
         onForDomainChange = viewModel::onForDomainChange,
@@ -175,7 +171,6 @@ fun MaskedEmailDetailScreen(
         onDisable = viewModel::disable,
         onSaveChanges = viewModel::saveChanges,
         onStartEditing = viewModel::startEditing,
-        onDiscardEdits = viewModel::discardEdits,
         onCloseEditing = {
             if (isDirty) discardEditsForId = viewModel.emailId else viewModel.discardEdits()
         },
@@ -191,6 +186,7 @@ internal fun MaskedEmailDetailContent(
     banner: @Composable () -> Unit,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    onDismissError: () -> Unit,
     onReauthenticate: () -> Unit,
     onDescriptionChange: (String) -> Unit,
     onForDomainChange: (String) -> Unit,
@@ -199,11 +195,10 @@ internal fun MaskedEmailDetailContent(
     onDisable: () -> Unit,
     onSaveChanges: () -> Unit,
     onStartEditing: () -> Unit,
-    onDiscardEdits: () -> Unit,
+    onCloseEditing: () -> Unit,
     onCopyEmail: (String) -> Boolean,
     onArchiveClick: () -> Unit,
     showBackButton: Boolean = true,
-    onCloseEditing: () -> Unit = onDiscardEdits,
 ) {
     val scrollState = rememberScrollState()
     val revealPx = with(LocalDensity.current) { TITLE_REVEAL_SCROLL_DP.dp.toPx() }
@@ -325,9 +320,9 @@ internal fun MaskedEmailDetailContent(
                             onDisable = onDisable,
                             onSaveChanges = onSaveChanges,
                             onRetry = onRetry,
+                            onDismissError = onDismissError,
                             onReauthenticate = onReauthenticate,
                             onStartEditing = onStartEditing,
-                            onDiscardEdits = onDiscardEdits,
                             onCloseEditing = onCloseEditing,
                             onCopyEmail = onCopyEmail,
                             onArchiveClick = onArchiveClick,
@@ -351,9 +346,9 @@ private fun DetailBody(
     onDisable: () -> Unit,
     onSaveChanges: () -> Unit,
     onRetry: () -> Unit,
+    onDismissError: () -> Unit,
     onReauthenticate: () -> Unit,
     onStartEditing: () -> Unit,
-    onDiscardEdits: () -> Unit,
     onCloseEditing: () -> Unit,
     onCopyEmail: (String) -> Boolean,
     onArchiveClick: () -> Unit,
@@ -508,6 +503,7 @@ private fun DetailBody(
                     // taps then must not start a second request.
                     onRetry = { if (uiState.error != null && !busy) onRetry() },
                     onReauthenticate = { if (uiState.error != null) onReauthenticate() },
+                    onDismiss = { if (uiState.error != null) onDismissError() },
                     modifier = Modifier
                         .padding(horizontal = 16.dp)
                         .padding(top = 12.dp),
@@ -524,7 +520,7 @@ private fun DetailBody(
                 saving = saving,
                 busy = uiState.isUpdating || uiState.isDeleting,
                 canSave = uiState.hasChanges,
-                onCancel = onDiscardEdits,
+                onCancel = onCloseEditing,
                 onSave = onSaveChanges,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp),
             )

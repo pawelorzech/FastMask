@@ -51,6 +51,7 @@
     <string name="create_email_initial_state">प्रारंभिक स्थिति</string>
     <string name="create_email_button">मास्क्ड ईमेल बनाएं</string>
     <string name="create_email_created">बनाया गया: %s</string>
+    <string name="create_email_created_and_copied">बनाया और कॉपी किया गया: %s</string>
     <string name="create_email_copy_action">कॉपी करें</string>
     <string name="navigate_back">वापस जाएं</string>
 

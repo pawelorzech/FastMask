@@ -51,6 +51,7 @@
     <string name="create_email_initial_state">Başlangıç durumu</string>
     <string name="create_email_button">Maskeli E-posta Oluştur</string>
     <string name="create_email_created">Oluşturuldu: %s</string>
+    <string name="create_email_created_and_copied">Oluşturuldu ve kopyalandı: %s</string>
     <string name="create_email_copy_action">Kopyala</string>
     <string name="navigate_back">Geri</string>
 
