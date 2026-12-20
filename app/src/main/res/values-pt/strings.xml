@@ -254,6 +254,12 @@
     <string name="quick_mask_created_title">Máscara criada</string>
     <string name="quick_mask_created_body">Endereço copiado para a área de transferência</string>
     <string name="quick_mask_open">Abrir</string>
+    <string name="quick_mask_label">Rotular</string>
+    <string name="quick_mask_label_hint">Domínio ou nota</string>
+    <string name="quick_mask_label_saved_title">Rótulo salvo</string>
+    <string name="quick_mask_label_saved_body">Máscara atualizada. Toque para ver ou editar.</string>
+    <string name="quick_mask_label_failed">Não foi possível salvar o rótulo. Tente novamente ou abra o FastMask.</string>
+    <string name="quick_mask_label_unconfirmed">Não foi possível confirmar a atualização do rótulo. Abra o FastMask para verificar.</string>
     <string name="quick_mask_undo">Desfazer</string>
     <string name="quick_mask_undone">Máscara eliminada</string>
     <string name="quick_mask_undo_failed">Não foi possível eliminar a máscara. Abra o FastMask e tente novamente.</string>

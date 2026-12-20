@@ -11,6 +11,7 @@ import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.LanguageSetting
 import com.fastmask.domain.repository.MaskExporter
+import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.NotificationStatusProvider
@@ -38,6 +39,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindNotificationStatusProvider(impl: SystemNotificationStatusProvider): NotificationStatusProvider
+
+    @Binds
+    abstract fun bindMaskSortSetting(impl: SettingsDataStore): MaskSortSetting
 
     @Binds
     abstract fun bindLanguageSetting(impl: LanguageSettings): LanguageSetting

@@ -257,6 +257,12 @@
     <string name="quick_mask_created_title">Mask created</string>
     <string name="quick_mask_created_body">Address copied to the clipboard</string>
     <string name="quick_mask_open">Open</string>
+    <string name="quick_mask_label">Label</string>
+    <string name="quick_mask_label_hint">Domain or note</string>
+    <string name="quick_mask_label_saved_title">Label saved</string>
+    <string name="quick_mask_label_saved_body">Mask updated. Tap to view or edit.</string>
+    <string name="quick_mask_label_failed">Could not save the label. Try again or open FastMask.</string>
+    <string name="quick_mask_label_unconfirmed">Could not confirm the label update. Open FastMask to check.</string>
     <string name="quick_mask_undo">Undo</string>
     <string name="quick_mask_undone">Mask deleted</string>
     <string name="quick_mask_undo_failed">Could not delete the mask. Open FastMask and try again.</string>

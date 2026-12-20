@@ -7,4 +7,19 @@
     <string name="list_section_earlier">Daha eski</string>
     <string name="list_fab_close_menu">Menüyü kapat</string>
     <string name="list_more_actions">Diğer işlemler</string>
+    <string name="list_section_never_used">Hiç kullanılmadı</string>
+    <string name="list_sort_title">Maskeleri sırala</string>
+    <string name="list_sort_action_description">Maskeleri sırala: %1$s, %2$s</string>
+    <string name="list_sort_last_activity">Son etkinlik</string>
+    <string name="list_sort_last_message">Son ileti</string>
+    <string name="list_sort_created_date">Oluşturulma tarihi</string>
+    <string name="list_sort_site_domain">Site alan adı</string>
+    <string name="list_sort_email_address">E-posta adresi</string>
+    <string name="list_sort_status">Durum</string>
+    <string name="list_sort_direction_newest">En yeni önce</string>
+    <string name="list_sort_direction_oldest">En eski önce</string>
+    <string name="list_sort_direction_a_to_z">A\'dan Z\'ye</string>
+    <string name="list_sort_direction_z_to_a">Z\'den A\'ya</string>
+    <string name="list_sort_direction_active_first">Etkinler önce</string>
+    <string name="list_sort_direction_archived_first">Arşivlenenler önce</string>
 </resources>

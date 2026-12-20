@@ -260,6 +260,37 @@ class QuickMaskRunner internal constructor(
         }
     }
 
+    /**
+     * The returned [Job] completes once the inline label update (or blank-input
+     * notification restore) has finished; [QuickMaskLabelReceiver] finishes its
+     * `BroadcastReceiver.goAsync` result from it.
+     */
+    fun label(id: String, rawInput: CharSequence?, copied: Boolean): Job =
+        scope.launch {
+            val parsed = QuickMaskLabelParser.parse(rawInput)
+            if (parsed == null) {
+                notifier.showCreated(id = id, copied = copied)
+                return@launch
+            }
+            val outcome = try {
+                withTimeout(QuickMaskLabelReceiver.LABEL_TIMEOUT_MS) {
+                    if (quickMaskCreator.label(id, parsed.forDomain, parsed.description)) {
+                        LabelOutcome.SAVED
+                    } else {
+                        LabelOutcome.FAILED
+                    }
+                }
+            } catch (_: TimeoutCancellationException) {
+                LabelOutcome.UNCONFIRMED
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (throwable: Throwable) {
+                if (BuildConfig.DEBUG) Log.w(TAG, "label failed", throwable)
+                LabelOutcome.FAILED
+            }
+            notifier.showLabelResult(id = id, outcome = outcome, copied = copied)
+        }
+
     private suspend fun handOffToApp(handOff: AppHandOff, pendingQuickMaskNonce: String?) {
         withContext(Dispatchers.Main) {
             val opened = runCatching { handOff.open(pendingQuickMaskNonce) }.getOrElse { throwable ->

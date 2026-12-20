@@ -10,7 +10,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.repository.AccentSetting
+import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.NotificationPromptSetting
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -34,7 +36,7 @@ val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
 @Singleton
 class SettingsDataStore @Inject constructor(
     @ApplicationContext private val context: Context
-) : NotificationPromptSetting, AccentSetting {
+) : NotificationPromptSetting, AccentSetting, MaskSortSetting {
 
     private val accentKey = stringPreferencesKey("accent")
 
@@ -45,6 +47,23 @@ class SettingsDataStore @Inject constructor(
     override suspend fun setAccent(accent: Accent) {
         context.settingsDataStore.edit { preferences ->
             preferences[accentKey] = accent.name
+        }
+    }
+
+    private val sortFieldKey = stringPreferencesKey("mask_sort_field")
+    private val sortDirectionKey = stringPreferencesKey("mask_sort_direction")
+
+    override val sort: Flow<MaskSort> = context.settingsDataStore.data.map { preferences ->
+        MaskSort.fromStored(
+            fieldName = preferences[sortFieldKey],
+            directionName = preferences[sortDirectionKey],
+        )
+    }
+
+    override suspend fun setSort(sort: MaskSort) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[sortFieldKey] = sort.field.name
+            preferences[sortDirectionKey] = sort.direction.name
         }
     }
 

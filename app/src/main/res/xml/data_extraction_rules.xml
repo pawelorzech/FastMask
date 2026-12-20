@@ -6,14 +6,20 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
+        <exclude domain="file" path="api_token.v1.enc"/>
+        <exclude domain="file" path="api_token.v1.enc.tmp"/>
         <exclude domain="sharedpref" path="fastmask_secure_prefs.xml"/>
         <exclude domain="file" path="masked_emails_cache.bin"/>
+        <exclude domain="file" path="masked_emails_cache.bin.tmp"/>
         <exclude domain="file" path="cache_staging/"/>
         <exclude domain="file" path="datastore/"/>
     </cloud-backup>
     <device-transfer>
+        <exclude domain="file" path="api_token.v1.enc"/>
+        <exclude domain="file" path="api_token.v1.enc.tmp"/>
         <exclude domain="sharedpref" path="fastmask_secure_prefs.xml"/>
         <exclude domain="file" path="masked_emails_cache.bin"/>
+        <exclude domain="file" path="masked_emails_cache.bin.tmp"/>
         <exclude domain="file" path="cache_staging/"/>
         <exclude domain="file" path="datastore/"/>
     </device-transfer>
