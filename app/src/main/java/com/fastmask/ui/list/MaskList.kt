@@ -119,17 +119,20 @@ internal fun MaskList(
                 ) { demoBanner() }
             }
             sections.forEachIndexed { sectionIndex, section ->
-                item(key = "section-${section.section.name}", contentType = "section-header") {
-                    SectionHeader(
-                        text = stringResource(section.section.titleRes),
-                        modifier = Modifier
-                            .padding(horizontal = ListGutter)
-                            .animateItem(
-                                fadeInSpec = effects,
-                                placementSpec = spatial,
-                                fadeOutSpec = effects,
-                            ),
-                    )
+                val titleRes = section.titleRes
+                if (titleRes != null) {
+                    item(key = "section-${section.key}", contentType = "section-header") {
+                        SectionHeader(
+                            text = stringResource(titleRes),
+                            modifier = Modifier
+                                .padding(horizontal = ListGutter)
+                                .animateItem(
+                                    fadeInSpec = effects,
+                                    placementSpec = spatial,
+                                    fadeOutSpec = effects,
+                                ),
+                        )
+                    }
                 }
                 itemsIndexed(
                     items = section.items,

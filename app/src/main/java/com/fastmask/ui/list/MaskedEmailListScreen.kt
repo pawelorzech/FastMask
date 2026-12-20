@@ -28,8 +28,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -89,7 +91,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.fastmask.R
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.SortDirection
 import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.adaptive.ActionTooltip
@@ -385,6 +389,8 @@ fun MaskedEmailListScreen(
                 haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
                 viewModel.onFilterChange(it)
             },
+            onSortFieldSelect = viewModel::onSortFieldChange,
+            onSortDirectionSelect = viewModel::onSortDirectionChange,
             onRowOpen = onRowOpen,
             onRowCopy = onRowCopy,
             onRowToggleState = viewModel::toggleMaskState,
@@ -443,6 +449,8 @@ internal fun MaskedEmailListContent(
     searchFocusRequester: FocusRequester? = null,
     onRowToggleState: ((MaskedEmail) -> Unit)? = null,
     onRowRequestArchive: ((MaskedEmail) -> Unit)? = null,
+    onSortFieldSelect: (MaskSortField) -> Unit = {},
+    onSortDirectionSelect: (SortDirection) -> Unit = {},
 ) {
     val context = LocalContext.current
     // Phones in landscape: a large collapsing bar plus pinned search and filters
@@ -462,6 +470,7 @@ internal fun MaskedEmailListContent(
     val activeCount = filterCounts[EmailFilter.ENABLED] ?: 0
 
     var menuExpanded by rememberSaveable { mutableStateOf(initialMenuExpanded) }
+    var sortSheetVisible by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = menuExpanded) { menuExpanded = false }
 
     val motion = MaterialTheme.motionScheme
@@ -517,6 +526,34 @@ internal fun MaskedEmailListContent(
                     )
                 }
                 val barActions: @Composable RowScope.() -> Unit = {
+                    val sortTooltip = stringResource(R.string.list_sort_title)
+                    val sortDescription = stringResource(
+                        R.string.list_sort_action_description,
+                        stringResource(uiState.sort.field.labelRes),
+                        stringResource(uiState.sort.directionLabelRes()),
+                    )
+                    ActionTooltip(label = sortTooltip) {
+                        IconButton(onClick = { sortSheetVisible = true }) {
+                            Box(modifier = Modifier.size(28.dp)) {
+                                Icon(
+                                    imageVector = Icons.Filled.SwapVert,
+                                    contentDescription = sortDescription,
+                                    modifier = Modifier.align(Alignment.Center),
+                                )
+                                if (!uiState.sort.isDefault) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(8.dp)
+                                            .background(
+                                                color = MaterialTheme.colorScheme.primary,
+                                                shape = CircleShape,
+                                            ),
+                                    )
+                                }
+                            }
+                        }
+                    }
                     val settingsLabel = stringResource(R.string.email_list_settings)
                     ActionTooltip(label = settingsLabel) {
                         IconButton(onClick = onNavigateToSettings) {
@@ -811,6 +848,15 @@ internal fun MaskedEmailListContent(
                 onTutorialBounds(TutorialTarget.CREATE_FAB, coords.boundsInRoot())
             },
         )
+
+        if (sortSheetVisible) {
+            SortMasksBottomSheet(
+                sort = uiState.sort,
+                onSelectField = onSortFieldSelect,
+                onSelectDirection = onSortDirectionSelect,
+                onDismiss = { sortSheetVisible = false },
+            )
+        }
     }
 }
 
