@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalMaterial3AdaptiveApi::class, ExperimentalMaterial3ExpressiveApi::class)
 
-package com.fastmask.ui.adaptive
+package com.fastmask.ui.workspace
 
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -63,6 +63,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.fastmask.R
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.domain.model.EmailState
+import com.fastmask.ui.adaptive.FastMaskAdaptiveInfo
+import com.fastmask.ui.adaptive.FastMaskAdaptiveRules
+import com.fastmask.ui.adaptive.currentFastMaskAdaptiveInfo
+import com.fastmask.ui.adaptive.fastMaskKeyShortcuts
 import com.fastmask.ui.components.ArchiveMaskDialog
 import com.fastmask.ui.components.DiscardChangesDialog
 import com.fastmask.ui.components.expressive.MorphingShape

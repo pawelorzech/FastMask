@@ -1,5 +1,6 @@
 package com.fastmask.ui.navigation
 
+import com.fastmask.ui.routes.NavRoutes
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

@@ -245,4 +245,102 @@ class PendingQuickMaskTest {
             QuickMaskPendingRouter.route(null, session = Session.ACCOUNT, locked = false),
         )
     }
+
+    // --- Open detail deep-link handoff --------------------------------------
+
+    @Test
+    fun `open detail PendingIntent is immutable, per-mask, and carries a verified payload`() {
+        val first = createOpenDetailPendingIntent(context, "mask-1", "nonce-a")
+        val second = createOpenDetailPendingIntent(context, "mask-2", "nonce-b")
+
+        val shadowFirst = shadowOf(first)
+        val shadowSecond = shadowOf(second)
+
+        assertTrue(shadowFirst.flags and PendingIntent.FLAG_IMMUTABLE != 0)
+        assertEquals(openDetailRequestCode("mask-1"), shadowFirst.requestCode)
+        assertNotEquals(openDetailRequestCode("mask-1"), openDetailRequestCode("mask-2"))
+        assertNotEquals(openDetailRequestCode("mask-1"), undoRequestCode("mask-1"))
+        assertNotEquals(openDetailRequestCode("mask-1"), labelRequestCode("mask-1"))
+        assertFalse(shadowFirst.savedIntent.filterEquals(shadowSecond.savedIntent))
+        assertFalse(shadowFirst.savedIntent.filterEquals(createAppLaunchIntent(context)))
+
+        assertEquals(
+            PendingQuickMaskPayload.OpenDetail(maskId = "mask-1", nonce = "nonce-a"),
+            extractPendingQuickMaskPayload(shadowFirst.savedIntent),
+        )
+    }
+
+    @Test
+    fun `forged or expired open-detail intents do not schedule detail navigation`() {
+        val store = QuickMaskNonceStore()
+        val pending = PendingQuickMask(store)
+
+        val forged = Intent(Intent.ACTION_MAIN)
+            .putExtra(EXTRA_PENDING_ACTION, PendingQuickMaskAction.OPEN_DETAIL.wireValue)
+            .putExtra(EXTRA_QUICK_MASK_ID, "mask-secret")
+            .putExtra(EXTRA_QUICK_MASK_NONCE, "forged-nonce")
+        pending.onCreate(forged, null)
+        assertNull(pending.request)
+        assertFalse(pending.onNewIntent(forged))
+
+        val missingNonce = Intent(Intent.ACTION_MAIN)
+            .putExtra(EXTRA_PENDING_ACTION, PendingQuickMaskAction.OPEN_DETAIL.wireValue)
+            .putExtra(EXTRA_QUICK_MASK_ID, "mask-secret")
+        assertFalse(pending.onNewIntent(missingNonce))
+        assertNull(pending.request)
+
+        // Simulate process restart: nonce was issued in a previous process's store.
+        val previousProcessNonce = QuickMaskNonceStore().issue()
+        val staleIntent = createOpenDetailLaunchIntent(context, "mask-stale", previousProcessNonce)
+        pending.onCreate(staleIntent, null)
+        assertNull("expired in-process nonce must fall back to root list", pending.request)
+    }
+
+    @Test
+    fun `open-detail handoff waits behind lock, survives rotation, and routes to email detail`() {
+        val store = QuickMaskNonceStore()
+        val nonce = store.issue()
+        val detailIntent = createOpenDetailLaunchIntent(context, "mask-99", nonce)
+
+        val first = PendingQuickMask(store)
+        first.onCreate(detailIntent, null)
+        assertEquals(PendingQuickMaskAction.OPEN_DETAIL, first.request?.action)
+        assertEquals("mask-99", first.request?.maskId)
+
+        // Held behind AppLockGate while locked.
+        assertEquals(
+            PendingQuickMaskRoute.WaitForUnlock,
+            QuickMaskPendingRouter.route(first.request, session = Session.ACCOUNT, locked = true),
+        )
+        first.onRouted(PendingQuickMaskRoute.WaitForUnlock)
+        assertNotNull(first.request)
+
+        // Survives rotation before unlock.
+        val state = Bundle()
+        first.save(state)
+        val recreated = PendingQuickMask(store)
+        recreated.onCreate(Intent(Intent.ACTION_MAIN), state)
+        assertEquals(PendingQuickMaskAction.OPEN_DETAIL, recreated.request?.action)
+        assertEquals("mask-99", recreated.request?.maskId)
+        assertEquals(nonce, recreated.request?.nonce)
+
+        // Drops in signed-out or demo sessions.
+        assertEquals(
+            PendingQuickMaskRoute.Drop(nonce),
+            QuickMaskPendingRouter.route(recreated.request, session = Session.SIGNED_OUT, locked = false),
+        )
+        assertEquals(
+            PendingQuickMaskRoute.Drop(nonce),
+            QuickMaskPendingRouter.route(recreated.request, session = Session.DEMO, locked = false),
+        )
+
+        // Routes to OpenDetail once unlocked in Session.ACCOUNT and consumes nonce once.
+        val route = QuickMaskPendingRouter.route(recreated.request, session = Session.ACCOUNT, locked = false)
+        assertEquals(PendingQuickMaskRoute.OpenDetail(maskId = "mask-99", nonce = nonce), route)
+        assertTrue(QuickMaskPendingRouter.consumes(route))
+        assertTrue(recreated.consumeNonce(nonce))
+        assertFalse("nonce must be one-time", recreated.consumeNonce(nonce))
+        recreated.onRouted(route)
+        assertNull(recreated.request)
+    }
 }

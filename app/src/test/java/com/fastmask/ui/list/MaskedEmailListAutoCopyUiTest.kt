@@ -23,6 +23,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
 import com.fastmask.domain.model.Session
+import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.ui.theme.FastMaskTheme
@@ -61,6 +62,7 @@ class MaskedEmailListAutoCopyUiTest {
     ): MaskedEmailListViewModel = MaskedEmailListViewModel(
         maskedEmailRepository = repo,
         sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+        maskSortSetting = FakeMaskSortSetting(),
         savedStateHandle = SavedStateHandle(),
         defaultDispatcher = Dispatchers.Unconfined,
     )

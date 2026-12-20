@@ -16,8 +16,8 @@ import com.fastmask.R
 import com.fastmask.domain.review.ReviewTrigger
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.mask
-import com.fastmask.ui.adaptive.WorkspaceDetailPane
-import com.fastmask.ui.adaptive.WorkspaceViewModel
+import com.fastmask.ui.workspace.WorkspaceDetailPane
+import com.fastmask.ui.workspace.WorkspaceViewModel
 import com.fastmask.ui.create.CreateMaskedEmailViewModel
 import com.fastmask.ui.theme.FastMaskTheme
 import org.junit.Assert.assertEquals

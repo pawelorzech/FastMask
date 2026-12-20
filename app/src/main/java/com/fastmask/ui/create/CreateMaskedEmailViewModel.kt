@@ -14,7 +14,7 @@ import com.fastmask.domain.share.ShareMaskResolver
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrors
 import com.fastmask.ui.common.trimToNull
-import com.fastmask.ui.navigation.NavRoutes
+import com.fastmask.ui.routes.NavRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel

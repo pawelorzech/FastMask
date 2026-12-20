@@ -15,7 +15,7 @@ import com.fastmask.domain.repository.ProPurchaseEvent
 import com.fastmask.domain.repository.ProRepository
 import com.fastmask.domain.repository.PurchaseLaunch
 import com.fastmask.domain.repository.RestoreResult
-import com.fastmask.ui.navigation.NavRoutes
+import com.fastmask.ui.routes.NavRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel

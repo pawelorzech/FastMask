@@ -11,7 +11,7 @@ import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.ui.common.UiErrors
 import com.fastmask.ui.common.enterDemoOrErrorRes
-import com.fastmask.ui.navigation.NavRoutes
+import com.fastmask.ui.routes.NavRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow

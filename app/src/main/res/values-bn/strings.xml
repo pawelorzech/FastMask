@@ -252,6 +252,12 @@
     <string name="quick_mask_created_title">মাস্ক তৈরি হয়েছে</string>
     <string name="quick_mask_created_body">ঠিকানা ক্লিপবোর্ডে কপি করা হয়েছে</string>
     <string name="quick_mask_open">খুলুন</string>
+    <string name="quick_mask_label">লেবেল</string>
+    <string name="quick_mask_label_hint">ডোমেইন বা নোট</string>
+    <string name="quick_mask_label_saved_title">লেবেল সংরক্ষিত হয়েছে</string>
+    <string name="quick_mask_label_saved_body">মাস্ক আপডেট হয়েছে। দেখতে বা সম্পাদনা করতে ট্যাপ করুন।</string>
+    <string name="quick_mask_label_failed">লেবেল সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন বা FastMask খুলুন।</string>
+    <string name="quick_mask_label_unconfirmed">লেবেল আপডেট নিশ্চিত করা যায়নি। যাচাই করতে FastMask খুলুন।</string>
     <string name="quick_mask_undo">পূর্ববর্তী অবস্থায় ফিরান</string>
     <string name="quick_mask_undone">মাস্ক মুছে ফেলা হয়েছে</string>
     <string name="quick_mask_undo_failed">মাস্ক মুছে ফেলা যায়নি। FastMask খুলে আবার চেষ্টা করুন।</string>
@@ -265,6 +271,13 @@
     <string name="update_ready_message">FastMask-এর নতুন সংস্করণ ডাউনলোড হয়েছে। পুনরায় চালু হতে এক মুহূর্ত লাগবে, আপনার মাস্ক ও সেটিংস সংরক্ষিত থাকবে।</string>
     <string name="update_ready_install">এখনই পুনরায় চালু করুন</string>
     <string name="update_ready_later">পরে</string>
+    <string name="quick_mask_notification_rationale_title">দ্রুত মাস্ক বিজ্ঞপ্তি চালু করবেন?</string>
+    <string name="quick_mask_notification_rationale_message">FastMask কেবল দ্রুত মাস্ক নিশ্চিত করতে এবং পূর্বাবস্থায় ফেরার বোতাম দেখাতে বিজ্ঞপ্তি পাঠায়। বিজ্ঞপ্তিতে আপনার মাস্ক করা ঠিকানা কখনোই দেখানো হয় না।</string>
+    <string name="quick_mask_notification_rationale_confirm">অনুমতি দিন</string>
+    <string name="quick_mask_notification_rationale_dismiss">এখন নয়</string>
+    <string name="settings_quick_mask_notifications">দ্রুত মাস্ক বিজ্ঞপ্তি</string>
+    <string name="settings_quick_mask_notifications_on">চালু · নতুন মাস্ক নিশ্চিত করে এবং পূর্বাবস্থায় ফেরানো সক্রিয় করে</string>
+    <string name="settings_quick_mask_notifications_off">বন্ধ · দ্রুত মাস্ক নিশ্চিতকরণ ও পূর্বাবস্থায় ফেরাতে চালু করুন</string>
     <string name="create_duplicate_banner_title">এই ডোমেইনের জন্য বিদ্যমান মাস্ক</string>
     <string name="create_duplicate_banner_title_multiple">এই ডোমেইনের জন্য %1$dটি বিদ্যমান মাস্ক</string>
     <string name="create_duplicate_open_action">খুলুন</string>

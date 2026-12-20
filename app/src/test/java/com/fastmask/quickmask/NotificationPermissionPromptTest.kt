@@ -3,6 +3,8 @@ package com.fastmask.quickmask
 import com.fastmask.domain.repository.NotificationPromptSetting
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,24 +14,11 @@ import org.junit.Test
 /**
  * Who gets asked for POST_NOTIFICATIONS, and when.
  *
- * MainActivity evaluated the question once, in `onCreate`, off the START
- * DESTINATION:
- *
- *     maybeRequestNotificationPermission(signedIn = startDestination == EMAIL_LIST)
- *
- * Which means it only ever asked people who were ALREADY signed in when the
- * process started. Someone who opens the app for the first time walks
- * welcome → login → list inside one session; the start destination was
- * WELCOME, the check ran and said no, and nothing re-ran it. On Android 13+
- * they end up with the permission denied and no prompt, ever — so the
- * quick-create confirmation never appears, and with it the "Undo" action, the
- * only way back from a mask created by accident. They get a Toast instead.
- *
- * The fix is not a different predicate but a different NUMBER OF EVALUATIONS:
- * feed session state as it changes, and let something own the "at most once"
- * part. [QuickMaskPolicy.shouldRequestNotificationPermission] stays the
- * predicate (extended, not duplicated); [NotificationPrompt] adds the
- * latch that a single `onCreate` call used to stand in for.
+ * The prompt is deferred until after the user actually uses Quick Mask without
+ * notification permission on Android 13+, and is presented via an in-app
+ * rationale dialog first. Accepting the rationale launches the OS dialog and
+ * marks `notification_prompt_shown = true`; choosing "Not now" suppresses
+ * automatic re-prompting while keeping the OS prompt unspent for Settings.
  */
 class NotificationPermissionPromptTest {
 
@@ -44,6 +33,8 @@ class NotificationPermissionPromptTest {
         signedIn: Boolean = true,
         locked: Boolean = false,
         demoMode: Boolean = false,
+        quickMaskUsed: Boolean = true,
+        rationaleDismissed: Boolean = false,
     ) = QuickMaskPolicy.shouldRequestNotificationPermission(
         sdkInt = sdkInt,
         permissionGranted = permissionGranted,
@@ -51,29 +42,33 @@ class NotificationPermissionPromptTest {
         signedIn = signedIn,
         locked = locked,
         demoMode = demoMode,
+        quickMaskUsed = quickMaskUsed,
+        rationaleDismissed = rationaleDismissed,
     )
 
     // --- the predicate --------------------------------------------------------
 
     @Test
-    fun `a signed-in user who has not been asked is asked`() {
-        assertTrue(shouldAsk())
-        assertTrue(shouldAsk(sdkInt = tiramisu))
+    fun `signing in without using Quick Mask does not trigger the prompt`() {
+        assertFalse(shouldAsk(quickMaskUsed = false))
+        assertFalse(shouldAsk(sdkInt = tiramisu, quickMaskUsed = false))
+    }
+
+    @Test
+    fun `a signed-in user who used Quick Mask and has not been asked is asked`() {
+        assertTrue(shouldAsk(quickMaskUsed = true))
+        assertTrue(shouldAsk(sdkInt = tiramisu, quickMaskUsed = true))
     }
 
     @Test
     fun `a signed-out user is not asked`() {
-        // Nothing to confirm without a session, and a permission dialog on top
-        // of the welcome screen is a dialog about a feature not yet seen.
         assertFalse(shouldAsk(signedIn = false))
     }
 
     @Test
     fun `below Android 13 there is nothing to ask for`() {
-        // Install-time grant; launching the contract would show no dialog and
-        // would burn the one-shot flag for nothing.
         assertFalse(shouldAsk(sdkInt = preTiramisu))
-        assertFalse(shouldAsk(sdkInt = preTiramisu, signedIn = true, alreadyAsked = false))
+        assertFalse(shouldAsk(sdkInt = preTiramisu, signedIn = true, alreadyAsked = false, quickMaskUsed = true))
     }
 
     @Test
@@ -82,225 +77,231 @@ class NotificationPermissionPromptTest {
     }
 
     @Test
+    fun `dismissing the rationale suppresses automatic re-prompting`() {
+        assertFalse(shouldAsk(alreadyAsked = false, rationaleDismissed = true))
+    }
+
+    @Test
     fun `nobody is asked for what they already granted`() {
         assertFalse(shouldAsk(permissionGranted = true))
     }
 
-    /**
-     * The biometric gate is up and covering the content. A system permission
-     * dialog stacked on the lock screen asks about something the user cannot
-     * see, and answering it is the first thing they do in an app they have not
-     * unlocked. The prompt waits; the gate re-evaluates after the unlock.
-     */
     @Test
     fun `the app lock defers the prompt`() {
         assertFalse(shouldAsk(locked = true))
-        // …and the deferral must not consume the one ask: once unlocked, with
-        // the persisted flag still false, the same session asks.
         assertTrue(shouldAsk(locked = false))
     }
 
-    /**
-     * Demo mode counts as signed in for navigation, but quick-create refuses to
-     * run there — `QuickMaskCreator` returns `DemoMode` before touching the
-     * account, so the confirmation notification this permission exists for can
-     * never be posted. Asking would spend the one prompt Android gives us on a
-     * session that cannot use it; worse, a denial in demo is remembered by the
-     * platform and makes the later, real request harder to surface.
-     *
-     * The persisted "already asked" flag stays false through the demo, so the
-     * ask happens on the first real sign-in instead.
-     */
     @Test
     fun `demo mode is not asked`() {
         assertFalse(shouldAsk(demoMode = true))
-        assertFalse(shouldAsk(demoMode = true, signedIn = true, alreadyAsked = false))
+        assertFalse(shouldAsk(demoMode = true, signedIn = true, alreadyAsked = false, quickMaskUsed = true))
     }
 
     @Test
-    fun `leaving demo for a real session still gets the ask`() {
-        assertTrue(shouldAsk(demoMode = false, alreadyAsked = false))
+    fun `leaving demo for a real session after Quick Mask still gets the ask`() {
+        assertTrue(shouldAsk(demoMode = false, alreadyAsked = false, quickMaskUsed = true))
     }
 
-    // --- the gate: how many times the predicate is allowed to say yes ---------
+    // --- the gate: rationale vs OS prompt launch vs dismissal ----------------
 
-    /** One snapshot of the session, as MainActivity would observe it. */
-    private data class Session(
-        val signedIn: Boolean,
-        val locked: Boolean = false,
-        val demoMode: Boolean = false,
-        val permissionGranted: Boolean = false,
-    )
+    private class FakeNotificationPromptSetting(
+        var shown: Boolean = false,
+        var dismissed: Boolean = false,
+        used: Boolean = false,
+    ) : NotificationPromptSetting {
+        private val usedFlow = MutableStateFlow(used)
+        override val quickMaskUsed: Flow<Boolean> = usedFlow
 
-    /**
-     * Replays a session as a stream of snapshots through one gate instance and
-     * returns the answer for each. [alreadyAsked] is the PERSISTED flag as it
-     * stood when the process started.
-     */
-    private fun replay(
-        snapshots: List<Session>,
-        alreadyAsked: Boolean = false,
-        sdkInt: Int = 36,
-        setting: FakeNotificationPromptSetting = FakeNotificationPromptSetting(alreadyAsked),
-        loaded: Boolean = true,
-    ): List<Boolean> {
-        val prompt = NotificationPrompt(sdkInt, setting, CoroutineScope(Dispatchers.Unconfined))
-        if (loaded) runBlocking { prompt.load() }
-        return snapshots.map { snapshot ->
-            prompt.shouldAsk(
-                permissionGranted = snapshot.permissionGranted,
-                signedIn = snapshot.signedIn,
-                locked = snapshot.locked,
-                demoMode = snapshot.demoMode,
-            )
-        }
-    }
-
-    private class FakeNotificationPromptSetting(var shown: Boolean = false) : NotificationPromptSetting {
-        val writes = mutableListOf<Boolean>()
+        val shownWrites = mutableListOf<Boolean>()
+        val dismissedWrites = mutableListOf<Boolean>()
 
         override suspend fun notificationPromptShown(): Boolean = shown
 
         override suspend fun setNotificationPromptShown(shown: Boolean) {
-            writes += shown
+            shownWrites += shown
             this.shown = shown
         }
-    }
 
-    @Test
-    fun `nothing is asked until the persisted flag has been loaded`() {
-        // A startup race must never spend the one system prompt: before the flag
-        // is read the safe answer is "already asked".
-        val setting = FakeNotificationPromptSetting(shown = false)
-        val answers = replay(listOf(Session(signedIn = true)), setting = setting, loaded = false)
+        override suspend fun notificationRationaleDismissed(): Boolean = dismissed
 
-        assertEquals(listOf(false), answers)
-        assertTrue("nothing may be persisted for a prompt that never happened", setting.writes.isEmpty())
-    }
-
-    @Test
-    fun `the ask is persisted exactly once`() {
-        val setting = FakeNotificationPromptSetting(shown = false)
-
-        replay(
-            listOf(Session(signedIn = false), Session(signedIn = true), Session(signedIn = true)),
-            setting = setting,
-        )
-
-        assertEquals(listOf(true), setting.writes)
-        assertTrue(setting.shown)
-    }
-
-    @Test
-    fun `a deferred prompt does not consume the persisted ask`() {
-        val setting = FakeNotificationPromptSetting(shown = false)
-
-        replay(listOf(Session(signedIn = true, locked = true), Session(signedIn = true, demoMode = true)), setting = setting)
-
-        assertTrue("locked or demo snapshots wrote the flag: ${setting.writes}", setting.writes.isEmpty())
-    }
-
-    @Test
-    fun `a failing write does not break the ask or leak out`() {
-        val setting = object : NotificationPromptSetting {
-            override suspend fun notificationPromptShown() = false
-            override suspend fun setNotificationPromptShown(shown: Boolean) = throw java.io.IOException("disk full")
+        override suspend fun setNotificationRationaleDismissed(dismissed: Boolean) {
+            dismissedWrites += dismissed
+            this.dismissed = dismissed
         }
-        val prompt = NotificationPrompt(36, setting, CoroutineScope(Dispatchers.Unconfined))
+
+        override suspend fun quickMaskUsed(): Boolean = usedFlow.value
+
+        override suspend fun setQuickMaskUsed(used: Boolean) {
+            usedFlow.value = used
+        }
+    }
+
+    @Test
+    fun `nothing is asked until the persisted flags have been loaded`() {
+        val setting = FakeNotificationPromptSetting(shown = false, dismissed = false)
+        val prompt = NotificationPrompt(current, setting, CoroutineScope(Dispatchers.Unconfined))
+
+        assertFalse(
+            prompt.shouldAsk(
+                permissionGranted = false,
+                signedIn = true,
+                locked = false,
+                demoMode = false,
+                quickMaskUsed = true,
+            ),
+        )
+        assertTrue(setting.shownWrites.isEmpty())
+        assertTrue(setting.dismissedWrites.isEmpty())
+    }
+
+    @Test
+    fun `signing in on a fresh install leaves notification_prompt_shown false`() {
+        val setting = FakeNotificationPromptSetting(shown = false, dismissed = false)
+        val prompt = NotificationPrompt(current, setting, CoroutineScope(Dispatchers.Unconfined))
         runBlocking { prompt.load() }
 
-        assertTrue(prompt.shouldAsk(permissionGranted = false, signedIn = true, locked = false, demoMode = false))
-        assertFalse("still latched in memory for this process", prompt.shouldAsk(false, true, false, false))
+        assertFalse(
+            prompt.shouldAsk(
+                permissionGranted = false,
+                signedIn = true,
+                locked = false,
+                demoMode = false,
+                quickMaskUsed = false,
+            ),
+        )
+        assertFalse(setting.shown)
+        assertTrue(setting.shownWrites.isEmpty())
+    }
+
+    @Test
+    fun `evaluating shouldAsk does not persist notification_prompt_shown until onPromptLaunched`() {
+        val setting = FakeNotificationPromptSetting(shown = false, dismissed = false)
+        val prompt = NotificationPrompt(current, setting, CoroutineScope(Dispatchers.Unconfined))
+        runBlocking { prompt.load() }
+
+        assertTrue(
+            prompt.shouldAsk(
+                permissionGranted = false,
+                signedIn = true,
+                locked = false,
+                demoMode = false,
+                quickMaskUsed = true,
+            ),
+        )
+        assertFalse("showing rationale alone must not spend the OS prompt", setting.shown)
+        assertTrue(setting.shownWrites.isEmpty())
+
+        prompt.onPromptLaunched()
+
+        assertEquals(listOf(true), setting.shownWrites)
+        assertTrue(setting.shown)
+        assertFalse(
+            prompt.shouldAsk(
+                permissionGranted = false,
+                signedIn = true,
+                locked = false,
+                demoMode = false,
+                quickMaskUsed = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `dismissing the rationale keeps notification_prompt_shown false and suppresses re-prompts`() {
+        val setting = FakeNotificationPromptSetting(shown = false, dismissed = false)
+        val prompt = NotificationPrompt(current, setting, CoroutineScope(Dispatchers.Unconfined))
+        runBlocking { prompt.load() }
+
+        assertTrue(
+            prompt.shouldAsk(
+                permissionGranted = false,
+                signedIn = true,
+                locked = false,
+                demoMode = false,
+                quickMaskUsed = true,
+            ),
+        )
+
+        prompt.onRationaleDismissed()
+
+        assertFalse("dismissing rationale must keep the OS prompt unspent", setting.shown)
+        assertTrue(setting.shownWrites.isEmpty())
+        assertEquals(listOf(true), setting.dismissedWrites)
+        assertTrue(setting.dismissed)
+        assertFalse(
+            prompt.shouldAsk(
+                permissionGranted = false,
+                signedIn = true,
+                locked = false,
+                demoMode = false,
+                quickMaskUsed = true,
+            ),
+        )
+
+        // Restarting the app after dismissing the rationale still does not re-prompt automatically.
+        val nextProcessPrompt = NotificationPrompt(current, setting, CoroutineScope(Dispatchers.Unconfined))
+        runBlocking { nextProcessPrompt.load() }
+        assertFalse(
+            nextProcessPrompt.shouldAsk(
+                permissionGranted = false,
+                signedIn = true,
+                locked = false,
+                demoMode = false,
+                quickMaskUsed = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `a deferred prompt while locked or in demo does not consume either flag`() {
+        val setting = FakeNotificationPromptSetting(shown = false, dismissed = false)
+        val prompt = NotificationPrompt(current, setting, CoroutineScope(Dispatchers.Unconfined))
+        runBlocking { prompt.load() }
+
+        assertFalse(prompt.shouldAsk(false, signedIn = true, locked = true, demoMode = false, quickMaskUsed = true))
+        assertFalse(prompt.shouldAsk(false, signedIn = true, locked = false, demoMode = true, quickMaskUsed = true))
+        assertTrue(setting.shownWrites.isEmpty())
+        assertTrue(setting.dismissedWrites.isEmpty())
+
+        assertTrue(prompt.shouldAsk(false, signedIn = true, locked = false, demoMode = false, quickMaskUsed = true))
+    }
+
+    @Test
+    fun `a failing write does not crash and still latches in memory`() {
+        val setting = object : NotificationPromptSetting {
+            override val quickMaskUsed: Flow<Boolean> = MutableStateFlow(true)
+            override suspend fun notificationPromptShown() = false
+            override suspend fun setNotificationPromptShown(shown: Boolean) = throw java.io.IOException("disk full")
+            override suspend fun notificationRationaleDismissed() = false
+            override suspend fun setNotificationRationaleDismissed(dismissed: Boolean) =
+                throw java.io.IOException("disk full")
+            override suspend fun quickMaskUsed() = true
+            override suspend fun setQuickMaskUsed(used: Boolean) = Unit
+        }
+        val prompt = NotificationPrompt(current, setting, CoroutineScope(Dispatchers.Unconfined))
+        runBlocking { prompt.load() }
+
+        assertTrue(prompt.shouldAsk(false, signedIn = true, locked = false, demoMode = false, quickMaskUsed = true))
+        prompt.onPromptLaunched()
+        assertFalse(prompt.shouldAsk(false, signedIn = true, locked = false, demoMode = false, quickMaskUsed = true))
     }
 
     @Test
     fun `a failing flag read does not throw into startup and never asks`() {
         val setting = object : NotificationPromptSetting {
+            override val quickMaskUsed: Flow<Boolean> = MutableStateFlow(true)
             override suspend fun notificationPromptShown(): Boolean = throw java.io.IOException("corrupt store")
             override suspend fun setNotificationPromptShown(shown: Boolean) = Unit
+            override suspend fun notificationRationaleDismissed(): Boolean = false
+            override suspend fun setNotificationRationaleDismissed(dismissed: Boolean) = Unit
+            override suspend fun quickMaskUsed(): Boolean = true
+            override suspend fun setQuickMaskUsed(used: Boolean) = Unit
         }
-        val prompt = NotificationPrompt(36, setting, CoroutineScope(Dispatchers.Unconfined))
+        val prompt = NotificationPrompt(current, setting, CoroutineScope(Dispatchers.Unconfined))
 
         runBlocking { prompt.load() }
 
-        assertFalse(prompt.shouldAsk(permissionGranted = false, signedIn = true, locked = false, demoMode = false))
-    }
-
-    /**
-     * The reported bug, as a sequence: the app starts signed out and the user
-     * signs in without leaving. The old code answered this question before the
-     * sign-in existed and never asked it again.
-     */
-    @Test
-    fun `signing in during the session triggers the prompt`() {
-        val answers = replay(
-            listOf(
-                Session(signedIn = false), // welcome
-                Session(signedIn = false), // login screen
-                Session(signedIn = true),  // token stored, list shown
-            )
-        )
-        assertEquals(listOf(false, false, true), answers)
-    }
-
-    @Test
-    fun `the prompt fires exactly once however often the list is re-entered`() {
-        // Navigating away and back, a rotation, a resume — every one of these
-        // pushes another snapshot. None of them may re-open the dialog, and
-        // none of them may wait for the persisted write to land first.
-        val answers = replay(
-            listOf(
-                Session(signedIn = false),
-                Session(signedIn = true),
-                Session(signedIn = true),
-                Session(signedIn = true),
-                Session(signedIn = true),
-            )
-        )
-        assertEquals(
-            "the gate asked ${answers.count { it }} time(s): $answers",
-            1,
-            answers.count { it },
-        )
-        assertTrue("the ask must land on the sign-in, not later", answers[1])
-    }
-
-    @Test
-    fun `a restart after the prompt does not ask again`() {
-        // Second process: the persisted flag is true from the first run.
-        val answers = replay(
-            listOf(Session(signedIn = true), Session(signedIn = true)),
-            alreadyAsked = true,
-        )
-        assertEquals(listOf(false, false), answers)
-    }
-
-    @Test
-    fun `an unlock during the session opens the deferred prompt`() {
-        // Cold start straight onto the list, behind the app lock: the first
-        // snapshots are gated, the one after the unlock asks.
-        val answers = replay(
-            listOf(
-                Session(signedIn = true, locked = true),
-                Session(signedIn = true, locked = true),
-                Session(signedIn = true, locked = false),
-                Session(signedIn = true, locked = false),
-            )
-        )
-        assertEquals(listOf(false, false, true, false), answers)
-    }
-
-    @Test
-    fun `a demo session that becomes a real one asks once, after the switch`() {
-        val answers = replay(
-            listOf(
-                Session(signedIn = true, demoMode = true),
-                Session(signedIn = true, demoMode = true),
-                Session(signedIn = false), // demo exited, back to welcome
-                Session(signedIn = true, demoMode = false),
-                Session(signedIn = true, demoMode = false),
-            )
-        )
-        assertEquals(listOf(false, false, false, true, false), answers)
+        assertFalse(prompt.shouldAsk(false, signedIn = true, locked = false, demoMode = false, quickMaskUsed = true))
     }
 }

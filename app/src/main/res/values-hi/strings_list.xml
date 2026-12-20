@@ -7,4 +7,19 @@
     <string name="list_section_earlier">पहले</string>
     <string name="list_fab_close_menu">मेनू बंद करें</string>
     <string name="list_more_actions">अधिक क्रियाएँ</string>
+    <string name="list_section_never_used">कभी उपयोग नहीं किया गया</string>
+    <string name="list_sort_title">मास्क क्रमबद्ध करें</string>
+    <string name="list_sort_action_description">मास्क क्रमबद्ध करें: %1$s, %2$s</string>
+    <string name="list_sort_last_activity">अंतिम गतिविधि</string>
+    <string name="list_sort_last_message">अंतिम संदेश</string>
+    <string name="list_sort_created_date">निर्माण तिथि</string>
+    <string name="list_sort_site_domain">साइट डोमेन</string>
+    <string name="list_sort_email_address">ईमेल पता</string>
+    <string name="list_sort_status">स्थिति</string>
+    <string name="list_sort_direction_newest">नए पहले</string>
+    <string name="list_sort_direction_oldest">पुराने पहले</string>
+    <string name="list_sort_direction_a_to_z">A से Z</string>
+    <string name="list_sort_direction_z_to_a">Z से A</string>
+    <string name="list_sort_direction_active_first">सक्रिय पहले</string>
+    <string name="list_sort_direction_archived_first">संग्रहीत पहले</string>
 </resources>

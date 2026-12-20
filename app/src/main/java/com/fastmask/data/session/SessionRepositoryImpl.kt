@@ -60,15 +60,16 @@ class SessionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun signIn(token: String): Result<Unit> = withContext(ioDispatcher) {
-        // Cleared before the new account starts, not only on sign-out: a
-        // sign-out that never ran (an unreadable token store drops the user on
-        // Welcome without one) must not hand the previous account's data on.
-        mutex.withLock { clearAccountData() }
         jmapApi.getSession(token).mapCatching {
             mutex.withLock {
-                // Token first: if endDemo() then fails, the account is already stored and
-                // the failure is reported, instead of a demo ended with no token behind it.
+                // Token first: if clearing caches or endDemo() fails, the account is already
+                // stored; if saveToken() fails, the previous account's caches stay intact.
                 tokenStorage.saveToken(token)
+                // Cleared after the new token is validated and stored, not only on sign-out:
+                // a sign-out that never ran (an unreadable token store drops the user on
+                // Welcome without one) must not hand the previous account's data on, while a
+                // failed re-authentication must leave the active account's caches intact.
+                clearAccountCaches()
                 // A real account ends any demo: read() checks the demo first, so a
                 // leftover DEMO mode would boot the next cold start into it.
                 store.endDemo()
@@ -108,10 +109,14 @@ class SessionRepositoryImpl @Inject constructor(
 
     // The offline snapshot and CSV exports hold every mask and must not outlive
     // the account they came from.
-    private fun clearAccountData() {
-        jmapApi.clearSession()
+    private fun clearAccountCaches() {
         exportCache.clear()
         maskCache.clear()
+    }
+
+    private fun clearAccountData() {
+        jmapApi.clearSession()
+        clearAccountCaches()
     }
 
     private fun publish(session: Session) {

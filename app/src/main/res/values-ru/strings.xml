@@ -256,6 +256,12 @@
     <string name="quick_mask_created_title">Маска создана</string>
     <string name="quick_mask_created_body">Адрес скопирован в буфер обмена</string>
     <string name="quick_mask_open">Открыть</string>
+    <string name="quick_mask_label">Подписать</string>
+    <string name="quick_mask_label_hint">Домен или заметка</string>
+    <string name="quick_mask_label_saved_title">Подпись сохранена</string>
+    <string name="quick_mask_label_saved_body">Маска обновлена. Нажмите, чтобы открыть или изменить.</string>
+    <string name="quick_mask_label_failed">Не удалось сохранить подпись. Попробуйте снова или откройте FastMask.</string>
+    <string name="quick_mask_label_unconfirmed">Не удалось подтвердить обновление подписи. Откройте FastMask для проверки.</string>
     <string name="quick_mask_undo">Отменить</string>
     <string name="quick_mask_undone">Маска удалена</string>
     <string name="quick_mask_undo_failed">Не удалось удалить маску. Откройте FastMask и попробуйте снова.</string>
@@ -269,6 +275,13 @@
     <string name="update_ready_message">Загружена новая версия FastMask. Перезапуск займёт мгновение, ваши маски и настройки сохранятся.</string>
     <string name="update_ready_install">Перезапустить</string>
     <string name="update_ready_later">Позже</string>
+    <string name="quick_mask_notification_rationale_title">Включить уведомления быстрой маски?</string>
+    <string name="quick_mask_notification_rationale_message">FastMask отправляет уведомления только для подтверждения быстрой маски и показа кнопки «Отменить». Ваш замаскированный адрес никогда не отображается в уведомлениях.</string>
+    <string name="quick_mask_notification_rationale_confirm">Разрешить</string>
+    <string name="quick_mask_notification_rationale_dismiss">Не сейчас</string>
+    <string name="settings_quick_mask_notifications">Уведомления быстрой маски</string>
+    <string name="settings_quick_mask_notifications_on">Вкл. · Подтверждает новые маски и включает «Отменить»</string>
+    <string name="settings_quick_mask_notifications_off">Выкл. · Включите для подтверждения быстрой маски и отмены</string>
     <string name="create_duplicate_banner_title">Для этого домена уже есть маска</string>
     <string name="create_duplicate_banner_title_multiple">Для этого домена уже есть маски: %1$d</string>
     <string name="create_duplicate_open_action">Открыть</string>

@@ -15,7 +15,7 @@ import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.ui.common.UiErrors
 import com.fastmask.ui.common.trimmedIfChangedFrom
 import com.fastmask.core.SingleFlight
-import com.fastmask.ui.navigation.NavRoutes
+import com.fastmask.ui.routes.NavRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel

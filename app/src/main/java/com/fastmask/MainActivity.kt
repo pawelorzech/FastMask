@@ -25,13 +25,20 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
@@ -53,12 +60,13 @@ import com.fastmask.quickmask.PendingQuickMask
 import com.fastmask.quickmask.QuickMaskRunner
 import com.fastmask.quickmask.RoutePendingQuickMask
 import com.fastmask.ui.adaptive.ProvideFastMaskAdaptiveInfo
+import com.fastmask.ui.components.ConfirmDialog
 import com.fastmask.ui.lock.LockScreen
 import com.fastmask.ui.lock.AppLockGate
 import com.fastmask.ui.navigation.FastMaskNavHost
-import com.fastmask.ui.navigation.NavRoutes
 import com.fastmask.ui.navigation.PendingShare
 import com.fastmask.ui.navigation.RoutePendingShare
+import com.fastmask.ui.routes.NavRoutes
 import com.fastmask.ui.theme.FastMaskTheme
 import com.fastmask.data.review.ReviewPrompter
 import com.fastmask.data.update.AppUpdateController
@@ -104,6 +112,8 @@ class MainActivity : AppCompatActivity() {
     private val notificationPrompt by lazy {
         NotificationPrompt(Build.VERSION.SDK_INT, settingsDataStore, lifecycleScope)
     }
+
+    private var notificationPromptRevision by mutableIntStateOf(0)
 
     @Inject
     lateinit var appUpdateController: AppUpdateController
@@ -151,6 +161,10 @@ class MainActivity : AppCompatActivity() {
         lifecycle.addObserver(LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 lifecycleScope.launch { proRepository.refresh() }
+                lifecycleScope.launch {
+                    notificationPrompt.load()
+                    notificationPromptRevision++
+                }
             }
         })
 
@@ -196,6 +210,7 @@ class MainActivity : AppCompatActivity() {
             // Its own read: a failure of the reads below must not change the lock decision.
             val lockRead = async(Dispatchers.IO) { appLockStore.lockAtLaunch() }
             var cachedAccent = Accent.DEFAULT
+            var cachedQuickMaskUsed = false
             val startDestination = runSuspendCatching {
                 val signedIn = withContext(Dispatchers.IO) {
                     coroutineScope {
@@ -207,6 +222,7 @@ class MainActivity : AppCompatActivity() {
                         // For the accent: a Pro user's first frame is themed from the cache.
                         val proCached = async { proRepository.awaitCached() }
                         cachedAccent = settingsDataStore.accent.first()
+                        cachedQuickMaskUsed = settingsDataStore.quickMaskUsed.first()
                         notificationPrompt.load()
                         proCached.await()
                         session.await().isSignedIn
@@ -246,15 +262,26 @@ class MainActivity : AppCompatActivity() {
                         val navController = rememberNavController()
                         val session by sessionRepository.session.collectAsState()
                         val signedIn = session.isSignedIn
-                        // Re-evaluated on every session change, not once at launch: a user
-                        // who starts signed out and signs in without leaving must still be
-                        // asked.
-                        LaunchedEffect(session, isLocked) {
-                            maybeRequestNotificationPermission(
-                                signedIn = signedIn,
-                                locked = isLocked,
-                                demoMode = session.isDemo,
-                            )
+                        val quickMaskUsed by settingsDataStore.quickMaskUsed
+                            .collectAsState(initial = cachedQuickMaskUsed)
+                        var showNotificationRationale by rememberSaveable { mutableStateOf(false) }
+
+                        // Deferred until after first Quick Mask use without notification permission.
+                        // Never shows while locked or in demo mode, and presents an in-app rationale
+                        // before invoking the OS permission dialog.
+                        LaunchedEffect(session, isLocked, quickMaskUsed, notificationPromptRevision) {
+                            if (!signedIn || session.isDemo || isLocked) {
+                                showNotificationRationale = false
+                            } else if (
+                                shouldShowNotificationRationale(
+                                    signedIn = signedIn,
+                                    locked = isLocked,
+                                    demoMode = session.isDemo,
+                                    quickMaskUsed = quickMaskUsed,
+                                )
+                            ) {
+                                showNotificationRationale = true
+                            }
                         }
 
                         val motion = MaterialTheme.motionScheme
@@ -317,6 +344,11 @@ class MainActivity : AppCompatActivity() {
                                     session = session,
                                     locked = locked,
                                     onResume = quickMaskRunner::resumeAfterUnlock,
+                                    onOpenDetail = { maskId ->
+                                        navController.navigate(NavRoutes.emailDetail(maskId)) {
+                                            launchSingleTop = true
+                                        }
+                                    },
                                 )
                                 FastMaskNavHost(
                                     navController = navController,
@@ -333,6 +365,24 @@ class MainActivity : AppCompatActivity() {
                                     UpdateReadyDialog(
                                         onInstall = appUpdateController::completeInstall,
                                         onDismiss = appUpdateController::dismissInstallPrompt,
+                                    )
+                                } else if (showNotificationRationale && signedIn && !session.isDemo) {
+                                    ConfirmDialog(
+                                        title = stringResource(R.string.quick_mask_notification_rationale_title),
+                                        message = stringResource(R.string.quick_mask_notification_rationale_message),
+                                        confirmText = stringResource(R.string.quick_mask_notification_rationale_confirm),
+                                        dismissText = stringResource(R.string.quick_mask_notification_rationale_dismiss),
+                                        onConfirm = {
+                                            showNotificationRationale = false
+                                            requestNotificationPermission()
+                                        },
+                                        onDismiss = {
+                                            showNotificationRationale = false
+                                            notificationPrompt.onRationaleDismissed()
+                                        },
+                                        destructive = false,
+                                        confirmHaptic = true,
+                                        icon = Icons.Outlined.Notifications,
                                     )
                                 }
                             }
@@ -386,25 +436,35 @@ class MainActivity : AppCompatActivity() {
 
     private fun requestUnlock() = lockGate.requestUnlock(this, getString(R.string.app_lock_prompt_title))
 
-    private fun maybeRequestNotificationPermission(
+    private fun shouldShowNotificationRationale(
         signedIn: Boolean,
         locked: Boolean,
         demoMode: Boolean,
-    ) {
-        val granted = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
-        val shouldAsk = notificationPrompt.shouldAsk(
+        quickMaskUsed: Boolean,
+    ): Boolean {
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        return notificationPrompt.shouldAsk(
             permissionGranted = granted,
             signedIn = signedIn,
             locked = locked,
             demoMode = demoMode,
+            quickMaskUsed = quickMaskUsed,
         )
-        if (!shouldAsk) return
+    }
 
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         // A launcher not registered for this lifecycle state throws.
-        runCatching { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        val launched = runCatching {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }.isSuccess
+        if (launched) {
+            notificationPrompt.onPromptLaunched()
+        }
     }
 
 

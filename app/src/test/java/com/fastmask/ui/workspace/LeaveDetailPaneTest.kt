@@ -1,6 +1,6 @@
 @file:OptIn(androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi::class)
 
-package com.fastmask.ui.adaptive
+package com.fastmask.ui.workspace
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
