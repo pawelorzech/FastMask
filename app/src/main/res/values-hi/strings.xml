@@ -252,6 +252,12 @@
     <string name="quick_mask_created_title">मास्क बन गया</string>
     <string name="quick_mask_created_body">पता क्लिपबोर्ड पर कॉपी किया गया</string>
     <string name="quick_mask_open">खोलें</string>
+    <string name="quick_mask_label">लेबल</string>
+    <string name="quick_mask_label_hint">डोमेन या नोट</string>
+    <string name="quick_mask_label_saved_title">लेबल सहेजा गया</string>
+    <string name="quick_mask_label_saved_body">मास्क अपडेट किया गया। देखने या संपादित करने के लिए टैप करें।</string>
+    <string name="quick_mask_label_failed">लेबल सहेजा नहीं जा सका। फिर से कोशिश करें या FastMask खोलें।</string>
+    <string name="quick_mask_label_unconfirmed">लेबल अपडेट की पुष्टि नहीं हो सकी। जाँचने के लिए FastMask खोलें।</string>
     <string name="quick_mask_undo">पूर्ववत् करें</string>
     <string name="quick_mask_undone">मास्क हटा दिया गया</string>
     <string name="quick_mask_undo_failed">मास्क हटाया नहीं जा सका। FastMask खोलें और फिर से कोशिश करें।</string>
@@ -277,4 +283,11 @@
         <item quantity="one">%1$s में आपकी खोज से कोई मास्क मेल नहीं खाता। सभी में %2$d परिणाम है।</item>
         <item quantity="other">%1$s में आपकी खोज से कोई मास्क मेल नहीं खाता। सभी में %2$d परिणाम हैं।</item>
     </plurals>
+    <string name="quick_mask_notification_rationale_title">क्विक मास्क सूचनाएं चालू करें?</string>
+    <string name="quick_mask_notification_rationale_message">FastMask केवल क्विक मास्क की पुष्टि करने और पूर्ववत करें बटन दिखाने के लिए सूचनाएं भेजता है। आपका मास्क किया गया पता कभी भी सूचनाओं में नहीं दिखाया जाता।</string>
+    <string name="quick_mask_notification_rationale_confirm">अनुमति दें</string>
+    <string name="quick_mask_notification_rationale_dismiss">अभी नहीं</string>
+    <string name="settings_quick_mask_notifications">क्विक मास्क सूचनाएं</string>
+    <string name="settings_quick_mask_notifications_on">चालू · नए मास्क की पुष्टि करता है और पूर्ववत करें सक्षम करता है</string>
+    <string name="settings_quick_mask_notifications_off">बंद · क्विक मास्क पुष्टि और पूर्ववत करें के लिए चालू करें</string>
 </resources>

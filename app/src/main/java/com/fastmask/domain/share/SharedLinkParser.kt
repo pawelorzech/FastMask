@@ -13,6 +13,12 @@ import com.fastmask.domain.model.MaskedEmailMetadata
  */
 data class SharePrefill(val forDomain: String)
 
+data class ShareLinkMatch(
+    val prefill: SharePrefill,
+    val startIndex: Int,
+    val endIndex: Int,
+)
+
 object SharedLinkParser {
     private val trailingPunctuation: Set<Char> = setOf('.', ',', ';', ':', '!', '?', ')', ']', '}', '"', '\'')
 
@@ -27,7 +33,13 @@ object SharedLinkParser {
      * are all `isLetterOrDigit` with no ASCII dot to stop them) into an ANR on the
      * main thread.
      */
-    fun parse(text: CharSequence?): SharePrefill? {
+    fun parse(text: CharSequence?): SharePrefill? = parseMatch(text)?.prefill
+
+    /**
+     * Same linear-time scan as [parse], also returning the matched character range
+     * in [text] so callers can separate a domain from surrounding note text.
+     */
+    fun parseMatch(text: CharSequence?): ShareLinkMatch? {
         val input: CharSequence = text?.takeIf { it.isNotBlank() } ?: return null
         var index: Int = 0
 
@@ -39,7 +51,11 @@ object SharedLinkParser {
                     hasScheme = true,
                 )
                 if (prefill != null) {
-                    return prefill
+                    return ShareLinkMatch(
+                        prefill = prefill,
+                        startIndex = index,
+                        endIndex = schemeEnd,
+                    )
                 }
                 index = schemeEnd
                 continue
@@ -66,7 +82,11 @@ object SharedLinkParser {
                 )
             }
             if (prefill != null) {
-                return prefill
+                return ShareLinkMatch(
+                    prefill = prefill,
+                    startIndex = index,
+                    endIndex = schemelessEnd,
+                )
             }
             index = schemelessEnd
         }

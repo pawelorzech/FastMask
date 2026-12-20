@@ -17,6 +17,7 @@ import com.fastmask.domain.share.ShareRequest
 import com.fastmask.domain.share.ShareRoute
 import com.fastmask.domain.share.ShareRouter
 import com.fastmask.domain.share.SharedLinkParser
+import com.fastmask.ui.routes.NavRoutes
 
 /**
  * Text shared into the app (ACTION_SEND) that has not been routed yet. A rotation

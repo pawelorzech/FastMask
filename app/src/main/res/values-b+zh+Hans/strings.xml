@@ -250,6 +250,12 @@
     <string name="quick_mask_created_title">已创建隐藏邮箱</string>
     <string name="quick_mask_created_body">地址已复制到剪贴板</string>
     <string name="quick_mask_open">打开</string>
+    <string name="quick_mask_label">标签</string>
+    <string name="quick_mask_label_hint">域名或备注</string>
+    <string name="quick_mask_label_saved_title">标签已保存</string>
+    <string name="quick_mask_label_saved_body">掩码已更新。轻点查看或编辑。</string>
+    <string name="quick_mask_label_failed">无法保存标签。请重试或打开 FastMask。</string>
+    <string name="quick_mask_label_unconfirmed">无法确认标签更新。请打开 FastMask 检查。</string>
     <string name="quick_mask_undo">撤销</string>
     <string name="quick_mask_undone">隐藏邮箱已删除</string>
     <string name="quick_mask_undo_failed">无法删除该隐藏邮箱。请打开 FastMask 后重试。</string>
@@ -274,4 +280,11 @@
     <plurals name="email_list_no_matches_other_statuses">
         <item quantity="other">“%1$s”中没有隐藏邮箱匹配您的搜索。全部中有 %2$d 个匹配项。</item>
     </plurals>
+    <string name="quick_mask_notification_rationale_title">开启快捷掩码通知？</string>
+    <string name="quick_mask_notification_rationale_message">FastMask 仅发送通知以确认快捷掩码并提供撤销按钮。通知中绝不会显示您的掩码地址。</string>
+    <string name="quick_mask_notification_rationale_confirm">允许</string>
+    <string name="quick_mask_notification_rationale_dismiss">暂不</string>
+    <string name="settings_quick_mask_notifications">快捷掩码通知</string>
+    <string name="settings_quick_mask_notifications_on">已开启 · 确认新掩码并启用撤销</string>
+    <string name="settings_quick_mask_notifications_off">已关闭 · 开启以接收快捷掩码确认和撤销按钮</string>
 </resources>

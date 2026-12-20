@@ -111,6 +111,34 @@ class ArchitectureContractTest {
     }
 
     @Test
+    fun `ui_adaptive package has zero internal com_fastmask imports`() {
+        val violations = kotlinFilesIn("com/fastmask/ui/adaptive").flatMap { file ->
+            importsOf(file)
+                .filter { it.startsWith("com.fastmask.") }
+                .map { imp -> "${file.relativeTo(mainJavaDir).path}: $imp" }
+        }
+
+        assertTrue(
+            "ui.adaptive must remain a leaf package with zero com.fastmask.* imports: $violations",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
+    fun `ui_routes package does not import com_fastmask_ui`() {
+        val violations = kotlinFilesIn("com/fastmask/ui/routes").flatMap { file ->
+            importsOf(file)
+                .filter { it.startsWith("com.fastmask.ui.") }
+                .map { imp -> "${file.relativeTo(mainJavaDir).path}: $imp" }
+        }
+
+        assertTrue(
+            "ui.routes must remain a leaf route contract without com.fastmask.ui.* imports: $violations",
+            violations.isEmpty(),
+        )
+    }
+
+    @Test
     fun nonUiPackagesNeverDependOnUiOrCompose() {
         val nonUiPackages = fastmaskPackageDir
             .listFiles()
@@ -378,50 +406,6 @@ class ArchitectureContractTest {
 
         val LEGACY_TOP_LEVEL_CYCLIC_EDGES: Set<String> = emptySet()
 
-        // Pre-existing SCC-internal second-level UI package edges; remove entries as follow-up refactors resolve them.
-        val LEGACY_SECOND_LEVEL_CYCLIC_EDGES: Set<String> = setOf(
-            "ui.adaptive -> ui.components",
-            "ui.adaptive -> ui.create",
-            "ui.adaptive -> ui.detail",
-            "ui.adaptive -> ui.list",
-            "ui.auth -> ui.common",
-            "ui.auth -> ui.components",
-            "ui.auth -> ui.navigation",
-            "ui.common -> ui.adaptive",
-            "ui.components -> ui.adaptive",
-            "ui.components -> ui.common",
-            "ui.create -> ui.adaptive",
-            "ui.create -> ui.common",
-            "ui.create -> ui.components",
-            "ui.create -> ui.navigation",
-            "ui.detail -> ui.adaptive",
-            "ui.detail -> ui.common",
-            "ui.detail -> ui.components",
-            "ui.detail -> ui.list",
-            "ui.detail -> ui.navigation",
-            "ui.list -> ui.adaptive",
-            "ui.list -> ui.common",
-            "ui.list -> ui.components",
-            "ui.lock -> ui.common",
-            "ui.lock -> ui.components",
-            "ui.navigation -> ui.adaptive",
-            "ui.navigation -> ui.auth",
-            "ui.navigation -> ui.create",
-            "ui.navigation -> ui.detail",
-            "ui.navigation -> ui.list",
-            "ui.navigation -> ui.pro",
-            "ui.navigation -> ui.settings",
-            "ui.navigation -> ui.welcome",
-            "ui.pro -> ui.common",
-            "ui.pro -> ui.components",
-            "ui.pro -> ui.navigation",
-            "ui.settings -> ui.adaptive",
-            "ui.settings -> ui.common",
-            "ui.settings -> ui.components",
-            "ui.settings -> ui.lock",
-            "ui.settings -> ui.pro",
-            "ui.welcome -> ui.common",
-            "ui.welcome -> ui.components",
-        )
+        val LEGACY_SECOND_LEVEL_CYCLIC_EDGES: Set<String> = emptySet()
     }
 }

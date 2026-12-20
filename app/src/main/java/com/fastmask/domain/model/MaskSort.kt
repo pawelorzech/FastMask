@@ -1,0 +1,138 @@
+package com.fastmask.domain.model
+
+import java.time.Instant
+import java.util.Locale
+
+enum class MaskSortDirectionGroup {
+    DATE,
+    TEXT,
+    STATUS,
+}
+
+enum class SortDirection {
+    DESCENDING,
+    ASCENDING;
+
+    companion object {
+        val DEFAULT = DESCENDING
+
+        fun fromNameOrNull(name: String?): SortDirection? =
+            entries.firstOrNull { it.name == name }
+    }
+}
+
+enum class MaskSortField(
+    val directionGroup: MaskSortDirectionGroup,
+    val defaultDirection: SortDirection,
+) {
+    LAST_ACTIVITY(MaskSortDirectionGroup.DATE, SortDirection.DESCENDING),
+    LAST_MESSAGE(MaskSortDirectionGroup.DATE, SortDirection.DESCENDING),
+    CREATED_AT(MaskSortDirectionGroup.DATE, SortDirection.DESCENDING),
+    SITE_DOMAIN(MaskSortDirectionGroup.TEXT, SortDirection.ASCENDING),
+    EMAIL_ADDRESS(MaskSortDirectionGroup.TEXT, SortDirection.ASCENDING),
+    STATUS(MaskSortDirectionGroup.STATUS, SortDirection.ASCENDING);
+
+    companion object {
+        val DEFAULT = LAST_ACTIVITY
+
+        fun fromNameOrNull(name: String?): MaskSortField? =
+            entries.firstOrNull { it.name == name }
+    }
+}
+
+data class MaskSort(
+    val field: MaskSortField = MaskSortField.DEFAULT,
+    val direction: SortDirection = MaskSortField.DEFAULT.defaultDirection,
+) {
+    val isDefault: Boolean
+        get() = this == DEFAULT
+
+    fun withField(newField: MaskSortField): MaskSort {
+        val nextDirection = if (field.directionGroup == newField.directionGroup) {
+            direction
+        } else {
+            newField.defaultDirection
+        }
+        return MaskSort(field = newField, direction = nextDirection)
+    }
+
+    fun comparator(): Comparator<MaskedEmail> = Comparator { a, b ->
+        val primary = when (field) {
+            MaskSortField.LAST_ACTIVITY -> compareNullableInstants(a.lastActivityAt, b.lastActivityAt, direction)
+            MaskSortField.LAST_MESSAGE -> compareNullableInstants(a.lastMessageAt, b.lastMessageAt, direction)
+            MaskSortField.CREATED_AT -> compareNullableInstants(a.createdAt, b.createdAt, direction)
+            MaskSortField.SITE_DOMAIN -> compareSiteHosts(a.siteHost, b.siteHost, direction)
+            MaskSortField.EMAIL_ADDRESS -> compareCaseInsensitive(a.email, b.email, direction)
+            MaskSortField.STATUS -> compareStatus(a.state, b.state, direction)
+        }
+        if (primary != 0) return@Comparator primary
+
+        val byEmail = a.email.lowercase(Locale.ROOT).compareTo(b.email.lowercase(Locale.ROOT))
+        if (byEmail != 0) return@Comparator byEmail
+
+        a.id.compareTo(b.id)
+    }
+
+    companion object {
+        val DEFAULT = MaskSort()
+
+        /**
+         * Safely restores a persisted sort preference. If either stored value is missing or
+         * unrecognized (for example after corruption or an older/future schema), falls back to
+         * Last activity descending.
+         */
+        fun fromStored(fieldName: String?, directionName: String?): MaskSort {
+            val field = MaskSortField.fromNameOrNull(fieldName) ?: return DEFAULT
+            val direction = SortDirection.fromNameOrNull(directionName) ?: return DEFAULT
+            return MaskSort(field = field, direction = direction)
+        }
+
+        fun statusRank(state: EmailState): Int = when (state) {
+            EmailState.ENABLED -> 0
+            EmailState.PENDING -> 1
+            EmailState.DISABLED -> 2
+            EmailState.DELETED -> 3
+        }
+    }
+}
+
+private fun compareNullableInstants(a: Instant?, b: Instant?, direction: SortDirection): Int =
+    when (direction) {
+        // Newest first; null (e.g. never used) placed last.
+        SortDirection.DESCENDING -> compareValues(b, a)
+        // Oldest first; null (e.g. never used) placed first.
+        SortDirection.ASCENDING -> compareValues(a, b)
+    }
+
+private fun compareSiteHosts(a: String?, b: String?, direction: SortDirection): Int {
+    val hostA = a?.takeIf { it.isNotBlank() }?.lowercase(Locale.ROOT)
+    val hostB = b?.takeIf { it.isNotBlank() }?.lowercase(Locale.ROOT)
+    return when {
+        hostA == null && hostB == null -> 0
+        // Blank or missing domains always sort last.
+        hostA == null -> 1
+        hostB == null -> -1
+        direction == SortDirection.ASCENDING -> hostA.compareTo(hostB)
+        else -> hostB.compareTo(hostA)
+    }
+}
+
+private fun compareCaseInsensitive(a: String, b: String, direction: SortDirection): Int {
+    val left = a.lowercase(Locale.ROOT)
+    val right = b.lowercase(Locale.ROOT)
+    return when (direction) {
+        SortDirection.ASCENDING -> left.compareTo(right)
+        SortDirection.DESCENDING -> right.compareTo(left)
+    }
+}
+
+private fun compareStatus(a: EmailState, b: EmailState, direction: SortDirection): Int {
+    val rankA = MaskSort.statusRank(a)
+    val rankB = MaskSort.statusRank(b)
+    return when (direction) {
+        // Active -> Pending -> Off -> Archived
+        SortDirection.ASCENDING -> rankA.compareTo(rankB)
+        // Archived -> Off -> Pending -> Active
+        SortDirection.DESCENDING -> rankB.compareTo(rankA)
+    }
+}

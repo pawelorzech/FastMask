@@ -7,4 +7,19 @@
     <string name="list_section_earlier">أقدم</string>
     <string name="list_fab_close_menu">إغلاق القائمة</string>
     <string name="list_more_actions">المزيد من الإجراءات</string>
+    <string name="list_section_never_used">لم يُستخدم مطلقًا</string>
+    <string name="list_sort_title">ترتيب الأقنعة</string>
+    <string name="list_sort_action_description">ترتيب الأقنعة: %1$s، %2$s</string>
+    <string name="list_sort_last_activity">آخر نشاط</string>
+    <string name="list_sort_last_message">آخر رسالة</string>
+    <string name="list_sort_created_date">تاريخ الإنشاء</string>
+    <string name="list_sort_site_domain">نطاق الموقع</string>
+    <string name="list_sort_email_address">عنوان البريد الإلكتروني</string>
+    <string name="list_sort_status">الحالة</string>
+    <string name="list_sort_direction_newest">الأحدث أولًا</string>
+    <string name="list_sort_direction_oldest">الأقدم أولًا</string>
+    <string name="list_sort_direction_a_to_z">أ إلى ي</string>
+    <string name="list_sort_direction_z_to_a">ي إلى أ</string>
+    <string name="list_sort_direction_active_first">النشطة أولًا</string>
+    <string name="list_sort_direction_archived_first">المؤرشفة أولًا</string>
 </resources>

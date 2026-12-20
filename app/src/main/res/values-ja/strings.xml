@@ -250,6 +250,12 @@
     <string name="quick_mask_created_title">マスクを作成しました</string>
     <string name="quick_mask_created_body">アドレスをクリップボードにコピーしました</string>
     <string name="quick_mask_open">開く</string>
+    <string name="quick_mask_label">ラベル</string>
+    <string name="quick_mask_label_hint">ドメインまたはメモ</string>
+    <string name="quick_mask_label_saved_title">ラベルを保存しました</string>
+    <string name="quick_mask_label_saved_body">マスクを更新しました。タップして表示または編集します。</string>
+    <string name="quick_mask_label_failed">ラベルを保存できませんでした。もう一度試すか、FastMaskを開いてください。</string>
+    <string name="quick_mask_label_unconfirmed">ラベルの更新を確認できませんでした。FastMaskを開いて確認してください。</string>
     <string name="quick_mask_undo">取り消す</string>
     <string name="quick_mask_undone">マスクを削除しました</string>
     <string name="quick_mask_undo_failed">マスクを削除できませんでした。FastMask を開いてもう一度お試しください。</string>
@@ -274,4 +280,11 @@
     <plurals name="email_list_no_matches_other_statuses">
         <item quantity="other">「%1$s」に一致するマスクはありません。すべてに%2$d件の一致があります。</item>
     </plurals>
+    <string name="quick_mask_notification_rationale_title">クイックマスク通知をオンにしますか？</string>
+    <string name="quick_mask_notification_rationale_message">FastMaskはクイックマスクの確認と取り消しボタンの表示のみに通知を送信します。マスクされたアドレスは通知に表示されません。</string>
+    <string name="quick_mask_notification_rationale_confirm">許可</string>
+    <string name="quick_mask_notification_rationale_dismiss">今はしない</string>
+    <string name="settings_quick_mask_notifications">クイックマスク通知</string>
+    <string name="settings_quick_mask_notifications_on">オン · 新しいマスクの確認と取り消しを有効化</string>
+    <string name="settings_quick_mask_notifications_off">オフ · クイックマスクの確認と取り消しのためにオンにする</string>
 </resources>

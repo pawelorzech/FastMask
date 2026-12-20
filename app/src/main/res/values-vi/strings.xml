@@ -250,6 +250,12 @@
     <string name="quick_mask_created_title">Đã tạo email ẩn danh</string>
     <string name="quick_mask_created_body">Đã sao chép địa chỉ vào bảng nhớ tạm</string>
     <string name="quick_mask_open">Mở</string>
+    <string name="quick_mask_label">Gắn nhãn</string>
+    <string name="quick_mask_label_hint">Tên miền hoặc ghi chú</string>
+    <string name="quick_mask_label_saved_title">Đã lưu nhãn</string>
+    <string name="quick_mask_label_saved_body">Đã cập nhật mặt nạ. Chạm để xem hoặc chỉnh sửa.</string>
+    <string name="quick_mask_label_failed">Không thể lưu nhãn. Hãy thử lại hoặc mở FastMask.</string>
+    <string name="quick_mask_label_unconfirmed">Không thể xác nhận cập nhật nhãn. Hãy mở FastMask để kiểm tra.</string>
     <string name="quick_mask_undo">Hoàn tác</string>
     <string name="quick_mask_undone">Đã xóa email ẩn danh</string>
     <string name="quick_mask_undo_failed">Không thể xóa email ẩn danh. Mở FastMask rồi thử lại.</string>
@@ -274,4 +280,11 @@
     <plurals name="email_list_no_matches_other_statuses">
         <item quantity="other">Không có email ẩn danh nào trong %1$s khớp với tìm kiếm. Có %2$d kết quả trong Tất cả.</item>
     </plurals>
+    <string name="quick_mask_notification_rationale_title">Bật thông báo Mặt nạ nhanh?</string>
+    <string name="quick_mask_notification_rationale_message">FastMask chỉ gửi thông báo để xác nhận Mặt nạ nhanh và hiển thị nút Hoàn tác. Địa chỉ ẩn của bạn không bao giờ hiển thị trong thông báo.</string>
+    <string name="quick_mask_notification_rationale_confirm">Cho phép</string>
+    <string name="quick_mask_notification_rationale_dismiss">Để sau</string>
+    <string name="settings_quick_mask_notifications">Thông báo Mặt nạ nhanh</string>
+    <string name="settings_quick_mask_notifications_on">Bật · Xác nhận mặt nạ mới và bật Hoàn tác</string>
+    <string name="settings_quick_mask_notifications_off">Tắt · Bật để nhận xác nhận Mặt nạ nhanh và Hoàn tác</string>
 </resources>

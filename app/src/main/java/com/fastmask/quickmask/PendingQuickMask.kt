@@ -19,6 +19,8 @@ import java.util.concurrent.atomic.AtomicLong
 internal data class PendingQuickMaskRequest(
     val nonce: String,
     val deliveryId: Long,
+    val action: PendingQuickMaskAction = PendingQuickMaskAction.CREATE_MASK,
+    val maskId: String? = null,
 )
 
 /**
@@ -26,6 +28,9 @@ internal data class PendingQuickMaskRequest(
  */
 internal sealed interface PendingQuickMaskRoute {
     data class Execute(val nonce: String) : PendingQuickMaskRoute
+
+    /** Verified detail deep-link from a Quick Mask notification. */
+    data class OpenDetail(val maskId: String, val nonce: String) : PendingQuickMaskRoute
 
     /** Held behind the biometric gate until [com.fastmask.ui.lock.AppLockGate] unlocks. */
     data object WaitForUnlock : PendingQuickMaskRoute
@@ -46,11 +51,20 @@ internal object QuickMaskPendingRouter {
         request == null -> PendingQuickMaskRoute.Idle
         locked -> PendingQuickMaskRoute.WaitForUnlock
         session != Session.ACCOUNT -> PendingQuickMaskRoute.Drop(request.nonce)
+        request.action == PendingQuickMaskAction.OPEN_DETAIL -> {
+            val maskId = request.maskId
+            if (maskId.isNullOrBlank()) {
+                PendingQuickMaskRoute.Drop(request.nonce)
+            } else {
+                PendingQuickMaskRoute.OpenDetail(maskId = maskId, nonce = request.nonce)
+            }
+        }
         else -> PendingQuickMaskRoute.Execute(request.nonce)
     }
 
     fun consumes(route: PendingQuickMaskRoute): Boolean = when (route) {
         is PendingQuickMaskRoute.Execute -> true
+        is PendingQuickMaskRoute.OpenDetail -> true
         PendingQuickMaskRoute.WaitForUnlock -> false
         is PendingQuickMaskRoute.Drop -> true
         PendingQuickMaskRoute.Idle -> true
@@ -63,7 +77,7 @@ internal object QuickMaskPendingRouter {
  *
  * A rotation before unlock preserves the pending request; a rotation after
  * consumption (or a crafted external intent without a valid in-process nonce)
- * never replays or forges mask creation.
+ * never replays or forges mask creation or detail deep-links.
  */
 class PendingQuickMask internal constructor(
     private val nonceStore: QuickMaskNonceStore,
@@ -82,12 +96,8 @@ class PendingQuickMask internal constructor(
             request = null
             return
         }
-        val restoredNonce = savedInstanceState?.getString(KEY_PENDING_NONCE)
-        val nonce = when {
-            nonceStore.contains(restoredNonce) -> restoredNonce
-            else -> validNonceFromIntent(intent)
-        }
-        request = nonce?.let { offer(it) }
+        val payload = restoredPayload(savedInstanceState) ?: validPayloadFromIntent(intent)
+        request = payload?.let { offer(it) }
     }
 
     /**
@@ -95,19 +105,25 @@ class PendingQuickMask internal constructor(
      * and replaced the current pending request.
      */
     fun onNewIntent(intent: Intent): Boolean {
-        val nonce = validNonceFromIntent(intent) ?: return false
+        val payload = validPayloadFromIntent(intent) ?: return false
         consumed = false
-        request = offer(nonce)
+        request = offer(payload)
         return true
     }
 
     fun save(outState: Bundle) {
         outState.putBoolean(KEY_CONSUMED, consumed)
-        val pendingNonce = if (consumed) null else request?.nonce
-        if (pendingNonce != null) {
-            outState.putString(KEY_PENDING_NONCE, pendingNonce)
+        val pending = if (consumed) null else request
+        if (pending != null) {
+            outState.putString(KEY_PENDING_NONCE, pending.nonce)
+            outState.putString(KEY_PENDING_ACTION, pending.action.wireValue)
+            if (pending.maskId != null) {
+                outState.putString(KEY_PENDING_MASK_ID, pending.maskId)
+            }
         }
     }
+
+    internal fun consumeNonce(nonce: String): Boolean = nonceStore.consume(nonce)
 
     internal fun onRouted(route: PendingQuickMaskRoute) {
         if (route is PendingQuickMaskRoute.Drop) {
@@ -119,20 +135,51 @@ class PendingQuickMask internal constructor(
         }
     }
 
-    private fun validNonceFromIntent(intent: Intent?): String? {
-        val nonce = extractPendingQuickMaskNonce(intent) ?: return null
-        return nonce.takeIf { nonceStore.contains(it) }
+    private fun restoredPayload(savedInstanceState: Bundle?): PendingQuickMaskPayload? {
+        if (savedInstanceState == null) return null
+        val nonce = savedInstanceState.getString(KEY_PENDING_NONCE)
+            ?.takeIf { nonceStore.contains(it) }
+            ?: return null
+        val action = PendingQuickMaskAction.fromWireValue(
+            savedInstanceState.getString(KEY_PENDING_ACTION),
+        ) ?: PendingQuickMaskAction.CREATE_MASK
+        return when (action) {
+            PendingQuickMaskAction.CREATE_MASK -> PendingQuickMaskPayload.CreateMask(nonce = nonce)
+            PendingQuickMaskAction.OPEN_DETAIL -> {
+                val maskId = savedInstanceState.getString(KEY_PENDING_MASK_ID)
+                    ?.takeIf { it.isNotBlank() }
+                    ?: return null
+                PendingQuickMaskPayload.OpenDetail(maskId = maskId, nonce = nonce)
+            }
+        }
     }
 
-    private fun offer(nonce: String): PendingQuickMaskRequest =
-        PendingQuickMaskRequest(
-            nonce = nonce,
-            deliveryId = nextDeliveryId.incrementAndGet(),
-        )
+    private fun validPayloadFromIntent(intent: Intent?): PendingQuickMaskPayload? {
+        val payload = extractPendingQuickMaskPayload(intent) ?: return null
+        return payload.takeIf { nonceStore.contains(it.nonce) }
+    }
+
+    private fun offer(payload: PendingQuickMaskPayload): PendingQuickMaskRequest =
+        when (payload) {
+            is PendingQuickMaskPayload.CreateMask -> PendingQuickMaskRequest(
+                nonce = payload.nonce,
+                deliveryId = nextDeliveryId.incrementAndGet(),
+                action = PendingQuickMaskAction.CREATE_MASK,
+                maskId = null,
+            )
+            is PendingQuickMaskPayload.OpenDetail -> PendingQuickMaskRequest(
+                nonce = payload.nonce,
+                deliveryId = nextDeliveryId.incrementAndGet(),
+                action = PendingQuickMaskAction.OPEN_DETAIL,
+                maskId = payload.maskId,
+            )
+        }
 
     private companion object {
         const val KEY_CONSUMED = "fastmask_quick_mask_consumed"
         const val KEY_PENDING_NONCE = "fastmask_quick_mask_pending_nonce"
+        const val KEY_PENDING_ACTION = "fastmask_quick_mask_pending_action"
+        const val KEY_PENDING_MASK_ID = "fastmask_quick_mask_pending_mask_id"
     }
 }
 
@@ -146,6 +193,7 @@ fun RoutePendingQuickMask(
     session: Session,
     locked: Boolean,
     onResume: (String) -> Boolean,
+    onOpenDetail: (String) -> Unit,
 ) {
     LaunchedEffect(pending.request, session, locked) {
         val route = QuickMaskPendingRouter.route(
@@ -153,8 +201,16 @@ fun RoutePendingQuickMask(
             session = session,
             locked = locked,
         )
-        if (route is PendingQuickMaskRoute.Execute) {
-            onResume(route.nonce)
+        when (route) {
+            is PendingQuickMaskRoute.Execute -> onResume(route.nonce)
+            is PendingQuickMaskRoute.OpenDetail -> {
+                if (pending.consumeNonce(route.nonce)) {
+                    onOpenDetail(route.maskId)
+                }
+            }
+            is PendingQuickMaskRoute.Drop,
+            PendingQuickMaskRoute.WaitForUnlock,
+            PendingQuickMaskRoute.Idle -> Unit
         }
         pending.onRouted(route)
     }
