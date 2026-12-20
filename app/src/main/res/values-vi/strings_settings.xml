@@ -6,6 +6,21 @@
     <string name="settings_privacy_section">Quyền riêng tư</string>
     <string name="settings_data_section">Dữ liệu</string>
     <string name="settings_about_section">Giới thiệu</string>
+    <string name="settings_quick_access_section">Truy cập nhanh</string>
+    <string name="settings_quick_access_demo_note">Tạo mặt nạ nhanh cần tài khoản Fastmail thật. Đăng nhập để ghim lối tắt và bật thông báo Hoàn tác.</string>
+    <string name="settings_quick_access_tile_title">Ô Cài đặt nhanh</string>
+    <string name="settings_quick_access_tile_description">Thêm Mặt nạ mới vào Cài đặt nhanh để tạo chỉ với một chạm</string>
+    <string name="settings_quick_access_tile_manual_summary">Thêm Mặt nạ mới từ bảng chỉnh sửa Cài đặt nhanh của bạn</string>
+    <string name="settings_quick_access_tile_manual_instructions">Vuốt xuống hai lần từ đầu màn hình, chạm vào nút chỉnh sửa trong Cài đặt nhanh rồi kéo Mặt nạ mới vào các ô đang hoạt động.</string>
+    <string name="settings_quick_access_tile_added">Đã thêm ô Cài đặt nhanh</string>
+    <string name="settings_quick_access_tile_already_added">Ô Cài đặt nhanh đã được thêm</string>
+    <string name="settings_quick_access_shortcut_title">Lối tắt màn hình chính</string>
+    <string name="settings_quick_access_shortcut_description">Ghim lối tắt Mặt nạ mới trực tiếp lên màn hình chính của bạn</string>
+    <string name="settings_quick_access_shortcut_manual_summary">Chạm và giữ biểu tượng FastMask để kéo Mặt nạ mới ra màn hình chính</string>
+    <string name="settings_quick_access_shortcut_manual_instructions">Trình khởi chạy của bạn không hỗ trợ ghim bằng một chạm. Chạm và giữ biểu tượng ứng dụng FastMask, sau đó kéo Mặt nạ mới ra màn hình chính.</string>
+    <string name="settings_quick_access_shortcut_requested">Lối tắt đã sẵn sàng để đặt lên màn hình chính</string>
+    <string name="settings_quick_access_share_title">Chia sẻ tới FastMask</string>
+    <string name="settings_quick_access_share_description">Chia sẻ bất kỳ liên kết nào từ trình duyệt tới FastMask để điền sẵn tên miền và URL</string>
     <string name="settings_licenses_title">Giấy phép mã nguồn mở</string>
     <string name="settings_licenses_description">Phông chữ và biểu tượng dùng trong FastMask</string>
 </resources>

@@ -18,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [35], qualifiers = "w411dp-h891dp")
 class SettingsQuickMaskNotificationsUiTest {
 
     @get:Rule
@@ -72,5 +72,140 @@ class SettingsQuickMaskNotificationsUiTest {
 
         composeRule.onNodeWithText(title).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(onSummary).assertIsDisplayed()
+    }
+
+    @Test
+    fun showsQuickAccessSectionWithAllEntryPointsAndTriggersPinCallbacks() {
+        var tileClicks = 0
+        var shortcutClicks = 0
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsViewState(
+                        canRequestAddTile = true,
+                        canPinShortcut = true,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    callbacks = SettingsCallbacks(
+                        onAddQuickSettingsTileClick = { tileClicks++ },
+                        onPinShortcutClick = { shortcutClicks++ },
+                    ),
+                )
+            }
+        }
+
+        val section = composeRule.activity.getString(R.string.settings_quick_access_section)
+        val tileTitle = composeRule.activity.getString(R.string.settings_quick_access_tile_title)
+        val shortcutTitle = composeRule.activity.getString(R.string.settings_quick_access_shortcut_title)
+        val shareTitle = composeRule.activity.getString(R.string.settings_quick_access_share_title)
+        val notificationsTitle = composeRule.activity.getString(R.string.settings_quick_mask_notifications)
+
+        composeRule.onNodeWithText(section).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(tileTitle).performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithText(shortcutTitle).performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithText(shareTitle).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(notificationsTitle).performScrollTo().assertIsDisplayed()
+
+        assertEquals(1, tileClicks)
+        assertEquals(1, shortcutClicks)
+    }
+
+    @Test
+    fun showsManualInstructionsDialogsWhenTileOrShortcutPinningIsUnsupported() {
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsViewState(
+                        canRequestAddTile = false,
+                        canPinShortcut = false,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    callbacks = SettingsCallbacks(),
+                )
+            }
+        }
+
+        val tileTitle = composeRule.activity.getString(R.string.settings_quick_access_tile_title)
+        val tileInstructions = composeRule.activity.getString(R.string.settings_quick_access_tile_manual_instructions)
+        val shortcutTitle = composeRule.activity.getString(R.string.settings_quick_access_shortcut_title)
+        val shortcutInstructions = composeRule.activity.getString(R.string.settings_quick_access_shortcut_manual_instructions)
+        val ok = composeRule.activity.getString(R.string.action_ok)
+
+        composeRule.onNodeWithText(tileTitle).performScrollTo().performClick()
+        composeRule.onNodeWithText(tileInstructions).assertIsDisplayed()
+        composeRule.onNodeWithText(ok).performClick()
+
+        composeRule.onNodeWithText(shortcutTitle).performScrollTo().performClick()
+        composeRule.onNodeWithText(shortcutInstructions).assertIsDisplayed()
+        composeRule.onNodeWithText(ok).performClick()
+    }
+
+    @Test
+    fun showsUndoNotificationRationaleDialogAndInvokesConfirmAndDismiss() {
+        var confirmed = 0
+        var dismissed = 0
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsViewState(showNotificationRationale = true),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    callbacks = SettingsCallbacks(
+                        onNotificationRationaleConfirmed = { confirmed++ },
+                        onNotificationRationaleDismissed = { dismissed++ },
+                    ),
+                )
+            }
+        }
+
+        val rationaleTitle = composeRule.activity.getString(R.string.quick_mask_notification_rationale_title)
+        val rationaleMessage = composeRule.activity.getString(R.string.quick_mask_notification_rationale_message)
+        val confirm = composeRule.activity.getString(R.string.quick_mask_notification_rationale_confirm)
+        val dismiss = composeRule.activity.getString(R.string.quick_mask_notification_rationale_dismiss)
+
+        composeRule.onNodeWithText(rationaleTitle).assertIsDisplayed()
+        composeRule.onNodeWithText(rationaleMessage).assertIsDisplayed()
+        composeRule.onNodeWithText(confirm).performClick()
+        composeRule.onNodeWithText(dismiss).performClick()
+
+        assertEquals(1, confirmed)
+        assertEquals(1, dismissed)
+    }
+
+    @Test
+    fun demoModeShowsQuickAccessNoteAndDisablesPinAndNotificationActions() {
+        var tileClicks = 0
+        var shortcutClicks = 0
+        var notificationClicks = 0
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsViewState(
+                        isDemo = true,
+                        canRequestAddTile = true,
+                        canPinShortcut = true,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    callbacks = SettingsCallbacks(
+                        onAddQuickSettingsTileClick = { tileClicks++ },
+                        onPinShortcutClick = { shortcutClicks++ },
+                        onQuickMaskNotificationsClick = { notificationClicks++ },
+                    ),
+                )
+            }
+        }
+
+        val demoNote = composeRule.activity.getString(R.string.settings_quick_access_demo_note)
+        val tileTitle = composeRule.activity.getString(R.string.settings_quick_access_tile_title)
+        val shortcutTitle = composeRule.activity.getString(R.string.settings_quick_access_shortcut_title)
+        val notificationsTitle = composeRule.activity.getString(R.string.settings_quick_mask_notifications)
+
+        composeRule.onNodeWithText(demoNote).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(tileTitle).performScrollTo().performClick()
+        composeRule.onNodeWithText(shortcutTitle).performScrollTo().performClick()
+        composeRule.onNodeWithText(notificationsTitle).performScrollTo().performClick()
+
+        assertEquals(0, tileClicks)
+        assertEquals(0, shortcutClicks)
+        assertEquals(0, notificationClicks)
     }
 }

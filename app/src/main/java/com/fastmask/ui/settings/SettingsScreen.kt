@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.automirrored.outlined.AddToHomeScreen
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Lock
@@ -29,9 +30,12 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.DashboardCustomize
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -80,6 +84,9 @@ import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.ProFeature
 import com.fastmask.core.platform.csvShareIntent
 import com.fastmask.core.platform.openExternalIntent
+import com.fastmask.quickmask.QuickAccessPinning
+import com.fastmask.quickmask.ShortcutPinResult
+import com.fastmask.quickmask.TileAddResult
 import com.fastmask.ui.adaptive.HingeAwareAlertDialog
 import com.fastmask.ui.components.ConfirmDialog
 import com.fastmask.ui.components.DialogTextButton
@@ -97,6 +104,9 @@ internal data class SettingsViewState(
     val appLockEnabled: Boolean? = false,
     val crashReportingEnabled: Boolean? = true,
     val quickMaskNotificationsEnabled: Boolean = true,
+    val canRequestAddTile: Boolean = true,
+    val canPinShortcut: Boolean = true,
+    val showNotificationRationale: Boolean = false,
     val selectedLanguage: Language? = null,
     val exportInFlight: Boolean = false,
     val showExportConfirmation: Boolean = false,
@@ -117,7 +127,11 @@ internal class SettingsCallbacks(
     val onExportConfirmed: () -> Unit = {},
     val onExportDismissed: () -> Unit = {},
     val onLanguageSelected: (Language?) -> Unit = {},
+    val onAddQuickSettingsTileClick: (onFallbackToManual: () -> Unit) -> Unit = {},
+    val onPinShortcutClick: (onFallbackToManual: () -> Unit) -> Unit = {},
     val onQuickMaskNotificationsClick: () -> Unit = {},
+    val onNotificationRationaleConfirmed: () -> Unit = {},
+    val onNotificationRationaleDismissed: () -> Unit = {},
 )
 
 @Composable
@@ -139,9 +153,17 @@ fun SettingsScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     val exportWriteFailedMessage = stringResource(R.string.settings_export_failed_write)
     val exportChooserTitle = stringResource(R.string.settings_export_title)
     val noAppForLinkMessage = stringResource(R.string.error_no_app_for_link)
+    val tileAddedMessage = stringResource(R.string.settings_quick_access_tile_added)
+    val tileAlreadyAddedMessage = stringResource(R.string.settings_quick_access_tile_already_added)
+    val shortcutRequestedMessage = stringResource(R.string.settings_quick_access_shortcut_requested)
+    val canRequestAddTile = remember { QuickAccessPinning.canRequestAddTile() }
+    var canPinShortcut by remember(context) {
+        mutableStateOf(QuickAccessPinning.isPinShortcutSupported(context))
+    }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -149,10 +171,11 @@ fun SettingsScreen(
         viewModel.onNotificationPermissionResult()
     }
 
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshQuickMaskNotifications()
+                canPinShortcut = QuickAccessPinning.isPinShortcutSupported(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -208,6 +231,9 @@ fun SettingsScreen(
             appLockEnabled = appLockEnabled,
             crashReportingEnabled = crashReportingEnabled,
             quickMaskNotificationsEnabled = quickMaskNotificationsEnabled,
+            canRequestAddTile = canRequestAddTile,
+            canPinShortcut = canPinShortcut,
+            showNotificationRationale = uiState.pendingNotificationRationale != null,
             selectedLanguage = uiState.selectedLanguage,
             exportInFlight = uiState.exportInFlight,
             showExportConfirmation = uiState.showExportConfirmation,
@@ -228,19 +254,37 @@ fun SettingsScreen(
             onExportConfirmed = viewModel::onExportConfirmed,
             onExportDismissed = viewModel::onExportConfirmationDismissed,
             onLanguageSelected = viewModel::onLanguageSelected,
-            onQuickMaskNotificationsClick = {
-                val shouldShowRationale = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    context.findActivity()?.let { activity ->
-                        ActivityCompat.shouldShowRequestPermissionRationale(
-                            activity,
-                            Manifest.permission.POST_NOTIFICATIONS,
-                        )
-                    } ?: false
-                } else {
-                    false
+            onAddQuickSettingsTileClick = { onFallbackToManual ->
+                QuickAccessPinning.requestAddQuickSettingsTile(context) { result ->
+                    when (result) {
+                        TileAddResult.ADDED -> {
+                            scope.launch { snackbarHostState.showSnackbar(tileAddedMessage) }
+                            viewModel.onQuickAccessPinned(shouldShowNotificationRationale(context))
+                        }
+                        TileAddResult.ALREADY_ADDED -> {
+                            scope.launch { snackbarHostState.showSnackbar(tileAlreadyAddedMessage) }
+                            viewModel.onQuickAccessPinned(shouldShowNotificationRationale(context))
+                        }
+                        TileAddResult.CANCELLED -> Unit
+                        TileAddResult.UNSUPPORTED,
+                        TileAddResult.FAILED -> onFallbackToManual()
+                    }
                 }
-                viewModel.onQuickMaskNotificationsClick(shouldShowRationale)
             },
+            onPinShortcutClick = { onFallbackToManual ->
+                when (QuickAccessPinning.requestPinQuickMaskShortcut(context)) {
+                    ShortcutPinResult.REQUESTED -> {
+                        scope.launch { snackbarHostState.showSnackbar(shortcutRequestedMessage) }
+                        viewModel.onQuickAccessPinned(shouldShowNotificationRationale(context))
+                    }
+                    ShortcutPinResult.UNSUPPORTED -> onFallbackToManual()
+                }
+            },
+            onQuickMaskNotificationsClick = {
+                viewModel.onQuickMaskNotificationsClick(shouldShowNotificationRationale(context))
+            },
+            onNotificationRationaleConfirmed = viewModel::onNotificationRationaleConfirmed,
+            onNotificationRationaleDismissed = viewModel::onNotificationRationaleDismissed,
         ),
     )
 }
@@ -258,6 +302,8 @@ internal fun SettingsContent(
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
     var showLicensesDialog by rememberSaveable { mutableStateOf(false) }
     var showMoreAppsDialog by rememberSaveable { mutableStateOf(false) }
+    var showTileManualDialog by rememberSaveable { mutableStateOf(false) }
+    var showShortcutManualDialog by rememberSaveable { mutableStateOf(false) }
     val moreApps = remember(context.packageName) { MoreApps.otherThan(context.packageName) }
 
     val colorsLockedMessage = stringResource(R.string.pro_feature_locked)
@@ -336,6 +382,50 @@ internal fun SettingsContent(
                     onClick = { showLockUnavailableDialog = false },
                 )
             },
+        )
+    }
+
+    if (showTileManualDialog) {
+        HingeAwareAlertDialog(
+            onDismissRequest = { showTileManualDialog = false },
+            icon = { Icon(Icons.Outlined.DashboardCustomize, contentDescription = null) },
+            title = { Text(stringResource(R.string.settings_quick_access_tile_title)) },
+            text = { Text(stringResource(R.string.settings_quick_access_tile_manual_instructions)) },
+            confirmButton = {
+                DialogTextButton(
+                    text = stringResource(R.string.action_ok),
+                    onClick = { showTileManualDialog = false },
+                )
+            },
+        )
+    }
+
+    if (showShortcutManualDialog) {
+        HingeAwareAlertDialog(
+            onDismissRequest = { showShortcutManualDialog = false },
+            icon = { Icon(Icons.AutoMirrored.Outlined.AddToHomeScreen, contentDescription = null) },
+            title = { Text(stringResource(R.string.settings_quick_access_shortcut_title)) },
+            text = { Text(stringResource(R.string.settings_quick_access_shortcut_manual_instructions)) },
+            confirmButton = {
+                DialogTextButton(
+                    text = stringResource(R.string.action_ok),
+                    onClick = { showShortcutManualDialog = false },
+                )
+            },
+        )
+    }
+
+    if (state.showNotificationRationale) {
+        ConfirmDialog(
+            title = stringResource(R.string.quick_mask_notification_rationale_title),
+            message = stringResource(R.string.quick_mask_notification_rationale_message),
+            confirmText = stringResource(R.string.quick_mask_notification_rationale_confirm),
+            dismissText = stringResource(R.string.quick_mask_notification_rationale_dismiss),
+            onConfirm = callbacks.onNotificationRationaleConfirmed,
+            onDismiss = callbacks.onNotificationRationaleDismissed,
+            destructive = false,
+            confirmHaptic = true,
+            icon = Icons.Outlined.Notifications,
         )
     }
 
@@ -491,7 +581,77 @@ internal fun SettingsContent(
                 }
             }
 
-            SettingsSection(title = stringResource(R.string.quick_mask_channel_name)) {
+            SettingsSection(title = stringResource(R.string.settings_quick_access_section)) {
+                if (state.isDemo) {
+                    add { index, count ->
+                        StaticSegment(index, count) {
+                            Icon(
+                                imageVector = Icons.Outlined.Info,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_quick_access_demo_note),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+                add { index, count ->
+                    SettingsRow(
+                        index = index,
+                        count = count,
+                        label = stringResource(R.string.settings_quick_access_tile_title),
+                        supporting = if (state.canRequestAddTile) {
+                            stringResource(R.string.settings_quick_access_tile_description)
+                        } else {
+                            stringResource(R.string.settings_quick_access_tile_manual_summary)
+                        },
+                        leading = { Icon(Icons.Outlined.DashboardCustomize, contentDescription = null) },
+                        trailing = { ChevronIcon() },
+                        enabled = !state.isDemo,
+                        onClick = {
+                            if (state.canRequestAddTile) {
+                                callbacks.onAddQuickSettingsTileClick { showTileManualDialog = true }
+                            } else {
+                                showTileManualDialog = true
+                            }
+                        },
+                    )
+                }
+                add { index, count ->
+                    SettingsRow(
+                        index = index,
+                        count = count,
+                        label = stringResource(R.string.settings_quick_access_shortcut_title),
+                        supporting = if (state.canPinShortcut) {
+                            stringResource(R.string.settings_quick_access_shortcut_description)
+                        } else {
+                            stringResource(R.string.settings_quick_access_shortcut_manual_summary)
+                        },
+                        leading = { Icon(Icons.AutoMirrored.Outlined.AddToHomeScreen, contentDescription = null) },
+                        trailing = { ChevronIcon() },
+                        enabled = !state.isDemo,
+                        onClick = {
+                            if (state.canPinShortcut) {
+                                callbacks.onPinShortcutClick { showShortcutManualDialog = true }
+                            } else {
+                                showShortcutManualDialog = true
+                            }
+                        },
+                    )
+                }
+                add { index, count ->
+                    SettingsInfoRow(
+                        index = index,
+                        count = count,
+                        label = stringResource(R.string.settings_quick_access_share_title),
+                        supporting = stringResource(R.string.settings_quick_access_share_description),
+                        leading = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                    )
+                }
                 add { index, count ->
                     // Not gated on Pro: every user can recover Quick Mask notifications and Undo.
                     SettingsRow(
@@ -514,6 +674,7 @@ internal fun SettingsContent(
                             )
                         },
                         trailing = { ChevronIcon() },
+                        enabled = !state.isDemo,
                         onClick = callbacks.onQuickMaskNotificationsClick,
                     )
                 }
@@ -693,6 +854,18 @@ private fun openAppNotificationSettings(context: Context): Boolean {
     }
     return openExternalIntent(context, appDetails)
 }
+
+private fun shouldShowNotificationRationale(context: Context): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        context.findActivity()?.let { activity ->
+            ActivityCompat.shouldShowRequestPermissionRationale(
+                activity,
+                Manifest.permission.POST_NOTIFICATIONS,
+            )
+        } ?: false
+    } else {
+        false
+    }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this

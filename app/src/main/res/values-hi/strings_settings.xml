@@ -6,6 +6,21 @@
     <string name="settings_privacy_section">गोपनीयता</string>
     <string name="settings_data_section">डेटा</string>
     <string name="settings_about_section">जानकारी</string>
+    <string name="settings_quick_access_section">त्वरित पहुँच</string>
+    <string name="settings_quick_access_demo_note">त्वरित मास्क बनाने के लिए एक वास्तविक Fastmail खाते की आवश्यकता होती है। शॉर्टकट पिन करने और पूर्ववत सूचनाएँ सक्षम करने के लिए साइन इन करें।</string>
+    <string name="settings_quick_access_tile_title">त्वरित सेटिंग्स टाइल</string>
+    <string name="settings_quick_access_tile_description">एक टैप में बनाने के लिए त्वरित सेटिंग्स में नया मास्क जोड़ें</string>
+    <string name="settings_quick_access_tile_manual_summary">अपने त्वरित सेटिंग्स संपादन पैनल से नया मास्क जोड़ें</string>
+    <string name="settings_quick_access_tile_manual_instructions">स्क्रीन के ऊपर से दो बार नीचे स्वाइप करें, त्वरित सेटिंग्स में संपादन बटन पर टैप करें और नया मास्क को अपनी सक्रिय टाइलों में खींचें।</string>
+    <string name="settings_quick_access_tile_added">त्वरित सेटिंग्स टाइल जोड़ी गई</string>
+    <string name="settings_quick_access_tile_already_added">त्वरित सेटिंग्स टाइल पहले से जुड़ी हुई है</string>
+    <string name="settings_quick_access_shortcut_title">होम स्क्रीन शॉर्टकट</string>
+    <string name="settings_quick_access_shortcut_description">सीधे अपनी होम स्क्रीन पर नया मास्क शॉर्टकट पिन करें</string>
+    <string name="settings_quick_access_shortcut_manual_summary">नया मास्क को होम स्क्रीन पर खींचने के लिए FastMask आइकन को दबाए रखें</string>
+    <string name="settings_quick_access_shortcut_manual_instructions">आपका लॉन्चर एक-टैप पिनिंग का समर्थन नहीं करता। FastMask ऐप आइकन को दबाए रखें, फिर नया मास्क को अपनी होम स्क्रीन पर खींचें।</string>
+    <string name="settings_quick_access_shortcut_requested">शॉर्टकट आपकी होम स्क्रीन पर रखने के लिए तैयार है</string>
+    <string name="settings_quick_access_share_title">FastMask पर साझा करें</string>
+    <string name="settings_quick_access_share_description">डोमेन और URL पहले से भरने के लिए अपने ब्राउज़र से कोई भी लिंक FastMask पर साझा करें</string>
     <string name="settings_licenses_title">ओपन-सोर्स लाइसेंस</string>
     <string name="settings_licenses_description">FastMask में उपयोग किए गए फ़ॉन्ट और आइकन</string>
 </resources>

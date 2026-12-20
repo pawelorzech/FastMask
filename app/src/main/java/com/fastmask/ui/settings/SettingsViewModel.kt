@@ -25,6 +25,7 @@ import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.core.QuietWriteFailure
 import com.fastmask.core.runSuspendCatching
+import com.fastmask.quickmask.QuickMaskPolicy
 import com.fastmask.ui.common.UiErrors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -96,21 +97,93 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun onQuickMaskNotificationsClick(shouldShowRationale: Boolean) {
+        if (session.value.isDemo) return
         viewModelScope.launch {
             val status = notificationStatusProvider.currentStatus()
             _quickMaskNotificationsEnabled.value = status.canPost
             val alreadyAsked = runSuspendCatching { notificationPromptSetting.notificationPromptShown() }
                 .getOrDefault(true)
-            val shouldRequestPermission = status.requiresRuntimePermission &&
-                !status.canPost &&
-                !status.postPermissionGranted &&
-                (!alreadyAsked || shouldShowRationale)
-            if (shouldRequestPermission) {
-                _events.send(SettingsEvent.RequestNotificationPermission)
+            val sdkInt = if (status.requiresRuntimePermission) {
+                QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK
             } else {
-                _events.send(SettingsEvent.OpenNotificationSettings)
+                QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK - 1
+            }
+            when (
+                QuickMaskPolicy.resolveSettingsNotificationAction(
+                    sdkInt = sdkInt,
+                    canPost = status.canPost,
+                    postPermissionGranted = status.postPermissionGranted,
+                    alreadyAsked = alreadyAsked,
+                    shouldShowRationale = shouldShowRationale,
+                )
+            ) {
+                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION -> {
+                    _uiState.update {
+                        it.copy(pendingNotificationRationale = NotificationRationaleAction.REQUEST_PERMISSION)
+                    }
+                }
+                QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS -> {
+                    _events.send(SettingsEvent.OpenNotificationSettings)
+                }
             }
         }
+    }
+
+    fun onQuickAccessPinned(shouldShowRationale: Boolean) {
+        if (session.value.isDemo) return
+        viewModelScope.launch {
+            val status = notificationStatusProvider.currentStatus()
+            _quickMaskNotificationsEnabled.value = status.canPost
+            val sdkInt = if (status.requiresRuntimePermission) {
+                QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK
+            } else {
+                QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK - 1
+            }
+            if (
+                !QuickMaskPolicy.shouldOfferPostPinNotificationRationale(
+                    sdkInt = sdkInt,
+                    canPost = status.canPost,
+                    postPermissionGranted = status.postPermissionGranted,
+                    demoMode = session.value.isDemo,
+                )
+            ) {
+                return@launch
+            }
+            val alreadyAsked = runSuspendCatching { notificationPromptSetting.notificationPromptShown() }
+                .getOrDefault(true)
+            val action = when (
+                QuickMaskPolicy.resolveSettingsNotificationAction(
+                    sdkInt = sdkInt,
+                    canPost = status.canPost,
+                    postPermissionGranted = status.postPermissionGranted,
+                    alreadyAsked = alreadyAsked,
+                    shouldShowRationale = shouldShowRationale,
+                )
+            ) {
+                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION ->
+                    NotificationRationaleAction.REQUEST_PERMISSION
+                QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
+                    NotificationRationaleAction.OPEN_SETTINGS
+            }
+            _uiState.update { it.copy(pendingNotificationRationale = action) }
+        }
+    }
+
+    fun onNotificationRationaleConfirmed() {
+        val action = _uiState.value.pendingNotificationRationale ?: return
+        _uiState.update { it.copy(pendingNotificationRationale = null) }
+        viewModelScope.launch {
+            when (action) {
+                NotificationRationaleAction.REQUEST_PERMISSION ->
+                    _events.send(SettingsEvent.RequestNotificationPermission)
+                NotificationRationaleAction.OPEN_SETTINGS ->
+                    _events.send(SettingsEvent.OpenNotificationSettings)
+            }
+        }
+    }
+
+    fun onNotificationRationaleDismissed() {
+        _uiState.update { it.copy(pendingNotificationRationale = null) }
     }
 
     fun onNotificationPermissionLaunched() {
@@ -237,10 +310,16 @@ class SettingsViewModel @Inject constructor(
     }
 }
 
+enum class NotificationRationaleAction {
+    REQUEST_PERMISSION,
+    OPEN_SETTINGS,
+}
+
 data class SettingsUiState(
     val selectedLanguage: Language? = null,
     val showExportConfirmation: Boolean = false,
     val exportInFlight: Boolean = false,
+    val pendingNotificationRationale: NotificationRationaleAction? = null,
 )
 
 sealed class SettingsEvent {

@@ -446,7 +446,7 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `tapping quick mask notifications when off and unasked requests runtime permission without pro`() = runTest {
+    fun `tapping quick mask notifications when off and unasked shows Undo rationale before requesting permission`() = runTest {
         notificationPromptSetting = FakeNotificationPromptSetting(shown = false)
         notificationStatusProvider.status = NotificationStatus(
             canPost = false,
@@ -459,7 +459,46 @@ class SettingsViewModelTest {
         vm.onQuickMaskNotificationsClick(shouldShowRationale = false)
         advanceUntilIdle()
 
+        assertEquals(
+            NotificationRationaleAction.REQUEST_PERMISSION,
+            vm.uiState.value.pendingNotificationRationale,
+        )
+        assertNull(withTimeoutOrNull(1) { vm.events.first() })
+
+        vm.onNotificationRationaleConfirmed()
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.pendingNotificationRationale)
         assertEquals(SettingsEvent.RequestNotificationPermission, vm.events.first())
+    }
+
+    @Test
+    fun `dismissing Undo rationale in settings does not spend prompt and allows tapping again`() = runTest {
+        notificationPromptSetting = FakeNotificationPromptSetting(shown = false)
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = false,
+            notificationsEnabled = true,
+            postPermissionGranted = false,
+            requiresRuntimePermission = true,
+        )
+        val vm = viewModel()
+
+        vm.onQuickMaskNotificationsClick(shouldShowRationale = false)
+        advanceUntilIdle()
+        vm.onNotificationRationaleDismissed()
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.pendingNotificationRationale)
+        assertFalse(notificationPromptSetting.shown)
+        assertNull(withTimeoutOrNull(1) { vm.events.first() })
+
+        // User can tap again later and still get the rationale + OS prompt.
+        vm.onQuickMaskNotificationsClick(shouldShowRationale = false)
+        advanceUntilIdle()
+        assertEquals(
+            NotificationRationaleAction.REQUEST_PERMISSION,
+            vm.uiState.value.pendingNotificationRationale,
+        )
     }
 
     @Test
@@ -474,7 +513,7 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `tapping quick mask notifications when previously denied with rationale allowed requests permission`() = runTest {
+    fun `tapping quick mask notifications when previously denied with rationale allowed shows rationale then requests permission`() = runTest {
         notificationPromptSetting = FakeNotificationPromptSetting(shown = true)
         notificationStatusProvider.status = NotificationStatus(
             canPost = false,
@@ -485,6 +524,13 @@ class SettingsViewModelTest {
         val vm = viewModel()
 
         vm.onQuickMaskNotificationsClick(shouldShowRationale = true)
+        advanceUntilIdle()
+        assertEquals(
+            NotificationRationaleAction.REQUEST_PERMISSION,
+            vm.uiState.value.pendingNotificationRationale,
+        )
+
+        vm.onNotificationRationaleConfirmed()
         advanceUntilIdle()
 
         assertEquals(SettingsEvent.RequestNotificationPermission, vm.events.first())
@@ -504,6 +550,7 @@ class SettingsViewModelTest {
         vm.onQuickMaskNotificationsClick(shouldShowRationale = false)
         advanceUntilIdle()
 
+        assertNull(vm.uiState.value.pendingNotificationRationale)
         assertEquals(SettingsEvent.OpenNotificationSettings, vm.events.first())
     }
 
@@ -537,5 +584,81 @@ class SettingsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(SettingsEvent.OpenNotificationSettings, vm.events.first())
+    }
+
+    @Test
+    fun `pinning quick access offers Undo notification rationale when POST_NOTIFICATIONS is not granted on API 33+`() = runTest {
+        notificationPromptSetting = FakeNotificationPromptSetting(shown = false)
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = false,
+            notificationsEnabled = false,
+            postPermissionGranted = false,
+            requiresRuntimePermission = true,
+        )
+        val vm = viewModel()
+
+        vm.onQuickAccessPinned(shouldShowRationale = false)
+        advanceUntilIdle()
+
+        assertEquals(
+            NotificationRationaleAction.REQUEST_PERMISSION,
+            vm.uiState.value.pendingNotificationRationale,
+        )
+
+        vm.onNotificationRationaleConfirmed()
+        advanceUntilIdle()
+        assertEquals(SettingsEvent.RequestNotificationPermission, vm.events.first())
+    }
+
+    @Test
+    fun `pinning quick access offers rationale that opens notification settings when permanently denied`() = runTest {
+        notificationPromptSetting = FakeNotificationPromptSetting(shown = true)
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = false,
+            notificationsEnabled = false,
+            postPermissionGranted = false,
+            requiresRuntimePermission = true,
+        )
+        val vm = viewModel()
+
+        vm.onQuickAccessPinned(shouldShowRationale = false)
+        advanceUntilIdle()
+
+        assertEquals(
+            NotificationRationaleAction.OPEN_SETTINGS,
+            vm.uiState.value.pendingNotificationRationale,
+        )
+
+        vm.onNotificationRationaleConfirmed()
+        advanceUntilIdle()
+        assertEquals(SettingsEvent.OpenNotificationSettings, vm.events.first())
+    }
+
+    @Test
+    fun `pinning quick access does not offer rationale when notifications are already granted or in demo mode`() = runTest {
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = true,
+            notificationsEnabled = true,
+            postPermissionGranted = true,
+            requiresRuntimePermission = true,
+        )
+        val realVm = viewModel()
+        realVm.onQuickAccessPinned(shouldShowRationale = false)
+        advanceUntilIdle()
+        assertNull(realVm.uiState.value.pendingNotificationRationale)
+
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = false,
+            notificationsEnabled = false,
+            postPermissionGranted = false,
+            requiresRuntimePermission = true,
+        )
+        val demoSessions = FakeSessionRepository(initial = Session.DEMO)
+        val demoVm = viewModel(demoSessions)
+        demoVm.onQuickAccessPinned(shouldShowRationale = false)
+        demoVm.onQuickMaskNotificationsClick(shouldShowRationale = false)
+        advanceUntilIdle()
+        assertNull(demoVm.uiState.value.pendingNotificationRationale)
+        assertNull(withTimeoutOrNull(1) { demoVm.events.first() })
     }
 }

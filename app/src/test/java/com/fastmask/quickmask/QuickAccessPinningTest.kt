@@ -1,0 +1,93 @@
+package com.fastmask.quickmask
+
+import android.app.Application
+import android.content.ComponentName
+import android.content.pm.ShortcutManager
+import android.os.Build
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = Application::class)
+class QuickAccessPinningTest {
+
+    @Test
+    fun `canRequestAddTile is true on API 33+ and false on API 26 to 32`() {
+        assertFalse(QuickAccessPinning.canRequestAddTile(Build.VERSION_CODES.O))
+        assertFalse(QuickAccessPinning.canRequestAddTile(Build.VERSION_CODES.S_V2))
+        assertTrue(QuickAccessPinning.canRequestAddTile(Build.VERSION_CODES.TIRAMISU))
+        assertTrue(QuickAccessPinning.canRequestAddTile(35))
+    }
+
+    @Test
+    fun `buildQuickMaskShortcut targets QuickMaskActivity with ACTION_QUICK_MASK and static id`() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val shortcut = QuickAccessPinning.buildQuickMaskShortcut(context)
+
+        assertEquals(QuickAccessPinning.QUICK_MASK_SHORTCUT_ID, shortcut.id)
+        assertEquals(ACTION_QUICK_MASK, shortcut.intent.action)
+        assertEquals(
+            ComponentName(context, QuickMaskActivity::class.java),
+            shortcut.intent.component,
+        )
+    }
+
+    @Test
+    fun `QuickMaskActivity remains android exported false in AndroidManifest`() {
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        val activityBlock = Regex(
+            """<activity\b[^>]*android:name="\.quickmask\.QuickMaskActivity"[^>]*/>""",
+            RegexOption.DOT_MATCHES_ALL,
+        ).find(manifest)?.value
+
+        assertTrue("Expected QuickMaskActivity declaration in manifest", activityBlock != null)
+        assertTrue(
+            "QuickMaskActivity must remain android:exported=\"false\"",
+            activityBlock!!.contains("""android:exported="false""""),
+        )
+    }
+
+    @Test
+    @Config(sdk = [32], application = Application::class)
+    fun `requestAddQuickSettingsTile reports UNSUPPORTED below API 33`() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        var captured: TileAddResult? = null
+
+        QuickAccessPinning.requestAddQuickSettingsTile(context) { captured = it }
+
+        assertEquals(TileAddResult.UNSUPPORTED, captured)
+    }
+
+    @Test
+    fun `requestPinQuickMaskShortcut pins when launcher supports pinning and reports UNSUPPORTED otherwise`() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val shortcutManager = context.getSystemService(ShortcutManager::class.java)
+        val shadow = shadowOf(shortcutManager)
+
+        shadow.setIsRequestPinShortcutSupported(false)
+        assertFalse(QuickAccessPinning.isPinShortcutSupported(context))
+        assertEquals(
+            ShortcutPinResult.UNSUPPORTED,
+            QuickAccessPinning.requestPinQuickMaskShortcut(context),
+        )
+
+        shadow.setIsRequestPinShortcutSupported(true)
+        assertTrue(QuickAccessPinning.isPinShortcutSupported(context))
+        assertEquals(
+            ShortcutPinResult.REQUESTED,
+            QuickAccessPinning.requestPinQuickMaskShortcut(context),
+        )
+        assertTrue(
+            "Expected quick_mask shortcut to be requested for pinning",
+            shortcutManager.pinnedShortcuts.any { it.id == QuickAccessPinning.QUICK_MASK_SHORTCUT_ID },
+        )
+    }
+}
