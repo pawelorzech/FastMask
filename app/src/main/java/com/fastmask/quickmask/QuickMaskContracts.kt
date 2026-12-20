@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import com.fastmask.MainActivity
 import java.util.UUID
 
@@ -82,26 +83,60 @@ internal fun createdNotificationId(maskId: String): Int =
 /** Distinct per mask so FLAG_UPDATE_CURRENT never rewrites another mask's Undo target. */
 internal fun undoRequestCode(maskId: String): Int = createdNotificationId(maskId)
 
+private const val LABEL_REQUEST_CODE_BASE: Int = 1_100_000_000
+private const val OPEN_DETAIL_REQUEST_CODE_BASE: Int = 1_600_000_000
+private const val PER_MASK_REQUEST_CODE_SPAN: Int = 500_000_000
+
+/** Distinct per mask and non-overlapping with [undoRequestCode] and [openDetailRequestCode]. */
+internal fun labelRequestCode(maskId: String): Int =
+    LABEL_REQUEST_CODE_BASE + (maskId.hashCode() and 0x3FFF_FFFF) % PER_MASK_REQUEST_CODE_SPAN
+
+/** Distinct per mask and non-overlapping with [undoRequestCode] and [labelRequestCode]. */
+internal fun openDetailRequestCode(maskId: String): Int =
+    OPEN_DETAIL_REQUEST_CODE_BASE + (maskId.hashCode() and 0x3FFF_FFFF) % PER_MASK_REQUEST_CODE_SPAN
+
 /** Flags for every PendingIntent here: immutable, so the system cannot rewrite where it goes. */
 internal const val QUICK_MASK_PENDING_FLAGS: Int =
     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
+/**
+ * Flags used ONLY on the explicit [QuickMaskLabelReceiver] PendingIntent:
+ * `RemoteInput` requires `FLAG_MUTABLE` on Android 12+ so SystemUI can attach
+ * the user's inline reply bundle.
+ */
+internal val QUICK_MASK_LABEL_PENDING_FLAGS: Int
+    get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    } else {
+        PendingIntent.FLAG_UPDATE_CURRENT
+    }
+
 internal const val EXTRA_QUICK_MASK_ID: String = "quick_mask_id"
+internal const val EXTRA_QUICK_MASK_COPIED: String = "com.fastmask.extra.QUICK_MASK_COPIED"
+internal const val KEY_QUICK_MASK_LABEL_TEXT: String = "com.fastmask.extra.QUICK_MASK_LABEL_TEXT"
 
 internal const val EXTRA_PENDING_ACTION: String = "com.fastmask.extra.PENDING_ACTION"
 internal const val EXTRA_QUICK_MASK_NONCE: String = "com.fastmask.extra.QUICK_MASK_NONCE"
 
 /**
  * Typed pending action attached to [MainActivity] handoff intents when Quick Mask
- * creation must wait behind [com.fastmask.ui.lock.AppLockGate].
+ * actions must wait behind [com.fastmask.ui.lock.AppLockGate].
  */
 internal enum class PendingQuickMaskAction(val wireValue: String) {
-    CREATE_MASK("create_mask");
+    CREATE_MASK("create_mask"),
+    OPEN_DETAIL("open_detail");
 
     companion object {
         fun fromWireValue(value: String?): PendingQuickMaskAction? =
             entries.firstOrNull { it.wireValue == value }
     }
+}
+
+internal sealed interface PendingQuickMaskPayload {
+    val nonce: String
+
+    data class CreateMask(override val nonce: String) : PendingQuickMaskPayload
+    data class OpenDetail(val maskId: String, override val nonce: String) : PendingQuickMaskPayload
 }
 
 /**
@@ -192,12 +227,78 @@ internal fun createPendingQuickMaskPendingIntent(
         QUICK_MASK_PENDING_FLAGS,
     )
 
-internal fun extractPendingQuickMaskNonce(intent: Intent?): String? {
+internal fun extractPendingQuickMaskPayload(intent: Intent?): PendingQuickMaskPayload? {
     if (intent == null) return null
-    val action = PendingQuickMaskAction.fromWireValue(intent.getStringExtra(EXTRA_PENDING_ACTION))
-    if (action != PendingQuickMaskAction.CREATE_MASK) return null
-    return intent.getStringExtra(EXTRA_QUICK_MASK_NONCE)?.takeIf { it.isNotBlank() }
+    val nonce = intent.getStringExtra(EXTRA_QUICK_MASK_NONCE)?.takeIf { it.isNotBlank() } ?: return null
+    return when (PendingQuickMaskAction.fromWireValue(intent.getStringExtra(EXTRA_PENDING_ACTION))) {
+        PendingQuickMaskAction.CREATE_MASK -> PendingQuickMaskPayload.CreateMask(nonce = nonce)
+        PendingQuickMaskAction.OPEN_DETAIL -> {
+            val maskId = intent.getStringExtra(EXTRA_QUICK_MASK_ID)?.takeIf { it.isNotBlank() } ?: return null
+            PendingQuickMaskPayload.OpenDetail(maskId = maskId, nonce = nonce)
+        }
+        null -> null
+    }
 }
+
+internal fun extractPendingQuickMaskNonce(intent: Intent?): String? =
+    (extractPendingQuickMaskPayload(intent) as? PendingQuickMaskPayload.CreateMask)?.nonce
+
+/**
+ * Explicit [MainActivity] launch intent carrying a verified one-time nonce to
+ * open `NavRoutes.emailDetail` for [maskId] after [com.fastmask.ui.lock.AppLockGate]
+ * unlocks. If the process restarted and the nonce expired, [MainActivity] ignores
+ * the extra and opens the root mask list safely.
+ */
+internal fun createOpenDetailLaunchIntent(
+    context: Context,
+    maskId: String,
+    nonce: String,
+): Intent =
+    createAppLaunchIntent(context)
+        .setData(
+            Uri.Builder()
+                .scheme("fastmask")
+                .authority("quickmask-detail")
+                .appendPath(maskId)
+                .appendPath(nonce)
+                .build()
+        )
+        .putExtra(EXTRA_PENDING_ACTION, PendingQuickMaskAction.OPEN_DETAIL.wireValue)
+        .putExtra(EXTRA_QUICK_MASK_ID, maskId)
+        .putExtra(EXTRA_QUICK_MASK_NONCE, nonce)
+
+internal fun createOpenDetailPendingIntent(
+    context: Context,
+    maskId: String,
+    nonce: String,
+): PendingIntent =
+    PendingIntent.getActivity(
+        context,
+        openDetailRequestCode(maskId),
+        createOpenDetailLaunchIntent(context, maskId, nonce),
+        QUICK_MASK_PENDING_FLAGS,
+    )
+
+/**
+ * Explicit broadcast PendingIntent for inline notification labeling.
+ * Uses [QUICK_MASK_LABEL_PENDING_FLAGS] (`FLAG_MUTABLE` on Android 12+) only
+ * because `RemoteInput` requires mutability; [QuickMaskLabelReceiver] stays
+ * `android:exported="false"`.
+ */
+internal fun createLabelPendingIntent(
+    context: Context,
+    maskId: String,
+    copied: Boolean,
+): PendingIntent =
+    PendingIntent.getBroadcast(
+        context,
+        labelRequestCode(maskId),
+        Intent(context, QuickMaskLabelReceiver::class.java)
+            .setData(Uri.Builder().scheme("fastmask").authority("quickmask-label").appendPath(maskId).build())
+            .putExtra(EXTRA_QUICK_MASK_ID, maskId)
+            .putExtra(EXTRA_QUICK_MASK_COPIED, copied),
+        QUICK_MASK_LABEL_PENDING_FLAGS,
+    )
 
 /**
  * The mask id is also encoded in the data URI: Intent.filterEquals ignores

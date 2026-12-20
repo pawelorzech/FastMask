@@ -1,4 +1,4 @@
-package com.fastmask.ui.navigation
+package com.fastmask.ui.routes
 
 import android.net.Uri
 import androidx.navigation.NavController

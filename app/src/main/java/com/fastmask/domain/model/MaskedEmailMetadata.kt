@@ -13,7 +13,8 @@ object MaskedEmailMetadata {
         val value = raw.trim()
         if (value.isEmpty()) return ""
 
-        val candidate = withAsciiHost(if (SCHEME.matchesAt(value, 0)) value else "https://$value")
+        val withScheme = if (SCHEME.matchesAt(value, 0)) value else "https://$value"
+        val candidate = withAsciiHost(stripPathQueryAndFragment(withScheme))
         val uri = runCatching { URI(candidate) }.getOrNull() ?: return null
         val scheme = uri.scheme?.lowercase(Locale.ROOT)
         if (scheme != "http" && scheme != "https") return null
@@ -27,6 +28,19 @@ object MaskedEmailMetadata {
 
     private val SCHEME = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")
     private val AUTHORITY = Regex("^([A-Za-z][A-Za-z0-9+.-]*://)([^/?#@]*)")
+
+    /**
+     * `normalizeForDomain` only keeps scheme and authority. Stripping the path, query, and fragment
+     * before `URI(...)` prevents valid HTTP(S) URLs with unescaped query or path characters such as
+     * `|`, `{`, `}`, or `^` from failing URI parsing.
+     */
+    private fun stripPathQueryAndFragment(url: String): String {
+        val separator = url.indexOf("://")
+        if (separator < 0) return url
+        val authorityStart = separator + 3
+        val delimiterIndex = url.indexOfAny(charArrayOf('/', '?', '#'), startIndex = authorityStart)
+        return if (delimiterIndex >= 0) url.substring(0, delimiterIndex) else url
+    }
 
     /**
      * java.net.URI does not take a non-ASCII host (it parses it as a registry authority and reports no host), so

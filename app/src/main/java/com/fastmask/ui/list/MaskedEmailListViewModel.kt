@@ -534,6 +534,7 @@ class MaskedEmailListViewModel @Inject constructor(
         rawEmails: List<MaskedEmail>,
         cachedAt: Instant?,
         userInitiated: Boolean,
+        error: UiError? = null,
     ) {
         val sorted = withContext(defaultDispatcher) { rawEmails.mostRecentFirst() }
         minuteEpochFlow.value = currentMinuteSec()
@@ -545,7 +546,11 @@ class MaskedEmailListViewModel @Inject constructor(
             it.copy(
                 isLoading = false,
                 cachedAt = cachedAt,
-                error = if (cachedAt != null || userInitiated || it.error?.action != UiErrorAction.NONE) null else it.error,
+                error = when {
+                    error != null -> error
+                    cachedAt != null || userInitiated || it.error?.action != UiErrorAction.NONE -> null
+                    else -> it.error
+                },
             )
         }
     }
@@ -575,7 +580,20 @@ class MaskedEmailListViewModel @Inject constructor(
                     cached != null && cached.masks.isNotEmpty() -> {
                         // Shown, never hidden: presenting stale masks as current
                         // would be a quiet lie about which addresses still exist.
-                        applyFetchedEmails(cached.masks, cachedAt = cached.cachedAt, userInitiated = userInitiated)
+                        // Only network failures fall back silently to the Offline banner;
+                        // non-network errors (e.g. revoked token, server error) still surface
+                        // via InlineErrorBanner so the user sees the sign-in or retry action.
+                        val fallbackError = if (error is IOException) {
+                            null
+                        } else {
+                            UiErrors.of(error, R.string.error_load_emails, retryable = true)
+                        }
+                        applyFetchedEmails(
+                            cached.masks,
+                            cachedAt = cached.cachedAt,
+                            userInitiated = userInitiated,
+                            error = fallbackError,
+                        )
                     }
                     userInitiated || current.emails.isEmpty() -> {
                         _uiState.update {

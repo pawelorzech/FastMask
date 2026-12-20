@@ -256,6 +256,12 @@
     <string name="quick_mask_created_title">Маску створено</string>
     <string name="quick_mask_created_body">Адресу скопійовано в буфер обміну</string>
     <string name="quick_mask_open">Відкрити</string>
+    <string name="quick_mask_label">Підписати</string>
+    <string name="quick_mask_label_hint">Домен або нотатка</string>
+    <string name="quick_mask_label_saved_title">Підпис збережено</string>
+    <string name="quick_mask_label_saved_body">Маску оновлено. Натисніть, щоб переглянути або змінити.</string>
+    <string name="quick_mask_label_failed">Не вдалося зберегти підпис. Спробуйте ще раз або відкрийте FastMask.</string>
+    <string name="quick_mask_label_unconfirmed">Не вдалося підтвердити оновлення підпису. Відкрийте FastMask для перевірки.</string>
     <string name="quick_mask_undo">Скасувати</string>
     <string name="quick_mask_undone">Маску видалено</string>
     <string name="quick_mask_undo_failed">Не вдалося видалити маску. Відкрийте FastMask і спробуйте ще раз.</string>
@@ -269,6 +275,13 @@
     <string name="update_ready_message">Завантажено нову версію FastMask. Перезапуск триватиме мить, ваші маски й налаштування збережуться.</string>
     <string name="update_ready_install">Перезапустити</string>
     <string name="update_ready_later">Пізніше</string>
+    <string name="quick_mask_notification_rationale_title">Увімкнути сповіщення швидкої маски?</string>
+    <string name="quick_mask_notification_rationale_message">FastMask надсилає сповіщення лише для підтвердження швидкої маски та показу кнопки «Скасувати». Ваша замаскована адреса ніколи не показується у сповіщеннях.</string>
+    <string name="quick_mask_notification_rationale_confirm">Дозволити</string>
+    <string name="quick_mask_notification_rationale_dismiss">Не зараз</string>
+    <string name="settings_quick_mask_notifications">Сповіщення швидкої маски</string>
+    <string name="settings_quick_mask_notifications_on">Увімкнено · Підтверджує нові маски та вмикає «Скасувати»</string>
+    <string name="settings_quick_mask_notifications_off">Вимкнено · Увімкніть для підтвердження швидкої маски та скасування</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">Вибрати</string>
     <string name="list_selection_close">Вийти з вибору</string>

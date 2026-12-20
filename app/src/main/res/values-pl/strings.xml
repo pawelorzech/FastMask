@@ -258,6 +258,12 @@
     <string name="quick_mask_created_title">Maska utworzona</string>
     <string name="quick_mask_created_body">Adres skopiowany do schowka</string>
     <string name="quick_mask_open">Otwórz</string>
+    <string name="quick_mask_label">Oznacz</string>
+    <string name="quick_mask_label_hint">Domena lub notatka</string>
+    <string name="quick_mask_label_saved_title">Etykieta zapisana</string>
+    <string name="quick_mask_label_saved_body">Maska zaktualizowana. Stuknij, aby wyświetlić lub edytować.</string>
+    <string name="quick_mask_label_failed">Nie udało się zapisać etykiety. Spróbuj ponownie lub otwórz FastMask.</string>
+    <string name="quick_mask_label_unconfirmed">Nie udało się potwierdzić aktualizacji etykiety. Otwórz FastMask, aby sprawdzić.</string>
     <string name="quick_mask_undo">Cofnij</string>
     <string name="quick_mask_undone">Maska usunięta</string>
     <string name="quick_mask_undo_failed">Nie udało się usunąć maski. Otwórz FastMask i spróbuj ponownie.</string>
@@ -271,6 +277,13 @@
     <string name="update_ready_message">Pobrano nową wersję FastMask. Ponowne uruchomienie zajmie chwilę, a Twoje maski i ustawienia zostaną zachowane.</string>
     <string name="update_ready_install">Uruchom ponownie</string>
     <string name="update_ready_later">Później</string>
+    <string name="quick_mask_notification_rationale_title">Włączyć powiadomienia szybkiej maski?</string>
+    <string name="quick_mask_notification_rationale_message">FastMask wysyła powiadomienia tylko po to, by potwierdzić szybką maskę i udostępnić przycisk Cofnij. Twój zamaskowany adres nigdy nie pojawia się w powiadomieniach.</string>
+    <string name="quick_mask_notification_rationale_confirm">Zezwól</string>
+    <string name="quick_mask_notification_rationale_dismiss">Nie teraz</string>
+    <string name="settings_quick_mask_notifications">Powiadomienia szybkiej maski</string>
+    <string name="settings_quick_mask_notifications_on">Włączone · Potwierdzają nowe maski i włączają Cofnij</string>
+    <string name="settings_quick_mask_notifications_off">Wyłączone · Włącz, aby mieć potwierdzenie i przycisk Cofnij</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">Zaznacz</string>
     <string name="list_selection_close">Zakończ zaznaczanie</string>
