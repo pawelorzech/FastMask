@@ -210,6 +210,33 @@ class SharedLinkParserTest {
         assertEquals("https://example.com", prefill?.forDomain)
     }
 
+    // --- unescaped characters in path, query and fragment -------------------
+
+    @Test
+    fun `shared urls with unescaped query and path characters still prefill their origin`() {
+        assertEquals(
+            "https://example.com",
+            SharedLinkParser.parse("https://example.com/search?filter=a|b&meta={1}^2")?.forDomain,
+        )
+        assertEquals(
+            "http://example.com:8080",
+            SharedLinkParser.parse("Check this: http://example.com:8080/items/{id}^1?sort=asc|desc")?.forDomain,
+        )
+        assertEquals(
+            "https://example.com",
+            SharedLinkParser.parse("example.com/search?q={a|b}^c")?.forDomain,
+        )
+        assertEquals(
+            "https://xn--kda4b0koi.example:8443",
+            SharedLinkParser.parse("https://żółć.example:8443/path/{1}?q=a|b^c")?.forDomain,
+        )
+    }
+
+    @Test
+    fun `shared url with userinfo is still rejected even with unescaped query characters`() {
+        assertNull(SharedLinkParser.parse("https://user@example.com/a?x=1|2"))
+    }
+
     // --- input types --------------------------------------------------------
 
     @Test
