@@ -6,6 +6,21 @@
     <string name="settings_privacy_section">Prywatność</string>
     <string name="settings_data_section">Dane</string>
     <string name="settings_about_section">O aplikacji</string>
+    <string name="settings_quick_access_section">Szybki dostęp</string>
+    <string name="settings_quick_access_demo_note">Szybkie tworzenie masek wymaga prawdziwego konta Fastmail. Zaloguj się, aby przypinać skróty i włączyć powiadomienia z przyciskiem Cofnij.</string>
+    <string name="settings_quick_access_tile_title">Kafelek Szybkich ustawień</string>
+    <string name="settings_quick_access_tile_description">Dodaj Nową maskę do Szybkich ustawień, aby tworzyć ją jednym dotknięciem</string>
+    <string name="settings_quick_access_tile_manual_summary">Dodaj Nową maskę z panelu edycji Szybkich ustawień</string>
+    <string name="settings_quick_access_tile_manual_instructions">Przesuń dwukrotnie palcem w dół od góry ekranu, dotknij przycisku edycji w Szybkich ustawieniach i przeciągnij Nową maskę do aktywnych kafelków.</string>
+    <string name="settings_quick_access_tile_added">Dodano kafelek Szybkich ustawień</string>
+    <string name="settings_quick_access_tile_already_added">Kafelek Szybkich ustawień jest już dodany</string>
+    <string name="settings_quick_access_shortcut_title">Skrót na ekranie głównym</string>
+    <string name="settings_quick_access_shortcut_description">Przypnij skrót Nowa maska bezpośrednio do ekranu głównego</string>
+    <string name="settings_quick_access_shortcut_manual_summary">Przytrzymaj ikonę FastMask, aby przeciągnąć Nową maskę na ekran główny</string>
+    <string name="settings_quick_access_shortcut_manual_instructions">Twój ekran główny nie obsługuje przypinania jednym dotknięciem. Przytrzymaj ikonę aplikacji FastMask, a następnie przeciągnij Nową maskę na ekran główny.</string>
+    <string name="settings_quick_access_shortcut_requested">Skrót gotowy do umieszczenia na ekranie głównym</string>
+    <string name="settings_quick_access_share_title">Udostępnij do FastMask</string>
+    <string name="settings_quick_access_share_description">Udostępnij dowolny link z przeglądarki do FastMask, aby automatycznie wypełnić domenę i adres URL</string>
     <string name="settings_licenses_title">Licencje open source</string>
     <string name="settings_licenses_description">Czcionki i ikony użyte w FastMask</string>
 </resources>

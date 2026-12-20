@@ -13,7 +13,7 @@
     <string name="login_instructions_title">如何获取您的 API 令牌：</string>
     <string name="login_instructions_step1">1. 登录 Fastmail 网页版</string>
     <string name="login_instructions_step2">2. 前往 设置 > 隐私与安全</string>
-    <string name="login_instructions_step3">3. 点击 集成 > API 令牌</string>
+    <string name="login_instructions_step3">已关联的应用和 API 令牌 → 管理 API 令牌</string>
     <string name="login_instructions_step4">4. 创建一个具有"隐藏邮箱"权限的新令牌</string>
     <string name="login_instructions_step5">5. 复制令牌并粘贴到上方</string>
     <string name="login_open_token_settings">打开 Fastmail 令牌设置</string>
@@ -269,6 +269,17 @@
     <string name="update_ready_message">已下载新版本的 FastMask。重新启动只需片刻，您的掩码和设置将保留。</string>
     <string name="update_ready_install">立即重新启动</string>
     <string name="update_ready_later">稍后</string>
+    <string name="email_list_no_matches_query">没有隐藏邮箱匹配您的搜索。</string>
+    <string name="email_list_no_matches_query_any">任何状态下都没有隐藏邮箱匹配您的搜索。</string>
+    <string name="email_list_no_matches_filter">“%1$s”中没有隐藏邮箱。</string>
+    <string name="email_list_show_all">显示全部</string>
+    <string name="email_list_show_all_matches">在全部中显示 (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%2$s 中有 %1$d 个</string>
+    <string name="email_list_result_count_other_statuses">%2$s 中 %1$d 个 · 全部中 %3$d 个</string>
+    <string name="email_list_result_count_none">所有状态下均无匹配项</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="other">“%1$s”中没有隐藏邮箱匹配您的搜索。全部中有 %2$d 个匹配项。</item>
+    </plurals>
     <string name="quick_mask_notification_rationale_title">开启快捷掩码通知？</string>
     <string name="quick_mask_notification_rationale_message">FastMask 仅发送通知以确认快捷掩码并提供撤销按钮。通知中绝不会显示您的掩码地址。</string>
     <string name="quick_mask_notification_rationale_confirm">允许</string>
@@ -276,6 +287,12 @@
     <string name="settings_quick_mask_notifications">快捷掩码通知</string>
     <string name="settings_quick_mask_notifications_on">已开启 · 确认新掩码并启用撤销</string>
     <string name="settings_quick_mask_notifications_off">已关闭 · 开启以接收快捷掩码确认和撤销按钮</string>
+    <string name="create_duplicate_banner_title">该域名已有掩码邮箱</string>
+    <string name="create_duplicate_banner_title_multiple">该域名已有 %1$d 个掩码邮箱</string>
+    <string name="create_duplicate_open_action">打开</string>
+    <string name="create_duplicate_copy_cd">复制现有掩码邮箱 %1$s</string>
+    <string name="create_duplicate_open_cd">打开现有掩码邮箱 %1$s</string>
+    <string name="email_list_create_for_query">为“%1$s”创建掩码</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">选择</string>
     <string name="list_selection_close">退出选择</string>

@@ -13,7 +13,7 @@
     <string name="login_instructions_title">APIトークンの取得方法：</string>
     <string name="login_instructions_step1">1. Fastmail Webアプリにログイン</string>
     <string name="login_instructions_step2">2. 設定 > プライバシーとセキュリティに移動</string>
-    <string name="login_instructions_step3">3. 連携 > APIトークンをクリック</string>
+    <string name="login_instructions_step3">連携アプリとAPIトークン → APIトークンを管理</string>
     <string name="login_instructions_step4">4. 「Masked Email」スコープで新しいトークンを作成</string>
     <string name="login_instructions_step5">5. トークンをコピーして上に貼り付け</string>
     <string name="login_open_token_settings">Fastmailのトークン設定を開く</string>
@@ -269,6 +269,17 @@
     <string name="update_ready_message">FastMask の新しいバージョンをダウンロードしました。再起動には少し時間がかかりますが、マスクと設定はそのまま保持されます。</string>
     <string name="update_ready_install">今すぐ再起動</string>
     <string name="update_ready_later">後で</string>
+    <string name="email_list_no_matches_query">検索条件に一致するマスクはありません。</string>
+    <string name="email_list_no_matches_query_any">どのステータスにも検索条件に一致するマスクはありません。</string>
+    <string name="email_list_no_matches_filter">「%1$s」にマスクはありません。</string>
+    <string name="email_list_show_all">すべて表示</string>
+    <string name="email_list_show_all_matches">すべてで表示 (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%2$sに%1$d件</string>
+    <string name="email_list_result_count_other_statuses">%2$sに%1$d件 · すべてに%3$d件</string>
+    <string name="email_list_result_count_none">すべてのステータスで0件</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="other">「%1$s」に一致するマスクはありません。すべてに%2$d件の一致があります。</item>
+    </plurals>
     <string name="quick_mask_notification_rationale_title">クイックマスク通知をオンにしますか？</string>
     <string name="quick_mask_notification_rationale_message">FastMaskはクイックマスクの確認と取り消しボタンの表示のみに通知を送信します。マスクされたアドレスは通知に表示されません。</string>
     <string name="quick_mask_notification_rationale_confirm">許可</string>
@@ -276,6 +287,12 @@
     <string name="settings_quick_mask_notifications">クイックマスク通知</string>
     <string name="settings_quick_mask_notifications_on">オン · 新しいマスクの確認と取り消しを有効化</string>
     <string name="settings_quick_mask_notifications_off">オフ · クイックマスクの確認と取り消しのためにオンにする</string>
+    <string name="create_duplicate_banner_title">このドメインの既存のマスク</string>
+    <string name="create_duplicate_banner_title_multiple">このドメインに既存のマスクが %1$d 件あります</string>
+    <string name="create_duplicate_open_action">開く</string>
+    <string name="create_duplicate_copy_cd">既存のマスク %1$s をコピー</string>
+    <string name="create_duplicate_open_cd">既存のマスク %1$s を開く</string>
+    <string name="email_list_create_for_query">「%1$s」のマスクを作成</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">選択</string>
     <string name="list_selection_close">選択を終了</string>

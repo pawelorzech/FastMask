@@ -13,7 +13,7 @@
     <string name="login_instructions_title">วิธีรับโทเค็น API:</string>
     <string name="login_instructions_step1">1. เข้าสู่ระบบแอป Fastmail บนเว็บ</string>
     <string name="login_instructions_step2">2. ไปที่ ตั้งค่า > ความเป็นส่วนตัวและความปลอดภัย</string>
-    <string name="login_instructions_step3">3. คลิก การเชื่อมต่อ > โทเค็น API</string>
+    <string name="login_instructions_step3">แอปที่เชื่อมต่อและโทเค็น API → จัดการโทเค็น API</string>
     <string name="login_instructions_step4">4. สร้างโทเค็นใหม่ที่มีขอบเขต \"Masked Email\"</string>
     <string name="login_instructions_step5">5. คัดลอกโทเค็นและวางด้านบน</string>
     <string name="login_open_token_settings">เปิดการตั้งค่าโทเค็นของ Fastmail</string>
@@ -269,6 +269,17 @@
     <string name="update_ready_message">ดาวน์โหลด FastMask เวอร์ชันใหม่แล้ว การรีสตาร์ทใช้เวลาครู่เดียว และมาสก์กับการตั้งค่าของคุณจะยังคงอยู่</string>
     <string name="update_ready_install">รีสตาร์ทตอนนี้</string>
     <string name="update_ready_later">ภายหลัง</string>
+    <string name="email_list_no_matches_query">ไม่มีมาสก์ที่ตรงกับการค้นหาของคุณ</string>
+    <string name="email_list_no_matches_query_any">ไม่มีมาสก์ที่ตรงกับการค้นหาของคุณในสถานะใดเลย</string>
+    <string name="email_list_no_matches_filter">ไม่มีมาสก์ใน%1$s</string>
+    <string name="email_list_show_all">แสดงทั้งหมด</string>
+    <string name="email_list_show_all_matches">แสดงในทั้งหมด (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%1$d รายการใน%2$s</string>
+    <string name="email_list_result_count_other_statuses">%1$d ใน%2$s · %3$d ในทั้งหมด</string>
+    <string name="email_list_result_count_none">0 รายการในทุกสถานะ</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="other">ไม่มีมาสก์ใน%1$sที่ตรงกับการค้นหาของคุณ พบ %2$d รายการในทั้งหมด</item>
+    </plurals>
     <string name="quick_mask_notification_rationale_title">เปิดการแจ้งเตือนหน้ากากด่วนหรือไม่?</string>
     <string name="quick_mask_notification_rationale_message">FastMask จะส่งการแจ้งเตือนเพื่อยืนยันหน้ากากด่วนและแสดงปุ่มเลิกทำเท่านั้น ที่อยู่ที่ซ่อนของคุณจะไม่แสดงในการแจ้งเตือน</string>
     <string name="quick_mask_notification_rationale_confirm">อนุญาต</string>
@@ -276,6 +287,12 @@
     <string name="settings_quick_mask_notifications">การแจ้งเตือนหน้ากากด่วน</string>
     <string name="settings_quick_mask_notifications_on">เปิด · ยืนยันหน้ากากใหม่และเปิดใช้งานปุ่มเลิกทำ</string>
     <string name="settings_quick_mask_notifications_off">ปิด · เปิดเพื่อรับการยืนยันหน้ากากด่วนและปุ่มเลิกทำ</string>
+    <string name="create_duplicate_banner_title">มีมาสก์อยู่แล้วสำหรับโดเมนนี้</string>
+    <string name="create_duplicate_banner_title_multiple">มีมาสก์อยู่แล้ว %1$d รายการสำหรับโดเมนนี้</string>
+    <string name="create_duplicate_open_action">เปิด</string>
+    <string name="create_duplicate_copy_cd">คัดลอกมาสก์ที่มีอยู่ %1$s</string>
+    <string name="create_duplicate_open_cd">เปิดมาสก์ที่มีอยู่ %1$s</string>
+    <string name="email_list_create_for_query">สร้างมาสก์สำหรับ \'%1$s\'</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">เลือก</string>
     <string name="list_selection_close">ออกจากการเลือก</string>

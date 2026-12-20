@@ -136,27 +136,114 @@ class MaskedEmailCache internal constructor(
         synchronized(stateLock) {
             if (!guard.isCurrent(generation)) return
             if (!guard.claimWrite(ticket)) return
-            memoryCache = MemoryEntry(
-                owner = owner,
-                fileLength = UNWRITTEN_FILE_STAT,
-                lastModified = UNWRITTEN_FILE_STAT,
-                masks = cachedMasks,
-                jmapState = jmapState,
-                masksById = masksById,
-                generation = generation,
-                ticket = ticket,
-            )
-            pendingWrite = PendingWrite(
-                masks = masks,
-                owner = owner,
-                now = now,
-                generation = generation,
-                ticket = ticket,
-                cachedMasks = cachedMasks,
-                jmapState = jmapState,
-                masksById = masksById,
-            )
-            ensureWriterScheduledLocked()
+            enqueueLocked(masks, owner, now, generation, ticket, jmapState, cachedMasks, masksById)
+        }
+    }
+
+    private fun enqueueLocked(
+        masks: List<MaskedEmail>,
+        owner: String,
+        now: Instant,
+        generation: Long,
+        ticket: Long,
+        jmapState: String?,
+        cachedMasks: CachedMasks = CachedMasks(masks = masks, cachedAt = now),
+        masksById: Map<String, MaskedEmail> = masks.associateBy { it.id },
+    ) {
+        memoryCache = MemoryEntry(
+            owner = owner,
+            fileLength = UNWRITTEN_FILE_STAT,
+            lastModified = UNWRITTEN_FILE_STAT,
+            masks = cachedMasks,
+            jmapState = jmapState,
+            masksById = masksById,
+            generation = generation,
+            ticket = ticket,
+        )
+        pendingWrite = PendingWrite(
+            masks = masks,
+            owner = owner,
+            now = now,
+            generation = generation,
+            ticket = ticket,
+            cachedMasks = cachedMasks,
+            jmapState = jmapState,
+            masksById = masksById,
+        )
+        ensureWriterScheduledLocked()
+    }
+
+    /**
+     * Patches a single mask into an existing cached snapshot for [owner] without
+     * fabricating a partial snapshot when none exists yet.
+     */
+    fun upsert(owner: String, mask: MaskedEmail) {
+        patch(owner) { masks ->
+            val index = masks.indexOfFirst { it.id == mask.id }
+            if (index >= 0) {
+                masks.toMutableList().apply { set(index, mask) }
+            } else {
+                masks + mask
+            }
+        }
+    }
+
+    /**
+     * Removes a destroyed mask from an existing cached snapshot for [owner].
+     */
+    fun remove(owner: String, id: String) {
+        patch(owner) { masks ->
+            val filtered = masks.filterNot { it.id == id }
+            if (filtered.size == masks.size) null else filtered
+        }
+    }
+
+    private fun patch(owner: String, transform: (List<MaskedEmail>) -> List<MaskedEmail>?) {
+        synchronized(stateLock) {
+            val generation = guard.current()
+            val current = memoryCache
+            if (current != null && current.owner == owner && current.generation == generation) {
+                val updated = transform(current.masks.masks) ?: return
+                val ticket = guard.nextTicket()
+                if (!guard.claimWrite(ticket)) return
+                enqueueLocked(updated, owner, current.masks.cachedAt, generation, ticket, current.jmapState)
+                return
+            }
+        }
+
+        synchronized(diskLock) {
+            val generation = synchronized(stateLock) {
+                val gen = guard.current()
+                val current = memoryCache
+                if (current != null && current.owner == owner && current.generation == gen) {
+                    val updated = transform(current.masks.masks) ?: return
+                    val ticket = guard.nextTicket()
+                    if (!guard.claimWrite(ticket)) return
+                    enqueueLocked(updated, owner, current.masks.cachedAt, gen, ticket, current.jmapState)
+                    return
+                }
+                gen
+            }
+
+            val diskState = readWithState(owner) ?: return
+
+            synchronized(stateLock) {
+                if (!guard.isCurrent(generation)) return
+                val current = memoryCache
+                val baseMasks: CachedMasks
+                val baseJmapState: String?
+                if (current != null && current.owner == owner && current.generation == generation) {
+                    baseMasks = current.masks
+                    baseJmapState = current.jmapState
+                } else {
+                    baseMasks = diskState.masks
+                    baseJmapState = diskState.jmapState
+                }
+                val updated = transform(baseMasks.masks) ?: return
+                val ticket = guard.nextTicket()
+                if (!guard.claimWrite(ticket)) return
+                enqueueLocked(updated, owner, baseMasks.cachedAt, generation, ticket, baseJmapState)
+            }
         }
     }
 

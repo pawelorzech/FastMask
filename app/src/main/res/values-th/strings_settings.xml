@@ -6,6 +6,21 @@
     <string name="settings_privacy_section">ความเป็นส่วนตัว</string>
     <string name="settings_data_section">ข้อมูล</string>
     <string name="settings_about_section">เกี่ยวกับ</string>
+    <string name="settings_quick_access_section">การเข้าถึงด่วน</string>
+    <string name="settings_quick_access_demo_note">การสร้างมาสก์ด่วนต้องใช้บัญชี Fastmail จริง ลงชื่อเข้าใช้เพื่อปักหมุดทางลัดและเปิดการแจ้งเตือนพร้อมปุ่มเลิกทำ</string>
+    <string name="settings_quick_access_tile_title">ไทล์การตั้งค่าด่วน</string>
+    <string name="settings_quick_access_tile_description">เพิ่ม มาสก์ใหม่ ไปยังการตั้งค่าด่วนเพื่อสร้างได้ในแตะเดียว</string>
+    <string name="settings_quick_access_tile_manual_summary">เพิ่ม มาสก์ใหม่ จากแผงแก้ไขการตั้งค่าด่วนของคุณ</string>
+    <string name="settings_quick_access_tile_manual_instructions">ปัดลงสองครั้งจากด้านบนของหน้าจอ แตะปุ่มแก้ไขในการตั้งค่าด่วน แล้วลาก มาสก์ใหม่ ไปยังไทล์ที่ใช้งานอยู่</string>
+    <string name="settings_quick_access_tile_added">เพิ่มไทล์การตั้งค่าด่วนแล้ว</string>
+    <string name="settings_quick_access_tile_already_added">เพิ่มไทล์การตั้งค่าด่วนไว้แล้ว</string>
+    <string name="settings_quick_access_shortcut_title">ทางลัดบนหน้าจอหลัก</string>
+    <string name="settings_quick_access_shortcut_description">ปักหมุดทางลัด มาสก์ใหม่ ลงบนหน้าจอหลักของคุณโดยตรง</string>
+    <string name="settings_quick_access_shortcut_manual_summary">แตะค้างที่ไอคอน FastMask เพื่อลาก มาสก์ใหม่ ไปยังหน้าจอหลัก</string>
+    <string name="settings_quick_access_shortcut_manual_instructions">ตัวเปิดแอปของคุณไม่รองรับการปักหมุดในแตะเดียว แตะค้างที่ไอคอนแอป FastMask แล้วลาก มาสก์ใหม่ ไปวางบนหน้าจอหลัก</string>
+    <string name="settings_quick_access_shortcut_requested">ทางลัดพร้อมวางบนหน้าจอหลักของคุณแล้ว</string>
+    <string name="settings_quick_access_share_title">แชร์ไปยัง FastMask</string>
+    <string name="settings_quick_access_share_description">แชร์ลิงก์ใดก็ได้จากเบราว์เซอร์ไปยัง FastMask เพื่อกรอกโดเมนและ URL ล่วงหน้า</string>
     <string name="settings_licenses_title">สัญญาอนุญาตโอเพนซอร์ส</string>
     <string name="settings_licenses_description">ฟอนต์และไอคอนที่ใช้ใน FastMask</string>
 </resources>

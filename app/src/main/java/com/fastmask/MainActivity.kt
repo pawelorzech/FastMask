@@ -52,6 +52,7 @@ import com.fastmask.core.runSuspendCatching
 import com.fastmask.data.local.AppLockStore
 import com.fastmask.data.local.SettingsDataStore
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.ProRepository
 import com.fastmask.quickmask.NotificationPrompt
@@ -86,6 +87,9 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var sessionRepository: SessionRepository
+
+    @Inject
+    lateinit var maskedEmailRepository: MaskedEmailRepository
 
     @Inject
     lateinit var settingsDataStore: SettingsDataStore
@@ -331,6 +335,9 @@ class MainActivity : AppCompatActivity() {
                                     signedIn = signedIn,
                                     locked = locked,
                                     navController = navController,
+                                    loadCachedMasks = {
+                                        maskedEmailRepository.cachedMaskedEmails()?.masks.orEmpty()
+                                    },
                                 )
                                 RoutePendingQuickMask(
                                     pending = pendingQuickMask,

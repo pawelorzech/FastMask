@@ -205,20 +205,41 @@ class JmapApi @Inject constructor(
         token: String,
         id: String,
         params: UpdateMaskedEmailParams
-    ): Result<Unit> = remote {
+    ): Result<MaskedEmailDto?> = remote {
         val updateObject = params.toUpdateJson()
 
-        val response = call<MaskedEmailSetResponse>(token, "MaskedEmail/set") {
-            put("update", buildJsonObject { put(id, updateObject) })
-        }
+        val responses = executeBatch(
+            token = token,
+            calls = listOf(
+                JmapMethodCall(method = "MaskedEmail/set", callId = SET_CALL_ID) {
+                    put("update", buildJsonObject { put(id, updateObject) })
+                },
+                JmapMethodCall(method = "MaskedEmail/get", callId = GET_CALL_ID) {
+                    put("ids", buildJsonArray { add(JsonPrimitive(id)) })
+                    putProperties()
+                },
+            ),
+        )
 
-        response.notUpdated?.get(id)?.let { error ->
+        val setResponse = responses.decodeCall<MaskedEmailSetResponse>(SET_CALL_ID)
+
+        setResponse.notUpdated?.get(id)?.let { error ->
             throw jmapSetException("Failed to update", error)
         }
 
-        if (response.updated?.containsKey(id) != true) {
+        if (setResponse.updated?.containsKey(id) != true) {
             throw JmapException("Update not confirmed by server - ID not found in updated response")
         }
+
+        // MaskedEmail/set is confirmed. If the batched MaskedEmail/get failed, was omitted,
+        // or did not include the id, degrade safely to null without losing the confirmed mutation.
+        val getResponse = responses[GET_CALL_ID] ?: return@remote null
+        if (getResponse.name == "error") {
+            return@remote null
+        }
+        runCatching {
+            json.decodeFromJsonElement<MaskedEmailGetResponse>(getResponse.data).list.firstOrNull { it.id == id }
+        }.getOrNull()
     }
 
     suspend fun updateMaskedEmails(
@@ -395,6 +416,8 @@ class JmapApi @Inject constructor(
         const val CREATE_ID = "new1"
         const val BATCH_UPDATE_CHUNK_SIZE = 50
         const val SINGLE_CALL_ID = "0"
+        const val SET_CALL_ID = "0"
+        const val GET_CALL_ID = "1"
         const val CHANGES_CALL_ID = "c0"
         const val CREATED_GET_CALL_ID = "c1"
         const val UPDATED_GET_CALL_ID = "c2"

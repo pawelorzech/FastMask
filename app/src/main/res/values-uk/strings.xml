@@ -13,7 +13,7 @@
     <string name="login_instructions_title">Як отримати API токен:</string>
     <string name="login_instructions_step1">1. Увійдіть у веб-застосунок Fastmail</string>
     <string name="login_instructions_step2">2. Перейдіть до Налаштування > Конфіденційність і безпека</string>
-    <string name="login_instructions_step3">3. Натисніть Інтеграції > API токени</string>
+    <string name="login_instructions_step3">Підключені додатки та API-токени → Керування API-токенами</string>
     <string name="login_instructions_step4">4. Створіть новий токен з правами \"Masked Email\"</string>
     <string name="login_instructions_step5">5. Скопіюйте токен і вставте вище</string>
     <string name="login_open_token_settings">Відкрити налаштування токенів Fastmail</string>
@@ -275,6 +275,20 @@
     <string name="update_ready_message">Завантажено нову версію FastMask. Перезапуск триватиме мить, ваші маски й налаштування збережуться.</string>
     <string name="update_ready_install">Перезапустити</string>
     <string name="update_ready_later">Пізніше</string>
+    <string name="email_list_no_matches_query">Жодна маска не відповідає пошуку.</string>
+    <string name="email_list_no_matches_query_any">Жодна маска в жодному статусі не відповідає пошуку.</string>
+    <string name="email_list_no_matches_filter">Немає масок у розділі «%1$s».</string>
+    <string name="email_list_show_all">Показати всі</string>
+    <string name="email_list_show_all_matches">Показати в Усіх (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%1$d у «%2$s»</string>
+    <string name="email_list_result_count_other_statuses">%1$d у «%2$s» · %3$d в Усіх</string>
+    <string name="email_list_result_count_none">0 збігів у всіх статусах</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="one">У розділі «%1$s» немає масок за вашим запитом. %2$d збіг в Усіх.</item>
+        <item quantity="few">У розділі «%1$s» немає масок за вашим запитом. %2$d збіги в Усіх.</item>
+        <item quantity="many">У розділі «%1$s» немає масок за вашим запитом. %2$d збігів в Усіх.</item>
+        <item quantity="other">У розділі «%1$s» немає масок за вашим запитом. %2$d збігу в Усіх.</item>
+    </plurals>
     <string name="quick_mask_notification_rationale_title">Увімкнути сповіщення швидкої маски?</string>
     <string name="quick_mask_notification_rationale_message">FastMask надсилає сповіщення лише для підтвердження швидкої маски та показу кнопки «Скасувати». Ваша замаскована адреса ніколи не показується у сповіщеннях.</string>
     <string name="quick_mask_notification_rationale_confirm">Дозволити</string>
@@ -282,6 +296,12 @@
     <string name="settings_quick_mask_notifications">Сповіщення швидкої маски</string>
     <string name="settings_quick_mask_notifications_on">Увімкнено · Підтверджує нові маски та вмикає «Скасувати»</string>
     <string name="settings_quick_mask_notifications_off">Вимкнено · Увімкніть для підтвердження швидкої маски та скасування</string>
+    <string name="create_duplicate_banner_title">Для цього домену вже є маска</string>
+    <string name="create_duplicate_banner_title_multiple">Для цього домену вже є маски: %1$d</string>
+    <string name="create_duplicate_open_action">Відкрити</string>
+    <string name="create_duplicate_copy_cd">Копіювати наявну маску %1$s</string>
+    <string name="create_duplicate_open_cd">Відкрити наявну маску %1$s</string>
+    <string name="email_list_create_for_query">Створити маску для «%1$s»</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">Вибрати</string>
     <string name="list_selection_close">Вийти з вибору</string>

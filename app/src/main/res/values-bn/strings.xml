@@ -13,7 +13,7 @@
     <string name="login_instructions_title">কীভাবে আপনার API টোকেন পাবেন:</string>
     <string name="login_instructions_step1">১. Fastmail ওয়েব অ্যাপে লগইন করুন</string>
     <string name="login_instructions_step2">২. সেটিংস > প্রাইভেসি এবং সিকিউরিটিতে যান</string>
-    <string name="login_instructions_step3">৩. ইন্টিগ্রেশন > API টোকেনে ক্লিক করুন</string>
+    <string name="login_instructions_step3">সংযুক্ত অ্যাপ ও API টোকেন → API টোকেন পরিচালনা করুন</string>
     <string name="login_instructions_step4">৪. \"Masked Email\" স্কোপ সহ একটি নতুন টোকেন তৈরি করুন</string>
     <string name="login_instructions_step5">৫. টোকেন কপি করুন এবং উপরে পেস্ট করুন</string>
     <string name="login_open_token_settings">Fastmail টোকেন সেটিংস খুলুন</string>
@@ -271,6 +271,18 @@
     <string name="update_ready_message">FastMask-এর নতুন সংস্করণ ডাউনলোড হয়েছে। পুনরায় চালু হতে এক মুহূর্ত লাগবে, আপনার মাস্ক ও সেটিংস সংরক্ষিত থাকবে।</string>
     <string name="update_ready_install">এখনই পুনরায় চালু করুন</string>
     <string name="update_ready_later">পরে</string>
+    <string name="email_list_no_matches_query">আপনার অনুসন্ধানের সাথে কোনো মাস্ক মেলেনি।</string>
+    <string name="email_list_no_matches_query_any">কোনো অবস্থাতেই আপনার অনুসন্ধানের সাথে কোনো মাস্ক মেলেনি।</string>
+    <string name="email_list_no_matches_filter">%1$s-এ কোনো মাস্ক নেই।</string>
+    <string name="email_list_show_all">সব দেখান</string>
+    <string name="email_list_show_all_matches">সব-এ দেখান (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%2$s-এ %1$dটি</string>
+    <string name="email_list_result_count_other_statuses">%2$s-এ %1$dটি · সব-এ %3$dটি</string>
+    <string name="email_list_result_count_none">কোনো অবস্থাতেই ০টি মিল</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="one">%1$s-এ আপনার অনুসন্ধানের সাথে কোনো মাস্ক মেলেনি। সব-এ %2$dটি মিল রয়েছে।</item>
+        <item quantity="other">%1$s-এ আপনার অনুসন্ধানের সাথে কোনো মাস্ক মেলেনি। সব-এ %2$dটি মিল রয়েছে।</item>
+    </plurals>
     <string name="quick_mask_notification_rationale_title">দ্রুত মাস্ক বিজ্ঞপ্তি চালু করবেন?</string>
     <string name="quick_mask_notification_rationale_message">FastMask কেবল দ্রুত মাস্ক নিশ্চিত করতে এবং পূর্বাবস্থায় ফেরার বোতাম দেখাতে বিজ্ঞপ্তি পাঠায়। বিজ্ঞপ্তিতে আপনার মাস্ক করা ঠিকানা কখনোই দেখানো হয় না।</string>
     <string name="quick_mask_notification_rationale_confirm">অনুমতি দিন</string>
@@ -278,6 +290,12 @@
     <string name="settings_quick_mask_notifications">দ্রুত মাস্ক বিজ্ঞপ্তি</string>
     <string name="settings_quick_mask_notifications_on">চালু · নতুন মাস্ক নিশ্চিত করে এবং পূর্বাবস্থায় ফেরানো সক্রিয় করে</string>
     <string name="settings_quick_mask_notifications_off">বন্ধ · দ্রুত মাস্ক নিশ্চিতকরণ ও পূর্বাবস্থায় ফেরাতে চালু করুন</string>
+    <string name="create_duplicate_banner_title">এই ডোমেইনের জন্য বিদ্যমান মাস্ক</string>
+    <string name="create_duplicate_banner_title_multiple">এই ডোমেইনের জন্য %1$dটি বিদ্যমান মাস্ক</string>
+    <string name="create_duplicate_open_action">খুলুন</string>
+    <string name="create_duplicate_copy_cd">বিদ্যমান মাস্ক %1$s কপি করুন</string>
+    <string name="create_duplicate_open_cd">বিদ্যমান মাস্ক %1$s খুলুন</string>
+    <string name="email_list_create_for_query">\'%1$s\'-এর জন্য মাস্ক তৈরি করুন</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">নির্বাচন করুন</string>
     <string name="list_selection_close">নির্বাচন বন্ধ করুন</string>

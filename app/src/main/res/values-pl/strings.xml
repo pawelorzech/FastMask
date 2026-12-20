@@ -17,7 +17,7 @@
     <string name="login_instructions_title">Jak uzyskać token API</string>
     <string name="login_instructions_step1">Zaloguj się do Fastmail w przeglądarce</string>
     <string name="login_instructions_step2">Ustawienia → Prywatność i bezpieczeństwo</string>
-    <string name="login_instructions_step3">Integracje → Tokeny API</string>
+    <string name="login_instructions_step3">Połączone aplikacje i tokeny API → Zarządzaj tokenami API</string>
     <string name="login_instructions_step4">Utwórz token z zakresem Masked Email</string>
     <string name="login_instructions_step5">Wklej go tutaj</string>
     <string name="login_open_token_settings">Otwórz ustawienia tokenów Fastmail</string>
@@ -277,6 +277,20 @@
     <string name="update_ready_message">Pobrano nową wersję FastMask. Ponowne uruchomienie zajmie chwilę, a Twoje maski i ustawienia zostaną zachowane.</string>
     <string name="update_ready_install">Uruchom ponownie</string>
     <string name="update_ready_later">Później</string>
+    <string name="email_list_no_matches_query">Żadna maska nie pasuje do wyszukiwania.</string>
+    <string name="email_list_no_matches_query_any">Żadna maska w żadnym statusie nie pasuje do wyszukiwania.</string>
+    <string name="email_list_no_matches_filter">Brak masek w kategorii %1$s.</string>
+    <string name="email_list_show_all">Pokaż wszystkie</string>
+    <string name="email_list_show_all_matches">Pokaż we Wszystkich (%1$d)</string>
+    <string name="email_list_result_count_in_filter">%1$d w %2$s</string>
+    <string name="email_list_result_count_other_statuses">%1$d w %2$s · %3$d we Wszystkich</string>
+    <string name="email_list_result_count_none">0 wyników we wszystkich statusach</string>
+    <plurals name="email_list_no_matches_other_statuses">
+        <item quantity="one">Brak masek w kategorii %1$s pasujących do wyszukiwania. %2$d wynik we Wszystkich.</item>
+        <item quantity="few">Brak masek w kategorii %1$s pasujących do wyszukiwania. %2$d wyniki we Wszystkich.</item>
+        <item quantity="many">Brak masek w kategorii %1$s pasujących do wyszukiwania. %2$d wyników we Wszystkich.</item>
+        <item quantity="other">Brak masek w kategorii %1$s pasujących do wyszukiwania. %2$d wyniku we Wszystkich.</item>
+    </plurals>
     <string name="quick_mask_notification_rationale_title">Włączyć powiadomienia szybkiej maski?</string>
     <string name="quick_mask_notification_rationale_message">FastMask wysyła powiadomienia tylko po to, by potwierdzić szybką maskę i udostępnić przycisk Cofnij. Twój zamaskowany adres nigdy nie pojawia się w powiadomieniach.</string>
     <string name="quick_mask_notification_rationale_confirm">Zezwól</string>
@@ -284,6 +298,12 @@
     <string name="settings_quick_mask_notifications">Powiadomienia szybkiej maski</string>
     <string name="settings_quick_mask_notifications_on">Włączone · Potwierdzają nowe maski i włączają Cofnij</string>
     <string name="settings_quick_mask_notifications_off">Wyłączone · Włącz, aby mieć potwierdzenie i przycisk Cofnij</string>
+    <string name="create_duplicate_banner_title">Istniejąca maska dla tej domeny</string>
+    <string name="create_duplicate_banner_title_multiple">%1$d istniejące maski dla tej domeny</string>
+    <string name="create_duplicate_open_action">Otwórz</string>
+    <string name="create_duplicate_copy_cd">Kopiuj istniejącą maskę %1$s</string>
+    <string name="create_duplicate_open_cd">Otwórz istniejącą maskę %1$s</string>
+    <string name="email_list_create_for_query">Utwórz maskę dla „%1$s”</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">Zaznacz</string>
     <string name="list_selection_close">Zakończ zaznaczanie</string>
