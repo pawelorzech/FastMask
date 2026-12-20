@@ -29,6 +29,7 @@ import com.fastmask.ui.theme.FastMaskTheme
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -61,6 +62,7 @@ class MaskedEmailListAutoCopyUiTest {
         maskedEmailRepository = repo,
         sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
         savedStateHandle = SavedStateHandle(),
+        defaultDispatcher = Dispatchers.Unconfined,
     )
 
     @Test
