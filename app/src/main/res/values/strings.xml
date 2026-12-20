@@ -17,7 +17,7 @@
     <string name="login_instructions_title">How to get your API token</string>
     <string name="login_instructions_step1">Log in to Fastmail on the web</string>
     <string name="login_instructions_step2">Open Settings → Privacy &amp; Security</string>
-    <string name="login_instructions_step3">Integrations → API tokens</string>
+    <string name="login_instructions_step3">Connected apps &amp; API tokens → Manage API tokens</string>
     <string name="login_instructions_step4">Create a token with Masked Email scope</string>
     <string name="login_instructions_step5">Paste it here</string>
     <string name="login_open_token_settings">Open Fastmail token settings</string>

@@ -13,7 +13,7 @@
     <string name="login_instructions_title">如何获取您的 API 令牌：</string>
     <string name="login_instructions_step1">1. 登录 Fastmail 网页版</string>
     <string name="login_instructions_step2">2. 前往 设置 > 隐私与安全</string>
-    <string name="login_instructions_step3">3. 点击 集成 > API 令牌</string>
+    <string name="login_instructions_step3">已关联的应用和 API 令牌 → 管理 API 令牌</string>
     <string name="login_instructions_step4">4. 创建一个具有"隐藏邮箱"权限的新令牌</string>
     <string name="login_instructions_step5">5. 复制令牌并粘贴到上方</string>
     <string name="login_open_token_settings">打开 Fastmail 令牌设置</string>

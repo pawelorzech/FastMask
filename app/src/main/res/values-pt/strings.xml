@@ -13,7 +13,7 @@
     <string name="login_instructions_title">Como obter seu token de API:</string>
     <string name="login_instructions_step1">1. Faça login no aplicativo web do Fastmail</string>
     <string name="login_instructions_step2">2. Vá para Configurações > Privacidade e Segurança</string>
-    <string name="login_instructions_step3">3. Clique em Integrações > Tokens de API</string>
+    <string name="login_instructions_step3">Aplicativos conectados e tokens de API → Gerenciar tokens de API</string>
     <string name="login_instructions_step4">4. Crie um novo token com o escopo \"Masked Email\"</string>
     <string name="login_instructions_step5">5. Copie o token e cole acima</string>
     <string name="login_open_token_settings">Abrir as configurações de tokens do Fastmail</string>

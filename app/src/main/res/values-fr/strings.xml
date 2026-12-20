@@ -13,7 +13,7 @@
     <string name="login_instructions_title">Comment obtenir votre jeton API :</string>
     <string name="login_instructions_step1">1. Connectez-vous à l\'application web Fastmail</string>
     <string name="login_instructions_step2">2. Allez dans Paramètres > Confidentialité et sécurité</string>
-    <string name="login_instructions_step3">3. Cliquez sur Intégrations > Jetons API</string>
+    <string name="login_instructions_step3">Applications connectées et jetons API → Gérer les jetons API</string>
     <string name="login_instructions_step4">4. Créez un nouveau jeton avec la portée \"Masked Email\"</string>
     <string name="login_instructions_step5">5. Copiez le jeton et collez-le ci-dessus</string>
     <string name="login_open_token_settings">Ouvrir les réglages des jetons Fastmail</string>
