@@ -17,8 +17,24 @@ enum class EmailFilter(
     fun matches(email: MaskedEmail): Boolean = admits(email)
 
     companion object {
-        fun countsOf(emails: List<MaskedEmail>): Map<EmailFilter, Int> =
-            entries.associateWith { filter -> emails.count(filter::matches) }
+        fun countsOf(emails: List<MaskedEmail>): Map<EmailFilter, Int> {
+            var enabled = 0
+            var disabled = 0
+            var deleted = 0
+            for (email in emails) {
+                when (email.state) {
+                    EmailState.ENABLED, EmailState.PENDING -> enabled++
+                    EmailState.DISABLED -> disabled++
+                    EmailState.DELETED -> deleted++
+                }
+            }
+            return mapOf(
+                ALL to emails.size,
+                ENABLED to enabled,
+                DISABLED to disabled,
+                DELETED to deleted,
+            )
+        }
     }
 }
 
