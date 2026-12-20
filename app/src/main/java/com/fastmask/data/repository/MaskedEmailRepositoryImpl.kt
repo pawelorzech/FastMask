@@ -16,6 +16,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.model.normalized
+import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +25,7 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import javax.inject.Inject
@@ -49,12 +51,28 @@ class MaskedEmailRepositoryImpl @Inject constructor(
     @ApplicationScope private val appScope: CoroutineScope,
 ) : MaskedEmailRepository {
 
-    private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
-    override val changes: Flow<Unit> = _changes.asSharedFlow()
+    private val _changes = MutableSharedFlow<MaskedEmailChange>(
+        extraBufferCapacity = CHANGES_BUFFER_CAPACITY,
+        onBufferOverflow = BufferOverflow.SUSPEND,
+    )
+    override val changes: Flow<MaskedEmailChange> = _changes.asSharedFlow()
 
-    private suspend fun <T> mutation(block: suspend () -> Result<T>): Result<T> =
+    private fun emitChange(change: MaskedEmailChange) {
+        if (!_changes.tryEmit(change)) {
+            // Buffer is full under a slow collector: deliver FullRefresh once space opens
+            // rather than silently dropping a typed delta or blocking the mutation caller.
+            appScope.launch { _changes.emit(MaskedEmailChange.FullRefresh) }
+        }
+    }
+
+    private suspend fun <T> mutation(
+        changeOf: (T) -> MaskedEmailChange,
+        block: suspend () -> Result<T>,
+    ): Result<T> =
         appScope.async(ioDispatcher) {
-            block().also { if (it.isSuccess) _changes.tryEmit(Unit) }
+            block().also { result ->
+                result.onSuccess { value -> emitChange(changeOf(value)) }
+            }
         }.await()
 
     private inline fun <T> withToken(block: (token: String) -> Result<T>): Result<T> {
@@ -128,10 +146,6 @@ class MaskedEmailRepositoryImpl @Inject constructor(
             )
         }
 
-    private companion object {
-        const val MAX_DELTA_PAGES = 5
-    }
-
     override suspend fun getMaskedEmail(id: String): Result<MaskedEmail?> = withContext(ioDispatcher) {
         withToken { token ->
             jmapApi.getMaskedEmail(token, id).map { it?.toDomain() }
@@ -149,17 +163,29 @@ class MaskedEmailRepositoryImpl @Inject constructor(
     // successful session fetch, which is what fails when offline.
     private fun cacheOwner(token: String): String = token.sha256Hex()
 
-    override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> = mutation {
-        withToken { token ->
-            val create = params.normalized().getOrElse { return@withToken Result.failure(it) }
-            jmapApi.createMaskedEmail(token, create).map { it.toDomain() }
+    override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> =
+        mutation(changeOf = { MaskedEmailChange.Upserted(it) }) {
+            withToken { token ->
+                val create = params.normalized().getOrElse { return@withToken Result.failure(it) }
+                jmapApi.createMaskedEmail(token, create)
+                    .map { it.toDomain() }
+                    .onSuccess { created -> cache.upsert(cacheOwner(token), created) }
+            }
         }
-    }
 
-    override suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<Unit> = mutation {
+    override suspend fun updateMaskedEmail(
+        id: String,
+        params: UpdateMaskedEmailParams,
+    ): Result<MaskedEmail?> = mutation(changeOf = ::updateChange) {
         withToken { token ->
             val normalized = params.normalized().getOrElse { return@withToken Result.failure(it) }
             jmapApi.updateMaskedEmail(token, id, normalized)
+                .map { it?.toDomain() }
+                .onSuccess { updated ->
+                    if (updated != null) {
+                        cache.upsert(cacheOwner(token), updated)
+                    }
+                }
         }
     }
 
@@ -171,18 +197,37 @@ class MaskedEmailRepositoryImpl @Inject constructor(
      * promise. `destroy` removes the record outright and leaves Undo updating
      * an id the server no longer knows.
      */
-    override suspend fun archiveMaskedEmail(id: String): Result<Unit> = mutation {
-        withToken { token ->
-            jmapApi.updateMaskedEmail(
-                token = token,
-                id = id,
-                params = UpdateMaskedEmailParams(state = EmailState.DELETED),
-            )
+    override suspend fun archiveMaskedEmail(id: String): Result<MaskedEmail?> =
+        mutation(changeOf = ::updateChange) {
+            withToken { token ->
+                jmapApi.updateMaskedEmail(
+                    token = token,
+                    id = id,
+                    params = UpdateMaskedEmailParams(state = EmailState.DELETED),
+                )
+                    .map { it?.toDomain() }
+                    .onSuccess { archived ->
+                        if (archived != null) {
+                            cache.upsert(cacheOwner(token), archived)
+                        }
+                    }
+            }
         }
-    }
 
-    override suspend fun destroyMaskedEmail(id: String): Result<Unit> = mutation {
-        withToken { token -> jmapApi.deleteMaskedEmail(token, id) }
+    override suspend fun destroyMaskedEmail(id: String): Result<Unit> =
+        mutation(changeOf = { MaskedEmailChange.Destroyed(id) }) {
+            withToken { token ->
+                jmapApi.deleteMaskedEmail(token, id)
+                    .onSuccess { cache.remove(cacheOwner(token), id) }
+            }
+        }
+
+    private fun updateChange(updated: MaskedEmail?): MaskedEmailChange =
+        if (updated != null) MaskedEmailChange.Upserted(updated) else MaskedEmailChange.FullRefresh
+
+    private companion object {
+        const val MAX_DELTA_PAGES = 5
+        const val CHANGES_BUFFER_CAPACITY = 64
     }
 }
 
