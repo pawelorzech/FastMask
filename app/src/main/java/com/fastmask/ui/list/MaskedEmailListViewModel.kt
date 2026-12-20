@@ -9,8 +9,12 @@ import com.fastmask.core.DefaultDispatcher
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskSort
+import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.SortDirection
 import com.fastmask.domain.model.UpdateMaskedEmailParams
+import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
@@ -45,6 +49,7 @@ import javax.inject.Inject
 class MaskedEmailListViewModel @Inject constructor(
     private val maskedEmailRepository: MaskedEmailRepository,
     private val sessionRepository: SessionRepository,
+    private val maskSortSetting: MaskSortSetting,
     private val savedStateHandle: SavedStateHandle,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
@@ -166,6 +171,7 @@ class MaskedEmailListViewModel @Inject constructor(
     private val emailsFlow = MutableStateFlow<List<MaskedEmail>>(emptyList())
     private val searchQueryFlow = MutableStateFlow(initialSearchQuery)
     private val selectedFilterFlow = MutableStateFlow(initialSelectedFilter)
+    private val sortFlow = MutableStateFlow(MaskSort.DEFAULT)
     private val minuteEpochFlow = MutableStateFlow(currentMinuteSec())
 
     private var lastFetchStartedAt: Long? = null
@@ -194,6 +200,12 @@ class MaskedEmailListViewModel @Inject constructor(
         viewModelScope.launch {
             maskedEmailRepository.changes.collect { change ->
                 applyChange(change)
+            }
+        }
+        viewModelScope.launch {
+            maskSortSetting.sort.collect { sort ->
+                _uiState.update { if (it.sort == sort) it else it.copy(sort = sort) }
+                sortFlow.value = sort
             }
         }
     }
@@ -244,13 +256,16 @@ class MaskedEmailListViewModel @Inject constructor(
             emailsWithCountsFlow,
             debouncedQueryFlow,
             selectedFilterFlow,
-        ) { emailsWithCounts, query, filter ->
+            sortFlow,
+        ) { emailsWithCounts, query, filter, sort ->
             withContext(defaultDispatcher) {
                 FilteredWithCounts(
                     emails = emailsWithCounts.emails,
                     filterCounts = emailsWithCounts.filterCounts,
                     appliedQuery = query,
-                    filteredEmails = filterMasks(emailsWithCounts.emails, query, filter),
+                    sort = sort,
+                    filteredEmails = filterMasks(emailsWithCounts.emails, query, filter)
+                        .sortedWith(sort.comparator()),
                 )
             }
         }
@@ -264,7 +279,7 @@ class MaskedEmailListViewModel @Inject constructor(
                     emails = filtered.emails,
                     appliedQuery = filtered.appliedQuery,
                     filteredEmails = filtered.filteredEmails,
-                    sections = groupMasksBySection(filtered.filteredEmails, nowSec),
+                    sections = groupMasksForSort(filtered.filteredEmails, filtered.sort, nowSec),
                     filterCounts = filtered.filterCounts,
                 )
             }
@@ -322,6 +337,7 @@ class MaskedEmailListViewModel @Inject constructor(
     private suspend fun applyFetchedEmails(
         rawEmails: List<MaskedEmail>,
         cachedAt: Instant?,
+        error: UiError? = null,
     ) {
         val sorted = withContext(defaultDispatcher) { rawEmails.mostRecentFirst() }
         val reconciled = if (pendingDeltas.isEmpty()) {
@@ -340,7 +356,7 @@ class MaskedEmailListViewModel @Inject constructor(
             it.copy(
                 isLoading = false,
                 cachedAt = cachedAt,
-                error = null,
+                error = error,
             )
         }
     }
@@ -374,7 +390,19 @@ class MaskedEmailListViewModel @Inject constructor(
                         cached != null && reconciledCached != null && reconciledCached.isNotEmpty() -> {
                             // Shown, never hidden: presenting stale masks as current
                             // would be a quiet lie about which addresses still exist.
-                            applyFetchedEmails(reconciledCached, cachedAt = cached.cachedAt)
+                            // Only network failures fall back silently to the Offline banner;
+                            // non-network errors (e.g. revoked token, server error) still surface
+                            // via InlineErrorBanner so the user sees the sign-in or retry action.
+                            val fallbackError = if (error is IOException) {
+                                null
+                            } else {
+                                UiErrors.of(error, R.string.error_load_emails, retryable = true)
+                            }
+                            applyFetchedEmails(
+                                cached.masks,
+                                cachedAt = cached.cachedAt,
+                                error = fallbackError,
+                            )
                         }
                         userInitiated || current.emails.isEmpty() -> {
                             _uiState.update {
@@ -411,6 +439,23 @@ class MaskedEmailListViewModel @Inject constructor(
         selectedFilterFlow.value = filter
     }
 
+    fun onSortFieldChange(field: MaskSortField) {
+        updateSort(_uiState.value.sort.withField(field))
+    }
+
+    fun onSortDirectionChange(direction: SortDirection) {
+        updateSort(_uiState.value.sort.copy(direction = direction))
+    }
+
+    private fun updateSort(sort: MaskSort) {
+        if (_uiState.value.sort == sort) return
+        _uiState.update { it.copy(sort = sort) }
+        sortFlow.value = sort
+        viewModelScope.launch(QuietWriteFailure) {
+            maskSortSetting.setSort(sort)
+        }
+    }
+
     private data class EmailsWithCounts(
         val emails: List<MaskedEmail>,
         val filterCounts: Map<EmailFilter, Int>,
@@ -420,6 +465,7 @@ class MaskedEmailListViewModel @Inject constructor(
         val emails: List<MaskedEmail>,
         val filterCounts: Map<EmailFilter, Int>,
         val appliedQuery: String,
+        val sort: MaskSort,
         val filteredEmails: List<MaskedEmail>,
     )
 
@@ -427,7 +473,7 @@ class MaskedEmailListViewModel @Inject constructor(
         val emails: List<MaskedEmail>,
         val appliedQuery: String,
         val filteredEmails: List<MaskedEmail>,
-        val sections: List<MaskSection>,
+        val sections: List<MaskListSection>,
         val filterCounts: Map<EmailFilter, Int>,
     )
 
@@ -448,11 +494,13 @@ data class MaskedEmailListUiState(
     val searchQuery: String = "",
     val cachedAt: Instant? = null,
     val selectedFilter: EmailFilter = EmailFilter.ALL,
+    val sort: MaskSort = MaskSort.DEFAULT,
     val error: UiError? = null,
     val isCreatingRandom: Boolean = false,
     val appliedSearchQuery: String = searchQuery,
-    val filteredEmails: List<MaskedEmail> = filterMasks(emails, appliedSearchQuery, selectedFilter),
-    val sections: List<MaskSection> = groupMasksBySection(filteredEmails, Instant.now().epochSecond),
+    val filteredEmails: List<MaskedEmail> = filterMasks(emails, appliedSearchQuery, selectedFilter)
+        .sortedWith(sort.comparator()),
+    val sections: List<MaskListSection> = groupMasksForSort(filteredEmails, sort, Instant.now().epochSecond),
     val filterCounts: Map<EmailFilter, Int> = EmailFilter.countsOf(emails),
 ) {
     val inlineError: UiError?

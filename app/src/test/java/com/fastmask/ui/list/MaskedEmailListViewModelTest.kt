@@ -10,8 +10,12 @@ import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskSort
+import com.fastmask.domain.model.MaskSortField
+import com.fastmask.domain.model.SortDirection
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskedEmailChange
+import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.mask
@@ -39,8 +43,9 @@ class MaskedEmailListViewModelTest {
     private fun vm(
         repo: FakeMaskedEmailRepository,
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
+        sortSetting: FakeMaskSortSetting = FakeMaskSortSetting(),
         defaultDispatcher: CoroutineDispatcher = mainDispatcherRule.dispatcher,
-    ) = MaskedEmailListViewModel(repo, session, savedStateHandle, defaultDispatcher)
+    ) = MaskedEmailListViewModel(repo, session, sortSetting, savedStateHandle, defaultDispatcher)
 
     private val t1: Instant = Instant.parse("2026-01-01T10:00:00Z")
     private val t2: Instant = Instant.parse("2026-02-01T10:00:00Z")
@@ -743,6 +748,85 @@ class MaskedEmailListViewModelTest {
         assertEquals(null, viewModel.uiState.value.cachedAt)
     }
 
+    @Test
+    fun `cold start with cached masks surfaces HTTP 401 as inline reauthenticate error`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            failure = com.fastmask.testutil.failureForStatus(401),
+            cached = CachedMasks(listOf(mask("cached1"), mask("cached2")), cachedAt),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("cached1", "cached2"), state.emails.map { it.id }.sorted())
+        assertEquals(cachedAt, state.cachedAt)
+        assertEquals(R.string.error_auth, state.error?.message)
+        assertEquals(UiErrorAction.REAUTHENTICATE, state.error?.action)
+        assertEquals(state.error, state.inlineError)
+        assertEquals(false, state.isLoading)
+
+        // Dismissing the inline error keeps cachedAt so OfflineBanner still marks the list stale.
+        viewModel.dismissError()
+        val dismissed = viewModel.uiState.value
+        assertEquals(null, dismissed.error)
+        assertEquals(null, dismissed.inlineError)
+        assertEquals(cachedAt, dismissed.cachedAt)
+        assertEquals(listOf("cached1", "cached2"), dismissed.emails.map { it.id }.sorted())
+    }
+
+    @Test
+    fun `cold start with cached masks surfaces HTTP 403 missing scope as inline reauthenticate error`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            failure = com.fastmask.testutil.failureForStatus(403),
+            cached = CachedMasks(listOf(mask("cached1")), cachedAt),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("cached1"), state.emails.map { it.id })
+        assertEquals(cachedAt, state.cachedAt)
+        assertEquals(R.string.error_auth, state.error?.message)
+        assertEquals(UiErrorAction.REAUTHENTICATE, state.error?.action)
+        assertEquals(state.error, state.inlineError)
+        assertEquals(false, state.isLoading)
+    }
+
+    @Test
+    fun `cold start with cached masks surfaces HTTP 500 server error as inline retryable error`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            failure = com.fastmask.testutil.failureForStatus(500),
+            cached = CachedMasks(listOf(mask("cached1")), cachedAt),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("cached1"), state.emails.map { it.id })
+        assertEquals(cachedAt, state.cachedAt)
+        assertEquals(R.string.error_server, state.error?.message)
+        assertEquals(UiErrorAction.RETRY, state.error?.action)
+        assertEquals(state.error, state.inlineError)
+        assertEquals(false, state.isLoading)
+    }
+
+    @Test
+    fun `cold start with cached masks falls back to offline banner without inline error on IOException`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            failure = IOException("offline"),
+            cached = CachedMasks(listOf(mask("cached1")), cachedAt),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("cached1"), state.emails.map { it.id })
+        assertEquals(cachedAt, state.cachedAt)
+        assertEquals(null, state.error)
+        assertEquals(null, state.inlineError)
+        assertEquals(false, state.isLoading)
+    }
+
     /** With masks already on screen a background failure changes nothing. */
     @Test
     fun `a silent refresh failure does not swap good data for the cache`() = runTest {
@@ -783,6 +867,59 @@ class MaskedEmailListViewModelTest {
         assertEquals("github", restored.uiState.value.searchQuery)
         assertEquals(EmailFilter.DISABLED, restored.uiState.value.selectedFilter)
         assertEquals(listOf("m2"), restored.uiState.value.filteredEmails.map { it.id })
+    }
+
+    // --- persisted sort ---------------------------------------------------
+
+    @Test
+    fun `changing sort field and direction reorders in memory and persists without network calls`() = runTest {
+        val sortSetting = FakeMaskSortSetting()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", email = "zebra@fastmail.com", forDomain = "zebra.com", createdAt = t3),
+                mask("m2", email = "alpha@fastmail.com", forDomain = "alpha.com", createdAt = t1),
+                mask("m3", email = "mid@fastmail.com", forDomain = null, createdAt = t2),
+            ),
+        )
+        val viewModel = vm(repo, sortSetting = sortSetting)
+        advanceUntilIdle()
+        assertEquals(1, repo.getCalls)
+
+        viewModel.onSortFieldChange(MaskSortField.SITE_DOMAIN)
+        advanceUntilIdle()
+
+        assertEquals(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING), viewModel.uiState.value.sort)
+        assertEquals(listOf("m2", "m1", "m3"), viewModel.uiState.value.filteredEmails.map { it.id })
+        assertEquals(listOf(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING)), sortSetting.setCalls)
+        assertEquals("sorting must not refetch from JMAP", 1, repo.getCalls)
+
+        viewModel.onSortDirectionChange(SortDirection.DESCENDING)
+        advanceUntilIdle()
+
+        assertEquals(listOf("m1", "m2", "m3"), viewModel.uiState.value.filteredEmails.map { it.id })
+        assertEquals(1, repo.getCalls)
+    }
+
+    @Test
+    fun `persisted sort is restored on startup in both online and offline cached modes`() = runTest {
+        val persisted = MaskSort(MaskSortField.CREATED_AT, SortDirection.ASCENDING)
+        val sortSetting = FakeMaskSortSetting(initial = persisted)
+        val repo = FakeMaskedEmailRepository(
+            failure = IOException("offline"),
+            cached = CachedMasks(
+                masks = listOf(
+                    mask("newest", createdAt = t3),
+                    mask("oldest", createdAt = t1),
+                    mask("middle", createdAt = t2),
+                ),
+                cachedAt = cachedAt,
+            ),
+        )
+        val viewModel = vm(repo, sortSetting = sortSetting)
+        advanceUntilIdle()
+
+        assertEquals(persisted, viewModel.uiState.value.sort)
+        assertEquals(listOf("oldest", "middle", "newest"), viewModel.uiState.value.filteredEmails.map { it.id })
     }
 
     // --- debouncing, immediate clear, reference reuse, and minute ticks ----
@@ -891,13 +1028,13 @@ class MaskedEmailListViewModelTest {
 
         val collector = backgroundScope.launch { viewModel.uiState.collect() }
         runCurrent()
-        assertEquals(listOf(MaskTimeSection.TODAY), viewModel.uiState.value.sections.map { it.section })
+        assertEquals(listOf(MaskTimeSection.TODAY.titleRes), viewModel.uiState.value.sections.map { it.titleRes })
 
         nowMs += MaskedEmailListViewModel.MINUTE_MS
         advanceTimeBy(MaskedEmailListViewModel.MINUTE_MS)
         runCurrent()
 
-        assertEquals(listOf(MaskTimeSection.THIS_WEEK), viewModel.uiState.value.sections.map { it.section })
+        assertEquals(listOf(MaskTimeSection.THIS_WEEK.titleRes), viewModel.uiState.value.sections.map { it.titleRes })
         collector.cancel()
     }
 }

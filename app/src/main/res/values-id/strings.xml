@@ -250,6 +250,12 @@
     <string name="quick_mask_created_title">Email tersamar dibuat</string>
     <string name="quick_mask_created_body">Alamat disalin ke papan klip</string>
     <string name="quick_mask_open">Buka</string>
+    <string name="quick_mask_label">Labeli</string>
+    <string name="quick_mask_label_hint">Domain atau catatan</string>
+    <string name="quick_mask_label_saved_title">Label disimpan</string>
+    <string name="quick_mask_label_saved_body">Mask diperbarui. Ketuk untuk melihat atau mengedit.</string>
+    <string name="quick_mask_label_failed">Tidak dapat menyimpan label. Coba lagi atau buka FastMask.</string>
+    <string name="quick_mask_label_unconfirmed">Tidak dapat mengonfirmasi pembaruan label. Buka FastMask untuk memeriksa.</string>
     <string name="quick_mask_undo">Batalkan</string>
     <string name="quick_mask_undone">Email tersamar dihapus</string>
     <string name="quick_mask_undo_failed">Tidak dapat menghapus email tersamar. Buka FastMask lalu coba lagi.</string>
@@ -263,4 +269,11 @@
     <string name="update_ready_message">Versi baru FastMask telah diunduh. Mulai ulang hanya sebentar, dan mask serta pengaturan Anda tetap tersimpan.</string>
     <string name="update_ready_install">Mulai ulang sekarang</string>
     <string name="update_ready_later">Nanti</string>
+    <string name="quick_mask_notification_rationale_title">Aktifkan notifikasi Quick Mask?</string>
+    <string name="quick_mask_notification_rationale_message">FastMask hanya mengirim notifikasi untuk mengonfirmasi Quick Mask dan menampilkan tombol Urungkan. Alamat tersamar Anda tidak pernah ditampilkan di notifikasi.</string>
+    <string name="quick_mask_notification_rationale_confirm">Izinkan</string>
+    <string name="quick_mask_notification_rationale_dismiss">Nanti saja</string>
+    <string name="settings_quick_mask_notifications">Notifikasi Quick Mask</string>
+    <string name="settings_quick_mask_notifications_on">Aktif · Mengonfirmasi mask baru dan mengaktifkan Urungkan</string>
+    <string name="settings_quick_mask_notifications_off">Nonaktif · Aktifkan untuk konfirmasi Quick Mask dan Urungkan</string>
 </resources>

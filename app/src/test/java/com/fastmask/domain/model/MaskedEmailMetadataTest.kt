@@ -36,9 +36,41 @@ class MaskedEmailMetadataTest {
     }
 
     @Test
+    fun `unescaped characters in path query and fragment still normalize to origin`() {
+        assertEquals(
+            "https://example.com",
+            MaskedEmailMetadata.normalizeForDomain("https://example.com/search?filter=a|b&meta={1}^2#section|3"),
+        )
+        assertEquals(
+            "http://example.com:8080",
+            MaskedEmailMetadata.normalizeForDomain("http://example.com:8080/items/{id}^1?sort=asc|desc"),
+        )
+        assertEquals(
+            "https://example.com",
+            MaskedEmailMetadata.normalizeForDomain("example.com/path/{a}?q=x|y^z"),
+        )
+        assertEquals(
+            "https://example.com",
+            MaskedEmailMetadata.normalizeForDomain("https://example.com?q=a|b{c}^d"),
+        )
+        assertEquals(
+            "https://example.com",
+            MaskedEmailMetadata.normalizeForDomain("https://example.com#frag{a|b}^c"),
+        )
+        assertEquals(
+            "https://xn--kda4b0koi.example:8443",
+            MaskedEmailMetadata.normalizeForDomain("https://żółć.example:8443/path/{1}?q=a|b^c"),
+        )
+    }
+
+    @Test
     fun `non web schemes and malformed hosts are rejected`() {
         assertNull(MaskedEmailMetadata.normalizeForDomain("mailto:user@example.com"))
+        assertNull(MaskedEmailMetadata.normalizeForDomain("ftp://example.com/path?a=1|2"))
         assertNull(MaskedEmailMetadata.normalizeForDomain("not a host"))
+        assertNull(MaskedEmailMetadata.normalizeForDomain("https://exa mple.com/a?x=1|2"))
+        assertNull(MaskedEmailMetadata.normalizeForDomain("https://example.com\\path"))
         assertNull(MaskedEmailMetadata.normalizeForDomain("https://user@example.com"))
+        assertNull(MaskedEmailMetadata.normalizeForDomain("https://user@example.com/a?x=1|2"))
     }
 }

@@ -7,4 +7,19 @@
     <string name="list_section_earlier">이전</string>
     <string name="list_fab_close_menu">메뉴 닫기</string>
     <string name="list_more_actions">더 많은 작업</string>
+    <string name="list_section_never_used">사용한 적 없음</string>
+    <string name="list_sort_title">마스크 정렬</string>
+    <string name="list_sort_action_description">마스크 정렬: %1$s, %2$s</string>
+    <string name="list_sort_last_activity">최근 활동</string>
+    <string name="list_sort_last_message">최근 메시지</string>
+    <string name="list_sort_created_date">생성 날짜</string>
+    <string name="list_sort_site_domain">사이트 도메인</string>
+    <string name="list_sort_email_address">이메일 주소</string>
+    <string name="list_sort_status">상태</string>
+    <string name="list_sort_direction_newest">최신순</string>
+    <string name="list_sort_direction_oldest">오래된순</string>
+    <string name="list_sort_direction_a_to_z">A에서 Z</string>
+    <string name="list_sort_direction_z_to_a">Z에서 A</string>
+    <string name="list_sort_direction_active_first">활성 우선</string>
+    <string name="list_sort_direction_archived_first">보관됨 우선</string>
 </resources>

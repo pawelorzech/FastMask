@@ -5,6 +5,7 @@ import com.fastmask.domain.analytics.MonetizationEvent
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.ProStatus
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.testutil.FakeAccentSetting
 import com.fastmask.testutil.FakeAppLockSetting
@@ -13,6 +14,8 @@ import com.fastmask.testutil.FakeLanguageSetting
 import com.fastmask.testutil.FakeMaskExporter
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakeMonetizationAnalytics
+import com.fastmask.testutil.FakeNotificationPromptSetting
+import com.fastmask.testutil.FakeNotificationStatusProvider
 import com.fastmask.testutil.FakeProRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.MainDispatcherRule
@@ -54,6 +57,8 @@ class SettingsViewModelTest {
     private val appLockSetting = FakeAppLockSetting(enabled = false)
     private val languageSetting = FakeLanguageSetting(null)
     private var crashReportingSetting = FakeCrashReportingSetting(initial = true)
+    private var notificationPromptSetting = FakeNotificationPromptSetting()
+    private var notificationStatusProvider = FakeNotificationStatusProvider()
 
     private val maskExporter: FakeMaskExporter by lazy {
         val dir = File(temp.newFolder("cache"), "exports")
@@ -71,6 +76,8 @@ class SettingsViewModelTest {
             maskExporter = maskExporter,
             analytics = analytics,
             crashReportingSetting = crashReportingSetting,
+            notificationPromptSetting = notificationPromptSetting,
+            notificationStatusProvider = notificationStatusProvider,
         )
 
     private fun SettingsViewModel.requestAndConfirmExport() {
@@ -412,5 +419,123 @@ class SettingsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(false), crashReportingSetting.setCalls)
+    }
+
+    // --- Quick Mask notifications recovery ---
+
+    @Test
+    fun `quick mask notifications status refreshes when permission state changes`() = runTest {
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = false,
+            notificationsEnabled = true,
+            postPermissionGranted = false,
+            requiresRuntimePermission = true,
+        )
+        val vm = viewModel()
+        assertFalse(vm.quickMaskNotificationsEnabled.value)
+
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = true,
+            notificationsEnabled = true,
+            postPermissionGranted = true,
+            requiresRuntimePermission = true,
+        )
+        vm.refreshQuickMaskNotifications()
+
+        assertTrue(vm.quickMaskNotificationsEnabled.value)
+    }
+
+    @Test
+    fun `tapping quick mask notifications when off and unasked requests runtime permission without pro`() = runTest {
+        notificationPromptSetting = FakeNotificationPromptSetting(shown = false)
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = false,
+            notificationsEnabled = true,
+            postPermissionGranted = false,
+            requiresRuntimePermission = true,
+        )
+        val vm = viewModel()
+
+        vm.onQuickMaskNotificationsClick(shouldShowRationale = false)
+        advanceUntilIdle()
+
+        assertEquals(SettingsEvent.RequestNotificationPermission, vm.events.first())
+    }
+
+    @Test
+    fun `launching notification permission from settings persists notification_prompt_shown`() = runTest {
+        val vm = viewModel()
+
+        vm.onNotificationPermissionLaunched()
+        advanceUntilIdle()
+
+        assertTrue(notificationPromptSetting.shown)
+        assertEquals(listOf(true), notificationPromptSetting.shownWrites)
+    }
+
+    @Test
+    fun `tapping quick mask notifications when previously denied with rationale allowed requests permission`() = runTest {
+        notificationPromptSetting = FakeNotificationPromptSetting(shown = true)
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = false,
+            notificationsEnabled = true,
+            postPermissionGranted = false,
+            requiresRuntimePermission = true,
+        )
+        val vm = viewModel()
+
+        vm.onQuickMaskNotificationsClick(shouldShowRationale = true)
+        advanceUntilIdle()
+
+        assertEquals(SettingsEvent.RequestNotificationPermission, vm.events.first())
+    }
+
+    @Test
+    fun `tapping quick mask notifications when permanently denied opens system settings`() = runTest {
+        notificationPromptSetting = FakeNotificationPromptSetting(shown = true)
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = false,
+            notificationsEnabled = true,
+            postPermissionGranted = false,
+            requiresRuntimePermission = true,
+        )
+        val vm = viewModel()
+
+        vm.onQuickMaskNotificationsClick(shouldShowRationale = false)
+        advanceUntilIdle()
+
+        assertEquals(SettingsEvent.OpenNotificationSettings, vm.events.first())
+    }
+
+    @Test
+    fun `tapping quick mask notifications when already on opens system settings`() = runTest {
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = true,
+            notificationsEnabled = true,
+            postPermissionGranted = true,
+            requiresRuntimePermission = true,
+        )
+        val vm = viewModel()
+
+        vm.onQuickMaskNotificationsClick(shouldShowRationale = false)
+        advanceUntilIdle()
+
+        assertEquals(SettingsEvent.OpenNotificationSettings, vm.events.first())
+    }
+
+    @Test
+    fun `tapping quick mask notifications below Android 13 opens system settings`() = runTest {
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = false,
+            notificationsEnabled = false,
+            postPermissionGranted = true,
+            requiresRuntimePermission = false,
+        )
+        val vm = viewModel()
+
+        vm.onQuickMaskNotificationsClick(shouldShowRationale = false)
+        advanceUntilIdle()
+
+        assertEquals(SettingsEvent.OpenNotificationSettings, vm.events.first())
     }
 }

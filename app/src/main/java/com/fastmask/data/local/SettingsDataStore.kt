@@ -10,7 +10,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.repository.AccentSetting
+import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.NotificationPromptSetting
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -34,7 +36,7 @@ val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
 @Singleton
 class SettingsDataStore @Inject constructor(
     @ApplicationContext private val context: Context
-) : NotificationPromptSetting, AccentSetting {
+) : NotificationPromptSetting, AccentSetting, MaskSortSetting {
 
     private val accentKey = stringPreferencesKey("accent")
 
@@ -48,7 +50,30 @@ class SettingsDataStore @Inject constructor(
         }
     }
 
+    private val sortFieldKey = stringPreferencesKey("mask_sort_field")
+    private val sortDirectionKey = stringPreferencesKey("mask_sort_direction")
+
+    override val sort: Flow<MaskSort> = context.settingsDataStore.data.map { preferences ->
+        MaskSort.fromStored(
+            fieldName = preferences[sortFieldKey],
+            directionName = preferences[sortDirectionKey],
+        )
+    }
+
+    override suspend fun setSort(sort: MaskSort) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[sortFieldKey] = sort.field.name
+            preferences[sortDirectionKey] = sort.direction.name
+        }
+    }
+
     private val notificationPromptShownKey = booleanPreferencesKey("notification_prompt_shown")
+    private val notificationRationaleDismissedKey = booleanPreferencesKey("notification_rationale_dismissed")
+    private val quickMaskUsedKey = booleanPreferencesKey("quick_mask_used")
+
+    override val quickMaskUsed: Flow<Boolean> = context.settingsDataStore.data.map { preferences ->
+        preferences[quickMaskUsedKey] ?: false
+    }
 
     // A second `launch()` on a permanently denied permission returns instantly
     // with no dialog, so the app must ask only once.
@@ -58,6 +83,24 @@ class SettingsDataStore @Inject constructor(
     override suspend fun setNotificationPromptShown(shown: Boolean) {
         context.settingsDataStore.edit { preferences ->
             preferences[notificationPromptShownKey] = shown
+        }
+    }
+
+    override suspend fun notificationRationaleDismissed(): Boolean =
+        context.settingsDataStore.data.first()[notificationRationaleDismissedKey] ?: false
+
+    override suspend fun setNotificationRationaleDismissed(dismissed: Boolean) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[notificationRationaleDismissedKey] = dismissed
+        }
+    }
+
+    override suspend fun quickMaskUsed(): Boolean =
+        context.settingsDataStore.data.first()[quickMaskUsedKey] ?: false
+
+    override suspend fun setQuickMaskUsed(used: Boolean) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[quickMaskUsedKey] = used
         }
     }
 }

@@ -254,6 +254,12 @@
     <string name="quick_mask_created_title">Maschera creata</string>
     <string name="quick_mask_created_body">Indirizzo copiato negli appunti</string>
     <string name="quick_mask_open">Apri</string>
+    <string name="quick_mask_label">Etichetta</string>
+    <string name="quick_mask_label_hint">Dominio o nota</string>
+    <string name="quick_mask_label_saved_title">Etichetta salvata</string>
+    <string name="quick_mask_label_saved_body">Maschera aggiornata. Tocca per visualizzare o modificare.</string>
+    <string name="quick_mask_label_failed">Impossibile salvare l\'etichetta. Riprova o apri FastMask.</string>
+    <string name="quick_mask_label_unconfirmed">Impossibile confermare l\'aggiornamento dell\'etichetta. Apri FastMask per controllare.</string>
     <string name="quick_mask_undo">Annulla</string>
     <string name="quick_mask_undone">Maschera eliminata</string>
     <string name="quick_mask_undo_failed">Impossibile eliminare la maschera. Apri FastMask e riprova.</string>
@@ -267,4 +273,11 @@
     <string name="update_ready_message">È stata scaricata una nuova versione di FastMask. Il riavvio richiede un attimo e le tue maschere e impostazioni vengono conservate.</string>
     <string name="update_ready_install">Riavvia ora</string>
     <string name="update_ready_later">Più tardi</string>
+    <string name="quick_mask_notification_rationale_title">Attivare le notifiche di maschera rapida?</string>
+    <string name="quick_mask_notification_rationale_message">FastMask invia notifiche solo per confermare una maschera rapida e mostrare il pulsante Annulla. Il tuo indirizzo mascherato non viene mai mostrato nelle notifiche.</string>
+    <string name="quick_mask_notification_rationale_confirm">Consenti</string>
+    <string name="quick_mask_notification_rationale_dismiss">Non ora</string>
+    <string name="settings_quick_mask_notifications">Notifiche maschera rapida</string>
+    <string name="settings_quick_mask_notifications_on">Attive · Confermano le nuove maschere e abilitano Annulla</string>
+    <string name="settings_quick_mask_notifications_off">Disattive · Attiva per conferma maschera rapida e Annulla</string>
 </resources>

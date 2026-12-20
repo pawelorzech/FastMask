@@ -31,14 +31,20 @@ internal object QuickMaskPolicy {
     /**
      * On Android 13+ the permission is DENIED on a fresh install, and without it
      * the quick-create confirmation — the only place the "Undo" action exists —
-     * never appears. Asked at most once, and only where it means something: a
-     * signed-in user looking at their masks, not a cold welcome screen.
+     * never appears. Deferred until the user has actually tried Quick Mask, and
+     * only shown where it means something: a signed-in user looking at their
+     * masks, not a cold welcome screen.
      *
-     * @param locked a system dialog stacked on the biometric gate asks about a
+     * @param locked a dialog stacked on the biometric gate asks about a
      *   feature the user cannot see.
      * @param demoMode the confirmation notification this permission exists for
      *   can never be posted in demo, and a denial there is remembered by the
      *   platform and makes the later real request harder to surface.
+     * @param quickMaskUsed true once Quick Mask has created a mask without
+     *   notification permission on Android 13+.
+     * @param rationaleDismissed true if the user chose "Not now" on the in-app
+     *   rationale dialog, suppressing automatic re-prompts while keeping the OS
+     *   permission prompt unspent for Settings recovery.
      */
     fun shouldRequestNotificationPermission(
         sdkInt: Int,
@@ -47,9 +53,12 @@ internal object QuickMaskPolicy {
         signedIn: Boolean,
         locked: Boolean,
         demoMode: Boolean,
+        quickMaskUsed: Boolean,
+        rationaleDismissed: Boolean = false,
     ): Boolean {
         if (sdkInt < NOTIFICATION_PERMISSION_SDK) return false
-        if (permissionGranted || alreadyAsked) return false
+        if (permissionGranted || alreadyAsked || rationaleDismissed) return false
+        if (!quickMaskUsed) return false
         if (locked) return false
         if (demoMode) return false
         return signedIn

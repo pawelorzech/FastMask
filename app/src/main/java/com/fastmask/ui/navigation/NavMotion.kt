@@ -17,6 +17,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.IntOffset
 import androidx.navigation.NavBackStackEntry
+import com.fastmask.ui.routes.NavRoutes
 
 internal enum class NavTransitionStyle {
     HIERARCHY_FORWARD,

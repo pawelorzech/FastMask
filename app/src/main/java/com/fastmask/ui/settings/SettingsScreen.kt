@@ -1,7 +1,15 @@
 package com.fastmask.ui.settings
 
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +30,8 @@ import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -38,6 +48,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -51,6 +62,10 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.core.app.ActivityCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.fastmask.ui.accessibility.screenHeading
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -81,6 +96,7 @@ internal data class SettingsViewState(
     val accent: Accent = Accent.DYNAMIC,
     val appLockEnabled: Boolean? = false,
     val crashReportingEnabled: Boolean? = true,
+    val quickMaskNotificationsEnabled: Boolean = true,
     val selectedLanguage: Language? = null,
     val exportInFlight: Boolean = false,
     val showExportConfirmation: Boolean = false,
@@ -101,6 +117,7 @@ internal class SettingsCallbacks(
     val onExportConfirmed: () -> Unit = {},
     val onExportDismissed: () -> Unit = {},
     val onLanguageSelected: (Language?) -> Unit = {},
+    val onQuickMaskNotificationsClick: () -> Unit = {},
 )
 
 @Composable
@@ -117,11 +134,30 @@ fun SettingsScreen(
     val selectedAccent by viewModel.accent.collectAsState()
     val appLockEnabled by viewModel.appLockEnabled.collectAsState()
     val crashReportingEnabled by viewModel.crashReportingEnabled.collectAsState()
+    val quickMaskNotificationsEnabled by viewModel.quickMaskNotificationsEnabled.collectAsState()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
     val exportWriteFailedMessage = stringResource(R.string.settings_export_failed_write)
     val exportChooserTitle = stringResource(R.string.settings_export_title)
+    val noAppForLinkMessage = stringResource(R.string.error_no_app_for_link)
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {
+        viewModel.onNotificationPermissionResult()
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshQuickMaskNotifications()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -141,6 +177,25 @@ fun SettingsScreen(
                         launch { snackbarHostState.showSnackbar(exportWriteFailedMessage) }
                     }
                 }
+                is SettingsEvent.RequestNotificationPermission -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val launched = runCatching {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }.isSuccess
+                        if (launched) {
+                            viewModel.onNotificationPermissionLaunched()
+                        }
+                    } else {
+                        if (!openAppNotificationSettings(context)) {
+                            launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
+                        }
+                    }
+                }
+                is SettingsEvent.OpenNotificationSettings -> {
+                    if (!openAppNotificationSettings(context)) {
+                        launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
+                    }
+                }
             }
         }
     }
@@ -152,6 +207,7 @@ fun SettingsScreen(
             accent = selectedAccent.shownFor(proStatus),
             appLockEnabled = appLockEnabled,
             crashReportingEnabled = crashReportingEnabled,
+            quickMaskNotificationsEnabled = quickMaskNotificationsEnabled,
             selectedLanguage = uiState.selectedLanguage,
             exportInFlight = uiState.exportInFlight,
             showExportConfirmation = uiState.showExportConfirmation,
@@ -172,6 +228,19 @@ fun SettingsScreen(
             onExportConfirmed = viewModel::onExportConfirmed,
             onExportDismissed = viewModel::onExportConfirmationDismissed,
             onLanguageSelected = viewModel::onLanguageSelected,
+            onQuickMaskNotificationsClick = {
+                val shouldShowRationale = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    context.findActivity()?.let { activity ->
+                        ActivityCompat.shouldShowRequestPermissionRationale(
+                            activity,
+                            Manifest.permission.POST_NOTIFICATIONS,
+                        )
+                    } ?: false
+                } else {
+                    false
+                }
+                viewModel.onQuickMaskNotificationsClick(shouldShowRationale)
+            },
         ),
     )
 }
@@ -422,6 +491,34 @@ internal fun SettingsContent(
                 }
             }
 
+            SettingsSection(title = stringResource(R.string.quick_mask_channel_name)) {
+                add { index, count ->
+                    // Not gated on Pro: every user can recover Quick Mask notifications and Undo.
+                    SettingsRow(
+                        index = index,
+                        count = count,
+                        label = stringResource(R.string.settings_quick_mask_notifications),
+                        supporting = if (state.quickMaskNotificationsEnabled) {
+                            stringResource(R.string.settings_quick_mask_notifications_on)
+                        } else {
+                            stringResource(R.string.settings_quick_mask_notifications_off)
+                        },
+                        leading = {
+                            Icon(
+                                imageVector = if (state.quickMaskNotificationsEnabled) {
+                                    Icons.Outlined.Notifications
+                                } else {
+                                    Icons.Outlined.NotificationsOff
+                                },
+                                contentDescription = null,
+                            )
+                        },
+                        trailing = { ChevronIcon() },
+                        onClick = callbacks.onQuickMaskNotificationsClick,
+                    )
+                }
+            }
+
             SettingsSection(title = stringResource(R.string.settings_privacy_section)) {
                 if (state.monetizationEnabled || state.appLockEnabled == true) {
                     add { index, count ->
@@ -584,6 +681,23 @@ internal fun SettingsContent(
             )
         }
     }
+}
+
+private fun openAppNotificationSettings(context: Context): Boolean {
+    val notificationSettings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    }
+    if (openExternalIntent(context, notificationSettings)) return true
+    val appDetails = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = Uri.fromParts("package", context.packageName, null)
+    }
+    return openExternalIntent(context, appDetails)
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable

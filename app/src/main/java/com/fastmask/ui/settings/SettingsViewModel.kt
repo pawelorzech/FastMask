@@ -18,10 +18,13 @@ import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.ExportOutcome
 import com.fastmask.domain.repository.LanguageSetting
 import com.fastmask.domain.repository.MaskExporter
+import com.fastmask.domain.repository.NotificationPromptSetting
+import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.ProRepository
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.core.QuietWriteFailure
+import com.fastmask.core.runSuspendCatching
 import com.fastmask.ui.common.UiErrors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -48,6 +51,8 @@ class SettingsViewModel @Inject constructor(
     private val maskExporter: MaskExporter,
     private val analytics: MonetizationAnalytics,
     private val crashReportingSetting: CrashReportingSetting,
+    private val notificationPromptSetting: NotificationPromptSetting,
+    private val notificationStatusProvider: NotificationStatusProvider,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -80,6 +85,43 @@ class SettingsViewModel @Inject constructor(
             started = SharingStarted.WhileSubscribed(5_000),
             initialValue = null,
         )
+
+    private val _quickMaskNotificationsEnabled =
+        MutableStateFlow(notificationStatusProvider.currentStatus().canPost)
+    val quickMaskNotificationsEnabled: StateFlow<Boolean> =
+        _quickMaskNotificationsEnabled.asStateFlow()
+
+    fun refreshQuickMaskNotifications() {
+        _quickMaskNotificationsEnabled.value = notificationStatusProvider.currentStatus().canPost
+    }
+
+    fun onQuickMaskNotificationsClick(shouldShowRationale: Boolean) {
+        viewModelScope.launch {
+            val status = notificationStatusProvider.currentStatus()
+            _quickMaskNotificationsEnabled.value = status.canPost
+            val alreadyAsked = runSuspendCatching { notificationPromptSetting.notificationPromptShown() }
+                .getOrDefault(true)
+            val shouldRequestPermission = status.requiresRuntimePermission &&
+                !status.canPost &&
+                !status.postPermissionGranted &&
+                (!alreadyAsked || shouldShowRationale)
+            if (shouldRequestPermission) {
+                _events.send(SettingsEvent.RequestNotificationPermission)
+            } else {
+                _events.send(SettingsEvent.OpenNotificationSettings)
+            }
+        }
+    }
+
+    fun onNotificationPermissionLaunched() {
+        viewModelScope.launch(QuietWriteFailure) {
+            notificationPromptSetting.setNotificationPromptShown(true)
+        }
+    }
+
+    fun onNotificationPermissionResult() {
+        refreshQuickMaskNotifications()
+    }
 
     fun onCrashReportingToggled(enabled: Boolean) {
         viewModelScope.launch(QuietWriteFailure) {
@@ -208,4 +250,6 @@ sealed class SettingsEvent {
     data class ShareCsv(val file: File) : SettingsEvent()
 
     data class ExportFailed(@StringRes val messageRes: Int) : SettingsEvent()
+    data object RequestNotificationPermission : SettingsEvent()
+    data object OpenNotificationSettings : SettingsEvent()
 }

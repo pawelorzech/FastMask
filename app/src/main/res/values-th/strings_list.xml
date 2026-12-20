@@ -7,4 +7,19 @@
     <string name="list_section_earlier">ก่อนหน้านี้</string>
     <string name="list_fab_close_menu">ปิดเมนู</string>
     <string name="list_more_actions">การทำงานเพิ่มเติม</string>
+    <string name="list_section_never_used">ไม่เคยใช้งาน</string>
+    <string name="list_sort_title">เรียงลำดับมาสก์</string>
+    <string name="list_sort_action_description">เรียงลำดับมาสก์: %1$s, %2$s</string>
+    <string name="list_sort_last_activity">กิจกรรมล่าสุด</string>
+    <string name="list_sort_last_message">ข้อความล่าสุด</string>
+    <string name="list_sort_created_date">วันที่สร้าง</string>
+    <string name="list_sort_site_domain">โดเมนเว็บไซต์</string>
+    <string name="list_sort_email_address">ที่อยู่อีเมล</string>
+    <string name="list_sort_status">สถานะ</string>
+    <string name="list_sort_direction_newest">ใหม่สุดก่อน</string>
+    <string name="list_sort_direction_oldest">เก่าสุดก่อน</string>
+    <string name="list_sort_direction_a_to_z">A ถึง Z</string>
+    <string name="list_sort_direction_z_to_a">Z ถึง A</string>
+    <string name="list_sort_direction_active_first">ใช้งานอยู่ก่อน</string>
+    <string name="list_sort_direction_archived_first">เก็บถาวรก่อน</string>
 </resources>

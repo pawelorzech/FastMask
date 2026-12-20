@@ -7,6 +7,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.MaskCsv
+import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.UpdateMaskedEmailParams
@@ -15,8 +16,12 @@ import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.ExportOutcome
 import com.fastmask.domain.repository.LanguageSetting
 import com.fastmask.domain.repository.MaskExporter
+import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
+import com.fastmask.domain.repository.NotificationPromptSetting
+import com.fastmask.domain.repository.NotificationStatus
+import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.SessionRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -34,9 +39,10 @@ fun mask(
     url: String? = null,
     createdAt: Instant? = null,
     lastMessageAt: Instant? = null,
+    email: String = "$id@fastmail.com",
 ) = MaskedEmail(
     id = id,
-    email = "$id@fastmail.com",
+    email = email,
     state = state,
     forDomain = forDomain,
     description = description,
@@ -280,6 +286,18 @@ class FakeAccentSetting(initial: Accent = Accent.AMBER) : AccentSetting {
     }
 }
 
+class FakeMaskSortSetting(initial: MaskSort = MaskSort.DEFAULT) : MaskSortSetting {
+    val state = MutableStateFlow(initial)
+    val setCalls = mutableListOf<MaskSort>()
+
+    override val sort: Flow<MaskSort> = state
+
+    override suspend fun setSort(sort: MaskSort) {
+        setCalls += sort
+        state.value = sort
+    }
+}
+
 class FakeLanguageSetting(initial: Language? = null) : LanguageSetting {
     val state = MutableStateFlow(initial)
     val setCalls = mutableListOf<Language?>()
@@ -324,4 +342,59 @@ class FakeMaskExporter(
         val file = File(dir, "fastmask-masks-${System.nanoTime()}.csv").apply { writeText(csv) }
         return ExportOutcome.Written(file)
     }
+}
+
+class FakeNotificationPromptSetting(
+    var shown: Boolean = false,
+    var dismissed: Boolean = false,
+    used: Boolean = false,
+) : NotificationPromptSetting {
+    private val usedFlow = MutableStateFlow(used)
+    var used: Boolean
+        get() = usedFlow.value
+        set(value) {
+            usedFlow.value = value
+        }
+
+    var writeFailure: Throwable? = null
+    val shownWrites = mutableListOf<Boolean>()
+    val dismissedWrites = mutableListOf<Boolean>()
+    val usedWrites = mutableListOf<Boolean>()
+
+    override val quickMaskUsed: Flow<Boolean> = usedFlow
+
+    override suspend fun notificationPromptShown(): Boolean = shown
+
+    override suspend fun setNotificationPromptShown(shown: Boolean) {
+        shownWrites += shown
+        writeFailure?.let { throw it }
+        this.shown = shown
+    }
+
+    override suspend fun notificationRationaleDismissed(): Boolean = dismissed
+
+    override suspend fun setNotificationRationaleDismissed(dismissed: Boolean) {
+        dismissedWrites += dismissed
+        writeFailure?.let { throw it }
+        this.dismissed = dismissed
+    }
+
+    override suspend fun quickMaskUsed(): Boolean = usedFlow.value
+
+    override suspend fun setQuickMaskUsed(used: Boolean) {
+        usedWrites += used
+        writeFailure?.let { throw it }
+        usedFlow.value = used
+    }
+}
+
+class FakeNotificationStatusProvider(
+    var status: NotificationStatus = NotificationStatus(
+        canPost = true,
+        notificationsEnabled = true,
+        postPermissionGranted = true,
+        requiresRuntimePermission = true,
+    ),
+) : NotificationStatusProvider {
+    override fun currentStatus(): NotificationStatus = status
 }
