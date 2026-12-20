@@ -250,6 +250,12 @@
     <string name="quick_mask_created_title">已创建隐藏邮箱</string>
     <string name="quick_mask_created_body">地址已复制到剪贴板</string>
     <string name="quick_mask_open">打开</string>
+    <string name="quick_mask_label">标签</string>
+    <string name="quick_mask_label_hint">域名或备注</string>
+    <string name="quick_mask_label_saved_title">标签已保存</string>
+    <string name="quick_mask_label_saved_body">掩码已更新。轻点查看或编辑。</string>
+    <string name="quick_mask_label_failed">无法保存标签。请重试或打开 FastMask。</string>
+    <string name="quick_mask_label_unconfirmed">无法确认标签更新。请打开 FastMask 检查。</string>
     <string name="quick_mask_undo">撤销</string>
     <string name="quick_mask_undone">隐藏邮箱已删除</string>
     <string name="quick_mask_undo_failed">无法删除该隐藏邮箱。请打开 FastMask 后重试。</string>

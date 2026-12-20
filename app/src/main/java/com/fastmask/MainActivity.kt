@@ -310,6 +310,11 @@ class MainActivity : AppCompatActivity() {
                                     session = session,
                                     locked = locked,
                                     onResume = quickMaskRunner::resumeAfterUnlock,
+                                    onOpenDetail = { maskId ->
+                                        navController.navigate(NavRoutes.emailDetail(maskId)) {
+                                            launchSingleTop = true
+                                        }
+                                    },
                                 )
                                 FastMaskNavHost(
                                     navController = navController,
