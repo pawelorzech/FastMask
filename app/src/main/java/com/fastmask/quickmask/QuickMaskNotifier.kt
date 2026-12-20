@@ -14,6 +14,7 @@ import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import com.fastmask.R
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -26,10 +27,22 @@ import javax.inject.Singleton
  */
 enum class UndoOutcome { DONE, FAILED, UNCONFIRMED }
 
+/**
+ * [UNCONFIRMED]: the 8s window ran out before the server answered, so the label
+ * update may still have landed on Fastmail.
+ */
+enum class LabelOutcome { SAVED, FAILED, UNCONFIRMED }
+
 @Singleton
-class QuickMaskNotifier @Inject constructor(
-    @ApplicationContext private val context: Context,
+class QuickMaskNotifier internal constructor(
+    private val context: Context,
+    private val nonceStore: QuickMaskNonceStore,
 ) {
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+    ) : this(context = context, nonceStore = QuickMaskHandoffNonces)
+
     // Posted from the runner's IO scope and from Main; the stale-channel cleanup is idempotent, so a benign double run is fine.
     @Volatile
     private var channelReady = false
@@ -48,8 +61,9 @@ class QuickMaskNotifier @Inject constructor(
         val title = context.getString(R.string.quick_mask_created_title)
         val body = if (copied) context.getString(R.string.quick_mask_created_body) else null
         postOrToast(createdNotificationId(id), fallbackMessage = body ?: title) {
-            val openPendingIntent = createAppPendingIntent(context, QuickMaskSlot.CREATED_OPEN)
+            val openPendingIntent = createOpenDetailPendingIntent(context, id, nonceStore.issue())
             notification(title = title, text = body, contentIntent = openPendingIntent)
+                .addAction(labelAction(id = id, copied = copied))
                 .addAction(
                     R.drawable.ic_quick_mask,
                     context.getString(R.string.quick_mask_open),
@@ -62,6 +76,56 @@ class QuickMaskNotifier @Inject constructor(
                 )
                 .build()
         }
+    }
+
+    /**
+     * Replaces this mask's notification after an inline label attempt so
+     * SystemUI clears the `RemoteInput` progress spinner and reports the
+     * outcome without ever exposing the masked email address.
+     */
+    fun showLabelResult(id: String, outcome: LabelOutcome, copied: Boolean) {
+        val title = when (outcome) {
+            LabelOutcome.SAVED -> context.getString(R.string.quick_mask_label_saved_title)
+            LabelOutcome.FAILED,
+            LabelOutcome.UNCONFIRMED -> context.getString(R.string.quick_mask_created_title)
+        }
+        val body = context.getString(
+            when (outcome) {
+                LabelOutcome.SAVED -> R.string.quick_mask_label_saved_body
+                LabelOutcome.FAILED -> R.string.quick_mask_label_failed
+                LabelOutcome.UNCONFIRMED -> R.string.quick_mask_label_unconfirmed
+            },
+        )
+        postOrToast(createdNotificationId(id), fallbackMessage = body) {
+            val openPendingIntent = createOpenDetailPendingIntent(context, id, nonceStore.issue())
+            notification(title = title, text = body, contentIntent = openPendingIntent)
+                .addAction(labelAction(id = id, copied = copied))
+                .addAction(
+                    R.drawable.ic_quick_mask,
+                    context.getString(R.string.quick_mask_open),
+                    openPendingIntent,
+                )
+                .addAction(
+                    R.drawable.ic_quick_mask,
+                    context.getString(R.string.quick_mask_undo),
+                    createUndoPendingIntent(context, id),
+                )
+                .build()
+        }
+    }
+
+    private fun labelAction(id: String, copied: Boolean): NotificationCompat.Action {
+        val remoteInput = RemoteInput.Builder(KEY_QUICK_MASK_LABEL_TEXT)
+            .setLabel(context.getString(R.string.quick_mask_label_hint))
+            .build()
+        return NotificationCompat.Action.Builder(
+            R.drawable.ic_quick_mask,
+            context.getString(R.string.quick_mask_label),
+            createLabelPendingIntent(context, id, copied),
+        )
+            .addRemoteInput(remoteInput)
+            .setAllowGeneratedReplies(false)
+            .build()
     }
 
     fun showFailure(@StringRes messageRes: Int) {

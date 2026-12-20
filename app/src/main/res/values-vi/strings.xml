@@ -249,6 +249,12 @@
     <string name="quick_mask_created_title">Đã tạo email ẩn danh</string>
     <string name="quick_mask_created_body">Đã sao chép địa chỉ vào bảng nhớ tạm</string>
     <string name="quick_mask_open">Mở</string>
+    <string name="quick_mask_label">Gắn nhãn</string>
+    <string name="quick_mask_label_hint">Tên miền hoặc ghi chú</string>
+    <string name="quick_mask_label_saved_title">Đã lưu nhãn</string>
+    <string name="quick_mask_label_saved_body">Đã cập nhật mặt nạ. Chạm để xem hoặc chỉnh sửa.</string>
+    <string name="quick_mask_label_failed">Không thể lưu nhãn. Hãy thử lại hoặc mở FastMask.</string>
+    <string name="quick_mask_label_unconfirmed">Không thể xác nhận cập nhật nhãn. Hãy mở FastMask để kiểm tra.</string>
     <string name="quick_mask_undo">Hoàn tác</string>
     <string name="quick_mask_undone">Đã xóa email ẩn danh</string>
     <string name="quick_mask_undo_failed">Không thể xóa email ẩn danh. Mở FastMask rồi thử lại.</string>

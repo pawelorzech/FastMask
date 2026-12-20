@@ -257,6 +257,12 @@
     <string name="quick_mask_created_title">Maska utworzona</string>
     <string name="quick_mask_created_body">Adres skopiowany do schowka</string>
     <string name="quick_mask_open">Otwórz</string>
+    <string name="quick_mask_label">Oznacz</string>
+    <string name="quick_mask_label_hint">Domena lub notatka</string>
+    <string name="quick_mask_label_saved_title">Etykieta zapisana</string>
+    <string name="quick_mask_label_saved_body">Maska zaktualizowana. Stuknij, aby wyświetlić lub edytować.</string>
+    <string name="quick_mask_label_failed">Nie udało się zapisać etykiety. Spróbuj ponownie lub otwórz FastMask.</string>
+    <string name="quick_mask_label_unconfirmed">Nie udało się potwierdzić aktualizacji etykiety. Otwórz FastMask, aby sprawdzić.</string>
     <string name="quick_mask_undo">Cofnij</string>
     <string name="quick_mask_undone">Maska usunięta</string>
     <string name="quick_mask_undo_failed">Nie udało się usunąć maski. Otwórz FastMask i spróbuj ponownie.</string>

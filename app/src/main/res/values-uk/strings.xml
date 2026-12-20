@@ -255,6 +255,12 @@
     <string name="quick_mask_created_title">Маску створено</string>
     <string name="quick_mask_created_body">Адресу скопійовано в буфер обміну</string>
     <string name="quick_mask_open">Відкрити</string>
+    <string name="quick_mask_label">Підписати</string>
+    <string name="quick_mask_label_hint">Домен або нотатка</string>
+    <string name="quick_mask_label_saved_title">Підпис збережено</string>
+    <string name="quick_mask_label_saved_body">Маску оновлено. Натисніть, щоб переглянути або змінити.</string>
+    <string name="quick_mask_label_failed">Не вдалося зберегти підпис. Спробуйте ще раз або відкрийте FastMask.</string>
+    <string name="quick_mask_label_unconfirmed">Не вдалося підтвердити оновлення підпису. Відкрийте FastMask для перевірки.</string>
     <string name="quick_mask_undo">Скасувати</string>
     <string name="quick_mask_undone">Маску видалено</string>
     <string name="quick_mask_undo_failed">Не вдалося видалити маску. Відкрийте FastMask і спробуйте ще раз.</string>

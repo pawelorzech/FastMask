@@ -249,6 +249,12 @@
     <string name="quick_mask_created_title">Email tersamar dibuat</string>
     <string name="quick_mask_created_body">Alamat disalin ke papan klip</string>
     <string name="quick_mask_open">Buka</string>
+    <string name="quick_mask_label">Labeli</string>
+    <string name="quick_mask_label_hint">Domain atau catatan</string>
+    <string name="quick_mask_label_saved_title">Label disimpan</string>
+    <string name="quick_mask_label_saved_body">Mask diperbarui. Ketuk untuk melihat atau mengedit.</string>
+    <string name="quick_mask_label_failed">Tidak dapat menyimpan label. Coba lagi atau buka FastMask.</string>
+    <string name="quick_mask_label_unconfirmed">Tidak dapat mengonfirmasi pembaruan label. Buka FastMask untuk memeriksa.</string>
     <string name="quick_mask_undo">Batalkan</string>
     <string name="quick_mask_undone">Email tersamar dihapus</string>
     <string name="quick_mask_undo_failed">Tidak dapat menghapus email tersamar. Buka FastMask lalu coba lagi.</string>

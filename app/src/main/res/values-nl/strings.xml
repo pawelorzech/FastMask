@@ -251,6 +251,12 @@
     <string name="quick_mask_created_title">Masker aangemaakt</string>
     <string name="quick_mask_created_body">Adres gekopieerd naar het klembord</string>
     <string name="quick_mask_open">Openen</string>
+    <string name="quick_mask_label">Labelen</string>
+    <string name="quick_mask_label_hint">Domein of notitie</string>
+    <string name="quick_mask_label_saved_title">Label opgeslagen</string>
+    <string name="quick_mask_label_saved_body">Masker bijgewerkt. Tik om te bekijken of te bewerken.</string>
+    <string name="quick_mask_label_failed">Kan het label niet opslaan. Probeer het opnieuw of open FastMask.</string>
+    <string name="quick_mask_label_unconfirmed">Kan de labelupdate niet bevestigen. Open FastMask om dit te controleren.</string>
     <string name="quick_mask_undo">Ongedaan maken</string>
     <string name="quick_mask_undone">Masker verwijderd</string>
     <string name="quick_mask_undo_failed">Kan het masker niet verwijderen. Open FastMask en probeer het opnieuw.</string>

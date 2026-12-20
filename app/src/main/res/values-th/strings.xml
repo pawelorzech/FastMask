@@ -249,6 +249,12 @@
     <string name="quick_mask_created_title">สร้างอีเมลซ่อนแล้ว</string>
     <string name="quick_mask_created_body">คัดลอกที่อยู่ไปยังคลิปบอร์ดแล้ว</string>
     <string name="quick_mask_open">เปิด</string>
+    <string name="quick_mask_label">ติดป้ายกำกับ</string>
+    <string name="quick_mask_label_hint">โดเมนหรือโน้ต</string>
+    <string name="quick_mask_label_saved_title">บันทึกป้ายกำกับแล้ว</string>
+    <string name="quick_mask_label_saved_body">อัปเดตมาสก์แล้ว แตะเพื่อดูหรือแก้ไข</string>
+    <string name="quick_mask_label_failed">ไม่สามารถบันทึกป้ายกำกับได้ ลองอีกครั้งหรือเปิด FastMask</string>
+    <string name="quick_mask_label_unconfirmed">ไม่สามารถยืนยันการอัปเดตป้ายกำกับได้ เปิด FastMask เพื่อตรวจสอบ</string>
     <string name="quick_mask_undo">เลิกทำ</string>
     <string name="quick_mask_undone">ลบอีเมลซ่อนแล้ว</string>
     <string name="quick_mask_undo_failed">ไม่สามารถลบอีเมลซ่อนได้ เปิด FastMask แล้วลองอีกครั้ง</string>

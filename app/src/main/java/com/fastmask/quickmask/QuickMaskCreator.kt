@@ -3,6 +3,7 @@ package com.fastmask.quickmask
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
@@ -65,6 +66,27 @@ class QuickMaskCreator @Inject constructor(
             },
             onFailure = { error -> QuickMaskResult.Failed(cause = error) }
         )
+    }
+
+    /**
+     * Updates a newly created Quick Mask with inline-labeled metadata.
+     * Re-checks [Session.ACCOUNT] so signed-out or demo sessions never send a
+     * background JMAP mutation.
+     */
+    suspend fun label(
+        id: String,
+        forDomain: String?,
+        description: String?,
+    ): Boolean {
+        if (sessionRepository.current() != Session.ACCOUNT) return false
+        if (forDomain == null && description == null) return false
+        return maskedEmailRepository.updateMaskedEmail(
+            id = id,
+            params = UpdateMaskedEmailParams(
+                forDomain = forDomain,
+                description = description,
+            ),
+        ).isSuccess
     }
 
     /**
