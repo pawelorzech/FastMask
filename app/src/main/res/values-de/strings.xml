@@ -264,4 +264,11 @@
     <string name="update_ready_message">Eine neue Version von FastMask wurde heruntergeladen. Der Neustart dauert einen Moment, deine Masken und Einstellungen bleiben erhalten.</string>
     <string name="update_ready_install">Jetzt neu starten</string>
     <string name="update_ready_later">Später</string>
+    <string name="quick_mask_notification_rationale_title">Quick-Mask-Benachrichtigungen aktivieren?</string>
+    <string name="quick_mask_notification_rationale_message">FastMask sendet Benachrichtigungen nur zur Bestätigung einer Quick Mask und für die Rückgängig-Schaltfläche. Deine maskierte Adresse wird darin nie angezeigt.</string>
+    <string name="quick_mask_notification_rationale_confirm">Erlauben</string>
+    <string name="quick_mask_notification_rationale_dismiss">Nicht jetzt</string>
+    <string name="settings_quick_mask_notifications">Quick-Mask-Benachrichtigungen</string>
+    <string name="settings_quick_mask_notifications_on">Ein · Bestätigt neue Masken und aktiviert Rückgängig</string>
+    <string name="settings_quick_mask_notifications_off">Aus · Aktivieren für Quick-Mask-Bestätigung und Rückgängig</string>
 </resources>

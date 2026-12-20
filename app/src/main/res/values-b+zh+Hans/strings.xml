@@ -262,4 +262,11 @@
     <string name="update_ready_message">已下载新版本的 FastMask。重新启动只需片刻，您的掩码和设置将保留。</string>
     <string name="update_ready_install">立即重新启动</string>
     <string name="update_ready_later">稍后</string>
+    <string name="quick_mask_notification_rationale_title">开启快捷掩码通知？</string>
+    <string name="quick_mask_notification_rationale_message">FastMask 仅发送通知以确认快捷掩码并提供撤销按钮。通知中绝不会显示您的掩码地址。</string>
+    <string name="quick_mask_notification_rationale_confirm">允许</string>
+    <string name="quick_mask_notification_rationale_dismiss">暂不</string>
+    <string name="settings_quick_mask_notifications">快捷掩码通知</string>
+    <string name="settings_quick_mask_notifications_on">已开启 · 确认新掩码并启用撤销</string>
+    <string name="settings_quick_mask_notifications_off">已关闭 · 开启以接收快捷掩码确认和撤销按钮</string>
 </resources>

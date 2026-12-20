@@ -264,4 +264,11 @@
     <string name="update_ready_message">FastMask का नया संस्करण डाउनलोड हो गया है। पुनः आरंभ में एक पल लगेगा, और आपके मास्क और सेटिंग्स सुरक्षित रहेंगे।</string>
     <string name="update_ready_install">अभी पुनः आरंभ करें</string>
     <string name="update_ready_later">बाद में</string>
+    <string name="quick_mask_notification_rationale_title">क्विक मास्क सूचनाएं चालू करें?</string>
+    <string name="quick_mask_notification_rationale_message">FastMask केवल क्विक मास्क की पुष्टि करने और पूर्ववत करें बटन दिखाने के लिए सूचनाएं भेजता है। आपका मास्क किया गया पता कभी भी सूचनाओं में नहीं दिखाया जाता।</string>
+    <string name="quick_mask_notification_rationale_confirm">अनुमति दें</string>
+    <string name="quick_mask_notification_rationale_dismiss">अभी नहीं</string>
+    <string name="settings_quick_mask_notifications">क्विक मास्क सूचनाएं</string>
+    <string name="settings_quick_mask_notifications_on">चालू · नए मास्क की पुष्टि करता है और पूर्ववत करें सक्षम करता है</string>
+    <string name="settings_quick_mask_notifications_off">बंद · क्विक मास्क पुष्टि और पूर्ववत करें के लिए चालू करें</string>
 </resources>

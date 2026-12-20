@@ -264,4 +264,11 @@
     <string name="update_ready_message">FastMask’in yeni bir sürümü indirildi. Yeniden başlatma bir an sürer; maskeleriniz ve ayarlarınız korunur.</string>
     <string name="update_ready_install">Şimdi yeniden başlat</string>
     <string name="update_ready_later">Daha sonra</string>
+    <string name="quick_mask_notification_rationale_title">Hızlı Maske bildirimleri açılsın mı?</string>
+    <string name="quick_mask_notification_rationale_message">FastMask yalnızca Hızlı Maske onayını göstermek ve Geri Al düğmesini sunmak için bildirim gönderir. Maskelenmiş adresiniz bildirimlerde asla gösterilmez.</string>
+    <string name="quick_mask_notification_rationale_confirm">İzin ver</string>
+    <string name="quick_mask_notification_rationale_dismiss">Şimdi değil</string>
+    <string name="settings_quick_mask_notifications">Hızlı Maske bildirimleri</string>
+    <string name="settings_quick_mask_notifications_on">Açık · Yeni maskeleri onaylar ve Geri Al düğmesini etkinleştirir</string>
+    <string name="settings_quick_mask_notifications_off">Kapalı · Hızlı Maske onayı ve Geri Al için açın</string>
 </resources>

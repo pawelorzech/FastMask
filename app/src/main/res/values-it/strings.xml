@@ -266,4 +266,11 @@
     <string name="update_ready_message">È stata scaricata una nuova versione di FastMask. Il riavvio richiede un attimo e le tue maschere e impostazioni vengono conservate.</string>
     <string name="update_ready_install">Riavvia ora</string>
     <string name="update_ready_later">Più tardi</string>
+    <string name="quick_mask_notification_rationale_title">Attivare le notifiche di maschera rapida?</string>
+    <string name="quick_mask_notification_rationale_message">FastMask invia notifiche solo per confermare una maschera rapida e mostrare il pulsante Annulla. Il tuo indirizzo mascherato non viene mai mostrato nelle notifiche.</string>
+    <string name="quick_mask_notification_rationale_confirm">Consenti</string>
+    <string name="quick_mask_notification_rationale_dismiss">Non ora</string>
+    <string name="settings_quick_mask_notifications">Notifiche maschera rapida</string>
+    <string name="settings_quick_mask_notifications_on">Attive · Confermano le nuove maschere e abilitano Annulla</string>
+    <string name="settings_quick_mask_notifications_off">Disattive · Attiva per conferma maschera rapida e Annulla</string>
 </resources>

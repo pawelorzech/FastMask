@@ -40,14 +40,14 @@ class QuickMaskNotifier @Inject constructor(
      *   otherwise it says just that the mask exists, so it never lies about
      *   where the address went.
      */
-    fun showCreated(id: String, copied: Boolean) {
+    fun showCreated(id: String, copied: Boolean): Boolean {
         // Same neutral wording as the notification, and for the same reason: a
         // Toast is drawn over whatever is on screen, so spelling the address out
         // there would undo the decision to keep it off the display entirely. The
         // address is on the clipboard — that is where the user picks it up.
         val title = context.getString(R.string.quick_mask_created_title)
         val body = if (copied) context.getString(R.string.quick_mask_created_body) else null
-        postOrToast(createdNotificationId(id), fallbackMessage = body ?: title) {
+        return postOrToast(createdNotificationId(id), fallbackMessage = body ?: title) {
             val openPendingIntent = createAppPendingIntent(context, QuickMaskSlot.CREATED_OPEN)
             notification(title = title, text = body, contentIntent = openPendingIntent)
                 .addAction(
@@ -153,15 +153,16 @@ class QuickMaskNotifier @Inject constructor(
         notificationId: Int,
         fallbackMessage: String,
         buildNotification: () -> Notification,
-    ) {
+    ): Boolean {
         val manager = NotificationManagerCompat.from(context)
         if (!canPost(manager)) {
             showToast(fallbackMessage)
-            return
+            return false
         }
 
         ensureChannel()
         manager.notify(notificationId, buildNotification())
+        return true
     }
 
     // createNotificationChannel is a no-op for an id the system already knows:
