@@ -7,8 +7,10 @@ import com.fastmask.R
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskPrefix
+import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.review.ReviewTrigger
+import com.fastmask.domain.share.ShareMaskResolver
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrors
 import com.fastmask.ui.common.trimToNull
@@ -56,6 +58,25 @@ class CreateMaskedEmailViewModel @Inject constructor(
     private val _events = Channel<CreateMaskedEmailEvent>(Channel.BUFFERED)
     val events: Flow<CreateMaskedEmailEvent> = _events.receiveAsFlow()
 
+    private var cachedMasks: List<MaskedEmail> = emptyList()
+    private var cacheLoadJob: Job? = null
+
+    init {
+        loadCachedMasks()
+    }
+
+    private fun loadCachedMasks() {
+        cacheLoadJob?.cancel()
+        cacheLoadJob = viewModelScope.launch {
+            cachedMasks = maskedEmailRepository.cachedMaskedEmails()?.masks.orEmpty()
+            _uiState.update { state ->
+                state.copy(
+                    duplicateMasks = ShareMaskResolver.findMasksForDomain(state.forDomain, cachedMasks),
+                )
+            }
+        }
+    }
+
     private fun prefixErrorFor(sanitized: String): Int? = when (MaskPrefix.validate(sanitized)) {
         MaskPrefix.Error.TOO_LONG -> R.string.create_email_error_prefix_length
         MaskPrefix.Error.INVALID_CHARS -> R.string.create_email_error_prefix_chars
@@ -74,7 +95,12 @@ class CreateMaskedEmailViewModel @Inject constructor(
 
     fun onDomainChange(domain: String) {
         savedStateHandle[KEY_DRAFT_DOMAIN] = domain
-        _uiState.update { it.copy(forDomain = domain) }
+        _uiState.update {
+            it.copy(
+                forDomain = domain,
+                duplicateMasks = ShareMaskResolver.findMasksForDomain(domain, cachedMasks),
+            )
+        }
     }
 
     fun onDescriptionChange(description: String) {
@@ -100,11 +126,20 @@ class CreateMaskedEmailViewModel @Inject constructor(
         createJob?.cancel()
         createJob = null
         savedStateHandle.remove<String>(KEY_DRAFT_PREFIX)
-        savedStateHandle.remove<String>(KEY_DRAFT_DOMAIN)
+        if (forDomain.isNotEmpty()) {
+            savedStateHandle[KEY_DRAFT_DOMAIN] = forDomain
+        } else {
+            savedStateHandle.remove<String>(KEY_DRAFT_DOMAIN)
+        }
         savedStateHandle.remove<String>(KEY_DRAFT_DESCRIPTION)
         savedStateHandle.remove<String>(KEY_DRAFT_URL)
         savedStateHandle.remove<String>(KEY_DRAFT_STATE)
-        _uiState.value = CreateMaskedEmailUiState(forDomain = forDomain, prefilledDomain = forDomain)
+        _uiState.value = CreateMaskedEmailUiState(
+            forDomain = forDomain,
+            prefilledDomain = forDomain,
+            duplicateMasks = ShareMaskResolver.findMasksForDomain(forDomain, cachedMasks),
+        )
+        loadCachedMasks()
     }
 
     fun create() {
@@ -156,6 +191,8 @@ data class CreateMaskedEmailUiState(
     val prefixErrorRes: Int? = null,
     /** The domain the form opened with (a share). Opening with it is not an edit worth a discard dialog. */
     val prefilledDomain: String = "",
+    /** Cached masks matching the current [forDomain], ordered with enabled masks first. */
+    val duplicateMasks: List<MaskedEmail> = emptyList(),
 ) {
     val isDirty: Boolean
         get() = emailPrefix.isNotEmpty() || forDomain != prefilledDomain ||

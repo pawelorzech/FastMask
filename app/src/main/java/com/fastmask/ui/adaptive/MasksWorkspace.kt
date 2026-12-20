@@ -251,6 +251,10 @@ fun MasksWorkspace(
                     onNavigateToCreate = {
                         workspaceViewModel.openCreate()
                     },
+                    onNavigateToCreateForQuery = { query ->
+                        createVm.resetForm(forDomain = query)
+                        workspaceViewModel.openCreate()
+                    },
                     onNavigateToDetail = selectEmail,
                     onNavigateToSettings = onNavigateToSettings,
                     onSignInFromBanner = onSignInFromBanner,
@@ -304,6 +308,10 @@ fun MasksWorkspace(
                             onCreatedWithId = { id, email ->
                                 createVm.resetForm()
                                 workspaceViewModel.onMaskCreated(id = id, email = email)
+                            },
+                            onOpenExistingMask = { emailId ->
+                                createVm.resetForm()
+                                workspaceViewModel.selectEmail(emailId)
                             },
                             onSignInFromBanner = onSignInFromBanner,
                             onReauthenticate = onReauthenticate,

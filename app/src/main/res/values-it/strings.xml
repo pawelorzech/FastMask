@@ -266,4 +266,10 @@
     <string name="update_ready_message">È stata scaricata una nuova versione di FastMask. Il riavvio richiede un attimo e le tue maschere e impostazioni vengono conservate.</string>
     <string name="update_ready_install">Riavvia ora</string>
     <string name="update_ready_later">Più tardi</string>
+    <string name="create_duplicate_banner_title">Maschera esistente per questo dominio</string>
+    <string name="create_duplicate_banner_title_multiple">%1$d maschere esistenti per questo dominio</string>
+    <string name="create_duplicate_open_action">Apri</string>
+    <string name="create_duplicate_copy_cd">Copia la maschera esistente %1$s</string>
+    <string name="create_duplicate_open_cd">Apri la maschera esistente %1$s</string>
+    <string name="email_list_create_for_query">Crea maschera per \'%1$s\'</string>
 </resources>

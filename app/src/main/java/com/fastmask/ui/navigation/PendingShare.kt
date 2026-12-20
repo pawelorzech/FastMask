@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavController
 import com.fastmask.R
+import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.share.ShareInbox
 import com.fastmask.domain.share.ShareIntentPolicy
 import com.fastmask.domain.share.ShareRequest
@@ -63,7 +64,10 @@ class PendingShare {
             type = intent?.type,
             text = intent?.getCharSequenceExtra(Intent.EXTRA_TEXT),
         ) ?: return null
-        return inbox.offer(prefill = SharedLinkParser.parse(sharedText))
+        return inbox.offer(
+            prefill = SharedLinkParser.parse(sharedText),
+            rawText = sharedText,
+        )
     }
 
     private companion object {
@@ -78,13 +82,27 @@ fun RoutePendingShare(
     signedIn: Boolean,
     locked: Boolean,
     navController: NavController,
+    loadCachedMasks: suspend () -> List<MaskedEmail> = { emptyList() },
 ) {
     val context = LocalContext.current
     LaunchedEffect(pending.request, signedIn, locked) {
-        val route = ShareRouter.route(request = pending.request, signedIn = signedIn, locked = locked)
+        val request = pending.request
+        val cachedMasks = if (request != null && signedIn && !locked) {
+            loadCachedMasks()
+        } else {
+            emptyList()
+        }
+        val route = ShareRouter.route(
+            request = request,
+            signedIn = signedIn,
+            locked = locked,
+            cachedMasks = cachedMasks,
+        )
         when (route) {
             is ShareRoute.OpenCreate ->
                 navController.navigate(NavRoutes.createEmail(route.prefill)) { launchSingleTop = true }
+            is ShareRoute.OpenDetail ->
+                navController.navigate(NavRoutes.emailDetail(route.emailId)) { launchSingleTop = true }
             // Dropped, but never in silence: replaying the text after an external
             // sign-in round trip would be a surprise nobody can connect to anything
             // they did. A Toast because there is no SnackbarHost above the NavHost.

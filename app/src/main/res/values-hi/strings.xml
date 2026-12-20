@@ -264,4 +264,10 @@
     <string name="update_ready_message">FastMask का नया संस्करण डाउनलोड हो गया है। पुनः आरंभ में एक पल लगेगा, और आपके मास्क और सेटिंग्स सुरक्षित रहेंगे।</string>
     <string name="update_ready_install">अभी पुनः आरंभ करें</string>
     <string name="update_ready_later">बाद में</string>
+    <string name="create_duplicate_banner_title">इस डोमेन के लिए मौजूदा मास्क</string>
+    <string name="create_duplicate_banner_title_multiple">इस डोमेन के लिए %1$d मौजूदा मास्क</string>
+    <string name="create_duplicate_open_action">खोलें</string>
+    <string name="create_duplicate_copy_cd">मौजूदा मास्क %1$s कॉपी करें</string>
+    <string name="create_duplicate_open_cd">मौजूदा मास्क %1$s खोलें</string>
+    <string name="email_list_create_for_query">\'%1$s\' के लिए मास्क बनाएं</string>
 </resources>

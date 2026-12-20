@@ -262,4 +262,10 @@
     <string name="update_ready_message">Versi baru FastMask telah diunduh. Mulai ulang hanya sebentar, dan mask serta pengaturan Anda tetap tersimpan.</string>
     <string name="update_ready_install">Mulai ulang sekarang</string>
     <string name="update_ready_later">Nanti</string>
+    <string name="create_duplicate_banner_title">Masker sudah ada untuk domain ini</string>
+    <string name="create_duplicate_banner_title_multiple">%1$d masker sudah ada untuk domain ini</string>
+    <string name="create_duplicate_open_action">Buka</string>
+    <string name="create_duplicate_copy_cd">Salin masker yang ada %1$s</string>
+    <string name="create_duplicate_open_cd">Buka masker yang ada %1$s</string>
+    <string name="email_list_create_for_query">Buat masker untuk \'%1$s\'</string>
 </resources>

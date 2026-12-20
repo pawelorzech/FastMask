@@ -262,4 +262,10 @@
     <string name="update_ready_message">Phiên bản mới của FastMask đã được tải xuống. Khởi động lại chỉ mất một lát, mask và cài đặt của bạn vẫn được giữ nguyên.</string>
     <string name="update_ready_install">Khởi động lại ngay</string>
     <string name="update_ready_later">Để sau</string>
+    <string name="create_duplicate_banner_title">Đã có mặt nạ cho tên miền này</string>
+    <string name="create_duplicate_banner_title_multiple">Đã có %1$d mặt nạ cho tên miền này</string>
+    <string name="create_duplicate_open_action">Mở</string>
+    <string name="create_duplicate_copy_cd">Sao chép mặt nạ hiện có %1$s</string>
+    <string name="create_duplicate_open_cd">Mở mặt nạ hiện có %1$s</string>
+    <string name="email_list_create_for_query">Tạo mặt nạ cho \'%1$s\'</string>
 </resources>
