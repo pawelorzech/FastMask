@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="more_apps_title">開発者のその他のアプリ</string>
+    <string name="more_apps_summary">他 %1$d 件のアプリ</string>
     <string name="more_apps_tagline_stash">あとで読む、オフライン対応、買い切り</string>
     <string name="more_apps_tagline_skim">FreshRSS と Miniflux 向け RSS リーダー</string>
     <string name="more_apps_tagline_nib">Ghost 向けマイクロブログクライアント</string>

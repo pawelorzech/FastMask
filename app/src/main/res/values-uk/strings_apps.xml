@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="more_apps_title">Ще від автора</string>
+    <string name="more_apps_summary">Ще %1$d застосунків</string>
     <string name="more_apps_tagline_stash">Читати пізніше, офлайн, платите раз</string>
     <string name="more_apps_tagline_skim">RSS-рідер для FreshRSS і Miniflux</string>
     <string name="more_apps_tagline_nib">Клієнт мікроблогів для Ghost</string>
