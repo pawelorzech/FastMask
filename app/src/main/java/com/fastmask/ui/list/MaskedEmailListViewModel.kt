@@ -310,6 +310,7 @@ class MaskedEmailListViewModel @Inject constructor(
     private suspend fun applyFetchedEmails(
         rawEmails: List<MaskedEmail>,
         cachedAt: Instant?,
+        error: UiError? = null,
     ) {
         val sorted = withContext(defaultDispatcher) { rawEmails.mostRecentFirst() }
         minuteEpochFlow.value = currentMinuteSec()
@@ -321,7 +322,7 @@ class MaskedEmailListViewModel @Inject constructor(
             it.copy(
                 isLoading = false,
                 cachedAt = cachedAt,
-                error = null,
+                error = error,
             )
         }
     }
@@ -351,7 +352,19 @@ class MaskedEmailListViewModel @Inject constructor(
                     cached != null && cached.masks.isNotEmpty() -> {
                         // Shown, never hidden: presenting stale masks as current
                         // would be a quiet lie about which addresses still exist.
-                        applyFetchedEmails(cached.masks, cachedAt = cached.cachedAt)
+                        // Only network failures fall back silently to the Offline banner;
+                        // non-network errors (e.g. revoked token, server error) still surface
+                        // via InlineErrorBanner so the user sees the sign-in or retry action.
+                        val fallbackError = if (error is IOException) {
+                            null
+                        } else {
+                            UiErrors.of(error, R.string.error_load_emails, retryable = true)
+                        }
+                        applyFetchedEmails(
+                            cached.masks,
+                            cachedAt = cached.cachedAt,
+                            error = fallbackError,
+                        )
                     }
                     userInitiated || current.emails.isEmpty() -> {
                         _uiState.update {
