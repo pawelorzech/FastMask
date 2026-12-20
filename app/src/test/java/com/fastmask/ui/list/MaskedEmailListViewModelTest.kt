@@ -588,6 +588,85 @@ class MaskedEmailListViewModelTest {
         assertEquals(null, viewModel.uiState.value.cachedAt)
     }
 
+    @Test
+    fun `cold start with cached masks surfaces HTTP 401 as inline reauthenticate error`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            failure = com.fastmask.testutil.failureForStatus(401),
+            cached = CachedMasks(listOf(mask("cached1"), mask("cached2")), cachedAt),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("cached1", "cached2"), state.emails.map { it.id }.sorted())
+        assertEquals(cachedAt, state.cachedAt)
+        assertEquals(R.string.error_auth, state.error?.message)
+        assertEquals(UiErrorAction.REAUTHENTICATE, state.error?.action)
+        assertEquals(state.error, state.inlineError)
+        assertEquals(false, state.isLoading)
+
+        // Dismissing the inline error keeps cachedAt so OfflineBanner still marks the list stale.
+        viewModel.dismissError()
+        val dismissed = viewModel.uiState.value
+        assertEquals(null, dismissed.error)
+        assertEquals(null, dismissed.inlineError)
+        assertEquals(cachedAt, dismissed.cachedAt)
+        assertEquals(listOf("cached1", "cached2"), dismissed.emails.map { it.id }.sorted())
+    }
+
+    @Test
+    fun `cold start with cached masks surfaces HTTP 403 missing scope as inline reauthenticate error`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            failure = com.fastmask.testutil.failureForStatus(403),
+            cached = CachedMasks(listOf(mask("cached1")), cachedAt),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("cached1"), state.emails.map { it.id })
+        assertEquals(cachedAt, state.cachedAt)
+        assertEquals(R.string.error_auth, state.error?.message)
+        assertEquals(UiErrorAction.REAUTHENTICATE, state.error?.action)
+        assertEquals(state.error, state.inlineError)
+        assertEquals(false, state.isLoading)
+    }
+
+    @Test
+    fun `cold start with cached masks surfaces HTTP 500 server error as inline retryable error`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            failure = com.fastmask.testutil.failureForStatus(500),
+            cached = CachedMasks(listOf(mask("cached1")), cachedAt),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("cached1"), state.emails.map { it.id })
+        assertEquals(cachedAt, state.cachedAt)
+        assertEquals(R.string.error_server, state.error?.message)
+        assertEquals(UiErrorAction.RETRY, state.error?.action)
+        assertEquals(state.error, state.inlineError)
+        assertEquals(false, state.isLoading)
+    }
+
+    @Test
+    fun `cold start with cached masks falls back to offline banner without inline error on IOException`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            failure = IOException("offline"),
+            cached = CachedMasks(listOf(mask("cached1")), cachedAt),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertEquals(listOf("cached1"), state.emails.map { it.id })
+        assertEquals(cachedAt, state.cachedAt)
+        assertEquals(null, state.error)
+        assertEquals(null, state.inlineError)
+        assertEquals(false, state.isLoading)
+    }
+
     /** With masks already on screen a background failure changes nothing. */
     @Test
     fun `a silent refresh failure does not swap good data for the cache`() = runTest {
