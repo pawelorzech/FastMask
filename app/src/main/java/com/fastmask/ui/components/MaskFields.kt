@@ -261,11 +261,7 @@ fun rememberDiscardChangesGuard(isDirty: Boolean, onLeave: () -> Unit, isBusy: B
     // "discard your changes?" over nothing would be a ghost.
     LaunchedEffect(isDirty) { if (!isDirty) showDialog = false }
     if (showDialog && isDirty) {
-        ConfirmDialog(
-            title = stringResource(R.string.discard_changes_title),
-            message = stringResource(R.string.discard_changes_message),
-            confirmText = stringResource(R.string.discard_changes_confirm),
-            dismissText = stringResource(R.string.discard_changes_cancel),
+        DiscardChangesDialog(
             onConfirm = { showDialog = false; onLeave() },
             onDismiss = { showDialog = false },
         )

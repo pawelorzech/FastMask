@@ -11,7 +11,7 @@ import com.fastmask.ui.components.expressive.labelRes
 import com.fastmask.ui.util.RelativeTimeBuckets
 import com.fastmask.ui.util.RelativeTimeUnit
 
-internal enum class MaskTimeSection(@param:StringRes val titleRes: Int) {
+enum class MaskTimeSection(@param:StringRes val titleRes: Int) {
     TODAY(R.string.list_section_today),
     THIS_WEEK(R.string.list_section_this_week),
     THIS_MONTH(R.string.list_section_this_month),
@@ -19,9 +19,9 @@ internal enum class MaskTimeSection(@param:StringRes val titleRes: Int) {
     NEVER_USED(R.string.list_section_never_used),
 }
 
-internal data class MaskSection(val section: MaskTimeSection, val items: List<MaskedEmail>)
+data class MaskSection(val section: MaskTimeSection, val items: List<MaskedEmail>)
 
-internal data class MaskListSection(
+data class MaskListSection(
     val key: String,
     @param:StringRes val titleRes: Int?,
     val items: List<MaskedEmail>,
@@ -53,10 +53,28 @@ internal fun maskTimeSection(
     }
 }
 
-internal fun groupMasksBySection(emails: List<MaskedEmail>, nowSec: Long): List<MaskSection> =
-    emails.groupBy { maskTimeSection(it, nowSec) }
-        .toSortedMap()
-        .map { (section, items) -> MaskSection(section, items) }
+internal fun groupMasksBySection(emails: List<MaskedEmail>, nowSec: Long): List<MaskSection> {
+    if (emails.isEmpty()) return emptyList()
+    val today = ArrayList<MaskedEmail>()
+    val thisWeek = ArrayList<MaskedEmail>()
+    val thisMonth = ArrayList<MaskedEmail>()
+    val earlier = ArrayList<MaskedEmail>()
+    for (email in emails) {
+        when (maskTimeSection(email, nowSec)) {
+            MaskTimeSection.TODAY -> today.add(email)
+            MaskTimeSection.THIS_WEEK -> thisWeek.add(email)
+            MaskTimeSection.THIS_MONTH -> thisMonth.add(email)
+            MaskTimeSection.EARLIER,
+            MaskTimeSection.NEVER_USED -> earlier.add(email)
+        }
+    }
+    return buildList(4) {
+        if (today.isNotEmpty()) add(MaskSection(MaskTimeSection.TODAY, today))
+        if (thisWeek.isNotEmpty()) add(MaskSection(MaskTimeSection.THIS_WEEK, thisWeek))
+        if (thisMonth.isNotEmpty()) add(MaskSection(MaskTimeSection.THIS_MONTH, thisMonth))
+        if (earlier.isNotEmpty()) add(MaskSection(MaskTimeSection.EARLIER, earlier))
+    }
+}
 
 internal fun groupMasksForSort(
     emails: List<MaskedEmail>,

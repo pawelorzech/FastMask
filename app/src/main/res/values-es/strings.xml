@@ -51,6 +51,7 @@
     <string name="create_email_initial_state">Estado inicial</string>
     <string name="create_email_button">Crear correo enmascarado</string>
     <string name="create_email_created">Creado: %s</string>
+    <string name="create_email_created_and_copied">Creado y copiado: %s</string>
     <string name="create_email_copy_action">Copiar</string>
     <string name="navigate_back">Volver</string>
 
