@@ -68,10 +68,10 @@ class WorkspaceViewModelTest {
         val vm = WorkspaceViewModel(SavedStateHandle())
         vm.selectEmail("m-1")
 
-        vm.requestSelectEmail("m-2", detailHasUnsavedEdits = false)
+        vm.requestSelectEmail("m-2", hasUnsavedChanges = false)
 
         assertEquals(WorkspaceDetailPane.Detail("m-2"), vm.detailPane.value)
-        assertNull(vm.pendingSelection.value)
+        assertNull(vm.pendingNavigation.value)
     }
 
     @Test
@@ -79,27 +79,27 @@ class WorkspaceViewModelTest {
         val vm = WorkspaceViewModel(SavedStateHandle())
         vm.selectEmail("m-1")
 
-        vm.requestSelectEmail("m-2", detailHasUnsavedEdits = true)
+        vm.requestSelectEmail("m-2", hasUnsavedChanges = true)
 
         assertEquals(WorkspaceDetailPane.Detail("m-1"), vm.detailPane.value)
-        assertEquals("m-2", vm.pendingSelection.value)
+        assertEquals(PendingWorkspaceNavigation.SelectEmail("m-2"), vm.pendingNavigation.value)
 
-        vm.confirmPendingSelection()
+        vm.confirmPendingNavigation()
 
         assertEquals(WorkspaceDetailPane.Detail("m-2"), vm.detailPane.value)
-        assertNull(vm.pendingSelection.value)
+        assertNull(vm.pendingNavigation.value)
     }
 
     @Test
     fun `dismissing the discard dialog keeps the selection`() {
         val vm = WorkspaceViewModel(SavedStateHandle())
         vm.selectEmail("m-1")
-        vm.requestSelectEmail("m-2", detailHasUnsavedEdits = true)
+        vm.requestSelectEmail("m-2", hasUnsavedChanges = true)
 
-        vm.dismissPendingSelection()
+        vm.dismissPendingNavigation()
 
         assertEquals(WorkspaceDetailPane.Detail("m-1"), vm.detailPane.value)
-        assertNull(vm.pendingSelection.value)
+        assertNull(vm.pendingNavigation.value)
     }
 
     @Test
@@ -108,22 +108,109 @@ class WorkspaceViewModelTest {
         val vm = WorkspaceViewModel(handle)
         vm.selectEmail("m-1")
 
-        vm.requestSelectEmail("m-1", detailHasUnsavedEdits = true)
-        assertNull(vm.pendingSelection.value)
+        vm.requestSelectEmail("m-1", hasUnsavedChanges = true)
+        assertNull(vm.pendingNavigation.value)
 
-        vm.requestSelectEmail("m-2", detailHasUnsavedEdits = true)
-        assertEquals("m-2", WorkspaceViewModel(handle).pendingSelection.value)
+        vm.requestSelectEmail("m-2", hasUnsavedChanges = true)
+        assertEquals(
+            PendingWorkspaceNavigation.SelectEmail("m-2"),
+            WorkspaceViewModel(handle).pendingNavigation.value,
+        )
     }
 
     @Test
-    fun `dirty edits do not gate selecting from the create pane or after the pane closes`() {
+    fun `selecting a mask from a dirty create pane waits for confirmation`() {
         val vm = WorkspaceViewModel(SavedStateHandle())
         vm.openCreate()
-        vm.requestSelectEmail("m-2", detailHasUnsavedEdits = true)
-        assertEquals(WorkspaceDetailPane.Detail("m-2"), vm.detailPane.value)
 
-        vm.requestSelectEmail("m-3", detailHasUnsavedEdits = true)
+        vm.requestSelectEmail("m-2", hasUnsavedChanges = true)
+
+        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertEquals(PendingWorkspaceNavigation.SelectEmail("m-2"), vm.pendingNavigation.value)
+
+        vm.dismissPendingNavigation()
+        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertNull(vm.pendingNavigation.value)
+
+        vm.requestSelectEmail("m-2", hasUnsavedChanges = true)
+        vm.confirmPendingNavigation()
+        assertEquals(WorkspaceDetailPane.Detail("m-2"), vm.detailPane.value)
+        assertNull(vm.pendingNavigation.value)
+    }
+
+    @Test
+    fun `selecting a mask from a clean create pane switches immediately`() {
+        val vm = WorkspaceViewModel(SavedStateHandle())
+        vm.openCreate()
+
+        vm.requestSelectEmail("m-2", hasUnsavedChanges = false)
+
+        assertEquals(WorkspaceDetailPane.Detail("m-2"), vm.detailPane.value)
+        assertNull(vm.pendingNavigation.value)
+    }
+
+    @Test
+    fun `opening create from a dirty detail pane waits for confirmation and survives recreation`() {
+        val handle = SavedStateHandle()
+        val vm = WorkspaceViewModel(handle)
+        vm.selectEmail("m-1")
+
+        vm.requestOpenCreate(hasUnsavedChanges = true)
+
+        assertEquals(WorkspaceDetailPane.Detail("m-1"), vm.detailPane.value)
+        assertEquals(PendingWorkspaceNavigation.OpenCreate, vm.pendingNavigation.value)
+
+        val restored = WorkspaceViewModel(handle)
+        assertEquals(WorkspaceDetailPane.Detail("m-1"), restored.detailPane.value)
+        assertEquals(PendingWorkspaceNavigation.OpenCreate, restored.pendingNavigation.value)
+
+        restored.confirmPendingNavigation()
+        assertEquals(WorkspaceDetailPane.Create, restored.detailPane.value)
+        assertNull(restored.pendingNavigation.value)
+    }
+
+    @Test
+    fun `dismissing pending create keeps the open detail`() {
+        val vm = WorkspaceViewModel(SavedStateHandle())
+        vm.selectEmail("m-1")
+        vm.requestOpenCreate(hasUnsavedChanges = true)
+
+        vm.dismissPendingNavigation()
+
+        assertEquals(WorkspaceDetailPane.Detail("m-1"), vm.detailPane.value)
+        assertNull(vm.pendingNavigation.value)
+    }
+
+    @Test
+    fun `opening create from a clean detail or while already in create never asks`() {
+        val vm = WorkspaceViewModel(SavedStateHandle())
+        vm.selectEmail("m-1")
+
+        vm.requestOpenCreate(hasUnsavedChanges = false)
+        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertNull(vm.pendingNavigation.value)
+
+        vm.requestOpenCreate(hasUnsavedChanges = true)
+        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertNull(vm.pendingNavigation.value)
+    }
+
+    @Test
+    fun `dirty flag does not gate navigation from empty pane and clearDetail clears pending navigation`() {
+        val vm = WorkspaceViewModel(SavedStateHandle())
+
+        vm.requestOpenCreate(hasUnsavedChanges = true)
+        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertNull(vm.pendingNavigation.value)
+
         vm.clearDetail()
-        assertNull(vm.pendingSelection.value)
+        vm.requestSelectEmail("m-2", hasUnsavedChanges = true)
+        assertEquals(WorkspaceDetailPane.Detail("m-2"), vm.detailPane.value)
+        assertNull(vm.pendingNavigation.value)
+
+        vm.requestSelectEmail("m-3", hasUnsavedChanges = true)
+        assertEquals(PendingWorkspaceNavigation.SelectEmail("m-3"), vm.pendingNavigation.value)
+        vm.clearDetail()
+        assertNull(vm.pendingNavigation.value)
     }
 }

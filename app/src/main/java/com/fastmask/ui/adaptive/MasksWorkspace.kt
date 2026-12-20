@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AlternateEmail
-import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -64,11 +63,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.fastmask.R
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.domain.model.EmailState
-import com.fastmask.ui.components.ConfirmDialog
+import com.fastmask.ui.components.ArchiveMaskDialog
+import com.fastmask.ui.components.DiscardChangesDialog
 import com.fastmask.ui.components.expressive.MorphingShape
 import com.fastmask.ui.create.CreateMaskedEmailScreen
 import com.fastmask.ui.create.CreateMaskedEmailViewModel
-import com.fastmask.ui.detail.DiscardChangesDialog
 import com.fastmask.ui.detail.MaskedEmailDetailScreen
 import com.fastmask.ui.detail.MaskedEmailDetailViewModel
 import com.fastmask.ui.list.ListResult
@@ -99,27 +98,57 @@ fun MasksWorkspace(
     // Same instance the detail pane uses (same key and owner); read here so a switch to another
     // mask can ask whether the open one holds unsaved edits.
     val detailVm: MaskedEmailDetailViewModel = hiltViewModel(key = "ws_detail")
-    val pendingSelection by workspaceViewModel.pendingSelection.collectAsState()
-    val selectEmail: (String) -> Unit = { id ->
-        workspaceViewModel.requestSelectEmail(id, detailHasUnsavedEdits = detailVm.uiState.value.hasChanges)
+    val pendingNavigation by workspaceViewModel.pendingNavigation.collectAsState()
+    fun activePaneHasUnsavedChanges(): Boolean = when (workspaceViewModel.detailPane.value) {
+        is WorkspaceDetailPane.Create -> createVm.uiState.value.isDirty
+        is WorkspaceDetailPane.Detail -> detailVm.uiState.value.hasChanges
+        WorkspaceDetailPane.None -> false
     }
-    if (pendingSelection != null) {
+    fun isActivePaneBusy(): Boolean =
+        workspaceViewModel.detailPane.value is WorkspaceDetailPane.Create && createVm.uiState.value.isLoading
+    val selectEmail: (String) -> Unit = { id ->
+        if (!isActivePaneBusy()) {
+            workspaceViewModel.requestSelectEmail(id, hasUnsavedChanges = activePaneHasUnsavedChanges())
+        }
+    }
+    val openCreate: () -> Unit = {
+        if (!isActivePaneBusy()) {
+            workspaceViewModel.requestOpenCreate(hasUnsavedChanges = activePaneHasUnsavedChanges())
+        }
+    }
+    val confirmPendingNavigation: () -> Unit = {
+        when (workspaceViewModel.detailPane.value) {
+            is WorkspaceDetailPane.Create -> createVm.resetForm()
+            is WorkspaceDetailPane.Detail -> detailVm.discardEdits()
+            WorkspaceDetailPane.None -> Unit
+        }
+        workspaceViewModel.confirmPendingNavigation()
+    }
+    if (pendingNavigation != null) {
         // Collected only while the dialog is up, so typing in the form does not recompose the workspace.
-        val detailDirty by detailVm.uiState.collectAsState()
-        if (detailDirty.hasChanges) {
+        val activePaneDirty = when (detailPane) {
+            is WorkspaceDetailPane.Create -> createVm.uiState.collectAsState().value.isDirty
+            is WorkspaceDetailPane.Detail -> detailVm.uiState.collectAsState().value.hasChanges
+            WorkspaceDetailPane.None -> false
+        }
+        if (activePaneDirty) {
             DiscardChangesDialog(
-                onConfirm = workspaceViewModel::confirmPendingSelection,
-                onDismiss = workspaceViewModel::dismissPendingSelection,
+                onConfirm = confirmPendingNavigation,
+                onDismiss = workspaceViewModel::dismissPendingNavigation,
             )
         } else {
             // The draft vanished under the dialog (save finished, reset): just carry on.
-            LaunchedEffect(pendingSelection) { workspaceViewModel.confirmPendingSelection() }
+            LaunchedEffect(pendingNavigation) { confirmPendingNavigation() }
         }
     }
-    // One way out of the detail pane: drop a leftover Create draft, clear the selection, and let
-    // the navigation effect below pop the pane. Callers must not navigate on their own.
+    // One way out of the detail pane: drop any leftover Create or Detail draft, clear the selection,
+    // and let the navigation effect below pop the pane. Callers must not navigate on their own.
     val closeDetail = {
-        if (workspaceViewModel.detailPane.value is WorkspaceDetailPane.Create) createVm.resetForm()
+        when (workspaceViewModel.detailPane.value) {
+            is WorkspaceDetailPane.Create -> createVm.resetForm()
+            is WorkspaceDetailPane.Detail -> detailVm.discardEdits()
+            WorkspaceDetailPane.None -> Unit
+        }
         workspaceViewModel.clearDetail()
     }
 
@@ -158,12 +187,7 @@ fun MasksWorkspace(
         }
     }
     if (archiveTarget != null) {
-        ConfirmDialog(
-            icon = Icons.Filled.Archive,
-            title = stringResource(R.string.email_detail_delete_dialog_title),
-            message = stringResource(R.string.email_detail_delete_dialog_message),
-            confirmText = stringResource(R.string.email_detail_delete_confirm),
-            dismissText = stringResource(R.string.action_cancel),
+        ArchiveMaskDialog(
             onConfirm = {
                 keyboardArchiveConfirmId = null
                 listViewModel.archiveMask(archiveTarget)
@@ -199,7 +223,7 @@ fun MasksWorkspace(
         modifier = modifier
             .fillMaxSize()
             .fastMaskKeyShortcuts(
-                onNewMask = { workspaceViewModel.openCreate() },
+                onNewMask = openCreate,
                 onSearch = { runCatching { searchFocusRequester.requestFocus() } },
                 onCopySelected = {
                     val target = selectedEmail ?: return@fastMaskKeyShortcuts false
@@ -222,7 +246,8 @@ fun MasksWorkspace(
                         // Unlike the toolbar X, Esc has no discard confirmation, so a dirty Create or Detail
                         // is left alone: the unhandled Esc may fall through to Back, which shows the
                         // discard dialog.
-                        detailPane is WorkspaceDetailPane.Create && createVm.uiState.value.isDirty -> false
+                        detailPane is WorkspaceDetailPane.Create &&
+                            (createVm.uiState.value.isDirty || createVm.uiState.value.isLoading) -> false
                         detailPane is WorkspaceDetailPane.Detail && detailVm.uiState.value.hasChanges -> false
                         detailPane != WorkspaceDetailPane.None -> {
                             closeDetail()
@@ -248,12 +273,12 @@ fun MasksWorkspace(
         listPane = {
             AnimatedPane(Modifier.preferredWidth(380.dp).focusGroup().testTag("pane_masks_list")) {
                 MaskedEmailListScreen(
-                    onNavigateToCreate = {
-                        workspaceViewModel.openCreate()
-                    },
+                    onNavigateToCreate = openCreate,
                     onNavigateToCreateForQuery = { query ->
-                        createVm.resetForm(forDomain = query)
-                        workspaceViewModel.openCreate()
+                        if (!isActivePaneBusy()) {
+                            createVm.resetForm(forDomain = query)
+                            openCreate()
+                        }
                     },
                     onNavigateToDetail = selectEmail,
                     onNavigateToSettings = onNavigateToSettings,

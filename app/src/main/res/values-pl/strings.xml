@@ -65,6 +65,7 @@
     <string name="create_email_initial_state">Stan początkowy</string>
     <string name="create_email_button">Utwórz maskę</string>
     <string name="create_email_created">Utworzono: %s</string>
+    <string name="create_email_created_and_copied">Utworzono i skopiowano: %s</string>
     <string name="create_email_copy_action">Kopiuj</string>
     <string name="error_create_mask">Nie udało się utworzyć maski</string>
     <string name="navigate_back">Wstecz</string>
