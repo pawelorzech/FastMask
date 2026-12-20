@@ -7,6 +7,9 @@ import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.appMasterKey
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -26,7 +29,8 @@ import java.time.Instant
 @RunWith(AndroidJUnit4::class)
 class MaskedEmailCacheTest {
     private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-    private val cache = MaskedEmailCache(context)
+    private val cacheScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val cache = MaskedEmailCache(context, cacheScope, Dispatchers.IO)
     private val cacheFile = File(context.filesDir, "masked_emails_cache.bin")
 
     private val takenAt: Instant = Instant.parse("2026-07-24T09:00:00Z")
@@ -55,7 +59,10 @@ class MaskedEmailCacheTest {
         masks: List<MaskedEmail>,
         at: Instant = takenAt,
     ) {
-        runBlocking { cache.refresh(owner, at) { Result.success(masks) } }
+        runBlocking {
+            cache.refresh(owner, at) { Result.success(masks) }
+            cache.awaitPendingWrites()
+        }
     }
 
     @Before
@@ -137,13 +144,17 @@ class MaskedEmailCacheTest {
     fun aFetchThatFinishesAfterSignOutLeavesNothingBehind() {
         val result =
             runBlocking {
-                cache.refresh(owner, takenAt) {
-                    cache.clear() // the sign-out lands while the fetch is still in flight
-                    Result.success(listOf(mask("after-logout")))
-                }
+                val fetched =
+                    cache.refresh(owner, takenAt) {
+                        cache.clear() // the sign-out lands while the fetch is still in flight
+                        Result.success(listOf(mask("after-logout")))
+                    }
+                cache.awaitPendingWrites()
+                fetched
             }
 
         assertEquals("the caller still gets its answer", listOf("after-logout"), result.getOrThrow().map { it.id })
+        assertNull("a superseded write must not resurrect peekMemory", cache.peekMemory("after-logout"))
         assertNull("a superseded write must not resurrect the snapshot", cache.read(owner))
         assertTrue("file should not exist after a dropped write", !cacheFile.exists())
     }
