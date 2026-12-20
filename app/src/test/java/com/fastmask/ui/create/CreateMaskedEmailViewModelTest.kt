@@ -10,7 +10,7 @@ import com.fastmask.testutil.failureForStatus
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrorAction
 import java.io.IOException
-import com.fastmask.ui.navigation.NavRoutes
+import com.fastmask.ui.routes.NavRoutes
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.repository.MaskedEmailRepository

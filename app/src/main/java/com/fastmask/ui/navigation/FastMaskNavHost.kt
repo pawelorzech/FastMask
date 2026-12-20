@@ -15,7 +15,6 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.navArgument
 import com.fastmask.ui.adaptive.FastMaskAdaptiveRules
-import com.fastmask.ui.adaptive.MasksWorkspace
 import com.fastmask.ui.adaptive.currentFastMaskAdaptiveInfo
 import com.fastmask.ui.auth.LoginScreen
 import com.fastmask.ui.create.CreateMaskedEmailScreen
@@ -27,8 +26,11 @@ import com.fastmask.ui.list.pendingListResult
 import com.fastmask.ui.list.postListResult
 import com.fastmask.ui.pro.PRO_SOURCE_SETTINGS
 import com.fastmask.ui.pro.ProScreen
+import com.fastmask.ui.routes.NavRoutes
+import com.fastmask.ui.routes.resetTo
 import com.fastmask.ui.settings.SettingsScreen
 import com.fastmask.ui.welcome.WelcomeScreen
+import com.fastmask.ui.workspace.MasksWorkspace
 
 /**
  * Hands [result] to the list entry wherever it sits in the back stack: a share can
