@@ -312,6 +312,15 @@
         <item quantity="one">%d मास्क आर्काइव किया गया</item>
         <item quantity="other">%d मास्क आर्काइव किए गए</item>
     </plurals>
+    <plurals name="list_bulk_enabled_snackbar">
+        <item quantity="one">%d मास्क सक्रिय किया गया</item>
+        <item quantity="other">%d मास्क सक्रिय किए गए</item>
+    </plurals>
+    <plurals name="list_bulk_disabled_snackbar">
+        <item quantity="one">%d मास्क निष्क्रिय किया गया</item>
+        <item quantity="other">%d मास्क निष्क्रिय किए गए</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">ऑफ़लाइन · चयनित मास्क अपडेट करने के लिए फिर से कनेक्ट करें</string>
     <string name="create_duplicate_banner_title">इस डोमेन के लिए मौजूदा मास्क</string>
     <string name="create_duplicate_banner_title_multiple">इस डोमेन के लिए %1$d मौजूदा मास्क</string>
     <string name="create_duplicate_open_action">खोलें</string>

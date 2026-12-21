@@ -312,6 +312,15 @@
         <item quantity="one">%d masker gearchiveerd</item>
         <item quantity="other">%d maskers gearchiveerd</item>
     </plurals>
+    <plurals name="list_bulk_enabled_snackbar">
+        <item quantity="one">%d masker ingeschakeld</item>
+        <item quantity="other">%d maskers ingeschakeld</item>
+    </plurals>
+    <plurals name="list_bulk_disabled_snackbar">
+        <item quantity="one">%d masker uitgeschakeld</item>
+        <item quantity="other">%d maskers uitgeschakeld</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Offline · Maak opnieuw verbinding om geselecteerde maskers bij te werken</string>
     <string name="create_duplicate_banner_title">Bestaand masker voor dit domein</string>
     <string name="create_duplicate_banner_title_multiple">%1$d bestaande maskers voor dit domein</string>
     <string name="create_duplicate_open_action">Openen</string>

@@ -312,6 +312,15 @@
         <item quantity="one">%dটি মাস্ক আর্কাইভ করা হয়েছে</item>
         <item quantity="other">%dটি মাস্ক আর্কাইভ করা হয়েছে</item>
     </plurals>
+    <plurals name="list_bulk_enabled_snackbar">
+        <item quantity="one">%dটি মাস্ক সক্রিয় করা হয়েছে</item>
+        <item quantity="other">%dটি মাস্ক সক্রিয় করা হয়েছে</item>
+    </plurals>
+    <plurals name="list_bulk_disabled_snackbar">
+        <item quantity="one">%dটি মাস্ক নিষ্ক্রিয় করা হয়েছে</item>
+        <item quantity="other">%dটি মাস্ক নিষ্ক্রিয় করা হয়েছে</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">অফলাইন · নির্বাচিত মাস্ক আপডেট করতে পুনরায় সংযোগ করুন</string>
     <string name="create_duplicate_banner_title">এই ডোমেইনের জন্য বিদ্যমান মাস্ক</string>
     <string name="create_duplicate_banner_title_multiple">এই ডোমেইনের জন্য %1$dটি বিদ্যমান মাস্ক</string>
     <string name="create_duplicate_open_action">খুলুন</string>

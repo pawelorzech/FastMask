@@ -324,6 +324,19 @@
         <item quantity="many">Архивировано %d масок</item>
         <item quantity="other">Архивировано масок: %d</item>
     </plurals>
+    <plurals name="list_bulk_enabled_snackbar">
+        <item quantity="one">Включена %d маска</item>
+        <item quantity="few">Включено %d маски</item>
+        <item quantity="many">Включено %d масок</item>
+        <item quantity="other">Включено масок: %d</item>
+    </plurals>
+    <plurals name="list_bulk_disabled_snackbar">
+        <item quantity="one">Отключена %d маска</item>
+        <item quantity="few">Отключено %d маски</item>
+        <item quantity="many">Отключено %d масок</item>
+        <item quantity="other">Отключено масок: %d</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Офлайн · Подключитесь снова, чтобы обновить выбранные маски</string>
     <string name="create_duplicate_banner_title">Для этого домена уже есть маска</string>
     <string name="create_duplicate_banner_title_multiple">Для этого домена уже есть маски: %1$d</string>
     <string name="create_duplicate_open_action">Открыть</string>

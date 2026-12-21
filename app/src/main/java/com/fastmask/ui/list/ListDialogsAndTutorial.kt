@@ -75,7 +75,7 @@ internal fun rememberListDialogsAndTutorialState(
         )
     }
 
-    val bulkArchiveCount = remember(uiState.selectedIds, uiState.emails) {
+    val bulkArchiveCount = remember(uiState.selectedIds, uiState.filteredEmails) {
         uiState.selectedEmails.count { it.state != EmailState.DELETED }
     }
     LaunchedEffect(state.showBulkArchiveConfirm, bulkArchiveCount, uiState.isSelectionMode) {
@@ -124,7 +124,7 @@ internal fun ListArchiveDialogs(
     uiState: MaskedEmailListUiState,
     onBulkArchiveSelected: () -> Unit,
 ) {
-    val bulkArchiveCount = remember(uiState.selectedIds, uiState.emails) {
+    val bulkArchiveCount = remember(uiState.selectedIds, uiState.filteredEmails) {
         uiState.selectedEmails.count { it.state != EmailState.DELETED }
     }
 

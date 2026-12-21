@@ -315,6 +315,15 @@
         <item quantity="one">%d máscara archivada</item>
         <item quantity="other">%d máscaras archivadas</item>
     </plurals>
+    <plurals name="list_bulk_enabled_snackbar">
+        <item quantity="one">%d máscara activada</item>
+        <item quantity="other">%d máscaras activadas</item>
+    </plurals>
+    <plurals name="list_bulk_disabled_snackbar">
+        <item quantity="one">%d máscara desactivada</item>
+        <item quantity="other">%d máscaras desactivadas</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Sin conexión · Vuelve a conectarte para actualizar las máscaras seleccionadas</string>
     <string name="create_duplicate_banner_title">Ya existe una máscara para este dominio</string>
     <string name="create_duplicate_banner_title_multiple">Hay %1$d máscaras para este dominio</string>
     <string name="create_duplicate_open_action">Abrir</string>

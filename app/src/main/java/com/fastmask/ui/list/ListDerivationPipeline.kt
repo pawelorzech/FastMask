@@ -162,7 +162,7 @@ internal class ListDerivationPipeline(
                     val prunedSelectedIds = if (state.selectedIds.isEmpty()) {
                         state.selectedIds
                     } else {
-                        val validIds = derived.emails.mapTo(HashSet(derived.emails.size)) { it.id }
+                        val validIds = derived.filteredEmails.mapTo(HashSet(derived.filteredEmails.size)) { it.id }
                         state.selectedIds.filterTo(LinkedHashSet()) { it in validIds }
                     }
                     state.copy(

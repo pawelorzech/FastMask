@@ -5,9 +5,10 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -20,18 +21,24 @@ import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
@@ -68,6 +75,7 @@ internal fun ListBulkActionBar(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun BulkActionBar(
     canEnable: Boolean,
@@ -80,6 +88,13 @@ internal fun BulkActionBar(
     onArchive: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val enableText = stringResource(R.string.list_bulk_enable)
+    val disableText = stringResource(R.string.list_bulk_disable)
+    val archiveText = stringResource(R.string.email_detail_delete_confirm)
+    val enableEnabled = canEnable && !isUpdating && !isOffline
+    val disableEnabled = canDisable && !isUpdating && !isOffline
+    val archiveEnabled = canArchive && !isUpdating && !isOffline
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -91,54 +106,151 @@ internal fun BulkActionBar(
             if (isUpdating) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
-            Row(
+            if (isOffline) {
+                Text(
+                    text = stringResource(R.string.list_bulk_offline_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                        .testTag("bulk_offline_hint"),
+                )
+            }
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
+                contentAlignment = Alignment.Center,
             ) {
-                TextButton(
-                    onClick = onEnable,
-                    enabled = canEnable && !isUpdating && !isOffline,
-                    modifier = Modifier.heightIn(min = 48.dp),
+                ButtonGroup(
+                    overflowIndicator = { menuState ->
+                        ButtonGroupDefaults.OverflowIndicator(
+                            menuState = menuState,
+                            modifier = Modifier.testTag("bulk_action_overflow"),
+                        )
+                    },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.list_bulk_enable))
-                }
-                TextButton(
-                    onClick = onDisable,
-                    enabled = canDisable && !isUpdating && !isOffline,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Block,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.list_bulk_disable))
-                }
-                TextButton(
-                    onClick = onArchive,
-                    enabled = canArchive && !isUpdating && !isOffline,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Archive,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.email_detail_delete_confirm))
+                customItem(
+                    buttonGroupContent = {
+                        val source = remember { MutableInteractionSource() }
+                        TextButton(
+                            onClick = onEnable,
+                            enabled = enableEnabled,
+                            interactionSource = source,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .animateWidth(source),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(enableText, maxLines = 1, softWrap = false)
+                        }
+                    },
+                    menuContent = { state ->
+                        DropdownMenuItem(
+                            text = { Text(enableText) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.CheckCircle,
+                                    contentDescription = null,
+                                )
+                            },
+                            enabled = enableEnabled,
+                            onClick = {
+                                state.dismiss()
+                                onEnable()
+                            },
+                        )
+                    },
+                )
+                customItem(
+                    buttonGroupContent = {
+                        val source = remember { MutableInteractionSource() }
+                        TextButton(
+                            onClick = onDisable,
+                            enabled = disableEnabled,
+                            interactionSource = source,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .animateWidth(source),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Block,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(disableText, maxLines = 1, softWrap = false)
+                        }
+                    },
+                    menuContent = { state ->
+                        DropdownMenuItem(
+                            text = { Text(disableText) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Block,
+                                    contentDescription = null,
+                                )
+                            },
+                            enabled = disableEnabled,
+                            onClick = {
+                                state.dismiss()
+                                onDisable()
+                            },
+                        )
+                    },
+                )
+                customItem(
+                    buttonGroupContent = {
+                        val source = remember { MutableInteractionSource() }
+                        TextButton(
+                            onClick = onArchive,
+                            enabled = archiveEnabled,
+                            interactionSource = source,
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error,
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .animateWidth(source),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Archive,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(archiveText, maxLines = 1, softWrap = false)
+                        }
+                    },
+                    menuContent = { state ->
+                        DropdownMenuItem(
+                            text = { Text(archiveText) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Archive,
+                                    contentDescription = null,
+                                )
+                            },
+                            colors = MenuDefaults.itemColors(
+                                textColor = MaterialTheme.colorScheme.error,
+                                leadingIconColor = MaterialTheme.colorScheme.error,
+                            ),
+                            enabled = archiveEnabled,
+                            onClick = {
+                                state.dismiss()
+                                onArchive()
+                            },
+                        )
+                    },
+                )
                 }
             }
         }

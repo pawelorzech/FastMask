@@ -306,6 +306,13 @@
     <plurals name="list_bulk_archived_snackbar">
         <item quantity="other">Đã lưu trữ %d địa chỉ ẩn</item>
     </plurals>
+    <plurals name="list_bulk_enabled_snackbar">
+        <item quantity="other">Đã bật %d địa chỉ ẩn</item>
+    </plurals>
+    <plurals name="list_bulk_disabled_snackbar">
+        <item quantity="other">Đã tắt %d địa chỉ ẩn</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Ngoại tuyến · Kết nối lại để cập nhật các địa chỉ ẩn đã chọn</string>
     <string name="create_duplicate_banner_title">Đã có mặt nạ cho tên miền này</string>
     <string name="create_duplicate_banner_title_multiple">Đã có %1$d mặt nạ cho tên miền này</string>
     <string name="create_duplicate_open_action">Mở</string>

@@ -32,7 +32,7 @@ internal class ListSelectionBulkCoordinator(
         }
         uiState.update { state ->
             val baseSelected = if (state.isSelectionMode) state.selectedIds else emptySet()
-            val nextSelected = if (initialId != null && state.emails.any { it.id == initialId }) {
+            val nextSelected = if (initialId != null && state.filteredEmails.any { it.id == initialId }) {
                 baseSelected + initialId
             } else {
                 baseSelected
@@ -43,12 +43,12 @@ internal class ListSelectionBulkCoordinator(
 
     fun toggleSelection(id: String) {
         val snapshot = uiState.value
-        if (snapshot.emails.none { it.id == id }) return
+        if (snapshot.filteredEmails.none { it.id == id }) return
         if (!snapshot.isSelectionMode) {
             selectionSessionId++
         }
         uiState.update { state ->
-            if (state.emails.none { it.id == id }) return@update state
+            if (state.filteredEmails.none { it.id == id }) return@update state
             val baseSelected = if (state.isSelectionMode) state.selectedIds else emptySet()
             val nextSelected = if (id in baseSelected) {
                 baseSelected - id
@@ -93,23 +93,43 @@ internal class ListSelectionBulkCoordinator(
     }
 
     fun bulkEnableSelected() {
-        runBulkMutation(
+        runBulkStateUpdate(
             targetPredicate = { !it.state.isActive },
-            fallbackErrorRes = R.string.error_update_mask,
-            mutate = { targets ->
-                val patch = UpdateMaskedEmailParams(state = EmailState.ENABLED)
-                maskedEmailRepository.updateMaskedEmails(targets.associate { it.id to patch })
-            },
+            targetState = EmailState.ENABLED,
         )
     }
 
     fun bulkDisableSelected() {
-        runBulkMutation(
+        runBulkStateUpdate(
             targetPredicate = { it.state.isActive },
+            targetState = EmailState.DISABLED,
+        )
+    }
+
+    private fun runBulkStateUpdate(
+        targetPredicate: (MaskedEmail) -> Boolean,
+        targetState: EmailState,
+    ) {
+        runBulkMutation(
+            targetPredicate = targetPredicate,
             fallbackErrorRes = R.string.error_update_mask,
             mutate = { targets ->
-                val patch = UpdateMaskedEmailParams(state = EmailState.DISABLED)
+                val patch = UpdateMaskedEmailParams(state = targetState)
                 maskedEmailRepository.updateMaskedEmails(targets.associate { it.id to patch })
+            },
+            onSuccess = { targets, batch ->
+                val updatedPrevious = targets
+                    .asSequence()
+                    .filter { it.id in batch.succeededIds }
+                    .associate { it.id to it.state }
+                if (updatedPrevious.isNotEmpty()) {
+                    emitEvent(
+                        MaskedEmailListEvent.MasksBulkStateUpdated(
+                            targetState = targetState,
+                            previousStates = updatedPrevious,
+                        ),
+                    )
+                }
             },
         )
     }
@@ -205,7 +225,7 @@ internal class ListSelectionBulkCoordinator(
         if (batch.hasFailures) {
             uiState.update { state ->
                 val nextSelected = if (sameSession && state.isSelectionMode) {
-                    val validIds = state.emails.mapTo(HashSet(state.emails.size)) { it.id }
+                    val validIds = state.filteredEmails.mapTo(HashSet(state.filteredEmails.size)) { it.id }
                     batch.failedIds.filterTo(LinkedHashSet()) { it in validIds }
                 } else {
                     state.selectedIds
