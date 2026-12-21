@@ -1,7 +1,6 @@
 package com.fastmask.data.local
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -15,7 +14,8 @@ import javax.crypto.SecretKey
 /**
  * Before-and-after microbenchmarks for [TokenStorage.getToken] and
  * [KeystoreKeyManager.getExistingKey], covering both single-threaded and
- * concurrent repository call patterns.
+ * concurrent repository call patterns. Timings are only printed: the assertions count
+ * decrypts and key loads, because comparing wall-clock times is flaky on shared CI.
  */
 class TokenStorageBenchmarkTest {
 
@@ -131,14 +131,6 @@ class TokenStorageBenchmarkTest {
             assertEquals(iterations, uncachedDecrypts.get())
             // 1 decrypt for sequential cachedStorage + 1 decrypt for concurrentCachedStorage
             assertEquals(2, cachedDecrypts.get())
-            assertTrue(
-                "Cached sequential reads should be faster than uncached disk+decrypt reads",
-                afterElapsedNs < beforeElapsedNs,
-            )
-            assertTrue(
-                "Cached concurrent reads should be faster than uncached concurrent reads",
-                concurrentCachedNs < concurrentUncachedNs,
-            )
         } finally {
             pool.shutdownNow()
         }
@@ -194,9 +186,5 @@ class TokenStorageBenchmarkTest {
 
         assertEquals(iterations, uncachedLoads.get())
         assertEquals(1, cachedLoads.get())
-        assertTrue(
-            "Cached KeystoreKeyManager.getExistingKey should be faster than uncached KeyStore loads",
-            afterElapsedNs < beforeElapsedNs,
-        )
     }
 }

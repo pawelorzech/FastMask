@@ -24,7 +24,9 @@ class TokenStorage internal constructor(
     private sealed interface CacheState {
         data object Unloaded : CacheState
         data object Absent : CacheState
-        data class Present(val token: String) : CacheState
+
+        /** Not a data class: a generated toString() would contain the token. */
+        class Present(val token: String) : CacheState
     }
 
     private val lock = Any()
@@ -41,11 +43,12 @@ class TokenStorage internal constructor(
             check(writeFileAtomically(tokenFile, tempFile, encrypted)) {
                 "Failed to persist encrypted API token"
             }
+            // The file is committed, so memory follows it before anything else can throw.
+            cacheState = CacheState.Present(token)
             // Remove any leftover legacy prefs once the new store is committed.
             if (legacyStore.hasLegacyStore()) {
                 runCatching { legacyStore.deleteLegacyStore() }
             }
-            cacheState = CacheState.Present(token)
         }
     }
 
