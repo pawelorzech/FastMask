@@ -20,6 +20,7 @@ import com.fastmask.ui.workspace.WorkspaceDetailPane
 import com.fastmask.ui.workspace.WorkspaceViewModel
 import com.fastmask.ui.create.CreateMaskedEmailViewModel
 import com.fastmask.ui.theme.FastMaskTheme
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -110,6 +111,7 @@ class NoMatchesCreateFromSearchUiTest {
             reviewTrigger = object : ReviewTrigger {
                 override suspend fun onMaskCreated() = Unit
             },
+            defaultDispatcher = Dispatchers.Unconfined,
         )
         val uiState = MaskedEmailListUiState(
             emails = listOf(mask("m-1", forDomain = "https://github.com")),

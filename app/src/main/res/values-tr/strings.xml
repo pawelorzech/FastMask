@@ -49,6 +49,7 @@
     <string name="create_email_url_label">URL (isteğe bağlı)</string>
     <string name="mask_field_url_placeholder">örn. https://ornek.com</string>
     <string name="create_email_initial_state">Başlangıç durumu</string>
+    <string name="create_email_more_options">Diğer seçenekler</string>
     <string name="create_email_button">Maskeli E-posta Oluştur</string>
     <string name="create_email_created">Oluşturuldu: %s</string>
     <string name="create_email_created_and_copied">Oluşturuldu ve kopyalandı: %s</string>

@@ -49,6 +49,7 @@
     <string name="create_email_url_label">URL (ঐচ্ছিক)</string>
     <string name="mask_field_url_placeholder">যেমন, https://example.com</string>
     <string name="create_email_initial_state">প্রাথমিক অবস্থা</string>
+    <string name="create_email_more_options">আরও বিকল্প</string>
     <string name="create_email_button">মাস্কড ইমেইল তৈরি করুন</string>
     <string name="create_email_created">তৈরি হয়েছে: %s</string>
     <string name="create_email_created_and_copied">তৈরি ও কপি হয়েছে: %s</string>

@@ -3,10 +3,14 @@ package com.fastmask.quickmask
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import com.fastmask.MainActivity
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 
 /**
  * QuickMaskActivity is not exported, so nothing outside this package can start
@@ -140,42 +144,132 @@ internal sealed interface PendingQuickMaskPayload {
 }
 
 /**
- * Bounded, one-time in-process nonce store for `LockRequired` handoffs.
+ * Bounded, one-time, expiring nonce store for Quick Mask handoffs.
  *
  * [MainActivity] stays `android:exported="true"`, so any app on the device can
  * send it an intent carrying [EXTRA_PENDING_ACTION]. Requiring a random nonce
- * issued inside this process and consumed at most once prevents external apps
- * from forging mask creation or replaying an old intent.
+ * issued by this app and consumed at most once prevents external apps from
+ * forging mask creation or replaying an old intent, while persisting issued
+ * nonces in app-private [SharedPreferences] lets notification `OPEN_DETAIL`
+ * deep links survive Android process death until consumed or expired.
  */
-internal class QuickMaskNonceStore(
+@Singleton
+class QuickMaskNonceStore internal constructor(
+    private val prefs: SharedPreferences?,
     private val maxEntries: Int = MAX_PENDING_NONCES,
+    private val ttlMs: Long = NONCE_TTL_MS,
+    private val nowMs: () -> Long = { System.currentTimeMillis() },
 ) {
+    @Inject
+    constructor(@ApplicationContext context: Context) : this(
+        prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
+    )
+
+    internal constructor(
+        maxEntries: Int = MAX_PENDING_NONCES,
+        ttlMs: Long = NONCE_TTL_MS,
+        nowMs: () -> Long = { System.currentTimeMillis() },
+    ) : this(
+        prefs = null,
+        maxEntries = maxEntries,
+        ttlMs = ttlMs,
+        nowMs = nowMs,
+    )
+
     private val lock = Any()
-    private val nonces = LinkedHashMap<String, Unit>(maxEntries)
+    private val nonces = LinkedHashMap<String, Long>(maxEntries)
+    private var loaded = prefs == null
 
     fun issue(): String = synchronized(lock) {
+        ensureLoadedLocked()
+        val now = nowMs()
+        val removed = pruneExpiredLocked(now)
         val nonce = UUID.randomUUID().toString()
-        nonces[nonce] = Unit
+        nonces[nonce] = now
         while (nonces.size > maxEntries) {
             val eldest = nonces.keys.iterator()
-            eldest.next()
+            val evicted = eldest.next()
             eldest.remove()
+            removed.add(evicted)
+        }
+        prefs?.edit()?.apply {
+            for (key in removed) remove(key)
+            putLong(nonce, now)
+            apply()
         }
         nonce
     }
 
     fun contains(nonce: String?): Boolean {
         if (nonce.isNullOrBlank()) return false
-        return synchronized(lock) { nonces.containsKey(nonce) }
+        return synchronized(lock) {
+            ensureLoadedLocked()
+            val removed = pruneExpiredLocked(nowMs())
+            persistRemovalsLocked(removed)
+            nonces.containsKey(nonce)
+        }
     }
 
     fun consume(nonce: String?): Boolean {
         if (nonce.isNullOrBlank()) return false
-        return synchronized(lock) { nonces.remove(nonce) != null }
+        return synchronized(lock) {
+            ensureLoadedLocked()
+            val removed = pruneExpiredLocked(nowMs())
+            val existed = nonces.remove(nonce) != null
+            if (existed) removed.add(nonce)
+            persistRemovalsLocked(removed)
+            existed
+        }
     }
 
-    private companion object {
+    private fun ensureLoadedLocked() {
+        if (loaded) return
+        loaded = true
+        val stored = prefs?.all ?: return
+        val entries = stored.entries
+            .mapNotNull { (key, value) ->
+                val issuedAt = value as? Long ?: return@mapNotNull null
+                key to issuedAt
+            }
+            .sortedBy { it.second }
+        for ((key, issuedAt) in entries) {
+            nonces[key] = issuedAt
+        }
+        val evicted = mutableListOf<String>()
+        while (nonces.size > maxEntries) {
+            val eldest = nonces.keys.iterator()
+            val key = eldest.next()
+            eldest.remove()
+            evicted.add(key)
+        }
+        persistRemovalsLocked(evicted)
+    }
+
+    private fun pruneExpiredLocked(now: Long): MutableList<String> {
+        val removed = mutableListOf<String>()
+        val iterator = nonces.entries.iterator()
+        while (iterator.hasNext()) {
+            val entry = iterator.next()
+            if (now - entry.value >= ttlMs) {
+                removed.add(entry.key)
+                iterator.remove()
+            }
+        }
+        return removed
+    }
+
+    private fun persistRemovalsLocked(removed: List<String>) {
+        if (removed.isEmpty()) return
+        prefs?.edit()?.apply {
+            for (key in removed) remove(key)
+            apply()
+        }
+    }
+
+    internal companion object {
         const val MAX_PENDING_NONCES = 32
+        const val NONCE_TTL_MS = 24L * 60L * 60L * 1_000L
+        private const val PREFS_NAME = "quick_mask_handoff_nonces"
     }
 }
 

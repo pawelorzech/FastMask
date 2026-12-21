@@ -55,7 +55,6 @@ private fun PreviewList(
     state: MaskedEmailListUiState,
     showDemo: Boolean = false,
     highlight: String? = null,
-    menuExpanded: Boolean = false,
 ) {
     FastMaskTheme {
         MaskedEmailListContent(
@@ -74,7 +73,6 @@ private fun PreviewList(
             onNavigateToSettings = {},
             onTutorialBounds = { _, _ -> },
             demoBanner = { if (showDemo) DemoBannerContent(onSignInClick = {}, modifier = Modifier.padding(horizontal = ListGutter)) },
-            initialMenuExpanded = menuExpanded,
         )
     }
 }
@@ -93,10 +91,6 @@ private fun ListPopulatedPreview() = PreviewList(populated(), showDemo = true, h
 )
 @Composable
 private fun ListPopulatedDarkPreview() = PreviewList(populated())
-
-@Preview(name = "List FAB menu", showBackground = true, heightDp = 800)
-@Composable
-private fun ListFabMenuPreview() = PreviewList(populated(), menuExpanded = true)
 
 @Preview(name = "List loading", showBackground = true, heightDp = 800)
 @Composable

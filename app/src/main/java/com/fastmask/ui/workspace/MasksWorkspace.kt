@@ -41,11 +41,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,11 +60,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.fastmask.R
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.domain.model.EmailState
+import com.fastmask.quickmask.QuickMaskPostUnlockState
 import com.fastmask.ui.adaptive.FastMaskAdaptiveInfo
 import com.fastmask.ui.adaptive.FastMaskAdaptiveRules
 import com.fastmask.ui.adaptive.currentFastMaskAdaptiveInfo
 import com.fastmask.ui.adaptive.fastMaskKeyShortcuts
-import com.fastmask.ui.components.ArchiveMaskDialog
 import com.fastmask.ui.components.DiscardChangesDialog
 import com.fastmask.ui.components.expressive.MorphingShape
 import com.fastmask.ui.create.CreateMaskedEmailScreen
@@ -85,6 +82,10 @@ fun MasksWorkspace(
     onReauthenticate: () -> Unit,
     externalPendingResult: ListResult? = null,
     onExternalResultConsumed: (ListResult) -> Unit = {},
+    externalPendingDetailId: String? = null,
+    onExternalDetailConsumed: (String) -> Unit = {},
+    quickMaskPostUnlockState: QuickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
+    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit = {},
     workspaceViewModel: WorkspaceViewModel = hiltViewModel(),
     listViewModel: MaskedEmailListViewModel = hiltViewModel(),
     modifier: Modifier = Modifier,
@@ -97,7 +98,6 @@ fun MasksWorkspace(
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
     val searchFocusRequester = remember { FocusRequester() }
-    var keyboardArchiveConfirmId by rememberSaveable { mutableStateOf<String?>(null) }
     val createVm: CreateMaskedEmailViewModel = hiltViewModel(key = "ws_create")
     // Same instance the detail pane uses (same key and owner); read here so a switch to another
     // mask can ask whether the open one holds unsaved edits.
@@ -163,6 +163,13 @@ fun MasksWorkspace(
         }
     }
 
+    LaunchedEffect(externalPendingDetailId) {
+        if (externalPendingDetailId != null) {
+            selectEmail(externalPendingDetailId)
+            onExternalDetailConsumed(externalPendingDetailId)
+        }
+    }
+
     val directive = FastMaskAdaptiveRules.paneDirective(adaptiveInfo, allowTwoPanesOnMedium = false)
     val navigator = rememberListDetailPaneScaffoldNavigator<String>(scaffoldDirective = directive)
     val expansionState = rememberPaneExpansionState(
@@ -179,25 +186,6 @@ fun MasksWorkspace(
     val selectedEmailId = (detailPane as? WorkspaceDetailPane.Detail)?.emailId
     val selectedEmail = remember(selectedEmailId, listUiState.emails) {
         selectedEmailId?.let { id -> listUiState.emails.find { it.id == id } }
-    }
-    val archiveTarget = remember(keyboardArchiveConfirmId, listUiState.emails) {
-        keyboardArchiveConfirmId?.let { id -> listUiState.emails.find { it.id == id } }
-    }
-    // The id outlives the mask when a refresh drops it from the list; without this the dialog
-    // would reappear for a mask nobody asked about once it came back.
-    LaunchedEffect(keyboardArchiveConfirmId, archiveTarget, listUiState.isLoading) {
-        if (keyboardArchiveConfirmId != null && archiveTarget == null && !listUiState.isLoading) {
-            keyboardArchiveConfirmId = null
-        }
-    }
-    if (archiveTarget != null) {
-        ArchiveMaskDialog(
-            onConfirm = {
-                keyboardArchiveConfirmId = null
-                listViewModel.archiveMask(archiveTarget)
-            },
-            onDismiss = { keyboardArchiveConfirmId = null },
-        )
     }
 
     // The navigator only tracks whether the Detail pane is visible; WHICH mask or form it shows is
@@ -237,7 +225,7 @@ fun MasksWorkspace(
                 onArchiveSelected = {
                     val target = selectedEmail?.takeIf { it.state != EmailState.DELETED }
                         ?: return@fastMaskKeyShortcuts false
-                    keyboardArchiveConfirmId = target.id
+                    listViewModel.archiveMask(target)
                     true
                 },
                 onEscape = {
@@ -294,6 +282,8 @@ fun MasksWorkspace(
                     onReauthenticate = onReauthenticate,
                     pendingResult = workspacePendingResult,
                     onResultConsumed = workspaceViewModel::consumeListResult,
+                    quickMaskPostUnlockState = quickMaskPostUnlockState,
+                    onQuickMaskPostUnlockStateConsumed = onQuickMaskPostUnlockStateConsumed,
                     selectedEmailId = if (!isSinglePane) selectedEmailId else null,
                     inPane = true,
                     onRandomCreated = { id, _ ->
