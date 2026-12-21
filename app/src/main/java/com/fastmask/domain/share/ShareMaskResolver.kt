@@ -86,6 +86,39 @@ object ShareMaskResolver {
     }
 
     /**
+     * Groups [cachedMasks] by [canonicalHost] and sorts each host bucket once by
+     * [statePriority] (ENABLED -> PENDING -> DISABLED -> DELETED). Masks with blank
+     * or invalid `forDomain` values are skipped.
+     */
+    fun indexMasksByHost(cachedMasks: List<MaskedEmail>): Map<String, List<MaskedEmail>> {
+        if (cachedMasks.isEmpty()) return emptyMap()
+        val grouped = HashMap<String, MutableList<MaskedEmail>>()
+        for (mask in cachedMasks) {
+            val host = canonicalHost(mask.forDomain) ?: continue
+            grouped.getOrPut(host) { mutableListOf() }.add(mask)
+        }
+        for (bucket in grouped.values) {
+            if (bucket.size > 1) {
+                bucket.sortBy { statePriority(it.state) }
+            }
+        }
+        return grouped
+    }
+
+    /**
+     * Returns all masks in [indexedMasks] whose normalized host matches [forDomain],
+     * preserving the state ordering established by [indexMasksByHost].
+     */
+    fun findMasksForDomain(
+        forDomain: String?,
+        indexedMasks: Map<String, List<MaskedEmail>>,
+    ): List<MaskedEmail> {
+        if (indexedMasks.isEmpty()) return emptyList()
+        val targetHost = canonicalHost(forDomain) ?: return emptyList()
+        return indexedMasks[targetHost].orEmpty()
+    }
+
+    /**
      * Returns all masks in [cachedMasks] whose normalized host matches [forDomain],
      * ordered with enabled masks first (ENABLED -> PENDING -> DISABLED -> DELETED).
      */

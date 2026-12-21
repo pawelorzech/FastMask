@@ -111,20 +111,10 @@ class QueryFilterRecoveryUiTest {
             FastMaskTheme {
                 MaskedEmailListContent(
                     uiState = uiState,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = { uiState = uiState.withQueryOrFilter(searchQuery = it) },
-                    onFilterSelect = { uiState = uiState.withQueryOrFilter(selectedFilter = it) },
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onReauthenticate = {},
-                    onRefresh = {},
-                    onNavigateToCreate = {},
-                    onRandomMask = {},
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
+                    queryActions = ListQueryActions(
+                        onSearchQueryChange = { uiState = uiState.withQueryOrFilter(searchQuery = it) },
+                        onFilterSelect = { uiState = uiState.withQueryOrFilter(selectedFilter = it) },
+                    ),
                 )
             }
         }
@@ -172,20 +162,10 @@ class QueryFilterRecoveryUiTest {
             FastMaskTheme {
                 MaskedEmailListContent(
                     uiState = uiState,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = { uiState = uiState.withQueryOrFilter(searchQuery = it) },
-                    onFilterSelect = { uiState = uiState.withQueryOrFilter(selectedFilter = it) },
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onReauthenticate = {},
-                    onRefresh = {},
-                    onNavigateToCreate = {},
-                    onRandomMask = {},
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
+                    queryActions = ListQueryActions(
+                        onSearchQueryChange = { uiState = uiState.withQueryOrFilter(searchQuery = it) },
+                        onFilterSelect = { uiState = uiState.withQueryOrFilter(selectedFilter = it) },
+                    ),
                 )
             }
         }
@@ -229,20 +209,10 @@ class QueryFilterRecoveryUiTest {
             FastMaskTheme {
                 MaskedEmailListContent(
                     uiState = uiState,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = { uiState = uiState.withQueryOrFilter(searchQuery = it) },
-                    onFilterSelect = { uiState = uiState.withQueryOrFilter(selectedFilter = it) },
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onReauthenticate = {},
-                    onRefresh = {},
-                    onNavigateToCreate = {},
-                    onRandomMask = {},
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
+                    queryActions = ListQueryActions(
+                        onSearchQueryChange = { uiState = uiState.withQueryOrFilter(searchQuery = it) },
+                        onFilterSelect = { uiState = uiState.withQueryOrFilter(selectedFilter = it) },
+                    ),
                 )
             }
         }
@@ -273,20 +243,10 @@ class QueryFilterRecoveryUiTest {
             FastMaskTheme {
                 MaskedEmailListContent(
                     uiState = uiState,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = { uiState = uiState.withQueryOrFilter(searchQuery = it) },
-                    onFilterSelect = { uiState = uiState.withQueryOrFilter(selectedFilter = it) },
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onReauthenticate = {},
-                    onRefresh = {},
-                    onNavigateToCreate = {},
-                    onRandomMask = {},
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
+                    queryActions = ListQueryActions(
+                        onSearchQueryChange = { uiState = uiState.withQueryOrFilter(searchQuery = it) },
+                        onFilterSelect = { uiState = uiState.withQueryOrFilter(selectedFilter = it) },
+                    ),
                 )
             }
         }
@@ -317,20 +277,6 @@ class QueryFilterRecoveryUiTest {
             FastMaskTheme {
                 MaskedEmailListContent(
                     uiState = uiState,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = {},
-                    onFilterSelect = {},
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onReauthenticate = {},
-                    onRefresh = {},
-                    onNavigateToCreate = {},
-                    onRandomMask = {},
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
                 )
             }
         }

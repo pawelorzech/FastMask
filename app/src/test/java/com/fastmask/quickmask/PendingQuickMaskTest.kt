@@ -55,6 +55,67 @@ class PendingQuickMaskTest {
         assertTrue(store.contains(third))
     }
 
+    @Test
+    fun `persisted nonce store survives fresh instances, consumes once, and evicts oldest`() {
+        val prefs = context.getSharedPreferences("test_quick_mask_nonces_persist", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        var now = 1_000L
+
+        val firstProcess = QuickMaskNonceStore(prefs = prefs, maxEntries = 2, nowMs = { now })
+        val oldest = firstProcess.issue()
+        now += 10L
+        val middle = firstProcess.issue()
+        now += 10L
+        val newest = firstProcess.issue()
+
+        // Simulate Android process death by creating a brand-new store backed by the same SharedPreferences.
+        val recreatedProcess = QuickMaskNonceStore(prefs = prefs, maxEntries = 2, nowMs = { now })
+        assertFalse("evicted nonce must not survive persistence", recreatedProcess.contains(oldest))
+        assertTrue("non-evicted nonce must survive process death", recreatedProcess.contains(middle))
+        assertTrue("newest nonce must survive process death", recreatedProcess.contains(newest))
+
+        // PendingQuickMask in the new process accepts the persisted OPEN_DETAIL intent.
+        val detailIntent = createOpenDetailLaunchIntent(context, "mask-persisted", newest)
+        val pending = PendingQuickMask(recreatedProcess)
+        pending.onCreate(detailIntent, null)
+        assertEquals("mask-persisted", pending.request?.maskId)
+        assertEquals(newest, pending.request?.nonce)
+
+        // One-time consumption removes the nonce from persistence so another fresh instance rejects replay.
+        assertTrue(pending.consumeNonce(newest))
+        assertFalse(pending.consumeNonce(newest))
+        val afterConsumeProcess = QuickMaskNonceStore(prefs = prefs, maxEntries = 2, nowMs = { now })
+        assertFalse("consumed nonce must not replay after another restart", afterConsumeProcess.contains(newest))
+        assertTrue("unconsumed sibling nonce must remain valid", afterConsumeProcess.contains(middle))
+    }
+
+    @Test
+    fun `persisted nonce store expires stale nonces after 24 hours and PendingQuickMask ignores them`() {
+        val prefs = context.getSharedPreferences("test_quick_mask_nonces_expiry", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        var now = 10_000L
+
+        val issuer = QuickMaskNonceStore(prefs = prefs, nowMs = { now })
+        val nonce = issuer.issue()
+        val detailIntent = createOpenDetailLaunchIntent(context, "mask-expired", nonce)
+
+        // Still valid just before 24 hours.
+        now += QuickMaskNonceStore.NONCE_TTL_MS - 1L
+        val beforeExpiry = QuickMaskNonceStore(prefs = prefs, nowMs = { now })
+        assertTrue(beforeExpiry.contains(nonce))
+
+        // Expired at 24 hours: fresh store rejects it, removes it from prefs, and PendingQuickMask lands safely on idle.
+        now += 1L
+        val afterExpiry = QuickMaskNonceStore(prefs = prefs, nowMs = { now })
+        assertFalse(afterExpiry.contains(nonce))
+        assertFalse(afterExpiry.consume(nonce))
+        assertFalse("expired nonce should be pruned from SharedPreferences", prefs.contains(nonce))
+
+        val pending = PendingQuickMask(afterExpiry)
+        pending.onCreate(detailIntent, null)
+        assertNull("expired detail intent must be ignored safely", pending.request)
+    }
+
     // --- intent & PendingIntent contracts -----------------------------------
 
     @Test

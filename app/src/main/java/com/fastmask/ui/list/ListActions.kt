@@ -1,0 +1,93 @@
+package com.fastmask.ui.list
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Rect
+import com.fastmask.domain.model.MaskSortField
+import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.SortDirection
+import com.fastmask.ui.adaptive.fastMaskKeyShortcuts
+
+internal fun Modifier.listKeyShortcuts(
+    inPane: Boolean,
+    uiState: MaskedEmailListUiState,
+    searchFocusRequester: FocusRequester,
+    focusManager: FocusManager,
+    onNavigateToCreate: () -> Unit,
+    onExitSelectionMode: () -> Unit,
+    onClearSearch: () -> Unit,
+): Modifier = if (inPane) {
+    this
+} else {
+    fastMaskKeyShortcuts(
+        onNewMask = onNavigateToCreate,
+        onSearch = { runCatching { searchFocusRequester.requestFocus() } },
+        onEscape = {
+            when {
+                uiState.isSelectionMode -> {
+                    onExitSelectionMode()
+                    true
+                }
+                uiState.searchQuery.isNotEmpty() -> {
+                    onClearSearch()
+                    focusManager.clearFocus()
+                    true
+                }
+                else -> false
+            }
+        },
+    )
+}
+
+@Immutable
+internal data class ListQueryActions(
+    val onSearchQueryChange: (String) -> Unit = {},
+    val onFilterSelect: (EmailFilter) -> Unit = {},
+    val onSortFieldSelect: (MaskSortField) -> Unit = {},
+    val onSortDirectionSelect: (SortDirection) -> Unit = {},
+)
+
+@Immutable
+internal data class ListRowActions(
+    val onOpen: (MaskedEmail) -> Unit = {},
+    val onCopy: (MaskedEmail) -> Boolean = { true },
+    val onLongClick: ((MaskedEmail) -> Unit)? = null,
+    val onToggleSelection: ((MaskedEmail) -> Unit)? = null,
+    val onTogglePin: ((MaskedEmail) -> Unit)? = null,
+    val onToggleState: ((MaskedEmail) -> Unit)? = null,
+    val onRequestArchive: ((MaskedEmail) -> Unit)? = null,
+)
+
+@Immutable
+internal data class ListSelectionActions(
+    val onEnterSelectionMode: (() -> Unit)? = null,
+    val onExitSelectionMode: (() -> Unit)? = null,
+    val onToggleSelectAllVisible: (() -> Unit)? = null,
+    val onBulkEnable: (() -> Unit)? = null,
+    val onBulkDisable: (() -> Unit)? = null,
+    val onBulkRequestArchive: (() -> Unit)? = null,
+)
+
+@Immutable
+internal data class ListChromeActions(
+    val onReauthenticate: () -> Unit = {},
+    val onRefresh: () -> Unit = {},
+    val onDismissError: (() -> Unit)? = null,
+    val onNavigateToCreate: () -> Unit = {},
+    val onNavigateToCreateForQuery: ((String) -> Unit)? = null,
+    val onRandomMask: () -> Unit = {},
+    val onNavigateToSettings: () -> Unit = {},
+    val onTutorialBounds: (TutorialTarget, Rect) -> Unit = { _, _ -> },
+)
+
+@Stable
+internal data class ListDisplayOptions(
+    val highlightEmail: String? = null,
+    val isCreatingQuickMask: Boolean = false,
+    val selectedEmailId: String? = null,
+    val inPane: Boolean = false,
+    val searchFocusRequester: FocusRequester? = null,
+)

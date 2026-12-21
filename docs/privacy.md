@@ -7,8 +7,8 @@ permalink: /privacy.html
 
 # Privacy Policy
 
-**Last updated: 2026-08-01**
-**Effective date: 2026-08-01**
+**Last updated: 2026-12-21**
+**Effective date: 2026-12-21**
 
 This Privacy Policy explains how the FastMask Android application ("FastMask", "the app", "we", "our") handles your personal information. FastMask is an unofficial, open‑source client for [Fastmail](https://www.fastmail.com) masked email addresses. It is not affiliated with or endorsed by Fastmail Pty Ltd.
 
@@ -33,11 +33,11 @@ FastMask processes only the minimum data needed to function as a Fastmail masked
 | **Selected language** | Locally on your device via Android `DataStore` | To remember your language preference between sessions |
 | **App preferences (accent theme, app-lock on/off)** | Locally on your device via Android `DataStore` | To remember your personalization choices |
 | **FastMask Pro entitlement** | Locally on your device via Android `DataStore` — a status flag plus a SHA‑256 digest of the Google Play purchase token (never the token itself, never payment data) | To keep Pro features working offline; Google Play remains the source of truth and is re-checked at every app start |
-| **Crash diagnostics** — technical diagnostics of the app and the device at the moment of a crash: the stack trace, the app and Android version, the device model, and device state such as free memory and storage, battery level or screen orientation, plus the identifiers Firebase generates for the installation (Firebase installation ID and Crashlytics installation UUID). Google defines the exact set it captures — see [Firebase privacy](https://firebase.google.com/support/privacy) | Sent to **Firebase Crashlytics**, a Google service, when the app crashes; while reporting is on, the SDK also registers the installation identifier with Google so a crash can be tied to an install. Your on/off choice is stored locally via Android `DataStore` | To find and fix the bugs that make the app crash |
+| **Crash diagnostics** — technical diagnostics of the app and the device at the moment of a crash: the stack trace, the app and Android version, the device model, and device state such as free memory and storage, battery level or screen orientation, plus the identifiers Firebase generates for the installation (Firebase installation ID and Crashlytics installation UUID). Google defines the exact set it captures — see [Firebase privacy](https://firebase.google.com/support/privacy) | Sent to **Firebase Crashlytics**, a Google service, and to a self‑hosted error tracker (**GlitchTip**, run by the developer at `errors.orzech.me`) when the app crashes. The GlitchTip copy holds only the stack trace, the device model, the Android and app version and the build identifier: the app removes any user and installation identifier before sending it. While reporting is on, the SDK also registers the installation identifier with Google so a crash can be tied to an install. Your on/off choice is stored locally via Android `DataStore` | To find and fix the bugs that make the app crash |
 
 Crash reporting arrives in **FastMask 1.10.0**; version 1.9.0 and every version before it contain no crash‑reporting SDK and send nothing to Google. It is **on by default** and you can switch it off at any time in **Settings → Crash reports**. The choice is stored immediately and FastMask asks Firebase to delete reports still queued on the device. Firebase documents that disabling automatic collection takes effect on the **next app launch**, so close and reopen FastMask to stop collection for the new process.
 
-A crash report never contains your masked addresses, mask descriptions, associated domains, Fastmail API token, email address, or message content: the app's only calls to the Crashlytics SDK are "turn collection on/off" and "delete unsent reports", so there is no code path that could attach them. The report itself is only sent when the app actually crashes, but while reporting is on the SDK does two things at app start without any crash involved — it registers the installation with Google (Firebase installation ID) and downloads its own configuration from `firebase-settings.crashlytics.com`, a request that carries the installation ID, your device model, Android version and the app's Firebase ID. Switching the toggle off stops both and therefore stops Crashlytics traffic; FastMask may still contact Fastmail for its core features and Google Play during purchase or restore flows. Debug builds never report at all. Firebase's session‑reporting SDK, which would otherwise post an event to Google every time you open the app, is switched off in the app manifest, so no session event is ever sent.
+A crash report never contains your masked addresses, mask descriptions, associated domains, Fastmail API token, email address, or message content: the app's only calls to the Crashlytics SDK are "turn collection on/off" and "delete unsent reports", and the GlitchTip client is started with no user data, no breadcrumbs, no screenshots and no tracing, so there is no code path that could attach them. The report itself is only sent when the app actually crashes, but while reporting is on the SDK does two things at app start without any crash involved — it registers the installation with Google (Firebase installation ID) and downloads its own configuration from `firebase-settings.crashlytics.com`, a request that carries the installation ID, your device model, Android version and the app's Firebase ID. Switching the toggle off stops both and therefore stops Crashlytics traffic; FastMask may still contact Fastmail for its core features and Google Play during purchase or restore flows. Debug builds never report at all. Firebase's session‑reporting SDK, which would otherwise post an event to Google every time you open the app, is switched off in the app manifest, so no session event is ever sent.
 
 We do **not** collect or process any of the following:
 
@@ -68,6 +68,8 @@ We never sell or rent your personal data, and we do not share it for advertising
 
 **2. Google — crash diagnostics (processor).** If crash reporting is on, crash reports are sent to **Firebase Crashlytics**, operated by **Google LLC** (1600 Amphitheatre Parkway, Mountain View, CA 94043, USA) and, for users in the EEA, **Google Ireland Limited** (Gordon House, Barrow Street, Dublin 4, Ireland). Google acts as our **processor** under the [Firebase Data Processing and Security Terms](https://firebase.google.com/terms/data-processing-terms); see also [Firebase privacy](https://firebase.google.com/support/privacy) and the [Google privacy policy](https://policies.google.com/privacy). No other third‑party SDK sends data anywhere.
 
+**2a. GlitchTip — crash diagnostics (self‑hosted).** If crash reporting is on, a crash report is also sent to a GlitchTip server that the developer (Paweł Orzech) runs himself at `errors.orzech.me`, on his own server in Germany (EU), only to find and fix bugs. The report holds the stack trace, the device model, the Android and app version and the build identifier; the app removes any user and installation identifier before sending it, and the server does not store your IP address. It is not a third party, uses no third‑party cloud, and nothing is sold or shared. The same Settings switch turns it off: when you switch crash reporting off, the app stops the GlitchTip client too.
+
 **3. Google Play — purchases (independent controller).** If you buy the optional **FastMask Pro** in-app purchase, the transaction is handled by **Google Play** (Google LLC / Google Ireland Ltd.), acting as an independent data controller under its own privacy policy: <https://policies.google.com/privacy>. FastMask receives only a purchase confirmation — never your payment details.
 
 Your Fastmail account, including all masked emails, is governed by Fastmail's own privacy policy: <https://www.fastmail.com/about/privacy/>.
@@ -77,7 +79,7 @@ Your Fastmail account, including all masked emails, is governed by Fastmail's ow
 We operate no servers of our own, so we transfer nothing ourselves. Two destinations may nonetheless involve a transfer outside the European Economic Area:
 
 - **Fastmail.** Where your masked emails and account data are stored is determined entirely by Fastmail's infrastructure and is subject to their privacy practices.
-- **Crash diagnostics.** Crash reports may be stored and processed on Google's servers outside the EEA, including in the United States, under the Standard Contractual Clauses incorporated into the [Firebase Data Processing and Security Terms](https://firebase.google.com/terms/data-processing-terms) (Article 46(2)(c) GDPR). Switching crash reports off stops this transfer.
+- **Crash diagnostics.** Crash reports may be stored and processed on Google's servers outside the EEA, including in the United States, under the Standard Contractual Clauses incorporated into the [Firebase Data Processing and Security Terms](https://firebase.google.com/terms/data-processing-terms) (Article 46(2)(c) GDPR). Switching crash reports off stops this transfer. The GlitchTip server is run by the developer himself in Germany (EU), so it involves no transfer outside the EEA.
 
 ## 6. Data Retention
 
@@ -85,7 +87,7 @@ We operate no servers of our own, so we transfer nothing ourselves. Two destinat
 - **Kept until you clear the app's data or uninstall it:** your device-local preferences — chosen language, accent, the app-lock switch, and the crash-reports switch. These describe the app, not the account, so a log-out deliberately leaves them alone; they contain nothing about your Fastmail account or your masked addresses. Clearing the app's data in Android settings, or uninstalling, removes them.
 - We have no servers and therefore retain no copy of your data ourselves.
 - Masked email entries themselves live in your Fastmail account. Their retention is governed by Fastmail.
-- **Crash reports:** Google states that "Firebase Crashlytics keeps crash stack traces, extracted minidump data, and associated identifiers (including Crashlytics Installation UUIDs and Firebase installation IDs) for 90 days before starting the process of removing it from live and backup systems" (source: <https://firebase.google.com/support/privacy>). When you switch crash reporting off, FastMask immediately requests deletion of reports that are still queued on the device; Firebase performs that request asynchronously.
+- **Crash reports:** Google states that "Firebase Crashlytics keeps crash stack traces, extracted minidump data, and associated identifiers (including Crashlytics Installation UUIDs and Firebase installation IDs) for 90 days before starting the process of removing it from live and backup systems" (source: <https://firebase.google.com/support/privacy>). When you switch crash reporting off, FastMask immediately requests deletion of reports that are still queued on the device; Firebase performs that request asynchronously. Reports sent to the self‑hosted GlitchTip are deleted automatically after 30 days and are not tied to an account.
 
 ## 7. Your Rights
 
@@ -106,7 +108,7 @@ For any other questions or to exercise your rights regarding the data processed 
 - Release builds disable HTTP request/response logging.
 - `android:allowBackup="false"` is set in the app manifest — your token cannot be picked up by Android's automatic cloud backup.
 - The login and detail screens use `FLAG_SECURE` and `filterTouchesWhenObscured`, so the token is not visible in screenshots, the recent‑apps overview, or screen‑capture flows.
-- The app embeds no third‑party analytics or advertising SDK. The only third‑party SDK that sends anything off the device is Firebase Crashlytics, described in sections 2–6.
+- The app embeds no third‑party analytics or advertising SDK. The only third‑party SDK that sends anything off the device is Firebase Crashlytics, described in sections 2–6; the Sentry‑compatible client that sends the same crash report to the developer's own GlitchTip server (section 2a) is likewise governed by the Settings switch.
 
 No security measure is perfect. If you believe you have found a vulnerability, please follow the responsible disclosure process described in [`SECURITY.md`](https://github.com/pawelorzech/FastMask/blob/main/SECURITY.md).
 
@@ -121,6 +123,8 @@ We may update this policy from time to time. Material changes will be announced 
 **Change on 2026-07-27:** crash reporting via Firebase Crashlytics was added, on by default and switchable off in Settings. It applies **from FastMask 1.10.0 onwards**; every earlier version contains no crash‑reporting SDK, so until you update, the previous wording ("no crash reports, no Crashlytics") still describes what is installed on your device.
 
 **Change on 2026-08-01:** correction, not a change in what the app does. The table in section 2 described your masked addresses as living "in memory while the app runs; persisted only on Fastmail's servers", which section 6 already contradicted by promising to delete an offline snapshot at log‑out. The snapshot is real: it has existed since the offline list was added, it is encrypted with a Keystore‑backed key, and it is bound to the account that wrote it. Section 2 now says so. No new data is collected and nothing new leaves your device.
+
+**Change on 2026-12-21:** crash reports are now also sent to a self‑hosted error tracker (GlitchTip) run by the developer at `errors.orzech.me` in Germany (EU), only to find and fix bugs: stack trace, device model, Android and app version and build identifier, no user or installation identifier, no IP address stored, deleted after 30 days. The same Settings switch turns it off. It applies from the FastMask version that ships this change.
 
 ## 11. Open Source
 

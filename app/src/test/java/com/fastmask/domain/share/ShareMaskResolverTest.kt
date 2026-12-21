@@ -136,4 +136,84 @@ class ShareMaskResolverTest {
         assertTrue(ShareMaskResolver.findMasksForDomain(null, cached).isEmpty())
         assertTrue(ShareMaskResolver.findMasksForDomain("https://user@figma.com", cached).isEmpty())
     }
+
+    // --- canonical-host pre-indexing ----------------------------------------
+
+    @Test
+    fun `indexMasksByHost and indexed findMasksForDomain match linear scan across variants and invalid inputs`() {
+        val cached = listOf(
+            maskWith(id = "m-https-www", forDomain = "https://www.figma.com"),
+            maskWith(id = "m-http", forDomain = "http://figma.com"),
+            maskWith(id = "m-bare", forDomain = "FIGMA.COM"),
+            maskWith(id = "m-other", forDomain = "https://github.com"),
+            maskWith(id = "m-none", forDomain = null),
+            maskWith(id = "m-blank", forDomain = "   "),
+            maskWith(id = "m-invalid", forDomain = "https://user@figma.com"),
+        )
+        val indexed = ShareMaskResolver.indexMasksByHost(cached)
+
+        val queries = listOf(
+            "figma.com",
+            "www.figma.com",
+            "http://figma.com/login",
+            "https://WWW.FIGMA.COM/pricing",
+            "github.com",
+            "unknown.example",
+            "",
+            "   ",
+            null,
+            "https://user@figma.com",
+        )
+        for (query in queries) {
+            assertEquals(
+                "Indexed lookup should match linear scan for query '$query'",
+                ShareMaskResolver.findMasksForDomain(query, cached),
+                ShareMaskResolver.findMasksForDomain(query, indexed),
+            )
+        }
+    }
+
+    @Test
+    fun `indexMasksByHost preserves state priority ordering`() {
+        val cached = listOf(
+            maskWith(id = "m-deleted", forDomain = "https://figma.com", state = EmailState.DELETED),
+            maskWith(id = "m-disabled", forDomain = "https://www.figma.com", state = EmailState.DISABLED),
+            maskWith(id = "m-pending", forDomain = "http://figma.com", state = EmailState.PENDING),
+            maskWith(id = "m-enabled-1", forDomain = "https://figma.com", state = EmailState.ENABLED),
+            maskWith(id = "m-enabled-2", forDomain = "FIGMA.COM", state = EmailState.ENABLED),
+        )
+
+        val indexed = ShareMaskResolver.indexMasksByHost(cached)
+        val matched = ShareMaskResolver.findMasksForDomain("figma.com", indexed)
+
+        assertEquals(
+            listOf("m-enabled-1", "m-enabled-2", "m-pending", "m-disabled", "m-deleted"),
+            matched.map { it.id },
+        )
+    }
+
+    @Test
+    fun `indexed lookups stay fast across 1000 masks and 15 keystrokes`() {
+        val states = EmailState.entries
+        val cached = (0 until 1_000).map { i ->
+            maskWith(
+                id = "m-$i",
+                forDomain = if (i % 200 == 0) "https://www.example.com" else "https://site$i.example",
+                state = states[i % states.size],
+            )
+        }
+
+        val indexed = ShareMaskResolver.indexMasksByHost(cached)
+        val target = "www.example.com" // 15 characters -> 15 keystrokes
+        val startNanos = System.nanoTime()
+        var lastResult: List<MaskedEmail> = emptyList()
+        for (len in 1..target.length) {
+            lastResult = ShareMaskResolver.findMasksForDomain(target.substring(0, len), indexed)
+        }
+        val elapsedMs = (System.nanoTime() - startNanos) / 1_000_000
+
+        assertEquals(ShareMaskResolver.findMasksForDomain(target, cached), lastResult)
+        assertEquals(5, lastResult.size)
+        assertTrue("Expected 15 indexed lookups over 1000 masks under 500ms, took ${elapsedMs}ms", elapsedMs < 500)
+    }
 }

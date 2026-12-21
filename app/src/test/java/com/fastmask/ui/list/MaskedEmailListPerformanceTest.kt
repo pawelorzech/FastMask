@@ -4,6 +4,7 @@ package com.fastmask.ui.list
 
 import androidx.lifecycle.SavedStateHandle
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
 import com.fastmask.testutil.FakeMaskSortSetting
@@ -96,13 +97,13 @@ class MaskedEmailListPerformanceTest {
         assertEquals(1_000, viewModel.uiState.value.filterCounts[EmailFilter.ALL])
 
         // Baseline: simulate legacy synchronous main-thread work for 5 keystrokes
-        // (filterMasks + groupMasksBySection + 4-pass countsOf per keystroke).
+        // (filterMasks + groupMasksForSort + 4-pass countsOf per keystroke).
         val keystrokes = listOf("a", "am", "amb", "ambe", "amber")
         val nowSec = now.epochSecond
         val baselineStartNs = System.nanoTime()
         for (q in keystrokes) {
             val filtered = filterMasks(masks, q, EmailFilter.ALL)
-            groupMasksBySection(filtered, nowSec)
+            groupMasksForSort(filtered, MaskSort.DEFAULT, nowSec)
             EmailFilter.entries.associateWith { filter -> masks.count(filter::matches) }
         }
         val baselineElapsedUs = (System.nanoTime() - baselineStartNs) / 1_000L

@@ -49,6 +49,7 @@
     <string name="create_email_url_label">URL (isteğe bağlı)</string>
     <string name="mask_field_url_placeholder">örn. https://ornek.com</string>
     <string name="create_email_initial_state">Başlangıç durumu</string>
+    <string name="create_email_more_options">Diğer seçenekler</string>
     <string name="create_email_button">Maskeli E-posta Oluştur</string>
     <string name="create_email_created">Oluşturuldu: %s</string>
     <string name="create_email_created_and_copied">Oluşturuldu ve kopyalandı: %s</string>
@@ -212,7 +213,7 @@
     <string name="settings_app_lock_description">Uygulamayı açarken kilit açma gerektir</string>
     <string name="settings_app_lock_unavailable">Önce sistem ayarlarında bir ekran kilidi veya parmak izi ayarlayın.</string>
     <string name="settings_crash_reporting">Çökme raporları</string>
-    <string name="settings_crash_reporting_description">Hataların düzeltilebilmesi için çökme raporlarını Google Firebase\'e gönderin. Maskalarınız, e-postanız veya giriş bilgileriniz asla yer almaz. İstediğiniz zaman kapatabilirsiniz.</string>
+    <string name="settings_crash_reporting_description">Hataların düzeltilebilmesi için çökme raporlarını Google Firebase\'e ve geliştiricinin kendi hata izleyicisine gönderin. Maskalarınız, e-postanız veya giriş bilgileriniz asla yer almaz. İstediğiniz zaman kapatabilirsiniz.</string>
     <string name="settings_export_title">Maskaları dışa aktar</string>
     <string name="settings_export_description">Tüm maskaları CSV dosyası olarak paylaş</string>
     <string name="settings_export_confirm_message">Bu şifrelenmemiş metin dosyası tüm maske adreslerini ve açıklamalarını içerir. Seçtiğiniz uygulama dosyayı okuyup kendi kopyasını saklayabilir. FastMask bir saatten eski önbelleğe alınmış dışa aktarımları uygulamanın sonraki açılışında veya dışa aktarımında siler.</string>
@@ -311,6 +312,15 @@
         <item quantity="one">%d maske arşivlendi</item>
         <item quantity="other">%d maske arşivlendi</item>
     </plurals>
+    <plurals name="list_bulk_enabled_snackbar">
+        <item quantity="one">%d maske etkinleştirildi</item>
+        <item quantity="other">%d maske etkinleştirildi</item>
+    </plurals>
+    <plurals name="list_bulk_disabled_snackbar">
+        <item quantity="one">%d maske devre dışı bırakıldı</item>
+        <item quantity="other">%d maske devre dışı bırakıldı</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Çevrimdışı · Seçili maskeleri güncellemek için yeniden bağlanın</string>
     <string name="create_duplicate_banner_title">Bu alan adı için mevcut maske</string>
     <string name="create_duplicate_banner_title_multiple">Bu alan adı için %1$d mevcut maske</string>
     <string name="create_duplicate_open_action">Aç</string>

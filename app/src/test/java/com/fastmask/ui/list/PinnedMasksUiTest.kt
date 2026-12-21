@@ -3,8 +3,6 @@ package com.fastmask.ui.list
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,20 +66,9 @@ class PinnedMasksUiTest {
                 }
                 MaskedEmailListContent(
                     uiState = state,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = {},
-                    onFilterSelect = { selectedFilter = it },
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onReauthenticate = {},
-                    onRefresh = {},
-                    onNavigateToCreate = {},
-                    onRandomMask = {},
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
+                    queryActions = ListQueryActions(
+                        onFilterSelect = { selectedFilter = it },
+                    ),
                 )
             }
         }
@@ -117,23 +104,12 @@ class PinnedMasksUiTest {
                 }
                 MaskedEmailListContent(
                     uiState = state,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = {},
-                    onFilterSelect = { filter ->
-                        lastSelectedFilter = filter
-                        selectedFilter = filter
-                    },
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onReauthenticate = {},
-                    onRefresh = {},
-                    onNavigateToCreate = {},
-                    onRandomMask = {},
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
+                    queryActions = ListQueryActions(
+                        onFilterSelect = { filter ->
+                            lastSelectedFilter = filter
+                            selectedFilter = filter
+                        },
+                    ),
                 )
             }
         }

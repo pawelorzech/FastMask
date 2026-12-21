@@ -16,7 +16,7 @@ Free, no ads. Optional one-time FastMask Pro purchase on Google Play (five accen
 
 ## Privacy
 - Fastmail API token stored encrypted on the device; sent only to Fastmail's API over HTTPS.
-- No analytics SDK, no advertising ID, no ads. Optional Firebase Crashlytics crash reports (on by default, switchable off in Settings) never include masks, descriptions, domains, email address or token.
+- No analytics SDK, no advertising ID, no ads. Optional crash reports to Firebase Crashlytics and the developer's own error tracker in the EU (on by default, switchable off in Settings) never include masks, descriptions, domains, email address or token.
 - Release builds block screenshots and screen recording (FLAG_SECURE). Purchases and updates go through Google Play.
 - Privacy policy: https://pawelorzech.github.io/FastMask/privacy.html
 
