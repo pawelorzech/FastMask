@@ -80,7 +80,7 @@
   <ul>
     <li><strong>Needs the token:</strong> everything that touches your real masks: listing, creating, editing, switching off, archiving. Demo mode needs nothing.</li>
     <li><strong>Where it goes:</strong> the token is stored encrypted on the device (Android Keystore-backed) and sent as a bearer token only to Fastmail's API over HTTPS. JMAP URLs supplied by the server are restricted to Fastmail hosts before they receive it.</li>
-    <li><strong>What is not sent:</strong> there is no FastMask server, no analytics and no advertising ID. Optional crash reports (on by default, off in Settings) go to Firebase Crashlytics and never include masks, descriptions, domains, your email address or the token. Purchases and updates go through Google Play.</li>
+    <li><strong>What is not sent:</strong> there is no FastMask server, no analytics and no advertising ID. Optional crash reports (on by default, off in Settings) go to Firebase Crashlytics and to the developer's own error tracker in the EU, and never include masks, descriptions, domains, your email address or the token. Purchases and updates go through Google Play.</li>
     <li><strong>On the device:</strong> a downloaded list is kept as an encrypted snapshot for offline reading and deleted when you sign out. Release builds block screenshots, screen recording and Recents previews.</li>
   </ul>
   <p>To revoke access at any time, delete the token in Fastmail's API token settings.</p>

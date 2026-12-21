@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.sentry.android)
 }
 
 // `google-services.json` is deliberately NOT in the repository (see .gitignore),
@@ -20,6 +21,29 @@ if (hasFirebaseConfig) {
             "Crashlytics. The app runs normally; crash reporting is inert. See README " +
             "§ Building the project."
     )
+}
+
+// GlitchTip (self-hosted, Sentry-compatible, https://errors.orzech.me) runs next to Crashlytics. The DSN comes from
+// the `fastmask.glitchtipDsn` Gradle property (the DSN is public by design: it ships inside the APK); empty means the
+// SDK never starts. The R8 mapping goes up with the release build only when SENTRY_AUTH_TOKEN is set in the
+// environment (never in the repo). Errors only: no tracing instrumentation, no source context, no dependency report,
+// no telemetry to Sentry.io.
+val glitchtipDsn: String = providers.gradleProperty("fastmask.glitchtipDsn").getOrElse("")
+val glitchtipToken: String? = providers.environmentVariable("SENTRY_AUTH_TOKEN").orNull?.takeIf { it.isNotBlank() }
+sentry {
+    url.set("https://errors.orzech.me/")
+    org.set("orzech")
+    projectName.set("fastmask")
+    authToken.set(glitchtipToken)
+    includeProguardMapping.set(true)
+    autoUploadProguardMapping.set(glitchtipToken != null)
+    uploadNativeSymbols.set(false)
+    includeNativeSources.set(false)
+    includeSourceContext.set(false)
+    includeDependenciesReport.set(false)
+    telemetry.set(false)
+    tracingInstrumentation { enabled.set(false) }
+    autoInstallation { enabled.set(false) }
 }
 
 // Play licence key and release keystore are never in the repository.
@@ -60,6 +84,9 @@ android {
         // via the `fastmask.playLicenseKey` Gradle property or
         // FASTMASK_PLAY_LICENSE_KEY env. Empty by default so dev/CI builds work.
         buildConfigField("String", "PLAY_LICENSE_KEY", "\"${playLicenseKey.orEmpty()}\"")
+
+        // GlitchTip DSN (see the sentry block above); empty = SDK off.
+        buildConfigField("String", "GLITCHTIP_DSN", "\"$glitchtipDsn\"")
     }
 
     signingConfigs {
@@ -204,6 +231,8 @@ dependencies {
     // what its user did.
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.crashlytics)
+    // GlitchTip: Sentry SDK core only (no Fragment/Timber/OkHttp integrations), started by GlitchtipReporter.
+    implementation(libs.sentry.android.core)
 
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
