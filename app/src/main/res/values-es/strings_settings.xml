@@ -20,7 +20,7 @@
     <string name="settings_quick_access_shortcut_manual_instructions">Tu lanzador no admite fijar con un toque. Mantén pulsado el icono de la app FastMask y arrastra Nueva máscara a tu pantalla de inicio.</string>
     <string name="settings_quick_access_shortcut_requested">Acceso directo listo para colocar en tu pantalla de inicio</string>
     <string name="settings_quick_access_share_title">Compartir con FastMask</string>
-    <string name="settings_quick_access_share_description">Comparte cualquier enlace desde tu navegador con FastMask para rellenar el dominio y la URL</string>
+    <string name="settings_quick_access_share_description">Comparte cualquier enlace desde tu navegador con FastMask para rellenar el dominio</string>
     <string name="settings_licenses_title">Licencias de código abierto</string>
     <string name="settings_licenses_description">Fuentes e iconos usados en FastMask</string>
 </resources>

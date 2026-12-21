@@ -20,7 +20,7 @@
     <string name="settings_quick_access_shortcut_manual_instructions">Il tuo launcher non supporta il fissaggio con un tocco. Tieni premuta l\'icona dell\'app FastMask, quindi trascina Nuova maschera sulla schermata Home.</string>
     <string name="settings_quick_access_shortcut_requested">Scorciatoia pronta per essere posizionata sulla schermata Home</string>
     <string name="settings_quick_access_share_title">Condividi con FastMask</string>
-    <string name="settings_quick_access_share_description">Condividi qualsiasi link dal browser a FastMask per precompilare dominio e URL</string>
+    <string name="settings_quick_access_share_description">Condividi qualsiasi link dal browser a FastMask per precompilare il dominio</string>
     <string name="settings_licenses_title">Licenze open source</string>
     <string name="settings_licenses_description">Caratteri e icone usati in FastMask</string>
 </resources>

@@ -49,6 +49,7 @@
     <string name="create_email_url_label">URL (tùy chọn)</string>
     <string name="mask_field_url_placeholder">vd: https://example.com</string>
     <string name="create_email_initial_state">Trạng thái ban đầu</string>
+    <string name="create_email_more_options">Tùy chọn khác</string>
     <string name="create_email_button">Tạo email ẩn danh</string>
     <string name="create_email_created">Đã tạo: %s</string>
     <string name="create_email_created_and_copied">Đã tạo và sao chép: %s</string>
