@@ -91,8 +91,13 @@ internal fun rememberListSnackbarCoordinator(
     }
     LaunchedEffect(pendingBulkUndo) {
         val undo = pendingBulkUndo ?: return@LaunchedEffect
+        val pluralsRes = when (undo.kind) {
+            BulkUndoKind.ARCHIVED -> R.plurals.list_bulk_archived_snackbar
+            BulkUndoKind.ENABLED -> R.plurals.list_bulk_enabled_snackbar
+            BulkUndoKind.DISABLED -> R.plurals.list_bulk_disabled_snackbar
+        }
         val message = resources.getQuantityString(
-            R.plurals.list_bulk_archived_snackbar,
+            pluralsRes,
             undo.previousStates.size,
             undo.previousStates.size,
         )
@@ -193,8 +198,27 @@ internal fun rememberListSnackbarCoordinator(
                         currentOnResultConsumed(superseded)
                         pendingUndo = null
                     }
-                    pendingBulkUndo = PendingBulkUndo(HashMap(event.previousStates))
+                    pendingBulkUndo = PendingBulkUndo(
+                        kind = BulkUndoKind.ARCHIVED,
+                        previousStates = HashMap(event.previousStates),
+                    )
                     currentOnMasksArchived?.invoke(event.previousStates.keys)
+                }
+                is MaskedEmailListEvent.MasksBulkStateUpdated -> {
+                    pendingUndo?.let { superseded ->
+                        handledUndo = superseded
+                        currentOnResultConsumed(superseded)
+                        pendingUndo = null
+                    }
+                    val kind = when (event.targetState) {
+                        EmailState.ENABLED -> BulkUndoKind.ENABLED
+                        EmailState.DISABLED -> BulkUndoKind.DISABLED
+                        else -> BulkUndoKind.ARCHIVED
+                    }
+                    pendingBulkUndo = PendingBulkUndo(
+                        kind = kind,
+                        previousStates = HashMap(event.previousStates),
+                    )
                 }
             }
         }
@@ -267,7 +291,14 @@ internal fun rememberListSnackbarCoordinator(
     }
 }
 
+private enum class BulkUndoKind {
+    ARCHIVED,
+    ENABLED,
+    DISABLED,
+}
+
 private data class PendingBulkUndo(
+    val kind: BulkUndoKind,
     val previousStates: HashMap<String, EmailState>,
     val delivery: String = UUID.randomUUID().toString(),
 ) : Serializable

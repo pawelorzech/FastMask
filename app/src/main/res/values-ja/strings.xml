@@ -306,6 +306,13 @@
     <plurals name="list_bulk_archived_snackbar">
         <item quantity="other">%d 件のマスクをアーカイブしました</item>
     </plurals>
+    <plurals name="list_bulk_enabled_snackbar">
+        <item quantity="other">%d 件のマスクを有効にしました</item>
+    </plurals>
+    <plurals name="list_bulk_disabled_snackbar">
+        <item quantity="other">%d 件のマスクを無効にしました</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">オフライン · 選択したマスクを更新するには再接続してください</string>
     <string name="create_duplicate_banner_title">このドメインの既存のマスク</string>
     <string name="create_duplicate_banner_title_multiple">このドメインに既存のマスクが %1$d 件あります</string>
     <string name="create_duplicate_open_action">開く</string>

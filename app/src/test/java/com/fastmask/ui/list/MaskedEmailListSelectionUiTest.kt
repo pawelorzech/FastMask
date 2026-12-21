@@ -1,6 +1,8 @@
 package com.fastmask.ui.list
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.collectAsState
@@ -8,19 +10,27 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakeSessionRepository
@@ -36,6 +46,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.Instant
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -197,5 +208,210 @@ class MaskedEmailListSelectionUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("1 selected").assertIsDisplayed()
         assertEquals(setOf("m3"), viewModel.uiState.value.selectedIds)
+    }
+
+    @Test
+    fun filterChangePrunesHiddenSelectionAndHidesBulkActionBar() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.DISABLED),
+            ),
+        )
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = FakeSessionRepository(),
+            maskSortSetting = FakeMaskSortSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = Dispatchers.Unconfined,
+        )
+
+        composeRule.setContent {
+            FastMaskTheme {
+                val state by viewModel.uiState.collectAsState()
+                MaskedEmailListContent(
+                    uiState = state,
+                    snackbarHostState = remember { SnackbarHostState() },
+                    listState = rememberLazyListState(),
+                    highlightEmail = null,
+                    onSearchQueryChange = viewModel::onSearchQueryChange,
+                    onFilterSelect = viewModel::onFilterChange,
+                    onRowOpen = {},
+                    onRowCopy = { true },
+                    onRowLongClick = { email -> viewModel.enterSelectionMode(email.id) },
+                    onRowToggleSelection = { email -> viewModel.toggleSelection(email.id) },
+                    onEnterSelectionMode = { viewModel.enterSelectionMode() },
+                    onExitSelectionMode = viewModel::exitSelectionMode,
+                    onToggleSelectAllVisible = viewModel::toggleSelectAllVisible,
+                    onBulkEnable = viewModel::bulkEnableSelected,
+                    onBulkDisable = viewModel::bulkDisableSelected,
+                    onBulkRequestArchive = viewModel::bulkArchiveSelected,
+                    onReauthenticate = {},
+                    onRefresh = viewModel::loadMaskedEmails,
+                    onNavigateToCreate = {},
+                    onRandomMask = {},
+                    onNavigateToSettings = {},
+                    onTutorialBounds = { _, _ -> },
+                    demoBanner = {},
+                )
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.emails.size == 2 }
+        composeRule.onNodeWithText("m1@fastmail.com").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("bulk_action_bar").assertIsDisplayed()
+        composeRule.onNodeWithText("1 selected").assertIsDisplayed()
+
+        // Filter to Disabled so the selected Enabled mask is no longer visible.
+        viewModel.onFilterChange(EmailFilter.DISABLED)
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.selectedIds.isEmpty() }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("bulk_action_bar").assertDoesNotExist()
+        composeRule.onNodeWithTag("selection_top_bar").assertIsDisplayed()
+        composeRule.onNodeWithText("0 selected").assertIsDisplayed()
+    }
+
+    @Test
+    fun bulkDisableShowsUndoSnackbarAndUndoRestoresPreviousStates() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.PENDING),
+            ),
+        )
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = FakeSessionRepository(),
+            maskSortSetting = FakeMaskSortSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = Dispatchers.Unconfined,
+        )
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListScreen(
+                    onNavigateToCreate = {},
+                    onNavigateToDetail = {},
+                    onNavigateToSettings = {},
+                    onSignInFromBanner = {},
+                    onReauthenticate = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.emails.size == 2 }
+        composeRule.onNodeWithText("m1@fastmail.com").performTouchInput { longClick() }
+        composeRule.onNodeWithText("m2@fastmail.com").performClick()
+        composeRule.onNodeWithText("Turn off").performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { repo.batchUpdateCalls == 1 }
+        composeRule.onNodeWithText("2 masks disabled").assertIsDisplayed()
+        composeRule.onNodeWithText("Undo").assertIsDisplayed().performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { repo.batchUpdateCalls == 2 }
+        assertEquals(
+            mapOf(
+                "m1" to UpdateMaskedEmailParams(state = EmailState.ENABLED),
+                "m2" to UpdateMaskedEmailParams(state = EmailState.PENDING),
+            ),
+            repo.lastBatchUpdates,
+        )
+    }
+
+    @Test
+    fun bulkActionBarShowsOfflineHintWhenOfflineAndHidesItOnline() {
+        val masks = listOf(
+            mask("m1", state = EmailState.ENABLED),
+            mask("m2", state = EmailState.DISABLED),
+        )
+        var cachedAt by mutableStateOf<Instant?>(Instant.now())
+
+        composeRule.setContent {
+            FastMaskTheme {
+                val state = MaskedEmailListUiState(
+                    emails = masks,
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1", "m2"),
+                    cachedAt = cachedAt,
+                )
+                MaskedEmailListContent(
+                    uiState = state,
+                    snackbarHostState = remember { SnackbarHostState() },
+                    listState = rememberLazyListState(),
+                    highlightEmail = null,
+                    onSearchQueryChange = {},
+                    onFilterSelect = {},
+                    onRowOpen = {},
+                    onRowCopy = { true },
+                    onReauthenticate = {},
+                    onRefresh = {},
+                    onNavigateToCreate = {},
+                    onRandomMask = {},
+                    onNavigateToSettings = {},
+                    onTutorialBounds = { _, _ -> },
+                    demoBanner = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("bulk_offline_hint").assertIsDisplayed()
+        composeRule.onNodeWithText("Offline · Reconnect to update selected masks").assertIsDisplayed()
+        composeRule.onNodeWithText("Turn on").assertIsNotEnabled()
+        composeRule.onNodeWithText("Turn off").assertIsNotEnabled()
+        composeRule.onNodeWithText("Archive").assertIsNotEnabled()
+
+        cachedAt = null
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("bulk_offline_hint").assertDoesNotExist()
+    }
+
+    @Test
+    fun bulkActionBarOverflowsIntoMenuOnNarrowWidth() {
+        val masks = listOf(
+            mask("m1", state = EmailState.ENABLED),
+            mask("m2", state = EmailState.DISABLED),
+        )
+        var archiveClicked = false
+
+        composeRule.setContent {
+            FastMaskTheme {
+                Box(modifier = Modifier.width(160.dp)) {
+                    val state = MaskedEmailListUiState(
+                        emails = masks,
+                        isSelectionMode = true,
+                        selectedIds = setOf("m1", "m2"),
+                    )
+                    MaskedEmailListContent(
+                        uiState = state,
+                        snackbarHostState = remember { SnackbarHostState() },
+                        listState = rememberLazyListState(),
+                        highlightEmail = null,
+                        onSearchQueryChange = {},
+                        onFilterSelect = {},
+                        onRowOpen = {},
+                        onRowCopy = { true },
+                        onBulkRequestArchive = { archiveClicked = true },
+                        onReauthenticate = {},
+                        onRefresh = {},
+                        onNavigateToCreate = {},
+                        onRandomMask = {},
+                        onNavigateToSettings = {},
+                        onTutorialBounds = { _, _ -> },
+                        demoBanner = {},
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("bulk_action_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("bulk_action_overflow").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText("Archive")
+            .filterToOne(hasAnyAncestor(isPopup()))
+            .assertIsDisplayed()
+            .performClick()
+        assertTrue(archiveClicked)
     }
 }

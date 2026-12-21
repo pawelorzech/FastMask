@@ -233,7 +233,7 @@ data class MaskedEmailListUiState(
         get() = error?.takeIf { emails.isNotEmpty() }
 
     val selectedEmails: List<MaskedEmail> by lazy(LazyThreadSafetyMode.NONE) {
-        if (selectedIds.isEmpty()) emptyList() else emails.filter { it.id in selectedIds }
+        if (selectedIds.isEmpty()) emptyList() else filteredEmails.filter { it.id in selectedIds }
     }
 
     val allVisibleSelected: Boolean
@@ -254,4 +254,8 @@ sealed interface MaskedEmailListEvent {
     data class RandomFailed(@StringRes val messageRes: Int) : MaskedEmailListEvent
     data class MaskArchived(val id: String, val previousState: EmailState) : MaskedEmailListEvent
     data class MasksBulkArchived(val previousStates: Map<String, EmailState>) : MaskedEmailListEvent
+    data class MasksBulkStateUpdated(
+        val targetState: EmailState,
+        val previousStates: Map<String, EmailState>,
+    ) : MaskedEmailListEvent
 }

@@ -336,6 +336,23 @@
         <item quantity="many">تمت أرشفة %d عنوانًا مقنّعًا</item>
         <item quantity="other">تمت أرشفة %d عنوان مقنّع</item>
     </plurals>
+    <plurals name="list_bulk_enabled_snackbar">
+        <item quantity="zero">تم تفعيل %d عنوان مقنّع</item>
+        <item quantity="one">تم تفعيل %d عنوان مقنّع</item>
+        <item quantity="two">تم تفعيل %d عنوانين مقنّعين</item>
+        <item quantity="few">تم تفعيل %d عناوين مقنّعة</item>
+        <item quantity="many">تم تفعيل %d عنوانًا مقنّعًا</item>
+        <item quantity="other">تم تفعيل %d عنوان مقنّع</item>
+    </plurals>
+    <plurals name="list_bulk_disabled_snackbar">
+        <item quantity="zero">تم تعطيل %d عنوان مقنّع</item>
+        <item quantity="one">تم تعطيل %d عنوان مقنّع</item>
+        <item quantity="two">تم تعطيل %d عنوانين مقنّعين</item>
+        <item quantity="few">تم تعطيل %d عناوين مقنّعة</item>
+        <item quantity="many">تم تعطيل %d عنوانًا مقنّعًا</item>
+        <item quantity="other">تم تعطيل %d عنوان مقنّع</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">دون اتصال · أعد الاتصال لتحديث العناوين المقنّعة المحددة</string>
     <string name="create_duplicate_banner_title">يوجد قناع بالفعل لهذا النطاق</string>
     <string name="create_duplicate_banner_title_multiple">يوجد %1$d أقنعة لهذا النطاق</string>
     <string name="create_duplicate_open_action">فتح</string>

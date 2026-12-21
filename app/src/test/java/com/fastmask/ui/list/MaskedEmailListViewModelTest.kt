@@ -1145,6 +1145,143 @@ class MaskedEmailListViewModelTest {
     }
 
     @Test
+    fun `changing filter or search prunes hidden selected ids and prevents mutating hidden masks`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED, description = "shop"),
+                mask("m2", state = EmailState.DISABLED, description = "shop"),
+                mask("m3", state = EmailState.ENABLED, description = "bank"),
+            ),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.toggleSelection("m2")
+        viewModel.toggleSelection("m3")
+        assertEquals(setOf("m1", "m2", "m3"), viewModel.uiState.value.selectedIds)
+
+        // Switching to Enabled filter prunes disabled mask m2.
+        viewModel.onFilterChange(EmailFilter.ENABLED)
+        advanceUntilIdle()
+        assertEquals(setOf("m1", "m3"), viewModel.uiState.value.selectedIds)
+        assertEquals(listOf("m1", "m3"), viewModel.uiState.value.selectedEmails.map { it.id })
+        assertFalse(viewModel.uiState.value.canBulkEnable)
+
+        // Narrowing by search query prunes m3 so only visible m1 is mutated.
+        viewModel.onSearchQueryChange("shop")
+        advanceUntilIdle()
+        assertEquals(setOf("m1"), viewModel.uiState.value.selectedIds)
+
+        viewModel.bulkDisableSelected()
+        advanceUntilIdle()
+        assertEquals(1, repo.batchUpdateCalls)
+        assertEquals(
+            mapOf("m1" to UpdateMaskedEmailParams(state = EmailState.DISABLED)),
+            repo.lastBatchUpdates,
+        )
+
+        // Search with zero matches clears selection cleanly without crashing.
+        viewModel.onFilterChange(EmailFilter.ALL)
+        viewModel.onSearchQueryChange("")
+        advanceUntilIdle()
+        viewModel.enterSelectionMode("m3")
+        assertEquals(setOf("m3"), viewModel.uiState.value.selectedIds)
+
+        viewModel.onSearchQueryChange("no-such-mask")
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.selectedIds.isEmpty())
+        assertTrue(viewModel.uiState.value.selectedEmails.isEmpty())
+    }
+
+    @Test
+    fun `enterSelectionMode and toggleSelection ignore masks hidden by active filters`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.DISABLED),
+            ),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.onFilterChange(EmailFilter.ENABLED)
+        advanceUntilIdle()
+
+        viewModel.enterSelectionMode("m2")
+        assertTrue(viewModel.uiState.value.isSelectionMode)
+        assertTrue(viewModel.uiState.value.selectedIds.isEmpty())
+
+        viewModel.toggleSelection("m2")
+        assertTrue(viewModel.uiState.value.selectedIds.isEmpty())
+
+        viewModel.toggleSelection("m1")
+        assertEquals(setOf("m1"), viewModel.uiState.value.selectedIds)
+    }
+
+    @Test
+    fun `bulk enable and disable emit MasksBulkStateUpdated with exact prior states including partial failures`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.PENDING),
+                mask("m3", state = EmailState.DISABLED),
+                mask("m4", state = EmailState.DELETED),
+            ),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collector = launch { viewModel.events.collect { events += it } }
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.toggleSelection("m2")
+        viewModel.bulkDisableSelected()
+        advanceUntilIdle()
+
+        val disabledEvent = events.filterIsInstance<MaskedEmailListEvent.MasksBulkStateUpdated>().single()
+        assertEquals(EmailState.DISABLED, disabledEvent.targetState)
+        assertEquals(
+            mapOf("m1" to EmailState.ENABLED, "m2" to EmailState.PENDING),
+            disabledEvent.previousStates,
+        )
+
+        // Partial failure during bulk enable still emits undo for succeededIds and keeps failedIds selected.
+        repo.batchResult = Result.success(
+            BatchMutationResult(succeededIds = setOf("m3"), failedIds = setOf("m4")),
+        )
+        viewModel.enterSelectionMode("m3")
+        viewModel.toggleSelection("m4")
+        viewModel.bulkEnableSelected()
+        advanceUntilIdle()
+
+        val enabledEvent = events.filterIsInstance<MaskedEmailListEvent.MasksBulkStateUpdated>().last()
+        assertEquals(EmailState.ENABLED, enabledEvent.targetState)
+        assertEquals(mapOf("m3" to EmailState.DISABLED), enabledEvent.previousStates)
+        assertTrue(viewModel.uiState.value.isSelectionMode)
+        assertEquals(setOf("m4"), viewModel.uiState.value.selectedIds)
+        assertEquals(R.string.list_bulk_partial_error, viewModel.uiState.value.inlineError?.message)
+        collector.cancel()
+    }
+
+    @Test
+    fun `restoreMasks while offline reports network error without mutating`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            failure = IOException("offline"),
+            cached = CachedMasks(listOf(mask("m1", state = EmailState.DISABLED)), cachedAt),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.restoreMasks(mapOf("m1" to EmailState.ENABLED))
+        advanceUntilIdle()
+
+        assertEquals(0, repo.batchUpdateCalls)
+        assertEquals(R.string.error_network, viewModel.uiState.value.inlineError?.message)
+    }
+
+    @Test
     fun `bulk archive while viewing offline cached snapshot reports network error without mutating`() = runTest {
         val repo = FakeMaskedEmailRepository(
             failure = IOException("offline"),
@@ -1213,7 +1350,6 @@ class MaskedEmailListViewModelTest {
         assertTrue(events.filterIsInstance<MaskedEmailListEvent.MasksBulkArchived>().isEmpty())
         collector.cancel()
     }
-
     // --- persisted sort ---------------------------------------------------
 
     @Test
