@@ -114,7 +114,9 @@ class MaskedEmailListSelectionUiTest {
         assertEquals(null, openedId)
         composeRule.onNodeWithText("2 selected").assertIsDisplayed()
 
-        // Tap Archive button in bottom bulk bar.
+        // Verify unified action labels and tap Archive button in bottom bulk bar.
+        composeRule.onNodeWithText("Turn on").assertIsDisplayed()
+        composeRule.onNodeWithText("Turn off").assertIsDisplayed()
         composeRule.onNodeWithText("Archive").performClick()
         assertTrue(archiveRequested)
 
@@ -184,7 +186,7 @@ class MaskedEmailListSelectionUiTest {
         composeRule.onNodeWithText("m2@fastmail.com").performClick()
         composeRule.onNodeWithText("2 selected").assertIsDisplayed()
 
-        composeRule.onNodeWithText("Disable").performClick()
+        composeRule.onNodeWithText("Turn off").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.isBulkUpdating }
 
         // Press system Back while the bulk update is in flight.

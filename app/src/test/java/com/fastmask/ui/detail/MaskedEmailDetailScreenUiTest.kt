@@ -49,12 +49,15 @@ class MaskedEmailDetailScreenUiTest {
             pinnedMasksRepository = pinnedRepo,
         )
 
-    private fun setDetailScreen(viewModel: MaskedEmailDetailViewModel) {
+    private fun setDetailScreen(
+        viewModel: MaskedEmailDetailViewModel,
+        onArchived: (String, EmailState) -> Unit = { _, _ -> },
+    ) {
         composeRule.setContent {
             FastMaskTheme {
                 MaskedEmailDetailScreen(
                     onNavigateBack = {},
-                    onArchived = { _, _ -> },
+                    onArchived = onArchived,
                     onSignInFromBanner = {},
                     onReauthenticate = {},
                     showDemoBanner = false,
@@ -176,5 +179,32 @@ class MaskedEmailDetailScreenUiTest {
 
         composeRule.onNodeWithText(string(R.string.action_pin)).assertDoesNotExist()
         composeRule.onNodeWithText(string(R.string.action_unpin)).assertDoesNotExist()
+    }
+
+    @Test
+    fun archiveButtonArchivesImmediatelyWithoutConfirmationDialog() {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.DISABLED)))
+        val viewModel = createViewModel(repo)
+        var archivedCallback: Pair<String, EmailState>? = null
+        setDetailScreen(viewModel, onArchived = { id, prev -> archivedCallback = id to prev })
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription(string(R.string.email_detail_delete))
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.email_detail_delete_dialog_title)).assertDoesNotExist()
+        assertEquals("m1" to EmailState.DISABLED, archivedCallback)
+    }
+
+    @Test
+    fun archivedMaskDisplaysRestoreActionLabel() {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.DELETED)))
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Restore").assertIsDisplayed()
     }
 }

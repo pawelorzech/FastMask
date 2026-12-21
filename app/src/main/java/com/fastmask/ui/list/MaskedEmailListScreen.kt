@@ -118,7 +118,6 @@ import com.fastmask.ui.common.ContentWidth
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.ui.common.isCompactHeight
 import com.fastmask.ui.common.readableWidth
-import com.fastmask.ui.components.ArchiveMaskDialog
 import com.fastmask.ui.components.ConfirmDialog
 import com.fastmask.ui.components.DemoBanner
 import com.fastmask.ui.components.ErrorState
@@ -359,21 +358,9 @@ fun MaskedEmailListScreen(
     val tutorialBounds = remember { mutableStateMapOf<TutorialTarget, Rect>() }
     var containerOrigin by remember { mutableStateOf(Offset.Zero) }
     var showTutorial by rememberSaveable { mutableStateOf(false) }
-    var archiveConfirmId by rememberSaveable { mutableStateOf<String?>(null) }
     var showBulkArchiveConfirm by rememberSaveable { mutableStateOf(false) }
-    val archiveConfirmEmail = remember(archiveConfirmId, uiState.emails) {
-        archiveConfirmId?.let { id -> uiState.emails.find { it.id == id && it.state != EmailState.DELETED } }
-    }
     val bulkArchiveCount = remember(uiState.selectedIds, uiState.emails) {
         uiState.selectedEmails.count { it.state != EmailState.DELETED }
-    }
-    // The target is gone (archived elsewhere, deleted, account switched): forget the id, or the
-    // dialog would pop back up if a later refetch brought a mask with that id back. Not while the
-    // list is still loading, where an empty list just means "not here yet".
-    LaunchedEffect(archiveConfirmId, archiveConfirmEmail, uiState.isLoading) {
-        if (archiveConfirmId != null && archiveConfirmEmail == null && !uiState.isLoading) {
-            archiveConfirmId = null
-        }
     }
     LaunchedEffect(showBulkArchiveConfirm, bulkArchiveCount, uiState.isSelectionMode) {
         if (showBulkArchiveConfirm && (!uiState.isSelectionMode || bulkArchiveCount == 0)) {
@@ -383,16 +370,6 @@ fun MaskedEmailListScreen(
     val localSearchFocus = remember { FocusRequester() }
     val effectiveSearchFocus = searchFocusRequester ?: localSearchFocus
     val focusManager = LocalFocusManager.current
-
-    if (archiveConfirmEmail != null) {
-        ArchiveMaskDialog(
-            onConfirm = {
-                archiveConfirmId = null
-                viewModel.archiveMask(archiveConfirmEmail)
-            },
-            onDismiss = { archiveConfirmId = null },
-        )
-    }
 
     if (showBulkArchiveConfirm && bulkArchiveCount > 0) {
         ConfirmDialog(
@@ -482,7 +459,7 @@ fun MaskedEmailListScreen(
             onBulkRequestArchive = { showBulkArchiveConfirm = true },
             onRowTogglePin = viewModel::togglePin,
             onRowToggleState = viewModel::toggleMaskState,
-            onRowRequestArchive = { email -> archiveConfirmId = email.id },
+            onRowRequestArchive = viewModel::archiveMask,
             onReauthenticate = onReauthenticate,
             onRefresh = viewModel::loadMaskedEmails,
             onDismissError = viewModel::dismissError,
