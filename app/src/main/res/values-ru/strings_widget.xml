@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">FastMask</string>
+    <string name="widget_description">Создавайте новые маскированные адреса и копируйте недавние активные маски с главного экрана.</string>
+    <string name="widget_new_mask">Новая маска</string>
+    <string name="widget_refresh_cd">Обновить маски</string>
+    <string name="widget_copy_cd">Скопировать маску %1$s</string>
+    <string name="widget_copied_toast">Скопировано в приватный буфер обмена</string>
+    <string name="widget_footer_caption">Нажмите «Копировать» для приватного буфера</string>
+    <string name="widget_empty_title">Активных масок пока нет</string>
+    <string name="widget_empty_subtitle">Нажмите «Новая маска», чтобы создать первый маскированный адрес.</string>
+    <string name="widget_locked_title">FastMask заблокирован</string>
+    <string name="widget_locked_subtitle">Разблокируйте FastMask, чтобы просматривать или копировать маскированные адреса.</string>
+    <string name="widget_signed_out_title">Войдите в FastMask</string>
+    <string name="widget_signed_out_subtitle">Войдите через Fastmail, чтобы создавать и копировать маски с главного экрана.</string>
+    <string name="widget_sign_in_action">Войти</string>
+    <string name="settings_quick_access_widget_title">Виджет главного экрана</string>
+    <string name="settings_quick_access_widget_description">Добавьте адаптивный виджет быстрого создания и недавних масок на главный экран</string>
+    <string name="settings_quick_access_widget_manual_summary">Добавьте виджет FastMask через меню виджетов главного экрана</string>
+    <string name="settings_quick_access_widget_manual_instructions">Ваш лаунчер не поддерживает закрепление виджета в одно касание. Удерживайте пустое место на главном экране, откройте «Виджеты» и перетащите FastMask.</string>
+    <string name="settings_quick_access_widget_requested">Виджет готов к размещению на главном экране</string>
+</resources>

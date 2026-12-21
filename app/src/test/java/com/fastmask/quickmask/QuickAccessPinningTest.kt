@@ -1,10 +1,16 @@
 package com.fastmask.quickmask
 
 import android.app.Application
+import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.pm.ShortcutManager
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import io.mockk.verify
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -88,6 +94,60 @@ class QuickAccessPinningTest {
         assertTrue(
             "Expected quick_mask shortcut to be requested for pinning",
             shortcutManager.pinnedShortcuts.any { it.id == QuickAccessPinning.QUICK_MASK_SHORTCUT_ID },
+        )
+    }
+
+    @Test
+    fun `requestPinWidget pins when launcher supports widget pinning and reports UNSUPPORTED otherwise`() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val provider = ComponentName(context, "com.fastmask.ui.widget.FastMaskWidgetReceiver")
+        val appWidgetManager = mockk<AppWidgetManager>()
+        mockkStatic(AppWidgetManager::class)
+        try {
+            every { AppWidgetManager.getInstance(context) } returns appWidgetManager
+
+            every { appWidgetManager.isRequestPinAppWidgetSupported } returns false
+            assertFalse(QuickAccessPinning.isPinWidgetSupported(context))
+            assertEquals(
+                WidgetPinResult.UNSUPPORTED,
+                QuickAccessPinning.requestPinWidget(context, provider),
+            )
+
+            every { appWidgetManager.isRequestPinAppWidgetSupported } returns true
+            every { appWidgetManager.requestPinAppWidget(provider, null, null) } returns true
+            assertTrue(QuickAccessPinning.isPinWidgetSupported(context))
+            assertEquals(
+                WidgetPinResult.REQUESTED,
+                QuickAccessPinning.requestPinWidget(context, provider),
+            )
+            verify(exactly = 1) { appWidgetManager.requestPinAppWidget(provider, null, null) }
+
+            every { appWidgetManager.requestPinAppWidget(provider, null, null) } returns false
+            assertEquals(
+                WidgetPinResult.UNSUPPORTED,
+                QuickAccessPinning.requestPinWidget(context, provider),
+            )
+        } finally {
+            unmockkStatic(AppWidgetManager::class)
+        }
+    }
+
+    @Test
+    fun `FastMaskWidgetReceiver is registered with APPWIDGET_UPDATE in AndroidManifest`() {
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        val receiverBlock = Regex(
+            """<receiver\b[^>]*android:name="\.ui\.widget\.FastMaskWidgetReceiver"[^>]*>.*?</receiver>""",
+            RegexOption.DOT_MATCHES_ALL,
+        ).find(manifest)?.value
+
+        assertTrue("Expected FastMaskWidgetReceiver declaration in manifest", receiverBlock != null)
+        assertTrue(
+            "FastMaskWidgetReceiver must handle APPWIDGET_UPDATE",
+            receiverBlock!!.contains("android.appwidget.action.APPWIDGET_UPDATE"),
+        )
+        assertTrue(
+            "FastMaskWidgetReceiver must declare fastmask_widget_info metadata",
+            receiverBlock.contains("@xml/fastmask_widget_info"),
         )
     }
 }

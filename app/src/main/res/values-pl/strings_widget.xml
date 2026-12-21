@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">FastMask</string>
+    <string name="widget_description">Twórz nowe zamaskowane adresy i kopiuj ostatnie aktywne maski bezpośrednio z ekranu głównego.</string>
+    <string name="widget_new_mask">Nowa maska</string>
+    <string name="widget_refresh_cd">Odśwież maski</string>
+    <string name="widget_copy_cd">Kopiuj maskę %1$s</string>
+    <string name="widget_copied_toast">Skopiowano do prywatnego schowka</string>
+    <string name="widget_footer_caption">Dotknij kopiowania, aby użyć prywatnego schowka</string>
+    <string name="widget_empty_title">Brak aktywnych masek</string>
+    <string name="widget_empty_subtitle">Dotknij Nowa maska, aby utworzyć swój pierwszy zamaskowany adres.</string>
+    <string name="widget_locked_title">FastMask jest zablokowany</string>
+    <string name="widget_locked_subtitle">Odblokuj FastMask, aby wyświetlić lub skopiować zamaskowane adresy.</string>
+    <string name="widget_signed_out_title">Zaloguj się do FastMask</string>
+    <string name="widget_signed_out_subtitle">Zaloguj się przez Fastmail, aby tworzyć i kopiować maski z ekranu głównego.</string>
+    <string name="widget_sign_in_action">Zaloguj się</string>
+    <string name="settings_quick_access_widget_title">Widżet ekranu głównego</string>
+    <string name="settings_quick_access_widget_description">Dodaj adaptacyjny widżet szybkiego tworzenia i ostatnich masek na ekran główny</string>
+    <string name="settings_quick_access_widget_manual_summary">Dodaj widżet FastMask z selektora widżetów ekranu głównego</string>
+    <string name="settings_quick_access_widget_manual_instructions">Twój launcher nie obsługuje przypinania widżetu jednym dotknięciem. Przytrzymaj puste miejsce na ekranie głównym, otwórz Widżety i przeciągnij FastMask.</string>
+    <string name="settings_quick_access_widget_requested">Widżet jest gotowy do umieszczenia na ekranie głównym</string>
+</resources>

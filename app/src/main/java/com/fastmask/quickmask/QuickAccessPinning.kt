@@ -1,6 +1,7 @@
 package com.fastmask.quickmask
 
 import android.app.StatusBarManager
+import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -21,6 +22,11 @@ internal enum class TileAddResult {
 }
 
 internal enum class ShortcutPinResult {
+    REQUESTED,
+    UNSUPPORTED,
+}
+
+internal enum class WidgetPinResult {
     REQUESTED,
     UNSUPPORTED,
 }
@@ -98,5 +104,18 @@ internal object QuickAccessPinning {
             )
         }.getOrDefault(false)
         return if (requested) ShortcutPinResult.REQUESTED else ShortcutPinResult.UNSUPPORTED
+    }
+
+    fun isPinWidgetSupported(context: Context): Boolean =
+        runCatching {
+            AppWidgetManager.getInstance(context)?.isRequestPinAppWidgetSupported == true
+        }.getOrDefault(false)
+
+    fun requestPinWidget(context: Context, provider: ComponentName): WidgetPinResult {
+        if (!isPinWidgetSupported(context)) return WidgetPinResult.UNSUPPORTED
+        val requested = runCatching {
+            AppWidgetManager.getInstance(context)?.requestPinAppWidget(provider, null, null) == true
+        }.getOrDefault(false)
+        return if (requested) WidgetPinResult.REQUESTED else WidgetPinResult.UNSUPPORTED
     }
 }

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">FastMask</string>
+    <string name="widget_description">Tạo địa chỉ ẩn danh mới và sao chép các mặt nạ đang hoạt động gần đây ngay từ màn hình chính.</string>
+    <string name="widget_new_mask">Mặt nạ mới</string>
+    <string name="widget_refresh_cd">Làm mới mặt nạ</string>
+    <string name="widget_copy_cd">Sao chép mặt nạ %1$s</string>
+    <string name="widget_copied_toast">Đã sao chép vào bảng nhớ tạm riêng tư</string>
+    <string name="widget_footer_caption">Chạm sao chép cho bảng nhớ tạm riêng tư</string>
+    <string name="widget_empty_title">Chưa có mặt nạ đang hoạt động</string>
+    <string name="widget_empty_subtitle">Chạm Mặt nạ mới để tạo địa chỉ ẩn danh đầu tiên của bạn.</string>
+    <string name="widget_locked_title">FastMask đang bị khóa</string>
+    <string name="widget_locked_subtitle">Mở khóa FastMask để xem hoặc sao chép địa chỉ ẩn danh của bạn.</string>
+    <string name="widget_signed_out_title">Đăng nhập vào FastMask</string>
+    <string name="widget_signed_out_subtitle">Đăng nhập bằng Fastmail để tạo và sao chép mặt nạ từ màn hình chính.</string>
+    <string name="widget_sign_in_action">Đăng nhập</string>
+    <string name="settings_quick_access_widget_title">Tiện ích màn hình chính</string>
+    <string name="settings_quick_access_widget_description">Thêm tiện ích tạo nhanh và danh sách mặt nạ gần đây vào màn hình chính</string>
+    <string name="settings_quick_access_widget_manual_summary">Thêm tiện ích FastMask từ bộ chọn tiện ích trên màn hình chính</string>
+    <string name="settings_quick_access_widget_manual_instructions">Trình khởi chạy của bạn không hỗ trợ ghim tiện ích một chạm. Chạm và giữ vùng trống trên màn hình chính, mở Tiện ích rồi kéo FastMask ra ngoài.</string>
+    <string name="settings_quick_access_widget_requested">Tiện ích đã sẵn sàng đặt lên màn hình chính</string>
+</resources>

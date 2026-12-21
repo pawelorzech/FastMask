@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">FastMask</string>
+    <string name="widget_description">Erstelle neue maskierte Adressen und kopiere kürzlich aktive Masken direkt vom Startbildschirm.</string>
+    <string name="widget_new_mask">Neue Maske</string>
+    <string name="widget_refresh_cd">Masken aktualisieren</string>
+    <string name="widget_copy_cd">Maske für %1$s kopieren</string>
+    <string name="widget_copied_toast">In geschützte Zwischenablage kopiert</string>
+    <string name="widget_footer_caption">Tippen zum Kopieren in die geschützte Zwischenablage</string>
+    <string name="widget_empty_title">Noch keine aktiven Masken</string>
+    <string name="widget_empty_subtitle">Tippe auf Neue Maske, um deine erste maskierte Adresse zu erstellen.</string>
+    <string name="widget_locked_title">FastMask ist gesperrt</string>
+    <string name="widget_locked_subtitle">Entsperre FastMask, um deine maskierten Adressen anzuzeigen oder zu kopieren.</string>
+    <string name="widget_signed_out_title">Bei FastMask anmelden</string>
+    <string name="widget_signed_out_subtitle">Melde dich mit Fastmail an, um Masken direkt vom Startbildschirm zu erstellen und zu kopieren.</string>
+    <string name="widget_sign_in_action">Anmelden</string>
+    <string name="settings_quick_access_widget_title">Startbildschirm-Widget</string>
+    <string name="settings_quick_access_widget_description">Füge ein anpassbares Widget für neue und aktuelle Masken zum Startbildschirm hinzu</string>
+    <string name="settings_quick_access_widget_manual_summary">Füge das FastMask-Widget über die Widget-Auswahl deines Startbildschirms hinzu</string>
+    <string name="settings_quick_access_widget_manual_instructions">Dein Launcher unterstützt das Anheften per Tippen nicht. Halte eine freie Stelle auf dem Startbildschirm gedrückt, öffne Widgets und ziehe FastMask darauf.</string>
+    <string name="settings_quick_access_widget_requested">Widget kann jetzt auf dem Startbildschirm platziert werden</string>
+</resources>

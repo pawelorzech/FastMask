@@ -78,17 +78,20 @@ class SettingsQuickMaskNotificationsUiTest {
     fun showsQuickAccessSectionWithAllEntryPointsAndTriggersPinCallbacks() {
         var tileClicks = 0
         var shortcutClicks = 0
+        var widgetClicks = 0
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
                     state = SettingsViewState(
                         canRequestAddTile = true,
                         canPinShortcut = true,
+                        canPinWidget = true,
                     ),
                     snackbarHostState = remember { SnackbarHostState() },
                     callbacks = SettingsCallbacks(
                         onAddQuickSettingsTileClick = { tileClicks++ },
                         onPinShortcutClick = { shortcutClicks++ },
+                        onPinWidgetClick = { widgetClicks++ },
                     ),
                 )
             }
@@ -97,17 +100,20 @@ class SettingsQuickMaskNotificationsUiTest {
         val section = composeRule.activity.getString(R.string.settings_quick_access_section)
         val tileTitle = composeRule.activity.getString(R.string.settings_quick_access_tile_title)
         val shortcutTitle = composeRule.activity.getString(R.string.settings_quick_access_shortcut_title)
+        val widgetTitle = composeRule.activity.getString(R.string.settings_quick_access_widget_title)
         val shareTitle = composeRule.activity.getString(R.string.settings_quick_access_share_title)
         val notificationsTitle = composeRule.activity.getString(R.string.settings_quick_mask_notifications)
 
         composeRule.onNodeWithText(section).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(tileTitle).performScrollTo().assertIsDisplayed().performClick()
         composeRule.onNodeWithText(shortcutTitle).performScrollTo().assertIsDisplayed().performClick()
+        composeRule.onNodeWithText(widgetTitle).performScrollTo().assertIsDisplayed().performClick()
         composeRule.onNodeWithText(shareTitle).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(notificationsTitle).performScrollTo().assertIsDisplayed()
 
         assertEquals(1, tileClicks)
         assertEquals(1, shortcutClicks)
+        assertEquals(1, widgetClicks)
     }
 
     @Test
@@ -118,6 +124,7 @@ class SettingsQuickMaskNotificationsUiTest {
                     state = SettingsViewState(
                         canRequestAddTile = false,
                         canPinShortcut = false,
+                        canPinWidget = false,
                     ),
                     snackbarHostState = remember { SnackbarHostState() },
                     callbacks = SettingsCallbacks(),
@@ -129,6 +136,8 @@ class SettingsQuickMaskNotificationsUiTest {
         val tileInstructions = composeRule.activity.getString(R.string.settings_quick_access_tile_manual_instructions)
         val shortcutTitle = composeRule.activity.getString(R.string.settings_quick_access_shortcut_title)
         val shortcutInstructions = composeRule.activity.getString(R.string.settings_quick_access_shortcut_manual_instructions)
+        val widgetTitle = composeRule.activity.getString(R.string.settings_quick_access_widget_title)
+        val widgetInstructions = composeRule.activity.getString(R.string.settings_quick_access_widget_manual_instructions)
         val ok = composeRule.activity.getString(R.string.action_ok)
 
         composeRule.onNodeWithText(tileTitle).performScrollTo().performClick()
@@ -137,6 +146,10 @@ class SettingsQuickMaskNotificationsUiTest {
 
         composeRule.onNodeWithText(shortcutTitle).performScrollTo().performClick()
         composeRule.onNodeWithText(shortcutInstructions).assertIsDisplayed()
+        composeRule.onNodeWithText(ok).performClick()
+
+        composeRule.onNodeWithText(widgetTitle).performScrollTo().performClick()
+        composeRule.onNodeWithText(widgetInstructions).assertIsDisplayed()
         composeRule.onNodeWithText(ok).performClick()
     }
 
@@ -175,6 +188,7 @@ class SettingsQuickMaskNotificationsUiTest {
     fun demoModeShowsQuickAccessNoteAndDisablesPinAndNotificationActions() {
         var tileClicks = 0
         var shortcutClicks = 0
+        var widgetClicks = 0
         var notificationClicks = 0
         composeRule.setContent {
             FastMaskTheme {
@@ -183,11 +197,13 @@ class SettingsQuickMaskNotificationsUiTest {
                         isDemo = true,
                         canRequestAddTile = true,
                         canPinShortcut = true,
+                        canPinWidget = true,
                     ),
                     snackbarHostState = remember { SnackbarHostState() },
                     callbacks = SettingsCallbacks(
                         onAddQuickSettingsTileClick = { tileClicks++ },
                         onPinShortcutClick = { shortcutClicks++ },
+                        onPinWidgetClick = { widgetClicks++ },
                         onQuickMaskNotificationsClick = { notificationClicks++ },
                     ),
                 )
@@ -197,15 +213,18 @@ class SettingsQuickMaskNotificationsUiTest {
         val demoNote = composeRule.activity.getString(R.string.settings_quick_access_demo_note)
         val tileTitle = composeRule.activity.getString(R.string.settings_quick_access_tile_title)
         val shortcutTitle = composeRule.activity.getString(R.string.settings_quick_access_shortcut_title)
+        val widgetTitle = composeRule.activity.getString(R.string.settings_quick_access_widget_title)
         val notificationsTitle = composeRule.activity.getString(R.string.settings_quick_mask_notifications)
 
         composeRule.onNodeWithText(demoNote).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(tileTitle).performScrollTo().performClick()
         composeRule.onNodeWithText(shortcutTitle).performScrollTo().performClick()
+        composeRule.onNodeWithText(widgetTitle).performScrollTo().performClick()
         composeRule.onNodeWithText(notificationsTitle).performScrollTo().performClick()
 
         assertEquals(0, tileClicks)
         assertEquals(0, shortcutClicks)
+        assertEquals(0, widgetClicks)
         assertEquals(0, notificationClicks)
     }
 }

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">FastMask</string>
+    <string name="widget_description">Crie novos endereços mascarados e copie máscaras ativas recentes diretamente da tela inicial.</string>
+    <string name="widget_new_mask">Nova máscara</string>
+    <string name="widget_refresh_cd">Atualizar máscaras</string>
+    <string name="widget_copy_cd">Copiar máscara de %1$s</string>
+    <string name="widget_copied_toast">Copiado para a área de transferência privada</string>
+    <string name="widget_footer_caption">Toque em copiar para a área de transferência privada</string>
+    <string name="widget_empty_title">Nenhuma máscara ativa ainda</string>
+    <string name="widget_empty_subtitle">Toque em Nova máscara para criar seu primeiro endereço mascarado.</string>
+    <string name="widget_locked_title">FastMask está bloqueado</string>
+    <string name="widget_locked_subtitle">Desbloqueie o FastMask para ver ou copiar seus endereços mascarados.</string>
+    <string name="widget_signed_out_title">Entrar no FastMask</string>
+    <string name="widget_signed_out_subtitle">Entre com o Fastmail para criar e copiar máscaras pela tela inicial.</string>
+    <string name="widget_sign_in_action">Entrar</string>
+    <string name="settings_quick_access_widget_title">Widget da tela inicial</string>
+    <string name="settings_quick_access_widget_description">Adicione um widget adaptável de máscara rápida e máscaras recentes à tela inicial</string>
+    <string name="settings_quick_access_widget_manual_summary">Adicione o widget FastMask pelo seletor de widgets da tela inicial</string>
+    <string name="settings_quick_access_widget_manual_instructions">Seu iniciador não oferece suporte para fixar widgets com um toque. Toque e segure uma área vazia da tela inicial, abra Widgets e arraste o FastMask.</string>
+    <string name="settings_quick_access_widget_requested">Widget pronto para ser colocado na tela inicial</string>
+</resources>

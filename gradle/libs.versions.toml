@@ -14,6 +14,7 @@ appcompat = "1.7.1"
 # BOM 2026.11.01 = Compose 1.13 + material3 1.5.0 stable (Expressive components
 # public), so material3 comes from the BOM with no pin.
 composeBom = "2026.11.01"
+glance = "1.1.1"
 graphicsShapes = "1.0.1"
 window = "1.5.1"
 navigationCompose = "2.10.2"
@@ -63,6 +64,8 @@ androidx-compose-animation = { module = "androidx.compose.animation:animation" }
 androidx-compose-material3-adaptive = { module = "androidx.compose.material3.adaptive:adaptive" }
 androidx-compose-material3-adaptive-layout = { module = "androidx.compose.material3.adaptive:adaptive-layout" }
 androidx-compose-material3-adaptive-navigation = { module = "androidx.compose.material3.adaptive:adaptive-navigation" }
+androidx-glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
+androidx-glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
 androidx-window = { module = "androidx.window:window", version.ref = "window" }
 androidx-window-core = { module = "androidx.window:window-core", version.ref = "window" }
 androidx-window-testing = { module = "androidx.window:window-testing", version.ref = "window" }

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">FastMask</string>
+    <string name="widget_description">Maak nieuwe gemaskeerde adressen en kopieer recente actieve maskers direct vanaf je startscherm.</string>
+    <string name="widget_new_mask">Nieuw masker</string>
+    <string name="widget_refresh_cd">Maskers vernieuwen</string>
+    <string name="widget_copy_cd">Masker voor %1$s kopiëren</string>
+    <string name="widget_copied_toast">Gekopieerd naar privéklembord</string>
+    <string name="widget_footer_caption">Tik op kopiëren voor het privéklembord</string>
+    <string name="widget_empty_title">Nog geen actieve maskers</string>
+    <string name="widget_empty_subtitle">Tik op Nieuw masker om je eerste gemaskeerde adres aan te maken.</string>
+    <string name="widget_locked_title">FastMask is vergrendeld</string>
+    <string name="widget_locked_subtitle">Ontgrendel FastMask om je gemaskeerde adressen te bekijken of kopiëren.</string>
+    <string name="widget_signed_out_title">Log in bij FastMask</string>
+    <string name="widget_signed_out_subtitle">Log in met Fastmail om maskers vanaf je startscherm te maken en kopiëren.</string>
+    <string name="widget_sign_in_action">Inloggen</string>
+    <string name="settings_quick_access_widget_title">Startschermwidget</string>
+    <string name="settings_quick_access_widget_description">Voeg een aanpasbare widget voor snelle en recente maskers toe aan je startscherm</string>
+    <string name="settings_quick_access_widget_manual_summary">Voeg de FastMask-widget toe via de widgetkiezer van je startscherm</string>
+    <string name="settings_quick_access_widget_manual_instructions">Je launcher ondersteunt vastzetten met één tik niet. Houd een lege plek op je startscherm ingedrukt, open Widgets en sleep FastMask naar het scherm.</string>
+    <string name="settings_quick_access_widget_requested">Widget klaar om op je startscherm te plaatsen</string>
+</resources>

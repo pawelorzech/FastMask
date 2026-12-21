@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">FastMask</string>
+    <string name="widget_description">अपनी होम स्क्रीन से नए मास्क्ड पते बनाएँ और हाल के सक्रिय मास्क कॉपी करें।</string>
+    <string name="widget_new_mask">नया मास्क</string>
+    <string name="widget_refresh_cd">मास्क रीफ़्रेश करें</string>
+    <string name="widget_copy_cd">%1$s मास्क कॉपी करें</string>
+    <string name="widget_copied_toast">निजी क्लिपबोर्ड पर कॉपी किया गया</string>
+    <string name="widget_footer_caption">निजी क्लिपबोर्ड के लिए कॉपी पर टैप करें</string>
+    <string name="widget_empty_title">अभी कोई सक्रिय मास्क नहीं है</string>
+    <string name="widget_empty_subtitle">अपना पहला मास्क्ड पता बनाने के लिए नया मास्क पर टैप करें।</string>
+    <string name="widget_locked_title">FastMask लॉक है</string>
+    <string name="widget_locked_subtitle">अपने मास्क्ड पते देखने या कॉपी करने के लिए FastMask अनलॉक करें।</string>
+    <string name="widget_signed_out_title">FastMask में साइन इन करें</string>
+    <string name="widget_signed_out_subtitle">होम स्क्रीन से मास्क बनाने और कॉपी करने के लिए Fastmail से साइन इन करें।</string>
+    <string name="widget_sign_in_action">साइन इन</string>
+    <string name="settings_quick_access_widget_title">होम स्क्रीन विजेट</string>
+    <string name="settings_quick_access_widget_description">अपनी होम स्क्रीन पर त्वरित मास्क और हाल के मास्क का विजेट जोड़ें</string>
+    <string name="settings_quick_access_widget_manual_summary">अपनी होम स्क्रीन के विजेट पिकर से FastMask विजेट जोड़ें</string>
+    <string name="settings_quick_access_widget_manual_instructions">आपका लॉन्चर एक-टैप विजेट पिनिंग का समर्थन नहीं करता। होम स्क्रीन की खाली जगह पर दबाकर रखें, विजेट खोलें और FastMask को खींचकर रखें।</string>
+    <string name="settings_quick_access_widget_requested">विजेट आपकी होम स्क्रीन पर रखने के लिए तैयार है</string>
+</resources>

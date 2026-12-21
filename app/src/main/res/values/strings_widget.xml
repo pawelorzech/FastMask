@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">FastMask</string>
+    <string name="widget_description">Create new masked addresses and copy recent active masks from your home screen.</string>
+    <string name="widget_new_mask">New mask</string>
+    <string name="widget_refresh_cd">Refresh masks</string>
+    <string name="widget_copy_cd">Copy %1$s mask</string>
+    <string name="widget_copied_toast">Copied to private clipboard</string>
+    <string name="widget_footer_caption">Tap copy for private clipboard</string>
+    <string name="widget_empty_title">No active masks yet</string>
+    <string name="widget_empty_subtitle">Tap New mask to create your first masked address.</string>
+    <string name="widget_locked_title">FastMask is locked</string>
+    <string name="widget_locked_subtitle">Unlock FastMask to view or copy your masked addresses.</string>
+    <string name="widget_signed_out_title">Sign in to FastMask</string>
+    <string name="widget_signed_out_subtitle">Sign in with Fastmail to create and copy masks from your home screen.</string>
+    <string name="widget_sign_in_action">Sign in</string>
+    <string name="settings_quick_access_widget_title">Home screen widget</string>
+    <string name="settings_quick_access_widget_description">Add an adaptive Quick Mask and recent masks widget to your home screen</string>
+    <string name="settings_quick_access_widget_manual_summary">Add the FastMask widget from your home screen widget picker</string>
+    <string name="settings_quick_access_widget_manual_instructions">Your launcher does not support one-tap widget pinning. Touch and hold an empty area on your home screen, open Widgets, and drag FastMask onto your home screen.</string>
+    <string name="settings_quick_access_widget_requested">Widget ready to place on your home screen</string>
+</resources>
