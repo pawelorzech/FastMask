@@ -14,7 +14,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 /**
- * Invisible, unexported hop from a widget row to the mask's detail screen. The one-time nonce
+ * Invisible, unexported hop from the widget into the app, or a row's detail screen. The one-time nonce
  * is issued at tap time from the store [com.fastmask.MainActivity] validates against, and an
  * activity started by the tap may start the next one (a broadcast callback may not reliably).
  */
@@ -38,9 +38,9 @@ class WidgetOpenMaskActivity : ComponentActivity() {
 
     internal companion object {
         /** The data URI keeps one row's intent distinct from another's. */
-        fun intent(context: Context, maskId: String): Intent =
+        fun intent(context: Context, maskId: String?): Intent =
             Intent(context, WidgetOpenMaskActivity::class.java)
-                .setData(Uri.Builder().scheme("fastmask").authority("widget-mask").appendPath(maskId).build())
+                .setData(Uri.Builder().scheme("fastmask").authority("widget-mask").appendPath(maskId.orEmpty()).build())
                 .putExtra(EXTRA_QUICK_MASK_ID, maskId)
     }
 }

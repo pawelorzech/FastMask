@@ -31,8 +31,7 @@ class CopyMaskAction : ActionCallback {
         val maskId = parameters[PARAM_MASK_ID]?.takeIf { it.isNotBlank() } ?: return
         val entry = widgetEntryPoint(context)
 
-        val state = entry.widgetStateLoader().loadState()
-        val mask = (state as? FastMaskWidgetState.Populated)?.masks?.firstOrNull { it.id == maskId }
+        val mask = entry.widgetStateLoader().loadState().shownMask(maskId)
         if (mask == null) {
             entry.widgetUpdater().refreshAll()
             return

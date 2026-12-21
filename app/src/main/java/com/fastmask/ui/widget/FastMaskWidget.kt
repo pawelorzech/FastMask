@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,8 +28,6 @@ import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
-import androidx.glance.appwidget.lazy.LazyColumn
-import androidx.glance.appwidget.lazy.itemsIndexed
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
 import androidx.glance.layout.Alignment
@@ -48,7 +47,6 @@ import androidx.glance.text.TextStyle
 import com.fastmask.R
 import com.fastmask.quickmask.ACTION_QUICK_MASK
 import com.fastmask.quickmask.QuickMaskActivity
-import com.fastmask.quickmask.createAppLaunchIntent
 
 /**
  * Single adaptive Jetpack Glance widget scaling from a `2x1` quick-create pill
@@ -92,9 +90,13 @@ class FastMaskWidget : GlanceAppWidget() {
 
     internal companion object {
         val COMPACT_SIZE = DpSize(110.dp, 40.dp)
-        val EXPANDED_SIZE = DpSize(250.dp, 110.dp)
+        val EXPANDED_SIZE = DpSize(250.dp, 140.dp)
     }
 }
+
+/** Header and padding, then one row per ~57dp; the list does not scroll. */
+internal fun widgetRowCount(height: Dp): Int =
+    ((height.value - 78f) / 57f).toInt().coerceIn(1, MAX_WIDGET_MASKS)
 
 /** The same activity and action as the launcher shortcut: sign-in and App Lock rules included. */
 private fun createMaskAction(context: Context) = actionStartActivity(
@@ -102,7 +104,9 @@ private fun createMaskAction(context: Context) = actionStartActivity(
 )
 
 @Composable
-private fun openAppAction() = actionStartActivity(createAppLaunchIntent(LocalContext.current))
+// Through the hop: Glance stamps a data URI on the intent it sends, which would stop a plain
+// launcher intent from matching the running task and stack a second MainActivity.
+private fun openAppAction() = actionStartActivity(WidgetOpenMaskActivity.intent(LocalContext.current, maskId = null))
 
 @Composable
 private fun CompactWidgetContent(state: FastMaskWidgetState) {
@@ -288,18 +292,14 @@ private fun ExpandedWidgetContent(state: FastMaskWidgetState) {
             is FastMaskWidgetState.Populated -> {
                 ExpandedWidgetHeader()
                 Spacer(modifier = GlanceModifier.height(10.dp))
-                LazyColumn(
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .defaultWeight(),
-                ) {
-                    itemsIndexed(
-                        items = state.masks,
-                        itemId = { _, item -> item.id.hashCode().toLong() },
-                    ) { index, item ->
+                // A plain Column, not a LazyColumn: Glance backs collection rows with a mutable,
+                // empty-intent PendingIntent template that the widget host could fill in.
+                val rows = state.masks.take(widgetRowCount(LocalSize.current.height))
+                Column(modifier = GlanceModifier.fillMaxWidth()) {
+                    rows.forEachIndexed { index, item ->
                         Column(modifier = GlanceModifier.fillMaxWidth()) {
                             MaskRowItem(item = item)
-                            if (index < state.masks.lastIndex) {
+                            if (index < rows.lastIndex) {
                                 Box(
                                     modifier = GlanceModifier
                                         .fillMaxWidth()

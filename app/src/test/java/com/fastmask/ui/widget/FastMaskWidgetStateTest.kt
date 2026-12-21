@@ -1,11 +1,13 @@
 package com.fastmask.ui.widget
 
+import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.fastmask.data.local.AppLockStore
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.WidgetSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePreferencesDataStore
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FastMaskWidgetStateTest {
@@ -203,5 +206,43 @@ class FastMaskWidgetStateTest {
         )
 
         assertEquals(FastMaskWidgetState.CreateOnly, loader.loadState())
+    }
+
+    @Test
+    fun `opted out loader never reads the cache`() = runTest {
+        var reads = 0
+        val repo = object : MaskedEmailRepository by signedInRepo() {
+            override suspend fun cachedMaskedEmails(): CachedMasks? {
+                reads++
+                return null
+            }
+        }
+        FastMaskWidgetStateLoader(
+            AppLockStore(FakePreferencesDataStore()),
+            FakeSessionRepository(initial = Session.ACCOUNT),
+            repo,
+            FakeWidgetSetting(),
+        ).loadState()
+
+        assertEquals(0, reads)
+    }
+
+    @Test
+    fun `a stale row copies nothing once the list is no longer shown`() {
+        val shown = mapToWidgetState(false, Session.ACCOUNT, true, listOf(mask(id = "1")))
+        assertEquals("1", shown.shownMask("1")?.id)
+
+        listOf(
+            mapToWidgetState(true, Session.ACCOUNT, true, listOf(mask(id = "1"))),
+            mapToWidgetState(false, Session.ACCOUNT, false, listOf(mask(id = "1"))),
+            mapToWidgetState(false, Session.SIGNED_OUT, true, listOf(mask(id = "1"))),
+        ).forEach { assertNull(it.shownMask("1")) }
+    }
+
+    @Test
+    fun `row count follows the widget height and never exceeds five`() {
+        assertEquals(1, widgetRowCount(140.dp))
+        assertEquals(3, widgetRowCount(250.dp))
+        assertEquals(5, widgetRowCount(900.dp))
     }
 }

@@ -102,6 +102,7 @@ FastMask on your device ── JMAP over HTTPS ── Fastmail
 - **No cloud backup:** Android backup and device-transfer backup are disabled for app data.
 - **Hardened transport:** cleartext traffic is disabled, Fastmail API traffic trusts system certificate authorities only, and server-provided JMAP URLs are restricted to Fastmail hosts before receiving the token.
 - **Protected release UI:** release builds block screenshots, screen recording, Recents previews, and obscured-touch interactions.
+- **Home screen widget:** creates new masks and shows no address unless you switch the list on in Settings. With the list on, addresses are visible on your home screen (and to screenshots of it); app lock or sign-out removes them.
 - **Sensitive clipboard data:** Android 13+ is told that copied masked addresses are sensitive.
 - **No ads or behavioural analytics:** there is no analytics SDK or screen/event tracking in production.
 - **Optional crash reports:** configured release builds can send technical crash diagnostics to Firebase Crashlytics and to a self-hosted GlitchTip run by the developer (errors.orzech.me, EU, no user or installation identifier, deleted after 30 days). Collection is on by default, can be disabled in **Settings → Crash reports**, never runs in debug builds, and the app has no API for attaching masks, descriptions, domains, email addresses, or tokens to reports.
