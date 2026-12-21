@@ -473,6 +473,7 @@ class TokenStorageTest {
             demoRepository = DemoMaskedEmailRepositoryImpl(),
             exportCache = exportCache,
             maskCache = maskCache,
+            pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true),
             ioDispatcher = dispatcher,
         )
         val maskedEmailRepo = MaskedEmailRepositoryImpl(
