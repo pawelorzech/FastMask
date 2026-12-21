@@ -122,7 +122,7 @@ fun FastMaskNavHost(
             ),
         ) { entry ->
             val isModal = entry.arguments?.getBoolean(NavRoutes.ARG_LOGIN_MODAL) == true
-            val canNavigateBack = navController.previousBackStackEntry != null
+            val canNavigateBack = remember(entry) { navController.previousBackStackEntry != null }
             LoginScreen(
                 onLoginSuccess = {
                     navController.resetTo(NavRoutes.EMAIL_LIST)

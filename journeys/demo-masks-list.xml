@@ -1,10 +1,10 @@
 <journey name="Demo shows a sample list of masked emails">
   <description>
-    From the welcome screen, Try demo opens a local sample list. Nothing is sent to Fastmail.
+    From the sign-in screen, "No token yet? See how it works" opens a local sample list. Nothing is sent to Fastmail.
   </description>
   <actions>
-    <action>Verify that the welcome screen with a "Try demo" button is shown</action>
-    <action>Tap the "Try demo" button</action>
+    <action>Verify that the sign-in screen with a "No token yet? See how it works" button is shown</action>
+    <action>Scroll down if needed and tap the "No token yet? See how it works" button</action>
     <action>Verify that a tutorial card titled "Your masked emails" with "Skip" and "Next" is visible</action>
     <action>Tap "Skip"</action>
     <action>Verify that the heading "Masked" and the summary "8 active · 10 total" are visible</action>
