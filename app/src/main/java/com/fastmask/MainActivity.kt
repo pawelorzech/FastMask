@@ -59,7 +59,6 @@ import com.fastmask.quickmask.NotificationPrompt
 import com.fastmask.quickmask.PendingQuickMask
 import com.fastmask.quickmask.QuickMaskNonceStore
 import com.fastmask.quickmask.QuickMaskRunner
-import com.fastmask.quickmask.RoutePendingQuickMask
 import com.fastmask.ui.adaptive.FastMaskAdaptiveRules
 import com.fastmask.ui.adaptive.ProvideFastMaskAdaptiveInfo
 import com.fastmask.ui.adaptive.currentFastMaskAdaptiveInfo
@@ -68,6 +67,7 @@ import com.fastmask.ui.lock.LockScreen
 import com.fastmask.ui.lock.AppLockGate
 import com.fastmask.ui.navigation.FastMaskNavHost
 import com.fastmask.ui.navigation.PendingShare
+import com.fastmask.ui.navigation.RoutePendingQuickMask
 import com.fastmask.ui.navigation.RoutePendingShare
 import com.fastmask.ui.navigation.openMaskDetail
 import com.fastmask.ui.routes.NavRoutes

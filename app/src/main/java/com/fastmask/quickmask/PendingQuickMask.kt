@@ -2,19 +2,17 @@ package com.fastmask.quickmask
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import com.fastmask.domain.model.Session
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * One verified pending Quick Mask handoff waiting behind [com.fastmask.ui.lock.AppLockGate].
  *
- * [deliveryId] makes each delivery structurally distinct so Compose's `mutableStateOf`
- * always re-triggers [RoutePendingQuickMask] when a new handoff arrives.
+ * [deliveryId] makes each delivery structurally distinct so `StateFlow` structural equality
+ * always emits and re-triggers routing when a new handoff arrives.
  */
 internal data class PendingQuickMaskRequest(
     val nonce: String,
@@ -84,8 +82,11 @@ class PendingQuickMask internal constructor(
 ) {
     constructor() : this(QuickMaskHandoffNonces)
 
-    internal var request by mutableStateOf<PendingQuickMaskRequest?>(null)
-        private set
+    private val _requestFlow = MutableStateFlow<PendingQuickMaskRequest?>(null)
+    internal val requestFlow: StateFlow<PendingQuickMaskRequest?> = _requestFlow.asStateFlow()
+
+    internal val request: PendingQuickMaskRequest?
+        get() = _requestFlow.value
 
     private var consumed = false
     private val nextDeliveryId = AtomicLong(0)
@@ -93,11 +94,11 @@ class PendingQuickMask internal constructor(
     fun onCreate(intent: Intent?, savedInstanceState: Bundle?) {
         consumed = savedInstanceState?.getBoolean(KEY_CONSUMED) ?: false
         if (consumed) {
-            request = null
+            _requestFlow.value = null
             return
         }
         val payload = restoredPayload(savedInstanceState) ?: validPayloadFromIntent(intent)
-        request = payload?.let { offer(it) }
+        _requestFlow.value = payload?.let { offer(it) }
     }
 
     /**
@@ -107,7 +108,7 @@ class PendingQuickMask internal constructor(
     fun onNewIntent(intent: Intent): Boolean {
         val payload = validPayloadFromIntent(intent) ?: return false
         consumed = false
-        request = offer(payload)
+        _requestFlow.value = offer(payload)
         return true
     }
 
@@ -131,7 +132,7 @@ class PendingQuickMask internal constructor(
         }
         if (QuickMaskPendingRouter.consumes(route)) {
             consumed = true
-            request = null
+            _requestFlow.value = null
         }
     }
 
@@ -180,38 +181,5 @@ class PendingQuickMask internal constructor(
         const val KEY_PENDING_NONCE = "fastmask_quick_mask_pending_nonce"
         const val KEY_PENDING_ACTION = "fastmask_quick_mask_pending_action"
         const val KEY_PENDING_MASK_ID = "fastmask_quick_mask_pending_mask_id"
-    }
-}
-
-/**
- * Must be composed only inside the unlocked branch of [com.fastmask.MainActivity]'s
- * `AnimatedContent` so pending Quick Mask requests wait behind [com.fastmask.ui.lock.AppLockGate].
- */
-@Composable
-fun RoutePendingQuickMask(
-    pending: PendingQuickMask,
-    session: Session,
-    locked: Boolean,
-    onResume: (String) -> Boolean,
-    onOpenDetail: (String) -> Unit,
-) {
-    LaunchedEffect(pending.request, session, locked) {
-        val route = QuickMaskPendingRouter.route(
-            request = pending.request,
-            session = session,
-            locked = locked,
-        )
-        when (route) {
-            is PendingQuickMaskRoute.Execute -> onResume(route.nonce)
-            is PendingQuickMaskRoute.OpenDetail -> {
-                if (pending.consumeNonce(route.nonce)) {
-                    onOpenDetail(route.maskId)
-                }
-            }
-            is PendingQuickMaskRoute.Drop,
-            PendingQuickMaskRoute.WaitForUnlock,
-            PendingQuickMaskRoute.Idle -> Unit
-        }
-        pending.onRouted(route)
     }
 }
