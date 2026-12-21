@@ -49,6 +49,7 @@
     <string name="create_email_url_label">URL (необов\'язково)</string>
     <string name="mask_field_url_placeholder">напр., https://example.com</string>
     <string name="create_email_initial_state">Початковий стан</string>
+    <string name="create_email_more_options">Більше параметрів</string>
     <string name="create_email_button">Створити маску email</string>
     <string name="create_email_created">Створено: %s</string>
     <string name="create_email_created_and_copied">Створено та скопійовано: %s</string>

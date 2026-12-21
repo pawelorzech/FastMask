@@ -72,7 +72,6 @@ import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.ui.list.MiddleTruncatedText
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.common.readableWidth
-import com.fastmask.ui.components.ArchiveMaskDialog
 import com.fastmask.ui.components.DemoBanner
 import com.fastmask.ui.components.DiscardChangesDialog
 import com.fastmask.ui.components.ErrorState
@@ -98,13 +97,7 @@ fun MaskedEmailDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    // The mask the dialog was opened for. In the two-pane workspace this screen stays composed
-    // while the selection changes, so a bare flag would archive whichever mask is current then.
-    var archiveDialogForId by rememberSaveable { mutableStateOf<String?>(null) }
     val shownEmailId = viewModel.emailId
-    LaunchedEffect(shownEmailId) {
-        if (archiveDialogForId != null && archiveDialogForId != shownEmailId) archiveDialogForId = null
-    }
     val snackbarHostState = remember { SnackbarHostState() }
 
     val isDirty = uiState.hasChanges
@@ -141,16 +134,6 @@ fun MaskedEmailDetailScreen(
         }
     }
 
-    if (archiveDialogForId != null && archiveDialogForId == shownEmailId) {
-        ArchiveMaskDialog(
-            onConfirm = {
-                archiveDialogForId = null
-                viewModel.delete()
-            },
-            onDismiss = { archiveDialogForId = null },
-        )
-    }
-
     MaskedEmailDetailContent(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
@@ -175,7 +158,7 @@ fun MaskedEmailDetailScreen(
             if (isDirty) discardEditsForId = viewModel.emailId else viewModel.discardEdits()
         },
         onCopyEmail = { addr -> copyToClipboard(context, addr) },
-        onArchiveClick = { archiveDialogForId = viewModel.emailId },
+        onArchiveClick = viewModel::delete,
     )
 }
 

@@ -20,7 +20,7 @@
     <string name="settings_quick_access_shortcut_manual_instructions">المشغّل لديك لا يدعم التثبيت بنقرة واحدة. المس أيقونة تطبيق FastMask مطولًا، ثم اسحب «قناع جديد» إلى شاشتك الرئيسية.</string>
     <string name="settings_quick_access_shortcut_requested">الاختصار جاهز لوضعه على شاشتك الرئيسية</string>
     <string name="settings_quick_access_share_title">المشاركة إلى FastMask</string>
-    <string name="settings_quick_access_share_description">شارك أي رابط من متصفحك إلى FastMask لتعبئة النطاق والرابط تلقائيًا</string>
+    <string name="settings_quick_access_share_description">شارك أي رابط من متصفحك إلى FastMask لتعبئة النطاق تلقائيًا</string>
     <string name="settings_licenses_title">تراخيص المصدر المفتوح</string>
     <string name="settings_licenses_description">الخطوط والأيقونات المستخدمة في FastMask</string>
 </resources>

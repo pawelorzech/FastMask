@@ -20,7 +20,7 @@
     <string name="settings_quick_access_shortcut_manual_instructions">Votre lanceur ne prend pas en charge l\'épinglage en un geste. Appuyez longuement sur l\'icône de l\'application FastMask, puis faites glisser Nouveau masque sur votre écran d\'accueil.</string>
     <string name="settings_quick_access_shortcut_requested">Raccourci prêt à être placé sur votre écran d\'accueil</string>
     <string name="settings_quick_access_share_title">Partager vers FastMask</string>
-    <string name="settings_quick_access_share_description">Partagez un lien depuis votre navigateur vers FastMask pour préremplir le domaine et l\'URL</string>
+    <string name="settings_quick_access_share_description">Partagez un lien depuis votre navigateur vers FastMask pour préremplir le domaine</string>
     <string name="settings_licenses_title">Licences open source</string>
     <string name="settings_licenses_description">Polices et icônes utilisées dans FastMask</string>
 </resources>

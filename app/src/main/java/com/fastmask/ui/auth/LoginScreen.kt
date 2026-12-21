@@ -152,7 +152,7 @@ fun LoginScreen(
             )
         },
         onEnterDemo = if (isModal) ({}) else viewModel::enterDemoMode,
-        onBack = onNavigateBack ?: { backDispatcher?.onBackPressed(); Unit },
+        onBack = onNavigateBack ?: if (isModal) ({ backDispatcher?.onBackPressed(); Unit }) else null,
     )
 }
 
@@ -168,9 +168,9 @@ internal fun LoginContent(
     onLogin: () -> Unit,
     onOpenTokenSettings: () -> Unit,
     onEnterDemo: () -> Unit,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
     isModal: Boolean = false,
-    initiallyExpanded: Boolean = !isModal,
+    initiallyExpanded: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
     val working = stringResource(R.string.state_working)
@@ -187,13 +187,15 @@ internal fun LoginContent(
             TopAppBar(
                 title = {},
                 navigationIcon = {
-                    IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
-                        Icon(
-                            imageVector = if (isModal) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(
-                                if (isModal) R.string.action_close else R.string.navigate_back,
-                            ),
-                        )
+                    if (onBack != null) {
+                        IconButton(onClick = onBack, shapes = IconButtonDefaults.shapes()) {
+                            Icon(
+                                imageVector = if (isModal) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(
+                                    if (isModal) R.string.action_close else R.string.navigate_back,
+                                ),
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -554,7 +556,7 @@ private fun LoginPreviewHost(
     state: LoginUiState,
     showToken: Boolean = false,
     isModal: Boolean = false,
-    initiallyExpanded: Boolean = !isModal,
+    initiallyExpanded: Boolean = false,
     settingsOpenFailed: Boolean = false,
     dark: Boolean = false,
 ) {
@@ -569,7 +571,7 @@ private fun LoginPreviewHost(
             onLogin = {},
             onOpenTokenSettings = {},
             onEnterDemo = {},
-            onBack = {},
+            onBack = if (isModal) ({}) else null,
             isModal = isModal,
             initiallyExpanded = initiallyExpanded,
         )

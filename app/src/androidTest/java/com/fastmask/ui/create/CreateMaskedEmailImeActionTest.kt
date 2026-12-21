@@ -78,13 +78,6 @@ class CreateMaskedEmailImeActionTest {
         composeRule.enterDemoAndDismissTutorial()
 
         composeRule.onNode(createFab()).performClick()
-        // The FAB opens a menu; its "New mask" entry is the only match for the
-        // label once the extended FAB has crossfaded into the toggle FAB.
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText(string(R.string.email_list_create_fab))
-                .fetchSemanticsNodes().size == 1
-        }
-        composeRule.onNodeWithText(string(R.string.email_list_create_fab)).performClick()
         composeRule.waitUntil(timeoutMillis = 10_000) {
             composeRule.onAllNodesWithText(string(R.string.create_email_title))
                 .fetchSemanticsNodes().isNotEmpty()
@@ -115,6 +108,8 @@ class CreateMaskedEmailImeActionTest {
     // moves focus field to field through the screen's own keyboard actions.
     @Test
     fun urlFieldExposesImeActionDone() {
+        composeRule.onNodeWithText(string(R.string.create_email_more_options)).performClick()
+        composeRule.waitForIdle()
         assertEquals(
             "url field (final) must expose ImeAction.Done",
             ImeAction.Done,
@@ -123,29 +118,29 @@ class CreateMaskedEmailImeActionTest {
     }
 
     /**
-     * Drives focus only through the screen's own wiring: `requestFocus()` is
-     * called once, to focus prefix (nothing focuses it on screen entry).
-     * Every focus change after that comes from `performImeAction()` invoking
-     * the `keyboardActions` the screen itself attached — if those callbacks
-     * were removed, the following `assertIsFocused()` would find focus never
-     * left the previous field and fail.
+     * Drives focus through the screen's own wiring: Domain is focused first on
+     * entry, and when More options is expanded every `performImeAction()` moves
+     * focus Domain -> Note -> Prefix -> URL.
      */
     @Test
     fun imeActionChainsFocusThroughAllFourFields() {
-        composeRule.onNodeWithContentDescription(string(R.string.create_email_prefix_label))
+        composeRule.onNodeWithText(string(R.string.create_email_more_options)).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription(string(R.string.create_email_domain_label))
             .requestFocus()
 
+        composeRule.onNodeWithContentDescription(string(R.string.create_email_domain_label))
+            .performImeAction()
+        composeRule.onNodeWithContentDescription(string(R.string.create_email_description_label))
+            .assertIsFocused()
+
+        composeRule.onNodeWithContentDescription(string(R.string.create_email_description_label))
+            .performImeAction()
         composeRule.onNodeWithContentDescription(string(R.string.create_email_prefix_label))
-            .performImeAction()
-        composeRule.onNodeWithContentDescription(string(R.string.create_email_domain_label))
             .assertIsFocused()
 
-        composeRule.onNodeWithContentDescription(string(R.string.create_email_domain_label))
-            .performImeAction()
-        composeRule.onNodeWithContentDescription(string(R.string.create_email_description_label))
-            .assertIsFocused()
-
-        composeRule.onNodeWithContentDescription(string(R.string.create_email_description_label))
+        composeRule.onNodeWithContentDescription(string(R.string.create_email_prefix_label))
             .performImeAction()
         composeRule.onNodeWithContentDescription(string(R.string.create_email_url_label))
             .assertIsFocused()

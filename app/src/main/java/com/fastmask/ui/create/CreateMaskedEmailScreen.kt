@@ -1,11 +1,13 @@
 package com.fastmask.ui.create
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -54,17 +57,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
@@ -232,31 +239,31 @@ internal fun CreateMaskedEmailContent(
                 .padding(horizontal = 16.dp)
                 .padding(top = 4.dp, bottom = 32.dp),
         ) {
-            PreviewCard(prefix = uiState.emailPrefix)
-
-            Spacer(Modifier.size(18.dp))
-
             val domainFocus = remember { FocusRequester() }
             val descriptionFocus = remember { FocusRequester() }
+            val prefixFocus = remember { FocusRequester() }
             val urlFocus = remember { FocusRequester() }
+            val focusManager = LocalFocusManager.current
+
+            LaunchedEffect(Unit) {
+                runCatching { domainFocus.requestFocus() }
+            }
+
+            var moreOptionsExpanded by rememberSaveable {
+                mutableStateOf(
+                    uiState.prefixErrorRes != null ||
+                        uiState.emailPrefix.isNotEmpty() ||
+                        uiState.url.isNotEmpty() ||
+                        uiState.initialState != EmailState.ENABLED,
+                )
+            }
+            LaunchedEffect(uiState.prefixErrorRes) {
+                if (uiState.prefixErrorRes != null) {
+                    moreOptionsExpanded = true
+                }
+            }
 
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                val prefixError = uiState.prefixErrorRes?.let { stringResource(it) }
-                val prefixHint = stringResource(R.string.create_email_prefix_hint)
-                MaskField(
-                    value = uiState.emailPrefix,
-                    onValueChange = onPrefixChange,
-                    label = stringResource(R.string.create_email_prefix_label),
-                    placeholder = stringResource(R.string.create_email_prefix_placeholder),
-                    supporting = prefixError ?: prefixHint,
-                    isError = prefixError != null,
-                    enabled = !uiState.isLoading,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Ascii,
-                        imeAction = ImeAction.Next,
-                    ),
-                    keyboardActions = KeyboardActions(onNext = { domainFocus.requestFocus() }),
-                )
                 MaskDomainField(
                     value = uiState.forDomain,
                     onValueChange = onDomainChange,
@@ -288,32 +295,108 @@ internal fun CreateMaskedEmailContent(
                     onValueChange = onDescriptionChange,
                     label = stringResource(R.string.create_email_description_label),
                     enabled = !uiState.isLoading,
-                    onNext = { urlFocus.requestFocus() },
+                    imeAction = if (moreOptionsExpanded) ImeAction.Next else ImeAction.Done,
+                    onNext = {
+                        if (moreOptionsExpanded) {
+                            runCatching { prefixFocus.requestFocus() }
+                        } else {
+                            focusManager.clearFocus()
+                        }
+                    },
+                    onDone = { focusManager.clearFocus() },
                     modifier = Modifier.focusRequester(descriptionFocus),
-                )
-                MaskUrlField(
-                    value = uiState.url,
-                    onValueChange = onUrlChange,
-                    label = stringResource(R.string.create_email_url_label),
-                    enabled = !uiState.isLoading,
-                    modifier = Modifier.focusRequester(urlFocus),
                 )
             }
 
-            Spacer(Modifier.size(22.dp))
+            Spacer(Modifier.size(12.dp))
 
-            Text(
-                text = stringResource(R.string.create_email_initial_state),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+            val chevronRotation by animateFloatAsState(
+                targetValue = if (moreOptionsExpanded) 180f else 0f,
+                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                label = "moreOptionsChevron",
             )
-            EnabledDisabledToggle(
-                activeSelected = uiState.initialState.isActive,
-                onEnable = { onStateChange(EmailState.ENABLED) },
-                onDisable = { onStateChange(EmailState.DISABLED) },
-                enabled = !uiState.isLoading,
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .testTag("more_options_toggle")
+                    .clickable(role = Role.Button) {
+                        moreOptionsExpanded = !moreOptionsExpanded
+                    }
+                    .padding(horizontal = 4.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(R.string.create_email_more_options),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Icon(
+                    imageVector = Icons.Filled.ExpandMore,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .graphicsLayer { rotationZ = chevronRotation },
+                )
+            }
+
+            AnimatedVisibility(
+                visible = moreOptionsExpanded,
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                    expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                    shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
+            ) {
+                Column(
+                    modifier = Modifier.padding(top = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    PreviewCard(prefix = uiState.emailPrefix)
+
+                    val prefixError = uiState.prefixErrorRes?.let { stringResource(it) }
+                    val prefixHint = stringResource(R.string.create_email_prefix_hint)
+                    MaskField(
+                        value = uiState.emailPrefix,
+                        onValueChange = onPrefixChange,
+                        label = stringResource(R.string.create_email_prefix_label),
+                        placeholder = stringResource(R.string.create_email_prefix_placeholder),
+                        supporting = prefixError ?: prefixHint,
+                        isError = prefixError != null,
+                        enabled = !uiState.isLoading,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Ascii,
+                            imeAction = ImeAction.Next,
+                        ),
+                        keyboardActions = KeyboardActions(onNext = { urlFocus.requestFocus() }),
+                        modifier = Modifier.focusRequester(prefixFocus),
+                    )
+                    MaskUrlField(
+                        value = uiState.url,
+                        onValueChange = onUrlChange,
+                        label = stringResource(R.string.create_email_url_label),
+                        enabled = !uiState.isLoading,
+                        modifier = Modifier.focusRequester(urlFocus),
+                    )
+
+                    Column(modifier = Modifier.padding(top = 8.dp)) {
+                        Text(
+                            text = stringResource(R.string.create_email_initial_state),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+                        )
+                        EnabledDisabledToggle(
+                            activeSelected = uiState.initialState.isActive,
+                            onEnable = { onStateChange(EmailState.ENABLED) },
+                            onDisable = { onStateChange(EmailState.DISABLED) },
+                            enabled = !uiState.isLoading,
+                        )
+                    }
+                }
+            }
 
             AnimatedVisibility(
                 visible = uiState.error != null,
