@@ -27,9 +27,9 @@ class CreateFabLabelTest {
     fun extendedFabAccessibleNameContainsItsVisibleLabel() {
         compose.setContent {
             FastMaskTheme {
-                CreateFabMenu(
-                    expanded = false, onExpandedChange = {}, extended = true,
-                    isCreating = false, onNewMask = {}, onRandomMask = {},
+                CreateFab(
+                    extended = true,
+                    onNewMask = {},
                 )
             }
         }

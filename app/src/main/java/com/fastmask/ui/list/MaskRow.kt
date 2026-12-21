@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -23,6 +24,8 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -91,8 +94,10 @@ internal fun MaskRow(
     selected: Boolean = false,
     selectionMode: Boolean = false,
     isChecked: Boolean = false,
+    isPinned: Boolean = false,
     onLongClick: ((MaskedEmail) -> Unit)? = null,
     onToggleSelection: ((MaskedEmail) -> Unit)? = null,
+    onTogglePin: ((MaskedEmail) -> Unit)? = null,
     onToggleState: ((MaskedEmail) -> Unit)? = null,
     onRequestArchive: ((MaskedEmail) -> Unit)? = null,
 ) {
@@ -112,8 +117,10 @@ internal fun MaskRow(
         selected = selected,
         selectionMode = selectionMode,
         isChecked = isChecked,
+        isPinned = isPinned,
         onLongClick = onLongClick,
         onToggleSelection = onToggleSelection,
+        onTogglePin = onTogglePin,
         onToggleState = onToggleState,
         onRequestArchive = onRequestArchive,
     )
@@ -132,8 +139,10 @@ internal fun MaskRow(
     selected: Boolean = false,
     selectionMode: Boolean = false,
     isChecked: Boolean = false,
+    isPinned: Boolean = false,
     onLongClick: ((MaskedEmail) -> Unit)? = null,
     onToggleSelection: ((MaskedEmail) -> Unit)? = null,
+    onTogglePin: ((MaskedEmail) -> Unit)? = null,
     onToggleState: ((MaskedEmail) -> Unit)? = null,
     onRequestArchive: ((MaskedEmail) -> Unit)? = null,
 ) {
@@ -143,7 +152,15 @@ internal fun MaskRow(
     val selectLabel = stringResource(R.string.list_selection_select)
     val moreActionsLabel = stringResource(R.string.list_more_actions)
     val stateLabel = stringResource(email.state.labelRes)
-    val showOverflowMenu = email.state != EmailState.DELETED && (onToggleState != null || onRequestArchive != null)
+    val effectivePinned = isPinned && email.state != EmailState.DELETED
+    val pinnedStateLabel = stringResource(R.string.filter_pinned)
+    val showOverflowMenu = email.state != EmailState.DELETED &&
+        (onTogglePin != null || onToggleState != null || onRequestArchive != null)
+    val pinActionLabel = if (email.state != EmailState.DELETED && onTogglePin != null) {
+        stringResource(if (effectivePinned) R.string.action_unpin else R.string.action_pin)
+    } else {
+        null
+    }
     val toggleActionLabel = if (email.state != EmailState.DELETED && onToggleState != null) {
         stringResource(
             if (email.state.isActive) R.string.context_disable_mask else R.string.context_enable_mask,
@@ -240,12 +257,20 @@ internal fun MaskRow(
             }
             // The avatar's color is the only visual cue for the state; say it.
             .semantics {
-                stateDescription = stateLabel
+                stateDescription = if (effectivePinned) "$pinnedStateLabel, $stateLabel" else stateLabel
                 if (selectionMode) {
                     semanticsSelected = isChecked
                 } else {
                     if (selected) semanticsSelected = true
                     val actions = buildList {
+                        if (pinActionLabel != null && onTogglePin != null) {
+                            add(
+                                CustomAccessibilityAction(pinActionLabel) {
+                                    onTogglePin(email)
+                                    true
+                                },
+                            )
+                        }
                         if (toggleActionLabel != null && onToggleState != null) {
                             add(
                                 CustomAccessibilityAction(toggleActionLabel) {
@@ -322,6 +347,16 @@ internal fun MaskRow(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
+                    if (effectivePinned) {
+                        Icon(
+                            imageVector = Icons.Filled.PushPin,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .padding(end = 2.dp)
+                                .size(16.dp),
+                        )
+                    }
                     ActionTooltip(label = copyLabel) {
                         IconButton(onClick = { if (onCopy(email)) justCopied = true }) {
                             val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
@@ -356,7 +391,10 @@ internal fun MaskRow(
                                     expanded = true,
                                     onDismissRequest = { contextMenuExpanded = false },
                                     email = email,
+                                    isPinned = effectivePinned,
                                     onCopy = onCopy,
+                                    pinActionLabel = pinActionLabel,
+                                    onTogglePin = onTogglePin,
                                     toggleActionLabel = toggleActionLabel,
                                     onToggleState = onToggleState,
                                     archiveActionLabel = archiveActionLabel,
@@ -405,7 +443,10 @@ internal fun MaskRow(
             expanded = true,
             onDismissRequest = { contextMenuExpanded = false },
             email = email,
+            isPinned = effectivePinned,
             onCopy = onCopy,
+            pinActionLabel = pinActionLabel,
+            onTogglePin = onTogglePin,
             toggleActionLabel = toggleActionLabel,
             onToggleState = onToggleState,
             archiveActionLabel = archiveActionLabel,
@@ -420,7 +461,10 @@ private fun MaskRowContextMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     email: MaskedEmail,
+    isPinned: Boolean,
     onCopy: (MaskedEmail) -> Boolean,
+    pinActionLabel: String?,
+    onTogglePin: ((MaskedEmail) -> Unit)?,
     toggleActionLabel: String?,
     onToggleState: ((MaskedEmail) -> Unit)?,
     archiveActionLabel: String?,
@@ -438,6 +482,22 @@ private fun MaskRowContextMenu(
                 onCopy(email)
             },
         )
+        if (pinActionLabel != null && onTogglePin != null) {
+            DropdownMenuItem(
+                text = { Text(pinActionLabel) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = if (isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                        contentDescription = null,
+                        tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                onClick = {
+                    onDismissRequest()
+                    onTogglePin(email)
+                },
+            )
+        }
         if (toggleActionLabel != null && onToggleState != null) {
             val isActive = email.state.isActive
             DropdownMenuItem(

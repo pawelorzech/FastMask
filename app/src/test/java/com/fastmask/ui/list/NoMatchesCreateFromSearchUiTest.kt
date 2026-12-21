@@ -20,6 +20,7 @@ import com.fastmask.ui.workspace.WorkspaceDetailPane
 import com.fastmask.ui.workspace.WorkspaceViewModel
 import com.fastmask.ui.create.CreateMaskedEmailViewModel
 import com.fastmask.ui.theme.FastMaskTheme
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -77,21 +78,9 @@ class NoMatchesCreateFromSearchUiTest {
             FastMaskTheme {
                 MaskedEmailListContent(
                     uiState = uiState,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = {},
-                    onFilterSelect = {},
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onReauthenticate = {},
-                    onRefresh = {},
-                    onNavigateToCreate = {},
-                    onNavigateToCreateForQuery = { navigatedQuery = it },
-                    onRandomMask = {},
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
+                    chromeActions = ListChromeActions(
+                        onNavigateToCreateForQuery = { navigatedQuery = it },
+                    ),
                 )
             }
         }
@@ -110,6 +99,7 @@ class NoMatchesCreateFromSearchUiTest {
             reviewTrigger = object : ReviewTrigger {
                 override suspend fun onMaskCreated() = Unit
             },
+            defaultDispatcher = Dispatchers.Unconfined,
         )
         val uiState = MaskedEmailListUiState(
             emails = listOf(mask("m-1", forDomain = "https://github.com")),
@@ -121,25 +111,14 @@ class NoMatchesCreateFromSearchUiTest {
             FastMaskTheme {
                 MaskedEmailListContent(
                     uiState = uiState,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = {},
-                    onFilterSelect = {},
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onReauthenticate = {},
-                    onRefresh = {},
-                    onNavigateToCreate = { workspaceVm.openCreate() },
-                    onNavigateToCreateForQuery = { query ->
-                        createVm.resetForm(forDomain = query)
-                        workspaceVm.openCreate()
-                    },
-                    onRandomMask = {},
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
-                    inPane = true,
+                    displayOptions = ListDisplayOptions(inPane = true),
+                    chromeActions = ListChromeActions(
+                        onNavigateToCreate = { workspaceVm.openCreate() },
+                        onNavigateToCreateForQuery = { query ->
+                            createVm.resetForm(forDomain = query)
+                            workspaceVm.openCreate()
+                        },
+                    ),
                 )
             }
         }

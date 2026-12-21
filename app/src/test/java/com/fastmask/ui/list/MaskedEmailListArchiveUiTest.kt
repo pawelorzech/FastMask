@@ -1,0 +1,136 @@
+package com.fastmask.ui.list
+
+import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.annotation.StringRes
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.core.app.ApplicationProvider
+import com.fastmask.R
+import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.Session
+import com.fastmask.testutil.FakeMaskSortSetting
+import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakePinnedMasksRepository
+import com.fastmask.testutil.FakeSessionRepository
+import com.fastmask.testutil.mask
+import com.fastmask.ui.adaptive.ProvideFastMaskAdaptiveInfo
+import com.fastmask.ui.theme.FastMaskTheme
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp")
+class MaskedEmailListArchiveUiTest {
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private fun string(@StringRes id: Int): String =
+        ApplicationProvider.getApplicationContext<Context>().getString(id)
+
+    private fun createViewModel(repo: FakeMaskedEmailRepository): MaskedEmailListViewModel =
+        MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = Dispatchers.Unconfined,
+        )
+
+    @Test
+    fun singleMaskOverflowArchiveExecutesDirectlyShowsUndoSnackbarAndRestoresPreviousState() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.DISABLED)),
+        )
+        val viewModel = createViewModel(repo)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                ProvideFastMaskAdaptiveInfo {
+                    MaskedEmailListScreen(
+                        onNavigateToCreate = {},
+                        onNavigateToDetail = {},
+                        onNavigateToSettings = {},
+                        onSignInFromBanner = {},
+                        onReauthenticate = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.emails.size == 1 }
+
+        // Open row overflow menu: disabled mask shows "Turn on" and "Archive mask".
+        composeRule.onAllNodesWithContentDescription(string(R.string.list_more_actions))
+            .onFirst()
+            .performClick()
+        composeRule.onNodeWithText("Turn on").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.email_detail_delete)).assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        // No confirmation dialog appears; mask is archived immediately and Undo snackbar is shown.
+        composeRule.onNodeWithText(string(R.string.email_detail_delete_dialog_title)).assertDoesNotExist()
+        assertEquals(EmailState.DELETED, repo.emails.first().state)
+        composeRule.onNodeWithText(string(R.string.list_archived_snackbar)).assertIsDisplayed()
+
+        // Tapping Undo restores the mask to its prior Off (DISABLED) state.
+        composeRule.onNodeWithText(string(R.string.list_undo)).assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals(EmailState.DISABLED, repo.emails.first().state)
+    }
+
+    @Test
+    fun multiMaskBulkArchiveStillDisplaysConfirmDialog() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.DISABLED),
+            ),
+        )
+        val viewModel = createViewModel(repo)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                ProvideFastMaskAdaptiveInfo {
+                    MaskedEmailListScreen(
+                        onNavigateToCreate = {},
+                        onNavigateToDetail = {},
+                        onNavigateToSettings = {},
+                        onSignInFromBanner = {},
+                        onReauthenticate = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.emails.size == 2 }
+
+        composeRule.onNodeWithText("m1@fastmail.com").performTouchInput { longClick() }
+        composeRule.onNodeWithText("m2@fastmail.com").performClick()
+        composeRule.onNodeWithText("Archive").performClick()
+        composeRule.waitForIdle()
+
+        // Bulk archive must still be gated by ConfirmDialog.
+        composeRule.onNodeWithText(string(R.string.list_bulk_archive_dialog_message)).assertIsDisplayed()
+        assertEquals(EmailState.ENABLED, repo.emails[0].state)
+        assertEquals(EmailState.DISABLED, repo.emails[1].state)
+    }
+}

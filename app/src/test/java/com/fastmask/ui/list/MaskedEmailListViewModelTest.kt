@@ -18,6 +18,7 @@ import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.mask
 import java.io.IOException
@@ -48,8 +49,9 @@ class MaskedEmailListViewModelTest {
         repo: FakeMaskedEmailRepository,
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
         sortSetting: FakeMaskSortSetting = FakeMaskSortSetting(),
+        pinnedRepo: FakePinnedMasksRepository = FakePinnedMasksRepository(),
         defaultDispatcher: CoroutineDispatcher = mainDispatcherRule.dispatcher,
-    ) = MaskedEmailListViewModel(repo, session, sortSetting, savedStateHandle, defaultDispatcher)
+    ) = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, savedStateHandle, defaultDispatcher)
 
     private val t1: Instant = Instant.parse("2026-01-01T10:00:00Z")
     private val t2: Instant = Instant.parse("2026-02-01T10:00:00Z")
@@ -1144,6 +1146,212 @@ class MaskedEmailListViewModelTest {
         assertEquals(R.string.list_bulk_partial_error, viewModel.uiState.value.inlineError?.message)
     }
 
+    @Test
+    fun `changing filter or search prunes hidden selected ids and prevents mutating hidden masks`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED, description = "shop"),
+                mask("m2", state = EmailState.DISABLED, description = "shop"),
+                mask("m3", state = EmailState.ENABLED, description = "bank"),
+            ),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.toggleSelection("m2")
+        viewModel.toggleSelection("m3")
+        assertEquals(setOf("m1", "m2", "m3"), viewModel.uiState.value.selectedIds)
+
+        // Switching to Enabled filter prunes disabled mask m2.
+        viewModel.onFilterChange(EmailFilter.ENABLED)
+        advanceUntilIdle()
+        assertEquals(setOf("m1", "m3"), viewModel.uiState.value.selectedIds)
+        assertEquals(listOf("m1", "m3"), viewModel.uiState.value.selectedEmails.map { it.id })
+        assertFalse(viewModel.uiState.value.canBulkEnable)
+
+        // Narrowing by search query prunes m3 so only visible m1 is mutated.
+        viewModel.onSearchQueryChange("shop")
+        advanceUntilIdle()
+        assertEquals(setOf("m1"), viewModel.uiState.value.selectedIds)
+
+        viewModel.bulkDisableSelected()
+        advanceUntilIdle()
+        assertEquals(1, repo.batchUpdateCalls)
+        assertEquals(
+            mapOf("m1" to UpdateMaskedEmailParams(state = EmailState.DISABLED)),
+            repo.lastBatchUpdates,
+        )
+
+        // Search with zero matches clears selection cleanly without crashing.
+        viewModel.onFilterChange(EmailFilter.ALL)
+        viewModel.onSearchQueryChange("")
+        advanceUntilIdle()
+        viewModel.enterSelectionMode("m3")
+        assertEquals(setOf("m3"), viewModel.uiState.value.selectedIds)
+
+        viewModel.onSearchQueryChange("no-such-mask")
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.selectedIds.isEmpty())
+        assertTrue(viewModel.uiState.value.selectedEmails.isEmpty())
+    }
+
+    @Test
+    fun `enterSelectionMode and toggleSelection ignore masks hidden by active filters`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.DISABLED),
+            ),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.onFilterChange(EmailFilter.ENABLED)
+        advanceUntilIdle()
+
+        viewModel.enterSelectionMode("m2")
+        assertTrue(viewModel.uiState.value.isSelectionMode)
+        assertTrue(viewModel.uiState.value.selectedIds.isEmpty())
+
+        viewModel.toggleSelection("m2")
+        assertTrue(viewModel.uiState.value.selectedIds.isEmpty())
+
+        viewModel.toggleSelection("m1")
+        assertEquals(setOf("m1"), viewModel.uiState.value.selectedIds)
+    }
+
+    @Test
+    fun `bulk enable and disable emit MasksBulkStateUpdated with exact prior states including partial failures`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.PENDING),
+                mask("m3", state = EmailState.DISABLED),
+                mask("m4", state = EmailState.DELETED),
+            ),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collector = launch { viewModel.events.collect { events += it } }
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.toggleSelection("m2")
+        viewModel.bulkDisableSelected()
+        advanceUntilIdle()
+
+        val disabledEvent = events.filterIsInstance<MaskedEmailListEvent.MasksBulkStateUpdated>().single()
+        assertEquals(EmailState.DISABLED, disabledEvent.targetState)
+        assertEquals(
+            mapOf("m1" to EmailState.ENABLED, "m2" to EmailState.PENDING),
+            disabledEvent.previousStates,
+        )
+
+        // Partial failure during bulk enable still emits undo for succeededIds and keeps failedIds selected.
+        repo.batchResult = Result.success(
+            BatchMutationResult(succeededIds = setOf("m3"), failedIds = setOf("m4")),
+        )
+        viewModel.enterSelectionMode("m3")
+        viewModel.toggleSelection("m4")
+        viewModel.bulkEnableSelected()
+        advanceUntilIdle()
+
+        val enabledEvent = events.filterIsInstance<MaskedEmailListEvent.MasksBulkStateUpdated>().last()
+        assertEquals(EmailState.ENABLED, enabledEvent.targetState)
+        assertEquals(mapOf("m3" to EmailState.DISABLED), enabledEvent.previousStates)
+        assertTrue(viewModel.uiState.value.isSelectionMode)
+        assertEquals(setOf("m4"), viewModel.uiState.value.selectedIds)
+        assertEquals(R.string.list_bulk_partial_error, viewModel.uiState.value.inlineError?.message)
+        collector.cancel()
+    }
+
+    @Test
+    fun `restoreMasks while offline reports network error without mutating`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            failure = IOException("offline"),
+            cached = CachedMasks(listOf(mask("m1", state = EmailState.DISABLED)), cachedAt),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.restoreMasks(mapOf("m1" to EmailState.ENABLED))
+        advanceUntilIdle()
+
+        assertEquals(0, repo.batchUpdateCalls)
+        assertEquals(R.string.error_network, viewModel.uiState.value.inlineError?.message)
+    }
+
+    @Test
+    fun `bulk archive while viewing offline cached snapshot reports network error without mutating`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            failure = IOException("offline"),
+            cached = CachedMasks(listOf(mask("m1", state = EmailState.ENABLED)), cachedAt),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.bulkArchiveSelected()
+        advanceUntilIdle()
+
+        assertEquals(0, repo.batchArchiveCalls)
+        assertEquals(R.string.error_network, viewModel.uiState.value.inlineError?.message)
+    }
+
+    @Test
+    fun `bulk archive is ignored while another bulk mutation is already running`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.ENABLED),
+            ),
+        )
+        repo.beforeBatchUpdate = { gate.await() }
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.toggleSelection("m2")
+        viewModel.bulkArchiveSelected()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isBulkUpdating)
+        assertEquals(1, repo.batchArchiveCalls)
+
+        viewModel.bulkArchiveSelected()
+        advanceUntilIdle()
+        assertEquals(1, repo.batchArchiveCalls)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.isBulkUpdating)
+    }
+
+    @Test
+    fun `bulk archive total failure maps to delete error without emitting archived event`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.ENABLED)),
+        )
+        repo.batchResult = Result.failure(IllegalStateException("server rejected archive"))
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collector = launch { viewModel.events.collect { events += it } }
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.bulkArchiveSelected()
+        advanceUntilIdle()
+
+        assertEquals(1, repo.batchArchiveCalls)
+        assertFalse(viewModel.uiState.value.isBulkUpdating)
+        assertEquals(R.string.email_detail_error_delete, viewModel.uiState.value.inlineError?.message)
+        assertEquals(UiErrorAction.NONE, viewModel.uiState.value.inlineError?.action)
+        assertTrue(events.filterIsInstance<MaskedEmailListEvent.MasksBulkArchived>().isEmpty())
+        collector.cancel()
+    }
     // --- persisted sort ---------------------------------------------------
 
     @Test
@@ -1345,5 +1553,122 @@ class MaskedEmailListViewModelTest {
 
         assertEquals(listOf(MaskTimeSection.THIS_WEEK.titleRes), viewModel.uiState.value.sections.map { it.titleRes })
         collector.cancel()
+    }
+
+    // --- local pinned masks ------------------------------------------------
+
+    @Test
+    fun `togglePin updates pinnedIds filter counts and leading Pinned section`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED, createdAt = t3),
+                mask("m2", state = EmailState.DISABLED, createdAt = t2),
+            ),
+        )
+        val pinnedRepo = FakePinnedMasksRepository()
+        val viewModel = vm(repo, pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        assertEquals(0, viewModel.uiState.value.filterCounts[EmailFilter.PINNED])
+
+        viewModel.togglePin(mask("m2", state = EmailState.DISABLED, createdAt = t2))
+        advanceUntilIdle()
+
+        assertEquals(setOf("m2"), viewModel.uiState.value.pinnedIds)
+        assertEquals(1, viewModel.uiState.value.filterCounts[EmailFilter.PINNED])
+        assertEquals(R.string.list_section_pinned, viewModel.uiState.value.sections.first().titleRes)
+        assertEquals(listOf("m2"), viewModel.uiState.value.sections.first().items.map { it.id })
+
+        viewModel.togglePin(mask("m2", state = EmailState.DISABLED, createdAt = t2))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.pinnedIds.isEmpty())
+        assertEquals(0, viewModel.uiState.value.filterCounts[EmailFilter.PINNED])
+    }
+
+    @Test
+    fun `togglePin succeeds offline when showing cached masks without network error`() = runTest {
+        val cachedMask = mask("m1", state = EmailState.ENABLED, createdAt = t1)
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(cachedMask),
+            cached = CachedMasks(masks = listOf(cachedMask), cachedAt = t1),
+            failure = IOException("offline"),
+        )
+        val pinnedRepo = FakePinnedMasksRepository()
+        val viewModel = vm(repo, pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.cachedAt != null)
+        viewModel.dismissError()
+
+        viewModel.togglePin(cachedMask)
+        advanceUntilIdle()
+
+        assertEquals(setOf("m1"), viewModel.uiState.value.pinnedIds)
+        assertEquals(null, viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `live refresh prunes stale pinned IDs while cached seed preserves them`() = runTest {
+        val m1 = mask("m1", state = EmailState.ENABLED, createdAt = t1)
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(m1),
+            cached = CachedMasks(masks = listOf(m1), cachedAt = t1),
+            failure = IOException("offline"),
+        )
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1", "stale"))
+        val viewModel = vm(repo, pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        // Cached load only (network failed): must NOT prune "stale" yet.
+        assertEquals(setOf("m1", "stale"), pinnedRepo.pinnedIds.value)
+
+        // Now go online and refresh: live refresh prunes "stale".
+        repo.failure = null
+        viewModel.refreshMaskedEmails()
+        advanceUntilIdle()
+
+        assertEquals(setOf("m1"), pinnedRepo.pinnedIds.value)
+        assertEquals(setOf("m1"), viewModel.uiState.value.pinnedIds)
+    }
+
+    @Test
+    fun `pinned filter combines with search and excludes deleted masks`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", description = "Bank", state = EmailState.ENABLED, createdAt = t3),
+                mask("m2", description = "Shop", state = EmailState.DISABLED, createdAt = t2),
+                mask("m3", description = "Bank archived", state = EmailState.DELETED, createdAt = t1),
+            ),
+        )
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1", "m2", "m3"))
+        val viewModel = vm(repo, pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        assertEquals(2, viewModel.uiState.value.filterCounts[EmailFilter.PINNED])
+
+        viewModel.onFilterChange(EmailFilter.PINNED)
+        advanceUntilIdle()
+        assertEquals(listOf("m1", "m2"), viewModel.uiState.value.filteredEmails.map { it.id })
+        assertTrue(viewModel.uiState.value.sections.none { it.titleRes == R.string.list_section_pinned })
+
+        viewModel.onSearchQueryChange("bank")
+        advanceUntilIdle()
+        assertEquals(listOf("m1"), viewModel.uiState.value.filteredEmails.map { it.id })
+    }
+
+    @Test
+    fun `destroyed mask delta prunes its pinned ID`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.DELETED, createdAt = t1)),
+        )
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1"))
+        val viewModel = vm(repo, pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        repo.destroyMaskedEmail("m1")
+        advanceUntilIdle()
+
+        assertTrue(pinnedRepo.pinnedIds.value.isEmpty())
     }
 }

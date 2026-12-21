@@ -1,0 +1,271 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
+package com.fastmask.ui.list
+
+import com.fastmask.R
+import com.fastmask.domain.model.CachedMasks
+import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.repository.MaskedEmailChange
+import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.MainDispatcherRule
+import com.fastmask.testutil.mask
+import com.fastmask.ui.common.UiError
+import com.fastmask.ui.common.UiErrorAction
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.io.IOException
+import java.time.Instant
+
+class ListSyncCoordinatorTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private val t1: Instant = Instant.parse("2026-01-01T10:00:00Z")
+    private val t2: Instant = Instant.parse("2026-02-01T10:00:00Z")
+    private val t3: Instant = Instant.parse("2026-03-01T10:00:00Z")
+
+    private suspend fun withScope(block: suspend (CoroutineScope) -> Unit) {
+        val scope = CoroutineScope(mainDispatcherRule.dispatcher + SupervisorJob())
+        try {
+            block(scope)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `start loads emails sorted most recent first and refreshes minute epoch`() = runTest {
+        withScope { scope ->
+            val repo = FakeMaskedEmailRepository(
+                emails = listOf(
+                    mask("old", createdAt = t1, lastMessageAt = t1),
+                    mask("mid", createdAt = t2, lastMessageAt = null),
+                    mask("new", createdAt = t1, lastMessageAt = t3),
+                ),
+            )
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            var epochRefreshes = 0
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 10_000L },
+                onRefreshMinuteEpoch = { epochRefreshes++ },
+            )
+
+            coordinator.start()
+            advanceUntilIdle()
+
+            assertEquals(listOf("new", "mid", "old"), coordinator.emailsFlow.value.map { it.id })
+            assertFalse(uiState.value.isLoading)
+            assertNull(uiState.value.error)
+            assertEquals(1, epochRefreshes)
+        }
+    }
+
+    @Test
+    fun `refreshIfStale skips fresh fetches and refreshes once stale threshold passes`() = runTest {
+        withScope { scope ->
+            val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            var now = 1_000L
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { now },
+            )
+
+            coordinator.start()
+            advanceUntilIdle()
+            assertEquals(1, repo.getCalls)
+
+            now += MaskedEmailListViewModel.STALE_AFTER_MS - 1L
+            coordinator.refreshIfStale()
+            advanceUntilIdle()
+            assertEquals(1, repo.getCalls)
+
+            now += 2L
+            coordinator.refreshIfStale()
+            advanceUntilIdle()
+            assertEquals(2, repo.getCalls)
+        }
+    }
+
+    @Test
+    fun `in-flight deltas are reconciled onto fetched snapshot`() = runTest {
+        withScope { scope ->
+            val gate = CompletableDeferred<Unit>()
+            val m1 = mask("m1", createdAt = t1, lastMessageAt = t1)
+            val m2 = mask("m2", createdAt = t2, lastMessageAt = t2)
+            val m3 = mask("m3", createdAt = t3, lastMessageAt = t3)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+            repo.beforeGet = { gate.await() }
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+            )
+
+            coordinator.start()
+            runCurrent()
+
+            repo.emitChange(MaskedEmailChange.Upserted(m3))
+            repo.emitChange(MaskedEmailChange.Destroyed("m1"))
+            runCurrent()
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(listOf("m3", "m2"), coordinator.emailsFlow.value.map { it.id })
+        }
+    }
+
+    @Test
+    fun `full refresh change triggers silent refresh without clearing existing data`() = runTest {
+        withScope { scope ->
+            val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+            )
+
+            coordinator.start()
+            advanceUntilIdle()
+            assertEquals(1, repo.getCalls)
+
+            repo.emails = listOf(mask("m1"), mask("m2"))
+            repo.emitChange(MaskedEmailChange.FullRefresh)
+            advanceUntilIdle()
+
+            assertEquals(2, repo.getCalls)
+            assertEquals(setOf("m1", "m2"), coordinator.emailsFlow.value.map { it.id }.toSet())
+        }
+    }
+
+    @Test
+    fun `io failure falls back to cached masks silently and subsequent io failure keeps offline state`() = runTest {
+        withScope { scope ->
+            val cachedTime = Instant.parse("2026-03-01T08:00:00Z")
+            val repo = FakeMaskedEmailRepository(
+                failure = IOException("offline"),
+                cached = CachedMasks(masks = listOf(mask("cached-1")), cachedAt = cachedTime),
+            )
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+            )
+
+            coordinator.start()
+            advanceUntilIdle()
+
+            assertEquals(listOf("cached-1"), coordinator.emailsFlow.value.map { it.id })
+            assertEquals(cachedTime, uiState.value.cachedAt)
+            assertNull(uiState.value.error)
+
+            // Manual refresh while already offline with IOException must not stack an error banner.
+            coordinator.loadMaskedEmails()
+            advanceUntilIdle()
+
+            assertFalse(uiState.value.isLoading)
+            assertEquals(cachedTime, uiState.value.cachedAt)
+            assertNull(uiState.value.error)
+        }
+    }
+
+    @Test
+    fun `non-io failure with cached masks surfaces error alongside cached snapshot`() = runTest {
+        withScope { scope ->
+            val cachedTime = Instant.parse("2026-03-01T08:00:00Z")
+            val repo = FakeMaskedEmailRepository(
+                failure = IllegalStateException("server error"),
+                cached = CachedMasks(masks = listOf(mask("cached-1")), cachedAt = cachedTime),
+            )
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+            )
+
+            coordinator.start()
+            advanceUntilIdle()
+
+            assertEquals(listOf("cached-1"), coordinator.emailsFlow.value.map { it.id })
+            assertEquals(cachedTime, uiState.value.cachedAt)
+            assertNotNull(uiState.value.error)
+            assertEquals(UiErrorAction.RETRY, uiState.value.error?.action)
+        }
+    }
+
+    @Test
+    fun `applyDelta upserts replaces and destroys without mutating original list`() {
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val m2 = mask("m2", state = EmailState.DISABLED)
+        val initial = listOf(m1, m2)
+
+        val updatedM1 = m1.copy(state = EmailState.DELETED)
+        val afterReplace = initial.applyDelta(MaskedEmailChange.Upserted(updatedM1))
+        assertEquals(listOf(updatedM1, m2), afterReplace)
+        assertEquals(EmailState.ENABLED, initial.first().state)
+
+        val m3 = mask("m3")
+        val afterInsert = afterReplace.applyDelta(MaskedEmailChange.Upserted(m3))
+        assertEquals(listOf("m3", "m1", "m2"), afterInsert.map { it.id })
+
+        val afterDestroy = afterInsert.applyDelta(MaskedEmailChange.Destroyed("m1"))
+        assertEquals(listOf("m3", "m2"), afterDestroy.map { it.id })
+        assertTrue(afterDestroy.applyDelta(MaskedEmailChange.Destroyed("missing")) === afterDestroy)
+    }
+
+    @Test
+    fun `silent refresh preserves non-retryable mutation error`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1")
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1))
+            val mutationError = UiError(R.string.error_update_mask, UiErrorAction.NONE)
+            val uiState = MutableStateFlow(MaskedEmailListUiState(emails = listOf(m1), error = mutationError))
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+            )
+
+            coordinator.refreshMaskedEmails()
+            advanceUntilIdle()
+
+            assertEquals(mutationError, uiState.value.error)
+        }
+    }
+}

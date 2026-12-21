@@ -22,4 +22,8 @@
     <string name="list_sort_direction_z_to_a">Z 到 A</string>
     <string name="list_sort_direction_active_first">启用优先</string>
     <string name="list_sort_direction_archived_first">已归档优先</string>
+    <string name="filter_pinned">已置顶</string>
+    <string name="list_section_pinned">已置顶</string>
+    <string name="action_pin">置顶</string>
+    <string name="action_unpin">取消置顶</string>
 </resources>

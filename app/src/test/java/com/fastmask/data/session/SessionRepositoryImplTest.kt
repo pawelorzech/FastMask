@@ -4,6 +4,7 @@ import android.content.Context
 import com.fastmask.data.api.JmapApi
 import com.fastmask.data.local.ExportCache
 import com.fastmask.data.local.MaskedEmailCache
+import com.fastmask.data.local.PinnedMasksStore
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.domain.error.AuthRejectedException
@@ -12,6 +13,7 @@ import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.ExportOutcome
 import io.mockk.coEvery
 import io.mockk.coJustRun
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.justRun
 import io.mockk.mockk
@@ -53,6 +55,7 @@ class SessionRepositoryImplTest {
         coJustRun { completeTutorial() }
     }
     private val maskCache = mockk<MaskedEmailCache>(relaxed = true)
+    private val pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true)
     private val demoRepository = DemoMaskedEmailRepositoryImpl()
 
     private val exportCache: ExportCache by lazy {
@@ -70,6 +73,7 @@ class SessionRepositoryImplTest {
         demoRepository = demoRepository,
         exportCache = exportCache,
         maskCache = maskCache,
+        pinnedMasksStore = pinnedMasksStore,
         ioDispatcher = UnconfinedTestDispatcher(),
     )
 
@@ -130,6 +134,7 @@ class SessionRepositoryImplTest {
 
         assertFalse(export.exists())
         verify { maskCache.clear() }
+        coVerify { pinnedMasksStore.clear() }
     }
 
     @Test
@@ -143,6 +148,7 @@ class SessionRepositoryImplTest {
         assertFalse(hasToken)
         assertFalse(export.exists())
         verify { maskCache.clear() }
+        coVerify { pinnedMasksStore.clear() }
         verify { jmapApi.clearSession() }
         assertEquals(Session.SIGNED_OUT, repository.session.value)
     }
@@ -233,6 +239,7 @@ class SessionRepositoryImplTest {
 
         assertFalse(export.exists())
         verify { maskCache.clear() }
+        coVerify { pinnedMasksStore.clear() }
         verify { jmapApi.clearSession() }
     }
 
@@ -280,6 +287,7 @@ class SessionRepositoryImplTest {
 
         assertTrue(export.exists())
         verify(exactly = 0) { maskCache.clear() }
+        coVerify(exactly = 0) { pinnedMasksStore.clear() }
         verify(exactly = 0) { jmapApi.clearSession() }
         assertTrue(hasToken)
         assertEquals(Session.ACCOUNT, repository.session.value)
@@ -297,6 +305,7 @@ class SessionRepositoryImplTest {
 
         assertTrue(export.exists())
         verify(exactly = 0) { maskCache.clear() }
+        coVerify(exactly = 0) { pinnedMasksStore.clear() }
         verify(exactly = 0) { jmapApi.clearSession() }
         assertTrue(hasToken)
         assertEquals(Session.ACCOUNT, repository.session.value)

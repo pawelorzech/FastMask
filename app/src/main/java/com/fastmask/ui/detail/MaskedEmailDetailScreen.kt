@@ -43,7 +43,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -64,6 +63,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fastmask.R
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
@@ -72,7 +72,6 @@ import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.ui.list.MiddleTruncatedText
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.common.readableWidth
-import com.fastmask.ui.components.ArchiveMaskDialog
 import com.fastmask.ui.components.DemoBanner
 import com.fastmask.ui.components.DiscardChangesDialog
 import com.fastmask.ui.components.ErrorState
@@ -96,15 +95,9 @@ fun MaskedEmailDetailScreen(
     showDemoBanner: Boolean = true,
     viewModel: MaskedEmailDetailViewModel = hiltViewModel(),
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    // The mask the dialog was opened for. In the two-pane workspace this screen stays composed
-    // while the selection changes, so a bare flag would archive whichever mask is current then.
-    var archiveDialogForId by rememberSaveable { mutableStateOf<String?>(null) }
     val shownEmailId = viewModel.emailId
-    LaunchedEffect(shownEmailId) {
-        if (archiveDialogForId != null && archiveDialogForId != shownEmailId) archiveDialogForId = null
-    }
     val snackbarHostState = remember { SnackbarHostState() }
 
     val isDirty = uiState.hasChanges
@@ -141,16 +134,6 @@ fun MaskedEmailDetailScreen(
         }
     }
 
-    if (archiveDialogForId != null && archiveDialogForId == shownEmailId) {
-        ArchiveMaskDialog(
-            onConfirm = {
-                archiveDialogForId = null
-                viewModel.delete()
-            },
-            onDismiss = { archiveDialogForId = null },
-        )
-    }
-
     MaskedEmailDetailContent(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
@@ -169,13 +152,14 @@ fun MaskedEmailDetailScreen(
         onUrlChange = viewModel::onUrlChange,
         onEnable = viewModel::enable,
         onDisable = viewModel::disable,
+        onTogglePin = viewModel::togglePin,
         onSaveChanges = viewModel::saveChanges,
         onStartEditing = viewModel::startEditing,
         onCloseEditing = {
             if (isDirty) discardEditsForId = viewModel.emailId else viewModel.discardEdits()
         },
         onCopyEmail = { addr -> copyToClipboard(context, addr) },
-        onArchiveClick = { archiveDialogForId = viewModel.emailId },
+        onArchiveClick = viewModel::delete,
     )
 }
 
@@ -199,6 +183,7 @@ internal fun MaskedEmailDetailContent(
     onCopyEmail: (String) -> Boolean,
     onArchiveClick: () -> Unit,
     showBackButton: Boolean = true,
+    onTogglePin: () -> Unit = {},
 ) {
     val scrollState = rememberScrollState()
     val revealPx = with(LocalDensity.current) { TITLE_REVEAL_SCROLL_DP.dp.toPx() }
@@ -318,6 +303,7 @@ internal fun MaskedEmailDetailContent(
                             onUrlChange = onUrlChange,
                             onEnable = onEnable,
                             onDisable = onDisable,
+                            onTogglePin = onTogglePin,
                             onSaveChanges = onSaveChanges,
                             onRetry = onRetry,
                             onDismissError = onDismissError,
@@ -344,6 +330,7 @@ private fun DetailBody(
     onUrlChange: (String) -> Unit,
     onEnable: () -> Unit,
     onDisable: () -> Unit,
+    onTogglePin: () -> Unit,
     onSaveChanges: () -> Unit,
     onRetry: () -> Unit,
     onDismissError: () -> Unit,
@@ -405,6 +392,18 @@ private fun DetailBody(
                 onEnable = onEnable,
                 onDisable = onDisable,
             )
+            if (email.state != EmailState.DELETED) {
+                PinButton(
+                    pinned = uiState.isPinned,
+                    enabled = !uiState.isDeleting,
+                    onClick = {
+                        haptic.performHapticFeedback(
+                            if (uiState.isPinned) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
+                        )
+                        onTogglePin()
+                    },
+                )
+            }
         }
 
         Row(

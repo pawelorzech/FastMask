@@ -20,7 +20,7 @@
     <string name="settings_quick_access_shortcut_manual_instructions">Twój ekran główny nie obsługuje przypinania jednym dotknięciem. Przytrzymaj ikonę aplikacji FastMask, a następnie przeciągnij Nową maskę na ekran główny.</string>
     <string name="settings_quick_access_shortcut_requested">Skrót gotowy do umieszczenia na ekranie głównym</string>
     <string name="settings_quick_access_share_title">Udostępnij do FastMask</string>
-    <string name="settings_quick_access_share_description">Udostępnij dowolny link z przeglądarki do FastMask, aby automatycznie wypełnić domenę i adres URL</string>
+    <string name="settings_quick_access_share_description">Udostępnij dowolny link z przeglądarki do FastMask, aby automatycznie wypełnić domenę</string>
     <string name="settings_licenses_title">Licencje open source</string>
     <string name="settings_licenses_description">Czcionki i ikony użyte w FastMask</string>
 </resources>

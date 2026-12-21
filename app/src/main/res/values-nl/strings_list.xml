@@ -22,4 +22,8 @@
     <string name="list_sort_direction_z_to_a">Z tot A</string>
     <string name="list_sort_direction_active_first">Actieve eerst</string>
     <string name="list_sort_direction_archived_first">Gearchiveerde eerst</string>
+    <string name="filter_pinned">Vastgezet</string>
+    <string name="list_section_pinned">Vastgezet</string>
+    <string name="action_pin">Vastzetten</string>
+    <string name="action_unpin">Losmaken</string>
 </resources>

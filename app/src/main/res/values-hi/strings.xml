@@ -49,6 +49,7 @@
     <string name="create_email_url_label">URL (वैकल्पिक)</string>
     <string name="mask_field_url_placeholder">जैसे, https://example.com</string>
     <string name="create_email_initial_state">प्रारंभिक स्थिति</string>
+    <string name="create_email_more_options">अधिक विकल्प</string>
     <string name="create_email_button">मास्क्ड ईमेल बनाएं</string>
     <string name="create_email_created">बनाया गया: %s</string>
     <string name="create_email_created_and_copied">बनाया और कॉपी किया गया: %s</string>
@@ -212,7 +213,7 @@
     <string name="settings_app_lock_description">ऐप खोलते समय अनलॉक की आवश्यकता है</string>
     <string name="settings_app_lock_unavailable">पहले सिस्टम सेटिंग्स में स्क्रीन लॉक या फिंगरप्रिंट सेट करें।</string>
     <string name="settings_crash_reporting">क्रैश रिपोर्ट</string>
-    <string name="settings_crash_reporting_description">गड़बड़ियाँ ठीक करने के लिए क्रैश रिपोर्ट Google Firebase को भेजी जाती हैं। इनमें आपके मास्क, ई-मेल या लॉगिन कभी शामिल नहीं होते। इसे कभी भी बंद किया जा सकता है।</string>
+    <string name="settings_crash_reporting_description">गड़बड़ियाँ ठीक करने के लिए क्रैश रिपोर्ट Google Firebase और डेवलपर के अपने एरर ट्रैकर को भेजी जाती हैं। इनमें आपके मास्क, ई-मेल या लॉगिन कभी शामिल नहीं होते। इसे कभी भी बंद किया जा सकता है।</string>
     <string name="settings_export_title">मास्क निर्यात करें</string>
     <string name="settings_export_description">सभी मास्क को CSV फाइल के रूप में साझा करें</string>
     <string name="settings_export_confirm_message">इस सादे टेक्स्ट फ़ाइल में हर मास्क पता और विवरण शामिल है। आपका चुना हुआ ऐप इसे पढ़कर अपनी कॉपी रख सकता है। अगली बार ऐप शुरू होने या एक्सपोर्ट करने पर FastMask एक घंटे से पुराने कैश किए गए एक्सपोर्ट हटा देता है।</string>
@@ -311,6 +312,15 @@
         <item quantity="one">%d मास्क आर्काइव किया गया</item>
         <item quantity="other">%d मास्क आर्काइव किए गए</item>
     </plurals>
+    <plurals name="list_bulk_enabled_snackbar">
+        <item quantity="one">%d मास्क सक्रिय किया गया</item>
+        <item quantity="other">%d मास्क सक्रिय किए गए</item>
+    </plurals>
+    <plurals name="list_bulk_disabled_snackbar">
+        <item quantity="one">%d मास्क निष्क्रिय किया गया</item>
+        <item quantity="other">%d मास्क निष्क्रिय किए गए</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">ऑफ़लाइन · चयनित मास्क अपडेट करने के लिए फिर से कनेक्ट करें</string>
     <string name="create_duplicate_banner_title">इस डोमेन के लिए मौजूदा मास्क</string>
     <string name="create_duplicate_banner_title_multiple">इस डोमेन के लिए %1$d मौजूदा मास्क</string>
     <string name="create_duplicate_open_action">खोलें</string>

@@ -4,6 +4,7 @@ package com.fastmask.ui.workspace
 
 import androidx.lifecycle.SavedStateHandle
 import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.mask
 import com.fastmask.ui.detail.MaskedEmailDetailViewModel
@@ -32,7 +33,7 @@ class DetailSelectionTest {
             peeked = mask("m1", description = "First cached")
             beforeGetSingle = { gate.await() }
         }
-        val vm = MaskedEmailDetailViewModel(SavedStateHandle(), repo)
+        val vm = MaskedEmailDetailViewModel(SavedStateHandle(), repo, FakePinnedMasksRepository())
         val selection = DetailSelection()
 
         selection.follow(vm, "m1")

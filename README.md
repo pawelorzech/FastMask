@@ -30,7 +30,7 @@
 
 ## What it does
 
-FastMask talks directly to Fastmail's JMAP API using a token limited to the **Masked Email** permission. The current source tree builds app version **1.19.0** (`versionCode 46`); downloadable GitHub releases may trail the source.
+FastMask talks directly to Fastmail's JMAP API using a token limited to the **Masked Email** permission. The current source tree builds app version **1.20.0** (`versionCode 47`); downloadable GitHub releases may trail the source.
 
 ### Core features
 
@@ -93,7 +93,7 @@ FastMask is designed around a narrow data path:
 ```text
 FastMask on your device ── JMAP over HTTPS ── Fastmail
           │
-          └── optional crash diagnostics ── Firebase Crashlytics
+          └── optional crash diagnostics ── Firebase Crashlytics + self-hosted GlitchTip (errors.orzech.me)
 ```
 
 - **No intermediary backend:** mask operations go directly to Fastmail.
@@ -104,7 +104,7 @@ FastMask on your device ── JMAP over HTTPS ── Fastmail
 - **Protected release UI:** release builds block screenshots, screen recording, Recents previews, and obscured-touch interactions.
 - **Sensitive clipboard data:** Android 13+ is told that copied masked addresses are sensitive.
 - **No ads or behavioural analytics:** there is no analytics SDK or screen/event tracking in production.
-- **Optional crash reports:** configured release builds can send technical crash diagnostics to Firebase Crashlytics. Collection is on by default, can be disabled in **Settings → Crash reports**, never runs in debug builds, and the app has no API for attaching masks, descriptions, domains, email addresses, or tokens to reports.
+- **Optional crash reports:** configured release builds can send technical crash diagnostics to Firebase Crashlytics and to a self-hosted GlitchTip run by the developer (errors.orzech.me, EU, no user or installation identifier, deleted after 30 days). Collection is on by default, can be disabled in **Settings → Crash reports**, never runs in debug builds, and the app has no API for attaching masks, descriptions, domains, email addresses, or tokens to reports.
 - **Explicit plaintext export:** CSV export is a Pro action with a privacy confirmation. Exports live in app cache, are shared with a one-time URI grant, and are cleaned up after one hour.
 
 See the full [privacy policy](https://pawelorzech.github.io/FastMask/privacy.html) and [security policy](SECURITY.md). Please report vulnerabilities privately using the process in `SECURITY.md`, not a public issue.
@@ -192,7 +192,7 @@ app/src/main/java/com/fastmask/
 | Networking | Retrofit 3, OkHttp 4, Kotlinx Serialization, Fastmail JMAP |
 | Persistence | AndroidX Security Crypto, DataStore Preferences |
 | Monetization | Google Play Billing 8.3.0 with RSA purchase verification |
-| Diagnostics | Optional Firebase Crashlytics; Firebase Analytics is not included |
+| Diagnostics | Optional Firebase Crashlytics and self-hosted GlitchTip (Sentry SDK); Firebase Analytics is not included |
 
 The server is the source of truth. Local storage is limited to the API token, preferences, verified Pro entitlement, temporary exports, and the encrypted last-known-good mask snapshot.
 

@@ -20,7 +20,7 @@
     <string name="settings_quick_access_shortcut_manual_instructions">Seu iniciador não oferece suporte para fixar com um toque. Mantenha pressionado o ícone do app FastMask e arraste Nova máscara para a tela inicial.</string>
     <string name="settings_quick_access_shortcut_requested">Atalho pronto para colocar na sua tela inicial</string>
     <string name="settings_quick_access_share_title">Compartilhar com o FastMask</string>
-    <string name="settings_quick_access_share_description">Compartilhe qualquer link do navegador com o FastMask para preencher domínio e URL</string>
+    <string name="settings_quick_access_share_description">Compartilhe qualquer link do navegador com o FastMask para preencher o domínio</string>
     <string name="settings_licenses_title">Licenças de código aberto</string>
     <string name="settings_licenses_description">Fontes e ícones usados no FastMask</string>
 </resources>

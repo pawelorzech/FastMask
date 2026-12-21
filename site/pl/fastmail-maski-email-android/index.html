@@ -80,7 +80,7 @@
   <ul>
     <li><strong>Wymaga tokenu:</strong> wszystko, co dotyka prawdziwych masek: lista, tworzenie, edycja, wyłączanie, archiwizacja. Tryb demo nie wymaga niczego.</li>
     <li><strong>Dokąd trafia:</strong> token jest zapisany na urządzeniu w postaci zaszyfrowanej (Android Keystore) i wysyłany jako token bearer wyłącznie do API Fastmaila przez HTTPS. Adresy JMAP podane przez serwer są ograniczone do hostów Fastmaila, zanim dostaną token.</li>
-    <li><strong>Czego nie wysyła:</strong> nie ma serwera FastMask, analityki ani identyfikatora reklamowego. Opcjonalne raporty o awariach (domyślnie włączone, wyłączasz w Ustawieniach) trafiają do Firebase Crashlytics i nigdy nie zawierają masek, opisów, domen, Twojego adresu e-mail ani tokenu. Zakupy i aktualizacje idą przez Google Play.</li>
+    <li><strong>Czego nie wysyła:</strong> nie ma serwera FastMask, analityki ani identyfikatora reklamowego. Opcjonalne raporty o awariach (domyślnie włączone, wyłączasz w Ustawieniach) trafiają do Firebase Crashlytics i do własnego systemu dewelopera w UE, i nigdy nie zawierają masek, opisów, domen, Twojego adresu e-mail ani tokenu. Zakupy i aktualizacje idą przez Google Play.</li>
     <li><strong>Na urządzeniu:</strong> pobrana lista jest trzymana jako zaszyfrowana migawka do czytania offline i usuwana przy wylogowaniu. Wydania Release blokują zrzuty ekranu, nagrywanie ekranu i podgląd w ostatnich aplikacjach.</li>
   </ul>
   <p>Dostęp cofniesz w każdej chwili, usuwając token w ustawieniach tokenów API Fastmaila.</p>

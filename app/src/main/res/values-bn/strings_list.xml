@@ -22,4 +22,8 @@
     <string name="list_sort_direction_z_to_a">Z থেকে A</string>
     <string name="list_sort_direction_active_first">সক্রিয় আগে</string>
     <string name="list_sort_direction_archived_first">আর্কাইভ করা আগে</string>
+    <string name="filter_pinned">পিন করা</string>
+    <string name="list_section_pinned">পিন করা</string>
+    <string name="action_pin">পিন করুন</string>
+    <string name="action_unpin">আনপিন করুন</string>
 </resources>

@@ -103,8 +103,8 @@ class MainFlowsTest {
     // --- entry ------------------------------------------------------------
 
     @Test
-    fun aFreshInstallLandsOnWelcomeAndDemoOpensTheList() {
-        composeRule.onNodeWithText(string(R.string.welcome_signin_cta)).assertIsDisplayed()
+    fun aFreshInstallLandsOnLoginAndDemoOpensTheList() {
+        composeRule.onNodeWithText(string(R.string.login_button)).assertIsDisplayed()
 
         enterDemoAndDismissTutorial()
 
@@ -126,15 +126,8 @@ class MainFlowsTest {
 
         val totalBefore = filterCount(R.string.filter_all)
 
-        // The FAB opens a menu; "New mask" is its create entry. The extended FAB
-        // carries the same label until its crossfade into the toggle FAB ends,
-        // so wait for the menu item to be the only match.
+        // The FAB opens the create screen directly in a single tap.
         composeRule.onNode(createFab()).performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText(string(R.string.email_list_create_fab))
-                .fetchSemanticsNodes().size == 1
-        }
-        composeRule.onNodeWithText(string(R.string.email_list_create_fab)).performClick()
         awaitText(string(R.string.create_email_title))
 
         composeRule.onNodeWithContentDescription(string(R.string.create_email_description_label))
@@ -204,7 +197,6 @@ class MainFlowsTest {
         awaitContentDescription(string(R.string.email_detail_delete))
 
         composeRule.onNodeWithContentDescription(string(R.string.email_detail_delete)).performScrollTo().performClick()
-        composeRule.onNodeWithText(string(R.string.email_detail_delete_confirm)).performClick()
 
         // Back on the list. The default "All" filter still shows archived
         // masks, so the row count is unchanged — the filter chips are what
@@ -246,7 +238,6 @@ class MainFlowsTest {
         composeRule.onAllNodesWithText("@", substring = true).onFirst().performClick()
         awaitContentDescription(string(R.string.email_detail_delete))
         composeRule.onNodeWithContentDescription(string(R.string.email_detail_delete)).performScrollTo().performClick()
-        composeRule.onNodeWithText(string(R.string.email_detail_delete_confirm)).performClick()
         awaitText(string(R.string.list_archived_snackbar))
 
         // Let SnackbarDuration.Long produce Dismissed naturally. This covers
