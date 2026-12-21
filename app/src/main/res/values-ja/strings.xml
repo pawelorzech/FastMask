@@ -49,6 +49,7 @@
     <string name="create_email_url_label">URL（任意）</string>
     <string name="mask_field_url_placeholder">例：https://example.com</string>
     <string name="create_email_initial_state">初期状態</string>
+    <string name="create_email_more_options">その他のオプション</string>
     <string name="create_email_button">マスクメールを作成</string>
     <string name="create_email_created">作成完了：%s</string>
     <string name="create_email_created_and_copied">作成してコピーしました：%s</string>
@@ -212,7 +213,7 @@
     <string name="settings_app_lock_description">アプリを開く際にアンロックが必要</string>
     <string name="settings_app_lock_unavailable">システム設定でスクリーンロックまたは指紋認証をまず設定してください。</string>
     <string name="settings_crash_reporting">クラッシュレポート</string>
-    <string name="settings_crash_reporting_description">不具合の修正のため、クラッシュレポートを Google Firebase に送信します。マスクやメールアドレス、ログイン情報が含まれることはありません。いつでもオフにできます。</string>
+    <string name="settings_crash_reporting_description">不具合の修正のため、クラッシュレポートを Google Firebase と開発者自身のエラートラッカーに送信します。マスクやメールアドレス、ログイン情報が含まれることはありません。いつでもオフにできます。</string>
     <string name="settings_export_title">マスクをエクスポート</string>
     <string name="settings_export_description">すべてのマスクをCSVファイルとして共有</string>
     <string name="settings_export_confirm_message">この暗号化されていないテキストファイルには、すべてのマスクアドレスと説明が含まれます。選択したアプリは内容を読み取り、独自のコピーを保持できます。FastMask は次回の起動またはエクスポート時に、1時間を超えたキャッシュ済みエクスポートを削除します。</string>

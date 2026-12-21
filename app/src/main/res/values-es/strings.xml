@@ -49,6 +49,7 @@
     <string name="create_email_url_label">URL (opcional)</string>
     <string name="mask_field_url_placeholder">ej., https://ejemplo.com</string>
     <string name="create_email_initial_state">Estado inicial</string>
+    <string name="create_email_more_options">Más opciones</string>
     <string name="create_email_button">Crear correo enmascarado</string>
     <string name="create_email_created">Creado: %s</string>
     <string name="create_email_created_and_copied">Creado y copiado: %s</string>
@@ -212,7 +213,7 @@
     <string name="settings_app_lock_description">Requerir desbloqueo al abrir la app</string>
     <string name="settings_app_lock_unavailable">Primero configura un bloqueo de pantalla o huella dactilar en los ajustes del sistema.</string>
     <string name="settings_crash_reporting">Informes de fallos</string>
-    <string name="settings_crash_reporting_description">Enviar informes de fallos a Google Firebase para corregir errores. Nunca incluyen tus máscaras, tu correo ni tus datos de acceso. Se puede desactivar cuando quieras.</string>
+    <string name="settings_crash_reporting_description">Enviar informes de fallos a Google Firebase y al rastreador de errores propio del desarrollador para corregir errores. Nunca incluyen tus máscaras, tu correo ni tus datos de acceso. Se puede desactivar cuando quieras.</string>
     <string name="settings_export_title">Exportar máscaras</string>
     <string name="settings_export_description">Comparte todas las máscaras como archivo CSV</string>
     <string name="settings_export_confirm_message">Este archivo de texto sin cifrar contiene todas las direcciones y descripciones de las máscaras. La aplicación que elijas podrá leerlo y conservar su propia copia. FastMask elimina las exportaciones en caché de más de una hora la próxima vez que la aplicación se inicia o exporta.</string>

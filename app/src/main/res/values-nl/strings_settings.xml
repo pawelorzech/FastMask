@@ -20,7 +20,7 @@
     <string name="settings_quick_access_shortcut_manual_instructions">Je launcher ondersteunt vastzetten met één tik niet. Houd het FastMask-app-pictogram ingedrukt en sleep Nieuw masker naar je startscherm.</string>
     <string name="settings_quick_access_shortcut_requested">Snelkoppeling klaar om op je startscherm te plaatsen</string>
     <string name="settings_quick_access_share_title">Delen naar FastMask</string>
-    <string name="settings_quick_access_share_description">Deel een link uit je browser naar FastMask om domein en URL vooraf in te vullen</string>
+    <string name="settings_quick_access_share_description">Deel een link uit je browser naar FastMask om het domein vooraf in te vullen</string>
     <string name="settings_licenses_title">Open-sourcelicenties</string>
     <string name="settings_licenses_description">Lettertypen en pictogrammen in FastMask</string>
 </resources>

@@ -19,8 +19,6 @@ enum class MaskTimeSection(@param:StringRes val titleRes: Int) {
     NEVER_USED(R.string.list_section_never_used),
 }
 
-data class MaskSection(val section: MaskTimeSection, val items: List<MaskedEmail>)
-
 data class MaskListSection(
     val key: String,
     @param:StringRes val titleRes: Int?,
@@ -50,29 +48,6 @@ internal fun maskTimeSection(
         RelativeTimeUnit.MONTHS,
         RelativeTimeUnit.YEARS,
         RelativeTimeUnit.NEVER -> MaskTimeSection.EARLIER
-    }
-}
-
-internal fun groupMasksBySection(emails: List<MaskedEmail>, nowSec: Long): List<MaskSection> {
-    if (emails.isEmpty()) return emptyList()
-    val today = ArrayList<MaskedEmail>()
-    val thisWeek = ArrayList<MaskedEmail>()
-    val thisMonth = ArrayList<MaskedEmail>()
-    val earlier = ArrayList<MaskedEmail>()
-    for (email in emails) {
-        when (maskTimeSection(email, nowSec)) {
-            MaskTimeSection.TODAY -> today.add(email)
-            MaskTimeSection.THIS_WEEK -> thisWeek.add(email)
-            MaskTimeSection.THIS_MONTH -> thisMonth.add(email)
-            MaskTimeSection.EARLIER,
-            MaskTimeSection.NEVER_USED -> earlier.add(email)
-        }
-    }
-    return buildList(4) {
-        if (today.isNotEmpty()) add(MaskSection(MaskTimeSection.TODAY, today))
-        if (thisWeek.isNotEmpty()) add(MaskSection(MaskTimeSection.THIS_WEEK, thisWeek))
-        if (thisMonth.isNotEmpty()) add(MaskSection(MaskTimeSection.THIS_MONTH, thisMonth))
-        if (earlier.isNotEmpty()) add(MaskSection(MaskTimeSection.EARLIER, earlier))
     }
 }
 

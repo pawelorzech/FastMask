@@ -5,12 +5,14 @@ ksp = "2.3.13"
 hilt = "2.60.1"
 googleServices = "4.6.0"
 crashlytics = "3.0.2"
+sentry = "8.69.0"
+sentryGradle = "6.29.0"
 
 coreKtx = "1.12.0"
-coreSplashscreen = "1.0.1"
+coreSplashscreen = "1.2.0"
 lifecycle = "2.10.0"
 activityCompose = "1.13.0"
-appcompat = "1.7.1"
+appcompat = "1.8.0"
 # BOM 2026.11.01 = Compose 1.13 + material3 1.5.0 stable (Expressive components
 # public), so material3 comes from the BOM with no pin.
 composeBom = "2026.11.01"
@@ -22,7 +24,7 @@ retrofit = "3.0.0"
 okhttp = "5.5.1"
 kotlinxSerialization = "1.6.2"
 # 8.x satisfies Play's "Billing Library 8+" requirement (Aug 31, 2026).
-billing = "8.3.0"
+billing = "9.2.1"
 biometric = "1.1.0"
 playAppUpdate = "2.1.0"
 playReview = "2.0.2"
@@ -97,6 +99,7 @@ androidx-datastore-preferences = { module = "androidx.datastore:datastore-prefer
 # separate KTX artifacts in July 2025; the Crashlytics API lives in the main module.
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
+sentry-android-core = { module = "io.sentry:sentry-android-core", version.ref = "sentry" }
 
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
@@ -117,3 +120,4 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
 firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "crashlytics" }
+sentry-android = { id = "io.sentry.android.gradle", version.ref = "sentryGradle" }

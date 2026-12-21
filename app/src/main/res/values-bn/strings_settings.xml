@@ -20,7 +20,7 @@
     <string name="settings_quick_access_shortcut_manual_instructions">আপনার লঞ্চার এক-ট্যাপ পিনিং সমর্থন করে না। FastMask অ্যাপ আইকনটি চেপে ধরুন, তারপর নতুন মাস্ক আপনার হোম স্ক্রিনে টেনে আনুন।</string>
     <string name="settings_quick_access_shortcut_requested">শর্টকাটটি আপনার হোম স্ক্রিনে রাখার জন্য প্রস্তুত</string>
     <string name="settings_quick_access_share_title">FastMask-এ শেয়ার করুন</string>
-    <string name="settings_quick_access_share_description">ডোমেইন এবং URL স্বয়ংক্রিয়ভাবে পূরণ করতে ব্রাউজার থেকে যেকোনো লিঙ্ক FastMask-এ শেয়ার করুন</string>
+    <string name="settings_quick_access_share_description">ডোমেইন স্বয়ংক্রিয়ভাবে পূরণ করতে ব্রাউজার থেকে যেকোনো লিঙ্ক FastMask-এ শেয়ার করুন</string>
     <string name="settings_licenses_title">ওপেন-সোর্স লাইসেন্স</string>
     <string name="settings_licenses_description">FastMask-এ ব্যবহৃত ফন্ট ও আইকন</string>
 </resources>

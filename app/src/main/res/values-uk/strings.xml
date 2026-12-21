@@ -49,6 +49,7 @@
     <string name="create_email_url_label">URL (необов\'язково)</string>
     <string name="mask_field_url_placeholder">напр., https://example.com</string>
     <string name="create_email_initial_state">Початковий стан</string>
+    <string name="create_email_more_options">Більше параметрів</string>
     <string name="create_email_button">Створити маску email</string>
     <string name="create_email_created">Створено: %s</string>
     <string name="create_email_created_and_copied">Створено та скопійовано: %s</string>
@@ -212,7 +213,7 @@
     <string name="settings_app_lock_description">Вимагати розблокування при відкритті застосунку</string>
     <string name="settings_app_lock_unavailable">Спочатку встановіть блокування екрана або відбиток пальця в системних параметрах.</string>
     <string name="settings_crash_reporting">Звіти про збої</string>
-    <string name="settings_crash_reporting_description">Надсилати звіти про збої до Google Firebase, щоб помилки виправляли швидше. Вони ніколи не містять ваших масок, пошти чи даних для входу. Можна вимкнути будь-коли.</string>
+    <string name="settings_crash_reporting_description">Надсилати звіти про збої до Google Firebase і до власного трекера помилок розробника, щоб помилки виправляли швидше. Вони ніколи не містять ваших масок, пошти чи даних для входу. Можна вимкнути будь-коли.</string>
     <string name="settings_export_title">Експортувати маски</string>
     <string name="settings_export_description">Поділіться всіма масками як файлом CSV</string>
     <string name="settings_export_confirm_message">Цей незашифрований текстовий файл містить усі адреси масок та їхні описи. Вибраний застосунок зможе прочитати й зберегти власну копію. FastMask видаляє кешовані експорти старші за годину під час наступного запуску або експорту.</string>

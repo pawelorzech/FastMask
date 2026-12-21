@@ -49,6 +49,7 @@
     <string name="create_email_url_label">URL (tùy chọn)</string>
     <string name="mask_field_url_placeholder">vd: https://example.com</string>
     <string name="create_email_initial_state">Trạng thái ban đầu</string>
+    <string name="create_email_more_options">Tùy chọn khác</string>
     <string name="create_email_button">Tạo email ẩn danh</string>
     <string name="create_email_created">Đã tạo: %s</string>
     <string name="create_email_created_and_copied">Đã tạo và sao chép: %s</string>
@@ -212,7 +213,7 @@
     <string name="settings_app_lock_description">Yêu cầu mở khóa khi mở ứng dụng</string>
     <string name="settings_app_lock_unavailable">Trước tiên, hãy thiết lập khóa màn hình hoặc vân tay trong cài đặt hệ thống.</string>
     <string name="settings_crash_reporting">Báo cáo sự cố</string>
-    <string name="settings_crash_reporting_description">Gửi báo cáo sự cố tới Google Firebase để lỗi được khắc phục. Không bao giờ chứa địa chỉ, e-mail hay thông tin đăng nhập của bạn. Có thể tắt bất cứ lúc nào.</string>
+    <string name="settings_crash_reporting_description">Gửi báo cáo sự cố tới Google Firebase và trình theo dõi lỗi riêng của nhà phát triển để lỗi được khắc phục. Không bao giờ chứa địa chỉ, e-mail hay thông tin đăng nhập của bạn. Có thể tắt bất cứ lúc nào.</string>
     <string name="settings_export_title">Xuất địa chỉ</string>
     <string name="settings_export_description">Chia sẻ tất cả các địa chỉ dưới dạng tệp CSV</string>
     <string name="settings_export_confirm_message">Tệp văn bản không mã hóa này chứa mọi địa chỉ mặt nạ và phần mô tả. Ứng dụng bạn chọn có thể đọc và giữ bản sao riêng. FastMask xóa các bản xuất đã lưu đệm quá một giờ vào lần khởi động hoặc xuất tiếp theo.</string>

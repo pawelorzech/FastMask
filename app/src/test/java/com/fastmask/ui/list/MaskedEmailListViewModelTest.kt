@@ -1281,6 +1281,75 @@ class MaskedEmailListViewModelTest {
         assertEquals(R.string.error_network, viewModel.uiState.value.inlineError?.message)
     }
 
+    @Test
+    fun `bulk archive while viewing offline cached snapshot reports network error without mutating`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            failure = IOException("offline"),
+            cached = CachedMasks(listOf(mask("m1", state = EmailState.ENABLED)), cachedAt),
+        )
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.bulkArchiveSelected()
+        advanceUntilIdle()
+
+        assertEquals(0, repo.batchArchiveCalls)
+        assertEquals(R.string.error_network, viewModel.uiState.value.inlineError?.message)
+    }
+
+    @Test
+    fun `bulk archive is ignored while another bulk mutation is already running`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.ENABLED),
+            ),
+        )
+        repo.beforeBatchUpdate = { gate.await() }
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.toggleSelection("m2")
+        viewModel.bulkArchiveSelected()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isBulkUpdating)
+        assertEquals(1, repo.batchArchiveCalls)
+
+        viewModel.bulkArchiveSelected()
+        advanceUntilIdle()
+        assertEquals(1, repo.batchArchiveCalls)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.isBulkUpdating)
+    }
+
+    @Test
+    fun `bulk archive total failure maps to delete error without emitting archived event`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.ENABLED)),
+        )
+        repo.batchResult = Result.failure(IllegalStateException("server rejected archive"))
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collector = launch { viewModel.events.collect { events += it } }
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.bulkArchiveSelected()
+        advanceUntilIdle()
+
+        assertEquals(1, repo.batchArchiveCalls)
+        assertFalse(viewModel.uiState.value.isBulkUpdating)
+        assertEquals(R.string.email_detail_error_delete, viewModel.uiState.value.inlineError?.message)
+        assertEquals(UiErrorAction.NONE, viewModel.uiState.value.inlineError?.action)
+        assertTrue(events.filterIsInstance<MaskedEmailListEvent.MasksBulkArchived>().isEmpty())
+        collector.cancel()
+    }
     // --- persisted sort ---------------------------------------------------
 
     @Test

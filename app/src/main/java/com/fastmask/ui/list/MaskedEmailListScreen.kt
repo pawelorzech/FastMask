@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
@@ -55,6 +56,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
@@ -69,7 +72,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -98,10 +100,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -109,12 +111,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.fastmask.R
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.SortDirection
+import com.fastmask.quickmask.QuickMaskPostUnlockState
 import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.adaptive.ActionTooltip
@@ -144,6 +148,8 @@ fun MaskedEmailListScreen(
     onReauthenticate: () -> Unit,
     pendingResult: ListResult? = null,
     onResultConsumed: (ListResult) -> Unit = {},
+    quickMaskPostUnlockState: QuickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
+    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit = {},
     selectedEmailId: String? = null,
     inPane: Boolean = false,
     onNavigateToCreateForQuery: ((String) -> Unit)? = null,
@@ -153,7 +159,7 @@ fun MaskedEmailListScreen(
     searchFocusRequester: FocusRequester? = null,
     viewModel: MaskedEmailListViewModel = hiltViewModel(),
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
@@ -244,6 +250,29 @@ fun MaskedEmailListScreen(
     val currentOnResultConsumed by rememberUpdatedState(onResultConsumed)
     val currentOnMaskArchived by rememberUpdatedState(onMaskArchived)
     val currentOnMasksArchived by rememberUpdatedState(onMasksArchived)
+    val currentOnQuickMaskPostUnlockStateConsumed by rememberUpdatedState(onQuickMaskPostUnlockStateConsumed)
+    LaunchedEffect(quickMaskPostUnlockState) {
+        when (val state = quickMaskPostUnlockState) {
+            QuickMaskPostUnlockState.Idle,
+            QuickMaskPostUnlockState.Creating -> Unit
+            is QuickMaskPostUnlockState.Created -> {
+                announceCreated(state.email)
+                if (state.id.isNotBlank()) {
+                    currentOnRandomCreated?.invoke(state.id, state.email)
+                }
+                currentOnQuickMaskPostUnlockStateConsumed(state)
+            }
+            is QuickMaskPostUnlockState.Failed -> {
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = resources.getString(state.messageRes),
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+                currentOnQuickMaskPostUnlockStateConsumed(state)
+            }
+        }
+    }
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
@@ -347,8 +376,8 @@ fun MaskedEmailListScreen(
         highlightEmail = null
     }
 
-    val session by viewModel.session.collectAsState()
-    val tutorialCompleted by viewModel.tutorialCompleted.collectAsState()
+    val session by viewModel.session.collectAsStateWithLifecycle()
+    val tutorialCompleted by viewModel.tutorialCompleted.collectAsStateWithLifecycle()
 
     // Lambdas created inside itemsIndexed capture the row's `email`, so each
     // recomposition (every search keystroke) hands every MaskRow a fresh pair and
@@ -466,6 +495,7 @@ fun MaskedEmailListScreen(
             snackbarHostState = snackbarHostState,
             listState = listState,
             highlightEmail = highlightEmail,
+            isCreatingQuickMask = quickMaskPostUnlockState is QuickMaskPostUnlockState.Creating,
             selectedEmailId = selectedEmailId,
             inPane = inPane,
             searchFocusRequester = effectiveSearchFocus,
@@ -537,7 +567,7 @@ internal fun MaskedEmailListContent(
     demoBanner: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     onDismissError: (() -> Unit)? = null,
-    initialMenuExpanded: Boolean = false,
+    isCreatingQuickMask: Boolean = false,
     selectedEmailId: String? = null,
     inPane: Boolean = false,
     searchFocusRequester: FocusRequester? = null,
@@ -573,16 +603,13 @@ internal fun MaskedEmailListContent(
     val filterCounts = uiState.filterCounts
     val allMatchesCount = filterCounts[EmailFilter.ALL] ?: 0
 
-    var menuExpanded by rememberSaveable { mutableStateOf(initialMenuExpanded) }
     var sortSheetVisible by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(uiState.isSelectionMode) {
         if (uiState.isSelectionMode) {
-            menuExpanded = false
             sortSheetVisible = false
         }
     }
-    BackHandler(enabled = menuExpanded) { menuExpanded = false }
-    BackHandler(enabled = uiState.isSelectionMode && !menuExpanded) { onExitSelectionMode?.invoke() }
+    BackHandler(enabled = uiState.isSelectionMode) { onExitSelectionMode?.invoke() }
 
     val motion = MaterialTheme.motionScheme
     val collapseSpec = motion.defaultSpatialSpec<Float>()
@@ -686,6 +713,47 @@ internal fun MaskedEmailListContent(
                         )
                     }
                     val barActions: @Composable RowScope.() -> Unit = {
+                        val randomLabel = stringResource(R.string.list_random_mask)
+                        val workingDescription = stringResource(R.string.state_working)
+                        val randomFadeIn = motion.fastEffectsSpec<Float>()
+                        val randomScaleIn = motion.fastSpatialSpec<Float>()
+                        val randomFadeOut = motion.fastEffectsSpec<Float>()
+                        val randomScaleOut = motion.fastSpatialSpec<Float>()
+                        ActionTooltip(label = randomLabel) {
+                            IconButton(
+                                onClick = onRandomMask,
+                                enabled = !uiState.isCreatingRandom,
+                                modifier = Modifier
+                                    .testTag("random_mask_action")
+                                    .semantics {
+                                        contentDescription = randomLabel
+                                        if (uiState.isCreatingRandom) {
+                                            stateDescription = workingDescription
+                                        }
+                                    },
+                            ) {
+                                AnimatedContent(
+                                    targetState = uiState.isCreatingRandom,
+                                    transitionSpec = {
+                                        (fadeIn(randomFadeIn) + scaleIn(randomScaleIn, initialScale = 0.9f)) togetherWith
+                                            (fadeOut(randomFadeOut) + scaleOut(randomScaleOut, targetScale = 0.9f))
+                                    },
+                                    label = "randomMaskActionIcon",
+                                ) { loading ->
+                                    if (loading) {
+                                        LoadingIndicator(
+                                            modifier = Modifier.size(20.dp),
+                                            color = LocalContentColor.current,
+                                        )
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Filled.Casino,
+                                            contentDescription = null,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         if (uiState.emails.isNotEmpty() && onEnterSelectionMode != null) {
                             val selectLabel = stringResource(R.string.list_selection_select)
                             ActionTooltip(label = selectLabel) {
@@ -1018,46 +1086,28 @@ internal fun MaskedEmailListContent(
                     }
                 }
             }
+            if (isCreatingQuickMask) {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .testTag("quick_mask_progress"),
+                )
+            }
         }
         }
 
-        // Tap-outside target behind the open FAB menu. Placed above Scaffold so it covers
-        // the top app bar as well; M3 FAB menus draw no scrim, so it is invisible.
-        val closeMenuLabel = stringResource(R.string.list_fab_close_menu)
-        if (menuExpanded) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = null,
-                        indication = null,
-                        onClickLabel = closeMenuLabel,
-                        role = Role.Button,
-                    ) { menuExpanded = false },
-            )
-        }
-
-        // Placed outside Scaffold because FloatingActionButtonMenu already applies 16dp edge padding.
         if (!uiState.isSelectionMode) {
-            CreateFabMenu(
-                expanded = menuExpanded,
-                onExpandedChange = { menuExpanded = it },
+            CreateFab(
                 extended = fabExtended,
-                isCreating = uiState.isCreatingRandom,
-                onNewMask = {
-                    menuExpanded = false
-                    onNavigateToCreate()
-                },
-                onRandomMask = {
-                    menuExpanded = false
-                    onRandomMask()
-                },
+                onNewMask = onNavigateToCreate,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .navigationBarsPadding(),
-                buttonModifier = Modifier.onGloballyPositioned { coords ->
-                    onTutorialBounds(TutorialTarget.CREATE_FAB, coords.boundsInRoot())
-                },
+                    .navigationBarsPadding()
+                    .padding(16.dp)
+                    .onGloballyPositioned { coords ->
+                        onTutorialBounds(TutorialTarget.CREATE_FAB, coords.boundsInRoot())
+                    },
             )
         }
 
