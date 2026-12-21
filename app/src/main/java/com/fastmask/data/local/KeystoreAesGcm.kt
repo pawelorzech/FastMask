@@ -56,6 +56,7 @@ internal class AesGcmEnvelopeCipher(
     private val keyProvider: () -> SecretKey,
     private val decryptKeyProvider: () -> SecretKey = keyProvider,
     private val resetKey: (() -> Unit)? = null,
+    private val invalidateKey: (() -> Unit)? = null,
 ) : AesGcmCrypto {
 
     private class KeyInitFailureException(cause: InvalidKeyException) :
@@ -106,6 +107,7 @@ internal class AesGcmEnvelopeCipher(
         try {
             cipher.init(Cipher.ENCRYPT_MODE, key)
         } catch (e: InvalidKeyException) {
+            invalidateKey?.invoke()
             throw KeyInitFailureException(e)
         }
         val iv = cipher.iv
@@ -147,7 +149,12 @@ internal class AesGcmEnvelopeCipher(
         }
 
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.DECRYPT_MODE, decryptKeyProvider(), GCMParameterSpec(TAG_LENGTH_BITS, iv))
+        try {
+            cipher.init(Cipher.DECRYPT_MODE, decryptKeyProvider(), GCMParameterSpec(TAG_LENGTH_BITS, iv))
+        } catch (e: InvalidKeyException) {
+            invalidateKey?.invoke()
+            throw e
+        }
         cipher.updateAAD(associatedData)
         return cipher.doFinal(envelope, ciphertextOffset, ciphertextLength)
     }
@@ -188,19 +195,29 @@ internal class KeystoreKeyManager(
 ) {
     private val lock = Any()
 
+    @Volatile
+    private var cachedKey: SecretKey? = null
+
     /**
      * Returns the existing key if [alias] is present, or generates a new key
      * ONLY when `containsAlias` succeeds and returns `false`. Any Keystore or
      * provider exception propagates instead of silently overwriting a valid key.
      */
-    fun getOrCreateKey(): SecretKey = synchronized(lock) {
-        val keyStore = openKeyStore()
-        if (keyStore.containsAlias(alias)) {
-            val existing = keyStore.getKey(alias)
-            return existing as? SecretKey
-                ?: throw InvalidKeyException("AndroidKeyStore alias $alias did not return a SecretKey")
+    fun getOrCreateKey(): SecretKey {
+        cachedKey?.let { return it }
+        return synchronized(lock) {
+            cachedKey?.let { return@synchronized it }
+            val keyStore = openKeyStore()
+            val resolved = if (keyStore.containsAlias(alias)) {
+                val existing = keyStore.getKey(alias)
+                existing as? SecretKey
+                    ?: throw InvalidKeyException("AndroidKeyStore alias $alias did not return a SecretKey")
+            } else {
+                generateKey()
+            }
+            cachedKey = resolved
+            resolved
         }
-        generateKey()
     }
 
     /**
@@ -208,17 +225,30 @@ internal class KeystoreKeyManager(
      * Throws [KeyMissingException] only when `containsAlias` succeeds and
      * reports the alias absent; any Keystore/provider exception propagates.
      */
-    fun getExistingKey(): SecretKey = synchronized(lock) {
-        val keyStore = openKeyStore()
-        if (!keyStore.containsAlias(alias)) {
-            throw KeyMissingException("AndroidKeyStore alias $alias is missing")
+    fun getExistingKey(): SecretKey {
+        cachedKey?.let { return it }
+        return synchronized(lock) {
+            cachedKey?.let { return@synchronized it }
+            val keyStore = openKeyStore()
+            if (!keyStore.containsAlias(alias)) {
+                throw KeyMissingException("AndroidKeyStore alias $alias is missing")
+            }
+            val existing = keyStore.getKey(alias)
+            val resolved = existing as? SecretKey
+                ?: throw InvalidKeyException("AndroidKeyStore alias $alias did not return a SecretKey")
+            cachedKey = resolved
+            resolved
         }
-        val existing = keyStore.getKey(alias)
-        existing as? SecretKey
-            ?: throw InvalidKeyException("AndroidKeyStore alias $alias did not return a SecretKey")
+    }
+
+    fun invalidateCachedKey() {
+        synchronized(lock) {
+            cachedKey = null
+        }
     }
 
     fun deleteKey() = synchronized(lock) {
+        cachedKey = null
         runCatching {
             val keyStore = openKeyStore()
             if (keyStore.containsAlias(alias)) {
@@ -271,6 +301,8 @@ internal object AndroidKeystoreKeyProvider {
 
     fun getExistingKey(): SecretKey = manager.getExistingKey()
 
+    fun invalidateCachedKey() = manager.invalidateCachedKey()
+
     fun deleteKey() = manager.deleteKey()
 }
 
@@ -278,6 +310,7 @@ internal val KeystoreAesGcm: AesGcmCrypto = AesGcmEnvelopeCipher(
     keyProvider = AndroidKeystoreKeyProvider::getOrCreateKey,
     decryptKeyProvider = AndroidKeystoreKeyProvider::getExistingKey,
     resetKey = AndroidKeystoreKeyProvider::deleteKey,
+    invalidateKey = AndroidKeystoreKeyProvider::invalidateCachedKey,
 )
 
 /**
