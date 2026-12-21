@@ -3,6 +3,7 @@ package com.fastmask.quickmask
 import android.content.Context
 import android.os.Build
 import android.util.Log
+import androidx.annotation.StringRes
 import com.fastmask.BuildConfig
 import com.fastmask.R
 import com.fastmask.core.ErrorMessages
@@ -12,6 +13,7 @@ import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.core.IoDispatcher
 import com.fastmask.domain.repository.NotificationPromptSetting
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
@@ -22,12 +24,29 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 fun interface AppHandOff {
     fun open(pendingQuickMaskNonce: String?): Boolean
+}
+
+sealed interface QuickMaskPostUnlockState {
+    data object Idle : QuickMaskPostUnlockState
+    data object Creating : QuickMaskPostUnlockState
+    data class Created(
+        val id: String,
+        val email: String,
+        val deliveryId: Long,
+    ) : QuickMaskPostUnlockState
+    data class Failed(
+        @param:StringRes val messageRes: Int,
+        val deliveryId: Long,
+    ) : QuickMaskPostUnlockState
 }
 
 @Singleton
@@ -46,13 +65,14 @@ class QuickMaskRunner internal constructor(
         quickMaskCreator: QuickMaskCreator,
         notifier: QuickMaskNotifier,
         @IoDispatcher dispatcher: CoroutineDispatcher,
+        nonceStore: QuickMaskNonceStore,
         notificationPromptSetting: NotificationPromptSetting,
     ) : this(
         context = context,
         quickMaskCreator = quickMaskCreator,
         notifier = notifier,
         dispatcher = dispatcher,
-        nonceStore = QuickMaskHandoffNonces,
+        nonceStore = nonceStore,
         notificationPromptSetting = notificationPromptSetting,
         sdkInt = Build.VERSION.SDK_INT,
     )
@@ -80,6 +100,14 @@ class QuickMaskRunner internal constructor(
     private val createLock = Any()
     private var createInFlight = false
     private var queuedAuthenticatedCreate = false
+
+    private val nextPostUnlockDeliveryId = AtomicLong(0)
+    private val _postUnlockState = MutableStateFlow<QuickMaskPostUnlockState>(QuickMaskPostUnlockState.Idle)
+    val postUnlockState: StateFlow<QuickMaskPostUnlockState> = _postUnlockState.asStateFlow()
+
+    fun consumePostUnlockState(state: QuickMaskPostUnlockState) {
+        _postUnlockState.compareAndSet(state, QuickMaskPostUnlockState.Idle)
+    }
 
     /**
      * Ids whose undo has already been accepted. The notification's Undo button
@@ -138,6 +166,7 @@ class QuickMaskRunner internal constructor(
                 true
             }
         }
+        _postUnlockState.value = QuickMaskPostUnlockState.Creating
         if (startNow) {
             launchAuthenticatedCreate()
         }
@@ -171,31 +200,58 @@ class QuickMaskRunner internal constructor(
                     is QuickMaskResult.Failed -> notifyFailure(result.cause)
                 }
             } finally {
-                finishCreateStep()
+                if (finishCreateStep()) {
+                    launchAuthenticatedCreate()
+                }
             }
         }
     }
 
     private fun launchAuthenticatedCreate() {
         scope.launch {
+            var settled = false
             try {
                 val result = runSuspendCatching { quickMaskCreator.createAfterUnlock() }
                     .getOrElse { throwable -> QuickMaskResult.Failed(cause = throwable) }
 
                 when (result) {
-                    is QuickMaskResult.Created -> deliverCreated(result)
+                    is QuickMaskResult.Created -> {
+                        deliverCreated(result)
+                        _postUnlockState.value = QuickMaskPostUnlockState.Created(
+                            id = result.id,
+                            email = result.email,
+                            deliveryId = nextPostUnlockDeliveryId.incrementAndGet(),
+                        )
+                        settled = true
+                    }
                     QuickMaskResult.NotSignedIn,
                     QuickMaskResult.DemoMode,
-                    QuickMaskResult.LockRequired -> Unit
-                    is QuickMaskResult.Failed -> notifyFailure(result.cause)
+                    QuickMaskResult.LockRequired -> {
+                        _postUnlockState.compareAndSet(
+                            QuickMaskPostUnlockState.Creating,
+                            QuickMaskPostUnlockState.Idle,
+                        )
+                        settled = true
+                    }
+                    is QuickMaskResult.Failed -> {
+                        val messageRes = notifyFailure(result.cause)
+                        _postUnlockState.value = QuickMaskPostUnlockState.Failed(
+                            messageRes = messageRes,
+                            deliveryId = nextPostUnlockDeliveryId.incrementAndGet(),
+                        )
+                        settled = true
+                    }
                 }
             } finally {
-                finishCreateStep()
+                val runQueued = finishCreateStep(resetPostUnlockIfUnsettled = !settled)
+                if (runQueued) {
+                    launchAuthenticatedCreate()
+                }
             }
         }
     }
 
-    private fun finishCreateStep() {
+    private fun finishCreateStep(resetPostUnlockIfUnsettled: Boolean = false): Boolean {
         val runQueued = synchronized(createLock) {
             if (queuedAuthenticatedCreate) {
                 queuedAuthenticatedCreate = false
@@ -205,9 +261,13 @@ class QuickMaskRunner internal constructor(
                 false
             }
         }
-        if (runQueued) {
-            launchAuthenticatedCreate()
+        if (resetPostUnlockIfUnsettled && !runQueued) {
+            _postUnlockState.compareAndSet(
+                QuickMaskPostUnlockState.Creating,
+                QuickMaskPostUnlockState.Idle,
+            )
         }
+        return runQueued
     }
 
     private suspend fun deliverCreated(result: QuickMaskResult.Created) {
@@ -306,8 +366,10 @@ class QuickMaskRunner internal constructor(
         }
     }
 
-    private fun notifyFailure(throwable: Throwable?) {
-        notifier.showFailure(ErrorMessages.messageRes(throwable, R.string.error_create_mask))
+    private fun notifyFailure(throwable: Throwable?): Int {
+        val messageRes = ErrorMessages.messageRes(throwable, R.string.error_create_mask)
+        notifier.showFailure(messageRes)
+        return messageRes
     }
 
     private companion object {

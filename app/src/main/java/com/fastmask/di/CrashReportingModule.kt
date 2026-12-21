@@ -3,8 +3,10 @@ package com.fastmask.di
 import android.content.Context
 import android.util.Log
 import com.fastmask.BuildConfig
+import com.fastmask.data.crash.CompositeCrashReporter
 import com.fastmask.data.crash.CrashReporting
 import com.fastmask.data.crash.FirebaseCrashlyticsReporter
+import com.fastmask.data.crash.GlitchtipReporter
 import com.fastmask.data.crash.crashReportingDataStore
 import com.fastmask.domain.crash.CrashReporter
 import com.fastmask.domain.crash.CrashReportingSetting
@@ -21,7 +23,10 @@ object CrashReportingModule {
 
     @Provides
     @Singleton
-    fun provideCrashReporter(): CrashReporter = FirebaseCrashlyticsReporter()
+    fun provideCrashReporter(@ApplicationContext context: Context): CrashReporter = CompositeCrashReporter(
+        FirebaseCrashlyticsReporter(),
+        GlitchtipReporter(context, BuildConfig.GLITCHTIP_DSN),
+    )
 
     @Provides
     @Singleton

@@ -49,6 +49,7 @@
     <string name="create_email_url_label">URL (необязательно)</string>
     <string name="mask_field_url_placeholder">напр., https://example.com</string>
     <string name="create_email_initial_state">Начальное состояние</string>
+    <string name="create_email_more_options">Дополнительные параметры</string>
     <string name="create_email_button">Создать маску email</string>
     <string name="create_email_created">Создано: %s</string>
     <string name="create_email_created_and_copied">Создано и скопировано: %s</string>
@@ -212,7 +213,7 @@
     <string name="settings_app_lock_description">Требовать разблокировку при открытии приложения</string>
     <string name="settings_app_lock_unavailable">Сначала установите блокировку экрана или отпечаток пальца в настройках системы.</string>
     <string name="settings_crash_reporting">Отчёты о сбоях</string>
-    <string name="settings_crash_reporting_description">Отправлять отчёты о сбоях в Google Firebase, чтобы ошибки исправляли быстрее. Они никогда не содержат ваших масок, почты и данных для входа. Можно отключить в любой момент.</string>
+    <string name="settings_crash_reporting_description">Отправлять отчёты о сбоях в Google Firebase и в собственный трекер ошибок разработчика, чтобы ошибки исправляли быстрее. Они никогда не содержат ваших масок, почты и данных для входа. Можно отключить в любой момент.</string>
     <string name="settings_export_title">Экспортировать маски</string>
     <string name="settings_export_description">Поделитесь всеми масками как файлом CSV</string>
     <string name="settings_export_confirm_message">Этот незашифрованный текстовый файл содержит все адреса масок и их описания. Выбранное приложение сможет прочитать и сохранить свою копию. FastMask удаляет кэшированные экспорты старше часа при следующем запуске или экспорте.</string>
@@ -323,6 +324,19 @@
         <item quantity="many">Архивировано %d масок</item>
         <item quantity="other">Архивировано масок: %d</item>
     </plurals>
+    <plurals name="list_bulk_enabled_snackbar">
+        <item quantity="one">Включена %d маска</item>
+        <item quantity="few">Включено %d маски</item>
+        <item quantity="many">Включено %d масок</item>
+        <item quantity="other">Включено масок: %d</item>
+    </plurals>
+    <plurals name="list_bulk_disabled_snackbar">
+        <item quantity="one">Отключена %d маска</item>
+        <item quantity="few">Отключено %d маски</item>
+        <item quantity="many">Отключено %d масок</item>
+        <item quantity="other">Отключено масок: %d</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Офлайн · Подключитесь снова, чтобы обновить выбранные маски</string>
     <string name="create_duplicate_banner_title">Для этого домена уже есть маска</string>
     <string name="create_duplicate_banner_title_multiple">Для этого домена уже есть маски: %1$d</string>
     <string name="create_duplicate_open_action">Открыть</string>

@@ -10,10 +10,12 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.MaskedEmailMetadata
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskedEmailRepository
+import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.ui.common.UiErrors
 import com.fastmask.ui.common.trimmedIfChangedFrom
+import com.fastmask.core.QuietWriteFailure
 import com.fastmask.core.SingleFlight
 import com.fastmask.ui.routes.NavRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -34,9 +37,11 @@ import javax.inject.Inject
 class MaskedEmailDetailViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val maskedEmailRepository: MaskedEmailRepository,
+    private val pinnedMasksRepository: PinnedMasksRepository,
 ) : ViewModel() {
 
     private var currentEmailId: String = savedStateHandle.get<String>(NavRoutes.ARG_EMAIL_ID).orEmpty()
+    private val currentEmailIdFlow = MutableStateFlow(currentEmailId)
 
     // Bumped on every switch of the shown mask. A response is applied only if it was requested
     // under the current generation, so A -> B -> A cannot apply the first, older A response.
@@ -74,6 +79,18 @@ class MaskedEmailDetailViewModel @Inject constructor(
     init {
         viewModelScope.launch(Dispatchers.Unconfined) {
             _uiState.map { it.isEditing }.distinctUntilChanged().collect { savedStateHandle[KEY_EDITING] = it }
+        }
+        viewModelScope.launch {
+            combine(
+                currentEmailIdFlow,
+                pinnedMasksRepository.pinnedIds,
+            ) { id, pinnedIds ->
+                id to (id.isNotEmpty() && id in pinnedIds)
+            }.distinctUntilChanged().collect { (id, isPinned) ->
+                if (id == currentEmailId) {
+                    _uiState.update { if (it.isPinned == isPinned) it else it.copy(isPinned = isPinned) }
+                }
+            }
         }
     }
 
@@ -147,6 +164,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
         }
         val sameSavedId = savedStateHandle.get<String>(NavRoutes.ARG_EMAIL_ID) == newEmailId
         currentEmailId = newEmailId
+        currentEmailIdFlow.value = newEmailId
         generation++
         lastFailedOperation = null
         savedStateHandle[NavRoutes.ARG_EMAIL_ID] = newEmailId
@@ -371,6 +389,14 @@ class MaskedEmailDetailViewModel @Inject constructor(
         savedStateHandle.remove<String>(KEY_EDITED_URL)
     }
 
+    fun togglePin() {
+        val targetId = currentEmailId
+        if (targetId.isEmpty() || _uiState.value.email?.state == EmailState.DELETED) return
+        viewModelScope.launch(QuietWriteFailure) {
+            pinnedMasksRepository.togglePinned(targetId)
+        }
+    }
+
     fun enable() = updateState(EmailState.ENABLED)
 
     fun disable() = updateState(EmailState.DISABLED)
@@ -523,6 +549,7 @@ data class MaskedEmailDetailUiState(
     val isLoading: Boolean = false,
     val updateOperation: MaskedEmailDetailUpdate? = null,
     val isDeleting: Boolean = false,
+    val isPinned: Boolean = false,
     val email: MaskedEmail? = null,
     val isEditing: Boolean = false,
     val editedDescription: String = "",

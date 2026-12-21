@@ -34,13 +34,12 @@ enum class UndoOutcome { DONE, FAILED, UNCONFIRMED }
 enum class LabelOutcome { SAVED, FAILED, UNCONFIRMED }
 
 @Singleton
-class QuickMaskNotifier internal constructor(
-    private val context: Context,
+class QuickMaskNotifier @Inject constructor(
+    @param:ApplicationContext private val context: Context,
     private val nonceStore: QuickMaskNonceStore,
 ) {
-    @Inject
-    constructor(
-        @ApplicationContext context: Context,
+    internal constructor(
+        context: Context,
     ) : this(context = context, nonceStore = QuickMaskHandoffNonces)
 
     // Posted from the runner's IO scope and from Main; the stale-channel cleanup is idempotent, so a benign double run is fine.

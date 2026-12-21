@@ -95,6 +95,8 @@ fun MaskDescriptionField(
     enabled: Boolean,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
+    imeAction: ImeAction = ImeAction.Next,
+    onDone: (() -> Unit)? = null,
 ) = MaskField(
     value = value,
     // A one-line field that scrolls sideways for 300 characters is not a description: capped (the cap is ours, a
@@ -103,8 +105,11 @@ fun MaskDescriptionField(
     label = label,
     placeholder = stringResource(R.string.mask_field_description_placeholder),
     enabled = enabled,
-    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-    keyboardActions = KeyboardActions(onNext = { onNext() }),
+    keyboardOptions = KeyboardOptions(imeAction = imeAction),
+    keyboardActions = KeyboardActions(
+        onNext = { onNext() },
+        onDone = onDone?.let { action -> { action() } },
+    ),
     modifier = modifier,
 )
 

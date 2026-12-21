@@ -1,8 +1,9 @@
-Nowości w 1.19.0
+Nowości w 1.20.0
 
-• Zaznacz kilka masek i włącz, wyłącz albo zarchiwizuj je jednym ruchem
-• Sortuj listę po aktywności, dacie, stronie lub adresie
-• Wyszukiwarka pokazuje liczby w filtrach i podpowiada maskę dla wpisanej frazy
-• Przy tworzeniu maski dostaniesz ostrzeżenie, gdy dla tej strony już jakaś jest
-• Szybką maskę nazwiesz prosto z powiadomienia, a w Ustawieniach jest sekcja Szybki dostęp
-• Szybsze odświeżanie i pewniejsze przechowywanie tokenu
+• Przycisk + od razu otwiera formularz maski
+• Po wylogowaniu zaczynasz od ekranu logowania
+• Archiwizacja nie pyta już dwa razy
+• Odblokowanie pokazuje postęp
+• Powiadomienia szybkiej maski działają po restarcie aplikacji
+• Szybsza lista
+• Raporty o awariach (jeśli włączone) trafiają teraz też do mojego własnego systemu w UE. Bez danych osobowych, kasowane po 30 dniach.

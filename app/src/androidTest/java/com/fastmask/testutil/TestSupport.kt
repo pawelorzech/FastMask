@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ActivityScenario
@@ -91,25 +92,25 @@ fun createFab(): SemanticsMatcher =
 
 /**
  * Puts the app back to a just-installed state through its own API, launches [MainActivity]
- * and waits for the Welcome screen. Returns the scenario for the caller to close.
+ * and waits for the Login screen. Returns the scenario for the caller to close.
  *
  * Use with `createEmptyComposeRule()`, not `createAndroidComposeRule`: the Activity reads
  * persisted state in onCreate to pick its start destination, so app state has to be wiped
  * BEFORE it launches, not after. Deleting the DataStore files instead does not work: DataStore
  * is a process-wide singleton that keeps serving its in-memory value, so the second test would
- * still start in demo mode and never see the welcome screen.
+ * still start in demo mode and never see the login screen.
  */
 fun ComposeTestRule.launchOnFreshInstall(sessionRepository: SessionRepository): ActivityScenario<MainActivity> {
     runBlocking { sessionRepository.signOut() }
     val scenario = ActivityScenario.launch(MainActivity::class.java)
     waitUntil(timeoutMillis = 10_000) {
-        onAllNodesWithText(string(R.string.welcome_demo_cta)).fetchSemanticsNodes().isNotEmpty()
+        onAllNodesWithText(string(R.string.login_try_demo)).fetchSemanticsNodes().isNotEmpty()
     }
     return scenario
 }
 
 /**
- * From the Welcome screen: opens the demo and gets past its coach marks.
+ * From the Login screen: opens the demo and gets past its coach marks.
  *
  * Waits for the tutorial FIRST, then for the list. It used to wait for the list
  * title and dismiss the tutorial afterwards, which stopped working the moment the
@@ -118,7 +119,7 @@ fun ComposeTestRule.launchOnFreshInstall(sessionRepository: SessionRepository): 
  * genuinely is not there to find, which is what a screen-reader user experiences.
  */
 fun ComposeTestRule.enterDemoAndDismissTutorial() {
-    onNodeWithText(string(R.string.welcome_demo_cta)).performClick()
+    onNodeWithText(string(R.string.login_try_demo)).performScrollTo().performClick()
     waitUntil(timeoutMillis = 10_000) {
         onAllNodesWithText(string(R.string.tutorial_skip)).fetchSemanticsNodes().isNotEmpty() ||
             onAllNodesWithText(string(R.string.email_list_title)).fetchSemanticsNodes().isNotEmpty()

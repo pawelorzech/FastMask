@@ -1,0 +1,11 @@
+package com.fastmask.domain.repository
+
+import kotlinx.coroutines.flow.Flow
+
+interface PinnedMasksRepository {
+    val pinnedIds: Flow<Set<String>>
+    suspend fun setPinned(id: String, pinned: Boolean)
+    suspend fun togglePinned(id: String): Boolean
+    suspend fun prune(validIds: Set<String>)
+    suspend fun clear()
+}

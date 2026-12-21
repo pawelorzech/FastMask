@@ -44,7 +44,7 @@ PRYWATNOŚĆ
 • Bez reklam, bez analityki, bez naszego konta
 • Twój token API Fastmaila jest zaszyfrowany na urządzeniu
 • Aplikacja łączy się bezpośrednio z Fastmailem przez HTTPS, bez żadnych serwerów pośrednich
-• Opcjonalne raporty awarii przez Google Firebase Crashlytics pomagają naprawiać błędy; nigdy nie zawierają Twoich masek, adresu e-mail ani tokenu i możesz je wyłączyć w Ustawieniach
+• Opcjonalne raporty awarii przez Google Firebase Crashlytics i własny tracker błędów dewelopera pomagają naprawiać błędy; nigdy nie zawierają Twoich masek, adresu e-mail ani tokenu i możesz je wyłączyć w Ustawieniach
 • Zrzuty ekranu i nagrywanie ekranu aplikacji są zablokowane, żeby chronić Twoje adresy
 • Open source na licencji MIT, więc wszystko możesz sprawdzić sam
 

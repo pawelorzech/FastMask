@@ -1,0 +1,13 @@
+<journey name="First run shows the sign-in screen">
+  <description>
+    On a fresh install FastMask opens directly on the sign-in screen, with the API token field and a way into the demo. There is no back arrow on this root screen.
+  </description>
+  <actions>
+    <action>Verify that the heading "A quiet place for masked mail." is visible</action>
+    <action>Verify that a field labelled "API Token" and a "Paste" action are visible</action>
+    <action>Verify that a button labelled "Sign in" is visible and looks disabled (greyed out) because the token field is empty</action>
+    <action>Verify that a button labelled "Open Fastmail token settings" is visible</action>
+    <action>Verify that no back arrow or close button is shown at the top left</action>
+    <action>Scroll down if needed and verify that a button labelled "No token yet? See how it works" is visible</action>
+  </actions>
+</journey>

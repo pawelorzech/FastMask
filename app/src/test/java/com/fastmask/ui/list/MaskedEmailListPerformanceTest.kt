@@ -4,10 +4,12 @@ package com.fastmask.ui.list
 
 import androidx.lifecycle.SavedStateHandle
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.MainDispatcherRule
 import java.time.Instant
@@ -79,7 +81,14 @@ class MaskedEmailListPerformanceTest {
         val repo = FakeMaskedEmailRepository(emails = masks)
         val session = FakeSessionRepository(initial = Session.ACCOUNT)
         val bgDispatcher = CountingDispatcher(StandardTestDispatcher(testScheduler))
-        val viewModel = MaskedEmailListViewModel(repo, session, FakeMaskSortSetting(), SavedStateHandle(), bgDispatcher)
+        val viewModel = MaskedEmailListViewModel(
+            repo,
+            session,
+            FakeMaskSortSetting(),
+            FakePinnedMasksRepository(),
+            SavedStateHandle(),
+            bgDispatcher,
+        )
         viewModel.clockMillis = { now.toEpochMilli() }
         advanceUntilIdle()
 
@@ -88,13 +97,13 @@ class MaskedEmailListPerformanceTest {
         assertEquals(1_000, viewModel.uiState.value.filterCounts[EmailFilter.ALL])
 
         // Baseline: simulate legacy synchronous main-thread work for 5 keystrokes
-        // (filterMasks + groupMasksBySection + 4-pass countsOf per keystroke).
+        // (filterMasks + groupMasksForSort + 4-pass countsOf per keystroke).
         val keystrokes = listOf("a", "am", "amb", "ambe", "amber")
         val nowSec = now.epochSecond
         val baselineStartNs = System.nanoTime()
         for (q in keystrokes) {
             val filtered = filterMasks(masks, q, EmailFilter.ALL)
-            groupMasksBySection(filtered, nowSec)
+            groupMasksForSort(filtered, MaskSort.DEFAULT, nowSec)
             EmailFilter.entries.associateWith { filter -> masks.count(filter::matches) }
         }
         val baselineElapsedUs = (System.nanoTime() - baselineStartNs) / 1_000L

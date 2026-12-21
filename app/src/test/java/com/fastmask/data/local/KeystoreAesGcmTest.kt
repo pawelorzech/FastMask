@@ -337,4 +337,205 @@ class KeystoreAesGcmTest {
         }
         assertEquals(0, createCount)
     }
+
+    @Test
+    fun keystoreKeyManagerCachesSecretKeyAcrossGetOrCreateAndGetExisting() {
+        val existingKey = generateTestKey()
+        var openKeyStoreCount = 0
+        var containsAliasCount = 0
+        var getKeyCount = 0
+        val manager = KeystoreKeyManager(
+            alias = "test-alias",
+            openKeyStore = {
+                openKeyStoreCount++
+                object : KeyStoreBackend {
+                    override fun containsAlias(alias: String): Boolean {
+                        containsAliasCount++
+                        return true
+                    }
+
+                    override fun getKey(alias: String): Key? {
+                        getKeyCount++
+                        return existingKey
+                    }
+
+                    override fun deleteEntry(alias: String) = Unit
+                }
+            },
+            generateKey = { error("Should not generate when alias exists") },
+        )
+
+        repeat(5) {
+            assertSame(existingKey, manager.getExistingKey())
+            assertSame(existingKey, manager.getOrCreateKey())
+        }
+
+        assertEquals("openKeyStore must be called once", 1, openKeyStoreCount)
+        assertEquals("containsAlias must be called once", 1, containsAliasCount)
+        assertEquals("getKey must be called once", 1, getKeyCount)
+    }
+
+    @Test
+    fun keystoreKeyManagerDeleteKeyClearsCachedHandle() {
+        var aliasPresent = false
+        var storedKey: SecretKey? = null
+        var openKeyStoreCount = 0
+        var generateCount = 0
+        val manager = KeystoreKeyManager(
+            alias = "test-alias",
+            openKeyStore = {
+                openKeyStoreCount++
+                object : KeyStoreBackend {
+                    override fun containsAlias(alias: String): Boolean = aliasPresent
+                    override fun getKey(alias: String): Key? = storedKey
+                    override fun deleteEntry(alias: String) {
+                        aliasPresent = false
+                        storedKey = null
+                    }
+                }
+            },
+            generateKey = {
+                generateCount++
+                generateTestKey().also {
+                    aliasPresent = true
+                    storedKey = it
+                }
+            },
+        )
+
+        val firstKey = manager.getOrCreateKey()
+        assertSame(firstKey, manager.getExistingKey())
+        assertEquals(1, openKeyStoreCount)
+
+        manager.deleteKey()
+        assertEquals(2, openKeyStoreCount)
+
+        assertThrows(KeyMissingException::class.java) {
+            manager.getExistingKey()
+        }
+        assertEquals(3, openKeyStoreCount)
+
+        val regeneratedKey = manager.getOrCreateKey()
+        assertEquals(2, generateCount)
+        assertNotEquals(firstKey, regeneratedKey)
+        assertSame(regeneratedKey, manager.getExistingKey())
+    }
+
+    @Test
+    fun keystoreKeyManagerInvalidateCachedKeyForcesKeyStoreReload() {
+        val firstKey = generateTestKey()
+        val refreshedKey = generateTestKey()
+        var activeKey: SecretKey = firstKey
+        var openKeyStoreCount = 0
+        val manager = KeystoreKeyManager(
+            alias = "test-alias",
+            openKeyStore = {
+                openKeyStoreCount++
+                object : KeyStoreBackend {
+                    override fun containsAlias(alias: String): Boolean = true
+                    override fun getKey(alias: String): Key? = activeKey
+                    override fun deleteEntry(alias: String) = Unit
+                }
+            },
+            generateKey = { error("Should not generate") },
+        )
+
+        assertSame(firstKey, manager.getExistingKey())
+        assertEquals(1, openKeyStoreCount)
+
+        activeKey = refreshedKey
+        // Still cached until invalidated.
+        assertSame(firstKey, manager.getExistingKey())
+        assertEquals(1, openKeyStoreCount)
+
+        manager.invalidateCachedKey()
+        assertSame(refreshedKey, manager.getExistingKey())
+        assertEquals(2, openKeyStoreCount)
+    }
+
+    @Test
+    fun decryptInvalidatesCachedKeyOnInvalidKeyException() {
+        val validKey = generateTestKey()
+        val staleInvalidKey: SecretKey = SecretKeySpec(ByteArray(5) { 0x01 }, "AES")
+        var storedKey: SecretKey = staleInvalidKey
+        var openKeyStoreCount = 0
+        val manager = KeystoreKeyManager(
+            alias = "test-alias",
+            openKeyStore = {
+                openKeyStoreCount++
+                object : KeyStoreBackend {
+                    override fun containsAlias(alias: String): Boolean = true
+                    override fun getKey(alias: String): Key? = storedKey
+                    override fun deleteEntry(alias: String) = Unit
+                }
+            },
+            generateKey = { error("Should not generate") },
+        )
+        val cipher = AesGcmEnvelopeCipher(
+            keyProvider = manager::getOrCreateKey,
+            decryptKeyProvider = manager::getExistingKey,
+            resetKey = manager::deleteKey,
+            invalidateKey = manager::invalidateCachedKey,
+        )
+        val aad = "com.fastmask.masked_email_cache.v1".toByteArray(Charsets.UTF_8)
+        val plaintext = "snapshot-payload".toByteArray(Charsets.UTF_8)
+        val envelope = AesGcmEnvelopeCipher(keyProvider = { validKey }).encrypt(plaintext, aad)
+
+        // Prime cache with the stale invalid key handle, then replace backing key with validKey.
+        assertSame(staleInvalidKey, manager.getExistingKey())
+        storedKey = validKey
+
+        // Decrypt fails with InvalidKeyException and invalidates the cached key handle.
+        assertThrows(InvalidKeyException::class.java) {
+            cipher.decrypt(envelope, aad)
+        }
+        assertEquals(1, openKeyStoreCount)
+
+        // Next decrypt reloads the valid key from KeyStore and succeeds.
+        assertArrayEquals(plaintext, cipher.decrypt(envelope, aad))
+        assertEquals(2, openKeyStoreCount)
+    }
+
+    @Test
+    fun encryptInvalidatesCachedKeyAndRecoversOnRetryWithoutDeletingKey() {
+        val staleInvalidKey: SecretKey = SecretKeySpec(ByteArray(5) { 0x01 }, "AES")
+        val validKey = generateTestKey()
+        var storedKey: SecretKey = staleInvalidKey
+        var openKeyStoreCount = 0
+        var deleteCount = 0
+        val manager = KeystoreKeyManager(
+            alias = "test-alias",
+            openKeyStore = {
+                openKeyStoreCount++
+                object : KeyStoreBackend {
+                    override fun containsAlias(alias: String): Boolean = true
+                    override fun getKey(alias: String): Key? = storedKey
+                    override fun deleteEntry(alias: String) {
+                        deleteCount++
+                    }
+                }
+            },
+            generateKey = { error("Should not generate") },
+        )
+        val cipher = AesGcmEnvelopeCipher(
+            keyProvider = manager::getOrCreateKey,
+            decryptKeyProvider = manager::getExistingKey,
+            resetKey = manager::deleteKey,
+            invalidateKey = manager::invalidateCachedKey,
+        )
+
+        // Prime cache with stale invalid key, then update backing store to validKey.
+        assertSame(staleInvalidKey, manager.getOrCreateKey())
+        storedKey = validKey
+
+        val aad = "com.fastmask.token.v1".toByteArray(Charsets.UTF_8)
+        val plaintext = "recovered-on-retry".toByteArray(Charsets.UTF_8)
+        val envelope = cipher.encrypt(plaintext, aad)
+
+        assertEquals("Should reload key on retry without deleting alias", 0, deleteCount)
+        assertEquals(2, openKeyStoreCount)
+        assertArrayEquals(plaintext, cipher.decrypt(envelope, aad))
+        // Decrypt reused the reloaded cached key without another openKeyStore call.
+        assertEquals(2, openKeyStoreCount)
+    }
 }

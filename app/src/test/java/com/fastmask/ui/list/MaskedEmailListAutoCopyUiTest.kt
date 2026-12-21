@@ -25,6 +25,7 @@ import com.fastmask.R
 import com.fastmask.domain.model.Session
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.ui.theme.FastMaskTheme
 import io.mockk.every
@@ -63,6 +64,7 @@ class MaskedEmailListAutoCopyUiTest {
         maskedEmailRepository = repo,
         sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
         maskSortSetting = FakeMaskSortSetting(),
+        pinnedMasksRepository = FakePinnedMasksRepository(),
         savedStateHandle = SavedStateHandle(),
         defaultDispatcher = Dispatchers.Unconfined,
     )

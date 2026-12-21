@@ -1,0 +1,306 @@
+package com.fastmask.ui.list
+
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import com.fastmask.R
+import com.fastmask.core.platform.copyToClipboard
+import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.quickmask.QuickMaskPostUnlockState
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.io.Serializable
+import java.util.UUID
+
+@Stable
+internal class ListSnackbarState(
+    val highlightEmail: String?,
+    val onRowCopy: (MaskedEmail) -> Boolean,
+)
+
+@Composable
+internal fun rememberListSnackbarCoordinator(
+    viewModel: MaskedEmailListViewModel,
+    uiState: MaskedEmailListUiState,
+    snackbarHostState: SnackbarHostState,
+    listState: LazyListState,
+    pendingResult: ListResult?,
+    onResultConsumed: (ListResult) -> Unit,
+    quickMaskPostUnlockState: QuickMaskPostUnlockState,
+    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit,
+    onRandomCreated: ((id: String, email: String) -> Unit)?,
+    onMaskArchived: ((id: String) -> Unit)?,
+    onMasksArchived: ((ids: Set<String>) -> Unit)?,
+): ListSnackbarState {
+    val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
+
+    val copiedFormat = stringResource(R.string.list_copied_value)
+    val archivedMessage = stringResource(R.string.list_archived_snackbar)
+    val undoLabel = stringResource(R.string.list_undo)
+
+    // Latch the id into local state BEFORE consuming: consuming writes null into
+    // the SavedStateHandle, and a LaunchedEffect keyed on the consumed value would
+    // be cancelled mid-showSnackbar, dismissing it after one frame.
+    var pendingUndo by rememberSaveable { mutableStateOf<ListResult.Archived?>(null) }
+    var handledUndo by rememberSaveable { mutableStateOf<ListResult.Archived?>(null) }
+    var pendingBulkUndo by rememberSaveable { mutableStateOf<PendingBulkUndo?>(null) }
+    LaunchedEffect(pendingResult, pendingUndo) {
+        if (pendingResult is ListResult.Archived && pendingUndo == null && pendingResult != handledUndo) {
+            pendingUndo = pendingResult
+        }
+    }
+    LaunchedEffect(pendingUndo) {
+        val undo = pendingUndo ?: return@LaunchedEffect
+        // Long, not Short: this snackbar is an undo affordance — 4 s is a tight
+        // window to notice it mid screen transition and reach the action.
+        val result = snackbarHostState.showSnackbar(
+            message = archivedMessage,
+            actionLabel = undoLabel,
+            duration = SnackbarDuration.Long,
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            viewModel.restoreMask(undo.id, undo.previousState)
+        }
+        // Consume navigation state only after the snackbar produced a result.
+        // A recreation cancels this effect, so the saved id remains available
+        // and rememberSaveable restarts the Undo instead of losing it.
+        handledUndo = undo
+        onResultConsumed(undo)
+        pendingUndo = null
+    }
+    LaunchedEffect(pendingBulkUndo) {
+        val undo = pendingBulkUndo ?: return@LaunchedEffect
+        val pluralsRes = when (undo.kind) {
+            BulkUndoKind.ARCHIVED -> R.plurals.list_bulk_archived_snackbar
+            BulkUndoKind.ENABLED -> R.plurals.list_bulk_enabled_snackbar
+            BulkUndoKind.DISABLED -> R.plurals.list_bulk_disabled_snackbar
+        }
+        val message = resources.getQuantityString(
+            pluralsRes,
+            undo.previousStates.size,
+            undo.previousStates.size,
+        )
+        val result = snackbarHostState.showSnackbar(
+            message = message,
+            actionLabel = undoLabel,
+            duration = SnackbarDuration.Long,
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            viewModel.restoreMasks(undo.previousStates)
+        }
+        pendingBulkUndo = null
+    }
+
+    val copyAction = stringResource(R.string.create_email_copy_action)
+    var pendingCreated by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingCreatedCopied by rememberSaveable { mutableStateOf(false) }
+    var highlightEmail by rememberSaveable { mutableStateOf<String?>(null) }
+    fun announceCreated(email: String) {
+        val copied = copyToClipboard(context, email)
+        if (copied) {
+            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+        }
+        pendingCreatedCopied = copied
+        pendingCreated = email
+        highlightEmail = email
+    }
+    // No "nothing showing yet" guard: with one, a Created that arrived while an earlier snackbar was
+    // up was neither shown nor consumed, and surfaced later as a stale announcement. The newest
+    // creation replaces the previous snackbar, exactly like RandomCreated below.
+    LaunchedEffect(pendingResult) {
+        if (pendingResult is ListResult.Created) {
+            announceCreated(pendingResult.email)
+            onResultConsumed(pendingResult)
+        }
+    }
+    val currentOnRandomCreated by rememberUpdatedState(onRandomCreated)
+    val currentOnResultConsumed by rememberUpdatedState(onResultConsumed)
+    val currentOnMaskArchived by rememberUpdatedState(onMaskArchived)
+    val currentOnMasksArchived by rememberUpdatedState(onMasksArchived)
+    val currentOnQuickMaskPostUnlockStateConsumed by rememberUpdatedState(onQuickMaskPostUnlockStateConsumed)
+    LaunchedEffect(quickMaskPostUnlockState) {
+        when (val state = quickMaskPostUnlockState) {
+            QuickMaskPostUnlockState.Idle,
+            QuickMaskPostUnlockState.Creating -> Unit
+            is QuickMaskPostUnlockState.Created -> {
+                announceCreated(state.email)
+                if (state.id.isNotBlank()) {
+                    currentOnRandomCreated?.invoke(state.id, state.email)
+                }
+                currentOnQuickMaskPostUnlockStateConsumed(state)
+            }
+            is QuickMaskPostUnlockState.Failed -> {
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = resources.getString(state.messageRes),
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+                currentOnQuickMaskPostUnlockStateConsumed(state)
+            }
+        }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.events.collect { event ->
+            when (event) {
+                is MaskedEmailListEvent.RandomCreated -> {
+                    announceCreated(event.email)
+                    if (event.id.isNotBlank()) {
+                        currentOnRandomCreated?.invoke(event.id, event.email)
+                    }
+                }
+                is MaskedEmailListEvent.RandomFailed -> {
+                    // Own coroutine: showSnackbar suspends until the snackbar is gone, and
+                    // awaiting it here would hold back every later event (an Undo included).
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            message = resources.getString(event.messageRes),
+                            duration = SnackbarDuration.Short,
+                        )
+                    }
+                }
+                is MaskedEmailListEvent.MaskArchived -> {
+                    // A newer archive supersedes the Undo still on screen. Its effect is about
+                    // to be cancelled before it can consume the result, and an unconsumed
+                    // navigation result would bring that snackbar back after this one.
+                    pendingBulkUndo = null
+                    pendingUndo?.let { superseded ->
+                        handledUndo = superseded
+                        currentOnResultConsumed(superseded)
+                    }
+                    pendingUndo = ListResult.Archived(event.id, event.previousState)
+                    currentOnMaskArchived?.invoke(event.id)
+                }
+                is MaskedEmailListEvent.MasksBulkArchived -> {
+                    pendingUndo?.let { superseded ->
+                        handledUndo = superseded
+                        currentOnResultConsumed(superseded)
+                        pendingUndo = null
+                    }
+                    pendingBulkUndo = PendingBulkUndo(
+                        kind = BulkUndoKind.ARCHIVED,
+                        previousStates = HashMap(event.previousStates),
+                    )
+                    currentOnMasksArchived?.invoke(event.previousStates.keys)
+                }
+                is MaskedEmailListEvent.MasksBulkStateUpdated -> {
+                    pendingUndo?.let { superseded ->
+                        handledUndo = superseded
+                        currentOnResultConsumed(superseded)
+                        pendingUndo = null
+                    }
+                    val kind = when (event.targetState) {
+                        EmailState.ENABLED -> BulkUndoKind.ENABLED
+                        EmailState.DISABLED -> BulkUndoKind.DISABLED
+                        else -> BulkUndoKind.ARCHIVED
+                    }
+                    pendingBulkUndo = PendingBulkUndo(
+                        kind = kind,
+                        previousStates = HashMap(event.previousStates),
+                    )
+                }
+            }
+        }
+    }
+    // stringResource() is composable: resolve it here, not inside the LaunchedEffect.
+    val createdMessage = pendingCreated?.let { email ->
+        if (pendingCreatedCopied) {
+            stringResource(R.string.create_email_created_and_copied, email)
+        } else {
+            stringResource(R.string.create_email_created, email)
+        }
+    }
+    LaunchedEffect(pendingCreated) {
+        val email = pendingCreated ?: return@LaunchedEffect
+        val message = createdMessage ?: return@LaunchedEffect
+        val copied = pendingCreatedCopied
+        val result = snackbarHostState.showSnackbar(
+            message = message,
+            actionLabel = if (copied) null else copyAction,
+            duration = if (copied) SnackbarDuration.Short else SnackbarDuration.Long,
+        )
+        if (!copied && result == SnackbarResult.ActionPerformed) {
+            if (copyToClipboard(context, email)) {
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            }
+        }
+        pendingCreated = null
+        pendingCreatedCopied = false
+    }
+    // Keyed on whether the target is in the list, not on the list: every emission of
+    // uiState.emails (each refetch) would otherwise restart the hold and scroll to the top again.
+    val highlightPresent = highlightEmail?.let { target -> uiState.emails.any { it.email == target } } == true
+    LaunchedEffect(highlightEmail, highlightPresent) {
+        if (highlightEmail == null || !highlightPresent) return@LaunchedEffect
+        listState.animateScrollToItem(0)
+        delay(HIGHLIGHT_HOLD_MS)
+        highlightEmail = null
+    }
+
+    LaunchedEffect(highlightEmail) {
+        if (highlightEmail == null) return@LaunchedEffect
+        delay(HIGHLIGHT_GIVE_UP_MS)
+        highlightEmail = null
+    }
+
+    val copySnackbar = remember { mutableStateOf<Job?>(null) }
+    val onRowCopy = remember(copiedFormat) {
+        copyRow@{ email: MaskedEmail ->
+            // A clipboard that refuses (some OEMs) is not confirmed with a haptic and a "copied" snackbar.
+            if (!copyToClipboard(context, email.email)) return@copyRow false
+            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            // Copying several rows in a row must not queue a snackbar per copy: cancelling the
+            // previous show dismisses it, so the newest copy is confirmed at once.
+            copySnackbar.value?.cancel()
+            copySnackbar.value = scope.launch {
+                snackbarHostState.showSnackbar(
+                    copiedFormat.format(email.email),
+                    duration = SnackbarDuration.Short,
+                )
+            }
+            true
+        }
+    }
+
+    return remember(highlightEmail, onRowCopy) {
+        ListSnackbarState(
+            highlightEmail = highlightEmail,
+            onRowCopy = onRowCopy,
+        )
+    }
+}
+
+private enum class BulkUndoKind {
+    ARCHIVED,
+    ENABLED,
+    DISABLED,
+}
+
+private data class PendingBulkUndo(
+    val kind: BulkUndoKind,
+    val previousStates: HashMap<String, EmailState>,
+    val delivery: String = UUID.randomUUID().toString(),
+) : Serializable
+
+private const val HIGHLIGHT_GIVE_UP_MS = 10_000L

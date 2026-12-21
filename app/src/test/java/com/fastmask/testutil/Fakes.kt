@@ -23,6 +23,7 @@ import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.NotificationStatusProvider
+import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.SessionRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -432,4 +433,38 @@ class FakeNotificationStatusProvider(
     ),
 ) : NotificationStatusProvider {
     override fun currentStatus(): NotificationStatus = status
+}
+
+class FakePinnedMasksRepository(
+    initial: Set<String> = emptySet(),
+) : PinnedMasksRepository {
+    val state = MutableStateFlow(initial)
+    override val pinnedIds: StateFlow<Set<String>> = state
+
+    val pruneCalls = mutableListOf<Set<String>>()
+    var clearCalls = 0
+    var writeFailure: Throwable? = null
+
+    override suspend fun setPinned(id: String, pinned: Boolean) {
+        writeFailure?.let { throw it }
+        state.value = if (pinned) state.value + id else state.value - id
+    }
+
+    override suspend fun togglePinned(id: String): Boolean {
+        writeFailure?.let { throw it }
+        val nowPinned = id !in state.value
+        state.value = if (nowPinned) state.value + id else state.value - id
+        return nowPinned
+    }
+
+    override suspend fun prune(validIds: Set<String>) {
+        pruneCalls += validIds
+        writeFailure?.let { throw it }
+        state.value = state.value.filterTo(LinkedHashSet()) { it in validIds }
+    }
+
+    override suspend fun clear() {
+        clearCalls++
+        state.value = emptySet()
+    }
 }

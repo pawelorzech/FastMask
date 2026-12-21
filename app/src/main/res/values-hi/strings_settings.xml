@@ -20,7 +20,7 @@
     <string name="settings_quick_access_shortcut_manual_instructions">आपका लॉन्चर एक-टैप पिनिंग का समर्थन नहीं करता। FastMask ऐप आइकन को दबाए रखें, फिर नया मास्क को अपनी होम स्क्रीन पर खींचें।</string>
     <string name="settings_quick_access_shortcut_requested">शॉर्टकट आपकी होम स्क्रीन पर रखने के लिए तैयार है</string>
     <string name="settings_quick_access_share_title">FastMask पर साझा करें</string>
-    <string name="settings_quick_access_share_description">डोमेन और URL पहले से भरने के लिए अपने ब्राउज़र से कोई भी लिंक FastMask पर साझा करें</string>
+    <string name="settings_quick_access_share_description">डोमेन पहले से भरने के लिए अपने ब्राउज़र से कोई भी लिंक FastMask पर साझा करें</string>
     <string name="settings_licenses_title">ओपन-सोर्स लाइसेंस</string>
     <string name="settings_licenses_description">FastMask में उपयोग किए गए फ़ॉन्ट और आइकन</string>
 </resources>

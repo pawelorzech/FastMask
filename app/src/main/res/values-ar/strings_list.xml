@@ -22,4 +22,8 @@
     <string name="list_sort_direction_z_to_a">ي إلى أ</string>
     <string name="list_sort_direction_active_first">النشطة أولًا</string>
     <string name="list_sort_direction_archived_first">المؤرشفة أولًا</string>
+    <string name="filter_pinned">مثبّتة</string>
+    <string name="list_section_pinned">مثبّتة</string>
+    <string name="action_pin">تثبيت</string>
+    <string name="action_unpin">إلغاء التثبيت</string>
 </resources>

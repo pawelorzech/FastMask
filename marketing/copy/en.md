@@ -44,7 +44,7 @@ PRIVACY
 • No ads, no analytics, no account of ours
 • Your Fastmail API token is encrypted on your device
 • The app talks directly to Fastmail over HTTPS, with no servers in between
-• Optional crash reports through Google Firebase Crashlytics help fix bugs; they never include your masks, email or token, and you can turn them off in Settings
+• Optional crash reports through Google Firebase Crashlytics and the developer's own error tracker help fix bugs; they never include your masks, email or token, and you can turn them off in Settings
 • Screenshots and screen recording of the app are blocked to protect your addresses
 • Open source under the MIT License, so you can check all of this yourself
 

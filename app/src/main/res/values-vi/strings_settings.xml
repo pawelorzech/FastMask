@@ -20,7 +20,7 @@
     <string name="settings_quick_access_shortcut_manual_instructions">Trình khởi chạy của bạn không hỗ trợ ghim bằng một chạm. Chạm và giữ biểu tượng ứng dụng FastMask, sau đó kéo Mặt nạ mới ra màn hình chính.</string>
     <string name="settings_quick_access_shortcut_requested">Lối tắt đã sẵn sàng để đặt lên màn hình chính</string>
     <string name="settings_quick_access_share_title">Chia sẻ tới FastMask</string>
-    <string name="settings_quick_access_share_description">Chia sẻ bất kỳ liên kết nào từ trình duyệt tới FastMask để điền sẵn tên miền và URL</string>
+    <string name="settings_quick_access_share_description">Chia sẻ bất kỳ liên kết nào từ trình duyệt tới FastMask để điền sẵn tên miền</string>
     <string name="settings_licenses_title">Giấy phép mã nguồn mở</string>
     <string name="settings_licenses_description">Phông chữ và biểu tượng dùng trong FastMask</string>
 </resources>

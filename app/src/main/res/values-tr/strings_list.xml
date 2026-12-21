@@ -22,4 +22,8 @@
     <string name="list_sort_direction_z_to_a">Z\'den A\'ya</string>
     <string name="list_sort_direction_active_first">Etkinler önce</string>
     <string name="list_sort_direction_archived_first">Arşivlenenler önce</string>
+    <string name="filter_pinned">Sabitlenen</string>
+    <string name="list_section_pinned">Sabitlenen</string>
+    <string name="action_pin">Sabitle</string>
+    <string name="action_unpin">Sabitlemeyi kaldır</string>
 </resources>
