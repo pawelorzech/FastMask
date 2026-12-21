@@ -13,6 +13,7 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.testutil.FakeMaskSortSetting
+import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.ui.detail.MaskedEmailDetailEvent
 import com.fastmask.ui.detail.MaskedEmailDetailViewModel
@@ -293,16 +294,19 @@ class JmapBatchBenchmarkTest {
             }
             val repo = MaskedEmailRepositoryImpl(api, tokenStorage, cache, Dispatchers.IO, appScope)
 
+            val pinnedRepo = FakePinnedMasksRepository()
             val listVm = MaskedEmailListViewModel(
                 maskedEmailRepository = repo,
                 sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
                 maskSortSetting = FakeMaskSortSetting(),
+                pinnedMasksRepository = pinnedRepo,
                 savedStateHandle = SavedStateHandle(),
                 defaultDispatcher = Dispatchers.Default,
             )
             val detailVm = MaskedEmailDetailViewModel(
                 savedStateHandle = SavedStateHandle(mapOf("emailId" to "mask-42")),
                 maskedEmailRepository = repo,
+                pinnedMasksRepository = pinnedRepo,
             )
 
             withTimeout(5_000L) {

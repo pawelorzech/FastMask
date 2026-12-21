@@ -22,4 +22,8 @@
     <string name="list_sort_direction_z_to_a">Z sampai A</string>
     <string name="list_sort_direction_active_first">Aktif dulu</string>
     <string name="list_sort_direction_archived_first">Diarsipkan dulu</string>
+    <string name="filter_pinned">Disematkan</string>
+    <string name="list_section_pinned">Disematkan</string>
+    <string name="action_pin">Sematkan</string>
+    <string name="action_unpin">Lepas sematan</string>
 </resources>

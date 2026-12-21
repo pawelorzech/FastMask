@@ -22,4 +22,8 @@
     <string name="list_sort_direction_z_to_a">De Z à A</string>
     <string name="list_sort_direction_active_first">Actifs d\'abord</string>
     <string name="list_sort_direction_archived_first">Archivés d\'abord</string>
+    <string name="filter_pinned">Épinglés</string>
+    <string name="list_section_pinned">Épinglés</string>
+    <string name="action_pin">Épingler</string>
+    <string name="action_unpin">Désépingler</string>
 </resources>

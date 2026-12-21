@@ -480,6 +480,7 @@ fun MaskedEmailListScreen(
             onBulkEnable = viewModel::bulkEnableSelected,
             onBulkDisable = viewModel::bulkDisableSelected,
             onBulkRequestArchive = { showBulkArchiveConfirm = true },
+            onRowTogglePin = viewModel::togglePin,
             onRowToggleState = viewModel::toggleMaskState,
             onRowRequestArchive = { email -> archiveConfirmId = email.id },
             onReauthenticate = onReauthenticate,
@@ -543,6 +544,7 @@ internal fun MaskedEmailListContent(
     onBulkEnable: (() -> Unit)? = null,
     onBulkDisable: (() -> Unit)? = null,
     onBulkRequestArchive: (() -> Unit)? = null,
+    onRowTogglePin: ((MaskedEmail) -> Unit)? = null,
     onRowToggleState: ((MaskedEmail) -> Unit)? = null,
     onRowRequestArchive: ((MaskedEmail) -> Unit)? = null,
     onNavigateToCreateForQuery: ((String) -> Unit)? = null,
@@ -1005,6 +1007,7 @@ internal fun MaskedEmailListContent(
                                 inPane = inPane,
                                 onRowLongClick = onRowLongClick,
                                 onRowToggleSelection = onRowToggleSelection,
+                                onRowTogglePin = onRowTogglePin,
                                 onRowToggleState = onRowToggleState,
                                 onRowRequestArchive = onRowRequestArchive,
                             )

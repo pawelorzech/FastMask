@@ -152,4 +152,91 @@ class MaskTimeSectionTest {
             sections.map { it.section },
         )
     }
+
+    @Test
+    fun `pinned masks are grouped into a leading Pinned section preserving active sort order`() {
+        val masks = listOf(
+            mask("todayUnpinned", createdAt = ago(60), lastMessageAt = ago(60)),
+            mask("todayPinned", createdAt = ago(120), lastMessageAt = ago(120)),
+            mask("earlierPinned", createdAt = ago(90 * 86_400L), lastMessageAt = ago(90 * 86_400L)),
+            mask("earlierUnpinned", createdAt = ago(100 * 86_400L), lastMessageAt = ago(100 * 86_400L)),
+        )
+
+        val sections = groupMasksForSort(
+            emails = masks,
+            sort = MaskSort.DEFAULT,
+            nowSec = nowSec,
+            pinnedIds = setOf("todayPinned", "earlierPinned"),
+            selectedFilter = EmailFilter.ALL,
+        )
+
+        assertEquals(
+            listOf(R.string.list_section_pinned, R.string.list_section_today, R.string.list_section_earlier),
+            sections.map { it.titleRes },
+        )
+        assertEquals(listOf("todayPinned", "earlierPinned"), sections[0].items.map { it.id })
+        assertEquals(listOf("todayUnpinned"), sections[1].items.map { it.id })
+        assertEquals(listOf("earlierUnpinned"), sections[2].items.map { it.id })
+    }
+
+    @Test
+    fun `pinned section is omitted when Pinned filter is active`() {
+        val masks = listOf(
+            mask("todayPinned", createdAt = ago(60), lastMessageAt = ago(60)),
+            mask("earlierPinned", createdAt = ago(90 * 86_400L), lastMessageAt = ago(90 * 86_400L)),
+        )
+
+        val sections = groupMasksForSort(
+            emails = masks,
+            sort = MaskSort.DEFAULT,
+            nowSec = nowSec,
+            pinnedIds = setOf("todayPinned", "earlierPinned"),
+            selectedFilter = EmailFilter.PINNED,
+        )
+
+        assertEquals(
+            listOf(R.string.list_section_today, R.string.list_section_earlier),
+            sections.map { it.titleRes },
+        )
+    }
+
+    @Test
+    fun `deleted masks are never placed in the leading Pinned section`() {
+        val masks = listOf(
+            mask("activePinned", state = EmailState.ENABLED, createdAt = ago(60)),
+            mask("deletedPinned", state = EmailState.DELETED, createdAt = ago(120)),
+        )
+
+        val sections = groupMasksForSort(
+            emails = masks,
+            sort = MaskSort(MaskSortField.STATUS, SortDirection.ASCENDING),
+            nowSec = nowSec,
+            pinnedIds = setOf("activePinned", "deletedPinned"),
+            selectedFilter = EmailFilter.ALL,
+        )
+
+        assertEquals(listOf(R.string.list_section_pinned, R.string.state_deleted), sections.map { it.titleRes })
+        assertEquals(listOf("activePinned"), sections[0].items.map { it.id })
+        assertEquals(listOf("deletedPinned"), sections[1].items.map { it.id })
+    }
+
+    @Test
+    fun `flat domain sort still separates pinned masks into a leading Pinned section`() {
+        val masks = listOf(
+            mask("a", forDomain = "alpha.com"),
+            mask("b", forDomain = "beta.com"),
+        )
+
+        val sections = groupMasksForSort(
+            emails = masks,
+            sort = MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING),
+            nowSec = nowSec,
+            pinnedIds = setOf("b"),
+            selectedFilter = EmailFilter.ALL,
+        )
+
+        assertEquals(listOf(R.string.list_section_pinned, null), sections.map { it.titleRes })
+        assertEquals(listOf("b"), sections[0].items.map { it.id })
+        assertEquals(listOf("a"), sections[1].items.map { it.id })
+    }
 }

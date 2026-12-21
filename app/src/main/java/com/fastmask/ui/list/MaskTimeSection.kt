@@ -80,8 +80,37 @@ internal fun groupMasksForSort(
     emails: List<MaskedEmail>,
     sort: MaskSort,
     nowSec: Long,
+    pinnedIds: Set<String> = emptySet(),
+    selectedFilter: EmailFilter = EmailFilter.ALL,
 ): List<MaskListSection> {
     if (emails.isEmpty()) return emptyList()
+    if (selectedFilter != EmailFilter.PINNED && pinnedIds.isNotEmpty()) {
+        val (pinned, unpinned) = emails.partition { it.state != EmailState.DELETED && it.id in pinnedIds }
+        if (pinned.isNotEmpty()) {
+            val pinnedSorted = if (pinned.size > 1) pinned.sortedWith(sort.comparator()) else pinned
+            val pinnedSection = MaskListSection(
+                key = "pinned",
+                titleRes = R.string.list_section_pinned,
+                items = pinnedSorted,
+            )
+            return if (unpinned.isEmpty()) {
+                listOf(pinnedSection)
+            } else {
+                buildList {
+                    add(pinnedSection)
+                    addAll(groupUnpinnedForSort(unpinned, sort, nowSec))
+                }
+            }
+        }
+    }
+    return groupUnpinnedForSort(emails, sort, nowSec)
+}
+
+private fun groupUnpinnedForSort(
+    emails: List<MaskedEmail>,
+    sort: MaskSort,
+    nowSec: Long,
+): List<MaskListSection> {
     return when (sort.field) {
         MaskSortField.LAST_ACTIVITY,
         MaskSortField.LAST_MESSAGE,

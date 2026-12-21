@@ -16,10 +16,12 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.SortDirection
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskSortSetting
+import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.core.SingleFlight
+import com.fastmask.core.runSuspendCatching
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.ui.common.UiErrors
@@ -52,6 +54,7 @@ class MaskedEmailListViewModel @Inject constructor(
     private val maskedEmailRepository: MaskedEmailRepository,
     private val sessionRepository: SessionRepository,
     private val maskSortSetting: MaskSortSetting,
+    private val pinnedMasksRepository: PinnedMasksRepository,
     private val savedStateHandle: SavedStateHandle,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
@@ -106,6 +109,13 @@ class MaskedEmailListViewModel @Inject constructor(
                         it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
                     }
                 }
+        }
+    }
+
+    fun togglePin(email: MaskedEmail) {
+        if (email.state == EmailState.DELETED) return
+        viewModelScope.launch(QuietWriteFailure) {
+            pinnedMasksRepository.togglePinned(email.id)
         }
     }
 
@@ -439,6 +449,9 @@ class MaskedEmailListViewModel @Inject constructor(
                 emailsFlow.update { emails ->
                     emails.applyDelta(change)
                 }
+                viewModelScope.launch(QuietWriteFailure) {
+                    pinnedMasksRepository.setPinned(change.id, pinned = false)
+                }
             }
             MaskedEmailChange.FullRefresh -> refreshMaskedEmails()
         }
@@ -458,17 +471,20 @@ class MaskedEmailListViewModel @Inject constructor(
             }
             .distinctUntilChanged()
 
-        val emailsWithCountsFlow = emailsFlow
-            .map { emails ->
-                withContext(defaultDispatcher) {
-                    val accountCounts = EmailFilter.countsOf(emails)
-                    EmailsWithCounts(
-                        emails = emails,
-                        accountFilterCounts = accountCounts,
-                        activeCount = accountCounts[EmailFilter.ENABLED] ?: 0,
-                    )
-                }
+        val emailsWithCountsFlow = combine(
+            emailsFlow,
+            pinnedMasksRepository.pinnedIds,
+        ) { emails, pinnedIds ->
+            withContext(defaultDispatcher) {
+                val accountCounts = EmailFilter.countsOf(emails, pinnedIds = pinnedIds)
+                EmailsWithCounts(
+                    emails = emails,
+                    pinnedIds = pinnedIds,
+                    accountFilterCounts = accountCounts,
+                    activeCount = accountCounts[EmailFilter.ENABLED] ?: 0,
+                )
             }
+        }
 
         val filteredFlow = combine(
             emailsWithCountsFlow,
@@ -480,15 +496,17 @@ class MaskedEmailListViewModel @Inject constructor(
                 val filterCounts = if (query.isBlank()) {
                     emailsWithCounts.accountFilterCounts
                 } else {
-                    EmailFilter.countsOf(emailsWithCounts.emails, query)
+                    EmailFilter.countsOf(emailsWithCounts.emails, query, emailsWithCounts.pinnedIds)
                 }
                 FilteredWithCounts(
                     emails = emailsWithCounts.emails,
+                    pinnedIds = emailsWithCounts.pinnedIds,
                     filterCounts = filterCounts,
                     activeCount = emailsWithCounts.activeCount,
                     appliedQuery = query,
+                    selectedFilter = filter,
                     sort = sort,
-                    filteredEmails = filterMasks(emailsWithCounts.emails, query, filter)
+                    filteredEmails = filterMasks(emailsWithCounts.emails, query, filter, emailsWithCounts.pinnedIds)
                         .sortedWith(sort.comparator()),
                 )
             }
@@ -501,9 +519,16 @@ class MaskedEmailListViewModel @Inject constructor(
             withContext(defaultDispatcher) {
                 DerivedListData(
                     emails = filtered.emails,
+                    pinnedIds = filtered.pinnedIds,
                     appliedQuery = filtered.appliedQuery,
                     filteredEmails = filtered.filteredEmails,
-                    sections = groupMasksForSort(filtered.filteredEmails, filtered.sort, nowSec),
+                    sections = groupMasksForSort(
+                        emails = filtered.filteredEmails,
+                        sort = filtered.sort,
+                        nowSec = nowSec,
+                        pinnedIds = filtered.pinnedIds,
+                        selectedFilter = filtered.selectedFilter,
+                    ),
                     filterCounts = filtered.filterCounts,
                     activeCount = filtered.activeCount,
                 )
@@ -521,6 +546,7 @@ class MaskedEmailListViewModel @Inject constructor(
                     }
                     state.copy(
                         emails = derived.emails,
+                        pinnedIds = derived.pinnedIds,
                         appliedSearchQuery = derived.appliedQuery,
                         filteredEmails = derived.filteredEmails,
                         sections = derived.sections,
@@ -581,6 +607,10 @@ class MaskedEmailListViewModel @Inject constructor(
         }
         fetchInFlight = false
         pendingDeltas.clear()
+        if (cachedAt == null) {
+            val validIds = reconciled.mapTo(HashSet(reconciled.size)) { it.id }
+            runSuspendCatching { pinnedMasksRepository.prune(validIds) }
+        }
         minuteEpochFlow.value = currentMinuteSec()
         if (reconciled != emailsFlow.value) {
             emailsFlow.value = reconciled
@@ -697,21 +727,25 @@ class MaskedEmailListViewModel @Inject constructor(
 
     private data class EmailsWithCounts(
         val emails: List<MaskedEmail>,
+        val pinnedIds: Set<String>,
         val accountFilterCounts: Map<EmailFilter, Int>,
         val activeCount: Int,
     )
 
     private data class FilteredWithCounts(
         val emails: List<MaskedEmail>,
+        val pinnedIds: Set<String>,
         val filterCounts: Map<EmailFilter, Int>,
         val activeCount: Int,
         val appliedQuery: String,
+        val selectedFilter: EmailFilter,
         val sort: MaskSort,
         val filteredEmails: List<MaskedEmail>,
     )
 
     private data class DerivedListData(
         val emails: List<MaskedEmail>,
+        val pinnedIds: Set<String>,
         val appliedQuery: String,
         val filteredEmails: List<MaskedEmail>,
         val sections: List<MaskListSection>,
@@ -742,11 +776,18 @@ data class MaskedEmailListUiState(
     val selectedIds: Set<String> = emptySet(),
     val isSelectionMode: Boolean = false,
     val isBulkUpdating: Boolean = false,
+    val pinnedIds: Set<String> = emptySet(),
     val appliedSearchQuery: String = searchQuery,
-    val filteredEmails: List<MaskedEmail> = filterMasks(emails, appliedSearchQuery, selectedFilter)
+    val filteredEmails: List<MaskedEmail> = filterMasks(emails, appliedSearchQuery, selectedFilter, pinnedIds)
         .sortedWith(sort.comparator()),
-    val sections: List<MaskListSection> = groupMasksForSort(filteredEmails, sort, Instant.now().epochSecond),
-    val filterCounts: Map<EmailFilter, Int> = EmailFilter.countsOf(emails, appliedSearchQuery),
+    val sections: List<MaskListSection> = groupMasksForSort(
+        emails = filteredEmails,
+        sort = sort,
+        nowSec = Instant.now().epochSecond,
+        pinnedIds = pinnedIds,
+        selectedFilter = selectedFilter,
+    ),
+    val filterCounts: Map<EmailFilter, Int> = EmailFilter.countsOf(emails, appliedSearchQuery, pinnedIds),
     val activeCount: Int = emails.count(EmailFilter.ENABLED::matches),
 ) {
     val inlineError: UiError?

@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
@@ -277,5 +278,94 @@ class MaskRowActionsUiTest {
         assertFalse(overflowOf(node))
         val drawn = drawnLocal(node)
         assertFalse("expected '$drawn' not to be middle-truncated", drawn.contains('…'))
+    }
+
+    @Test
+    fun overflowMenuShowsPinAndUnpinAndInvokesCallback() {
+        val email = mask("quiet.harbor942@fastmail.com", note = "Amazon", state = EmailState.ENABLED)
+        var toggledPin: MaskedEmail? = null
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = Instant.now().epochSecond,
+                    highlighted = false,
+                    isPinned = false,
+                    onOpen = {},
+                    onCopy = { true },
+                    onTogglePin = { toggledPin = it },
+                )
+            }
+        }
+
+        val moreActions = string(R.string.list_more_actions)
+        composeRule.onNodeWithContentDescription(moreActions).assertIsDisplayed().performClick()
+        composeRule.onNodeWithText(string(R.string.action_pin)).assertIsDisplayed().performClick()
+        assertEquals(email, toggledPin)
+    }
+
+    @Test
+    fun pinnedRowExposesUnpinActionAndPinnedStateDescription() {
+        val email = mask("quiet.harbor942@fastmail.com", note = "Amazon", state = EmailState.ENABLED)
+        var toggledPin = false
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = Instant.now().epochSecond,
+                    highlighted = false,
+                    isPinned = true,
+                    onOpen = {},
+                    onCopy = { true },
+                    onTogglePin = { toggledPin = true },
+                )
+            }
+        }
+
+        val unpinLabel = string(R.string.action_unpin)
+        val rowNode = composeRule.onNode(hasText(email.email)).fetchSemanticsNode()
+        assertEquals(
+            "${string(R.string.filter_pinned)}, ${string(R.string.state_enabled)}",
+            rowNode.config.getOrNull(SemanticsProperties.StateDescription),
+        )
+
+        val actions = rowNode.config.getOrNull(SemanticsActions.CustomActions).orEmpty()
+        val unpinAction = actions.firstOrNull { it.label == unpinLabel }
+        assertTrue("Expected custom action '$unpinLabel' in $actions", unpinAction != null)
+
+        composeRule.runOnIdle { unpinAction!!.action() }
+        assertTrue(toggledPin)
+    }
+
+    @Test
+    fun deletedRowHidesOverflowEvenWhenOnTogglePinProvided() {
+        val email = mask("quiet.harbor942@fastmail.com", state = EmailState.DELETED)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = Instant.now().epochSecond,
+                    highlighted = false,
+                    isPinned = true,
+                    onOpen = {},
+                    onCopy = { true },
+                    onTogglePin = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(string(R.string.list_more_actions)).assertDoesNotExist()
+        val rowNode = composeRule.onNode(hasText(email.email)).fetchSemanticsNode()
+        val actions = rowNode.config.getOrNull(SemanticsActions.CustomActions).orEmpty()
+        assertTrue("Deleted row should not expose pin action: $actions", actions.none { it.label == string(R.string.action_unpin) || it.label == string(R.string.action_pin) })
     }
 }

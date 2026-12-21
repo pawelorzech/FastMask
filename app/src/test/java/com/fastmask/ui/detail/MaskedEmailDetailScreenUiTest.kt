@@ -12,7 +12,9 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
+import com.fastmask.domain.model.EmailState
 import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.mask
 import com.fastmask.ui.theme.FastMaskTheme
 import java.io.IOException
@@ -36,10 +38,15 @@ class MaskedEmailDetailScreenUiTest {
     private fun string(@StringRes id: Int): String =
         ApplicationProvider.getApplicationContext<Context>().getString(id)
 
-    private fun createViewModel(repo: FakeMaskedEmailRepository, emailId: String = "m1") =
+    private fun createViewModel(
+        repo: FakeMaskedEmailRepository,
+        emailId: String = "m1",
+        pinnedRepo: FakePinnedMasksRepository = FakePinnedMasksRepository(),
+    ) =
         MaskedEmailDetailViewModel(
             savedStateHandle = SavedStateHandle(mapOf("emailId" to emailId)),
             maskedEmailRepository = repo,
+            pinnedMasksRepository = pinnedRepo,
         )
 
     private fun setDetailScreen(viewModel: MaskedEmailDetailViewModel) {
@@ -141,5 +148,33 @@ class MaskedEmailDetailScreenUiTest {
         assertNull(viewModel.uiState.value.error)
         assertFalse(viewModel.uiState.value.isEditing)
         assertEquals("Updated", viewModel.uiState.value.email?.description)
+    }
+
+    @Test
+    fun pinButtonTogglesPinStateImmediatelyAndHidesForDeletedMask() {
+        val pinnedRepo = FakePinnedMasksRepository()
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val viewModel = createViewModel(repo, pinnedRepo = pinnedRepo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.action_pin)).performScrollTo().assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertTrue("m1" in pinnedRepo.state.value)
+        composeRule.onNodeWithText(string(R.string.action_unpin)).assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertFalse("m1" in pinnedRepo.state.value)
+        composeRule.onNodeWithText(string(R.string.action_pin)).assertIsDisplayed()
+    }
+
+    @Test
+    fun pinButtonIsHiddenForDeletedMask() {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.DELETED)))
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.action_pin)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.action_unpin)).assertDoesNotExist()
     }
 }

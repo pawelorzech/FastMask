@@ -23,6 +23,7 @@ import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.EmailState
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.mask
 import com.fastmask.ui.theme.FastMaskTheme
@@ -141,6 +142,7 @@ class MaskedEmailListSelectionUiTest {
             maskedEmailRepository = repo,
             sessionRepository = FakeSessionRepository(),
             maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = Dispatchers.Unconfined,
         )

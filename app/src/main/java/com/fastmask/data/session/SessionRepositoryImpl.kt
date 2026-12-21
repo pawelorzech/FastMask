@@ -5,6 +5,7 @@ import com.fastmask.core.runSuspendCatching
 import com.fastmask.data.api.JmapApi
 import com.fastmask.data.local.ExportCache
 import com.fastmask.data.local.MaskedEmailCache
+import com.fastmask.data.local.PinnedMasksStore
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.domain.model.Session
@@ -29,6 +30,7 @@ class SessionRepositoryImpl @Inject constructor(
     private val demoRepository: DemoMaskedEmailRepositoryImpl,
     private val exportCache: ExportCache,
     private val maskCache: MaskedEmailCache,
+    private val pinnedMasksStore: PinnedMasksStore,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : SessionRepository {
 
@@ -107,14 +109,15 @@ class SessionRepositoryImpl @Inject constructor(
         _tutorialCompleted.value = true
     }
 
-    // The offline snapshot and CSV exports hold every mask and must not outlive
-    // the account they came from.
-    private fun clearAccountCaches() {
+    // The offline snapshot, CSV exports, and pinned IDs belong to the account
+    // they came from and must not outlive it.
+    private suspend fun clearAccountCaches() {
         exportCache.clear()
         maskCache.clear()
+        runSuspendCatching { pinnedMasksStore.clear() }
     }
 
-    private fun clearAccountData() {
+    private suspend fun clearAccountData() {
         jmapApi.clearSession()
         clearAccountCaches()
     }
