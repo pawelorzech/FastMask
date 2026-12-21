@@ -78,21 +78,9 @@ class NoMatchesCreateFromSearchUiTest {
             FastMaskTheme {
                 MaskedEmailListContent(
                     uiState = uiState,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = {},
-                    onFilterSelect = {},
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onReauthenticate = {},
-                    onRefresh = {},
-                    onNavigateToCreate = {},
-                    onNavigateToCreateForQuery = { navigatedQuery = it },
-                    onRandomMask = {},
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
+                    chromeActions = ListChromeActions(
+                        onNavigateToCreateForQuery = { navigatedQuery = it },
+                    ),
                 )
             }
         }
@@ -123,25 +111,14 @@ class NoMatchesCreateFromSearchUiTest {
             FastMaskTheme {
                 MaskedEmailListContent(
                     uiState = uiState,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = {},
-                    onFilterSelect = {},
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onReauthenticate = {},
-                    onRefresh = {},
-                    onNavigateToCreate = { workspaceVm.openCreate() },
-                    onNavigateToCreateForQuery = { query ->
-                        createVm.resetForm(forDomain = query)
-                        workspaceVm.openCreate()
-                    },
-                    onRandomMask = {},
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
-                    inPane = true,
+                    displayOptions = ListDisplayOptions(inPane = true),
+                    chromeActions = ListChromeActions(
+                        onNavigateToCreate = { workspaceVm.openCreate() },
+                        onNavigateToCreateForQuery = { query ->
+                            createVm.resetForm(forDomain = query)
+                            workspaceVm.openCreate()
+                        },
+                    ),
                 )
             }
         }

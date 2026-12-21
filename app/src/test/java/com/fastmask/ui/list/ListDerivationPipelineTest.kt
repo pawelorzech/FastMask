@@ -1,0 +1,214 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
+package com.fastmask.ui.list
+
+import androidx.lifecycle.SavedStateHandle
+import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskSort
+import com.fastmask.domain.model.MaskSortField
+import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.SortDirection
+import com.fastmask.testutil.FakeMaskSortSetting
+import com.fastmask.testutil.MainDispatcherRule
+import com.fastmask.testutil.mask
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import java.time.Instant
+
+class ListDerivationPipelineTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private suspend fun withScope(block: suspend (CoroutineScope) -> Unit) {
+        val scope = CoroutineScope(mainDispatcherRule.dispatcher + SupervisorJob())
+        try {
+            block(scope)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `restores clamped query and valid filter from SavedStateHandle`() {
+        val longQuery = "a".repeat(MaskedEmailListViewModel.MAX_SEARCH_QUERY_LENGTH + 20)
+        val handle = SavedStateHandle(
+            mapOf(
+                "search_query" to longQuery,
+                "selected_filter" to EmailFilter.DISABLED.name,
+            ),
+        )
+
+        val initial = ListDerivationPipeline.initialUiState(handle)
+        assertEquals(MaskedEmailListViewModel.MAX_SEARCH_QUERY_LENGTH, initial.searchQuery.length)
+        assertEquals(EmailFilter.DISABLED, initial.selectedFilter)
+
+        val invalidHandle = SavedStateHandle(mapOf("selected_filter" to "UNKNOWN_FILTER"))
+        assertEquals(EmailFilter.ALL, ListDerivationPipeline.initialUiState(invalidHandle).selectedFilter)
+    }
+
+    @Test
+    fun `debounces non-blank query and applies blank query immediately while persisting state`() = runTest {
+        withScope { scope ->
+            val handle = SavedStateHandle()
+            val emailsFlow = MutableStateFlow(
+                listOf(
+                    mask("m1", description = "GitHub"),
+                    mask("m2", description = "Bank"),
+                ),
+            )
+            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(handle))
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(),
+                savedStateHandle = handle,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                clockMillis = { Instant.parse("2026-06-15T12:00:00Z").toEpochMilli() },
+            )
+
+            pipeline.start()
+            advanceUntilIdle()
+            assertEquals(2, uiState.value.filteredEmails.size)
+
+            pipeline.onSearchQueryChange("github")
+            runCurrent()
+            assertEquals("github", uiState.value.searchQuery)
+            assertEquals("github", handle.get<String>("search_query"))
+            assertEquals("", uiState.value.appliedSearchQuery)
+
+            advanceTimeBy(MaskedEmailListViewModel.SEARCH_DEBOUNCE_MS)
+            runCurrent()
+            assertEquals("github", uiState.value.appliedSearchQuery)
+            assertEquals(listOf("m1"), uiState.value.filteredEmails.map { it.id })
+
+            // Clearing to blank applies immediately without waiting for debounce.
+            pipeline.onSearchQueryChange("")
+            runCurrent()
+            assertEquals("", uiState.value.appliedSearchQuery)
+            assertEquals(2, uiState.value.filteredEmails.size)
+        }
+    }
+
+    @Test
+    fun `computes filter counts activeCount and prunes vanished selectedIds`() = runTest {
+        withScope { scope ->
+            val handle = SavedStateHandle()
+            val emailsFlow = MutableStateFlow(
+                listOf(
+                    mask("e1", state = EmailState.ENABLED, description = "bank"),
+                    mask("p1", state = EmailState.PENDING, description = "shop"),
+                    mask("d1", state = EmailState.DISABLED, description = "bank"),
+                    mask("a1", state = EmailState.DELETED, description = "old"),
+                ),
+            )
+            val uiState = MutableStateFlow(
+                ListDerivationPipeline.initialUiState(handle).copy(
+                    isSelectionMode = true,
+                    selectedIds = setOf("e1", "ghost"),
+                ),
+            )
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(),
+                savedStateHandle = handle,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                clockMillis = { Instant.parse("2026-06-15T12:00:00Z").toEpochMilli() },
+            )
+
+            pipeline.start()
+            advanceUntilIdle()
+
+            assertEquals(2, uiState.value.activeCount)
+            assertEquals(setOf("e1"), uiState.value.selectedIds)
+
+            pipeline.onFilterChange(EmailFilter.ENABLED)
+            advanceUntilIdle()
+            assertEquals(EmailFilter.ENABLED.name, handle.get<String>("selected_filter"))
+            assertEquals(setOf("e1", "p1"), uiState.value.filteredEmails.map { it.id }.toSet())
+        }
+    }
+
+    @Test
+    fun `persists sort field and direction changes to MaskSortSetting and observes external sort`() = runTest {
+        withScope { scope ->
+            val sortSetting = FakeMaskSortSetting()
+            val emailsFlow = MutableStateFlow(
+                listOf(
+                    mask("z", forDomain = "zebra.com"),
+                    mask("a", forDomain = "alpha.com"),
+                ),
+            )
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = sortSetting,
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                clockMillis = { Instant.parse("2026-06-15T12:00:00Z").toEpochMilli() },
+            )
+
+            pipeline.start()
+            advanceUntilIdle()
+
+            pipeline.onSortFieldChange(MaskSortField.SITE_DOMAIN)
+            advanceUntilIdle()
+            assertEquals(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING), sortSetting.state.value)
+            assertEquals(listOf("a", "z"), uiState.value.filteredEmails.map { it.id })
+
+            pipeline.onSortDirectionChange(SortDirection.DESCENDING)
+            advanceUntilIdle()
+            assertEquals(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.DESCENDING), sortSetting.state.value)
+            assertEquals(listOf("z", "a"), uiState.value.filteredEmails.map { it.id })
+        }
+    }
+
+    @Test
+    fun `minute tick recomputes time sections while uiState has subscribers`() = runTest {
+        withScope { scope ->
+            val base = Instant.parse("2026-06-15T12:00:00Z")
+            var nowMs = base.toEpochMilli()
+            val emailsFlow = MutableStateFlow<List<MaskedEmail>>(
+                listOf(mask("m1", createdAt = base, lastMessageAt = base)),
+            )
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                clockMillis = { nowMs },
+            )
+
+            pipeline.start()
+            val collector = scope.launch { uiState.collect {} }
+            runCurrent()
+            assertEquals(MaskTimeSection.TODAY.titleRes, uiState.value.sections.first().titleRes)
+
+            // Advance clock by 2 days and trigger next minute tick.
+            nowMs = base.plusSeconds(2 * 86_400L).toEpochMilli()
+            advanceTimeBy(MaskedEmailListViewModel.MINUTE_MS)
+            runCurrent()
+            assertEquals(MaskTimeSection.THIS_WEEK.titleRes, uiState.value.sections.first().titleRes)
+
+            collector.cancel()
+        }
+    }
+}

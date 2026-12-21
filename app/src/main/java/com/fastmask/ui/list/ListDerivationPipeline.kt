@@ -1,0 +1,253 @@
+package com.fastmask.ui.list
+
+import androidx.lifecycle.SavedStateHandle
+import com.fastmask.core.QuietWriteFailure
+import com.fastmask.domain.model.MaskSort
+import com.fastmask.domain.model.MaskSortField
+import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.SortDirection
+import com.fastmask.domain.repository.MaskSortSetting
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal class ListDerivationPipeline(
+    private val scope: CoroutineScope,
+    private val emailsFlow: StateFlow<List<MaskedEmail>>,
+    private val uiState: MutableStateFlow<MaskedEmailListUiState>,
+    private val maskSortSetting: MaskSortSetting,
+    private val savedStateHandle: SavedStateHandle,
+    private val defaultDispatcher: CoroutineDispatcher,
+    private val clockMillis: () -> Long,
+) {
+    private val searchQueryFlow = MutableStateFlow(readInitialSearchQuery(savedStateHandle))
+    private val selectedFilterFlow = MutableStateFlow(readInitialSelectedFilter(savedStateHandle))
+    private val sortFlow = MutableStateFlow(MaskSort.DEFAULT)
+    private val minuteEpochFlow = MutableStateFlow(currentMinuteSec())
+
+    private fun currentMinuteSec(): Long =
+        (clockMillis() / MaskedEmailListViewModel.MINUTE_MS) * 60L
+
+    fun start() {
+        observeDerivedState()
+        observeMinuteTick()
+        observeSortSetting()
+    }
+
+    fun refreshMinuteEpoch() {
+        minuteEpochFlow.value = currentMinuteSec()
+    }
+
+    fun onSearchQueryChange(query: String) {
+        // A hardware keyboard / IME paste bypasses any custom paste action, and
+        // comparing an unbounded document on every keystroke makes typing lag.
+        val boundedQuery = query.take(MaskedEmailListViewModel.MAX_SEARCH_QUERY_LENGTH)
+        savedStateHandle[KEY_SEARCH_QUERY] = boundedQuery
+        uiState.update { it.copy(searchQuery = boundedQuery) }
+        searchQueryFlow.value = boundedQuery
+    }
+
+    fun onFilterChange(filter: EmailFilter) {
+        savedStateHandle[KEY_SELECTED_FILTER] = filter.name
+        uiState.update { it.copy(selectedFilter = filter) }
+        selectedFilterFlow.value = filter
+    }
+
+    fun onSortFieldChange(field: MaskSortField) {
+        updateSort(uiState.value.sort.withField(field))
+    }
+
+    fun onSortDirectionChange(direction: SortDirection) {
+        updateSort(uiState.value.sort.copy(direction = direction))
+    }
+
+    private fun updateSort(sort: MaskSort) {
+        if (uiState.value.sort == sort) return
+        uiState.update { it.copy(sort = sort) }
+        sortFlow.value = sort
+        scope.launch(QuietWriteFailure) {
+            maskSortSetting.setSort(sort)
+        }
+    }
+
+    private fun observeSortSetting() {
+        scope.launch {
+            maskSortSetting.sort.collect { sort ->
+                uiState.update { if (it.sort == sort) it else it.copy(sort = sort) }
+                sortFlow.value = sort
+            }
+        }
+    }
+
+    @OptIn(FlowPreview::class)
+    private fun observeDerivedState() {
+        var isFirstQuery = true
+        val debouncedQueryFlow = searchQueryFlow
+            .debounce { query ->
+                if (isFirstQuery || query.isBlank()) {
+                    isFirstQuery = false
+                    0L
+                } else {
+                    MaskedEmailListViewModel.SEARCH_DEBOUNCE_MS
+                }
+            }
+            .distinctUntilChanged()
+
+        val emailsWithCountsFlow = emailsFlow
+            .map { emails ->
+                withContext(defaultDispatcher) {
+                    val accountCounts = EmailFilter.countsOf(emails)
+                    EmailsWithCounts(
+                        emails = emails,
+                        accountFilterCounts = accountCounts,
+                        activeCount = accountCounts[EmailFilter.ENABLED] ?: 0,
+                    )
+                }
+            }
+
+        val filteredFlow = combine(
+            emailsWithCountsFlow,
+            debouncedQueryFlow,
+            selectedFilterFlow,
+            sortFlow,
+        ) { emailsWithCounts, query, filter, sort ->
+            withContext(defaultDispatcher) {
+                val filterCounts = if (query.isBlank()) {
+                    emailsWithCounts.accountFilterCounts
+                } else {
+                    EmailFilter.countsOf(emailsWithCounts.emails, query)
+                }
+                FilteredWithCounts(
+                    emails = emailsWithCounts.emails,
+                    filterCounts = filterCounts,
+                    activeCount = emailsWithCounts.activeCount,
+                    appliedQuery = query,
+                    sort = sort,
+                    filteredEmails = filterMasks(emailsWithCounts.emails, query, filter)
+                        .sortedWith(sort.comparator()),
+                )
+            }
+        }
+
+        val derivedFlow = combine(
+            filteredFlow,
+            minuteEpochFlow,
+        ) { filtered, nowSec ->
+            withContext(defaultDispatcher) {
+                DerivedListData(
+                    emails = filtered.emails,
+                    appliedQuery = filtered.appliedQuery,
+                    filteredEmails = filtered.filteredEmails,
+                    sections = groupMasksForSort(filtered.filteredEmails, filtered.sort, nowSec),
+                    filterCounts = filtered.filterCounts,
+                    activeCount = filtered.activeCount,
+                )
+            }
+        }
+
+        scope.launch {
+            derivedFlow.collect { derived ->
+                uiState.update { state ->
+                    val prunedSelectedIds = if (state.selectedIds.isEmpty()) {
+                        state.selectedIds
+                    } else {
+                        val validIds = derived.filteredEmails.mapTo(HashSet(derived.filteredEmails.size)) { it.id }
+                        state.selectedIds.filterTo(LinkedHashSet()) { it in validIds }
+                    }
+                    state.copy(
+                        emails = derived.emails,
+                        appliedSearchQuery = derived.appliedQuery,
+                        filteredEmails = derived.filteredEmails,
+                        sections = derived.sections,
+                        filterCounts = derived.filterCounts,
+                        selectedIds = prunedSelectedIds,
+                        activeCount = derived.activeCount,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun observeMinuteTick() {
+        scope.launch {
+            uiState.subscriptionCount
+                .map { it > 0 }
+                .distinctUntilChanged()
+                .collectLatest { hasSubscribers ->
+                    if (hasSubscribers) {
+                        while (true) {
+                            minuteEpochFlow.value = currentMinuteSec()
+                            val nowMs = clockMillis()
+                            val delayMs = (MaskedEmailListViewModel.MINUTE_MS -
+                                Math.floorMod(nowMs, MaskedEmailListViewModel.MINUTE_MS)).coerceAtLeast(1L)
+                            delay(delayMs)
+                        }
+                    }
+                }
+        }
+    }
+
+    private data class EmailsWithCounts(
+        val emails: List<MaskedEmail>,
+        val accountFilterCounts: Map<EmailFilter, Int>,
+        val activeCount: Int,
+    )
+
+    private data class FilteredWithCounts(
+        val emails: List<MaskedEmail>,
+        val filterCounts: Map<EmailFilter, Int>,
+        val activeCount: Int,
+        val appliedQuery: String,
+        val sort: MaskSort,
+        val filteredEmails: List<MaskedEmail>,
+    )
+
+    private data class DerivedListData(
+        val emails: List<MaskedEmail>,
+        val appliedQuery: String,
+        val filteredEmails: List<MaskedEmail>,
+        val sections: List<MaskListSection>,
+        val filterCounts: Map<EmailFilter, Int>,
+        val activeCount: Int,
+    )
+
+    companion object {
+        private const val KEY_SEARCH_QUERY = "search_query"
+        private const val KEY_SELECTED_FILTER = "selected_filter"
+        private val EMPTY_FILTER_COUNTS: Map<EmailFilter, Int> = EmailFilter.countsOf(emptyList())
+
+        internal fun readInitialSearchQuery(savedStateHandle: SavedStateHandle): String =
+            savedStateHandle.get<String>(KEY_SEARCH_QUERY)
+                ?.take(MaskedEmailListViewModel.MAX_SEARCH_QUERY_LENGTH)
+                .orEmpty()
+
+        internal fun readInitialSelectedFilter(savedStateHandle: SavedStateHandle): EmailFilter =
+            savedStateHandle.get<String>(KEY_SELECTED_FILTER)
+                ?.let { name -> runCatching { EmailFilter.valueOf(name) }.getOrNull() }
+                ?: EmailFilter.ALL
+
+        internal fun initialUiState(savedStateHandle: SavedStateHandle): MaskedEmailListUiState {
+            val initialQuery = readInitialSearchQuery(savedStateHandle)
+            val initialFilter = readInitialSelectedFilter(savedStateHandle)
+            return MaskedEmailListUiState(
+                searchQuery = initialQuery,
+                selectedFilter = initialFilter,
+                appliedSearchQuery = initialQuery,
+                filteredEmails = emptyList(),
+                sections = emptyList(),
+                filterCounts = EMPTY_FILTER_COUNTS,
+            )
+        }
+    }
+}

@@ -3,9 +3,6 @@ package com.fastmask.ui.list
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
@@ -46,20 +43,7 @@ class DirectCreateFabAndRandomActionUiTest {
             FastMaskTheme {
                 MaskedEmailListContent(
                     uiState = MaskedEmailListUiState(emails = listOf(mask("m-1"))),
-                    snackbarHostState = remember { SnackbarHostState() },
-                    listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = {},
-                    onFilterSelect = {},
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onReauthenticate = {},
-                    onRefresh = {},
-                    onNavigateToCreate = { createTaps++ },
-                    onRandomMask = {},
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
+                    chromeActions = ListChromeActions(onNavigateToCreate = { createTaps++ }),
                 )
             }
         }
@@ -103,20 +87,7 @@ class DirectCreateFabAndRandomActionUiTest {
                         emails = listOf(mask("m-1")),
                         isCreatingRandom = false,
                     ),
-                    snackbarHostState = remember { SnackbarHostState() },
-                    listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = {},
-                    onFilterSelect = {},
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onReauthenticate = {},
-                    onRefresh = {},
-                    onNavigateToCreate = {},
-                    onRandomMask = { randomTaps++ },
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
+                    chromeActions = ListChromeActions(onRandomMask = { randomTaps++ }),
                 )
             }
         }
@@ -140,20 +111,7 @@ class DirectCreateFabAndRandomActionUiTest {
                         emails = listOf(mask("m-1")),
                         isCreatingRandom = true,
                     ),
-                    snackbarHostState = remember { SnackbarHostState() },
-                    listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = {},
-                    onFilterSelect = {},
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onReauthenticate = {},
-                    onRefresh = {},
-                    onNavigateToCreate = {},
-                    onRandomMask = { randomTaps++ },
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
+                    chromeActions = ListChromeActions(onRandomMask = { randomTaps++ }),
                 )
             }
         }
