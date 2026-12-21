@@ -11,7 +11,7 @@
     <string name="login_api_token_label">Token API</string>
     <string name="login_api_token_placeholder">Wklej token API Fastmail</string>
     <string name="login_paste_button">Wklej</string>
-    <string name="login_button">Odblokuj</string>
+    <string name="login_button">Zaloguj się</string>
     <string name="login_show_token">Pokaż token</string>
     <string name="login_hide_token">Ukryj token</string>
     <string name="login_instructions_title">Jak uzyskać token API</string>

@@ -103,8 +103,8 @@ class MainFlowsTest {
     // --- entry ------------------------------------------------------------
 
     @Test
-    fun aFreshInstallLandsOnWelcomeAndDemoOpensTheList() {
-        composeRule.onNodeWithText(string(R.string.welcome_signin_cta)).assertIsDisplayed()
+    fun aFreshInstallLandsOnLoginAndDemoOpensTheList() {
+        composeRule.onNodeWithText(string(R.string.login_button)).assertIsDisplayed()
 
         enterDemoAndDismissTutorial()
 
