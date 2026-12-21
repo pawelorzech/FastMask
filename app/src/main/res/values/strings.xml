@@ -316,6 +316,15 @@
         <item quantity="one">%d mask archived</item>
         <item quantity="other">%d masks archived</item>
     </plurals>
+    <plurals name="list_bulk_enabled_snackbar">
+        <item quantity="one">%d mask enabled</item>
+        <item quantity="other">%d masks enabled</item>
+    </plurals>
+    <plurals name="list_bulk_disabled_snackbar">
+        <item quantity="one">%d mask disabled</item>
+        <item quantity="other">%d masks disabled</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Offline · Reconnect to update selected masks</string>
     <string name="create_duplicate_banner_title">Existing mask for this domain</string>
     <string name="create_duplicate_banner_title_multiple">%1$d existing masks for this domain</string>
     <string name="create_duplicate_open_action">Open</string>

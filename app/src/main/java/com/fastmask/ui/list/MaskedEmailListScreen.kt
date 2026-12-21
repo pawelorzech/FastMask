@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,9 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroup
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -52,6 +56,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -193,8 +198,13 @@ fun MaskedEmailListScreen(
     }
     LaunchedEffect(pendingBulkUndo) {
         val undo = pendingBulkUndo ?: return@LaunchedEffect
+        val pluralsRes = when (undo.kind) {
+            BulkUndoKind.ARCHIVED -> R.plurals.list_bulk_archived_snackbar
+            BulkUndoKind.ENABLED -> R.plurals.list_bulk_enabled_snackbar
+            BulkUndoKind.DISABLED -> R.plurals.list_bulk_disabled_snackbar
+        }
         val message = resources.getQuantityString(
-            R.plurals.list_bulk_archived_snackbar,
+            pluralsRes,
             undo.previousStates.size,
             undo.previousStates.size,
         )
@@ -272,8 +282,27 @@ fun MaskedEmailListScreen(
                         currentOnResultConsumed(superseded)
                         pendingUndo = null
                     }
-                    pendingBulkUndo = PendingBulkUndo(HashMap(event.previousStates))
+                    pendingBulkUndo = PendingBulkUndo(
+                        kind = BulkUndoKind.ARCHIVED,
+                        previousStates = HashMap(event.previousStates),
+                    )
                     currentOnMasksArchived?.invoke(event.previousStates.keys)
+                }
+                is MaskedEmailListEvent.MasksBulkStateUpdated -> {
+                    pendingUndo?.let { superseded ->
+                        handledUndo = superseded
+                        currentOnResultConsumed(superseded)
+                        pendingUndo = null
+                    }
+                    val kind = when (event.targetState) {
+                        EmailState.ENABLED -> BulkUndoKind.ENABLED
+                        EmailState.DISABLED -> BulkUndoKind.DISABLED
+                        else -> BulkUndoKind.ARCHIVED
+                    }
+                    pendingBulkUndo = PendingBulkUndo(
+                        kind = kind,
+                        previousStates = HashMap(event.previousStates),
+                    )
                 }
             }
         }
@@ -364,7 +393,7 @@ fun MaskedEmailListScreen(
     val archiveConfirmEmail = remember(archiveConfirmId, uiState.emails) {
         archiveConfirmId?.let { id -> uiState.emails.find { it.id == id && it.state != EmailState.DELETED } }
     }
-    val bulkArchiveCount = remember(uiState.selectedIds, uiState.emails) {
+    val bulkArchiveCount = remember(uiState.selectedIds, uiState.filteredEmails) {
         uiState.selectedEmails.count { it.state != EmailState.DELETED }
     }
     // The target is gone (archived elsewhere, deleted, account switched): forget the id, or the
@@ -1066,6 +1095,7 @@ internal fun MaskedEmailListContent(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BulkActionBar(
     canEnable: Boolean,
@@ -1078,6 +1108,13 @@ private fun BulkActionBar(
     onArchive: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val enableText = stringResource(R.string.list_bulk_enable)
+    val disableText = stringResource(R.string.list_bulk_disable)
+    val archiveText = stringResource(R.string.email_detail_delete_confirm)
+    val enableEnabled = canEnable && !isUpdating && !isOffline
+    val disableEnabled = canDisable && !isUpdating && !isOffline
+    val archiveEnabled = canArchive && !isUpdating && !isOffline
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -1089,61 +1126,165 @@ private fun BulkActionBar(
             if (isUpdating) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
-            Row(
+            if (isOffline) {
+                Text(
+                    text = stringResource(R.string.list_bulk_offline_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                        .testTag("bulk_offline_hint"),
+                )
+            }
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
+                contentAlignment = Alignment.Center,
             ) {
-                TextButton(
-                    onClick = onEnable,
-                    enabled = canEnable && !isUpdating && !isOffline,
-                    modifier = Modifier.heightIn(min = 48.dp),
+                ButtonGroup(
+                    overflowIndicator = { menuState ->
+                        ButtonGroupDefaults.OverflowIndicator(
+                            menuState = menuState,
+                            modifier = Modifier.testTag("bulk_action_overflow"),
+                        )
+                    },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 ) {
-                    Icon(
-                        imageVector = Icons.Filled.CheckCircle,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.list_bulk_enable))
-                }
-                TextButton(
-                    onClick = onDisable,
-                    enabled = canDisable && !isUpdating && !isOffline,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Block,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.list_bulk_disable))
-                }
-                TextButton(
-                    onClick = onArchive,
-                    enabled = canArchive && !isUpdating && !isOffline,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Archive,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.email_detail_delete_confirm))
+                customItem(
+                    buttonGroupContent = {
+                        val source = remember { MutableInteractionSource() }
+                        TextButton(
+                            onClick = onEnable,
+                            enabled = enableEnabled,
+                            interactionSource = source,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .animateWidth(source),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.CheckCircle,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(enableText, maxLines = 1, softWrap = false)
+                        }
+                    },
+                    menuContent = { state ->
+                        DropdownMenuItem(
+                            text = { Text(enableText) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.CheckCircle,
+                                    contentDescription = null,
+                                )
+                            },
+                            enabled = enableEnabled,
+                            onClick = {
+                                state.dismiss()
+                                onEnable()
+                            },
+                        )
+                    },
+                )
+                customItem(
+                    buttonGroupContent = {
+                        val source = remember { MutableInteractionSource() }
+                        TextButton(
+                            onClick = onDisable,
+                            enabled = disableEnabled,
+                            interactionSource = source,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .animateWidth(source),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Block,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(disableText, maxLines = 1, softWrap = false)
+                        }
+                    },
+                    menuContent = { state ->
+                        DropdownMenuItem(
+                            text = { Text(disableText) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Block,
+                                    contentDescription = null,
+                                )
+                            },
+                            enabled = disableEnabled,
+                            onClick = {
+                                state.dismiss()
+                                onDisable()
+                            },
+                        )
+                    },
+                )
+                customItem(
+                    buttonGroupContent = {
+                        val source = remember { MutableInteractionSource() }
+                        TextButton(
+                            onClick = onArchive,
+                            enabled = archiveEnabled,
+                            interactionSource = source,
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error,
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .animateWidth(source),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Archive,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(archiveText, maxLines = 1, softWrap = false)
+                        }
+                    },
+                    menuContent = { state ->
+                        DropdownMenuItem(
+                            text = { Text(archiveText) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Filled.Archive,
+                                    contentDescription = null,
+                                )
+                            },
+                            colors = MenuDefaults.itemColors(
+                                textColor = MaterialTheme.colorScheme.error,
+                                leadingIconColor = MaterialTheme.colorScheme.error,
+                            ),
+                            enabled = archiveEnabled,
+                            onClick = {
+                                state.dismiss()
+                                onArchive()
+                            },
+                        )
+                    },
+                )
                 }
             }
         }
     }
 }
 
+private enum class BulkUndoKind {
+    ARCHIVED,
+    ENABLED,
+    DISABLED,
+}
+
 private data class PendingBulkUndo(
+    val kind: BulkUndoKind,
     val previousStates: HashMap<String, EmailState>,
     val delivery: String = UUID.randomUUID().toString(),
 ) : Serializable

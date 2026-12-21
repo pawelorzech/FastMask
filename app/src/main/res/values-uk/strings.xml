@@ -323,6 +323,19 @@
         <item quantity="many">Архівовано %d масок</item>
         <item quantity="other">Архівовано масок: %d</item>
     </plurals>
+    <plurals name="list_bulk_enabled_snackbar">
+        <item quantity="one">Увімкнено %d маску</item>
+        <item quantity="few">Увімкнено %d маски</item>
+        <item quantity="many">Увімкнено %d масок</item>
+        <item quantity="other">Увімкнено масок: %d</item>
+    </plurals>
+    <plurals name="list_bulk_disabled_snackbar">
+        <item quantity="one">Вимкнено %d маску</item>
+        <item quantity="few">Вимкнено %d маски</item>
+        <item quantity="many">Вимкнено %d масок</item>
+        <item quantity="other">Вимкнено масок: %d</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Офлайн · Підключіться знову, щоб оновити вибрані маски</string>
     <string name="create_duplicate_banner_title">Для цього домену вже є маска</string>
     <string name="create_duplicate_banner_title_multiple">Для цього домену вже є маски: %1$d</string>
     <string name="create_duplicate_open_action">Відкрити</string>

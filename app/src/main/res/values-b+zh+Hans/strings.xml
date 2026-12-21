@@ -305,6 +305,13 @@
     <plurals name="list_bulk_archived_snackbar">
         <item quantity="other">已归档 %d 个掩码</item>
     </plurals>
+    <plurals name="list_bulk_enabled_snackbar">
+        <item quantity="other">已启用 %d 个掩码</item>
+    </plurals>
+    <plurals name="list_bulk_disabled_snackbar">
+        <item quantity="other">已停用 %d 个掩码</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">离线 · 重新连接以更新所选掩码</string>
     <string name="create_duplicate_banner_title">该域名已有掩码邮箱</string>
     <string name="create_duplicate_banner_title_multiple">该域名已有 %1$d 个掩码邮箱</string>
     <string name="create_duplicate_open_action">打开</string>

@@ -305,6 +305,13 @@
     <plurals name="list_bulk_archived_snackbar">
         <item quantity="other">마스크 %d개 보관됨</item>
     </plurals>
+    <plurals name="list_bulk_enabled_snackbar">
+        <item quantity="other">마스크 %d개 사용 설정됨</item>
+    </plurals>
+    <plurals name="list_bulk_disabled_snackbar">
+        <item quantity="other">마스크 %d개 사용 중지됨</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">오프라인 · 선택한 마스크를 업데이트하려면 다시 연결하세요</string>
     <string name="create_duplicate_banner_title">이 도메인에 기존 마스크가 있습니다</string>
     <string name="create_duplicate_banner_title_multiple">이 도메인에 기존 마스크 %1$d개가 있습니다</string>
     <string name="create_duplicate_open_action">열기</string>

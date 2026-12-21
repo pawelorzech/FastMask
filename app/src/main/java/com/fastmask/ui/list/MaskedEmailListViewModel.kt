@@ -150,7 +150,7 @@ class MaskedEmailListViewModel @Inject constructor(
         }
         _uiState.update { state ->
             val baseSelected = if (state.isSelectionMode) state.selectedIds else emptySet()
-            val nextSelected = if (initialId != null && state.emails.any { it.id == initialId }) {
+            val nextSelected = if (initialId != null && state.filteredEmails.any { it.id == initialId }) {
                 baseSelected + initialId
             } else {
                 baseSelected
@@ -161,12 +161,12 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun toggleSelection(id: String) {
         val snapshot = _uiState.value
-        if (snapshot.emails.none { it.id == id }) return
+        if (snapshot.filteredEmails.none { it.id == id }) return
         if (!snapshot.isSelectionMode) {
             selectionSessionId++
         }
         _uiState.update { state ->
-            if (state.emails.none { it.id == id }) return@update state
+            if (state.filteredEmails.none { it.id == id }) return@update state
             val baseSelected = if (state.isSelectionMode) state.selectedIds else emptySet()
             val nextSelected = if (id in baseSelected) {
                 baseSelected - id
@@ -309,6 +309,7 @@ class MaskedEmailListViewModel @Inject constructor(
         }
         if (targets.isEmpty()) return
         val requestSessionId = selectionSessionId
+        val previousStates = targets.associate { it.id to it.state }
         clearMutationError()
         _uiState.update { it.copy(isBulkUpdating = true) }
         val patch = UpdateMaskedEmailParams(state = targetState)
@@ -320,7 +321,18 @@ class MaskedEmailListViewModel @Inject constructor(
                 _uiState.update { it.copy(isBulkUpdating = false) }
             }
             result.fold(
-                onSuccess = { batch -> applyBulkOutcome(batch, requestSessionId) },
+                onSuccess = { batch ->
+                    val updatedPrevious = previousStates.filterKeys { it in batch.succeededIds }
+                    if (updatedPrevious.isNotEmpty()) {
+                        _events.send(
+                            MaskedEmailListEvent.MasksBulkStateUpdated(
+                                targetState = targetState,
+                                previousStates = updatedPrevious,
+                            ),
+                        )
+                    }
+                    applyBulkOutcome(batch, requestSessionId)
+                },
                 onFailure = { error ->
                     _uiState.update {
                         it.copy(error = UiErrors.of(error, fallbackErrorRes, retryable = false))
@@ -335,7 +347,7 @@ class MaskedEmailListViewModel @Inject constructor(
         if (batch.hasFailures) {
             _uiState.update { state ->
                 val nextSelected = if (sameSession && state.isSelectionMode) {
-                    val validIds = state.emails.mapTo(HashSet(state.emails.size)) { it.id }
+                    val validIds = state.filteredEmails.mapTo(HashSet(state.filteredEmails.size)) { it.id }
                     batch.failedIds.filterTo(LinkedHashSet()) { it in validIds }
                 } else {
                     state.selectedIds
@@ -516,7 +528,7 @@ class MaskedEmailListViewModel @Inject constructor(
                     val prunedSelectedIds = if (state.selectedIds.isEmpty()) {
                         state.selectedIds
                     } else {
-                        val validIds = derived.emails.mapTo(HashSet(derived.emails.size)) { it.id }
+                        val validIds = derived.filteredEmails.mapTo(HashSet(derived.filteredEmails.size)) { it.id }
                         state.selectedIds.filterTo(LinkedHashSet()) { it in validIds }
                     }
                     state.copy(
@@ -753,7 +765,7 @@ data class MaskedEmailListUiState(
         get() = error?.takeIf { emails.isNotEmpty() }
 
     val selectedEmails: List<MaskedEmail> by lazy(LazyThreadSafetyMode.NONE) {
-        if (selectedIds.isEmpty()) emptyList() else emails.filter { it.id in selectedIds }
+        if (selectedIds.isEmpty()) emptyList() else filteredEmails.filter { it.id in selectedIds }
     }
 
     val allVisibleSelected: Boolean
@@ -793,5 +805,9 @@ sealed interface MaskedEmailListEvent {
     data class RandomFailed(@StringRes val messageRes: Int) : MaskedEmailListEvent
     data class MaskArchived(val id: String, val previousState: EmailState) : MaskedEmailListEvent
     data class MasksBulkArchived(val previousStates: Map<String, EmailState>) : MaskedEmailListEvent
+    data class MasksBulkStateUpdated(
+        val targetState: EmailState,
+        val previousStates: Map<String, EmailState>,
+    ) : MaskedEmailListEvent
 }
 

@@ -325,6 +325,19 @@
         <item quantity="many">Zarchiwizowano %d masek</item>
         <item quantity="other">Zarchiwizowano %d masek</item>
     </plurals>
+    <plurals name="list_bulk_enabled_snackbar">
+        <item quantity="one">Włączono %d maskę</item>
+        <item quantity="few">Włączono %d maski</item>
+        <item quantity="many">Włączono %d masek</item>
+        <item quantity="other">Włączono %d masek</item>
+    </plurals>
+    <plurals name="list_bulk_disabled_snackbar">
+        <item quantity="one">Wyłączono %d maskę</item>
+        <item quantity="few">Wyłączono %d maski</item>
+        <item quantity="many">Wyłączono %d masek</item>
+        <item quantity="other">Wyłączono %d masek</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Offline · Połącz ponownie, aby zaktualizować wybrane maski</string>
     <string name="create_duplicate_banner_title">Istniejąca maska dla tej domeny</string>
     <string name="create_duplicate_banner_title_multiple">%1$d istniejące maski dla tej domeny</string>
     <string name="create_duplicate_open_action">Otwórz</string>

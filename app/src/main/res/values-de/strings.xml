@@ -311,6 +311,15 @@
         <item quantity="one">%d Maske archiviert</item>
         <item quantity="other">%d Masken archiviert</item>
     </plurals>
+    <plurals name="list_bulk_enabled_snackbar">
+        <item quantity="one">%d Maske aktiviert</item>
+        <item quantity="other">%d Masken aktiviert</item>
+    </plurals>
+    <plurals name="list_bulk_disabled_snackbar">
+        <item quantity="one">%d Maske deaktiviert</item>
+        <item quantity="other">%d Masken deaktiviert</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Offline · Zum Aktualisieren ausgewählter Masken wieder verbinden</string>
     <string name="create_duplicate_banner_title">Vorhandene Maske für diese Domain</string>
     <string name="create_duplicate_banner_title_multiple">%1$d vorhandene Masken für diese Domain</string>
     <string name="create_duplicate_open_action">Öffnen</string>
