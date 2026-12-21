@@ -20,7 +20,7 @@
     <string name="settings_quick_access_shortcut_manual_instructions">ตัวเปิดแอปของคุณไม่รองรับการปักหมุดในแตะเดียว แตะค้างที่ไอคอนแอป FastMask แล้วลาก มาสก์ใหม่ ไปวางบนหน้าจอหลัก</string>
     <string name="settings_quick_access_shortcut_requested">ทางลัดพร้อมวางบนหน้าจอหลักของคุณแล้ว</string>
     <string name="settings_quick_access_share_title">แชร์ไปยัง FastMask</string>
-    <string name="settings_quick_access_share_description">แชร์ลิงก์ใดก็ได้จากเบราว์เซอร์ไปยัง FastMask เพื่อกรอกโดเมนและ URL ล่วงหน้า</string>
+    <string name="settings_quick_access_share_description">แชร์ลิงก์ใดก็ได้จากเบราว์เซอร์ไปยัง FastMask เพื่อกรอกโดเมนล่วงหน้า</string>
     <string name="settings_licenses_title">สัญญาอนุญาตโอเพนซอร์ส</string>
     <string name="settings_licenses_description">ฟอนต์และไอคอนที่ใช้ใน FastMask</string>
 </resources>

@@ -49,6 +49,7 @@
     <string name="create_email_url_label">URL (opsional)</string>
     <string name="mask_field_url_placeholder">mis., https://contoh.com</string>
     <string name="create_email_initial_state">Status awal</string>
+    <string name="create_email_more_options">Opsi lainnya</string>
     <string name="create_email_button">Buat Email Tersamar</string>
     <string name="create_email_created">Dibuat: %s</string>
     <string name="create_email_created_and_copied">Dibuat dan disalin: %s</string>

@@ -20,7 +20,7 @@
     <string name="settings_quick_access_shortcut_manual_instructions">Peluncur Anda tidak mendukung penyematan satu ketukan. Sentuh dan tahan ikon aplikasi FastMask, lalu seret Masker baru ke layar utama Anda.</string>
     <string name="settings_quick_access_shortcut_requested">Pintasan siap ditempatkan di layar utama Anda</string>
     <string name="settings_quick_access_share_title">Bagikan ke FastMask</string>
-    <string name="settings_quick_access_share_description">Bagikan tautan apa pun dari browser Anda ke FastMask untuk mengisi domain dan URL secara otomatis</string>
+    <string name="settings_quick_access_share_description">Bagikan tautan apa pun dari browser Anda ke FastMask untuk mengisi domain secara otomatis</string>
     <string name="settings_licenses_title">Lisensi sumber terbuka</string>
     <string name="settings_licenses_description">Font dan ikon yang digunakan di FastMask</string>
 </resources>
