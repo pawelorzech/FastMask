@@ -58,13 +58,13 @@ import com.fastmask.domain.repository.ProRepository
 import com.fastmask.quickmask.NotificationPrompt
 import com.fastmask.quickmask.PendingQuickMask
 import com.fastmask.quickmask.QuickMaskRunner
-import com.fastmask.quickmask.RoutePendingQuickMask
 import com.fastmask.ui.adaptive.ProvideFastMaskAdaptiveInfo
 import com.fastmask.ui.components.ConfirmDialog
 import com.fastmask.ui.lock.LockScreen
 import com.fastmask.ui.lock.AppLockGate
 import com.fastmask.ui.navigation.FastMaskNavHost
 import com.fastmask.ui.navigation.PendingShare
+import com.fastmask.ui.navigation.RoutePendingQuickMask
 import com.fastmask.ui.navigation.RoutePendingShare
 import com.fastmask.ui.routes.NavRoutes
 import com.fastmask.ui.theme.FastMaskTheme
