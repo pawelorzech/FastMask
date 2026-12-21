@@ -19,9 +19,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.fastmask.R
 import com.fastmask.domain.model.EmailState
-import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
-import com.fastmask.ui.components.ArchiveMaskDialog
 import com.fastmask.ui.components.ConfirmDialog
 import com.fastmask.ui.components.TutorialOverlay
 
@@ -30,7 +28,6 @@ internal class ListDialogsAndTutorialState(
     val tutorialBounds: SnapshotStateMap<TutorialTarget, Rect>,
     private val containerOriginState: MutableState<Offset>,
     private val showTutorialState: MutableState<Boolean>,
-    private val archiveConfirmIdState: MutableState<String?>,
     private val showBulkArchiveConfirmState: MutableState<Boolean>,
 ) {
     var showTutorial: Boolean
@@ -39,21 +36,11 @@ internal class ListDialogsAndTutorialState(
             showTutorialState.value = value
         }
 
-    var archiveConfirmId: String?
-        get() = archiveConfirmIdState.value
-        set(value) {
-            archiveConfirmIdState.value = value
-        }
-
     var showBulkArchiveConfirm: Boolean
         get() = showBulkArchiveConfirmState.value
         set(value) {
             showBulkArchiveConfirmState.value = value
         }
-
-    fun requestArchive(id: String) {
-        archiveConfirmId = id
-    }
 
     fun requestBulkArchive() {
         showBulkArchiveConfirm = true
@@ -77,7 +64,6 @@ internal fun rememberListDialogsAndTutorialState(
     val tutorialBounds = remember { mutableStateMapOf<TutorialTarget, Rect>() }
     val containerOriginState = remember { mutableStateOf(Offset.Zero) }
     val showTutorialState = rememberSaveable { mutableStateOf(false) }
-    val archiveConfirmIdState = rememberSaveable { mutableStateOf<String?>(null) }
     val showBulkArchiveConfirmState = rememberSaveable { mutableStateOf(false) }
 
     val state = remember {
@@ -85,25 +71,12 @@ internal fun rememberListDialogsAndTutorialState(
             tutorialBounds = tutorialBounds,
             containerOriginState = containerOriginState,
             showTutorialState = showTutorialState,
-            archiveConfirmIdState = archiveConfirmIdState,
             showBulkArchiveConfirmState = showBulkArchiveConfirmState,
         )
     }
 
-    val archiveConfirmId = state.archiveConfirmId
-    val archiveConfirmEmail = remember(archiveConfirmId, uiState.emails) {
-        archiveConfirmId?.let { id -> uiState.emails.find { it.id == id && it.state != EmailState.DELETED } }
-    }
     val bulkArchiveCount = remember(uiState.selectedIds, uiState.emails) {
         uiState.selectedEmails.count { it.state != EmailState.DELETED }
-    }
-    // The target is gone (archived elsewhere, deleted, account switched): forget the id, or the
-    // dialog would pop back up if a later refetch brought a mask with that id back. Not while the
-    // list is still loading, where an empty list just means "not here yet".
-    LaunchedEffect(archiveConfirmId, archiveConfirmEmail, uiState.isLoading) {
-        if (archiveConfirmId != null && archiveConfirmEmail == null && !uiState.isLoading) {
-            state.archiveConfirmId = null
-        }
     }
     LaunchedEffect(state.showBulkArchiveConfirm, bulkArchiveCount, uiState.isSelectionMode) {
         if (state.showBulkArchiveConfirm && (!uiState.isSelectionMode || bulkArchiveCount == 0)) {
@@ -131,14 +104,12 @@ internal fun rememberListDialogsAndTutorialState(
 internal fun ListDialogsAndTutorial(
     state: ListDialogsAndTutorialState,
     uiState: MaskedEmailListUiState,
-    onArchiveMask: (MaskedEmail) -> Unit,
     onBulkArchiveSelected: () -> Unit,
     onCompleteTutorial: () -> Unit,
 ) {
     ListArchiveDialogs(
         state = state,
         uiState = uiState,
-        onArchiveMask = onArchiveMask,
         onBulkArchiveSelected = onBulkArchiveSelected,
     )
     ListTutorialOverlay(
@@ -151,25 +122,10 @@ internal fun ListDialogsAndTutorial(
 internal fun ListArchiveDialogs(
     state: ListDialogsAndTutorialState,
     uiState: MaskedEmailListUiState,
-    onArchiveMask: (MaskedEmail) -> Unit,
     onBulkArchiveSelected: () -> Unit,
 ) {
-    val archiveConfirmId = state.archiveConfirmId
-    val archiveConfirmEmail = remember(archiveConfirmId, uiState.emails) {
-        archiveConfirmId?.let { id -> uiState.emails.find { it.id == id && it.state != EmailState.DELETED } }
-    }
     val bulkArchiveCount = remember(uiState.selectedIds, uiState.emails) {
         uiState.selectedEmails.count { it.state != EmailState.DELETED }
-    }
-
-    if (archiveConfirmEmail != null) {
-        ArchiveMaskDialog(
-            onConfirm = {
-                state.archiveConfirmId = null
-                onArchiveMask(archiveConfirmEmail)
-            },
-            onDismiss = { state.archiveConfirmId = null },
-        )
     }
 
     if (state.showBulkArchiveConfirm && bulkArchiveCount > 0) {

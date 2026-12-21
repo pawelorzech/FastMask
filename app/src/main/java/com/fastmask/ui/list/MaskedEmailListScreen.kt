@@ -143,7 +143,7 @@ fun MaskedEmailListScreen(
                 onLongClick = { viewModel.enterSelectionMode(it.id) },
                 onToggleSelection = { viewModel.toggleSelection(it.id) },
                 onToggleState = viewModel::toggleMaskState,
-                onRequestArchive = { dialogsAndTutorial.requestArchive(it.id) },
+                onRequestArchive = viewModel::archiveMask,
             ),
             selectionActions = ListSelectionActions(
                 onEnterSelectionMode = { viewModel.enterSelectionMode() },
@@ -175,7 +175,6 @@ fun MaskedEmailListScreen(
         ListDialogsAndTutorial(
             state = dialogsAndTutorial,
             uiState = uiState,
-            onArchiveMask = viewModel::archiveMask,
             onBulkArchiveSelected = viewModel::bulkArchiveSelected,
             onCompleteTutorial = viewModel::markTutorialCompleted,
         )

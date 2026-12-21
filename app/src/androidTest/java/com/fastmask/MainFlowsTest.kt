@@ -204,7 +204,6 @@ class MainFlowsTest {
         awaitContentDescription(string(R.string.email_detail_delete))
 
         composeRule.onNodeWithContentDescription(string(R.string.email_detail_delete)).performScrollTo().performClick()
-        composeRule.onNodeWithText(string(R.string.email_detail_delete_confirm)).performClick()
 
         // Back on the list. The default "All" filter still shows archived
         // masks, so the row count is unchanged — the filter chips are what
@@ -246,7 +245,6 @@ class MainFlowsTest {
         composeRule.onAllNodesWithText("@", substring = true).onFirst().performClick()
         awaitContentDescription(string(R.string.email_detail_delete))
         composeRule.onNodeWithContentDescription(string(R.string.email_detail_delete)).performScrollTo().performClick()
-        composeRule.onNodeWithText(string(R.string.email_detail_delete_confirm)).performClick()
         awaitText(string(R.string.list_archived_snackbar))
 
         // Let SnackbarDuration.Long produce Dismissed naturally. This covers
