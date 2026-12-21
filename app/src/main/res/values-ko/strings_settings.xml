@@ -20,7 +20,7 @@
     <string name="settings_quick_access_shortcut_manual_instructions">현재 런처에서는 원탭 고정을 지원하지 않습니다. FastMask 앱 아이콘을 길게 누른 뒤 새 마스크를 홈 화면으로 끌어다 놓으세요.</string>
     <string name="settings_quick_access_shortcut_requested">홈 화면에 바로가기를 배치할 준비가 되었습니다</string>
     <string name="settings_quick_access_share_title">FastMask로 공유</string>
-    <string name="settings_quick_access_share_description">브라우저에서 링크를 FastMask로 공유하면 도메인과 URL이 자동으로 채워집니다</string>
+    <string name="settings_quick_access_share_description">브라우저에서 링크를 FastMask로 공유하면 도메인이 자동으로 채워집니다</string>
     <string name="settings_licenses_title">오픈소스 라이선스</string>
     <string name="settings_licenses_description">FastMask에서 사용하는 글꼴 및 아이콘</string>
 </resources>

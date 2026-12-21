@@ -49,6 +49,7 @@
     <string name="create_email_url_label">URL (opcional)</string>
     <string name="mask_field_url_placeholder">ex.: https://exemplo.com</string>
     <string name="create_email_initial_state">Estado inicial</string>
+    <string name="create_email_more_options">Mais opções</string>
     <string name="create_email_button">Criar email mascarado</string>
     <string name="create_email_created">Criado: %s</string>
     <string name="create_email_created_and_copied">Criado e copiado: %s</string>

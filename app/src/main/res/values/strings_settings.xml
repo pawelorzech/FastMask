@@ -20,7 +20,7 @@
     <string name="settings_quick_access_shortcut_manual_instructions">Your launcher does not support one-tap pinning. Touch and hold the FastMask app icon, then drag New mask onto your home screen.</string>
     <string name="settings_quick_access_shortcut_requested">Shortcut ready to place on your home screen</string>
     <string name="settings_quick_access_share_title">Share to FastMask</string>
-    <string name="settings_quick_access_share_description">Share any link from your browser to FastMask to pre-fill the domain and URL</string>
+    <string name="settings_quick_access_share_description">Share any link from your browser to FastMask to pre-fill the domain</string>
     <string name="settings_licenses_title">Open-source licenses</string>
     <string name="settings_licenses_description">Fonts and icons used in FastMask</string>
 </resources>

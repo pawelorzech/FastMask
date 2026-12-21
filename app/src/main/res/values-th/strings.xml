@@ -49,6 +49,7 @@
     <string name="create_email_url_label">URL (ไม่บังคับ)</string>
     <string name="mask_field_url_placeholder">เช่น https://example.com</string>
     <string name="create_email_initial_state">สถานะเริ่มต้น</string>
+    <string name="create_email_more_options">ตัวเลือกเพิ่มเติม</string>
     <string name="create_email_button">สร้างอีเมลซ่อน</string>
     <string name="create_email_created">สร้างแล้ว: %s</string>
     <string name="create_email_created_and_copied">สร้างและคัดลอกแล้ว: %s</string>
