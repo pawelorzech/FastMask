@@ -4,15 +4,15 @@ Natural-language UI tests ([Android CLI journeys](https://developer.android.com/
 
 ## Run
 
-Ask your agent: "run journeys/welcome-screen.xml with the android-cli skill". Results go to `journeys/results/<name>.md` with screenshots (gitignored).
+Ask your agent: "run journeys/first-run-login-screen.xml with the android-cli skill". Results go to `journeys/results/<name>.md` with screenshots (gitignored).
 
 Run in this order, from a fresh install (`adb shell pm clear com.fastmask`):
 
 | Order | Journey | Starts from |
 |---|---|---|
-| 1 | `welcome-screen.xml` | fresh install |
-| 2 | `login-token-screen.xml` | welcome screen, returns to it |
-| 3 | `demo-masks-list.xml` | welcome screen, ends in the demo list |
+| 1 | `first-run-login-screen.xml` | fresh install |
+| 2 | `login-token-screen.xml` | sign-in screen, stays on it |
+| 3 | `demo-masks-list.xml` | sign-in screen, ends in the demo list |
 | 4 | `demo-create-mask.xml` | demo list (after journey 3) |
 
 No journey needs a Fastmail token or network: nothing submits the token, and the demo is local.

@@ -206,16 +206,13 @@ internal fun MaskedEmailListContent(
     }
     val headerState = remember { CollapsingHeaderState() }
 
-    var menuExpanded by rememberSaveable { mutableStateOf(displayOptions.initialMenuExpanded) }
     var sortSheetVisible by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(uiState.isSelectionMode) {
         if (uiState.isSelectionMode) {
-            menuExpanded = false
             sortSheetVisible = false
         }
     }
-    BackHandler(enabled = menuExpanded) { menuExpanded = false }
-    BackHandler(enabled = uiState.isSelectionMode && !menuExpanded) {
+    BackHandler(enabled = uiState.isSelectionMode) {
         selectionActions.onExitSelectionMode?.invoke()
     }
 
@@ -244,6 +241,7 @@ internal fun MaskedEmailListContent(
                     compactHeight = compactHeight,
                     scrollBehavior = scrollBehavior,
                     selectionActions = selectionActions,
+                    onRandomMask = chromeActions.onRandomMask,
                     onOpenSortSheet = { sortSheetVisible = true },
                     onNavigateToSettings = chromeActions.onNavigateToSettings,
                 )
@@ -283,8 +281,6 @@ internal fun MaskedEmailListContent(
 
         ListFabAndSortOverlay(
             uiState = uiState,
-            menuExpanded = menuExpanded,
-            onMenuExpandedChange = { menuExpanded = it },
             fabExtended = fabExtended,
             sortSheetVisible = sortSheetVisible,
             onDismissSortSheet = { sortSheetVisible = false },

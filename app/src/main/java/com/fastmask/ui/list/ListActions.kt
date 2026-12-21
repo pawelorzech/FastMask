@@ -87,6 +87,5 @@ internal data class ListDisplayOptions(
     val highlightEmail: String? = null,
     val selectedEmailId: String? = null,
     val inPane: Boolean = false,
-    val initialMenuExpanded: Boolean = false,
     val searchFocusRequester: FocusRequester? = null,
 )

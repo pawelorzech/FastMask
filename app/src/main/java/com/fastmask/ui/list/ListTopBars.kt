@@ -1,11 +1,18 @@
 package com.fastmask.ui.list
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Deselect
@@ -17,6 +24,8 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -28,6 +37,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.ui.accessibility.politeLiveRegion
@@ -41,6 +53,7 @@ internal fun ListTopBar(
     compactHeight: Boolean,
     scrollBehavior: TopAppBarScrollBehavior,
     selectionActions: ListSelectionActions,
+    onRandomMask: () -> Unit,
     onOpenSortSheet: () -> Unit,
     onNavigateToSettings: () -> Unit,
 ) {
@@ -57,6 +70,7 @@ internal fun ListTopBar(
             uiState = uiState,
             compactHeight = compactHeight,
             scrollBehavior = scrollBehavior,
+            onRandomMask = onRandomMask,
             onEnterSelectionMode = selectionActions.onEnterSelectionMode,
             onOpenSortSheet = onOpenSortSheet,
             onNavigateToSettings = onNavigateToSettings,
@@ -126,12 +140,14 @@ private fun NormalListTopBar(
     uiState: MaskedEmailListUiState,
     compactHeight: Boolean,
     scrollBehavior: TopAppBarScrollBehavior,
+    onRandomMask: () -> Unit,
     onEnterSelectionMode: (() -> Unit)?,
     onOpenSortSheet: () -> Unit,
     onNavigateToSettings: () -> Unit,
 ) {
     val totalCount = uiState.emails.size
     val activeCount = uiState.activeCount
+    val motion = MaterialTheme.motionScheme
     val barTitle: @Composable () -> Unit = {
         Text(
             text = stringResource(R.string.email_list_title),
@@ -156,6 +172,47 @@ private fun NormalListTopBar(
         )
     }
     val barActions: @Composable RowScope.() -> Unit = {
+        val randomLabel = stringResource(R.string.list_random_mask)
+        val workingDescription = stringResource(R.string.state_working)
+        val randomFadeIn = motion.fastEffectsSpec<Float>()
+        val randomScaleIn = motion.fastSpatialSpec<Float>()
+        val randomFadeOut = motion.fastEffectsSpec<Float>()
+        val randomScaleOut = motion.fastSpatialSpec<Float>()
+        ActionTooltip(label = randomLabel) {
+            IconButton(
+                onClick = onRandomMask,
+                enabled = !uiState.isCreatingRandom,
+                modifier = Modifier
+                    .testTag("random_mask_action")
+                    .semantics {
+                        contentDescription = randomLabel
+                        if (uiState.isCreatingRandom) {
+                            stateDescription = workingDescription
+                        }
+                    },
+            ) {
+                AnimatedContent(
+                    targetState = uiState.isCreatingRandom,
+                    transitionSpec = {
+                        (fadeIn(randomFadeIn) + scaleIn(randomScaleIn, initialScale = 0.9f)) togetherWith
+                            (fadeOut(randomFadeOut) + scaleOut(randomScaleOut, targetScale = 0.9f))
+                    },
+                    label = "randomMaskActionIcon",
+                ) { loading ->
+                    if (loading) {
+                        LoadingIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = LocalContentColor.current,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.Casino,
+                            contentDescription = null,
+                        )
+                    }
+                }
+            }
+        }
         if (uiState.emails.isNotEmpty() && onEnterSelectionMode != null) {
             val selectLabel = stringResource(R.string.list_selection_select)
             ActionTooltip(label = selectLabel) {

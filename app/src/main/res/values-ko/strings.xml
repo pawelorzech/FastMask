@@ -49,6 +49,7 @@
     <string name="create_email_url_label">URL (선택)</string>
     <string name="mask_field_url_placeholder">예: https://example.com</string>
     <string name="create_email_initial_state">초기 상태</string>
+    <string name="create_email_more_options">추가 옵션</string>
     <string name="create_email_button">마스크 이메일 생성</string>
     <string name="create_email_created">생성됨: %s</string>
     <string name="create_email_created_and_copied">생성 및 복사됨: %s</string>

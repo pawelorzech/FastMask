@@ -20,7 +20,7 @@
     <string name="settings_quick_access_shortcut_manual_instructions">Başlatıcınız tek dokunuşla sabitlemeyi desteklemiyor. FastMask uygulama simgesine basılı tutun, ardından Yeni maske kısayolunu ana ekranınıza sürükleyin.</string>
     <string name="settings_quick_access_shortcut_requested">Kısayol ana ekranınıza yerleştirilmeye hazır</string>
     <string name="settings_quick_access_share_title">FastMask ile paylaş</string>
-    <string name="settings_quick_access_share_description">Alan adını ve URL\'yi otomatik doldurmak için tarayıcınızdan herhangi bir bağlantıyı FastMask ile paylaşın</string>
+    <string name="settings_quick_access_share_description">Alan adını otomatik doldurmak için tarayıcınızdan herhangi bir bağlantıyı FastMask ile paylaşın</string>
     <string name="settings_licenses_title">Açık kaynak lisansları</string>
     <string name="settings_licenses_description">FastMask\'te kullanılan yazı tipleri ve simgeler</string>
 </resources>

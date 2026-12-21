@@ -20,7 +20,7 @@
     <string name="settings_quick_access_shortcut_manual_instructions">当前桌面启动器不支持一键固定。请长按 FastMask 应用图标，然后将“新建掩码”拖到主屏幕。</string>
     <string name="settings_quick_access_shortcut_requested">快捷方式已准备好添加到主屏幕</string>
     <string name="settings_quick_access_share_title">分享到 FastMask</string>
-    <string name="settings_quick_access_share_description">从浏览器将任意链接分享到 FastMask，自动填入域名和网址</string>
+    <string name="settings_quick_access_share_description">从浏览器将任意链接分享到 FastMask，自动填入域名</string>
     <string name="settings_licenses_title">开源许可</string>
     <string name="settings_licenses_description">FastMask 使用的字体和图标</string>
 </resources>

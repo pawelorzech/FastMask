@@ -7,10 +7,10 @@ googleServices = "4.6.0"
 crashlytics = "3.0.2"
 
 coreKtx = "1.12.0"
-coreSplashscreen = "1.0.1"
+coreSplashscreen = "1.2.0"
 lifecycle = "2.10.0"
 activityCompose = "1.13.0"
-appcompat = "1.7.1"
+appcompat = "1.8.0"
 # BOM 2026.11.01 = Compose 1.13 + material3 1.5.0 stable (Expressive components
 # public), so material3 comes from the BOM with no pin.
 composeBom = "2026.11.01"
@@ -22,7 +22,7 @@ retrofit = "3.0.0"
 okhttp = "5.5.1"
 kotlinxSerialization = "1.6.2"
 # 8.x satisfies Play's "Billing Library 8+" requirement (Aug 31, 2026).
-billing = "8.3.0"
+billing = "9.2.1"
 biometric = "1.1.0"
 playAppUpdate = "2.1.0"
 playReview = "2.0.2"

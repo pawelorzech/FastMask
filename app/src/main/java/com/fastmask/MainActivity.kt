@@ -205,7 +205,7 @@ class MainActivity : AppCompatActivity() {
         })
 
         // The splash stays up until this block has picked the start destination,
-        // so a signed-in user never sees Welcome flash by.
+        // so a signed-in user never sees Login flash by.
         lifecycleScope.launch {
             // Its own read: a failure of the reads below must not change the lock decision.
             val lockRead = async(Dispatchers.IO) { appLockStore.lockAtLaunch() }
@@ -228,9 +228,9 @@ class MainActivity : AppCompatActivity() {
                         session.await().isSignedIn
                     }
                 }
-                if (signedIn) NavRoutes.EMAIL_LIST else NavRoutes.WELCOME
+                if (signedIn) NavRoutes.EMAIL_LIST else NavRoutes.LOGIN
             }.getOrElse {
-                NavRoutes.WELCOME
+                NavRoutes.LOGIN
             }
             // The lock engages from the preference alone, never the entitlement:
             // Pro gates turning it on, so a lapsed purchase cannot disarm a lock

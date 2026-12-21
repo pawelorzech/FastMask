@@ -1,12 +1,9 @@
 package com.fastmask.ui.list
 
 import android.content.res.Configuration
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
 import com.fastmask.R
 import com.fastmask.domain.model.EmailState
@@ -55,14 +52,12 @@ private fun PreviewList(
     state: MaskedEmailListUiState,
     showDemo: Boolean = false,
     highlight: String? = null,
-    menuExpanded: Boolean = false,
 ) {
     FastMaskTheme {
         MaskedEmailListContent(
             uiState = state,
             displayOptions = ListDisplayOptions(
                 highlightEmail = highlight,
-                initialMenuExpanded = menuExpanded,
             ),
             demoBanner = {
                 if (showDemo) {
@@ -87,10 +82,6 @@ private fun ListPopulatedPreview() = PreviewList(populated(), showDemo = true, h
 )
 @Composable
 private fun ListPopulatedDarkPreview() = PreviewList(populated())
-
-@Preview(name = "List FAB menu", showBackground = true, heightDp = 800)
-@Composable
-private fun ListFabMenuPreview() = PreviewList(populated(), menuExpanded = true)
 
 @Preview(name = "List loading", showBackground = true, heightDp = 800)
 @Composable

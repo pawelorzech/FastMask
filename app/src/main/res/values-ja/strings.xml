@@ -49,6 +49,7 @@
     <string name="create_email_url_label">URL（任意）</string>
     <string name="mask_field_url_placeholder">例：https://example.com</string>
     <string name="create_email_initial_state">初期状態</string>
+    <string name="create_email_more_options">その他のオプション</string>
     <string name="create_email_button">マスクメールを作成</string>
     <string name="create_email_created">作成完了：%s</string>
     <string name="create_email_created_and_copied">作成してコピーしました：%s</string>
