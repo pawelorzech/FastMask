@@ -395,14 +395,7 @@ class ArchitectureContractTest {
     }
 
     private companion object {
-        // Pre-existing non-UI imports of UI/Compose; remove entries as follow-up refactors resolve them.
-        val LEGACY_NON_UI_IMPORTS: Set<String> = setOf(
-            "quickmask/PendingQuickMask.kt -> import androidx.compose.runtime.Composable",
-            "quickmask/PendingQuickMask.kt -> import androidx.compose.runtime.LaunchedEffect",
-            "quickmask/PendingQuickMask.kt -> import androidx.compose.runtime.getValue",
-            "quickmask/PendingQuickMask.kt -> import androidx.compose.runtime.mutableStateOf",
-            "quickmask/PendingQuickMask.kt -> import androidx.compose.runtime.setValue",
-        )
+        val LEGACY_NON_UI_IMPORTS: Set<String> = emptySet()
 
         val LEGACY_TOP_LEVEL_CYCLIC_EDGES: Set<String> = emptySet()
 
