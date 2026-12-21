@@ -57,15 +57,19 @@ import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.ProRepository
 import com.fastmask.quickmask.NotificationPrompt
 import com.fastmask.quickmask.PendingQuickMask
+import com.fastmask.quickmask.QuickMaskNonceStore
 import com.fastmask.quickmask.QuickMaskRunner
 import com.fastmask.quickmask.RoutePendingQuickMask
+import com.fastmask.ui.adaptive.FastMaskAdaptiveRules
 import com.fastmask.ui.adaptive.ProvideFastMaskAdaptiveInfo
+import com.fastmask.ui.adaptive.currentFastMaskAdaptiveInfo
 import com.fastmask.ui.components.ConfirmDialog
 import com.fastmask.ui.lock.LockScreen
 import com.fastmask.ui.lock.AppLockGate
 import com.fastmask.ui.navigation.FastMaskNavHost
 import com.fastmask.ui.navigation.PendingShare
 import com.fastmask.ui.navigation.RoutePendingShare
+import com.fastmask.ui.navigation.openMaskDetail
 import com.fastmask.ui.routes.NavRoutes
 import com.fastmask.ui.theme.FastMaskTheme
 import com.fastmask.data.review.ReviewPrompter
@@ -103,6 +107,9 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var quickMaskRunner: QuickMaskRunner
 
+    @Inject
+    lateinit var quickMaskNonceStore: QuickMaskNonceStore
+
     private var isReady = false
 
     // Registered as a field: the Activity Result API requires it before STARTED.
@@ -131,7 +138,7 @@ class MainActivity : AppCompatActivity() {
     /** Latest app-lock preference seen by the UI; null until the first composition. */
     private var appLockEnabledNow: Boolean? = null
     private val pendingShare = PendingShare()
-    private val pendingQuickMask = PendingQuickMask()
+    private val pendingQuickMask by lazy { PendingQuickMask(quickMaskNonceStore) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -339,20 +346,25 @@ class MainActivity : AppCompatActivity() {
                                         maskedEmailRepository.cachedMaskedEmails()?.masks.orEmpty()
                                     },
                                 )
+                                val adaptiveInfo = currentFastMaskAdaptiveInfo()
+                                val quickMaskPostUnlockState by quickMaskRunner.postUnlockState.collectAsStateWithLifecycle()
                                 RoutePendingQuickMask(
                                     pending = pendingQuickMask,
                                     session = session,
                                     locked = locked,
                                     onResume = quickMaskRunner::resumeAfterUnlock,
                                     onOpenDetail = { maskId ->
-                                        navController.navigate(NavRoutes.emailDetail(maskId)) {
-                                            launchSingleTop = true
-                                        }
+                                        navController.openMaskDetail(
+                                            maskId = maskId,
+                                            useWorkspace = FastMaskAdaptiveRules.usesWorkspace(adaptiveInfo),
+                                        )
                                     },
                                 )
                                 FastMaskNavHost(
                                     navController = navController,
-                                    startDestination = startDestination
+                                    startDestination = startDestination,
+                                    quickMaskPostUnlockState = quickMaskPostUnlockState,
+                                    onQuickMaskPostUnlockStateConsumed = quickMaskRunner::consumePostUnlockState,
                                 )
 
                                 // Inside the unlocked branch on purpose: a restart

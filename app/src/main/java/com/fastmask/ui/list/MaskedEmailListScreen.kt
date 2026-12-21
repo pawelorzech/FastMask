@@ -113,6 +113,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.SortDirection
+import com.fastmask.quickmask.QuickMaskPostUnlockState
 import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.adaptive.ActionTooltip
@@ -142,6 +143,8 @@ fun MaskedEmailListScreen(
     onReauthenticate: () -> Unit,
     pendingResult: ListResult? = null,
     onResultConsumed: (ListResult) -> Unit = {},
+    quickMaskPostUnlockState: QuickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
+    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit = {},
     selectedEmailId: String? = null,
     inPane: Boolean = false,
     onNavigateToCreateForQuery: ((String) -> Unit)? = null,
@@ -237,6 +240,29 @@ fun MaskedEmailListScreen(
     val currentOnResultConsumed by rememberUpdatedState(onResultConsumed)
     val currentOnMaskArchived by rememberUpdatedState(onMaskArchived)
     val currentOnMasksArchived by rememberUpdatedState(onMasksArchived)
+    val currentOnQuickMaskPostUnlockStateConsumed by rememberUpdatedState(onQuickMaskPostUnlockStateConsumed)
+    LaunchedEffect(quickMaskPostUnlockState) {
+        when (val state = quickMaskPostUnlockState) {
+            QuickMaskPostUnlockState.Idle,
+            QuickMaskPostUnlockState.Creating -> Unit
+            is QuickMaskPostUnlockState.Created -> {
+                announceCreated(state.email)
+                if (state.id.isNotBlank()) {
+                    currentOnRandomCreated?.invoke(state.id, state.email)
+                }
+                currentOnQuickMaskPostUnlockStateConsumed(state)
+            }
+            is QuickMaskPostUnlockState.Failed -> {
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = resources.getString(state.messageRes),
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+                currentOnQuickMaskPostUnlockStateConsumed(state)
+            }
+        }
+    }
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
@@ -440,6 +466,7 @@ fun MaskedEmailListScreen(
             snackbarHostState = snackbarHostState,
             listState = listState,
             highlightEmail = highlightEmail,
+            isCreatingQuickMask = quickMaskPostUnlockState is QuickMaskPostUnlockState.Creating,
             selectedEmailId = selectedEmailId,
             inPane = inPane,
             searchFocusRequester = effectiveSearchFocus,
@@ -511,6 +538,7 @@ internal fun MaskedEmailListContent(
     demoBanner: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     onDismissError: (() -> Unit)? = null,
+    isCreatingQuickMask: Boolean = false,
     selectedEmailId: String? = null,
     inPane: Boolean = false,
     searchFocusRequester: FocusRequester? = null,
@@ -1028,6 +1056,14 @@ internal fun MaskedEmailListContent(
                         }
                     }
                 }
+            }
+            if (isCreatingQuickMask) {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .testTag("quick_mask_progress"),
+                )
             }
         }
         }
