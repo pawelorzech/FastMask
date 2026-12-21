@@ -8,3 +8,9 @@ description = "Synthetic test token fixture in TokenFormatTest"
 condition = "AND"
 paths = ['''^app/src/test/java/com/fastmask/domain/auth/TokenFormatTest\.kt$''']
 regexes = ['''fmu1-8f2c1d9e4a''']
+
+[[allowlists]]
+description = "Synthetic test token fixture in TokenStorageTest"
+condition = "AND"
+paths = ['''^app/src/test/java/com/fastmask/data/local/TokenStorageTest\.kt$''']
+regexes = ['''fmu1-migrated''']
