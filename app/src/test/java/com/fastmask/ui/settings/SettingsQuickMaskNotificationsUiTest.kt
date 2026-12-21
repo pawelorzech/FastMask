@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -114,6 +115,25 @@ class SettingsQuickMaskNotificationsUiTest {
         assertEquals(1, tileClicks)
         assertEquals(1, shortcutClicks)
         assertEquals(1, widgetClicks)
+    }
+
+    @Test
+    fun widgetAddressSwitchIsOffByDefaultAndReportsTheChoice() {
+        val choices = mutableListOf<Boolean>()
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsViewState(),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    callbacks = SettingsCallbacks(onWidgetShowAddressesToggled = { choices += it }),
+                )
+            }
+        }
+
+        val title = composeRule.activity.getString(R.string.settings_widget_addresses_title)
+
+        composeRule.onNodeWithText(title).performScrollTo().assertIsDisplayed().assertIsOff().performClick()
+        assertEquals(listOf(true), choices)
     }
 
     @Test

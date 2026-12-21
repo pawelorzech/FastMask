@@ -1,22 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_label">FastMask</string>
-    <string name="widget_description">Crea nuovi indirizzi mascherati e copia gli alias attivi recenti direttamente dalla schermata Home.</string>
+    <string name="widget_description">Crea un nuovo indirizzo mascherato dalla schermata Home.</string>
     <string name="widget_new_mask">Nuovo alias</string>
     <string name="widget_refresh_cd">Aggiorna alias</string>
     <string name="widget_copy_cd">Copia alias %1$s</string>
-    <string name="widget_copied_toast">Copiato negli appunti privati</string>
-    <string name="widget_footer_caption">Tocca copia per gli appunti privati</string>
+    <string name="widget_copied_toast">Indirizzo copiato</string>
     <string name="widget_empty_title">Nessun alias attivo</string>
     <string name="widget_empty_subtitle">Tocca Nuovo alias per creare il tuo primo indirizzo mascherato.</string>
     <string name="widget_locked_title">FastMask è bloccato</string>
-    <string name="widget_locked_subtitle">Sblocca FastMask per visualizzare o copiare i tuoi indirizzi mascherati.</string>
+    <string name="widget_locked_subtitle">Il blocco app è attivo, quindi il widget non mostra indirizzi.</string>
     <string name="widget_signed_out_title">Accedi a FastMask</string>
-    <string name="widget_signed_out_subtitle">Accedi con Fastmail per creare e copiare alias dalla schermata Home.</string>
+    <string name="widget_signed_out_subtitle">Accedi con Fastmail per creare alias dalla schermata Home.</string>
     <string name="widget_sign_in_action">Accedi</string>
     <string name="settings_quick_access_widget_title">Widget schermata Home</string>
-    <string name="settings_quick_access_widget_description">Aggiungi un widget adattivo per creazione rapida e alias recenti alla schermata Home</string>
+    <string name="settings_quick_access_widget_description">Aggiungi un widget per nuovi alias alla schermata Home</string>
     <string name="settings_quick_access_widget_manual_summary">Aggiungi il widget FastMask dal selettore widget della schermata Home</string>
     <string name="settings_quick_access_widget_manual_instructions">Il tuo launcher non supporta l\'aggiunta del widget con un tocco. Tieni premuto un punto vuoto della schermata Home, apri Widget e trascina FastMask.</string>
     <string name="settings_quick_access_widget_requested">Widget pronto per essere posizionato sulla schermata Home</string>
+    <string name="settings_widget_addresses_title">Mostra indirizzi nel widget</string>
+    <string name="settings_widget_addresses_description">Elenca gli alias recenti sulla schermata Home, visibili a chiunque la guardi. Ridimensiona il widget per vedere l\'elenco.</string>
+    <string name="settings_widget_addresses_app_lock">Gli indirizzi restano nascosti con il blocco app attivo</string>
+    <string name="widget_hidden_title">Gli indirizzi sono nascosti</string>
+    <string name="widget_hidden_subtitle">Puoi attivare l\'elenco nelle impostazioni di FastMask.</string>
 </resources>

@@ -1,22 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_label">FastMask</string>
-    <string name="widget_description">أنشئ عناوين مقنّعة جديدة وانسخ الأقنعة النشطة الأخيرة من شاشتك الرئيسية.</string>
+    <string name="widget_description">أنشئ عنوانًا مقنّعًا جديدًا من شاشتك الرئيسية.</string>
     <string name="widget_new_mask">قناع جديد</string>
     <string name="widget_refresh_cd">تحديث الأقنعة</string>
     <string name="widget_copy_cd">نسخ قناع %1$s</string>
-    <string name="widget_copied_toast">تم النسخ إلى الحافظة الخاصة</string>
-    <string name="widget_footer_caption">اضغط على نسخ للحافظة الخاصة</string>
+    <string name="widget_copied_toast">تم نسخ العنوان</string>
     <string name="widget_empty_title">لا توجد أقنعة نشطة بعد</string>
     <string name="widget_empty_subtitle">اضغط على قناع جديد لإنشاء أول عنوان مقنّع.</string>
     <string name="widget_locked_title">FastMask مقفل</string>
-    <string name="widget_locked_subtitle">افتح قفل FastMask لعرض عناوينك المقنّعة أو نسخها.</string>
+    <string name="widget_locked_subtitle">قفل التطبيق مفعّل، لذا لا تعرض الأداة أي عناوين.</string>
     <string name="widget_signed_out_title">سجّل الدخول إلى FastMask</string>
-    <string name="widget_signed_out_subtitle">سجّل الدخول بحساب Fastmail لإنشاء الأقنعة ونسخها من الشاشة الرئيسية.</string>
+    <string name="widget_signed_out_subtitle">سجّل الدخول بحساب Fastmail لإنشاء الأقنعة من الشاشة الرئيسية.</string>
     <string name="widget_sign_in_action">تسجيل الدخول</string>
     <string name="settings_quick_access_widget_title">أداة الشاشة الرئيسية</string>
-    <string name="settings_quick_access_widget_description">أضف أداة سريعة ومتكيفة لإنشاء الأقنعة وعرض الأخيرة على شاشتك الرئيسية</string>
+    <string name="settings_quick_access_widget_description">أضف أداة «قناع جديد» إلى شاشتك الرئيسية</string>
     <string name="settings_quick_access_widget_manual_summary">أضف أداة FastMask من منتقي الأدوات في الشاشة الرئيسية</string>
     <string name="settings_quick_access_widget_manual_instructions">مشغّل التطبيقات لا يدعم تثبيت الأدوات بنقرة واحدة. اضغط مطولاً على مساحة فارغة في الشاشة الرئيسية، وافتح الأدوات، ثم اسحب FastMask إليها.</string>
     <string name="settings_quick_access_widget_requested">الأداة جاهزة للوضع على شاشتك الرئيسية</string>
+    <string name="settings_widget_addresses_title">عرض العناوين في الأداة</string>
+    <string name="settings_widget_addresses_description">يعرض أحدث الأقنعة على شاشتك الرئيسية لكل من يراها. غيّر حجم الأداة لرؤية القائمة.</string>
+    <string name="settings_widget_addresses_app_lock">تبقى العناوين مخفية ما دام قفل التطبيق مفعّلًا</string>
+    <string name="widget_hidden_title">العناوين مخفية</string>
+    <string name="widget_hidden_subtitle">يمكنك تفعيل القائمة من إعدادات FastMask.</string>
 </resources>

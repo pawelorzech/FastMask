@@ -165,6 +165,14 @@
             </intent-filter>
         </service>
 
+        <!-- Widget row tap. Unexported: only the widget's own PendingIntent reaches it. -->
+        <activity
+            android:name=".ui.widget.WidgetOpenMaskActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@style/Theme.FastMask.Invisible" />
+
         <receiver
             android:name=".ui.widget.FastMaskWidgetReceiver"
             android:exported="true"

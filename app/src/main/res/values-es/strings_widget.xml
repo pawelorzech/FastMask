@@ -1,22 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_label">FastMask</string>
-    <string name="widget_description">Crea nuevas direcciones enmascaradas y copia máscaras activas recientes desde la pantalla de inicio.</string>
+    <string name="widget_description">Crea una nueva dirección enmascarada desde la pantalla de inicio.</string>
     <string name="widget_new_mask">Nueva máscara</string>
     <string name="widget_refresh_cd">Actualizar máscaras</string>
     <string name="widget_copy_cd">Copiar máscara de %1$s</string>
-    <string name="widget_copied_toast">Copiado al portapapeles privado</string>
-    <string name="widget_footer_caption">Toca copiar para el portapapeles privado</string>
+    <string name="widget_copied_toast">Dirección copiada</string>
     <string name="widget_empty_title">Aún no hay máscaras activas</string>
     <string name="widget_empty_subtitle">Toca Nueva máscara para crear tu primera dirección enmascarada.</string>
     <string name="widget_locked_title">FastMask está bloqueado</string>
-    <string name="widget_locked_subtitle">Desbloquea FastMask para ver o copiar tus direcciones enmascaradas.</string>
+    <string name="widget_locked_subtitle">El bloqueo de la app está activado, así que el widget no muestra direcciones.</string>
     <string name="widget_signed_out_title">Inicia sesión en FastMask</string>
-    <string name="widget_signed_out_subtitle">Inicia sesión con Fastmail para crear y copiar máscaras desde la pantalla de inicio.</string>
+    <string name="widget_signed_out_subtitle">Inicia sesión con Fastmail para crear máscaras desde la pantalla de inicio.</string>
     <string name="widget_sign_in_action">Iniciar sesión</string>
     <string name="settings_quick_access_widget_title">Widget de pantalla de inicio</string>
-    <string name="settings_quick_access_widget_description">Añade un widget adaptable de máscara rápida y máscaras recientes a tu pantalla de inicio</string>
+    <string name="settings_quick_access_widget_description">Añade un widget de máscara nueva a tu pantalla de inicio</string>
     <string name="settings_quick_access_widget_manual_summary">Añade el widget de FastMask desde el selector de widgets de tu pantalla de inicio</string>
     <string name="settings_quick_access_widget_manual_instructions">Tu lanzador no admite fijar widgets con un toque. Mantén pulsada un área vacía de la pantalla de inicio, abre Widgets y arrastra FastMask.</string>
     <string name="settings_quick_access_widget_requested">Widget listo para colocar en tu pantalla de inicio</string>
+    <string name="settings_widget_addresses_title">Mostrar direcciones en el widget</string>
+    <string name="settings_widget_addresses_description">Muestra las máscaras recientes en la pantalla de inicio a cualquiera que la vea. Cambia el tamaño del widget para ver la lista.</string>
+    <string name="settings_widget_addresses_app_lock">Las direcciones siguen ocultas con el bloqueo de la app activado</string>
+    <string name="widget_hidden_title">Las direcciones están ocultas</string>
+    <string name="widget_hidden_subtitle">Puedes activar la lista en los ajustes de FastMask.</string>
 </resources>

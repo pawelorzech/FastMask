@@ -21,6 +21,9 @@ internal sealed interface FastMaskWidgetState {
     /** Demo mode: display Sign in prompt rather than demo fixtures. */
     data object Demo : FastMaskWidgetState
 
+    /** Signed in and unlocked, address list not switched on: quick creation only, no address. */
+    data object CreateOnly : FastMaskWidgetState
+
     /** Signed in and unlocked, with no active cached masks yet. */
     data object Empty : FastMaskWidgetState
 
@@ -28,9 +31,14 @@ internal sealed interface FastMaskWidgetState {
     data class Populated(val masks: List<FastMaskWidgetMaskItem>) : FastMaskWidgetState
 }
 
+/** The only condition under which an address may be drawn or copied from the widget. */
+internal fun widgetMayShowAddresses(locked: Boolean, session: Session, optedIn: Boolean): Boolean =
+    !locked && session == Session.ACCOUNT && optedIn
+
 internal fun mapToWidgetState(
     locked: Boolean,
     session: Session,
+    optedIn: Boolean,
     cachedMasks: List<MaskedEmail>?,
     maxItems: Int = MAX_WIDGET_MASKS,
 ): FastMaskWidgetState {
@@ -39,6 +47,7 @@ internal fun mapToWidgetState(
         Session.SIGNED_OUT -> FastMaskWidgetState.SignedOut
         Session.DEMO -> FastMaskWidgetState.Demo
         Session.ACCOUNT -> {
+            if (!widgetMayShowAddresses(locked, session, optedIn)) return FastMaskWidgetState.CreateOnly
             val active = cachedMasks
                 .orEmpty()
                 .asSequence()

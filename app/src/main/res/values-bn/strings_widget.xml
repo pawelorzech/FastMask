@@ -1,22 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_label">FastMask</string>
-    <string name="widget_description">আপনার হোম স্ক্রিন থেকে নতুন মাস্ক করা ঠিকানা তৈরি করুন এবং সাম্প্রতিক সক্রিয় মাস্ক কপি করুন।</string>
+    <string name="widget_description">আপনার হোম স্ক্রিন থেকে নতুন মাস্ক করা ঠিকানা তৈরি করুন।</string>
     <string name="widget_new_mask">নতুন মাস্ক</string>
     <string name="widget_refresh_cd">মাস্ক রিফ্রেশ করুন</string>
     <string name="widget_copy_cd">%1$s মাস্ক কপি করুন</string>
-    <string name="widget_copied_toast">ব্যক্তিগত ক্লিপবোর্ডে কপি করা হয়েছে</string>
-    <string name="widget_footer_caption">ব্যক্তিগত ক্লিপবোর্ডের জন্য কপি ট্যাপ করুন</string>
+    <string name="widget_copied_toast">ঠিকানা কপি করা হয়েছে</string>
     <string name="widget_empty_title">এখনও কোনো সক্রিয় মাস্ক নেই</string>
     <string name="widget_empty_subtitle">আপনার প্রথম মাস্ক করা ঠিকানা তৈরি করতে নতুন মাস্ক ট্যাপ করুন।</string>
     <string name="widget_locked_title">FastMask লক করা আছে</string>
-    <string name="widget_locked_subtitle">আপনার মাস্ক করা ঠিকানা দেখতে বা কপি করতে FastMask আনলক করুন।</string>
+    <string name="widget_locked_subtitle">অ্যাপ লক চালু আছে, তাই উইজেট কোনো ঠিকানা দেখায় না।</string>
     <string name="widget_signed_out_title">FastMask-এ সাইন ইন করুন</string>
-    <string name="widget_signed_out_subtitle">হোম স্ক্রিন থেকে মাস্ক তৈরি ও কপি করতে Fastmail দিয়ে সাইন ইন করুন।</string>
+    <string name="widget_signed_out_subtitle">হোম স্ক্রিন থেকে মাস্ক তৈরি করতে Fastmail দিয়ে সাইন ইন করুন।</string>
     <string name="widget_sign_in_action">সাইন ইন</string>
     <string name="settings_quick_access_widget_title">হোম স্ক্রিন উইজেট</string>
-    <string name="settings_quick_access_widget_description">আপনার হোম স্ক্রিনে দ্রুত মাস্ক এবং সাম্প্রতিক মাস্কের উইজেট যোগ করুন</string>
+    <string name="settings_quick_access_widget_description">হোম স্ক্রিনে নতুন মাস্ক উইজেট যোগ করুন</string>
     <string name="settings_quick_access_widget_manual_summary">আপনার হোম স্ক্রিনের উইজেট পিকার থেকে FastMask উইজেট যোগ করুন</string>
     <string name="settings_quick_access_widget_manual_instructions">আপনার লঞ্চার এক-ট্যাপে উইজেট পিন করা সমর্থন করে না। হোম স্ক্রিনের খালি জায়গায় চেপে ধরে রাখুন, উইজেট খুলুন এবং FastMask টেনে আনুন।</string>
     <string name="settings_quick_access_widget_requested">উইজেট আপনার হোম স্ক্রিনে রাখার জন্য প্রস্তুত</string>
+    <string name="settings_widget_addresses_title">উইজেটে ঠিকানা দেখান</string>
+    <string name="settings_widget_addresses_description">হোম স্ক্রিনে সাম্প্রতিক মাস্কগুলি দেখায়, যা যে কেউ দেখতে পারে। তালিকা দেখতে উইজেটের আকার বদলান।</string>
+    <string name="settings_widget_addresses_app_lock">অ্যাপ লক চালু থাকলে ঠিকানা লুকানো থাকে</string>
+    <string name="widget_hidden_title">ঠিকানা লুকানো আছে</string>
+    <string name="widget_hidden_subtitle">FastMask সেটিংস থেকে তালিকাটি চালু করতে পারেন।</string>
 </resources>

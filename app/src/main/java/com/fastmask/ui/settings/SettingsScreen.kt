@@ -37,6 +37,7 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -111,6 +112,7 @@ internal data class SettingsViewState(
     val canRequestAddTile: Boolean = true,
     val canPinShortcut: Boolean = true,
     val canPinWidget: Boolean = true,
+    val widgetShowAddresses: Boolean? = false,
     val showNotificationRationale: Boolean = false,
     val selectedLanguage: Language? = null,
     val exportInFlight: Boolean = false,
@@ -135,6 +137,7 @@ internal class SettingsCallbacks(
     val onAddQuickSettingsTileClick: (onFallbackToManual: () -> Unit) -> Unit = {},
     val onPinShortcutClick: (onFallbackToManual: () -> Unit) -> Unit = {},
     val onPinWidgetClick: (onFallbackToManual: () -> Unit) -> Unit = {},
+    val onWidgetShowAddressesToggled: (Boolean) -> Unit = {},
     val onQuickMaskNotificationsClick: () -> Unit = {},
     val onNotificationRationaleConfirmed: () -> Unit = {},
     val onNotificationRationaleDismissed: () -> Unit = {},
@@ -153,6 +156,7 @@ fun SettingsScreen(
     val proStatus by viewModel.proStatus.collectAsStateWithLifecycle()
     val selectedAccent by viewModel.accent.collectAsStateWithLifecycle()
     val appLockEnabled by viewModel.appLockEnabled.collectAsStateWithLifecycle()
+    val widgetShowAddresses by viewModel.widgetShowAddresses.collectAsStateWithLifecycle()
     val crashReportingEnabled by viewModel.crashReportingEnabled.collectAsStateWithLifecycle()
     val quickMaskNotificationsEnabled by viewModel.quickMaskNotificationsEnabled.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -245,6 +249,7 @@ fun SettingsScreen(
             canRequestAddTile = canRequestAddTile,
             canPinShortcut = canPinShortcut,
             canPinWidget = canPinWidget,
+            widgetShowAddresses = widgetShowAddresses,
             showNotificationRationale = uiState.pendingNotificationRationale != null,
             selectedLanguage = uiState.selectedLanguage,
             exportInFlight = uiState.exportInFlight,
@@ -302,6 +307,7 @@ fun SettingsScreen(
                     WidgetPinResult.UNSUPPORTED -> onFallbackToManual()
                 }
             },
+            onWidgetShowAddressesToggled = viewModel::onWidgetShowAddressesToggled,
             onQuickMaskNotificationsClick = {
                 viewModel.onQuickMaskNotificationsClick(shouldShowNotificationRationale(context))
             },
@@ -702,6 +708,25 @@ internal fun SettingsContent(
                             }
                         },
                     )
+                }
+                if (!state.isDemo) {
+                    add { index, count ->
+                        SettingsToggleRow(
+                            index = index,
+                            count = count,
+                            label = stringResource(R.string.settings_widget_addresses_title),
+                            supporting = stringResource(
+                                if (state.appLockEnabled == true) {
+                                    R.string.settings_widget_addresses_app_lock
+                                } else {
+                                    R.string.settings_widget_addresses_description
+                                },
+                            ),
+                            leading = { Icon(Icons.Outlined.Visibility, contentDescription = null) },
+                            checked = state.widgetShowAddresses,
+                            onCheckedChange = callbacks.onWidgetShowAddressesToggled,
+                        )
+                    }
                 }
                 add { index, count ->
                     SettingsInfoRow(

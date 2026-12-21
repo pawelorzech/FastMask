@@ -6,12 +6,16 @@ import com.fastmask.data.local.AppLockStore
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.WidgetSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePreferencesDataStore
 import com.fastmask.testutil.FakeSessionRepository
+import com.fastmask.testutil.FakeWidgetSetting
 import com.fastmask.testutil.mask
 import java.io.IOException
 import java.time.Instant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -23,11 +27,11 @@ class FastMaskWidgetStateTest {
         val masks = listOf(mask(id = "1", forDomain = "figma.com"))
         assertEquals(
             FastMaskWidgetState.Locked,
-            mapToWidgetState(locked = true, session = Session.ACCOUNT, cachedMasks = masks),
+            mapToWidgetState(locked = true, session = Session.ACCOUNT, optedIn = true, cachedMasks = masks),
         )
         assertEquals(
             FastMaskWidgetState.Locked,
-            mapToWidgetState(locked = true, session = Session.SIGNED_OUT, cachedMasks = null),
+            mapToWidgetState(locked = true, session = Session.SIGNED_OUT, optedIn = true, cachedMasks = null),
         )
     }
 
@@ -36,11 +40,11 @@ class FastMaskWidgetStateTest {
         val masks = listOf(mask(id = "1", forDomain = "figma.com"))
         assertEquals(
             FastMaskWidgetState.SignedOut,
-            mapToWidgetState(locked = false, session = Session.SIGNED_OUT, cachedMasks = masks),
+            mapToWidgetState(locked = false, session = Session.SIGNED_OUT, optedIn = true, cachedMasks = masks),
         )
         assertEquals(
             FastMaskWidgetState.Demo,
-            mapToWidgetState(locked = false, session = Session.DEMO, cachedMasks = masks),
+            mapToWidgetState(locked = false, session = Session.DEMO, optedIn = true, cachedMasks = masks),
         )
     }
 
@@ -52,11 +56,11 @@ class FastMaskWidgetStateTest {
         )
         assertEquals(
             FastMaskWidgetState.Empty,
-            mapToWidgetState(locked = false, session = Session.ACCOUNT, cachedMasks = null),
+            mapToWidgetState(locked = false, session = Session.ACCOUNT, optedIn = true, cachedMasks = null),
         )
         assertEquals(
             FastMaskWidgetState.Empty,
-            mapToWidgetState(locked = false, session = Session.ACCOUNT, cachedMasks = inactive),
+            mapToWidgetState(locked = false, session = Session.ACCOUNT, optedIn = true, cachedMasks = inactive),
         )
     }
 
@@ -74,7 +78,7 @@ class FastMaskWidgetStateTest {
             mask(id = "m8", forDomain = "off.com", email = "off@fastmail.com", state = EmailState.DISABLED, createdAt = base.plusSeconds(100)),
         )
 
-        val state = mapToWidgetState(locked = false, session = Session.ACCOUNT, cachedMasks = masks)
+        val state = mapToWidgetState(locked = false, session = Session.ACCOUNT, optedIn = true, cachedMasks = masks)
         val populated = state as FastMaskWidgetState.Populated
 
         assertEquals(MAX_WIDGET_MASKS, populated.masks.size)
@@ -95,21 +99,23 @@ class FastMaskWidgetStateTest {
         )
         val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
 
+        val optedIn = FakeWidgetSetting(show = true)
+
         // Armed lock
         val armedStore = AppLockStore(FakePreferencesDataStore()).apply { setAppLockEnabled(true) }
-        val armedLoader = FastMaskWidgetStateLoader(armedStore, sessionRepo, repo)
+        val armedLoader = FastMaskWidgetStateLoader(armedStore, sessionRepo, repo, optedIn)
         assertEquals(FastMaskWidgetState.Locked, armedLoader.loadState())
 
         // Corrupt type in AppLockStore
         val wrongTypeBacking = FakePreferencesDataStore(
             preferencesOf(stringPreferencesKey("app_lock_enabled") to "corrupt"),
         )
-        val corruptLoader = FastMaskWidgetStateLoader(AppLockStore(wrongTypeBacking), sessionRepo, repo)
+        val corruptLoader = FastMaskWidgetStateLoader(AppLockStore(wrongTypeBacking), sessionRepo, repo, optedIn)
         assertEquals(FastMaskWidgetState.Locked, corruptLoader.loadState())
 
         // IOException in AppLockStore
         val unreadableBacking = FakePreferencesDataStore().apply { readFailure = IOException("disk error") }
-        val unreadableLoader = FastMaskWidgetStateLoader(AppLockStore(unreadableBacking), sessionRepo, repo)
+        val unreadableLoader = FastMaskWidgetStateLoader(AppLockStore(unreadableBacking), sessionRepo, repo, optedIn)
         assertEquals(FastMaskWidgetState.Locked, unreadableLoader.loadState())
     }
 
@@ -123,7 +129,8 @@ class FastMaskWidgetStateTest {
         )
         val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
         val lockStore = AppLockStore(FakePreferencesDataStore())
-        val loader = FastMaskWidgetStateLoader(lockStore, sessionRepo, repo)
+        val optedIn = FakeWidgetSetting(show = true)
+        val loader = FastMaskWidgetStateLoader(lockStore, sessionRepo, repo, optedIn)
 
         val populated = loader.loadState() as FastMaskWidgetState.Populated
         assertEquals(1, populated.masks.size)
@@ -132,5 +139,69 @@ class FastMaskWidgetStateTest {
         sessionRepo.signOut()
         repo.cached = null
         assertEquals(FastMaskWidgetState.SignedOut, loader.loadState())
+    }
+
+    private fun signedInRepo() = FakeMaskedEmailRepository(
+        cached = CachedMasks(masks = listOf(mask(id = "1", forDomain = "figma.com")), cachedAt = Instant.EPOCH),
+    )
+
+    @Test
+    fun `state loader shows no address by default, even with masks cached`() = runTest {
+        val loader = FastMaskWidgetStateLoader(
+            AppLockStore(FakePreferencesDataStore()),
+            FakeSessionRepository(initial = Session.ACCOUNT),
+            signedInRepo(),
+            FakeWidgetSetting(),
+        )
+
+        assertEquals(FastMaskWidgetState.CreateOnly, loader.loadState())
+    }
+
+    @Test
+    fun `switching the list on shows addresses and switching it off removes them`() = runTest {
+        val setting = FakeWidgetSetting()
+        val loader = FastMaskWidgetStateLoader(
+            AppLockStore(FakePreferencesDataStore()),
+            FakeSessionRepository(initial = Session.ACCOUNT),
+            signedInRepo(),
+            setting,
+        )
+
+        setting.setShowAddresses(true)
+        assertEquals(listOf("1"), (loader.loadState() as FastMaskWidgetState.Populated).masks.map { it.id })
+
+        setting.setShowAddresses(false)
+        assertEquals(FastMaskWidgetState.CreateOnly, loader.loadState())
+    }
+
+    @Test
+    fun `turning app lock on hides an opted in list`() = runTest {
+        val lockStore = AppLockStore(FakePreferencesDataStore())
+        val loader = FastMaskWidgetStateLoader(
+            lockStore,
+            FakeSessionRepository(initial = Session.ACCOUNT),
+            signedInRepo(),
+            FakeWidgetSetting(show = true),
+        )
+
+        lockStore.setAppLockEnabled(true)
+
+        assertEquals(FastMaskWidgetState.Locked, loader.loadState())
+    }
+
+    @Test
+    fun `an unreadable opt in counts as off`() = runTest {
+        val unreadable = object : WidgetSetting {
+            override val showAddresses: Flow<Boolean> = flow { throw IOException("disk error") }
+            override suspend fun setShowAddresses(show: Boolean) = Unit
+        }
+        val loader = FastMaskWidgetStateLoader(
+            AppLockStore(FakePreferencesDataStore()),
+            FakeSessionRepository(initial = Session.ACCOUNT),
+            signedInRepo(),
+            unreadable,
+        )
+
+        assertEquals(FastMaskWidgetState.CreateOnly, loader.loadState())
     }
 }

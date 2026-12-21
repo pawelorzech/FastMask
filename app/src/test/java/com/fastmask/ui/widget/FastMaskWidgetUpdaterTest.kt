@@ -9,6 +9,7 @@ import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePreferencesDataStore
 import com.fastmask.testutil.FakeSessionRepository
+import com.fastmask.testutil.FakeWidgetSetting
 import com.fastmask.testutil.mask
 import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,7 +40,7 @@ class FastMaskWidgetUpdaterTest {
     }
 
     @Test
-    fun `refreshes widgets on repository changes, cache updates, sign out, and app lock changes`() = runTest {
+    fun `refreshes widgets on repository changes, cache updates, sign out, app lock and the list switch`() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val repo = FakeMaskedEmailRepository()
         val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
@@ -52,6 +53,7 @@ class FastMaskWidgetUpdaterTest {
             legacyReader = noOpLegacyReader,
         )
 
+        val widgetSetting = FakeWidgetSetting(show = true)
         var updateCount = 0
         val updater = FastMaskWidgetUpdater(
             appScope = backgroundScope,
@@ -60,30 +62,36 @@ class FastMaskWidgetUpdaterTest {
             maskedEmailCache = cache,
             sessionRepository = sessionRepo,
             appLockStore = lockStore,
+            widgetSetting = widgetSetting,
             updateWidgets = { updateCount++ },
         )
 
         updater.startObserving()
-        assertEquals(0, updateCount)
+        // Once at start, so a widget drawn before the process died cannot stay stale.
+        assertEquals(1, updateCount)
 
         // 1. Repository mutation (e.g. Quick Mask creation or edit)
         repo.emitChange(MaskedEmailChange.Upserted(mask(id = "1", forDomain = "figma.com")))
-        assertEquals(1, updateCount)
+        assertEquals(2, updateCount)
 
         // 2. Cache refresh / snapshot update
         cache.refresh(owner = "owner-1") { Result.success(listOf(mask(id = "1"))) }
-        assertEquals(2, updateCount)
+        assertEquals(3, updateCount)
 
         // 3. App Lock armed
         lockStore.setAppLockEnabled(true)
-        assertEquals(3, updateCount)
+        assertEquals(4, updateCount)
 
         // 4. Sign out
         sessionRepo.signOut()
-        assertEquals(4, updateCount)
+        assertEquals(5, updateCount)
 
         // 5. Cache clear (sign-out cleanup)
         cache.clear()
-        assertEquals(5, updateCount)
+        assertEquals(6, updateCount)
+
+        // 6. Address list switched off
+        widgetSetting.setShowAddresses(false)
+        assertEquals(7, updateCount)
     }
 }

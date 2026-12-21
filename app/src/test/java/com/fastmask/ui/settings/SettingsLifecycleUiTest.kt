@@ -21,6 +21,7 @@ import com.fastmask.testutil.FakeNotificationPromptSetting
 import com.fastmask.testutil.FakeNotificationStatusProvider
 import com.fastmask.testutil.FakeProRepository
 import com.fastmask.testutil.FakeSessionRepository
+import com.fastmask.testutil.FakeWidgetSetting
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.ui.theme.FastMaskTheme
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -70,6 +71,7 @@ class SettingsLifecycleUiTest {
             crashReportingSetting = crashReportingSetting,
             notificationPromptSetting = FakeNotificationPromptSetting(),
             notificationStatusProvider = FakeNotificationStatusProvider(),
+            widgetSetting = FakeWidgetSetting(),
         )
         val lifecycleOwner = TestLifecycleOwner(Lifecycle.State.STARTED)
 

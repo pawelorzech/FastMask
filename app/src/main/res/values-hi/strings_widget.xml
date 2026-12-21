@@ -1,22 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_label">FastMask</string>
-    <string name="widget_description">अपनी होम स्क्रीन से नए मास्क्ड पते बनाएँ और हाल के सक्रिय मास्क कॉपी करें।</string>
+    <string name="widget_description">अपनी होम स्क्रीन से नया मास्क्ड पता बनाएँ।</string>
     <string name="widget_new_mask">नया मास्क</string>
     <string name="widget_refresh_cd">मास्क रीफ़्रेश करें</string>
     <string name="widget_copy_cd">%1$s मास्क कॉपी करें</string>
-    <string name="widget_copied_toast">निजी क्लिपबोर्ड पर कॉपी किया गया</string>
-    <string name="widget_footer_caption">निजी क्लिपबोर्ड के लिए कॉपी पर टैप करें</string>
+    <string name="widget_copied_toast">पता कॉपी हो गया</string>
     <string name="widget_empty_title">अभी कोई सक्रिय मास्क नहीं है</string>
     <string name="widget_empty_subtitle">अपना पहला मास्क्ड पता बनाने के लिए नया मास्क पर टैप करें।</string>
     <string name="widget_locked_title">FastMask लॉक है</string>
-    <string name="widget_locked_subtitle">अपने मास्क्ड पते देखने या कॉपी करने के लिए FastMask अनलॉक करें।</string>
+    <string name="widget_locked_subtitle">ऐप लॉक चालू है, इसलिए विजेट कोई पता नहीं दिखाता।</string>
     <string name="widget_signed_out_title">FastMask में साइन इन करें</string>
-    <string name="widget_signed_out_subtitle">होम स्क्रीन से मास्क बनाने और कॉपी करने के लिए Fastmail से साइन इन करें।</string>
+    <string name="widget_signed_out_subtitle">होम स्क्रीन से मास्क बनाने के लिए Fastmail से साइन इन करें।</string>
     <string name="widget_sign_in_action">साइन इन</string>
     <string name="settings_quick_access_widget_title">होम स्क्रीन विजेट</string>
-    <string name="settings_quick_access_widget_description">अपनी होम स्क्रीन पर त्वरित मास्क और हाल के मास्क का विजेट जोड़ें</string>
+    <string name="settings_quick_access_widget_description">अपनी होम स्क्रीन पर नया मास्क विजेट जोड़ें</string>
     <string name="settings_quick_access_widget_manual_summary">अपनी होम स्क्रीन के विजेट पिकर से FastMask विजेट जोड़ें</string>
     <string name="settings_quick_access_widget_manual_instructions">आपका लॉन्चर एक-टैप विजेट पिनिंग का समर्थन नहीं करता। होम स्क्रीन की खाली जगह पर दबाकर रखें, विजेट खोलें और FastMask को खींचकर रखें।</string>
     <string name="settings_quick_access_widget_requested">विजेट आपकी होम स्क्रीन पर रखने के लिए तैयार है</string>
+    <string name="settings_widget_addresses_title">विजेट में पते दिखाएँ</string>
+    <string name="settings_widget_addresses_description">हाल के मास्क होम स्क्रीन पर दिखते हैं, जिन्हें स्क्रीन देखने वाला कोई भी देख सकता है। सूची देखने के लिए विजेट का आकार बदलें।</string>
+    <string name="settings_widget_addresses_app_lock">ऐप लॉक चालू रहने पर पते छिपे रहते हैं</string>
+    <string name="widget_hidden_title">पते छिपे हुए हैं</string>
+    <string name="widget_hidden_subtitle">आप FastMask सेटिंग में सूची चालू कर सकते हैं।</string>
 </resources>

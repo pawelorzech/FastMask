@@ -6,6 +6,9 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Home screen widget that creates a new mask. Listing and copying recent addresses on it is opt-in (Settings, off by default) and never happens while app lock is on.
+
 ## [1.19.0] — 2026-12-20
 
 ### Added

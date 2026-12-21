@@ -144,8 +144,6 @@ class QuickMaskRunner internal constructor(
         openExternalIntent(context, intent)
     }
 
-    fun createFromWidget() = createFromShortcut()
-
     /**
      * Validates and consumes a one-time in-process handoff [nonce] after
      * [com.fastmask.ui.lock.AppLockGate] unlocks, then runs authenticated Quick Mask

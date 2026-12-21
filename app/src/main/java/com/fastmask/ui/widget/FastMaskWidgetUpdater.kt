@@ -1,5 +1,7 @@
 package com.fastmask.ui.widget
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import androidx.glance.appwidget.updateAll
 import com.fastmask.core.ApplicationScope
@@ -9,6 +11,7 @@ import com.fastmask.data.local.AppLockStore
 import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.WidgetSetting
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -18,14 +21,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
  * Keeps all placed [FastMaskWidget] instances synchronized with mask mutations,
- * cache updates, sign-out / session changes, and App Lock state changes.
+ * cache updates, sign-out / session changes, App Lock and the address list switch.
  */
 @Singleton
 class FastMaskWidgetUpdater internal constructor(
@@ -35,6 +40,7 @@ class FastMaskWidgetUpdater internal constructor(
     private val maskedEmailCache: MaskedEmailCache,
     private val sessionRepository: SessionRepository,
     private val appLockStore: AppLockStore,
+    private val widgetSetting: WidgetSetting,
     private val updateWidgets: suspend () -> Unit,
 ) {
     @Inject
@@ -46,6 +52,7 @@ class FastMaskWidgetUpdater internal constructor(
         maskedEmailCache: MaskedEmailCache,
         sessionRepository: SessionRepository,
         appLockStore: AppLockStore,
+        widgetSetting: WidgetSetting,
     ) : this(
         appScope = appScope,
         ioDispatcher = ioDispatcher,
@@ -53,7 +60,13 @@ class FastMaskWidgetUpdater internal constructor(
         maskedEmailCache = maskedEmailCache,
         sessionRepository = sessionRepository,
         appLockStore = appLockStore,
-        updateWidgets = { FastMaskWidget().updateAll(context) },
+        widgetSetting = widgetSetting,
+        updateWidgets = {
+            // Nothing placed (the common case): leave Glance and WorkManager alone.
+            val receiver = ComponentName(context, FastMaskWidgetReceiver::class.java)
+            val placed = AppWidgetManager.getInstance(context)?.getAppWidgetIds(receiver)
+            if (placed != null && placed.isNotEmpty()) FastMaskWidget().updateAll(context)
+        },
     )
 
     private val observing = AtomicBoolean(false)
@@ -63,12 +76,19 @@ class FastMaskWidgetUpdater internal constructor(
 
     fun startObserving() {
         if (!observing.compareAndSet(false, true)) return
+        // Everything that decides whether an address may be on screen. The first value
+        // refreshes too, so a widget drawn before the process died cannot stay stale.
+        val visibility = combine(
+            sessionRepository.session,
+            appLockStore.appLockEnabled,
+            widgetSetting.showAddresses,
+            ::Triple,
+        ).distinctUntilChanged().map { }
         appScope.launch(ioDispatcher) {
             merge(
-                maskedEmailRepository.changes,
+                maskedEmailRepository.changes.map { },
                 maskedEmailCache.snapshotUpdates,
-                sessionRepository.session.drop(1),
-                appLockStore.appLockEnabled.drop(1),
+                visibility,
             ).collect {
                 refreshAll()
             }

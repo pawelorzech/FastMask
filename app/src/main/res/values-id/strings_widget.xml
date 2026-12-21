@@ -1,22 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_label">FastMask</string>
-    <string name="widget_description">Buat alamat bertopeng baru dan salin mask aktif terbaru langsung dari layar utama Anda.</string>
+    <string name="widget_description">Buat alamat bertopeng baru dari layar utama Anda.</string>
     <string name="widget_new_mask">Mask baru</string>
     <string name="widget_refresh_cd">Muat ulang mask</string>
     <string name="widget_copy_cd">Salin mask %1$s</string>
-    <string name="widget_copied_toast">Disalin ke papan klip privat</string>
-    <string name="widget_footer_caption">Ketuk salin untuk papan klip privat</string>
+    <string name="widget_copied_toast">Alamat disalin</string>
     <string name="widget_empty_title">Belum ada mask aktif</string>
     <string name="widget_empty_subtitle">Ketuk Mask baru untuk membuat alamat bertopeng pertama Anda.</string>
     <string name="widget_locked_title">FastMask terkunci</string>
-    <string name="widget_locked_subtitle">Buka kunci FastMask untuk melihat atau menyalin alamat bertopeng Anda.</string>
+    <string name="widget_locked_subtitle">Kunci aplikasi aktif, jadi widget tidak menampilkan alamat.</string>
     <string name="widget_signed_out_title">Masuk ke FastMask</string>
-    <string name="widget_signed_out_subtitle">Masuk dengan Fastmail untuk membuat dan menyalin mask dari layar utama.</string>
+    <string name="widget_signed_out_subtitle">Masuk dengan Fastmail untuk membuat mask dari layar utama.</string>
     <string name="widget_sign_in_action">Masuk</string>
     <string name="settings_quick_access_widget_title">Widget layar utama</string>
-    <string name="settings_quick_access_widget_description">Tambahkan widget adaptif Mask Cepat dan mask terbaru ke layar utama Anda</string>
+    <string name="settings_quick_access_widget_description">Tambahkan widget mask baru ke layar utama Anda</string>
     <string name="settings_quick_access_widget_manual_summary">Tambahkan widget FastMask dari pemilih widget di layar utama Anda</string>
     <string name="settings_quick_access_widget_manual_instructions">Peluncur Anda tidak mendukung penyematan widget sekali ketuk. Sentuh dan tahan area kosong di layar utama, buka Widget, lalu seret FastMask ke layar utama.</string>
     <string name="settings_quick_access_widget_requested">Widget siap ditempatkan di layar utama Anda</string>
+    <string name="settings_widget_addresses_title">Tampilkan alamat di widget</string>
+    <string name="settings_widget_addresses_description">Menampilkan mask terbaru di layar utama bagi siapa pun yang melihatnya. Ubah ukuran widget untuk melihat daftarnya.</string>
+    <string name="settings_widget_addresses_app_lock">Alamat tetap tersembunyi selama kunci aplikasi aktif</string>
+    <string name="widget_hidden_title">Alamat disembunyikan</string>
+    <string name="widget_hidden_subtitle">Anda bisa mengaktifkan daftar di setelan FastMask.</string>
 </resources>

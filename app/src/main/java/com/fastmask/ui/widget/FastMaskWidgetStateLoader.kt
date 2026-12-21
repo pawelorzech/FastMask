@@ -5,8 +5,10 @@ import com.fastmask.data.local.AppLockStore
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.WidgetSetting
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.flow.first
 
 /**
  * Loads the current [FastMaskWidgetState] directly from [AppLockStore],
@@ -20,6 +22,7 @@ class FastMaskWidgetStateLoader @Inject constructor(
     private val appLockStore: AppLockStore,
     private val sessionRepository: SessionRepository,
     private val maskedEmailRepository: MaskedEmailRepository,
+    private val widgetSetting: WidgetSetting,
 ) {
     internal suspend fun loadState(): FastMaskWidgetState {
         val locked = runSuspendCatching { appLockStore.lockAtLaunch() }.getOrElse { true }
@@ -27,12 +30,14 @@ class FastMaskWidgetStateLoader @Inject constructor(
 
         val session = runSuspendCatching { sessionRepository.current() }
             .getOrElse { Session.SIGNED_OUT }
-        if (session != Session.ACCOUNT) {
-            return mapToWidgetState(locked = false, session = session, cachedMasks = null)
+        val optedIn = runSuspendCatching { widgetSetting.showAddresses.first() }.getOrDefault(false)
+        // The cache is not even read unless the addresses may be drawn.
+        if (!widgetMayShowAddresses(locked = false, session = session, optedIn = optedIn)) {
+            return mapToWidgetState(locked = false, session = session, optedIn = optedIn, cachedMasks = null)
         }
 
         val cached = runSuspendCatching { maskedEmailRepository.cachedMaskedEmails()?.masks }
             .getOrNull()
-        return mapToWidgetState(locked = false, session = session, cachedMasks = cached)
+        return mapToWidgetState(locked = false, session = session, optedIn = true, cachedMasks = cached)
     }
 }

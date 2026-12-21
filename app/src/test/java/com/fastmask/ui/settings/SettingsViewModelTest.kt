@@ -8,6 +8,7 @@ import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.testutil.FakeAccentSetting
+import com.fastmask.testutil.FakeWidgetSetting
 import com.fastmask.testutil.FakeAppLockSetting
 import com.fastmask.testutil.FakeCrashReportingSetting
 import com.fastmask.testutil.FakeLanguageSetting
@@ -78,6 +79,7 @@ class SettingsViewModelTest {
             crashReportingSetting = crashReportingSetting,
             notificationPromptSetting = notificationPromptSetting,
             notificationStatusProvider = notificationStatusProvider,
+            widgetSetting = FakeWidgetSetting(),
         )
 
     private fun SettingsViewModel.requestAndConfirmExport() {

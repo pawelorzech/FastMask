@@ -18,6 +18,7 @@ import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.WidgetSetting
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -44,6 +45,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindMaskSortSetting(impl: SettingsDataStore): MaskSortSetting
+
+    @Binds
+    abstract fun bindWidgetSetting(impl: SettingsDataStore): WidgetSetting
 
     @Binds
     abstract fun bindLanguageSetting(impl: LanguageSettings): LanguageSetting

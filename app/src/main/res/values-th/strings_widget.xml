@@ -1,22 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="widget_label">FastMask</string>
-    <string name="widget_description">สร้างอีเมลซ่อนตัวใหม่และคัดลอกมาสก์ที่ใช้งานล่าสุดจากหน้าจอหลักของคุณ</string>
+    <string name="widget_description">สร้างที่อยู่ซ่อนตัวใหม่จากหน้าจอหลักของคุณ</string>
     <string name="widget_new_mask">สร้างมาสก์ใหม่</string>
     <string name="widget_refresh_cd">รีเฟรชมาสก์</string>
     <string name="widget_copy_cd">คัดลอกมาสก์ %1$s</string>
-    <string name="widget_copied_toast">คัดลอกไปยังคลิปบอร์ดส่วนตัวแล้ว</string>
-    <string name="widget_footer_caption">แตะคัดลอกสำหรับคลิปบอร์ดส่วนตัว</string>
+    <string name="widget_copied_toast">คัดลอกที่อยู่แล้ว</string>
     <string name="widget_empty_title">ยังไม่มีมาสก์ที่ใช้งานอยู่</string>
     <string name="widget_empty_subtitle">แตะสร้างมาสก์ใหม่เพื่อสร้างที่อยู่ซ่อนตัวแรกของคุณ</string>
     <string name="widget_locked_title">FastMask ถูกล็อกอยู่</string>
-    <string name="widget_locked_subtitle">ปลดล็อก FastMask เพื่อดูหรือคัดลอกที่อยู่ซ่อนตัวของคุณ</string>
+    <string name="widget_locked_subtitle">เปิดการล็อกแอปอยู่ วิดเจ็ตจึงไม่แสดงที่อยู่</string>
     <string name="widget_signed_out_title">ลงชื่อเข้าใช้ FastMask</string>
-    <string name="widget_signed_out_subtitle">ลงชื่อเข้าใช้ด้วย Fastmail เพื่อสร้างและคัดลอกมาสก์จากหน้าจอหลัก</string>
+    <string name="widget_signed_out_subtitle">ลงชื่อเข้าใช้ด้วย Fastmail เพื่อสร้างมาสก์จากหน้าจอหลัก</string>
     <string name="widget_sign_in_action">ลงชื่อเข้าใช้</string>
     <string name="settings_quick_access_widget_title">วิดเจ็ตหน้าจอหลัก</string>
-    <string name="settings_quick_access_widget_description">เพิ่มวิดเจ็ตสร้างมาสก์ด่วนและมาสก์ล่าสุดแบบปรับขนาดได้บนหน้าจอหลัก</string>
+    <string name="settings_quick_access_widget_description">เพิ่มวิดเจ็ตสร้างมาสก์ใหม่บนหน้าจอหลัก</string>
     <string name="settings_quick_access_widget_manual_summary">เพิ่มวิดเจ็ต FastMask จากตัวเลือกวิดเจ็ตบนหน้าจอหลัก</string>
     <string name="settings_quick_access_widget_manual_instructions">ตัวเปิดแอปของคุณไม่รองรับการปักหมุดวิดเจ็ตด้วยการแตะครั้งเดียว กดค้างที่พื้นที่ว่างบนหน้าจอหลัก เปิดวิดเจ็ต แล้วลาก FastMask มาวาง</string>
     <string name="settings_quick_access_widget_requested">วิดเจ็ตพร้อมวางบนหน้าจอหลักของคุณแล้ว</string>
+    <string name="settings_widget_addresses_title">แสดงที่อยู่ในวิดเจ็ต</string>
+    <string name="settings_widget_addresses_description">แสดงมาสก์ล่าสุดบนหน้าจอหลักให้ทุกคนที่เห็นหน้าจอ ปรับขนาดวิดเจ็ตเพื่อดูรายการ</string>
+    <string name="settings_widget_addresses_app_lock">ที่อยู่จะถูกซ่อนขณะเปิดการล็อกแอป</string>
+    <string name="widget_hidden_title">ที่อยู่ถูกซ่อนอยู่</string>
+    <string name="widget_hidden_subtitle">คุณเปิดรายการได้ในการตั้งค่า FastMask</string>
 </resources>
