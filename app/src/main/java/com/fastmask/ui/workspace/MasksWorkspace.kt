@@ -63,6 +63,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.fastmask.R
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.domain.model.EmailState
+import com.fastmask.quickmask.QuickMaskPostUnlockState
 import com.fastmask.ui.adaptive.FastMaskAdaptiveInfo
 import com.fastmask.ui.adaptive.FastMaskAdaptiveRules
 import com.fastmask.ui.adaptive.currentFastMaskAdaptiveInfo
@@ -85,6 +86,10 @@ fun MasksWorkspace(
     onReauthenticate: () -> Unit,
     externalPendingResult: ListResult? = null,
     onExternalResultConsumed: (ListResult) -> Unit = {},
+    externalPendingDetailId: String? = null,
+    onExternalDetailConsumed: (String) -> Unit = {},
+    quickMaskPostUnlockState: QuickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
+    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit = {},
     workspaceViewModel: WorkspaceViewModel = hiltViewModel(),
     listViewModel: MaskedEmailListViewModel = hiltViewModel(),
     modifier: Modifier = Modifier,
@@ -160,6 +165,13 @@ fun MasksWorkspace(
         if (externalPendingResult != null) {
             workspaceViewModel.postListResult(externalPendingResult)
             onExternalResultConsumed(externalPendingResult)
+        }
+    }
+
+    LaunchedEffect(externalPendingDetailId) {
+        if (externalPendingDetailId != null) {
+            selectEmail(externalPendingDetailId)
+            onExternalDetailConsumed(externalPendingDetailId)
         }
     }
 
@@ -294,6 +306,8 @@ fun MasksWorkspace(
                     onReauthenticate = onReauthenticate,
                     pendingResult = workspacePendingResult,
                     onResultConsumed = workspaceViewModel::consumeListResult,
+                    quickMaskPostUnlockState = quickMaskPostUnlockState,
+                    onQuickMaskPostUnlockStateConsumed = onQuickMaskPostUnlockStateConsumed,
                     selectedEmailId = if (!isSinglePane) selectedEmailId else null,
                     inPane = true,
                     onRandomCreated = { id, _ ->
