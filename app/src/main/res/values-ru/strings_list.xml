@@ -22,4 +22,8 @@
     <string name="list_sort_direction_z_to_a">От Z до A</string>
     <string name="list_sort_direction_active_first">Сначала активные</string>
     <string name="list_sort_direction_archived_first">Сначала архивные</string>
+    <string name="filter_pinned">Закреплённые</string>
+    <string name="list_section_pinned">Закреплённые</string>
+    <string name="action_pin">Закрепить</string>
+    <string name="action_unpin">Открепить</string>
 </resources>

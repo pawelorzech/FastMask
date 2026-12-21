@@ -29,6 +29,8 @@ internal class ListSyncCoordinator(
     private val awaitEmailsApplied: suspend (List<MaskedEmail>) -> Unit = { emails ->
         uiState.update { it.copy(emails = emails) }
     },
+    private val onFreshFetch: suspend (List<MaskedEmail>) -> Unit = {},
+    private val onDestroyed: (String) -> Unit = {},
 ) {
     private val _emailsFlow = MutableStateFlow<List<MaskedEmail>>(emptyList())
     val emailsFlow: StateFlow<List<MaskedEmail>> = _emailsFlow.asStateFlow()
@@ -92,6 +94,7 @@ internal class ListSyncCoordinator(
                 _emailsFlow.update { emails ->
                     emails.applyDelta(change)
                 }
+                onDestroyed(change.id)
             }
             MaskedEmailChange.FullRefresh -> refreshMaskedEmails()
         }
@@ -111,6 +114,7 @@ internal class ListSyncCoordinator(
         }
         fetchInFlight = false
         pendingDeltas.clear()
+        if (cachedAt == null) onFreshFetch(reconciled)
         onRefreshMinuteEpoch()
         if (reconciled != _emailsFlow.value) {
             _emailsFlow.value = reconciled

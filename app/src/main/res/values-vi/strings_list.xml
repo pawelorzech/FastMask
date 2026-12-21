@@ -22,4 +22,8 @@
     <string name="list_sort_direction_z_to_a">Z đến A</string>
     <string name="list_sort_direction_active_first">Đang hoạt động trước</string>
     <string name="list_sort_direction_archived_first">Đã lưu trữ trước</string>
+    <string name="filter_pinned">Đã ghim</string>
+    <string name="list_section_pinned">Đã ghim</string>
+    <string name="action_pin">Ghim</string>
+    <string name="action_unpin">Bỏ ghim</string>
 </resources>

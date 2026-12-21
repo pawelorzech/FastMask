@@ -22,4 +22,8 @@
     <string name="list_sort_direction_z_to_a">Z ถึง A</string>
     <string name="list_sort_direction_active_first">ใช้งานอยู่ก่อน</string>
     <string name="list_sort_direction_archived_first">เก็บถาวรก่อน</string>
+    <string name="filter_pinned">ปักหมุดแล้ว</string>
+    <string name="list_section_pinned">ปักหมุดแล้ว</string>
+    <string name="action_pin">ปักหมุด</string>
+    <string name="action_unpin">เลิกปักหมุด</string>
 </resources>

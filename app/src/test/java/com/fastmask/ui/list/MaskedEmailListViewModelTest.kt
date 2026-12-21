@@ -18,6 +18,7 @@ import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.mask
 import java.io.IOException
@@ -48,8 +49,9 @@ class MaskedEmailListViewModelTest {
         repo: FakeMaskedEmailRepository,
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
         sortSetting: FakeMaskSortSetting = FakeMaskSortSetting(),
+        pinnedRepo: FakePinnedMasksRepository = FakePinnedMasksRepository(),
         defaultDispatcher: CoroutineDispatcher = mainDispatcherRule.dispatcher,
-    ) = MaskedEmailListViewModel(repo, session, sortSetting, savedStateHandle, defaultDispatcher)
+    ) = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, savedStateHandle, defaultDispatcher)
 
     private val t1: Instant = Instant.parse("2026-01-01T10:00:00Z")
     private val t2: Instant = Instant.parse("2026-02-01T10:00:00Z")
@@ -1551,5 +1553,122 @@ class MaskedEmailListViewModelTest {
 
         assertEquals(listOf(MaskTimeSection.THIS_WEEK.titleRes), viewModel.uiState.value.sections.map { it.titleRes })
         collector.cancel()
+    }
+
+    // --- local pinned masks ------------------------------------------------
+
+    @Test
+    fun `togglePin updates pinnedIds filter counts and leading Pinned section`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED, createdAt = t3),
+                mask("m2", state = EmailState.DISABLED, createdAt = t2),
+            ),
+        )
+        val pinnedRepo = FakePinnedMasksRepository()
+        val viewModel = vm(repo, pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        assertEquals(0, viewModel.uiState.value.filterCounts[EmailFilter.PINNED])
+
+        viewModel.togglePin(mask("m2", state = EmailState.DISABLED, createdAt = t2))
+        advanceUntilIdle()
+
+        assertEquals(setOf("m2"), viewModel.uiState.value.pinnedIds)
+        assertEquals(1, viewModel.uiState.value.filterCounts[EmailFilter.PINNED])
+        assertEquals(R.string.list_section_pinned, viewModel.uiState.value.sections.first().titleRes)
+        assertEquals(listOf("m2"), viewModel.uiState.value.sections.first().items.map { it.id })
+
+        viewModel.togglePin(mask("m2", state = EmailState.DISABLED, createdAt = t2))
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.pinnedIds.isEmpty())
+        assertEquals(0, viewModel.uiState.value.filterCounts[EmailFilter.PINNED])
+    }
+
+    @Test
+    fun `togglePin succeeds offline when showing cached masks without network error`() = runTest {
+        val cachedMask = mask("m1", state = EmailState.ENABLED, createdAt = t1)
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(cachedMask),
+            cached = CachedMasks(masks = listOf(cachedMask), cachedAt = t1),
+            failure = IOException("offline"),
+        )
+        val pinnedRepo = FakePinnedMasksRepository()
+        val viewModel = vm(repo, pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.cachedAt != null)
+        viewModel.dismissError()
+
+        viewModel.togglePin(cachedMask)
+        advanceUntilIdle()
+
+        assertEquals(setOf("m1"), viewModel.uiState.value.pinnedIds)
+        assertEquals(null, viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `live refresh prunes stale pinned IDs while cached seed preserves them`() = runTest {
+        val m1 = mask("m1", state = EmailState.ENABLED, createdAt = t1)
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(m1),
+            cached = CachedMasks(masks = listOf(m1), cachedAt = t1),
+            failure = IOException("offline"),
+        )
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1", "stale"))
+        val viewModel = vm(repo, pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        // Cached load only (network failed): must NOT prune "stale" yet.
+        assertEquals(setOf("m1", "stale"), pinnedRepo.pinnedIds.value)
+
+        // Now go online and refresh: live refresh prunes "stale".
+        repo.failure = null
+        viewModel.refreshMaskedEmails()
+        advanceUntilIdle()
+
+        assertEquals(setOf("m1"), pinnedRepo.pinnedIds.value)
+        assertEquals(setOf("m1"), viewModel.uiState.value.pinnedIds)
+    }
+
+    @Test
+    fun `pinned filter combines with search and excludes deleted masks`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", description = "Bank", state = EmailState.ENABLED, createdAt = t3),
+                mask("m2", description = "Shop", state = EmailState.DISABLED, createdAt = t2),
+                mask("m3", description = "Bank archived", state = EmailState.DELETED, createdAt = t1),
+            ),
+        )
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1", "m2", "m3"))
+        val viewModel = vm(repo, pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        assertEquals(2, viewModel.uiState.value.filterCounts[EmailFilter.PINNED])
+
+        viewModel.onFilterChange(EmailFilter.PINNED)
+        advanceUntilIdle()
+        assertEquals(listOf("m1", "m2"), viewModel.uiState.value.filteredEmails.map { it.id })
+        assertTrue(viewModel.uiState.value.sections.none { it.titleRes == R.string.list_section_pinned })
+
+        viewModel.onSearchQueryChange("bank")
+        advanceUntilIdle()
+        assertEquals(listOf("m1"), viewModel.uiState.value.filteredEmails.map { it.id })
+    }
+
+    @Test
+    fun `destroyed mask delta prunes its pinned ID`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.DELETED, createdAt = t1)),
+        )
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1"))
+        val viewModel = vm(repo, pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        repo.destroyMaskedEmail("m1")
+        advanceUntilIdle()
+
+        assertTrue(pinnedRepo.pinnedIds.value.isEmpty())
     }
 }

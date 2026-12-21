@@ -9,6 +9,7 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.MainDispatcherRule
 import java.time.Instant
@@ -80,7 +81,14 @@ class MaskedEmailListPerformanceTest {
         val repo = FakeMaskedEmailRepository(emails = masks)
         val session = FakeSessionRepository(initial = Session.ACCOUNT)
         val bgDispatcher = CountingDispatcher(StandardTestDispatcher(testScheduler))
-        val viewModel = MaskedEmailListViewModel(repo, session, FakeMaskSortSetting(), SavedStateHandle(), bgDispatcher)
+        val viewModel = MaskedEmailListViewModel(
+            repo,
+            session,
+            FakeMaskSortSetting(),
+            FakePinnedMasksRepository(),
+            SavedStateHandle(),
+            bgDispatcher,
+        )
         viewModel.clockMillis = { now.toEpochMilli() }
         advanceUntilIdle()
 

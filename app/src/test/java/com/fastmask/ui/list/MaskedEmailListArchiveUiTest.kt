@@ -19,6 +19,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.Session
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.mask
 import com.fastmask.ui.adaptive.ProvideFastMaskAdaptiveInfo
@@ -47,6 +48,7 @@ class MaskedEmailListArchiveUiTest {
             maskedEmailRepository = repo,
             sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
             maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = Dispatchers.Unconfined,
         )

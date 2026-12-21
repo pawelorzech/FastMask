@@ -22,4 +22,8 @@
     <string name="list_sort_direction_z_to_a">Z to A</string>
     <string name="list_sort_direction_active_first">Active first</string>
     <string name="list_sort_direction_archived_first">Archived first</string>
+    <string name="filter_pinned">Pinned</string>
+    <string name="list_section_pinned">Pinned</string>
+    <string name="action_pin">Pin</string>
+    <string name="action_unpin">Unpin</string>
 </resources>

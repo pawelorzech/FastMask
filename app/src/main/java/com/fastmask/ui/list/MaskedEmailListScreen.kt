@@ -152,6 +152,7 @@ fun MaskedEmailListScreen(
                 onCopy = snackbarCoordinator.onRowCopy,
                 onLongClick = { viewModel.enterSelectionMode(it.id) },
                 onToggleSelection = { viewModel.toggleSelection(it.id) },
+                onTogglePin = viewModel::togglePin,
                 onToggleState = viewModel::toggleMaskState,
                 onRequestArchive = viewModel::archiveMask,
             ),
