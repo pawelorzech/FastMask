@@ -124,7 +124,9 @@ class MaskedEmailListSelectionUiTest {
         assertEquals(null, openedId)
         composeRule.onNodeWithText("2 selected").assertIsDisplayed()
 
-        // Tap Archive button in bottom bulk bar.
+        // Verify unified action labels and tap Archive button in bottom bulk bar.
+        composeRule.onNodeWithText("Turn on").assertIsDisplayed()
+        composeRule.onNodeWithText("Turn off").assertIsDisplayed()
         composeRule.onNodeWithText("Archive").performClick()
         assertTrue(archiveRequested)
 
@@ -193,7 +195,7 @@ class MaskedEmailListSelectionUiTest {
         composeRule.onNodeWithText("m2@fastmail.com").performClick()
         composeRule.onNodeWithText("2 selected").assertIsDisplayed()
 
-        composeRule.onNodeWithText("Disable").performClick()
+        composeRule.onNodeWithText("Turn off").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.isBulkUpdating }
 
         // Press system Back while the bulk update is in flight.
@@ -314,7 +316,7 @@ class MaskedEmailListSelectionUiTest {
         composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.emails.size == 2 }
         composeRule.onNodeWithText("m1@fastmail.com").performTouchInput { longClick() }
         composeRule.onNodeWithText("m2@fastmail.com").performClick()
-        composeRule.onNodeWithText("Disable").performClick()
+        composeRule.onNodeWithText("Turn off").performClick()
 
         composeRule.waitUntil(timeoutMillis = 5_000) { repo.batchUpdateCalls == 1 }
         composeRule.onNodeWithText("2 masks disabled").assertIsDisplayed()
@@ -368,8 +370,8 @@ class MaskedEmailListSelectionUiTest {
 
         composeRule.onNodeWithTag("bulk_offline_hint").assertIsDisplayed()
         composeRule.onNodeWithText("Offline · Reconnect to update selected masks").assertIsDisplayed()
-        composeRule.onNodeWithText("Enable").assertIsNotEnabled()
-        composeRule.onNodeWithText("Disable").assertIsNotEnabled()
+        composeRule.onNodeWithText("Turn on").assertIsNotEnabled()
+        composeRule.onNodeWithText("Turn off").assertIsNotEnabled()
         composeRule.onNodeWithText("Archive").assertIsNotEnabled()
 
         cachedAt = null
