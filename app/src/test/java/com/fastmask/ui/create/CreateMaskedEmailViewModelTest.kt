@@ -15,7 +15,10 @@ import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.repository.MaskedEmailRepository
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.launch
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -33,7 +36,11 @@ class CreateMaskedEmailViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private fun vm(repo: FakeMaskedEmailRepository, forDomain: String? = null) =
+    private fun vm(
+        repo: FakeMaskedEmailRepository,
+        forDomain: String? = null,
+        defaultDispatcher: CoroutineDispatcher = mainDispatcherRule.dispatcher,
+    ) =
         CreateMaskedEmailViewModel(
             SavedStateHandle(
                 if (forDomain == null) emptyMap() else mapOf(NavRoutes.ARG_FOR_DOMAIN to forDomain),
@@ -42,6 +49,7 @@ class CreateMaskedEmailViewModelTest {
             object : com.fastmask.domain.review.ReviewTrigger {
                 override suspend fun onMaskCreated() = Unit
             },
+            defaultDispatcher,
         )
 
     // --- double-tap guard (regression: duplicate masks created) ------------
@@ -90,6 +98,7 @@ class CreateMaskedEmailViewModelTest {
             object : com.fastmask.domain.review.ReviewTrigger {
                 override suspend fun onMaskCreated() = Unit
             },
+            mainDispatcherRule.dispatcher,
         )
         val events = mutableListOf<CreateMaskedEmailEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
@@ -329,14 +338,14 @@ class CreateMaskedEmailViewModelTest {
         val trigger = object : com.fastmask.domain.review.ReviewTrigger {
             override suspend fun onMaskCreated() = Unit
         }
-        val first = CreateMaskedEmailViewModel(handle, repo, trigger)
+        val first = CreateMaskedEmailViewModel(handle, repo, trigger, mainDispatcherRule.dispatcher)
         first.onPrefixChange("shop")
         first.onDomainChange("https://edited.example")
         first.onDescriptionChange("Orders")
         first.onUrlChange("https://edited.example/login")
         first.onStateChange(EmailState.DISABLED)
 
-        val restored = CreateMaskedEmailViewModel(handle, repo, trigger)
+        val restored = CreateMaskedEmailViewModel(handle, repo, trigger, mainDispatcherRule.dispatcher)
         val state = restored.uiState.value
 
         assertEquals("shop", state.emailPrefix)
@@ -404,6 +413,43 @@ class CreateMaskedEmailViewModelTest {
         assertEquals("http://FIGMA.COM", viewModel.uiState.value.forDomain)
         assertEquals(listOf("m-figma"), viewModel.uiState.value.duplicateMasks.map { it.id })
         assertEquals(0, repo.getCalls)
+    }
+
+    @Test
+    fun `cache indexing runs on injected default dispatcher`() = runTest {
+        val figmaMask = com.fastmask.testutil.mask(
+            id = "m-figma",
+            state = EmailState.ENABLED,
+            forDomain = "https://www.figma.com",
+        )
+        val repo = FakeMaskedEmailRepository(
+            cached = com.fastmask.domain.model.CachedMasks(
+                masks = listOf(figmaMask),
+                cachedAt = java.time.Instant.now(),
+            ),
+        )
+        var defaultDispatches = 0
+        val trackingDispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                defaultDispatches++
+                mainDispatcherRule.dispatcher.dispatch(context, block)
+            }
+        }
+
+        val viewModel = vm(repo, forDomain = "figma.com", defaultDispatcher = trackingDispatcher)
+        advanceUntilIdle()
+
+        assertTrue("Expected cache indexing to dispatch onto defaultDispatcher", defaultDispatches >= 1)
+        assertEquals(listOf("m-figma"), viewModel.uiState.value.duplicateMasks.map { it.id })
+
+        val dispatchesAfterInit = defaultDispatches
+        viewModel.onDomainChange("www.figma.com")
+        assertEquals(
+            "Keystroke lookup should not re-dispatch indexing onto defaultDispatcher",
+            dispatchesAfterInit,
+            defaultDispatches,
+        )
+        assertEquals(listOf("m-figma"), viewModel.uiState.value.duplicateMasks.map { it.id })
     }
 }
 
