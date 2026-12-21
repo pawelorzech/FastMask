@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fastmask.R
+import com.fastmask.core.DefaultDispatcher
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskPrefix
@@ -16,6 +17,7 @@ import com.fastmask.ui.common.UiErrors
 import com.fastmask.ui.common.trimToNull
 import com.fastmask.ui.routes.NavRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
@@ -32,6 +35,7 @@ class CreateMaskedEmailViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val maskedEmailRepository: MaskedEmailRepository,
     private val reviewTrigger: ReviewTrigger,
+    @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
     private val initialPrefix = savedStateHandle.get<String>(KEY_DRAFT_PREFIX).orEmpty()
@@ -58,7 +62,7 @@ class CreateMaskedEmailViewModel @Inject constructor(
     private val _events = Channel<CreateMaskedEmailEvent>(Channel.BUFFERED)
     val events: Flow<CreateMaskedEmailEvent> = _events.receiveAsFlow()
 
-    private var cachedMasks: List<MaskedEmail> = emptyList()
+    private var cachedMasksByHost: Map<String, List<MaskedEmail>> = emptyMap()
     private var cacheLoadJob: Job? = null
 
     init {
@@ -68,10 +72,13 @@ class CreateMaskedEmailViewModel @Inject constructor(
     private fun loadCachedMasks() {
         cacheLoadJob?.cancel()
         cacheLoadJob = viewModelScope.launch {
-            cachedMasks = maskedEmailRepository.cachedMaskedEmails()?.masks.orEmpty()
+            val masks = maskedEmailRepository.cachedMaskedEmails()?.masks.orEmpty()
+            cachedMasksByHost = withContext(defaultDispatcher) {
+                ShareMaskResolver.indexMasksByHost(masks)
+            }
             _uiState.update { state ->
                 state.copy(
-                    duplicateMasks = ShareMaskResolver.findMasksForDomain(state.forDomain, cachedMasks),
+                    duplicateMasks = ShareMaskResolver.findMasksForDomain(state.forDomain, cachedMasksByHost),
                 )
             }
         }
@@ -98,7 +105,7 @@ class CreateMaskedEmailViewModel @Inject constructor(
         _uiState.update {
             it.copy(
                 forDomain = domain,
-                duplicateMasks = ShareMaskResolver.findMasksForDomain(domain, cachedMasks),
+                duplicateMasks = ShareMaskResolver.findMasksForDomain(domain, cachedMasksByHost),
             )
         }
     }
@@ -137,7 +144,7 @@ class CreateMaskedEmailViewModel @Inject constructor(
         _uiState.value = CreateMaskedEmailUiState(
             forDomain = forDomain,
             prefilledDomain = forDomain,
-            duplicateMasks = ShareMaskResolver.findMasksForDomain(forDomain, cachedMasks),
+            duplicateMasks = ShareMaskResolver.findMasksForDomain(forDomain, cachedMasksByHost),
         )
         loadCachedMasks()
     }

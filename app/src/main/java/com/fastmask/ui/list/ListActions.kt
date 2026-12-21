@@ -85,6 +85,7 @@ internal data class ListChromeActions(
 @Stable
 internal data class ListDisplayOptions(
     val highlightEmail: String? = null,
+    val isCreatingQuickMask: Boolean = false,
     val selectedEmailId: String? = null,
     val inPane: Boolean = false,
     val searchFocusRequester: FocusRequester? = null,

@@ -213,4 +213,47 @@ class WorkspaceViewModelTest {
         vm.clearDetail()
         assertNull(vm.pendingNavigation.value)
     }
+
+    @Test
+    fun `external detail handoff posts to SavedStateHandle, selects mask, and consumes key`() {
+        val navHandle = SavedStateHandle()
+        val vm = WorkspaceViewModel(SavedStateHandle())
+
+        navHandle.postPendingWorkspaceDetail("mask-notif-1")
+        assertEquals("mask-notif-1", navHandle.pendingWorkspaceDetail().value)
+
+        // Clean workspace selects immediately and consumes the pending detail key.
+        val pendingId = requireNotNull(navHandle.pendingWorkspaceDetail().value)
+        vm.requestSelectEmail(pendingId, hasUnsavedChanges = false)
+        navHandle.consumePendingWorkspaceDetail(pendingId)
+
+        assertEquals(WorkspaceDetailPane.Detail("mask-notif-1"), vm.detailPane.value)
+        assertNull(vm.pendingNavigation.value)
+        assertNull(navHandle.pendingWorkspaceDetail().value)
+
+        // Consuming an old key does not clobber a newer pending handoff.
+        navHandle.postPendingWorkspaceDetail("mask-notif-2")
+        navHandle.consumePendingWorkspaceDetail("mask-notif-1")
+        assertEquals("mask-notif-2", navHandle.pendingWorkspaceDetail().value)
+    }
+
+    @Test
+    fun `external detail handoff respects unsaved changes in detail or create pane`() {
+        val navHandle = SavedStateHandle()
+        val vm = WorkspaceViewModel(SavedStateHandle())
+        vm.selectEmail("mask-editing")
+
+        navHandle.postPendingWorkspaceDetail("mask-from-notification")
+        val targetId = requireNotNull(navHandle.pendingWorkspaceDetail().value)
+        vm.requestSelectEmail(targetId, hasUnsavedChanges = true)
+        navHandle.consumePendingWorkspaceDetail(targetId)
+
+        assertEquals(WorkspaceDetailPane.Detail("mask-editing"), vm.detailPane.value)
+        assertEquals(PendingWorkspaceNavigation.SelectEmail("mask-from-notification"), vm.pendingNavigation.value)
+        assertNull(navHandle.pendingWorkspaceDetail().value)
+
+        vm.confirmPendingNavigation()
+        assertEquals(WorkspaceDetailPane.Detail("mask-from-notification"), vm.detailPane.value)
+        assertNull(vm.pendingNavigation.value)
+    }
 }

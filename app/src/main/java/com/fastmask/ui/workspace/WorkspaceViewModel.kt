@@ -180,3 +180,18 @@ class WorkspaceViewModel @Inject constructor(
             }
     }
 }
+
+private const val PENDING_WORKSPACE_DETAIL_ID_KEY = "ws_pending_external_detail_id"
+
+internal fun SavedStateHandle.postPendingWorkspaceDetail(maskId: String) {
+    this[PENDING_WORKSPACE_DETAIL_ID_KEY] = maskId
+}
+
+internal fun SavedStateHandle.pendingWorkspaceDetail(): StateFlow<String?> =
+    getStateFlow<String?>(PENDING_WORKSPACE_DETAIL_ID_KEY, null)
+
+internal fun SavedStateHandle.consumePendingWorkspaceDetail(maskId: String) {
+    if (get<String>(PENDING_WORKSPACE_DETAIL_ID_KEY) == maskId) {
+        this[PENDING_WORKSPACE_DETAIL_ID_KEY] = null
+    }
+}

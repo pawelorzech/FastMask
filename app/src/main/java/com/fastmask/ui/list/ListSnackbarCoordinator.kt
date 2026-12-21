@@ -23,6 +23,7 @@ import com.fastmask.R
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.quickmask.QuickMaskPostUnlockState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -43,6 +44,8 @@ internal fun rememberListSnackbarCoordinator(
     listState: LazyListState,
     pendingResult: ListResult?,
     onResultConsumed: (ListResult) -> Unit,
+    quickMaskPostUnlockState: QuickMaskPostUnlockState,
+    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit,
     onRandomCreated: ((id: String, email: String) -> Unit)?,
     onMaskArchived: ((id: String) -> Unit)?,
     onMasksArchived: ((ids: Set<String>) -> Unit)?,
@@ -130,6 +133,29 @@ internal fun rememberListSnackbarCoordinator(
     val currentOnResultConsumed by rememberUpdatedState(onResultConsumed)
     val currentOnMaskArchived by rememberUpdatedState(onMaskArchived)
     val currentOnMasksArchived by rememberUpdatedState(onMasksArchived)
+    val currentOnQuickMaskPostUnlockStateConsumed by rememberUpdatedState(onQuickMaskPostUnlockStateConsumed)
+    LaunchedEffect(quickMaskPostUnlockState) {
+        when (val state = quickMaskPostUnlockState) {
+            QuickMaskPostUnlockState.Idle,
+            QuickMaskPostUnlockState.Creating -> Unit
+            is QuickMaskPostUnlockState.Created -> {
+                announceCreated(state.email)
+                if (state.id.isNotBlank()) {
+                    currentOnRandomCreated?.invoke(state.id, state.email)
+                }
+                currentOnQuickMaskPostUnlockStateConsumed(state)
+            }
+            is QuickMaskPostUnlockState.Failed -> {
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        message = resources.getString(state.messageRes),
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+                currentOnQuickMaskPostUnlockStateConsumed(state)
+            }
+        }
+    }
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {

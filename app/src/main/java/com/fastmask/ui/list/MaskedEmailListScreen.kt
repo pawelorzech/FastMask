@@ -4,11 +4,13 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -24,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -32,6 +35,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -39,6 +43,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.quickmask.QuickMaskPostUnlockState
 import com.fastmask.ui.common.isCompactHeight
 import com.fastmask.ui.components.DemoBanner
 import kotlinx.coroutines.delay
@@ -52,6 +57,8 @@ fun MaskedEmailListScreen(
     onReauthenticate: () -> Unit,
     pendingResult: ListResult? = null,
     onResultConsumed: (ListResult) -> Unit = {},
+    quickMaskPostUnlockState: QuickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
+    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit = {},
     selectedEmailId: String? = null,
     inPane: Boolean = false,
     onNavigateToCreateForQuery: ((String) -> Unit)? = null,
@@ -78,6 +85,8 @@ fun MaskedEmailListScreen(
         listState = listState,
         pendingResult = pendingResult,
         onResultConsumed = onResultConsumed,
+        quickMaskPostUnlockState = quickMaskPostUnlockState,
+        onQuickMaskPostUnlockStateConsumed = onQuickMaskPostUnlockStateConsumed,
         onRandomCreated = onRandomCreated,
         onMaskArchived = onMaskArchived,
         onMasksArchived = onMasksArchived,
@@ -127,6 +136,7 @@ fun MaskedEmailListScreen(
             listState = listState,
             displayOptions = ListDisplayOptions(
                 highlightEmail = snackbarCoordinator.highlightEmail,
+                isCreatingQuickMask = quickMaskPostUnlockState is QuickMaskPostUnlockState.Creating,
                 selectedEmailId = selectedEmailId,
                 inPane = inPane,
                 searchFocusRequester = effectiveSearchFocus,
@@ -256,26 +266,36 @@ internal fun MaskedEmailListContent(
                 )
             },
         ) { paddingValues ->
-            Column(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
-                ListSearchFilterHeader(
-                    uiState = uiState,
-                    compactHeight = compactHeight,
-                    inPane = displayOptions.inPane,
-                    scrollBehavior = scrollBehavior,
-                    headerState = headerState,
-                    searchFocusRequester = displayOptions.searchFocusRequester,
-                    queryActions = queryActions,
-                    chromeActions = chromeActions,
-                )
-                ListContentSwitcher(
-                    uiState = uiState,
-                    listState = listState,
-                    displayOptions = displayOptions,
-                    queryActions = queryActions,
-                    rowActions = rowActions,
-                    chromeActions = chromeActions,
-                    demoBanner = demoBanner,
-                )
+            Box(modifier = Modifier.fillMaxSize().padding(paddingValues)) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    ListSearchFilterHeader(
+                        uiState = uiState,
+                        compactHeight = compactHeight,
+                        inPane = displayOptions.inPane,
+                        scrollBehavior = scrollBehavior,
+                        headerState = headerState,
+                        searchFocusRequester = displayOptions.searchFocusRequester,
+                        queryActions = queryActions,
+                        chromeActions = chromeActions,
+                    )
+                    ListContentSwitcher(
+                        uiState = uiState,
+                        listState = listState,
+                        displayOptions = displayOptions,
+                        queryActions = queryActions,
+                        rowActions = rowActions,
+                        chromeActions = chromeActions,
+                        demoBanner = demoBanner,
+                    )
+                }
+                if (displayOptions.isCreatingQuickMask) {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.TopCenter)
+                            .testTag("quick_mask_progress"),
+                    )
+                }
             }
         }
 
