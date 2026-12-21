@@ -31,7 +31,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -59,7 +58,6 @@ import com.fastmask.quickmask.NotificationPrompt
 import com.fastmask.quickmask.PendingQuickMask
 import com.fastmask.quickmask.QuickMaskNonceStore
 import com.fastmask.quickmask.QuickMaskRunner
-import com.fastmask.quickmask.RoutePendingQuickMask
 import com.fastmask.ui.adaptive.FastMaskAdaptiveRules
 import com.fastmask.ui.adaptive.ProvideFastMaskAdaptiveInfo
 import com.fastmask.ui.adaptive.currentFastMaskAdaptiveInfo
@@ -68,6 +66,7 @@ import com.fastmask.ui.lock.LockScreen
 import com.fastmask.ui.lock.AppLockGate
 import com.fastmask.ui.navigation.FastMaskNavHost
 import com.fastmask.ui.navigation.PendingShare
+import com.fastmask.ui.navigation.RoutePendingQuickMask
 import com.fastmask.ui.navigation.RoutePendingShare
 import com.fastmask.ui.navigation.openMaskDetail
 import com.fastmask.ui.routes.NavRoutes
@@ -247,12 +246,12 @@ class MainActivity : AppCompatActivity() {
             isReady = true
 
             setContent {
-                val proStatus by proRepository.proStatus.collectAsState()
-                val accentPref by settingsDataStore.accent.collectAsState(initial = cachedAccent)
+                val proStatus by proRepository.proStatus.collectAsStateWithLifecycle()
+                val accentPref by settingsDataStore.accent.collectAsStateWithLifecycle(initialValue = cachedAccent)
                 val accent = accentPref.shownFor(proStatus)
 
                 val appLockEnabled by appLockStore.appLockEnabled
-                    .collectAsState(initial = lockAtLaunch)
+                    .collectAsStateWithLifecycle(initialValue = lockAtLaunch)
                 val isLocked = lockGate.locked && appLockEnabled
                 SideEffect { appLockEnabledNow = appLockEnabled }
 
@@ -267,10 +266,10 @@ class MainActivity : AppCompatActivity() {
                         // the screen ViewModels (half-typed create form, unsaved
                         // edit). Only the NavHost content is gated.
                         val navController = rememberNavController()
-                        val session by sessionRepository.session.collectAsState()
+                        val session by sessionRepository.session.collectAsStateWithLifecycle()
                         val signedIn = session.isSignedIn
                         val quickMaskUsed by settingsDataStore.quickMaskUsed
-                            .collectAsState(initial = cachedQuickMaskUsed)
+                            .collectAsStateWithLifecycle(initialValue = cachedQuickMaskUsed)
                         var showNotificationRationale by rememberSaveable { mutableStateOf(false) }
 
                         // Deferred until after first Quick Mask use without notification permission.

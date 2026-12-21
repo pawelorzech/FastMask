@@ -39,7 +39,6 @@ import androidx.compose.material3.adaptive.navigation.ThreePaneScaffoldNavigator
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -57,6 +56,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fastmask.R
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.domain.model.EmailState
@@ -91,9 +91,9 @@ fun MasksWorkspace(
     modifier: Modifier = Modifier,
 ) {
     val adaptiveInfo = currentFastMaskAdaptiveInfo()
-    val detailPane by workspaceViewModel.detailPane.collectAsState()
-    val workspacePendingResult by workspaceViewModel.pendingListResult.collectAsState()
-    val listUiState by listViewModel.uiState.collectAsState()
+    val detailPane by workspaceViewModel.detailPane.collectAsStateWithLifecycle()
+    val workspacePendingResult by workspaceViewModel.pendingListResult.collectAsStateWithLifecycle()
+    val listUiState by listViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
@@ -102,7 +102,7 @@ fun MasksWorkspace(
     // Same instance the detail pane uses (same key and owner); read here so a switch to another
     // mask can ask whether the open one holds unsaved edits.
     val detailVm: MaskedEmailDetailViewModel = hiltViewModel(key = "ws_detail")
-    val pendingNavigation by workspaceViewModel.pendingNavigation.collectAsState()
+    val pendingNavigation by workspaceViewModel.pendingNavigation.collectAsStateWithLifecycle()
     fun activePaneHasUnsavedChanges(): Boolean = when (workspaceViewModel.detailPane.value) {
         is WorkspaceDetailPane.Create -> createVm.uiState.value.isDirty
         is WorkspaceDetailPane.Detail -> detailVm.uiState.value.hasChanges
@@ -131,8 +131,8 @@ fun MasksWorkspace(
     if (pendingNavigation != null) {
         // Collected only while the dialog is up, so typing in the form does not recompose the workspace.
         val activePaneDirty = when (detailPane) {
-            is WorkspaceDetailPane.Create -> createVm.uiState.collectAsState().value.isDirty
-            is WorkspaceDetailPane.Detail -> detailVm.uiState.collectAsState().value.hasChanges
+            is WorkspaceDetailPane.Create -> createVm.uiState.collectAsStateWithLifecycle().value.isDirty
+            is WorkspaceDetailPane.Detail -> detailVm.uiState.collectAsStateWithLifecycle().value.hasChanges
             WorkspaceDetailPane.None -> false
         }
         if (activePaneDirty) {

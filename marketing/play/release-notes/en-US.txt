@@ -1,8 +1,9 @@
-What's new in 1.19.0
+What's new in 1.20.0
 
-• Select several masks and enable, disable or archive them in one go
-• Sort the list by activity, date, site or address
-• Search shows counts per filter and offers to create a mask for what you typed
-• Creating a mask warns you when one already exists for that site
-• Name a Quick Mask right from its notification; Settings gets a Quick Access section
-• Faster refresh and sturdier token storage
+• The + button opens the create form right away
+• Signed out, you start on the sign-in screen
+• Archiving no longer asks twice
+• Unlocking shows progress
+• Quick Mask notifications survive an app restart
+• Faster list
+• Crash reports (if on) now also go to my own error tracker in the EU. No personal data, deleted after 30 days.

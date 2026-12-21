@@ -105,7 +105,7 @@ const faqEn: Faq[] = [
   },
   {
     q: "Does FastMask track me?",
-    a: "There is no analytics SDK, no advertising ID and no screen or event tracking. Optional crash reports go to Firebase Crashlytics, are on by default and can be switched off in Settings; they never include your masks, descriptions, domains, email address or token. Purchases and updates go through Google Play.",
+    a: "There is no analytics SDK, no advertising ID and no screen or event tracking. Optional crash reports go to Firebase Crashlytics and to a self-hosted error tracker run by the developer in the EU, are on by default and can be switched off in Settings; they never include your masks, descriptions, domains, email address or token. Purchases and updates go through Google Play.",
   },
   {
     q: "Does it work offline?",
@@ -140,7 +140,7 @@ const faqPl: Faq[] = [
   },
   {
     q: "Czy FastMask mnie śledzi?",
-    a: "Nie ma SDK analitycznego, identyfikatora reklamowego ani śledzenia ekranów i zdarzeń. Opcjonalne raporty o awariach trafiają do Firebase Crashlytics, są domyślnie włączone i wyłączysz je w Ustawieniach; nigdy nie zawierają masek, opisów, domen, adresu e-mail ani tokenu. Zakupy i aktualizacje idą przez Google Play.",
+    a: "Nie ma SDK analitycznego, identyfikatora reklamowego ani śledzenia ekranów i zdarzeń. Opcjonalne raporty o awariach trafiają do Firebase Crashlytics i do własnego systemu dewelopera w UE, są domyślnie włączone i wyłączysz je w Ustawieniach; nigdy nie zawierają masek, opisów, domen, adresu e-mail ani tokenu. Zakupy i aktualizacje idą przez Google Play.",
   },
   {
     q: "Czy działa bez internetu?",
@@ -354,7 +354,7 @@ ${figures(lang, 7)}
     <li><strong>No ads, no analytics, no server of ours</strong><span>Your masks go between your phone and Fastmail over HTTPS. Cleartext traffic is off, and trust for the Fastmail API is limited to the system certificate store.</span></li>
     <li><strong>Your token stays on your phone</strong><span>It is encrypted with a key held in Android Keystore. App backup and device transfer are switched off for app data.</span></li>
     <li><strong>Screenshots blocked in release builds</strong><span>Screen capture, screen recording and Recents previews are blocked, so addresses do not leak into the task switcher.</span></li>
-    <li><strong>Crash reports are optional</strong><span>Firebase Crashlytics, on by default, off in Settings. Reports never include your masks, email address or token.</span></li>
+    <li><strong>Crash reports are optional</strong><span>Firebase Crashlytics and the developer's own error tracker in the EU, on by default, off in Settings. Reports never include your masks, email address or token.</span></li>
   </ul>
   <p><a href="${PRIVACY}">Read the full privacy policy</a></p>
 </section>
@@ -444,7 +444,7 @@ ${figures(lang, 7)}
     <li><strong>Bez reklam, analityki i naszego serwera</strong><span>Maski wędrują między telefonem a Fastmailem przez HTTPS. Ruch nieszyfrowany jest wyłączony, a zaufanie dla API Fastmaila ogranicza się do systemowego magazynu certyfikatów.</span></li>
     <li><strong>Token zostaje na telefonie</strong><span>Jest szyfrowany kluczem z Android Keystore. Kopia zapasowa aplikacji i przenoszenie danych między urządzeniami są wyłączone.</span></li>
     <li><strong>Zrzuty ekranu zablokowane w wydaniach Release</strong><span>Zrzuty, nagrywanie ekranu i podgląd w ostatnich aplikacjach są zablokowane, więc adresy nie trafiają do przełącznika zadań.</span></li>
-    <li><strong>Raporty o awariach są opcjonalne</strong><span>Firebase Crashlytics, domyślnie włączone, wyłączasz w Ustawieniach. Raporty nigdy nie zawierają masek, adresu e-mail ani tokenu.</span></li>
+    <li><strong>Raporty o awariach są opcjonalne</strong><span>Firebase Crashlytics i własny system dewelopera w UE, domyślnie włączone, wyłączasz w Ustawieniach. Raporty nigdy nie zawierają masek, adresu e-mail ani tokenu.</span></li>
   </ul>
   <p><a href="${PRIVACY}">Cała polityka prywatności (po angielsku)</a></p>
 </section>
@@ -535,7 +535,7 @@ function intent(lang: Lang): string {
   <ul>
     <li><strong>Needs the token:</strong> everything that touches your real masks: listing, creating, editing, switching off, archiving. Demo mode needs nothing.</li>
     <li><strong>Where it goes:</strong> the token is stored encrypted on the device (Android Keystore-backed) and sent as a bearer token only to Fastmail's API over HTTPS. JMAP URLs supplied by the server are restricted to Fastmail hosts before they receive it.</li>
-    <li><strong>What is not sent:</strong> there is no FastMask server, no analytics and no advertising ID. Optional crash reports (on by default, off in Settings) go to Firebase Crashlytics and never include masks, descriptions, domains, your email address or the token. Purchases and updates go through Google Play.</li>
+    <li><strong>What is not sent:</strong> there is no FastMask server, no analytics and no advertising ID. Optional crash reports (on by default, off in Settings) go to Firebase Crashlytics and to the developer's own error tracker in the EU, and never include masks, descriptions, domains, your email address or the token. Purchases and updates go through Google Play.</li>
     <li><strong>On the device:</strong> a downloaded list is kept as an encrypted snapshot for offline reading and deleted when you sign out. Release builds block screenshots, screen recording and Recents previews.</li>
   </ul>
   <p>To revoke access at any time, delete the token in Fastmail's API token settings.</p>
@@ -587,7 +587,7 @@ function intent(lang: Lang): string {
   <ul>
     <li><strong>Wymaga tokenu:</strong> wszystko, co dotyka prawdziwych masek: lista, tworzenie, edycja, wyłączanie, archiwizacja. Tryb demo nie wymaga niczego.</li>
     <li><strong>Dokąd trafia:</strong> token jest zapisany na urządzeniu w postaci zaszyfrowanej (Android Keystore) i wysyłany jako token bearer wyłącznie do API Fastmaila przez HTTPS. Adresy JMAP podane przez serwer są ograniczone do hostów Fastmaila, zanim dostaną token.</li>
-    <li><strong>Czego nie wysyła:</strong> nie ma serwera FastMask, analityki ani identyfikatora reklamowego. Opcjonalne raporty o awariach (domyślnie włączone, wyłączasz w Ustawieniach) trafiają do Firebase Crashlytics i nigdy nie zawierają masek, opisów, domen, Twojego adresu e-mail ani tokenu. Zakupy i aktualizacje idą przez Google Play.</li>
+    <li><strong>Czego nie wysyła:</strong> nie ma serwera FastMask, analityki ani identyfikatora reklamowego. Opcjonalne raporty o awariach (domyślnie włączone, wyłączasz w Ustawieniach) trafiają do Firebase Crashlytics i do własnego systemu dewelopera w UE, i nigdy nie zawierają masek, opisów, domen, Twojego adresu e-mail ani tokenu. Zakupy i aktualizacje idą przez Google Play.</li>
     <li><strong>Na urządzeniu:</strong> pobrana lista jest trzymana jako zaszyfrowana migawka do czytania offline i usuwana przy wylogowaniu. Wydania Release blokują zrzuty ekranu, nagrywanie ekranu i podgląd w ostatnich aplikacjach.</li>
   </ul>
   <p>Dostęp cofniesz w każdej chwili, usuwając token w ustawieniach tokenów API Fastmaila.</p>
@@ -668,7 +668,7 @@ Free, no ads. Optional one-time FastMask Pro purchase on Google Play (five accen
 
 ## Privacy
 - Fastmail API token stored encrypted on the device; sent only to Fastmail's API over HTTPS.
-- No analytics SDK, no advertising ID, no ads. Optional Firebase Crashlytics crash reports (on by default, switchable off in Settings) never include masks, descriptions, domains, email address or token.
+- No analytics SDK, no advertising ID, no ads. Optional crash reports to Firebase Crashlytics and the developer's own error tracker in the EU (on by default, switchable off in Settings) never include masks, descriptions, domains, email address or token.
 - Release builds block screenshots and screen recording (FLAG_SECURE). Purchases and updates go through Google Play.
 - Privacy policy: ${PRIVACY}
 
