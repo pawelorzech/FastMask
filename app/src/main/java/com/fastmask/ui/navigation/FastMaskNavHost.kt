@@ -2,10 +2,10 @@ package com.fastmask.ui.navigation
 
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
@@ -188,8 +188,8 @@ fun FastMaskNavHost(
         }
 
         appScreen(route = NavRoutes.EMAIL_LIST, layerRoles = layerRoles) { entry ->
-            val pendingResult by entry.savedStateHandle.pendingListResult().collectAsState()
-            val pendingDetailId by entry.savedStateHandle.pendingWorkspaceDetail().collectAsState()
+            val pendingResult by entry.savedStateHandle.pendingListResult().collectAsStateWithLifecycle()
+            val pendingDetailId by entry.savedStateHandle.pendingWorkspaceDetail().collectAsStateWithLifecycle()
             val adaptiveInfo = currentFastMaskAdaptiveInfo()
             if (FastMaskAdaptiveRules.usesWorkspace(adaptiveInfo)) {
                 MasksWorkspace(
