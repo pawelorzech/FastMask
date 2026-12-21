@@ -60,21 +60,15 @@ private fun PreviewList(
     FastMaskTheme {
         MaskedEmailListContent(
             uiState = state,
-            snackbarHostState = remember { SnackbarHostState() },
-            listState = rememberLazyListState(),
-            highlightEmail = highlight,
-            onSearchQueryChange = {},
-            onFilterSelect = {},
-            onRowOpen = {},
-            onRowCopy = { true },
-            onReauthenticate = {},
-            onRefresh = {},
-            onNavigateToCreate = {},
-            onRandomMask = {},
-            onNavigateToSettings = {},
-            onTutorialBounds = { _, _ -> },
-            demoBanner = { if (showDemo) DemoBannerContent(onSignInClick = {}, modifier = Modifier.padding(horizontal = ListGutter)) },
-            initialMenuExpanded = menuExpanded,
+            displayOptions = ListDisplayOptions(
+                highlightEmail = highlight,
+                initialMenuExpanded = menuExpanded,
+            ),
+            demoBanner = {
+                if (showDemo) {
+                    DemoBannerContent(onSignInClick = {}, modifier = Modifier.padding(horizontal = ListGutter))
+                }
+            },
         )
     }
 }

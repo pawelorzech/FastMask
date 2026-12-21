@@ -226,19 +226,5 @@ class ScreenAccessibilityTest {
     @androidx.compose.runtime.Composable
     private fun listContent(state: MaskedEmailListUiState) = MaskedEmailListContent(
         uiState = state,
-        snackbarHostState = remember { SnackbarHostState() },
-        listState = rememberLazyListState(),
-        highlightEmail = null,
-        onSearchQueryChange = {},
-        onFilterSelect = {},
-        onRowOpen = {},
-        onRowCopy = { true },
-        onReauthenticate = {},
-        onRefresh = {},
-        onNavigateToCreate = {},
-        onRandomMask = {},
-        onNavigateToSettings = {},
-        onTutorialBounds = { _, _ -> },
-        demoBanner = {},
     )
 }

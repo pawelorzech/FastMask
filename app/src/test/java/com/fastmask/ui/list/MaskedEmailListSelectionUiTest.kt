@@ -59,43 +59,34 @@ class MaskedEmailListSelectionUiTest {
                 var state by remember { mutableStateOf(MaskedEmailListUiState(emails = masks)) }
                 MaskedEmailListContent(
                     uiState = state,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = {},
-                    onFilterSelect = {},
-                    onRowOpen = { openedId = it.id },
-                    onRowCopy = { true },
-                    onRowLongClick = { email ->
-                        state = state.copy(isSelectionMode = true, selectedIds = state.selectedIds + email.id)
-                    },
-                    onRowToggleSelection = { email ->
-                        val next = if (email.id in state.selectedIds) {
-                            state.selectedIds - email.id
-                        } else {
-                            state.selectedIds + email.id
-                        }
-                        state = state.copy(selectedIds = next)
-                    },
-                    onEnterSelectionMode = { state = state.copy(isSelectionMode = true) },
-                    onExitSelectionMode = { state = state.copy(isSelectionMode = false, selectedIds = emptySet()) },
-                    onToggleSelectAllVisible = {
-                        val visible = state.filteredEmails.map { it.id }.toSet()
-                        val next = if (visible.all { it in state.selectedIds }) {
-                            state.selectedIds - visible
-                        } else {
-                            state.selectedIds + visible
-                        }
-                        state = state.copy(selectedIds = next)
-                    },
-                    onBulkRequestArchive = { archiveRequested = true },
-                    onReauthenticate = {},
-                    onRefresh = {},
-                    onNavigateToCreate = {},
-                    onRandomMask = {},
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
+                    rowActions = ListRowActions(
+                        onOpen = { openedId = it.id },
+                        onLongClick = { email ->
+                            state = state.copy(isSelectionMode = true, selectedIds = state.selectedIds + email.id)
+                        },
+                        onToggleSelection = { email ->
+                            val next = if (email.id in state.selectedIds) {
+                                state.selectedIds - email.id
+                            } else {
+                                state.selectedIds + email.id
+                            }
+                            state = state.copy(selectedIds = next)
+                        },
+                    ),
+                    selectionActions = ListSelectionActions(
+                        onEnterSelectionMode = { state = state.copy(isSelectionMode = true) },
+                        onExitSelectionMode = { state = state.copy(isSelectionMode = false, selectedIds = emptySet()) },
+                        onToggleSelectAllVisible = {
+                            val visible = state.filteredEmails.map { it.id }.toSet()
+                            val next = if (visible.all { it in state.selectedIds }) {
+                                state.selectedIds - visible
+                            } else {
+                                state.selectedIds + visible
+                            }
+                            state = state.copy(selectedIds = next)
+                        },
+                        onBulkRequestArchive = { archiveRequested = true },
+                    ),
                 )
             }
         }
@@ -150,28 +141,25 @@ class MaskedEmailListSelectionUiTest {
                 val state by viewModel.uiState.collectAsState()
                 MaskedEmailListContent(
                     uiState = state,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = viewModel::onSearchQueryChange,
-                    onFilterSelect = viewModel::onFilterChange,
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onRowLongClick = { email -> viewModel.enterSelectionMode(email.id) },
-                    onRowToggleSelection = { email -> viewModel.toggleSelection(email.id) },
-                    onEnterSelectionMode = { viewModel.enterSelectionMode() },
-                    onExitSelectionMode = viewModel::exitSelectionMode,
-                    onToggleSelectAllVisible = viewModel::toggleSelectAllVisible,
-                    onBulkEnable = viewModel::bulkEnableSelected,
-                    onBulkDisable = viewModel::bulkDisableSelected,
-                    onBulkRequestArchive = viewModel::bulkArchiveSelected,
-                    onReauthenticate = {},
-                    onRefresh = viewModel::loadMaskedEmails,
-                    onNavigateToCreate = {},
-                    onRandomMask = {},
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
+                    queryActions = ListQueryActions(
+                        onSearchQueryChange = viewModel::onSearchQueryChange,
+                        onFilterSelect = viewModel::onFilterChange,
+                    ),
+                    rowActions = ListRowActions(
+                        onLongClick = { email -> viewModel.enterSelectionMode(email.id) },
+                        onToggleSelection = { email -> viewModel.toggleSelection(email.id) },
+                    ),
+                    selectionActions = ListSelectionActions(
+                        onEnterSelectionMode = { viewModel.enterSelectionMode() },
+                        onExitSelectionMode = viewModel::exitSelectionMode,
+                        onToggleSelectAllVisible = viewModel::toggleSelectAllVisible,
+                        onBulkEnable = viewModel::bulkEnableSelected,
+                        onBulkDisable = viewModel::bulkDisableSelected,
+                        onBulkRequestArchive = viewModel::bulkArchiveSelected,
+                    ),
+                    chromeActions = ListChromeActions(
+                        onRefresh = viewModel::loadMaskedEmails,
+                    ),
                 )
             }
         }
