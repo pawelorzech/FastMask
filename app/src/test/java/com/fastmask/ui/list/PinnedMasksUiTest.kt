@@ -70,18 +70,9 @@ class PinnedMasksUiTest {
                     uiState = state,
                     snackbarHostState = remember { SnackbarHostState() },
                     listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = {},
-                    onFilterSelect = { selectedFilter = it },
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onReauthenticate = {},
-                    onRefresh = {},
-                    onNavigateToCreate = {},
-                    onRandomMask = {},
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
+                    queryActions = ListQueryActions(
+                        onFilterSelect = { selectedFilter = it },
+                    ),
                 )
             }
         }
@@ -119,21 +110,12 @@ class PinnedMasksUiTest {
                     uiState = state,
                     snackbarHostState = remember { SnackbarHostState() },
                     listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = {},
-                    onFilterSelect = { filter ->
-                        lastSelectedFilter = filter
-                        selectedFilter = filter
-                    },
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onReauthenticate = {},
-                    onRefresh = {},
-                    onNavigateToCreate = {},
-                    onRandomMask = {},
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
+                    queryActions = ListQueryActions(
+                        onFilterSelect = { filter ->
+                            lastSelectedFilter = filter
+                            selectedFilter = filter
+                        },
+                    ),
                 )
             }
         }

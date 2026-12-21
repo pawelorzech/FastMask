@@ -6,17 +6,16 @@ This codebase is yours: what it's for and how it's built are your call, and you'
 
 Android app (Kotlin, Compose, Hilt, Retrofit) for Fastmail Masked Email over JMAP. Package `com.fastmask`, compileSdk 37.2, targetSdk 36, minSdk 26, AGP 9.5 (built-in Kotlin 2.2.20, Hilt on KSP), Gradle 9.6, JDK 17-21 (see `AGENTS.md` for JDK and `google-services.json` caveats). UI is Material 3 Expressive on Compose BOM 2026.11.01 (Compose 1.13, `material3` 1.5.0 from the BOM).
 
-## To-dos live in Fizzy
+## To-dos live in Plane
 
-Last verified: 2026-12-01
+Last verified: 2026-12-21
 
-Paweł 2026-12-01: Flyt zamrożony (tag `sunset-2026-12-01` w repo Flyt), backlog apek żyje w self-hostowanym Fizzy na https://kanban.orzech.me (konto 2). Tablica tej apki: **„FastMask”** (board `03hc6ybjx8ayxtpquyfduwbh5`), kolumny **Do zrobienia** `03hc6yblljf0mxvqqozfa9jju` → **W robocie** `03hc6ybntaac6v0p129u7qk5p` → **Czeka na Pawła** `03hc6ybqkmm8rrbq84e5ueqqb`. CLI `fizzy` (profil `orzech` domyślny), zawsze `--json`. Pełny przebieg: skill `fizzywork`.
+Backlog apki żyje w self-hostowanym Plane: https://plane.orzech.me/orzech/projects/4312a3af-7427-4dc2-9de5-d6a65829995e/issues (workspace `orzech`, projekt **„FastMask”**, identyfikator **`FMASK`**, klucze `FMASK-N`). Plane zastąpił Fizzy 2026-12-21, karty przeniesione 1:1 (stopka „Z Fizzy … karta #N” + komentarz „Historia z Fizzy”). CLI: `bun ~/.claude/LIFEOS/TOOLS/Plane.ts` (dalej `plane`; domyślnie działa jako agent Jarvis, token w Keychainie, nigdy w repo), alternatywnie MCP `plane`. Pełny przebieg: skill `planework`.
 
-- **„działaj”, „kontynuuj”, „co dalej”, "continue" (bez innego zadania): pierwsza komenda `fizzy card list --board 03hc6ybjx8ayxtpquyfduwbh5 --column 03hc6yblljf0mxvqqozfa9jju --sort oldest --all --json`.** Złote karty pierwsze, potem najstarsze. Karty w „Czeka na Pawła” czekają na jego decyzję: wypisz je, nie rób. Karta odsyła do pliku (ISA.md, HANDOFF.md, plan) → przeczytaj go. Pusto → powiedz i zapytaj, co dalej. Stare listy zadań w ISA/HANDOFF/docs przegrywają z Fizzy.
-- **Nowa robota, od razu gdy się pojawi** (bug, pomysł, follow-up, uwaga Pawła, krok na następną sesję): `fizzy card create --board 03hc6ybjx8ayxtpquyfduwbh5 --title "…" --description "kontekst, pliki, źródło" --json`, potem `fizzy card column <nr> --column 03hc6yblljf0mxvqqozfa9jju` i ewentualnie `fizzy card tag <nr> --tag <tag>`. Żadnych nowych list w plikach repo, Linearze ani Akiflow.
-- **Praca nad kartą:** `fizzy card self-assign <nr>` + `fizzy card column <nr> --column 03hc6ybntaac6v0p129u7qk5p` przed startem (karta już w W robocie i przypisana = robi ją inny agent, weź inną), postęp `fizzy comment create --card <nr> --body "…"`, koniec: komentarz „co zrobione, jak sprawdzone, sha” i `fizzy card close <nr>`. Nieaktualne: komentarz + `fizzy card postpone <nr>`, nigdy delete.
-- **Decyzja Pawła:** w sesji na żywo AskUserQuestion; agent bez Pawła przenosi kartę do „Czeka na Pawła” (`fizzy card column <nr> --column 03hc6ybqkmm8rrbq84e5ueqqb`) i pisze komentarz „Pytanie: … A) … B) …, rekomendacja: …”.
-
+- **„działaj”, „kontynuuj”, „co dalej”, "continue" (bez innego zadania): pierwsza komenda `plane list FMASK`.** Pilne pierwsze, potem najstarsze. Pozycje w „Czeka na Pawła” czekają na jego decyzję: wypisz je, nie rób. „Maybe?” = nowe, np. z telefonu: przetriażuj do „Do zrobienia” albo zapytaj. Pozycja odsyła do pliku (ISA.md, HANDOFF.md, plan) → przeczytaj go. Pusto → powiedz i zapytaj, co dalej. Stare listy zadań w ISA/HANDOFF/docs przegrywają z Plane.
+- **Nowa robota, od razu gdy się pojawi** (bug, pomysł, follow-up, uwaga Pawła, krok na następną sesję): `plane create FMASK --title "…" --description "kontekst, pliki, źródło" [--label bugi]`. Żadnych nowych list w plikach repo, Linearze ani Akiflow.
+- **Praca nad pozycją:** `plane claim FMASK-N` przed startem (przypisuje Jarvisa i daje „W robocie”; odmawia, gdy inny agent wziął ją mniej niż 2 h temu: weź inną). Postęp `plane comment FMASK-N --body "…"`. Commit z kluczem w temacie (`FMASK-N: …`), PR z kluczem w tytule, potem `plane link FMASK-N <url PR albo commita>`. Koniec: `plane close FMASK-N --body "co zrobione, jak sprawdzone, sha"`. Czeka na kogoś z zewnątrz (review Google, API): `plane block FMASK-N --body "…"`. Nieaktualne: `plane move FMASK-N "Anulowane" --body "dlaczego"`, nigdy delete.
+- **Decyzja Pawła:** w sesji na żywo AskUserQuestion; agent bez Pawła: `plane wait FMASK-N --body "Pytanie: … A) … B) …, rekomendacja: …"`.
 ## Commands
 
 ```bash

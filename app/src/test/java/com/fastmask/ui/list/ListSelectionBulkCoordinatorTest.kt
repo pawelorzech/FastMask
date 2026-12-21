@@ -1,0 +1,241 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
+package com.fastmask.ui.list
+
+import com.fastmask.R
+import com.fastmask.domain.model.BatchMutationResult
+import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.UpdateMaskedEmailParams
+import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.MainDispatcherRule
+import com.fastmask.testutil.mask
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import java.time.Instant
+
+class ListSelectionBulkCoordinatorTest {
+
+    @get:Rule
+    val mainDispatcherRule = MainDispatcherRule()
+
+    private suspend fun withScope(block: suspend (CoroutineScope) -> Unit) {
+        val scope = CoroutineScope(mainDispatcherRule.dispatcher + SupervisorJob())
+        try {
+            block(scope)
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `selection transitions enter toggle selectAll and exit cleanly`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.DISABLED)
+            val uiState = MutableStateFlow(MaskedEmailListUiState(emails = listOf(m1, m2)))
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = FakeMaskedEmailRepository(),
+                uiState = uiState,
+                emitEvent = {},
+                clearMutationError = {},
+            )
+
+            coordinator.enterSelectionMode("m1")
+            assertTrue(uiState.value.isSelectionMode)
+            assertEquals(setOf("m1"), uiState.value.selectedIds)
+
+            coordinator.toggleSelection("m2")
+            assertEquals(setOf("m1", "m2"), uiState.value.selectedIds)
+
+            coordinator.toggleSelectAllVisible()
+            assertEquals(emptySet<String>(), uiState.value.selectedIds)
+
+            coordinator.toggleSelectAllVisible()
+            assertEquals(setOf("m1", "m2"), uiState.value.selectedIds)
+
+            coordinator.exitSelectionMode()
+            assertFalse(uiState.value.isSelectionMode)
+            assertTrue(uiState.value.selectedIds.isEmpty())
+        }
+    }
+
+    @Test
+    fun `bulkEnableSelected targets only inactive masks and exits selection on success`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.DISABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1, m2),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1", "m2"),
+                ),
+            )
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                uiState = uiState,
+                emitEvent = {},
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.bulkEnableSelected()
+            advanceUntilIdle()
+
+            assertEquals(mapOf("m2" to UpdateMaskedEmailParams(state = EmailState.ENABLED)), repo.lastBatchUpdates)
+            assertFalse(uiState.value.isSelectionMode)
+            assertTrue(uiState.value.selectedIds.isEmpty())
+            assertFalse(uiState.value.isBulkUpdating)
+        }
+    }
+
+    @Test
+    fun `partial bulk failure retains failed ids and reports partial error`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.ENABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+            repo.batchResult = Result.success(BatchMutationResult(succeededIds = setOf("m1"), failedIds = setOf("m2")))
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1, m2),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1", "m2"),
+                ),
+            )
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                uiState = uiState,
+                emitEvent = {},
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.bulkDisableSelected()
+            advanceUntilIdle()
+
+            assertTrue(uiState.value.isSelectionMode)
+            assertEquals(setOf("m2"), uiState.value.selectedIds)
+            assertEquals(R.string.list_bulk_partial_error, uiState.value.error?.message)
+            assertEquals(listOf(1), uiState.value.error?.formatArgs)
+        }
+    }
+
+    @Test
+    fun `exiting selection mid-flight prevents stale bulk result from modifying new session`() = runTest {
+        withScope { scope ->
+            val gate = CompletableDeferred<Unit>()
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.ENABLED)
+            val m3 = mask("m3", state = EmailState.ENABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2, m3))
+            repo.beforeBatchUpdate = { gate.await() }
+            repo.batchResult = Result.success(BatchMutationResult(succeededIds = setOf("m1"), failedIds = setOf("m2")))
+            val uiState = MutableStateFlow(MaskedEmailListUiState(emails = listOf(m1, m2, m3)))
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                uiState = uiState,
+                emitEvent = {},
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.enterSelectionMode("m1")
+            coordinator.toggleSelection("m2")
+            coordinator.bulkDisableSelected()
+            runCurrent()
+            assertTrue(uiState.value.isBulkUpdating)
+
+            // Exit and start a fresh selection session while the old batch is still running.
+            coordinator.exitSelectionMode()
+            coordinator.enterSelectionMode("m3")
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(uiState.value.isSelectionMode)
+            assertEquals(setOf("m3"), uiState.value.selectedIds)
+            assertEquals(R.string.list_bulk_partial_error, uiState.value.error?.message)
+        }
+    }
+
+    @Test
+    fun `bulkArchiveSelected emits MasksBulkArchived with succeeded previous states`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.DISABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+            repo.batchResult = Result.success(BatchMutationResult(succeededIds = setOf("m1"), failedIds = setOf("m2")))
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1, m2),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1", "m2"),
+                ),
+            )
+            val events = mutableListOf<MaskedEmailListEvent>()
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                uiState = uiState,
+                emitEvent = { events.add(it) },
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.bulkArchiveSelected()
+            advanceUntilIdle()
+
+            assertEquals(1, events.size)
+            val event = events.single() as MaskedEmailListEvent.MasksBulkArchived
+            assertEquals(mapOf("m1" to EmailState.ENABLED), event.previousStates)
+        }
+    }
+
+    @Test
+    fun `offline guard blocks bulk mutations and restoreMasks with network error`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1", state = EmailState.DISABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1))
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1),
+                    cachedAt = Instant.parse("2026-06-15T10:00:00Z"),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1"),
+                ),
+            )
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                uiState = uiState,
+                emitEvent = {},
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.bulkEnableSelected()
+            assertEquals(0, repo.batchUpdateCalls)
+            assertEquals(R.string.error_network, uiState.value.error?.message)
+
+            uiState.update { it.copy(error = null) }
+            coordinator.restoreMasks(mapOf("m1" to EmailState.ENABLED))
+            assertEquals(0, repo.batchUpdateCalls)
+            assertNotNull(uiState.value.error)
+            assertEquals(R.string.error_network, uiState.value.error?.message)
+        }
+    }
+}

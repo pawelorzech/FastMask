@@ -17,6 +17,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -230,6 +231,111 @@ class QuickMaskResumeAfterUnlockTest {
 
             coVerify(exactly = 2) { creator.createAfterUnlock() }
             verify(exactly = 1) { notifier.showCreated(id = "m-queued-2", copied = true) }
+        } finally {
+            unmockkStatic(ClipData::class)
+        }
+    }
+
+    @Test
+    fun `postUnlockState transitions Idle to Creating to Created and resets on consume`() = runTest {
+        val clipboard = mockk<ClipboardManager>(relaxed = true)
+        val context = mockk<Context>(relaxed = true) {
+            every { getSystemService(Context.CLIPBOARD_SERVICE) } returns clipboard
+        }
+        mockkStatic(ClipData::class)
+        try {
+            every { ClipData.newPlainText(any(), any()) } returns mockk<ClipData>(relaxed = true)
+            val pendingCreate = CompletableDeferred<QuickMaskResult>()
+            coEvery { creator.createAfterUnlock() } coAnswers { pendingCreate.await() }
+            val runner = runner(context)
+            val nonce = nonceStore.issue()
+
+            assertEquals(QuickMaskPostUnlockState.Idle, runner.postUnlockState.value)
+
+            assertTrue(runner.resumeAfterUnlock(nonce))
+            assertEquals(QuickMaskPostUnlockState.Creating, runner.postUnlockState.value)
+
+            pendingCreate.complete(QuickMaskResult.Created(id = "m-state", email = "state@fastmail.com"))
+            advanceUntilIdle()
+
+            val settled = runner.postUnlockState.value
+            assertTrue("expected Created state, got $settled", settled is QuickMaskPostUnlockState.Created)
+            val created = settled as QuickMaskPostUnlockState.Created
+            assertEquals("m-state", created.id)
+            assertEquals("state@fastmail.com", created.email)
+
+            // Consuming a different/stale state must not clear the current state.
+            runner.consumePostUnlockState(QuickMaskPostUnlockState.Creating)
+            assertEquals(created, runner.postUnlockState.value)
+
+            // Consuming the current state returns to Idle.
+            runner.consumePostUnlockState(created)
+            assertEquals(QuickMaskPostUnlockState.Idle, runner.postUnlockState.value)
+        } finally {
+            unmockkStatic(ClipData::class)
+        }
+    }
+
+    @Test
+    fun `postUnlockState transitions to Failed on error and back to Idle on non-account results`() = runTest {
+        coEvery { creator.createAfterUnlock() } returns QuickMaskResult.Failed(IOException("offline"))
+        val runner = runner()
+
+        // Rejected nonce leaves state Idle.
+        assertFalse(runner.resumeAfterUnlock("forged-nonce"))
+        assertEquals(QuickMaskPostUnlockState.Idle, runner.postUnlockState.value)
+
+        // Failure emits Failed with mapped messageRes.
+        val failNonce = nonceStore.issue()
+        assertTrue(runner.resumeAfterUnlock(failNonce))
+        assertEquals(QuickMaskPostUnlockState.Creating, runner.postUnlockState.value)
+        advanceUntilIdle()
+
+        val failed = runner.postUnlockState.value
+        assertTrue("expected Failed state, got $failed", failed is QuickMaskPostUnlockState.Failed)
+        assertEquals(R.string.error_network, (failed as QuickMaskPostUnlockState.Failed).messageRes)
+        runner.consumePostUnlockState(failed)
+        assertEquals(QuickMaskPostUnlockState.Idle, runner.postUnlockState.value)
+
+        // Signed-out / demo results must not leave postUnlockState stuck in Creating.
+        coEvery { creator.createAfterUnlock() } returns QuickMaskResult.NotSignedIn
+        val signedOutNonce = nonceStore.issue()
+        assertTrue(runner.resumeAfterUnlock(signedOutNonce))
+        assertEquals(QuickMaskPostUnlockState.Creating, runner.postUnlockState.value)
+        advanceUntilIdle()
+        assertEquals(QuickMaskPostUnlockState.Idle, runner.postUnlockState.value)
+    }
+
+    @Test
+    fun `postUnlockState shows Creating immediately when resumeAfterUnlock queues behind in-flight work`() = runTest {
+        val clipboard = mockk<ClipboardManager>(relaxed = true)
+        val context = mockk<Context>(relaxed = true) {
+            every { getSystemService(Context.CLIPBOARD_SERVICE) } returns clipboard
+        }
+        mockkStatic(ClipData::class)
+        try {
+            every { ClipData.newPlainText(any(), any()) } returns mockk<ClipData>(relaxed = true)
+            val inFlightCreate = CompletableDeferred<QuickMaskResult>()
+            coEvery { creator.create() } coAnswers { inFlightCreate.await() }
+            coEvery { creator.createAfterUnlock() } returns QuickMaskResult.Created(
+                id = "m-queued-state",
+                email = "queued.state@fastmail.com",
+            )
+            val runner = runner(context)
+            val nonce = nonceStore.issue()
+
+            runner.createFromTile { true }
+            advanceUntilIdle()
+
+            assertTrue(runner.resumeAfterUnlock(nonce))
+            assertEquals(QuickMaskPostUnlockState.Creating, runner.postUnlockState.value)
+
+            inFlightCreate.complete(QuickMaskResult.NotSignedIn)
+            advanceUntilIdle()
+
+            val settled = runner.postUnlockState.value
+            assertTrue("expected Created state, got $settled", settled is QuickMaskPostUnlockState.Created)
+            assertEquals("m-queued-state", (settled as QuickMaskPostUnlockState.Created).id)
         } finally {
             unmockkStatic(ClipData::class)
         }

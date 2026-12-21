@@ -130,22 +130,10 @@ class SortMasksBottomSheetUiTest {
             FastMaskTheme {
                 MaskedEmailListContent(
                     uiState = uiState,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = {},
-                    onFilterSelect = {},
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onReauthenticate = {},
-                    onRefresh = {},
-                    onNavigateToCreate = {},
-                    onRandomMask = {},
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
-                    onSortFieldSelect = { sort = sort.withField(it) },
-                    onSortDirectionSelect = { sort = sort.copy(direction = it) },
+                    queryActions = ListQueryActions(
+                        onSortFieldSelect = { sort = sort.withField(it) },
+                        onSortDirectionSelect = { sort = sort.copy(direction = it) },
+                    ),
                 )
             }
         }

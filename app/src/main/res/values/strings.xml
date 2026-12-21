@@ -11,7 +11,7 @@
     <string name="login_api_token_label">API Token</string>
     <string name="login_api_token_placeholder">Paste your Fastmail API token</string>
     <string name="login_paste_button">Paste</string>
-    <string name="login_button">Unlock</string>
+    <string name="login_button">Sign in</string>
     <string name="login_show_token">Show token</string>
     <string name="login_hide_token">Hide token</string>
     <string name="login_instructions_title">How to get your API token</string>
@@ -75,6 +75,7 @@
     <string name="create_email_url_label">URL</string>
     <string name="mask_field_url_placeholder">https://…</string>
     <string name="create_email_initial_state">Initial state</string>
+    <string name="create_email_more_options">More options</string>
     <string name="create_email_button">Create mask</string>
     <string name="create_email_created">Created: %s</string>
     <string name="create_email_created_and_copied">Created and copied: %s</string>
@@ -216,7 +217,7 @@
     <string name="settings_app_lock_description">Require unlock when opening the app</string>
     <string name="settings_app_lock_unavailable">Set up a screen lock or fingerprint in system settings first.</string>
     <string name="settings_crash_reporting">Crash reports</string>
-    <string name="settings_crash_reporting_description">Send crash reports to Google Firebase so bugs get fixed. Never includes your masks, e-mail or login. Turn off any time.</string>
+    <string name="settings_crash_reporting_description">Send crash reports to Google Firebase and the developer\'s own error tracker so bugs get fixed. Never includes your masks, e-mail or login. Turn off any time.</string>
     <string name="settings_export_title">Export masks</string>
     <string name="settings_export_description">Share all masks as a CSV file</string>
     <string name="settings_export_confirm_message">This plain-text file contains every mask address and description. The app you choose can read and keep its own copy. FastMask deletes cached exports older than one hour the next time the app starts or exports.</string>
@@ -316,6 +317,15 @@
         <item quantity="one">%d mask archived</item>
         <item quantity="other">%d masks archived</item>
     </plurals>
+    <plurals name="list_bulk_enabled_snackbar">
+        <item quantity="one">%d mask enabled</item>
+        <item quantity="other">%d masks enabled</item>
+    </plurals>
+    <plurals name="list_bulk_disabled_snackbar">
+        <item quantity="one">%d mask disabled</item>
+        <item quantity="other">%d masks disabled</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Offline · Reconnect to update selected masks</string>
     <string name="create_duplicate_banner_title">Existing mask for this domain</string>
     <string name="create_duplicate_banner_title_multiple">%1$d existing masks for this domain</string>
     <string name="create_duplicate_open_action">Open</string>

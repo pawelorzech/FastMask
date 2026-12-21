@@ -20,7 +20,7 @@
     <string name="settings_quick_access_shortcut_manual_instructions">お使いのランチャーはワンタップ固定に対応していません。FastMask アプリアイコンを長押しし、「新しいマスク」をホーム画面へドラッグしてください。</string>
     <string name="settings_quick_access_shortcut_requested">ショートカットをホーム画面に配置できます</string>
     <string name="settings_quick_access_share_title">FastMask に共有</string>
-    <string name="settings_quick_access_share_description">ブラウザからリンクを FastMask に共有するとドメインと URL が自動入力されます</string>
+    <string name="settings_quick_access_share_description">ブラウザからリンクを FastMask に共有するとドメインが自動入力されます</string>
     <string name="settings_licenses_title">オープンソースライセンス</string>
     <string name="settings_licenses_description">FastMaskで使用しているフォントとアイコン</string>
 </resources>

@@ -49,6 +49,7 @@
     <string name="create_email_url_label">URL (opsional)</string>
     <string name="mask_field_url_placeholder">mis., https://contoh.com</string>
     <string name="create_email_initial_state">Status awal</string>
+    <string name="create_email_more_options">Opsi lainnya</string>
     <string name="create_email_button">Buat Email Tersamar</string>
     <string name="create_email_created">Dibuat: %s</string>
     <string name="create_email_created_and_copied">Dibuat dan disalin: %s</string>
@@ -212,7 +213,7 @@
     <string name="settings_app_lock_description">Perlu dibuka saat membuka aplikasi</string>
     <string name="settings_app_lock_unavailable">Atur kunci layar atau sidik jari di pengaturan sistem terlebih dahulu.</string>
     <string name="settings_crash_reporting">Laporan kerusakan</string>
-    <string name="settings_crash_reporting_description">Kirim laporan kerusakan ke Google Firebase agar bug bisa diperbaiki. Tidak pernah memuat topeng, e-mail, atau data login Anda. Bisa dimatikan kapan saja.</string>
+    <string name="settings_crash_reporting_description">Kirim laporan kerusakan ke Google Firebase dan pelacak error milik pengembang agar bug bisa diperbaiki. Tidak pernah memuat topeng, e-mail, atau data login Anda. Bisa dimatikan kapan saja.</string>
     <string name="settings_export_title">Ekspor topeng</string>
     <string name="settings_export_description">Bagikan semua topeng sebagai file CSV</string>
     <string name="settings_export_confirm_message">File teks biasa ini berisi setiap alamat dan deskripsi topeng. Aplikasi yang Anda pilih dapat membaca dan menyimpan salinannya sendiri. FastMask menghapus ekspor cache yang berusia lebih dari satu jam saat aplikasi dimulai atau mengekspor lagi.</string>
@@ -305,6 +306,13 @@
     <plurals name="list_bulk_archived_snackbar">
         <item quantity="other">%d mask diarsipkan</item>
     </plurals>
+    <plurals name="list_bulk_enabled_snackbar">
+        <item quantity="other">%d mask diaktifkan</item>
+    </plurals>
+    <plurals name="list_bulk_disabled_snackbar">
+        <item quantity="other">%d mask dinonaktifkan</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Luring · Hubungkan kembali untuk memperbarui mask yang dipilih</string>
     <string name="create_duplicate_banner_title">Masker sudah ada untuk domain ini</string>
     <string name="create_duplicate_banner_title_multiple">%1$d masker sudah ada untuk domain ini</string>
     <string name="create_duplicate_open_action">Buka</string>
