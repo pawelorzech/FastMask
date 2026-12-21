@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
+import com.fastmask.domain.model.EmailState
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.mask
 import com.fastmask.ui.theme.FastMaskTheme
@@ -42,12 +43,15 @@ class MaskedEmailDetailScreenUiTest {
             maskedEmailRepository = repo,
         )
 
-    private fun setDetailScreen(viewModel: MaskedEmailDetailViewModel) {
+    private fun setDetailScreen(
+        viewModel: MaskedEmailDetailViewModel,
+        onArchived: (String, EmailState) -> Unit = { _, _ -> },
+    ) {
         composeRule.setContent {
             FastMaskTheme {
                 MaskedEmailDetailScreen(
                     onNavigateBack = {},
-                    onArchived = { _, _ -> },
+                    onArchived = onArchived,
                     onSignInFromBanner = {},
                     onReauthenticate = {},
                     showDemoBanner = false,
@@ -141,5 +145,32 @@ class MaskedEmailDetailScreenUiTest {
         assertNull(viewModel.uiState.value.error)
         assertFalse(viewModel.uiState.value.isEditing)
         assertEquals("Updated", viewModel.uiState.value.email?.description)
+    }
+
+    @Test
+    fun archiveButtonArchivesImmediatelyWithoutConfirmationDialog() {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.DISABLED)))
+        val viewModel = createViewModel(repo)
+        var archivedCallback: Pair<String, EmailState>? = null
+        setDetailScreen(viewModel, onArchived = { id, prev -> archivedCallback = id to prev })
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription(string(R.string.email_detail_delete))
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.email_detail_delete_dialog_title)).assertDoesNotExist()
+        assertEquals("m1" to EmailState.DISABLED, archivedCallback)
+    }
+
+    @Test
+    fun archivedMaskDisplaysRestoreActionLabel() {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.DELETED)))
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Restore").assertIsDisplayed()
     }
 }
