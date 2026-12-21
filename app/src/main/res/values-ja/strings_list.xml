@@ -22,4 +22,8 @@
     <string name="list_sort_direction_z_to_a">Z から A</string>
     <string name="list_sort_direction_active_first">有効を優先</string>
     <string name="list_sort_direction_archived_first">アーカイブ済みを優先</string>
+    <string name="filter_pinned">ピン留め</string>
+    <string name="list_section_pinned">ピン留め</string>
+    <string name="action_pin">ピン留め</string>
+    <string name="action_unpin">ピン留め解除</string>
 </resources>

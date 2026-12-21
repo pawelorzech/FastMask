@@ -12,6 +12,7 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.model.EmailState
 import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.failureForStatus
 import com.fastmask.testutil.mask
@@ -36,10 +37,15 @@ class MaskedEmailDetailViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
-    private fun vm(repo: FakeMaskedEmailRepository, emailId: String = "m1") =
+    private fun vm(
+        repo: FakeMaskedEmailRepository,
+        emailId: String = "m1",
+        pinnedRepo: FakePinnedMasksRepository = FakePinnedMasksRepository(),
+    ) =
         MaskedEmailDetailViewModel(
             savedStateHandle = SavedStateHandle(mapOf("emailId" to emailId)),
             maskedEmailRepository = repo,
+            pinnedMasksRepository = pinnedRepo,
         )
 
     // --- clearing fields (regression: cleared fields silently reverted) ----
@@ -635,11 +641,12 @@ class MaskedEmailDetailViewModelTest {
     fun `edit mode is restored from the saved state`() = runTest {
         val handle = SavedStateHandle(mapOf("emailId" to "m1"))
         val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
-        val first = MaskedEmailDetailViewModel(handle, repo)
+        val pinnedRepo = FakePinnedMasksRepository()
+        val first = MaskedEmailDetailViewModel(handle, repo, pinnedRepo)
         advanceUntilIdle()
 
         first.startEditing()
-        val restored = MaskedEmailDetailViewModel(handle, repo)
+        val restored = MaskedEmailDetailViewModel(handle, repo, pinnedRepo)
 
         assertEquals(true, restored.uiState.value.isEditing)
     }
@@ -840,14 +847,15 @@ class MaskedEmailDetailViewModelTest {
                 ),
             ),
         )
-        val first = MaskedEmailDetailViewModel(handle, repo)
+        val pinnedRepo = FakePinnedMasksRepository()
+        val first = MaskedEmailDetailViewModel(handle, repo, pinnedRepo)
         advanceUntilIdle()
         first.startEditing()
         first.onDescriptionChange("unsaved note")
         first.onForDomainChange("draft.example")
         first.onUrlChange("")
 
-        val restored = MaskedEmailDetailViewModel(handle, repo)
+        val restored = MaskedEmailDetailViewModel(handle, repo, pinnedRepo)
         advanceUntilIdle()
 
         assertEquals(true, restored.uiState.value.isEditing)
@@ -1001,7 +1009,11 @@ class MaskedEmailDetailViewModelTest {
     fun `archive reports the state the mask had before the request`() = runTest {
         val inner = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.DISABLED)))
         val repo = ArchiveHookRepository(inner)
-        val viewModel = MaskedEmailDetailViewModel(SavedStateHandle(mapOf("emailId" to "m1")), repo)
+        val viewModel = MaskedEmailDetailViewModel(
+            SavedStateHandle(mapOf("emailId" to "m1")),
+            repo,
+            FakePinnedMasksRepository(),
+        )
         advanceUntilIdle()
         val events = mutableListOf<MaskedEmailDetailEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
@@ -1124,6 +1136,67 @@ class MaskedEmailDetailViewModelTest {
         assertNull(viewModel.uiState.value.updateOperation)
         assertTrue(events.isEmpty())
         assertEquals(loadsAfterSwitchToM1, repo.getSingleCalls)
+    }
+
+    // --- local pinned masks ------------------------------------------------
+
+    @Test
+    fun `togglePin toggles isPinned and updates PinnedMasksRepository`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val pinnedRepo = FakePinnedMasksRepository()
+        val viewModel = vm(repo, "m1", pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        assertEquals(false, viewModel.uiState.value.isPinned)
+
+        viewModel.togglePin()
+        advanceUntilIdle()
+        assertEquals(true, viewModel.uiState.value.isPinned)
+        assertEquals(setOf("m1"), pinnedRepo.pinnedIds.value)
+
+        viewModel.togglePin()
+        advanceUntilIdle()
+        assertEquals(false, viewModel.uiState.value.isPinned)
+        assertTrue(pinnedRepo.pinnedIds.value.isEmpty())
+    }
+
+    @Test
+    fun `switching between two pinned masks via openEmail preserves isPinned`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.ENABLED),
+                mask("m3", state = EmailState.ENABLED),
+            ),
+        )
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1", "m2"))
+        val viewModel = vm(repo, "m1", pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+        assertEquals(true, viewModel.uiState.value.isPinned)
+
+        viewModel.openEmail("m2")
+        advanceUntilIdle()
+        assertEquals("m2", viewModel.uiState.value.email?.id)
+        assertEquals(true, viewModel.uiState.value.isPinned)
+
+        viewModel.openEmail("m3")
+        advanceUntilIdle()
+        assertEquals("m3", viewModel.uiState.value.email?.id)
+        assertEquals(false, viewModel.uiState.value.isPinned)
+    }
+
+    @Test
+    fun `togglePin is ignored for deleted masks`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.DELETED)))
+        val pinnedRepo = FakePinnedMasksRepository()
+        val viewModel = vm(repo, "m1", pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        viewModel.togglePin()
+        advanceUntilIdle()
+
+        assertEquals(false, viewModel.uiState.value.isPinned)
+        assertTrue(pinnedRepo.pinnedIds.value.isEmpty())
     }
 }
 

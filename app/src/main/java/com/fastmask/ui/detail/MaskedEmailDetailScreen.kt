@@ -152,6 +152,7 @@ fun MaskedEmailDetailScreen(
         onUrlChange = viewModel::onUrlChange,
         onEnable = viewModel::enable,
         onDisable = viewModel::disable,
+        onTogglePin = viewModel::togglePin,
         onSaveChanges = viewModel::saveChanges,
         onStartEditing = viewModel::startEditing,
         onCloseEditing = {
@@ -182,6 +183,7 @@ internal fun MaskedEmailDetailContent(
     onCopyEmail: (String) -> Boolean,
     onArchiveClick: () -> Unit,
     showBackButton: Boolean = true,
+    onTogglePin: () -> Unit = {},
 ) {
     val scrollState = rememberScrollState()
     val revealPx = with(LocalDensity.current) { TITLE_REVEAL_SCROLL_DP.dp.toPx() }
@@ -301,6 +303,7 @@ internal fun MaskedEmailDetailContent(
                             onUrlChange = onUrlChange,
                             onEnable = onEnable,
                             onDisable = onDisable,
+                            onTogglePin = onTogglePin,
                             onSaveChanges = onSaveChanges,
                             onRetry = onRetry,
                             onDismissError = onDismissError,
@@ -327,6 +330,7 @@ private fun DetailBody(
     onUrlChange: (String) -> Unit,
     onEnable: () -> Unit,
     onDisable: () -> Unit,
+    onTogglePin: () -> Unit,
     onSaveChanges: () -> Unit,
     onRetry: () -> Unit,
     onDismissError: () -> Unit,
@@ -388,6 +392,18 @@ private fun DetailBody(
                 onEnable = onEnable,
                 onDisable = onDisable,
             )
+            if (email.state != EmailState.DELETED) {
+                PinButton(
+                    pinned = uiState.isPinned,
+                    enabled = !uiState.isDeleting,
+                    onClick = {
+                        haptic.performHapticFeedback(
+                            if (uiState.isPinned) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
+                        )
+                        onTogglePin()
+                    },
+                )
+            }
         }
 
         Row(

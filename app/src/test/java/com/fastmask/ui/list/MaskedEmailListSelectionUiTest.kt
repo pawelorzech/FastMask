@@ -33,6 +33,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.mask
 import com.fastmask.ui.theme.FastMaskTheme
@@ -145,6 +146,7 @@ class MaskedEmailListSelectionUiTest {
             maskedEmailRepository = repo,
             sessionRepository = FakeSessionRepository(),
             maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = Dispatchers.Unconfined,
         )
@@ -222,6 +224,7 @@ class MaskedEmailListSelectionUiTest {
             maskedEmailRepository = repo,
             sessionRepository = FakeSessionRepository(),
             maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = Dispatchers.Unconfined,
         )
@@ -233,26 +236,25 @@ class MaskedEmailListSelectionUiTest {
                     uiState = state,
                     snackbarHostState = remember { SnackbarHostState() },
                     listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = viewModel::onSearchQueryChange,
-                    onFilterSelect = viewModel::onFilterChange,
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onRowLongClick = { email -> viewModel.enterSelectionMode(email.id) },
-                    onRowToggleSelection = { email -> viewModel.toggleSelection(email.id) },
-                    onEnterSelectionMode = { viewModel.enterSelectionMode() },
-                    onExitSelectionMode = viewModel::exitSelectionMode,
-                    onToggleSelectAllVisible = viewModel::toggleSelectAllVisible,
-                    onBulkEnable = viewModel::bulkEnableSelected,
-                    onBulkDisable = viewModel::bulkDisableSelected,
-                    onBulkRequestArchive = viewModel::bulkArchiveSelected,
-                    onReauthenticate = {},
-                    onRefresh = viewModel::loadMaskedEmails,
-                    onNavigateToCreate = {},
-                    onRandomMask = {},
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
+                    queryActions = ListQueryActions(
+                        onSearchQueryChange = viewModel::onSearchQueryChange,
+                        onFilterSelect = viewModel::onFilterChange,
+                    ),
+                    rowActions = ListRowActions(
+                        onLongClick = { email -> viewModel.enterSelectionMode(email.id) },
+                        onToggleSelection = { email -> viewModel.toggleSelection(email.id) },
+                    ),
+                    selectionActions = ListSelectionActions(
+                        onEnterSelectionMode = { viewModel.enterSelectionMode() },
+                        onExitSelectionMode = viewModel::exitSelectionMode,
+                        onToggleSelectAllVisible = viewModel::toggleSelectAllVisible,
+                        onBulkEnable = viewModel::bulkEnableSelected,
+                        onBulkDisable = viewModel::bulkDisableSelected,
+                        onBulkRequestArchive = viewModel::bulkArchiveSelected,
+                    ),
+                    chromeActions = ListChromeActions(
+                        onRefresh = viewModel::loadMaskedEmails,
+                    ),
                 )
             }
         }
@@ -284,6 +286,7 @@ class MaskedEmailListSelectionUiTest {
             maskedEmailRepository = repo,
             sessionRepository = FakeSessionRepository(),
             maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = Dispatchers.Unconfined,
         )
@@ -340,18 +343,6 @@ class MaskedEmailListSelectionUiTest {
                     uiState = state,
                     snackbarHostState = remember { SnackbarHostState() },
                     listState = rememberLazyListState(),
-                    highlightEmail = null,
-                    onSearchQueryChange = {},
-                    onFilterSelect = {},
-                    onRowOpen = {},
-                    onRowCopy = { true },
-                    onReauthenticate = {},
-                    onRefresh = {},
-                    onNavigateToCreate = {},
-                    onRandomMask = {},
-                    onNavigateToSettings = {},
-                    onTutorialBounds = { _, _ -> },
-                    demoBanner = {},
                 )
             }
         }
@@ -387,19 +378,9 @@ class MaskedEmailListSelectionUiTest {
                         uiState = state,
                         snackbarHostState = remember { SnackbarHostState() },
                         listState = rememberLazyListState(),
-                        highlightEmail = null,
-                        onSearchQueryChange = {},
-                        onFilterSelect = {},
-                        onRowOpen = {},
-                        onRowCopy = { true },
-                        onBulkRequestArchive = { archiveClicked = true },
-                        onReauthenticate = {},
-                        onRefresh = {},
-                        onNavigateToCreate = {},
-                        onRandomMask = {},
-                        onNavigateToSettings = {},
-                        onTutorialBounds = { _, _ -> },
-                        demoBanner = {},
+                        selectionActions = ListSelectionActions(
+                            onBulkRequestArchive = { archiveClicked = true },
+                        ),
                     )
                 }
             }

@@ -109,4 +109,18 @@ class EmailFilterTest {
             }
         }
     }
+
+    @Test
+    fun `pinned filter matches only non-deleted pinned masks and respects search query`() {
+        val pinnedIds = setOf("a", "c", "d") // d is DELETED
+        val counts = EmailFilter.countsOf(masks, pinnedIds = pinnedIds)
+        assertEquals(2, counts[EmailFilter.PINNED])
+
+        val filtered = filterMasks(masks, "", EmailFilter.PINNED, pinnedIds)
+        assertEquals(listOf("a", "c"), filtered.map { it.id })
+
+        val queryCounts = EmailFilter.countsOf(masks, query = "bank", pinnedIds = pinnedIds)
+        assertEquals(1, queryCounts[EmailFilter.PINNED])
+        assertEquals(listOf("c"), filterMasks(masks, "bank", EmailFilter.PINNED, pinnedIds).map { it.id })
+    }
 }

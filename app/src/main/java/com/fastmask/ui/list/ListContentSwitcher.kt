@@ -135,6 +135,7 @@ internal fun ListContentSwitcher(
                     inPane = displayOptions.inPane,
                     onRowLongClick = rowActions.onLongClick,
                     onRowToggleSelection = rowActions.onToggleSelection,
+                    onRowTogglePin = rowActions.onTogglePin,
                     onRowToggleState = rowActions.onToggleState,
                     onRowRequestArchive = rowActions.onRequestArchive,
                 )

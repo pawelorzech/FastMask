@@ -22,4 +22,8 @@
     <string name="list_sort_direction_z_to_a">Dalla Z alla A</string>
     <string name="list_sort_direction_active_first">Attive prima</string>
     <string name="list_sort_direction_archived_first">Archiviate prima</string>
+    <string name="filter_pinned">Fissati</string>
+    <string name="list_section_pinned">Fissati</string>
+    <string name="action_pin">Fissa</string>
+    <string name="action_unpin">Rimuovi fissaggio</string>
 </resources>

@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fastmask.domain.model.Session
 import com.fastmask.testutil.FakeMaskSortSetting
+import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.MainDispatcherRule
@@ -52,6 +53,7 @@ class MaskedEmailListLifecycleUiTest {
             maskedEmailRepository = FakeMaskedEmailRepository(emails = listOf(maskNearBoundary)),
             sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
             maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
         )

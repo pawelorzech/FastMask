@@ -22,4 +22,8 @@
     <string name="list_sort_direction_z_to_a">Z에서 A</string>
     <string name="list_sort_direction_active_first">활성 우선</string>
     <string name="list_sort_direction_archived_first">보관됨 우선</string>
+    <string name="filter_pinned">고정됨</string>
+    <string name="list_section_pinned">고정됨</string>
+    <string name="action_pin">고정</string>
+    <string name="action_unpin">고정 해제</string>
 </resources>

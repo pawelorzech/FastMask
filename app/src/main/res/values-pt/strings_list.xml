@@ -22,4 +22,8 @@
     <string name="list_sort_direction_z_to_a">De Z a A</string>
     <string name="list_sort_direction_active_first">Ativas primeiro</string>
     <string name="list_sort_direction_archived_first">Arquivadas primeiro</string>
+    <string name="filter_pinned">Fixados</string>
+    <string name="list_section_pinned">Fixados</string>
+    <string name="action_pin">Fixar</string>
+    <string name="action_unpin">Desafixar</string>
 </resources>

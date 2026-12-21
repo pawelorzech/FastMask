@@ -58,6 +58,7 @@ internal data class ListRowActions(
     val onToggleSelection: ((MaskedEmail) -> Unit)? = null,
     val onToggleState: ((MaskedEmail) -> Unit)? = null,
     val onRequestArchive: ((MaskedEmail) -> Unit)? = null,
+    val onTogglePin: ((MaskedEmail) -> Unit)? = null,
 )
 
 @Immutable

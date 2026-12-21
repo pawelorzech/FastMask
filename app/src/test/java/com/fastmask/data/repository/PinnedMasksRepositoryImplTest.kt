@@ -1,0 +1,84 @@
+package com.fastmask.data.repository
+
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.fastmask.data.local.PinnedMasksStore
+import com.fastmask.data.local.TokenStorage
+import com.fastmask.domain.model.Session
+import com.fastmask.testutil.FakeSessionRepository
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class PinnedMasksRepositoryImplTest {
+
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private fun createStore(): PinnedMasksStore {
+        val file = File(temp.newFolder("ds"), "pinned_masks.preferences_pb")
+        val dataStore = PreferenceDataStoreFactory.create(produceFile = { file })
+        return PinnedMasksStore(dataStore)
+    }
+
+    @Test
+    fun `account mode persists pins keyed by hashed token`() = runTest {
+        var token: String? = "fmu1-account-a"
+        val tokenStorage = mockk<TokenStorage> {
+            every { getToken() } answers { token }
+        }
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val store = createStore()
+        val repo = PinnedMasksRepositoryImpl(store, tokenStorage, sessionRepo, UnconfinedTestDispatcher())
+
+        assertTrue(repo.togglePinned("m1"))
+        assertEquals(setOf("m1"), repo.pinnedIds.first())
+
+        // Different account token does not see account A's pins.
+        token = "fmu1-account-b"
+        assertEquals(emptySet<String>(), repo.pinnedIds.first())
+    }
+
+    @Test
+    fun `demo mode keeps pins strictly in memory and resets on sign out`() = runTest {
+        val tokenStorage = mockk<TokenStorage> {
+            every { getToken() } returns "fmu1-account-a"
+        }
+        val sessionRepo = FakeSessionRepository(initial = Session.DEMO)
+        val store = createStore()
+        val repo = PinnedMasksRepositoryImpl(store, tokenStorage, sessionRepo, UnconfinedTestDispatcher())
+
+        assertTrue(repo.togglePinned("demo-1"))
+        assertEquals(setOf("demo-1"), repo.pinnedIds.first())
+
+        // Nothing written to persistent store while in demo mode.
+        assertEquals(emptySet<String>(), store.pinnedIds { "any" }.first())
+
+        // Leaving demo resets in-memory demo pins.
+        sessionRepo.signOut()
+        assertEquals(emptySet<String>(), repo.pinnedIds.first())
+
+        sessionRepo.enterDemo()
+        assertEquals(emptySet<String>(), repo.pinnedIds.first())
+    }
+
+    @Test
+    fun `signed out mode emits empty and ignores mutations`() = runTest {
+        val tokenStorage = mockk<TokenStorage> {
+            every { getToken() } returns null
+        }
+        val sessionRepo = FakeSessionRepository(initial = Session.SIGNED_OUT)
+        val repo = PinnedMasksRepositoryImpl(createStore(), tokenStorage, sessionRepo, UnconfinedTestDispatcher())
+
+        assertFalse(repo.togglePinned("m1"))
+        assertEquals(emptySet<String>(), repo.pinnedIds.first())
+    }
+}

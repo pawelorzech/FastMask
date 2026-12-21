@@ -17,6 +17,8 @@ import com.fastmask.domain.model.SortDirection
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.MaskedEmailRepository
+import com.fastmask.domain.repository.PinnedMasksRepository
+import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrors
@@ -39,6 +41,7 @@ class MaskedEmailListViewModel @Inject constructor(
     private val maskedEmailRepository: MaskedEmailRepository,
     private val sessionRepository: SessionRepository,
     private val maskSortSetting: MaskSortSetting,
+    private val pinnedMasksRepository: PinnedMasksRepository,
     private val savedStateHandle: SavedStateHandle,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
@@ -63,6 +66,15 @@ class MaskedEmailListViewModel @Inject constructor(
         clockMillis = { clockMillis() },
         onRefreshMinuteEpoch = { derivationPipeline.refreshMinuteEpoch() },
         awaitEmailsApplied = { emails -> _uiState.first { it.emails === emails } },
+        onFreshFetch = { emails ->
+            val validIds = emails.mapTo(HashSet(emails.size)) { it.id }
+            runSuspendCatching { pinnedMasksRepository.prune(validIds) }
+        },
+        onDestroyed = { id ->
+            viewModelScope.launch(QuietWriteFailure) {
+                pinnedMasksRepository.setPinned(id, pinned = false)
+            }
+        },
     )
 
     private val derivationPipeline: ListDerivationPipeline = ListDerivationPipeline(
@@ -73,6 +85,7 @@ class MaskedEmailListViewModel @Inject constructor(
         savedStateHandle = savedStateHandle,
         defaultDispatcher = defaultDispatcher,
         clockMillis = { clockMillis() },
+        pinnedIdsFlow = pinnedMasksRepository.pinnedIds,
     )
 
     private val selectionBulkCoordinator = ListSelectionBulkCoordinator(
@@ -131,6 +144,13 @@ class MaskedEmailListViewModel @Inject constructor(
                         it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
                     }
                 }
+        }
+    }
+
+    fun togglePin(email: MaskedEmail) {
+        if (email.state == EmailState.DELETED) return
+        viewModelScope.launch(QuietWriteFailure) {
+            pinnedMasksRepository.togglePinned(email.id)
         }
     }
 
@@ -222,11 +242,18 @@ data class MaskedEmailListUiState(
     val selectedIds: Set<String> = emptySet(),
     val isSelectionMode: Boolean = false,
     val isBulkUpdating: Boolean = false,
+    val pinnedIds: Set<String> = emptySet(),
     val appliedSearchQuery: String = searchQuery,
-    val filteredEmails: List<MaskedEmail> = filterMasks(emails, appliedSearchQuery, selectedFilter)
+    val filteredEmails: List<MaskedEmail> = filterMasks(emails, appliedSearchQuery, selectedFilter, pinnedIds)
         .sortedWith(sort.comparator()),
-    val sections: List<MaskListSection> = groupMasksForSort(filteredEmails, sort, Instant.now().epochSecond),
-    val filterCounts: Map<EmailFilter, Int> = EmailFilter.countsOf(emails, appliedSearchQuery),
+    val sections: List<MaskListSection> = groupMasksForSort(
+        emails = filteredEmails,
+        sort = sort,
+        nowSec = Instant.now().epochSecond,
+        pinnedIds = pinnedIds,
+        selectedFilter = selectedFilter,
+    ),
+    val filterCounts: Map<EmailFilter, Int> = EmailFilter.countsOf(emails, appliedSearchQuery, pinnedIds),
     val activeCount: Int = emails.count(EmailFilter.ENABLED::matches),
 ) {
     val inlineError: UiError?
