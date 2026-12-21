@@ -64,7 +64,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -104,6 +103,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.fastmask.R
 import com.fastmask.domain.model.EmailState
@@ -149,7 +149,7 @@ fun MaskedEmailListScreen(
     searchFocusRequester: FocusRequester? = null,
     viewModel: MaskedEmailListViewModel = hiltViewModel(),
 ) {
-    val uiState by viewModel.uiState.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
@@ -319,8 +319,8 @@ fun MaskedEmailListScreen(
         highlightEmail = null
     }
 
-    val session by viewModel.session.collectAsState()
-    val tutorialCompleted by viewModel.tutorialCompleted.collectAsState()
+    val session by viewModel.session.collectAsStateWithLifecycle()
+    val tutorialCompleted by viewModel.tutorialCompleted.collectAsStateWithLifecycle()
 
     // Lambdas created inside itemsIndexed capture the row's `email`, so each
     // recomposition (every search keystroke) hands every MaskRow a fresh pair and
