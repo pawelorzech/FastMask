@@ -54,7 +54,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +69,7 @@ import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fastmask.ui.accessibility.screenHeading
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -142,13 +142,13 @@ fun SettingsScreen(
     onNavigateToPro: (String) -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
-    val uiState by viewModel.uiState.collectAsState()
-    val session by viewModel.session.collectAsState()
-    val proStatus by viewModel.proStatus.collectAsState()
-    val selectedAccent by viewModel.accent.collectAsState()
-    val appLockEnabled by viewModel.appLockEnabled.collectAsState()
-    val crashReportingEnabled by viewModel.crashReportingEnabled.collectAsState()
-    val quickMaskNotificationsEnabled by viewModel.quickMaskNotificationsEnabled.collectAsState()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val session by viewModel.session.collectAsStateWithLifecycle()
+    val proStatus by viewModel.proStatus.collectAsStateWithLifecycle()
+    val selectedAccent by viewModel.accent.collectAsStateWithLifecycle()
+    val appLockEnabled by viewModel.appLockEnabled.collectAsStateWithLifecycle()
+    val crashReportingEnabled by viewModel.crashReportingEnabled.collectAsStateWithLifecycle()
+    val quickMaskNotificationsEnabled by viewModel.quickMaskNotificationsEnabled.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val resources = LocalResources.current
