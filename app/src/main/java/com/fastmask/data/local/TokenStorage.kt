@@ -21,7 +21,19 @@ class TokenStorage internal constructor(
         legacyStore = LegacyEncryptedPrefsTokenStore(context),
     )
 
+    private sealed interface CacheState {
+        data object Unloaded : CacheState
+        data object Absent : CacheState
+
+        /** Not a data class: a generated toString() would contain the token. */
+        class Present(val token: String) : CacheState
+    }
+
     private val lock = Any()
+
+    @Volatile
+    private var cacheState: CacheState = CacheState.Unloaded
+
     private val tokenFile: File get() = File(filesDir, FILE_NAME)
     private val tempFile: File get() = File(filesDir, TEMP_FILE_NAME)
 
@@ -31,6 +43,8 @@ class TokenStorage internal constructor(
             check(writeFileAtomically(tokenFile, tempFile, encrypted)) {
                 "Failed to persist encrypted API token"
             }
+            // The file is committed, so memory follows it before anything else can throw.
+            cacheState = CacheState.Present(token)
             // Remove any leftover legacy prefs once the new store is committed.
             if (legacyStore.hasLegacyStore()) {
                 runCatching { legacyStore.deleteLegacyStore() }
@@ -38,7 +52,23 @@ class TokenStorage internal constructor(
         }
     }
 
-    fun getToken(): String? = synchronized(lock) {
+    fun getToken(): String? {
+        when (val cached = cacheState) {
+            is CacheState.Present -> return cached.token
+            CacheState.Absent -> return null
+            CacheState.Unloaded -> Unit
+        }
+        return synchronized(lock) {
+            when (val cached = cacheState) {
+                is CacheState.Present -> return@synchronized cached.token
+                CacheState.Absent -> return@synchronized null
+                CacheState.Unloaded -> Unit
+            }
+            loadTokenLocked()
+        }
+    }
+
+    private fun loadTokenLocked(): String? {
         val target = tokenFile
         if (target.exists()) {
             val result = runCatching {
@@ -50,7 +80,8 @@ class TokenStorage internal constructor(
                 if (legacyStore.hasLegacyStore()) {
                     runCatching { legacyStore.deleteLegacyStore() }
                 }
-                return@synchronized token
+                cacheState = CacheState.Present(token)
+                return token
             }
             val error = result.exceptionOrNull()
             if (error != null && isPermanentDecryptFailure(error)) {
@@ -58,29 +89,35 @@ class TokenStorage internal constructor(
                 // Keystore entry (e.g. OS restore without the key). Clear the
                 // unreadable store so the app routes to sign-in cleanly instead
                 // of crash-looping.
+                cacheState = CacheState.Absent
                 runCatching {
                     target.delete()
                     tempFile.delete()
                     legacyStore.deleteLegacyStore()
                 }
             }
-            // Transient Keystore/provider/I/O failures return null for this
-            // call without deleting the token file so the next read can retry.
-            return@synchronized null
+            // Transient Keystore/provider/I/O failures leave cacheState Unloaded
+            // and return null without deleting the token file so the next read can retry.
+            return null
         }
 
-        if (!legacyStore.hasLegacyStore()) return@synchronized null
+        if (!legacyStore.hasLegacyStore()) {
+            cacheState = CacheState.Absent
+            return null
+        }
 
         val legacyToken = try {
             legacyStore.readToken()
         } catch (_: Exception) {
+            cacheState = CacheState.Absent
             runCatching { legacyStore.deleteLegacyStore() }
-            return@synchronized null
+            return null
         }
 
         if (legacyToken == null) {
+            cacheState = CacheState.Absent
             runCatching { legacyStore.deleteLegacyStore() }
-            return@synchronized null
+            return null
         }
 
         // Lazy Release 1 migration: write to the new versioned AES-GCM file,
@@ -96,6 +133,7 @@ class TokenStorage internal constructor(
 
         if (migrated) {
             runCatching { legacyStore.deleteLegacyStore() }
+            cacheState = CacheState.Present(legacyToken)
         } else {
             runCatching {
                 tempFile.delete()
@@ -103,11 +141,12 @@ class TokenStorage internal constructor(
             }
         }
 
-        legacyToken
+        return legacyToken
     }
 
     fun clearToken() {
         synchronized(lock) {
+            cacheState = CacheState.Absent
             runCatching {
                 tokenFile.delete()
                 tempFile.delete()
