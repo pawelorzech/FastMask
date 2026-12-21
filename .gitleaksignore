@@ -1,0 +1,2 @@
+# Invented test fixture (fake fmu1- token) on an unmerged bot branch; the push scan walks all refs.
+b0399e7e1c943bec8a642093b7c71cd4e9064467:app/src/test/java/com/fastmask/data/local/TokenStorageTest.kt:generic-api-key:364
