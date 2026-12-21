@@ -11,6 +11,7 @@ import com.fastmask.domain.error.AuthRejectedException
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.ExportOutcome
+import com.fastmask.testutil.FakeWidgetSetting
 import io.mockk.coEvery
 import io.mockk.coJustRun
 import io.mockk.coVerify
@@ -19,6 +20,7 @@ import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -56,6 +58,7 @@ class SessionRepositoryImplTest {
     }
     private val maskCache = mockk<MaskedEmailCache>(relaxed = true)
     private val pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true)
+    private val widgetSetting = FakeWidgetSetting(show = true)
     private val demoRepository = DemoMaskedEmailRepositoryImpl()
 
     private val exportCache: ExportCache by lazy {
@@ -74,6 +77,7 @@ class SessionRepositoryImplTest {
         exportCache = exportCache,
         maskCache = maskCache,
         pinnedMasksStore = pinnedMasksStore,
+        widgetSetting = widgetSetting,
         ioDispatcher = UnconfinedTestDispatcher(),
     )
 
@@ -151,6 +155,31 @@ class SessionRepositoryImplTest {
         coVerify { pinnedMasksStore.clear() }
         verify { jmapApi.clearSession() }
         assertEquals(Session.SIGNED_OUT, repository.session.value)
+    }
+
+    @Test
+    fun `sign out turns widget addresses off for the next account`() = runTest {
+        hasToken = true
+
+        repository().signOut()
+
+        assertFalse(widgetSetting.showAddresses.first())
+    }
+
+    @Test
+    fun `sign in turns off widget addresses left by an account that never signed out`() = runTest {
+        repository().signIn("fmu1-token")
+
+        assertFalse(widgetSetting.showAddresses.first())
+    }
+
+    @Test
+    fun `a rejected token keeps the widget choice`() = runTest {
+        coEvery { jmapApi.getSession(any()) } returns Result.failure(java.io.IOException("401"))
+
+        repository().signIn("bad")
+
+        assertTrue(widgetSetting.showAddresses.first())
     }
 
     @Test

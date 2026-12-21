@@ -10,6 +10,7 @@ import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.WidgetSetting
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +32,7 @@ class SessionRepositoryImpl @Inject constructor(
     private val exportCache: ExportCache,
     private val maskCache: MaskedEmailCache,
     private val pinnedMasksStore: PinnedMasksStore,
+    private val widgetSetting: WidgetSetting,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : SessionRepository {
 
@@ -110,11 +112,13 @@ class SessionRepositoryImpl @Inject constructor(
     }
 
     // The offline snapshot, CSV exports, and pinned IDs belong to the account
-    // they came from and must not outlive it.
+    // they came from and must not outlive it. Showing addresses in the widget is a choice
+    // made for that account, so the next one starts with it off.
     private suspend fun clearAccountCaches() {
         exportCache.clear()
         maskCache.clear()
         runSuspendCatching { pinnedMasksStore.clear() }
+        runSuspendCatching { widgetSetting.setShowAddresses(false) }
     }
 
     private suspend fun clearAccountData() {

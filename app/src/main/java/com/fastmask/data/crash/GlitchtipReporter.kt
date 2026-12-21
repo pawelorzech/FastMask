@@ -2,6 +2,7 @@ package com.fastmask.data.crash
 
 import android.content.Context
 import android.os.Build
+import com.fastmask.BuildConfig
 import com.fastmask.domain.crash.CrashReporter
 import io.sentry.Sentry
 import io.sentry.android.core.SentryAndroid
@@ -33,7 +34,7 @@ class GlitchtipReporter(
         if (Sentry.isEnabled() || Build.FINGERPRINT == "robolectric") return
         SentryAndroid.init(context.applicationContext) { options ->
             options.dsn = dsn
-            options.environment = "production"
+            options.environment = if (BuildConfig.DEBUG) "debug" else "production"
             // Errors and ANRs only.
             options.isSendDefaultPii = false
             options.tracesSampleRate = null
