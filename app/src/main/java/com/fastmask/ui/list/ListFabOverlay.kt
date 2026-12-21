@@ -1,0 +1,44 @@
+package com.fastmask.ui.list
+
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.dp
+
+@Composable
+internal fun BoxScope.ListFabAndSortOverlay(
+    uiState: MaskedEmailListUiState,
+    fabExtended: Boolean,
+    sortSheetVisible: Boolean,
+    onDismissSortSheet: () -> Unit,
+    queryActions: ListQueryActions,
+    chromeActions: ListChromeActions,
+) {
+    if (!uiState.isSelectionMode) {
+        CreateFab(
+            extended = fabExtended,
+            onNewMask = chromeActions.onNavigateToCreate,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(16.dp)
+                .onGloballyPositioned { coords ->
+                    chromeActions.onTutorialBounds(TutorialTarget.CREATE_FAB, coords.boundsInRoot())
+                },
+        )
+    }
+
+    if (sortSheetVisible) {
+        SortMasksBottomSheet(
+            sort = uiState.sort,
+            onSelectField = queryActions.onSortFieldSelect,
+            onSelectDirection = queryActions.onSortDirectionSelect,
+            onDismiss = onDismissSortSheet,
+        )
+    }
+}

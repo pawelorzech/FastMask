@@ -1,12 +1,9 @@
 package com.fastmask.ui.list
 
 import android.content.res.Configuration
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.SnackbarHostState
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.remember
 import androidx.compose.ui.tooling.preview.Preview
 import com.fastmask.R
 import com.fastmask.domain.model.EmailState
@@ -59,20 +56,14 @@ private fun PreviewList(
     FastMaskTheme {
         MaskedEmailListContent(
             uiState = state,
-            snackbarHostState = remember { SnackbarHostState() },
-            listState = rememberLazyListState(),
-            highlightEmail = highlight,
-            onSearchQueryChange = {},
-            onFilterSelect = {},
-            onRowOpen = {},
-            onRowCopy = { true },
-            onReauthenticate = {},
-            onRefresh = {},
-            onNavigateToCreate = {},
-            onRandomMask = {},
-            onNavigateToSettings = {},
-            onTutorialBounds = { _, _ -> },
-            demoBanner = { if (showDemo) DemoBannerContent(onSignInClick = {}, modifier = Modifier.padding(horizontal = ListGutter)) },
+            displayOptions = ListDisplayOptions(
+                highlightEmail = highlight,
+            ),
+            demoBanner = {
+                if (showDemo) {
+                    DemoBannerContent(onSignInClick = {}, modifier = Modifier.padding(horizontal = ListGutter))
+                }
+            },
         )
     }
 }
