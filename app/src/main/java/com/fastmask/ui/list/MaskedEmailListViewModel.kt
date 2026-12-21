@@ -211,57 +211,42 @@ class MaskedEmailListViewModel @Inject constructor(
     }
 
     fun bulkEnableSelected() {
-        val targets = _uiState.value.selectedEmails.filter { !it.state.isActive }
-        runBulkStateUpdate(
-            targets = targets,
-            targetState = EmailState.ENABLED,
+        runBulkMutation(
+            targetPredicate = { !it.state.isActive },
             fallbackErrorRes = R.string.error_update_mask,
+            mutate = { targets ->
+                val patch = UpdateMaskedEmailParams(state = EmailState.ENABLED)
+                maskedEmailRepository.updateMaskedEmails(targets.associate { it.id to patch })
+            },
         )
     }
 
     fun bulkDisableSelected() {
-        val targets = _uiState.value.selectedEmails.filter { it.state.isActive }
-        runBulkStateUpdate(
-            targets = targets,
-            targetState = EmailState.DISABLED,
+        runBulkMutation(
+            targetPredicate = { it.state.isActive },
             fallbackErrorRes = R.string.error_update_mask,
+            mutate = { targets ->
+                val patch = UpdateMaskedEmailParams(state = EmailState.DISABLED)
+                maskedEmailRepository.updateMaskedEmails(targets.associate { it.id to patch })
+            },
         )
     }
 
     fun bulkArchiveSelected() {
-        val snapshot = _uiState.value
-        if (snapshot.isBulkUpdating) return
-        if (snapshot.cachedAt != null) {
-            _uiState.update { it.copy(error = UiError(R.string.error_network, UiErrorAction.NONE)) }
-            return
-        }
-        val targets = snapshot.selectedEmails.filter { it.state != EmailState.DELETED }
-        if (targets.isEmpty()) return
-        val requestSessionId = selectionSessionId
-        val previousStates = targets.associate { it.id to it.state }
-        clearMutationError()
-        _uiState.update { it.copy(isBulkUpdating = true) }
-        viewModelScope.launch {
-            val result = try {
-                maskedEmailRepository.archiveMaskedEmails(targets.map { it.id })
-            } finally {
-                _uiState.update { it.copy(isBulkUpdating = false) }
-            }
-            result.fold(
-                onSuccess = { batch ->
-                    val archivedPrevious = previousStates.filterKeys { it in batch.succeededIds }
-                    if (archivedPrevious.isNotEmpty()) {
-                        _events.send(MaskedEmailListEvent.MasksBulkArchived(archivedPrevious))
-                    }
-                    applyBulkOutcome(batch, requestSessionId)
-                },
-                onFailure = { error ->
-                    _uiState.update {
-                        it.copy(error = UiErrors.of(error, R.string.email_detail_error_delete, retryable = false))
-                    }
-                },
-            )
-        }
+        runBulkMutation(
+            targetPredicate = { it.state != EmailState.DELETED },
+            fallbackErrorRes = R.string.email_detail_error_delete,
+            mutate = { targets -> maskedEmailRepository.archiveMaskedEmails(targets.map { it.id }) },
+            onSuccess = { targets, batch ->
+                val archivedPrevious = targets
+                    .asSequence()
+                    .filter { it.id in batch.succeededIds }
+                    .associate { it.id to it.state }
+                if (archivedPrevious.isNotEmpty()) {
+                    _events.send(MaskedEmailListEvent.MasksBulkArchived(archivedPrevious))
+                }
+            },
+        )
     }
 
     fun restoreMasks(previousStates: Map<String, EmailState>) {
@@ -296,10 +281,11 @@ class MaskedEmailListViewModel @Inject constructor(
         }
     }
 
-    private fun runBulkStateUpdate(
-        targets: List<MaskedEmail>,
-        targetState: EmailState,
+    private fun runBulkMutation(
+        targetPredicate: (MaskedEmail) -> Boolean,
         @StringRes fallbackErrorRes: Int,
+        mutate: suspend (List<MaskedEmail>) -> Result<BatchMutationResult>,
+        onSuccess: suspend (List<MaskedEmail>, BatchMutationResult) -> Unit = { _, _ -> },
     ) {
         val snapshot = _uiState.value
         if (snapshot.isBulkUpdating) return
@@ -307,20 +293,22 @@ class MaskedEmailListViewModel @Inject constructor(
             _uiState.update { it.copy(error = UiError(R.string.error_network, UiErrorAction.NONE)) }
             return
         }
+        val targets = snapshot.selectedEmails.filter(targetPredicate)
         if (targets.isEmpty()) return
         val requestSessionId = selectionSessionId
         clearMutationError()
         _uiState.update { it.copy(isBulkUpdating = true) }
-        val patch = UpdateMaskedEmailParams(state = targetState)
-        val updates = targets.associate { it.id to patch }
         viewModelScope.launch {
             val result = try {
-                maskedEmailRepository.updateMaskedEmails(updates)
+                mutate(targets)
             } finally {
                 _uiState.update { it.copy(isBulkUpdating = false) }
             }
             result.fold(
-                onSuccess = { batch -> applyBulkOutcome(batch, requestSessionId) },
+                onSuccess = { batch ->
+                    onSuccess(targets, batch)
+                    applyBulkOutcome(batch, requestSessionId)
+                },
                 onFailure = { error ->
                     _uiState.update {
                         it.copy(error = UiErrors.of(error, fallbackErrorRes, retryable = false))
