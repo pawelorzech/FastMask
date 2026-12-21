@@ -100,7 +100,7 @@
     <string name="email_detail_created_by">Created by</string>
     <string name="email_detail_created">Created</string>
     <string name="email_detail_last_message">Last message</string>
-    <string name="email_detail_enable">Turn on</string>
+    <string name="email_detail_enable">Restore</string>
     <string name="email_detail_edit_title">Details</string>
     <string name="email_detail_description_label">Note</string>
     <string name="email_detail_domain_label">Domain</string>
@@ -301,8 +301,8 @@
     <string name="list_selection_close">Exit selection</string>
     <string name="list_selection_select_all">Select all</string>
     <string name="list_selection_deselect_all">Deselect all</string>
-    <string name="list_bulk_enable">Enable</string>
-    <string name="list_bulk_disable">Disable</string>
+    <string name="list_bulk_enable">Turn on</string>
+    <string name="list_bulk_disable">Turn off</string>
     <string name="list_bulk_archive_dialog_message">Mail sent to these masks will bounce. You can restore them later.</string>
     <string name="list_bulk_partial_error">%1$d masks could not be updated.</string>
     <plurals name="list_selection_count">
