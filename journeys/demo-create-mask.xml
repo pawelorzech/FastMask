@@ -1,13 +1,14 @@
 <journey name="Demo: create a mask">
   <description>
-    In the demo list, the New mask form accepts a prefix, updates the preview and creates a mask locally. Nothing is sent to Fastmail.
+    In the demo list, the New mask button opens the create form directly. The form starts with Domain and Note; the prefix, preview, URL and initial state sit under More options. Creating a mask works locally. Nothing is sent to Fastmail.
   </description>
   <actions>
     <action>Verify that the heading "Masked", the "Demo mode" banner and a "New mask" button are visible</action>
     <action>Tap the "New mask" button</action>
-    <action>Verify that a menu with "Random mask" and "New mask" entries is visible</action>
-    <action>Tap the "New mask" entry in the menu</action>
-    <action>Verify that the screen titled "New mask" shows a "Preview" of "random.xyzw@fastmail.com" and fields "Prefix", "Domain", "Note" and "URL"</action>
+    <action>Verify that the screen titled "New mask" opens directly, without a menu, and shows the fields "Domain" and "Note" and a "More options" row</action>
+    <action>Verify that the fields "Prefix" and "URL" and the "Preview" are not visible yet</action>
+    <action>Tap "More options"</action>
+    <action>Verify that a "Preview" of "random.xyzw@fastmail.com" and the fields "Prefix" and "URL" are now visible</action>
     <action>Tap the "Prefix" field</action>
     <action>Type "journey_test" into the "Prefix" field</action>
     <action>Verify that the "Preview" now starts with "journey_test"</action>
