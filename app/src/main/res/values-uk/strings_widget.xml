@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">FastMask</string>
+    <string name="widget_description">Створюйте нову масковану адресу просто з головного екрана.</string>
+    <string name="widget_new_mask">Нова маска</string>
+    <string name="widget_refresh_cd">Оновити маски</string>
+    <string name="widget_copy_cd">Копіювати маску %1$s</string>
+    <string name="widget_copied_toast">Адресу скопійовано</string>
+    <string name="widget_empty_title">Активних масок ще немає</string>
+    <string name="widget_empty_subtitle">Торкніться «Нова маска», щоб створити першу масковану адресу.</string>
+    <string name="widget_locked_title">FastMask заблоковано</string>
+    <string name="widget_locked_subtitle">Блокування застосунку ввімкнено, тому віджет не показує адрес.</string>
+    <string name="widget_signed_out_title">Увійдіть у FastMask</string>
+    <string name="widget_signed_out_subtitle">Увійдіть через Fastmail, щоб створювати маски з головного екрана.</string>
+    <string name="widget_sign_in_action">Увійти</string>
+    <string name="settings_quick_access_widget_title">Віджет головного екрана</string>
+    <string name="settings_quick_access_widget_description">Додайте на головний екран віджет нової маски</string>
+    <string name="settings_quick_access_widget_manual_summary">Додайте віджет FastMask через вибір віджетів на головному екрані</string>
+    <string name="settings_quick_access_widget_manual_instructions">Ваш лаунчер не підтримує закріплення віджета одним дотиком. Утримуйте порожнє місце на головному екрані, відкрийте «Віджети» та перетягніть FastMask.</string>
+    <string name="settings_quick_access_widget_requested">Віджет готовий до розміщення на головному екрані</string>
+    <string name="settings_widget_addresses_title">Показувати адреси у віджеті</string>
+    <string name="settings_widget_addresses_description">Нещодавні маски буде видно на головному екрані всім, хто на нього гляне. Збільште віджет, щоб побачити список.</string>
+    <string name="settings_widget_addresses_app_lock">Поки ввімкнено блокування застосунку, адреси приховані</string>
+    <string name="widget_hidden_title">Адреси приховані</string>
+    <string name="widget_hidden_subtitle">Список можна ввімкнути в налаштуваннях FastMask.</string>
+</resources>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">FastMask</string>
+    <string name="widget_description">Ana ekranınızdan yeni bir maskelenmiş adres oluşturun.</string>
+    <string name="widget_new_mask">Yeni maske</string>
+    <string name="widget_refresh_cd">Maskeleri yenile</string>
+    <string name="widget_copy_cd">%1$s maskesini kopyala</string>
+    <string name="widget_copied_toast">Adres kopyalandı</string>
+    <string name="widget_empty_title">Henüz etkin maske yok</string>
+    <string name="widget_empty_subtitle">İlk maskelenmiş adresinizi oluşturmak için Yeni maske öğesine dokunun.</string>
+    <string name="widget_locked_title">FastMask kilitli</string>
+    <string name="widget_locked_subtitle">Uygulama kilidi açık olduğu için widget adres göstermez.</string>
+    <string name="widget_signed_out_title">FastMask hesabına giriş yap</string>
+    <string name="widget_signed_out_subtitle">Ana ekrandan maske oluşturmak için Fastmail ile giriş yapın.</string>
+    <string name="widget_sign_in_action">Giriş yap</string>
+    <string name="settings_quick_access_widget_title">Ana ekran widget\'ı</string>
+    <string name="settings_quick_access_widget_description">Ana ekranınıza yeni maske widget\'ı ekleyin</string>
+    <string name="settings_quick_access_widget_manual_summary">FastMask widget\'ını ana ekran widget seçicisinden ekleyin</string>
+    <string name="settings_quick_access_widget_manual_instructions">Başlatıcınız tek dokunuşla widget sabitlemeyi desteklemiyor. Ana ekranda boş bir alana basılı tutun, Widget\'ları açın ve FastMask\'i sürükleyin.</string>
+    <string name="settings_quick_access_widget_requested">Widget ana ekranınıza yerleştirilmeye hazır</string>
+    <string name="settings_widget_addresses_title">Adresleri widget\'ta göster</string>
+    <string name="settings_widget_addresses_description">Son maskeleri ana ekranda, ekranı gören herkese listeler. Listeyi görmek için widget\'ı büyütün.</string>
+    <string name="settings_widget_addresses_app_lock">Uygulama kilidi açıkken adresler gizli kalır</string>
+    <string name="widget_hidden_title">Adresler gizli</string>
+    <string name="widget_hidden_subtitle">Listeyi FastMask ayarlarından açabilirsiniz.</string>
+</resources>

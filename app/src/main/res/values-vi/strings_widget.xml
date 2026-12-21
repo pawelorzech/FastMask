@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">FastMask</string>
+    <string name="widget_description">Tạo địa chỉ ẩn danh mới ngay từ màn hình chính.</string>
+    <string name="widget_new_mask">Mặt nạ mới</string>
+    <string name="widget_refresh_cd">Làm mới mặt nạ</string>
+    <string name="widget_copy_cd">Sao chép mặt nạ %1$s</string>
+    <string name="widget_copied_toast">Đã sao chép địa chỉ</string>
+    <string name="widget_empty_title">Chưa có mặt nạ đang hoạt động</string>
+    <string name="widget_empty_subtitle">Chạm Mặt nạ mới để tạo địa chỉ ẩn danh đầu tiên của bạn.</string>
+    <string name="widget_locked_title">FastMask đang bị khóa</string>
+    <string name="widget_locked_subtitle">Khóa ứng dụng đang bật nên tiện ích không hiển thị địa chỉ.</string>
+    <string name="widget_signed_out_title">Đăng nhập vào FastMask</string>
+    <string name="widget_signed_out_subtitle">Đăng nhập bằng Fastmail để tạo mặt nạ từ màn hình chính.</string>
+    <string name="widget_sign_in_action">Đăng nhập</string>
+    <string name="settings_quick_access_widget_title">Tiện ích màn hình chính</string>
+    <string name="settings_quick_access_widget_description">Thêm tiện ích tạo mặt nạ mới vào màn hình chính</string>
+    <string name="settings_quick_access_widget_manual_summary">Thêm tiện ích FastMask từ bộ chọn tiện ích trên màn hình chính</string>
+    <string name="settings_quick_access_widget_manual_instructions">Trình khởi chạy của bạn không hỗ trợ ghim tiện ích một chạm. Chạm và giữ vùng trống trên màn hình chính, mở Tiện ích rồi kéo FastMask ra ngoài.</string>
+    <string name="settings_quick_access_widget_requested">Tiện ích đã sẵn sàng đặt lên màn hình chính</string>
+    <string name="settings_widget_addresses_title">Hiển thị địa chỉ trong tiện ích</string>
+    <string name="settings_widget_addresses_description">Liệt kê mặt nạ gần đây trên màn hình chính cho bất kỳ ai nhìn thấy. Đổi kích thước tiện ích để xem danh sách.</string>
+    <string name="settings_widget_addresses_app_lock">Địa chỉ vẫn ẩn khi khóa ứng dụng đang bật</string>
+    <string name="widget_hidden_title">Địa chỉ đang được ẩn</string>
+    <string name="widget_hidden_subtitle">Bạn có thể bật danh sách trong phần cài đặt của FastMask.</string>
+</resources>

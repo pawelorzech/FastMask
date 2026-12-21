@@ -164,6 +164,26 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- Widget row tap. Unexported: only the widget's own PendingIntent reaches it. -->
+        <activity
+            android:name=".ui.widget.WidgetOpenMaskActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@style/Theme.FastMask.Invisible" />
+
+        <receiver
+            android:name=".ui.widget.FastMaskWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/fastmask_widget_info" />
+        </receiver>
     </application>
 
 </manifest>

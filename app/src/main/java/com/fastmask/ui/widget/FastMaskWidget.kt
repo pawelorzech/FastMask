@@ -1,0 +1,594 @@
+package com.fastmask.ui.widget
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.GlanceTheme
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
+import androidx.glance.LocalSize
+import androidx.glance.action.actionParametersOf
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.action.actionStartActivity
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.provideContent
+import androidx.glance.background
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextStyle
+import com.fastmask.R
+import com.fastmask.quickmask.ACTION_QUICK_MASK
+import com.fastmask.quickmask.QuickMaskActivity
+
+/**
+ * Single adaptive Jetpack Glance widget scaling from a `2x1` quick-create pill
+ * to a `4x2+` recent active masks card.
+ *
+ * Plaintext masked addresses are never persisted in Glance preferences; every
+ * composition loads fresh state from [FastMaskWidgetStateLoader] (gated on
+ * [com.fastmask.data.local.AppLockStore] and the encrypted offline cache).
+ */
+class FastMaskWidget : GlanceAppWidget() {
+
+    override val sizeMode: SizeMode = SizeMode.Responsive(
+        setOf(COMPACT_SIZE, EXPANDED_SIZE),
+    )
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val entry = widgetEntryPoint(context)
+        val loader = entry.widgetStateLoader()
+        val updater = entry.widgetUpdater()
+        val initialState = loader.loadState()
+
+        provideContent {
+            val refreshVersion by updater.refreshVersion.collectAsState()
+            var widgetState by remember { mutableStateOf(initialState) }
+
+            LaunchedEffect(refreshVersion) {
+                widgetState = loader.loadState()
+            }
+
+            FastMaskWidgetTheme {
+                val size = LocalSize.current
+                val isExpanded = size.width >= EXPANDED_SIZE.width && size.height >= EXPANDED_SIZE.height
+                if (isExpanded) {
+                    ExpandedWidgetContent(state = widgetState)
+                } else {
+                    CompactWidgetContent(state = widgetState)
+                }
+            }
+        }
+    }
+
+    internal companion object {
+        val COMPACT_SIZE = DpSize(110.dp, 40.dp)
+        val EXPANDED_SIZE = DpSize(250.dp, 140.dp)
+    }
+}
+
+/** Header and padding, then one row per ~57dp; the list does not scroll. */
+internal fun widgetRowCount(height: Dp): Int =
+    ((height.value - 78f) / 57f).toInt().coerceIn(1, MAX_WIDGET_MASKS)
+
+/** The same activity and action as the launcher shortcut: sign-in and App Lock rules included. */
+private fun createMaskAction(context: Context) = actionStartActivity(
+    Intent(context, QuickMaskActivity::class.java).setAction(ACTION_QUICK_MASK),
+)
+
+@Composable
+// Through the hop: Glance stamps a data URI on the intent it sends, which would stop a plain
+// launcher intent from matching the running task and stack a second MainActivity.
+private fun openAppAction() = actionStartActivity(WidgetOpenMaskActivity.intent(LocalContext.current, maskId = null))
+
+@Composable
+private fun CompactWidgetContent(state: FastMaskWidgetState) {
+    val context = LocalContext.current
+    Row(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .cornerRadius(28.dp)
+            .background(GlanceTheme.colors.widgetBackground)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val markIcon = if (state is FastMaskWidgetState.Locked) {
+            R.drawable.ic_widget_lock
+        } else {
+            R.drawable.ic_quick_mask
+        }
+        Box(
+            modifier = GlanceModifier
+                .size(36.dp)
+                .cornerRadius(18.dp)
+                .background(GlanceTheme.colors.secondaryContainer)
+                .clickable(openAppAction()),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                provider = ImageProvider(markIcon),
+                contentDescription = context.getString(R.string.app_name),
+                colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
+                modifier = GlanceModifier.size(20.dp),
+            )
+        }
+
+        Spacer(modifier = GlanceModifier.width(8.dp))
+
+        when (state) {
+            FastMaskWidgetState.Locked -> {
+                CompactPrimaryPill(
+                    label = context.getString(R.string.app_lock_unlock),
+                    iconRes = null,
+                    action = openAppAction(),
+                    modifier = GlanceModifier.defaultWeight(),
+                )
+            }
+            FastMaskWidgetState.SignedOut,
+            FastMaskWidgetState.Demo -> {
+                CompactPrimaryPill(
+                    label = context.getString(R.string.widget_sign_in_action),
+                    iconRes = null,
+                    action = openAppAction(),
+                    modifier = GlanceModifier.defaultWeight(),
+                )
+            }
+            FastMaskWidgetState.CreateOnly,
+            FastMaskWidgetState.Empty,
+            is FastMaskWidgetState.Populated -> {
+                CompactPrimaryPill(
+                    label = context.getString(R.string.widget_new_mask),
+                    iconRes = R.drawable.ic_widget_add,
+                    action = createMaskAction(context),
+                    modifier = GlanceModifier.defaultWeight(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactPrimaryPill(
+    label: String,
+    iconRes: Int?,
+    action: androidx.glance.action.Action,
+    modifier: GlanceModifier = GlanceModifier,
+) {
+    Row(
+        modifier = modifier
+            .height(36.dp)
+            .cornerRadius(18.dp)
+            .background(GlanceTheme.colors.primary)
+            .clickable(action)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        if (iconRes != null) {
+            Image(
+                provider = ImageProvider(iconRes),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary),
+                modifier = GlanceModifier.size(16.dp),
+            )
+            Spacer(modifier = GlanceModifier.width(4.dp))
+        }
+        Text(
+            text = label,
+            style = TextStyle(
+                color = GlanceTheme.colors.onPrimary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun ExpandedWidgetContent(state: FastMaskWidgetState) {
+    val context = LocalContext.current
+    Column(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .cornerRadius(24.dp)
+            .background(GlanceTheme.colors.widgetBackground)
+            .padding(16.dp),
+    ) {
+        when (state) {
+            FastMaskWidgetState.Locked -> LockedWidgetCard()
+            FastMaskWidgetState.SignedOut,
+            FastMaskWidgetState.Demo -> SignedOutWidgetCard()
+            FastMaskWidgetState.CreateOnly -> {
+                // No refresh here: there is no list to refresh.
+                ExpandedWidgetHeader(showRefresh = false)
+                Spacer(modifier = GlanceModifier.height(12.dp))
+                Box(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .defaultWeight(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = context.getString(R.string.widget_hidden_title),
+                            style = TextStyle(
+                                color = GlanceTheme.colors.onSurface,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            maxLines = 1,
+                        )
+                        Spacer(modifier = GlanceModifier.height(4.dp))
+                        Text(
+                            text = context.getString(R.string.widget_hidden_subtitle),
+                            style = TextStyle(
+                                color = GlanceTheme.colors.onSurfaceVariant,
+                                fontSize = 13.sp,
+                            ),
+                            maxLines = 2,
+                        )
+                    }
+                }
+            }
+            FastMaskWidgetState.Empty -> {
+                ExpandedWidgetHeader()
+                Spacer(modifier = GlanceModifier.height(12.dp))
+                Box(
+                    modifier = GlanceModifier
+                        .fillMaxWidth()
+                        .defaultWeight(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = context.getString(R.string.widget_empty_title),
+                            style = TextStyle(
+                                color = GlanceTheme.colors.onSurface,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            maxLines = 1,
+                        )
+                        Spacer(modifier = GlanceModifier.height(4.dp))
+                        Text(
+                            text = context.getString(R.string.widget_empty_subtitle),
+                            style = TextStyle(
+                                color = GlanceTheme.colors.onSurfaceVariant,
+                                fontSize = 13.sp,
+                            ),
+                            maxLines = 2,
+                        )
+                    }
+                }
+            }
+            is FastMaskWidgetState.Populated -> {
+                ExpandedWidgetHeader()
+                Spacer(modifier = GlanceModifier.height(10.dp))
+                // A plain Column, not a LazyColumn: Glance backs collection rows with a mutable,
+                // empty-intent PendingIntent template that the widget host could fill in.
+                val rows = state.masks.take(widgetRowCount(LocalSize.current.height))
+                Column(modifier = GlanceModifier.fillMaxWidth()) {
+                    rows.forEachIndexed { index, item ->
+                        Column(modifier = GlanceModifier.fillMaxWidth()) {
+                            MaskRowItem(item = item)
+                            if (index < rows.lastIndex) {
+                                Box(
+                                    modifier = GlanceModifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .background(GlanceTheme.colors.outline),
+                                ) {}
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpandedWidgetHeader(showRefresh: Boolean = true) {
+    val context = LocalContext.current
+    Row(
+        modifier = GlanceModifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = GlanceModifier
+                .defaultWeight()
+                .clickable(openAppAction()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = GlanceModifier
+                    .size(32.dp)
+                    .cornerRadius(10.dp)
+                    .background(GlanceTheme.colors.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    provider = ImageProvider(R.drawable.ic_quick_mask),
+                    contentDescription = context.getString(R.string.app_name),
+                    colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
+                    modifier = GlanceModifier.size(18.dp),
+                )
+            }
+            Spacer(modifier = GlanceModifier.width(10.dp))
+            Text(
+                text = context.getString(R.string.app_name),
+                style = TextStyle(
+                    color = GlanceTheme.colors.onSurface,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+                maxLines = 1,
+            )
+        }
+
+        if (showRefresh) {
+            Box(
+                modifier = GlanceModifier
+                    .size(36.dp)
+                    .cornerRadius(18.dp)
+                    .background(GlanceTheme.colors.surfaceVariant)
+                    .clickable(actionRunCallback<RefreshWidgetAction>()),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    provider = ImageProvider(R.drawable.ic_widget_refresh),
+                    contentDescription = context.getString(R.string.widget_refresh_cd),
+                    colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
+                    modifier = GlanceModifier.size(18.dp),
+                )
+            }
+
+            Spacer(modifier = GlanceModifier.width(8.dp))
+        }
+
+        Row(
+            modifier = GlanceModifier
+                .height(36.dp)
+                .cornerRadius(18.dp)
+                .background(GlanceTheme.colors.primary)
+                .clickable(createMaskAction(context))
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_widget_add),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary),
+                modifier = GlanceModifier.size(16.dp),
+            )
+            Spacer(modifier = GlanceModifier.width(4.dp))
+            Text(
+                text = context.getString(R.string.widget_new_mask),
+                style = TextStyle(
+                    color = GlanceTheme.colors.onPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MaskRowItem(item: FastMaskWidgetMaskItem) {
+    val context = LocalContext.current
+    Row(
+        modifier = GlanceModifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = GlanceModifier
+                .defaultWeight()
+                .clickable(actionStartActivity(WidgetOpenMaskActivity.intent(context, item.id))),
+        ) {
+            Text(
+                text = item.label,
+                style = TextStyle(
+                    color = GlanceTheme.colors.onSurface,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                maxLines = 1,
+            )
+            Spacer(modifier = GlanceModifier.height(2.dp))
+            Text(
+                text = item.email,
+                style = TextStyle(
+                    color = GlanceTheme.colors.onSurfaceVariant,
+                    fontSize = 13.sp,
+                ),
+                maxLines = 1,
+            )
+        }
+
+        Spacer(modifier = GlanceModifier.width(10.dp))
+
+        Box(
+            modifier = GlanceModifier
+                .size(40.dp)
+                .cornerRadius(12.dp)
+                .background(GlanceTheme.colors.surfaceVariant)
+                .clickable(
+                    actionRunCallback<CopyMaskAction>(
+                        actionParametersOf(PARAM_MASK_ID to item.id),
+                    ),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_widget_copy),
+                contentDescription = context.getString(R.string.widget_copy_cd, item.label),
+                colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
+                modifier = GlanceModifier.size(18.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LockedWidgetCard() {
+    val context = LocalContext.current
+    Column(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .clickable(openAppAction()),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = GlanceModifier
+                .size(40.dp)
+                .cornerRadius(20.dp)
+                .background(GlanceTheme.colors.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_widget_lock),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
+                modifier = GlanceModifier.size(20.dp),
+            )
+        }
+        Spacer(modifier = GlanceModifier.height(8.dp))
+        Text(
+            text = context.getString(R.string.widget_locked_title),
+            style = TextStyle(
+                color = GlanceTheme.colors.onSurface,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+            ),
+            maxLines = 1,
+        )
+        Spacer(modifier = GlanceModifier.height(4.dp))
+        Text(
+            text = context.getString(R.string.widget_locked_subtitle),
+            style = TextStyle(
+                color = GlanceTheme.colors.onSurfaceVariant,
+                fontSize = 13.sp,
+            ),
+            maxLines = 2,
+        )
+        Spacer(modifier = GlanceModifier.height(12.dp))
+        Box(
+            modifier = GlanceModifier
+                .height(36.dp)
+                .cornerRadius(18.dp)
+                .background(GlanceTheme.colors.primary)
+                .clickable(openAppAction())
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = context.getString(R.string.app_lock_prompt_title),
+                style = TextStyle(
+                    color = GlanceTheme.colors.onPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SignedOutWidgetCard() {
+    val context = LocalContext.current
+    Column(
+        modifier = GlanceModifier
+            .fillMaxSize()
+            .clickable(openAppAction()),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = GlanceModifier
+                .size(40.dp)
+                .cornerRadius(20.dp)
+                .background(GlanceTheme.colors.secondaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_quick_mask),
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
+                modifier = GlanceModifier.size(20.dp),
+            )
+        }
+        Spacer(modifier = GlanceModifier.height(8.dp))
+        Text(
+            text = context.getString(R.string.widget_signed_out_title),
+            style = TextStyle(
+                color = GlanceTheme.colors.onSurface,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+            ),
+            maxLines = 1,
+        )
+        Spacer(modifier = GlanceModifier.height(4.dp))
+        Text(
+            text = context.getString(R.string.widget_signed_out_subtitle),
+            style = TextStyle(
+                color = GlanceTheme.colors.onSurfaceVariant,
+                fontSize = 13.sp,
+            ),
+            maxLines = 2,
+        )
+        Spacer(modifier = GlanceModifier.height(12.dp))
+        Box(
+            modifier = GlanceModifier
+                .height(36.dp)
+                .cornerRadius(18.dp)
+                .background(GlanceTheme.colors.primary)
+                .clickable(openAppAction())
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = context.getString(R.string.widget_sign_in_action),
+                style = TextStyle(
+                    color = GlanceTheme.colors.onPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                maxLines = 1,
+            )
+        }
+    }
+}

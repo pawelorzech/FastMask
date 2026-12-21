@@ -2,6 +2,7 @@ package com.fastmask.ui.settings
 
 import android.Manifest
 import android.app.Activity
+import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -36,6 +37,8 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -87,6 +90,7 @@ import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.quickmask.QuickAccessPinning
 import com.fastmask.quickmask.ShortcutPinResult
 import com.fastmask.quickmask.TileAddResult
+import com.fastmask.quickmask.WidgetPinResult
 import com.fastmask.ui.adaptive.HingeAwareAlertDialog
 import com.fastmask.ui.components.ConfirmDialog
 import com.fastmask.ui.components.DialogTextButton
@@ -95,6 +99,7 @@ import com.fastmask.ui.lock.canUseAppLock
 import com.fastmask.ui.pro.style
 import com.fastmask.ui.theme.FastMaskTheme
 import com.fastmask.ui.theme.style
+import com.fastmask.ui.widget.FastMaskWidgetReceiver
 import kotlinx.coroutines.launch
 
 internal data class SettingsViewState(
@@ -106,6 +111,8 @@ internal data class SettingsViewState(
     val quickMaskNotificationsEnabled: Boolean = true,
     val canRequestAddTile: Boolean = true,
     val canPinShortcut: Boolean = true,
+    val canPinWidget: Boolean = true,
+    val widgetShowAddresses: Boolean? = false,
     val showNotificationRationale: Boolean = false,
     val selectedLanguage: Language? = null,
     val exportInFlight: Boolean = false,
@@ -129,6 +136,8 @@ internal class SettingsCallbacks(
     val onLanguageSelected: (Language?) -> Unit = {},
     val onAddQuickSettingsTileClick: (onFallbackToManual: () -> Unit) -> Unit = {},
     val onPinShortcutClick: (onFallbackToManual: () -> Unit) -> Unit = {},
+    val onPinWidgetClick: (onFallbackToManual: () -> Unit) -> Unit = {},
+    val onWidgetShowAddressesToggled: (Boolean) -> Unit = {},
     val onQuickMaskNotificationsClick: () -> Unit = {},
     val onNotificationRationaleConfirmed: () -> Unit = {},
     val onNotificationRationaleDismissed: () -> Unit = {},
@@ -147,6 +156,7 @@ fun SettingsScreen(
     val proStatus by viewModel.proStatus.collectAsStateWithLifecycle()
     val selectedAccent by viewModel.accent.collectAsStateWithLifecycle()
     val appLockEnabled by viewModel.appLockEnabled.collectAsStateWithLifecycle()
+    val widgetShowAddresses by viewModel.widgetShowAddresses.collectAsStateWithLifecycle()
     val crashReportingEnabled by viewModel.crashReportingEnabled.collectAsStateWithLifecycle()
     val quickMaskNotificationsEnabled by viewModel.quickMaskNotificationsEnabled.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -160,9 +170,13 @@ fun SettingsScreen(
     val tileAddedMessage = stringResource(R.string.settings_quick_access_tile_added)
     val tileAlreadyAddedMessage = stringResource(R.string.settings_quick_access_tile_already_added)
     val shortcutRequestedMessage = stringResource(R.string.settings_quick_access_shortcut_requested)
+    val widgetRequestedMessage = stringResource(R.string.settings_quick_access_widget_requested)
     val canRequestAddTile = remember { QuickAccessPinning.canRequestAddTile() }
     var canPinShortcut by remember(context) {
         mutableStateOf(QuickAccessPinning.isPinShortcutSupported(context))
+    }
+    var canPinWidget by remember(context) {
+        mutableStateOf(QuickAccessPinning.isPinWidgetSupported(context))
     }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -176,6 +190,7 @@ fun SettingsScreen(
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshQuickMaskNotifications()
                 canPinShortcut = QuickAccessPinning.isPinShortcutSupported(context)
+                canPinWidget = QuickAccessPinning.isPinWidgetSupported(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -233,6 +248,8 @@ fun SettingsScreen(
             quickMaskNotificationsEnabled = quickMaskNotificationsEnabled,
             canRequestAddTile = canRequestAddTile,
             canPinShortcut = canPinShortcut,
+            canPinWidget = canPinWidget,
+            widgetShowAddresses = widgetShowAddresses,
             showNotificationRationale = uiState.pendingNotificationRationale != null,
             selectedLanguage = uiState.selectedLanguage,
             exportInFlight = uiState.exportInFlight,
@@ -280,6 +297,17 @@ fun SettingsScreen(
                     ShortcutPinResult.UNSUPPORTED -> onFallbackToManual()
                 }
             },
+            onPinWidgetClick = { onFallbackToManual ->
+                val provider = ComponentName(context, FastMaskWidgetReceiver::class.java)
+                when (QuickAccessPinning.requestPinWidget(context, provider)) {
+                    WidgetPinResult.REQUESTED -> {
+                        scope.launch { snackbarHostState.showSnackbar(widgetRequestedMessage) }
+                        viewModel.onQuickAccessPinned(shouldShowNotificationRationale(context))
+                    }
+                    WidgetPinResult.UNSUPPORTED -> onFallbackToManual()
+                }
+            },
+            onWidgetShowAddressesToggled = viewModel::onWidgetShowAddressesToggled,
             onQuickMaskNotificationsClick = {
                 viewModel.onQuickMaskNotificationsClick(shouldShowNotificationRationale(context))
             },
@@ -304,6 +332,7 @@ internal fun SettingsContent(
     var showMoreAppsDialog by rememberSaveable { mutableStateOf(false) }
     var showTileManualDialog by rememberSaveable { mutableStateOf(false) }
     var showShortcutManualDialog by rememberSaveable { mutableStateOf(false) }
+    var showWidgetManualDialog by rememberSaveable { mutableStateOf(false) }
     val moreApps = remember(context.packageName) { MoreApps.otherThan(context.packageName) }
 
     val colorsLockedMessage = stringResource(R.string.pro_feature_locked)
@@ -410,6 +439,21 @@ internal fun SettingsContent(
                 DialogTextButton(
                     text = stringResource(R.string.action_ok),
                     onClick = { showShortcutManualDialog = false },
+                )
+            },
+        )
+    }
+
+    if (showWidgetManualDialog) {
+        HingeAwareAlertDialog(
+            onDismissRequest = { showWidgetManualDialog = false },
+            icon = { Icon(Icons.Outlined.Widgets, contentDescription = null) },
+            title = { Text(stringResource(R.string.settings_quick_access_widget_title)) },
+            text = { Text(stringResource(R.string.settings_quick_access_widget_manual_instructions)) },
+            confirmButton = {
+                DialogTextButton(
+                    text = stringResource(R.string.action_ok),
+                    onClick = { showWidgetManualDialog = false },
                 )
             },
         )
@@ -642,6 +686,47 @@ internal fun SettingsContent(
                             }
                         },
                     )
+                }
+                add { index, count ->
+                    SettingsRow(
+                        index = index,
+                        count = count,
+                        label = stringResource(R.string.settings_quick_access_widget_title),
+                        supporting = if (state.canPinWidget) {
+                            stringResource(R.string.settings_quick_access_widget_description)
+                        } else {
+                            stringResource(R.string.settings_quick_access_widget_manual_summary)
+                        },
+                        leading = { Icon(Icons.Outlined.Widgets, contentDescription = null) },
+                        trailing = { ChevronIcon() },
+                        enabled = !state.isDemo,
+                        onClick = {
+                            if (state.canPinWidget) {
+                                callbacks.onPinWidgetClick { showWidgetManualDialog = true }
+                            } else {
+                                showWidgetManualDialog = true
+                            }
+                        },
+                    )
+                }
+                if (!state.isDemo) {
+                    add { index, count ->
+                        SettingsToggleRow(
+                            index = index,
+                            count = count,
+                            label = stringResource(R.string.settings_widget_addresses_title),
+                            supporting = stringResource(
+                                if (state.appLockEnabled == true) {
+                                    R.string.settings_widget_addresses_app_lock
+                                } else {
+                                    R.string.settings_widget_addresses_description
+                                },
+                            ),
+                            leading = { Icon(Icons.Outlined.Visibility, contentDescription = null) },
+                            checked = state.widgetShowAddresses,
+                            onCheckedChange = callbacks.onWidgetShowAddressesToggled,
+                        )
+                    }
                 }
                 add { index, count ->
                     SettingsInfoRow(

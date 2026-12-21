@@ -6,6 +6,7 @@ import com.fastmask.core.runSuspendCatching
 import com.fastmask.data.crash.CrashReporting
 import com.fastmask.data.local.ExportCache
 import com.fastmask.data.local.LanguageSettings
+import com.fastmask.ui.widget.FastMaskWidgetUpdater
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -41,11 +42,15 @@ class FastMaskApplication : Application() {
     @Inject
     lateinit var languageSettings: LanguageSettings
 
+    @Inject
+    lateinit var widgetUpdater: FastMaskWidgetUpdater
+
     override fun onCreate() {
         super.onCreate()
         applyCrashReportingPreference()
         restoreSavedLanguage()
         pruneExpiredExports()
+        widgetUpdater.startObserving()
     }
 
     /**

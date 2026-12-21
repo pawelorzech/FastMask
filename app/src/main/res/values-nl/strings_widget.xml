@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">FastMask</string>
+    <string name="widget_description">Maak een nieuw gemaskeerd adres vanaf je startscherm.</string>
+    <string name="widget_new_mask">Nieuw masker</string>
+    <string name="widget_refresh_cd">Maskers vernieuwen</string>
+    <string name="widget_copy_cd">Masker voor %1$s kopiëren</string>
+    <string name="widget_copied_toast">Adres gekopieerd</string>
+    <string name="widget_empty_title">Nog geen actieve maskers</string>
+    <string name="widget_empty_subtitle">Tik op Nieuw masker om je eerste gemaskeerde adres aan te maken.</string>
+    <string name="widget_locked_title">FastMask is vergrendeld</string>
+    <string name="widget_locked_subtitle">App-vergrendeling staat aan, dus de widget toont geen adressen.</string>
+    <string name="widget_signed_out_title">Log in bij FastMask</string>
+    <string name="widget_signed_out_subtitle">Log in met Fastmail om maskers vanaf je startscherm te maken.</string>
+    <string name="widget_sign_in_action">Inloggen</string>
+    <string name="settings_quick_access_widget_title">Startschermwidget</string>
+    <string name="settings_quick_access_widget_description">Voeg een widget voor nieuwe maskers toe aan je startscherm</string>
+    <string name="settings_quick_access_widget_manual_summary">Voeg de FastMask-widget toe via de widgetkiezer van je startscherm</string>
+    <string name="settings_quick_access_widget_manual_instructions">Je launcher ondersteunt vastzetten met één tik niet. Houd een lege plek op je startscherm ingedrukt, open Widgets en sleep FastMask naar het scherm.</string>
+    <string name="settings_quick_access_widget_requested">Widget klaar om op je startscherm te plaatsen</string>
+    <string name="settings_widget_addresses_title">Adressen in widget tonen</string>
+    <string name="settings_widget_addresses_description">Toont recente maskers op je startscherm aan iedereen die meekijkt. Vergroot de widget om de lijst te zien.</string>
+    <string name="settings_widget_addresses_app_lock">Adressen blijven verborgen zolang app-vergrendeling aanstaat</string>
+    <string name="widget_hidden_title">Adressen zijn verborgen</string>
+    <string name="widget_hidden_subtitle">Je kunt de lijst aanzetten in de instellingen van FastMask.</string>
+</resources>

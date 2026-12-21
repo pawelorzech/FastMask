@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">FastMask</string>
+    <string name="widget_description">홈 화면에서 새 마스크 주소를 만드세요.</string>
+    <string name="widget_new_mask">새 마스크</string>
+    <string name="widget_refresh_cd">마스크 새로고침</string>
+    <string name="widget_copy_cd">%1$s 마스크 복사</string>
+    <string name="widget_copied_toast">주소가 복사됨</string>
+    <string name="widget_empty_title">활성 마스크가 아직 없습니다</string>
+    <string name="widget_empty_subtitle">새 마스크를 탭해 첫 번째 마스크 주소를 만드세요.</string>
+    <string name="widget_locked_title">FastMask가 잠겨 있습니다</string>
+    <string name="widget_locked_subtitle">앱 잠금이 켜져 있어 위젯에 주소가 표시되지 않습니다.</string>
+    <string name="widget_signed_out_title">FastMask에 로그인</string>
+    <string name="widget_signed_out_subtitle">홈 화면에서 마스크를 만들려면 Fastmail로 로그인하세요.</string>
+    <string name="widget_sign_in_action">로그인</string>
+    <string name="settings_quick_access_widget_title">홈 화면 위젯</string>
+    <string name="settings_quick_access_widget_description">홈 화면에 새 마스크 위젯을 추가합니다</string>
+    <string name="settings_quick_access_widget_manual_summary">홈 화면 위젯 선택기에서 FastMask 위젯을 추가하세요</string>
+    <string name="settings_quick_access_widget_manual_instructions">런처가 원탭 위젯 고정을 지원하지 않습니다. 홈 화면의 빈 공간을 길게 누르고 위젯을 연 다음 FastMask를 끌어다 놓으세요.</string>
+    <string name="settings_quick_access_widget_requested">위젯을 홈 화면에 배치할 준비가 되었습니다</string>
+    <string name="settings_widget_addresses_title">위젯에 주소 표시</string>
+    <string name="settings_widget_addresses_description">최근 마스크를 홈 화면에 나열하며 화면을 보는 누구나 볼 수 있습니다. 목록을 보려면 위젯 크기를 키우세요.</string>
+    <string name="settings_widget_addresses_app_lock">앱 잠금이 켜져 있는 동안 주소는 숨겨집니다</string>
+    <string name="widget_hidden_title">주소가 숨겨져 있습니다</string>
+    <string name="widget_hidden_subtitle">FastMask 설정에서 목록을 켤 수 있습니다.</string>
+</resources>

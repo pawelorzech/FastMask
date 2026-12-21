@@ -23,6 +23,7 @@ import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.ProRepository
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.WidgetSetting
 import com.fastmask.core.QuietWriteFailure
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.quickmask.QuickMaskPolicy
@@ -54,6 +55,7 @@ class SettingsViewModel @Inject constructor(
     private val crashReportingSetting: CrashReportingSetting,
     private val notificationPromptSetting: NotificationPromptSetting,
     private val notificationStatusProvider: NotificationStatusProvider,
+    private val widgetSetting: WidgetSetting,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -78,6 +80,17 @@ class SettingsViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = null,
     )
+
+    /** Null until DataStore emits, so the switch never flashes the wrong position. */
+    val widgetShowAddresses: StateFlow<Boolean?> = widgetSetting.showAddresses.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = null,
+    )
+
+    fun onWidgetShowAddressesToggled(show: Boolean) {
+        viewModelScope.launch(QuietWriteFailure) { widgetSetting.setShowAddresses(show) }
+    }
 
     /** Null until DataStore emits, so an opted-out user never sees the switch ON on the first frame. */
     val crashReportingEnabled: StateFlow<Boolean?> =

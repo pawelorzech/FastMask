@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">FastMask</string>
+    <string name="widget_description">ホーム画面から新しいマスクアドレスを作成します。</string>
+    <string name="widget_new_mask">新規マスク</string>
+    <string name="widget_refresh_cd">マスクを更新</string>
+    <string name="widget_copy_cd">%1$s のマスクをコピー</string>
+    <string name="widget_copied_toast">アドレスをコピーしました</string>
+    <string name="widget_empty_title">有効なマスクはまだありません</string>
+    <string name="widget_empty_subtitle">「新規マスク」をタップして最初のマスクアドレスを作成します。</string>
+    <string name="widget_locked_title">FastMask はロック中です</string>
+    <string name="widget_locked_subtitle">アプリロックが有効なため、ウィジェットにアドレスは表示されません。</string>
+    <string name="widget_signed_out_title">FastMask にサインイン</string>
+    <string name="widget_signed_out_subtitle">ホーム画面からマスクを作成するには Fastmail でサインインしてください。</string>
+    <string name="widget_sign_in_action">サインイン</string>
+    <string name="settings_quick_access_widget_title">ホーム画面ウィジェット</string>
+    <string name="settings_quick_access_widget_description">「新規マスク」ウィジェットをホーム画面に追加します</string>
+    <string name="settings_quick_access_widget_manual_summary">ホーム画面のウィジェット一覧から FastMask ウィジェットを追加します</string>
+    <string name="settings_quick_access_widget_manual_instructions">お使いのランチャーはワンタップでのウィジェット固定に対応していません。ホーム画面の空きスペースを長押しして「ウィジェット」を開き、FastMask をドラッグしてください。</string>
+    <string name="settings_quick_access_widget_requested">ウィジェットをホーム画面に配置する準備ができました</string>
+    <string name="settings_widget_addresses_title">ウィジェットにアドレスを表示</string>
+    <string name="settings_widget_addresses_description">最近のマスクをホーム画面に一覧表示します。画面を見た人は誰でも読めます。一覧を見るにはウィジェットを広げてください。</string>
+    <string name="settings_widget_addresses_app_lock">アプリロックが有効な間はアドレスを表示しません</string>
+    <string name="widget_hidden_title">アドレスは非表示です</string>
+    <string name="widget_hidden_subtitle">FastMask の設定で一覧を有効にできます。</string>
+</resources>

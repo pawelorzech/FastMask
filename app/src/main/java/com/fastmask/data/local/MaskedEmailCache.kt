@@ -12,7 +12,11 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -95,6 +99,14 @@ class MaskedEmailCache internal constructor(
     private var pendingWrite: PendingWrite? = null
     private var writerJob: Job? = null
 
+    private val _snapshotUpdates = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    /** Emits whenever the cached snapshot is refreshed, patched, or cleared. */
+    val snapshotUpdates: Flow<Unit> = _snapshotUpdates.asSharedFlow()
+
     suspend fun refresh(
         owner: String,
         now: Instant = Instant.now(),
@@ -171,6 +183,7 @@ class MaskedEmailCache internal constructor(
             masksById = masksById,
         )
         ensureWriterScheduledLocked()
+        _snapshotUpdates.tryEmit(Unit)
     }
 
     /**
@@ -488,6 +501,7 @@ class MaskedEmailCache internal constructor(
             }
         }
         jobToCancel?.cancel()
+        _snapshotUpdates.tryEmit(Unit)
     }
 
     /**

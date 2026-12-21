@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_label">FastMask</string>
+    <string name="widget_description">Create a new masked address from your home screen.</string>
+    <string name="widget_new_mask">New mask</string>
+    <string name="widget_refresh_cd">Refresh masks</string>
+    <string name="widget_copy_cd">Copy %1$s mask</string>
+    <string name="widget_copied_toast">Address copied</string>
+    <string name="widget_empty_title">No active masks yet</string>
+    <string name="widget_empty_subtitle">Tap New mask to create your first masked address.</string>
+    <string name="widget_locked_title">FastMask is locked</string>
+    <string name="widget_locked_subtitle">App lock is on, so the widget shows no addresses.</string>
+    <string name="widget_signed_out_title">Sign in to FastMask</string>
+    <string name="widget_signed_out_subtitle">Sign in with Fastmail to create masks from your home screen.</string>
+    <string name="widget_sign_in_action">Sign in</string>
+    <string name="settings_quick_access_widget_title">Home screen widget</string>
+    <string name="settings_quick_access_widget_description">Add a New mask widget to your home screen</string>
+    <string name="settings_quick_access_widget_manual_summary">Add the FastMask widget from your home screen widget picker</string>
+    <string name="settings_quick_access_widget_manual_instructions">Your launcher does not support one-tap widget pinning. Touch and hold an empty area on your home screen, open Widgets, and drag FastMask onto your home screen.</string>
+    <string name="settings_quick_access_widget_requested">Widget ready to place on your home screen</string>
+    <string name="settings_widget_addresses_title">Show addresses in widget</string>
+    <string name="settings_widget_addresses_description">Lists recent masks on your home screen for anyone who sees it. Resize the widget to see the list.</string>
+    <string name="settings_widget_addresses_app_lock">Addresses stay hidden while app lock is on</string>
+    <string name="widget_hidden_title">Addresses are hidden</string>
+    <string name="widget_hidden_subtitle">You can turn the list on in FastMask settings.</string>
+</resources>

@@ -86,6 +86,12 @@
 # Compose AARs ship their own consumer ProGuard rules; only suppress benign warnings.
 -dontwarn androidx.compose.**
 
+# ----- Jetpack Glance -----
+# Glance instantiates ActionCallback implementations reflectively by class name.
+-keep class com.fastmask.ui.widget.** implements androidx.glance.appwidget.action.ActionCallback {
+    public <init>();
+}
+
 # ----- Firebase Crashlytics -----
 # The Gradle plugin uploads the R8 mapping file, but a mapping can only restore
 # line numbers if R8 kept them: without SourceFile/LineNumberTable every frame

@@ -14,10 +14,15 @@ import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.NotificationPromptSetting
+import com.fastmask.domain.repository.WidgetSetting
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -33,10 +38,12 @@ val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
     corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
 )
 
+private const val READ_RETRY_MS = 5_000L
+
 @Singleton
 class SettingsDataStore @Inject constructor(
     @ApplicationContext private val context: Context
-) : NotificationPromptSetting, AccentSetting, MaskSortSetting {
+) : NotificationPromptSetting, AccentSetting, MaskSortSetting, WidgetSetting {
 
     private val accentKey = stringPreferencesKey("accent")
 
@@ -64,6 +71,25 @@ class SettingsDataStore @Inject constructor(
         context.settingsDataStore.edit { preferences ->
             preferences[sortFieldKey] = sort.field.name
             preferences[sortDirectionKey] = sort.direction.name
+        }
+    }
+
+    private val widgetShowAddressesKey = booleanPreferencesKey("widget_show_addresses")
+
+    // "Never set" (also after a corrupt file or a read error) is off: the hidden side.
+    override val showAddresses: Flow<Boolean> = context.settingsDataStore.data
+        .map { preferences -> preferences[widgetShowAddressesKey] ?: false }
+        .retryWhen { cause, _ ->
+            if (cause !is IOException) return@retryWhen false
+            emit(false)
+            delay(READ_RETRY_MS)
+            true
+        }
+        .distinctUntilChanged()
+
+    override suspend fun setShowAddresses(show: Boolean) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[widgetShowAddressesKey] = show
         }
     }
 

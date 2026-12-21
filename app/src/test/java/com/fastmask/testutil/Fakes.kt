@@ -25,6 +25,7 @@ import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.WidgetSetting
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -307,6 +308,16 @@ class FakeAppLockSetting(enabled: Boolean = false) : AppLockSetting {
     override suspend fun setAppLockEnabled(enabled: Boolean) {
         setCalls += enabled
         state.value = enabled
+    }
+}
+
+class FakeWidgetSetting(show: Boolean = false) : WidgetSetting {
+    val state = MutableStateFlow(show)
+
+    override val showAddresses: Flow<Boolean> = state
+
+    override suspend fun setShowAddresses(show: Boolean) {
+        state.value = show
     }
 }
 
