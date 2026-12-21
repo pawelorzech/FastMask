@@ -22,7 +22,7 @@ retrofit = "3.0.0"
 okhttp = "5.5.1"
 kotlinxSerialization = "1.6.2"
 # 8.x satisfies Play's "Billing Library 8+" requirement (Aug 31, 2026).
-billing = "8.3.0"
+billing = "9.2.1"
 biometric = "1.1.0"
 playAppUpdate = "2.1.0"
 playReview = "2.0.2"
