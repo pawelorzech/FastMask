@@ -1,6 +1,7 @@
 package com.fastmask.data.crash
 
 import android.content.Context
+import android.os.Build
 import com.fastmask.domain.crash.CrashReporter
 import io.sentry.Sentry
 import io.sentry.android.core.SentryAndroid
@@ -28,7 +29,8 @@ class GlitchtipReporter(
     override fun deleteUnsentReports() = Unit
 
     private fun start() {
-        if (Sentry.isEnabled()) return
+        // Robolectric tests run the real app class; their failures must not reach the production GlitchTip.
+        if (Sentry.isEnabled() || Build.FINGERPRINT == "robolectric") return
         SentryAndroid.init(context.applicationContext) { options ->
             options.dsn = dsn
             options.environment = "production"
