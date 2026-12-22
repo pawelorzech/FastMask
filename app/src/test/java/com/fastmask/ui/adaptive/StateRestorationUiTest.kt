@@ -22,6 +22,7 @@ import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakeSessionRepository
+import com.fastmask.testutil.FakeSwipeActionSetting
 import com.fastmask.testutil.mask
 import com.fastmask.ui.create.CreateMaskedEmailContent
 import com.fastmask.ui.create.CreateMaskedEmailViewModel
@@ -122,12 +123,13 @@ class StateRestorationUiTest {
         val session = FakeSessionRepository(initial = Session.ACCOUNT)
         val sortSetting = FakeMaskSortSetting()
         val pinnedRepo = FakePinnedMasksRepository()
+        val swipeSetting = FakeSwipeActionSetting()
 
-        val first = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, handle, Dispatchers.Unconfined)
+        val first = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, swipeSetting, handle, Dispatchers.Unconfined)
         first.onSearchQueryChange("github")
         first.onFilterChange(EmailFilter.ENABLED)
 
-        val restored = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, handle, Dispatchers.Unconfined)
+        val restored = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, swipeSetting, handle, Dispatchers.Unconfined)
         assertEquals("github", restored.uiState.value.searchQuery)
         assertEquals(EmailFilter.ENABLED, restored.uiState.value.selectedFilter)
     }

@@ -21,6 +21,7 @@ import com.fastmask.quickmask.QuickMaskResult
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakeSessionRepository
+import com.fastmask.testutil.FakeSwipeActionSetting
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.ui.create.CreateMaskedEmailViewModel
 import com.fastmask.ui.list.MaskedEmailListViewModel
@@ -150,6 +151,7 @@ class ReviewCountingIntegrationTest {
             sessionRepository = wiring.sessionRepo,
             maskSortSetting = FakeMaskSortSetting(),
             pinnedMasksRepository = FakePinnedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
         )

@@ -23,4 +23,12 @@
     <string name="settings_quick_access_share_description">डोमेन पहले से भरने के लिए अपने ब्राउज़र से कोई भी लिंक FastMask पर साझा करें</string>
     <string name="settings_licenses_title">ओपन-सोर्स लाइसेंस</string>
     <string name="settings_licenses_description">FastMask में उपयोग किए गए फ़ॉन्ट और आइकन</string>
+    <string name="settings_swipe_actions_section">स्वाइप क्रियाएँ</string>
+    <string name="settings_swipe_right">दाएँ स्वाइप करें</string>
+    <string name="settings_swipe_left">बाएँ स्वाइप करें</string>
+    <string name="swipe_action_toggle_state">सक्रिय/बंद टॉगल करें</string>
+    <string name="swipe_action_pin_unpin">पिन / अनपिन</string>
+    <string name="swipe_action_archive">संग्रहीत करें</string>
+    <string name="swipe_action_none">बंद</string>
+    <string name="swipe_label_pause">रोकें</string>
 </resources>

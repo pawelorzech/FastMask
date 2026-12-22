@@ -21,6 +21,7 @@ import com.fastmask.testutil.FakeNotificationPromptSetting
 import com.fastmask.testutil.FakeNotificationStatusProvider
 import com.fastmask.testutil.FakeProRepository
 import com.fastmask.testutil.FakeSessionRepository
+import com.fastmask.testutil.FakeSwipeActionSetting
 import com.fastmask.testutil.FakeWidgetSetting
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.ui.theme.FastMaskTheme
@@ -72,6 +73,7 @@ class SettingsLifecycleUiTest {
             notificationPromptSetting = FakeNotificationPromptSetting(),
             notificationStatusProvider = FakeNotificationStatusProvider(),
             widgetSetting = FakeWidgetSetting(),
+            swipeActionSetting = FakeSwipeActionSetting(),
         )
         val lifecycleOwner = TestLifecycleOwner(Lifecycle.State.STARTED)
 

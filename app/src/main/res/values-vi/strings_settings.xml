@@ -23,4 +23,12 @@
     <string name="settings_quick_access_share_description">Chia sẻ bất kỳ liên kết nào từ trình duyệt tới FastMask để điền sẵn tên miền</string>
     <string name="settings_licenses_title">Giấy phép mã nguồn mở</string>
     <string name="settings_licenses_description">Phông chữ và biểu tượng dùng trong FastMask</string>
+    <string name="settings_swipe_actions_section">Thao tác vuốt</string>
+    <string name="settings_swipe_right">Vuốt sang phải</string>
+    <string name="settings_swipe_left">Vuốt sang trái</string>
+    <string name="swipe_action_toggle_state">Bật/tắt trạng thái</string>
+    <string name="swipe_action_pin_unpin">Ghim / Bỏ ghim</string>
+    <string name="swipe_action_archive">Lưu trữ</string>
+    <string name="swipe_action_none">Tắt</string>
+    <string name="swipe_label_pause">Tạm dừng</string>
 </resources>

@@ -15,6 +15,7 @@ import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakeSessionRepository
+import com.fastmask.testutil.FakeSwipeActionSetting
 import com.fastmask.ui.detail.MaskedEmailDetailEvent
 import com.fastmask.ui.detail.MaskedEmailDetailViewModel
 import com.fastmask.ui.list.MaskedEmailListViewModel
@@ -303,6 +304,7 @@ class JmapBatchBenchmarkTest {
                 sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
                 maskSortSetting = FakeMaskSortSetting(),
                 pinnedMasksRepository = pinnedRepo,
+                swipeActionSetting = FakeSwipeActionSetting(),
                 savedStateHandle = SavedStateHandle(),
                 defaultDispatcher = Dispatchers.Default,
             )
