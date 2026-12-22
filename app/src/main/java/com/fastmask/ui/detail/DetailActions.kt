@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Check
@@ -33,19 +34,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.components.ButtonLoadingLabel
 
 @Composable
-internal fun CopyButton(copied: Boolean, onClick: () -> Unit) {
+internal fun CopyButton(
+    copied: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val height = ButtonDefaults.MediumContainerHeight
     Button(
         onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = height),
+        modifier = modifier
+            .heightIn(min = height)
+            .widthIn(min = 48.dp),
         shapes = ButtonDefaults.shapes(),
         contentPadding = ButtonDefaults.contentPaddingFor(height),
     ) {
@@ -65,6 +71,8 @@ internal fun CopyButton(copied: Boolean, onClick: () -> Unit) {
                     if (copied) R.string.email_detail_copied else R.string.email_detail_copy_email,
                 ),
                 style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.politeLiveRegion(),
             )
         }
@@ -124,6 +132,8 @@ internal fun PinButton(
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -132,8 +142,8 @@ internal fun PinButton(
             onClick = onClick,
             enabled = enabled,
             modifier = modifier
-                .fillMaxWidth()
-                .heightIn(min = height),
+                .heightIn(min = height)
+                .widthIn(min = 48.dp),
             shapes = ButtonDefaults.shapes(),
             contentPadding = ButtonDefaults.contentPaddingFor(height),
         ) { content() }
@@ -142,8 +152,8 @@ internal fun PinButton(
             onClick = onClick,
             enabled = enabled,
             modifier = modifier
-                .fillMaxWidth()
-                .heightIn(min = height),
+                .heightIn(min = height)
+                .widthIn(min = 48.dp),
             shapes = ButtonDefaults.shapes(),
             contentPadding = ButtonDefaults.contentPaddingFor(height),
         ) { content() }
