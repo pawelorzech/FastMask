@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -69,14 +70,19 @@ class FastMaskWidget : GlanceAppWidget() {
         val entry = widgetEntryPoint(context)
         val loader = entry.widgetStateLoader()
         val updater = entry.widgetUpdater()
+        val initialVersion = updater.refreshVersion.value
         val initialState = loader.loadState()
 
         provideContent {
             val refreshVersion by updater.refreshVersion.collectAsState()
             var widgetState by remember { mutableStateOf(initialState) }
+            var loadedVersion by remember { mutableLongStateOf(initialVersion) }
 
             LaunchedEffect(refreshVersion) {
-                widgetState = loader.loadState()
+                if (refreshVersion != loadedVersion) {
+                    widgetState = loader.loadState()
+                    loadedVersion = refreshVersion
+                }
             }
 
             FastMaskWidgetTheme {
