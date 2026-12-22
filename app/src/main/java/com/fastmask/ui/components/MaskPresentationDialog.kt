@@ -92,6 +92,11 @@ internal const val PRESENTATION_MIN_FONT_SP = 30f
 internal const val PRESENTATION_MAX_FONT_SP = 60f
 internal const val PRESENTATION_DEFAULT_FONT_SP = 48f
 private const val PRESENTATION_COPIED_FEEDBACK_MS = 1_800L
+private const val PRESENTATION_SHORT_HEIGHT_DP = 480
+private val PRESENTATION_SHORT_STAGE_HEIGHT = 260.dp
+
+/** Light modules around the symbol that the QR spec requires for a reliable scan. */
+private const val QR_QUIET_ZONE_MODULES = 4
 
 enum class PresentationMode {
     LARGE,
@@ -122,6 +127,9 @@ fun MaskPresentationDialog(
     }
 
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    // Phone landscape: the fixed controls leave the stage no height, so the whole page scrolls.
+    val isShort = LocalConfiguration.current.screenHeightDp < PRESENTATION_SHORT_HEIGHT_DP
+    val pageScroll = rememberScrollState()
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -135,6 +143,7 @@ fun MaskPresentationDialog(
                 modifier = Modifier
                     .fillMaxSize()
                     .systemBarsPadding()
+                    .then(if (isShort) Modifier.verticalScroll(pageScroll) else Modifier)
                     .padding(horizontal = 20.dp)
                     .padding(top = 12.dp, bottom = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -156,7 +165,7 @@ fun MaskPresentationDialog(
 
                 Box(
                     modifier = Modifier
-                        .weight(1f)
+                        .then(if (isShort) Modifier.height(PRESENTATION_SHORT_STAGE_HEIGHT) else Modifier.weight(1f))
                         .fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -507,14 +516,17 @@ private fun QrStage(
                             .semantics { contentDescription = qrDesc },
                     ) {
                         drawRect(color = Color.White)
-                        val cellWidth = size.width / matrix.size
-                        val cellHeight = size.height / matrix.size
+                        val cellWidth = size.width / (matrix.size + 2 * QR_QUIET_ZONE_MODULES)
+                        val cellHeight = size.height / (matrix.size + 2 * QR_QUIET_ZONE_MODULES)
                         for (y in 0 until matrix.size) {
                             for (x in 0 until matrix.size) {
                                 if (matrix[x, y]) {
                                     drawRect(
                                         color = Color.Black,
-                                        topLeft = Offset(x * cellWidth, y * cellHeight),
+                                        topLeft = Offset(
+                                            (x + QR_QUIET_ZONE_MODULES) * cellWidth,
+                                            (y + QR_QUIET_ZONE_MODULES) * cellHeight,
+                                        ),
                                         size = Size(cellWidth + 0.5f, cellHeight + 0.5f),
                                     )
                                 }

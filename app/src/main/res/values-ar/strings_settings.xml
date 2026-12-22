@@ -23,4 +23,12 @@
     <string name="settings_quick_access_share_description">شارك أي رابط من متصفحك إلى FastMask لتعبئة النطاق تلقائيًا</string>
     <string name="settings_licenses_title">تراخيص المصدر المفتوح</string>
     <string name="settings_licenses_description">الخطوط والأيقونات المستخدمة في FastMask</string>
+    <string name="settings_swipe_actions_section">إجراءات التمرير</string>
+    <string name="settings_swipe_right">التمرير لليمين</string>
+    <string name="settings_swipe_left">التمرير لليسار</string>
+    <string name="swipe_action_toggle_state">تبديل النشاط/الإيقاف</string>
+    <string name="swipe_action_pin_unpin">تثبيت / إلغاء التثبيت</string>
+    <string name="swipe_action_archive">أرشفة</string>
+    <string name="swipe_action_none">إيقاف</string>
+    <string name="swipe_label_pause">إيقاف مؤقت</string>
 </resources>

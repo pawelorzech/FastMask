@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://play.google.com/store/apps/details?id=com.fastmask"><img src="https://img.shields.io/badge/Google_Play-FastMask-414141?style=flat-square&logo=google-play&logoColor=white" alt="Get it on Google Play"></a>
   <a href="https://github.com/pawelorzech/FastMask/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/pawelorzech/FastMask/build.yml?branch=main&style=flat-square&label=build" alt="Build status"></a>
   <a href="https://github.com/pawelorzech/FastMask/releases/latest"><img src="https://img.shields.io/github/v/release/pawelorzech/FastMask?style=flat-square" alt="Latest packaged release"></a>
   <a href="https://github.com/pawelorzech/FastMask/blob/main/LICENSE"><img src="https://img.shields.io/github/license/pawelorzech/FastMask?style=flat-square" alt="MIT License"></a>
@@ -77,14 +78,20 @@ The Pro surface can be disabled at build time with the monetization kill switch.
 
 FastMask's sign-in screen includes the same walkthrough, a direct link to Fastmail's token settings, and a paste action. Tokens without the required scope are rejected with a specific error.
 
-### Install an APK
+### Install FastMask
+
+**Google Play (recommended)**
+
+Install FastMask directly from [Google Play](https://play.google.com/store/apps/details?id=com.fastmask) for automatic updates without enabling sideloading, then open the app and paste your API token.
+
+**APK from GitHub Releases (sideloading)**
 
 1. Open [GitHub Releases](https://github.com/pawelorzech/FastMask/releases/latest).
 2. Download the APK attached to the release.
 3. Allow installation from that source if Android asks.
 4. Install FastMask and paste the API token.
 
-The packaged release can lag behind the version on `main`. To run the current source, build a debug APK locally.
+The packaged GitHub release can lag behind the version on `main`. To run the current source, build a debug APK locally.
 
 ## Privacy and security
 

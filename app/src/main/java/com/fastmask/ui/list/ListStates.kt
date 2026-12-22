@@ -12,12 +12,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +31,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
@@ -35,15 +40,60 @@ import com.fastmask.ui.components.StateBlock
 
 private val ListStatePadding = PaddingValues(horizontal = 32.dp, vertical = 48.dp)
 
-/** The empty account: the text only. "New mask" is the floating button below, so it is not offered twice. */
+/** The empty account: offers inline create and random-mask actions while CreateFab is hidden. */
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun EmptyBlock() {
+internal fun EmptyBlock(
+    onCreateMask: () -> Unit,
+    onRandomMask: () -> Unit,
+    isCreatingRandom: Boolean = false,
+) {
+    val workingDescription = stringResource(R.string.state_working)
     StateBlock(
         icon = Icons.Filled.Inbox,
         title = stringResource(R.string.email_list_empty),
         body = stringResource(R.string.email_list_empty_sub),
         contentPadding = ListStatePadding,
-        action = null,
+        action = {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(onClick = onCreateMask) {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.create_email_button))
+                }
+                FilledTonalButton(
+                    onClick = onRandomMask,
+                    enabled = !isCreatingRandom,
+                    modifier = Modifier.semantics {
+                        if (isCreatingRandom) {
+                            stateDescription = workingDescription
+                        }
+                    },
+                ) {
+                    if (isCreatingRandom) {
+                        LoadingIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = LocalContentColor.current,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Filled.Casino,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.list_random_mask))
+                }
+            }
+        },
     )
 }
 

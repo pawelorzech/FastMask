@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
 import com.fastmask.testutil.mask
@@ -79,6 +80,23 @@ class MaskPresentationDialogUiTest {
         // Close button dismisses the dialog.
         composeRule.onNodeWithContentDescription(string(R.string.action_close)).performClick()
         assertTrue(dismissed)
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land")
+    fun phoneLandscapeStillShowsTheAddressAndReachesTheCopyButton() {
+        val email = mask("m1", email = "coffee.48@fastmail.com")
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskPresentationDialog(email = email, onCopyEmail = { true }, onDismiss = {})
+            }
+        }
+
+        composeRule.onNodeWithTag("presentation_large_local").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.email_detail_copy_email))
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test

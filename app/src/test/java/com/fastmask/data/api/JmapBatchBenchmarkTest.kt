@@ -15,6 +15,7 @@ import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakeSessionRepository
+import com.fastmask.testutil.FakeSwipeActionSetting
 import com.fastmask.ui.detail.MaskedEmailDetailEvent
 import com.fastmask.ui.detail.MaskedEmailDetailViewModel
 import com.fastmask.ui.list.MaskedEmailListViewModel
@@ -292,7 +293,10 @@ class JmapBatchBenchmarkTest {
             coEvery { cache.refreshWithState(any(), any(), any()) } coAnswers {
                 thirdArg<suspend (CachedSnapshotState?) -> Result<SyncedMasks>>().invoke(null).map { it.masks }
             }
-            val repo = MaskedEmailRepositoryImpl(api, tokenStorage, cache, Dispatchers.IO, appScope)
+            val reviewTrigger = object : com.fastmask.domain.review.ReviewTrigger {
+                override suspend fun onMaskCreated() = Unit
+            }
+            val repo = MaskedEmailRepositoryImpl(api, tokenStorage, cache, Dispatchers.IO, appScope, reviewTrigger)
 
             val pinnedRepo = FakePinnedMasksRepository()
             val listVm = MaskedEmailListViewModel(
@@ -300,6 +304,7 @@ class JmapBatchBenchmarkTest {
                 sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
                 maskSortSetting = FakeMaskSortSetting(),
                 pinnedMasksRepository = pinnedRepo,
+                swipeActionSetting = FakeSwipeActionSetting(),
                 savedStateHandle = SavedStateHandle(),
                 defaultDispatcher = Dispatchers.Default,
             )

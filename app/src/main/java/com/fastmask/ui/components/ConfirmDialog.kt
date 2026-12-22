@@ -1,7 +1,5 @@
 package com.fastmask.ui.components
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -45,19 +43,6 @@ fun ConfirmDialog(
         dismissButton = {
             DialogTextButton(text = dismissText, onClick = onDismiss)
         },
-    )
-}
-
-@Composable
-fun ArchiveMaskDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    ConfirmDialog(
-        icon = Icons.Filled.Archive,
-        title = stringResource(R.string.email_detail_delete_dialog_title),
-        message = stringResource(R.string.email_detail_delete_dialog_message),
-        confirmText = stringResource(R.string.email_detail_delete_confirm),
-        dismissText = stringResource(R.string.action_cancel),
-        onConfirm = onConfirm,
-        onDismiss = onDismiss,
     )
 }
 

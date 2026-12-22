@@ -155,26 +155,40 @@ internal fun MaskList(
                         }
                     }
                     val timeBucket = RelativeTimeBuckets.of(email.lastActivityAt?.epochSecond, nowSec)
-                    MaskRow(
+                    val isPinned = email.id in uiState.pinnedIds
+                    SwipeableMaskRow(
                         email = email,
                         index = index,
                         count = section.items.size,
-                        timeBucket = timeBucket,
-                        highlighted = highlightEmail != null && email.email == highlightEmail,
-                        selected = selectedEmailId != null && email.id == selectedEmailId,
                         selectionMode = uiState.isSelectionMode,
-                        isChecked = email.id in uiState.selectedIds,
-                        isPinned = email.id in uiState.pinnedIds,
-                        onOpen = onRowOpen,
-                        onCopy = onRowCopy,
-                        onLongClick = onRowLongClick,
-                        onToggleSelection = onRowToggleSelection,
+                        isPinned = isPinned,
+                        swipeStartToEnd = uiState.swipeStartToEnd,
+                        swipeEndToStart = uiState.swipeEndToStart,
                         onTogglePin = onRowTogglePin,
                         onToggleState = onRowToggleState,
                         onRequestArchive = onRowRequestArchive,
-                        onPresent = onRowPresent,
                         modifier = rowModifier,
-                    )
+                    ) {
+                        MaskRow(
+                            email = email,
+                            index = index,
+                            count = section.items.size,
+                            timeBucket = timeBucket,
+                            highlighted = highlightEmail != null && email.email == highlightEmail,
+                            selected = selectedEmailId != null && email.id == selectedEmailId,
+                            selectionMode = uiState.isSelectionMode,
+                            isChecked = email.id in uiState.selectedIds,
+                            isPinned = isPinned,
+                            onOpen = onRowOpen,
+                            onCopy = onRowCopy,
+                            onLongClick = onRowLongClick,
+                            onToggleSelection = onRowToggleSelection,
+                            onTogglePin = onRowTogglePin,
+                            onToggleState = onRowToggleState,
+                            onRequestArchive = onRowRequestArchive,
+                            onPresent = onRowPresent,
+                        )
+                    }
                 }
             }
         }

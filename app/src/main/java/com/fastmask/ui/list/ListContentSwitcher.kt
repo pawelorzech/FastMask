@@ -44,13 +44,7 @@ internal fun ListContentSwitcher(
     val stateExitScale = motion.fastSpatialSpec<Float>()
 
     val allMatchesCount = uiState.filterCounts[EmailFilter.ALL] ?: 0
-    val listMode = when {
-        uiState.isLoading && uiState.emails.isEmpty() -> ListContentMode.LOADING
-        uiState.error != null && uiState.emails.isEmpty() -> ListContentMode.ERROR
-        uiState.filteredEmails.isEmpty() && uiState.emails.isEmpty() -> ListContentMode.EMPTY
-        uiState.filteredEmails.isEmpty() -> ListContentMode.NO_MATCHES
-        else -> ListContentMode.LIST
-    }
+    val listMode = uiState.contentMode()
     var lastFullError by remember { mutableStateOf(uiState.error) }
     if (uiState.error != null) lastFullError = uiState.error
 
@@ -99,7 +93,11 @@ internal fun ListContentSwitcher(
                 // Masks exist check handled in listMode; here the account has 0 masks.
                 Column(Modifier.fillMaxSize()) {
                     demoBanner()
-                    EmptyBlock()
+                    EmptyBlock(
+                        onCreateMask = chromeActions.onNavigateToCreate,
+                        onRandomMask = chromeActions.onRandomMask,
+                        isCreatingRandom = uiState.isCreatingRandom,
+                    )
                 }
             }
 
@@ -145,7 +143,15 @@ internal fun ListContentSwitcher(
     }
 }
 
-private enum class ListContentMode { LOADING, ERROR, EMPTY, NO_MATCHES, LIST }
+internal enum class ListContentMode { LOADING, ERROR, EMPTY, NO_MATCHES, LIST }
+
+internal fun MaskedEmailListUiState.contentMode(): ListContentMode = when {
+    isLoading && emails.isEmpty() -> ListContentMode.LOADING
+    error != null && emails.isEmpty() -> ListContentMode.ERROR
+    filteredEmails.isEmpty() && emails.isEmpty() -> ListContentMode.EMPTY
+    filteredEmails.isEmpty() -> ListContentMode.NO_MATCHES
+    else -> ListContentMode.LIST
+}
 
 /** Modes a search query moves between keystroke by keystroke. */
 private val TypingModes = setOf(ListContentMode.LIST, ListContentMode.NO_MATCHES)

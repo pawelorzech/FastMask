@@ -15,10 +15,22 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import com.fastmask.data.local.AesGcmCrypto
+import com.fastmask.data.local.AesGcmEnvelopeCipher
 import com.fastmask.data.local.CachedSnapshotState
+import com.fastmask.data.local.LegacyCacheReader
 import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.SyncedMasks
 import com.fastmask.data.local.TokenStorage
+import com.fastmask.ui.list.ListSyncCoordinator
+import com.fastmask.ui.list.MaskedEmailListUiState
+import java.io.File
+import java.nio.file.Files
+import java.security.GeneralSecurityException
+import java.util.concurrent.atomic.AtomicInteger
+import javax.crypto.KeyGenerator
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
 import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.EmailState
@@ -26,6 +38,7 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskedEmailChange
+import com.fastmask.domain.review.ReviewTrigger
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -52,8 +65,9 @@ class MaskedEmailRepositoryImplTest {
     private val jmapApi = mockk<JmapApi>()
     private val tokenStorage = mockk<TokenStorage>()
     private val cache = mockk<MaskedEmailCache>(relaxed = true)
+    private val reviewTrigger = mockk<ReviewTrigger>(relaxed = true)
     private val appScope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher())
-    private val repo = MaskedEmailRepositoryImpl(jmapApi, tokenStorage, cache, UnconfinedTestDispatcher(), appScope)
+    private val repo = MaskedEmailRepositoryImpl(jmapApi, tokenStorage, cache, UnconfinedTestDispatcher(), appScope, reviewTrigger)
 
     private var cachedSnapshot: CachedSnapshotState? = null
     private var lastSynced: SyncedMasks? = null
@@ -439,6 +453,231 @@ class MaskedEmailRepositoryImplTest {
         assertEquals(1, changes)
     }
 
+    @Test
+    fun `updateMaskedEmails patches cache for succeededIds and emits single BatchUpserted`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        val patchedM1 = domainMask("m1", state = EmailState.DISABLED)
+        val patchesSlot = slot<Map<String, UpdateMaskedEmailParams>>()
+        every { cache.patchAll(any(), capture(patchesSlot)) } returns listOf(patchedM1)
+        coEvery { jmapApi.updateMaskedEmails("tok", any(), any()) } returns Result.success(
+            BatchMutationResult(succeededIds = setOf("m1"), failedIds = setOf("m2")),
+        )
+        val changes = mutableListOf<MaskedEmailChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.changes.collect { changes += it } }
+
+        val result = repo.updateMaskedEmails(
+            mapOf(
+                "m1" to UpdateMaskedEmailParams(state = EmailState.DISABLED, forDomain = "Shop.Example.com/cart"),
+                "m2" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+            ),
+        ).getOrThrow()
+
+        assertEquals(setOf("m1"), result.succeededIds)
+        assertEquals(setOf("m2"), result.failedIds)
+        assertEquals(setOf("m1"), patchesSlot.captured.keys)
+        assertEquals("https://shop.example.com", patchesSlot.captured["m1"]?.forDomain)
+        assertEquals(listOf<MaskedEmailChange>(MaskedEmailChange.BatchUpserted(listOf(patchedM1))), changes)
+        coVerify(exactly = 0) { jmapApi.getMaskedEmailsWithState(any()) }
+        coVerify(exactly = 0) { jmapApi.getMaskedEmailChanges(any(), any()) }
+    }
+
+    @Test
+    fun `archiveMaskedEmails patches cache and emits single BatchUpserted`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        val archivedM1 = domainMask("m1", state = EmailState.DELETED)
+        val archivedM2 = domainMask("m2", state = EmailState.DELETED)
+        every { cache.patchAll(any(), any()) } returns listOf(archivedM1, archivedM2)
+        coEvery { jmapApi.updateMaskedEmails("tok", any(), any()) } returns Result.success(
+            BatchMutationResult(succeededIds = setOf("m1", "m2"), failedIds = emptySet()),
+        )
+        val changes = mutableListOf<MaskedEmailChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.changes.collect { changes += it } }
+
+        repo.archiveMaskedEmails(listOf("m1", "m2")).getOrThrow()
+
+        assertEquals(
+            listOf<MaskedEmailChange>(MaskedEmailChange.BatchUpserted(listOf(archivedM1, archivedM2))),
+            changes,
+        )
+        verify(exactly = 1) {
+            cache.patchAll(
+                any(),
+                match {
+                    it.keys == setOf("m1", "m2") &&
+                        it["m1"]?.state == EmailState.DELETED &&
+                        it["m2"]?.state == EmailState.DELETED
+                },
+            )
+        }
+    }
+
+    @Test
+    fun `updateMaskedEmails falls back to FullRefresh when cache patchAll misses`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        every { cache.patchAll(any(), any()) } returns null
+        coEvery { jmapApi.updateMaskedEmails("tok", any(), any()) } returns Result.success(
+            BatchMutationResult(succeededIds = setOf("m1", "m2"), failedIds = emptySet()),
+        )
+        val changes = mutableListOf<MaskedEmailChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.changes.collect { changes += it } }
+
+        repo.updateMaskedEmails(
+            mapOf(
+                "m1" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                "m2" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+            ),
+        ).getOrThrow()
+
+        assertEquals(listOf<MaskedEmailChange>(MaskedEmailChange.FullRefresh), changes)
+    }
+
+    @Test
+    fun `bulk update of 75 masks runs ceil(K over 50) JMAP requests with zero follow-up syncs and one encrypted write`() = runTest {
+        val totalMasks = 75
+        val tempDir = Files.createTempDirectory("fastmask-repo-bulk-test").toFile()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val testScope = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            val encryptCount = AtomicInteger(0)
+            val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+            val delegateCrypto = AesGcmEnvelopeCipher(keyProvider = { key })
+            val countingCrypto = object : AesGcmCrypto {
+                override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray {
+                    encryptCount.incrementAndGet()
+                    return delegateCrypto.encrypt(plaintext, associatedData)
+                }
+
+                override fun decrypt(envelope: ByteArray, associatedData: ByteArray): ByteArray =
+                    delegateCrypto.decrypt(envelope, associatedData)
+
+                override fun hasEnvelopeHeader(bytes: ByteArray): Boolean =
+                    delegateCrypto.hasEnvelopeHeader(bytes)
+            }
+            val failingLegacy = object : LegacyCacheReader {
+                override fun readBytes(file: File): ByteArray =
+                    throw GeneralSecurityException("No legacy file")
+            }
+            val realCache = MaskedEmailCache(
+                filesDirProvider = { tempDir },
+                appScope = testScope,
+                ioDispatcher = dispatcher,
+                crypto = countingCrypto,
+                legacyReader = failingLegacy,
+            )
+
+            val observedMethods = mutableListOf<List<String>>()
+            val service = object : JmapService {
+                override suspend fun getSession(url: String, authHeader: String): JmapSession = JmapSession(
+                    apiUrl = "https://api.fastmail.com/jmap/api/",
+                    primaryAccounts = mapOf(FastmailEndpoints.MASKED_EMAIL_CAPABILITY to "acc-1"),
+                    accounts = emptyMap(),
+                )
+
+                override suspend fun executeMethod(
+                    url: String,
+                    authHeader: String,
+                    request: JmapRequest,
+                ): JmapResponse {
+                    observedMethods += request.methodCalls.map { (it[0] as JsonPrimitive).content }
+                    val responses = request.methodCalls.map { call ->
+                        val name = (call[0] as JsonPrimitive).content
+                        val args = call[1] as kotlinx.serialization.json.JsonObject
+                        val callId = (call[2] as JsonPrimitive).content
+                        when (name) {
+                            "MaskedEmail/get" -> buildJsonArray {
+                                add(JsonPrimitive("MaskedEmail/get"))
+                                add(buildJsonObject {
+                                    put("accountId", "acc-1")
+                                    put("state", "s1")
+                                    put("list", buildJsonArray {
+                                        for (i in 1..totalMasks) {
+                                            add(buildJsonObject {
+                                                put("id", "m$i")
+                                                put("email", "m$i@fastmail.com")
+                                                put("state", "enabled")
+                                            })
+                                        }
+                                    })
+                                })
+                                add(JsonPrimitive(callId))
+                            }
+                            "MaskedEmail/set" -> {
+                                val updateObj = args["update"] as kotlinx.serialization.json.JsonObject
+                                buildJsonArray {
+                                    add(JsonPrimitive("MaskedEmail/set"))
+                                    add(buildJsonObject {
+                                        put("accountId", "acc-1")
+                                        put("oldState", "s1")
+                                        put("newState", "s2")
+                                        put("updated", buildJsonObject {
+                                            for (id in updateObj.keys) {
+                                                put(id, kotlinx.serialization.json.JsonNull)
+                                            }
+                                        })
+                                    })
+                                    add(JsonPrimitive(callId))
+                                }
+                            }
+                            else -> error("Unexpected JMAP method: $name")
+                        }
+                    }
+                    return JmapResponse(methodResponses = responses)
+                }
+            }
+
+            val realApi = JmapApi(
+                service,
+                Json { ignoreUnknownKeys = true; isLenient = true; explicitNulls = false },
+            )
+            every { tokenStorage.getToken() } returns "tok"
+            val realRepo = MaskedEmailRepositoryImpl(
+                jmapApi = realApi,
+                tokenStorage = tokenStorage,
+                cache = realCache,
+                ioDispatcher = dispatcher,
+                appScope = testScope,
+                reviewTrigger = reviewTrigger,
+            )
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = testScope,
+                maskedEmailRepository = realRepo,
+                defaultDispatcher = dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+            )
+
+            // Initial load seeds cache and list with 75 enabled masks.
+            coordinator.start()
+            testScheduler.advanceUntilIdle()
+            realCache.awaitPendingWrites()
+            assertEquals("uiState.error=${uiState.value.error}", totalMasks, coordinator.emailsFlow.value.size)
+            assertEquals(1, encryptCount.get())
+            observedMethods.clear()
+            encryptCount.set(0)
+
+            // Bulk disable all 75 masks: ceil(75 / 50) = 2 MaskedEmail/set requests, 0 get/changes calls, 1 disk write.
+            val updates = (1..totalMasks).associate { i ->
+                "m$i" to UpdateMaskedEmailParams(state = EmailState.DISABLED)
+            }
+            val result = realRepo.updateMaskedEmails(updates).getOrThrow()
+            testScheduler.advanceUntilIdle()
+            realCache.awaitPendingWrites()
+
+            assertEquals(totalMasks, result.succeededIds.size)
+            assertTrue(result.failedIds.isEmpty())
+            assertEquals(
+                listOf(listOf("MaskedEmail/set"), listOf("MaskedEmail/set")),
+                observedMethods,
+            )
+            assertEquals(1, encryptCount.get())
+            assertTrue(coordinator.emailsFlow.value.all { it.state == EmailState.DISABLED })
+        } finally {
+            testScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+            tempDir.deleteRecursively()
+        }
+    }
+
     // --- RFC 8620 delta sync -----------------------------------------------
 
     @Test
@@ -747,6 +986,7 @@ class MaskedEmailRepositoryImplTest {
             localCache,
             UnconfinedTestDispatcher(),
             appScope,
+            reviewTrigger,
         )
 
         // 1. Initial full refresh succeeds and caches state "s1".
@@ -772,6 +1012,67 @@ class MaskedEmailRepositoryImplTest {
             ),
             observedMethods,
         )
+    }
+
+    @Test
+    fun `createMaskedEmail notifies reviewTrigger once on success`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        coEvery { jmapApi.createMaskedEmail("tok", any()) } returns Result.success(dto(id = "created-1"))
+
+        val result = repo.createMaskedEmail(CreateMaskedEmailParams())
+
+        assertTrue(result.isSuccess)
+        coVerify(exactly = 1) { reviewTrigger.onMaskCreated() }
+    }
+
+    @Test
+    fun `createMaskedEmail does not notify reviewTrigger on failure`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        coEvery { jmapApi.createMaskedEmail("tok", any()) } returns Result.failure(RuntimeException("boom"))
+
+        val result = repo.createMaskedEmail(CreateMaskedEmailParams())
+
+        assertTrue(result.isFailure)
+        coVerify(exactly = 0) { reviewTrigger.onMaskCreated() }
+    }
+
+    @Test
+    fun `createMaskedEmail neither fails nor delays when reviewTrigger throws or suspends`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        coEvery { jmapApi.createMaskedEmail("tok", any()) } returns Result.success(dto(id = "created-2"))
+
+        val throwingTrigger = object : ReviewTrigger {
+            override suspend fun onMaskCreated() {
+                throw IllegalStateException("DataStore corrupted")
+            }
+        }
+        val throwingRepo = MaskedEmailRepositoryImpl(
+            jmapApi,
+            tokenStorage,
+            cache,
+            UnconfinedTestDispatcher(),
+            appScope,
+            throwingTrigger,
+        )
+        assertTrue(throwingRepo.createMaskedEmail(CreateMaskedEmailParams()).isSuccess)
+
+        val gate = CompletableDeferred<Unit>()
+        val slowTrigger = object : ReviewTrigger {
+            override suspend fun onMaskCreated() {
+                gate.await()
+            }
+        }
+        val slowRepo = MaskedEmailRepositoryImpl(
+            jmapApi,
+            tokenStorage,
+            cache,
+            UnconfinedTestDispatcher(),
+            appScope,
+            slowTrigger,
+        )
+        // Must return immediately even while slowTrigger is still suspended.
+        assertTrue(slowRepo.createMaskedEmail(CreateMaskedEmailParams()).isSuccess)
+        gate.complete(Unit)
     }
 }
 

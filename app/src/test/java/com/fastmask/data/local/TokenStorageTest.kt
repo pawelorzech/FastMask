@@ -483,6 +483,9 @@ class TokenStorageTest {
             cache = maskCache,
             ioDispatcher = dispatcher,
             appScope = appScope,
+            reviewTrigger = object : com.fastmask.domain.review.ReviewTrigger {
+                override suspend fun onMaskCreated() = Unit
+            },
         )
 
         assertEquals(Session.ACCOUNT, sessionRepo.current())

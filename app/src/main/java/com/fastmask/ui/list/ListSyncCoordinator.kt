@@ -89,6 +89,13 @@ internal class ListSyncCoordinator(
                     emails.applyDelta(change).mostRecentFirst()
                 }
             }
+            is MaskedEmailChange.BatchUpserted -> {
+                if (change.masks.isEmpty()) return
+                if (fetchInFlight) pendingDeltas.add(change)
+                _emailsFlow.update { emails ->
+                    emails.applyBatchUpsert(change.masks)
+                }
+            }
             is MaskedEmailChange.Destroyed -> {
                 if (fetchInFlight) pendingDeltas.add(change)
                 _emailsFlow.update { emails ->
@@ -207,11 +214,73 @@ internal fun List<MaskedEmail>.applyDelta(change: MaskedEmailChange): List<Maske
             listOf(change.mask) + this
         }
     }
+    is MaskedEmailChange.BatchUpserted -> {
+        if (change.masks.isEmpty()) {
+            this
+        } else {
+            val byId = LinkedHashMap<String, MaskedEmail>(change.masks.size)
+            for (mask in change.masks) {
+                byId[mask.id] = mask
+            }
+            val replaced = HashSet<String>(byId.size)
+            val updated = ArrayList<MaskedEmail>(size + byId.size)
+            for (existing in this) {
+                val replacement = byId[existing.id]
+                if (replacement != null) {
+                    replaced.add(existing.id)
+                    updated.add(replacement)
+                } else {
+                    updated.add(existing)
+                }
+            }
+            if (replaced.size == byId.size) {
+                updated
+            } else {
+                val inserted = ArrayList<MaskedEmail>(byId.size - replaced.size)
+                for ((id, mask) in byId) {
+                    if (id !in replaced) inserted.add(mask)
+                }
+                inserted + updated
+            }
+        }
+    }
     is MaskedEmailChange.Destroyed -> {
         val updated = filterNot { it.id == change.id }
         if (updated.size == size) this else updated
     }
     MaskedEmailChange.FullRefresh -> this
+}
+
+internal fun List<MaskedEmail>.applyBatchUpsert(masks: List<MaskedEmail>): List<MaskedEmail> {
+    if (masks.isEmpty()) return this
+    val byId = LinkedHashMap<String, MaskedEmail>(masks.size)
+    for (mask in masks) {
+        byId[mask.id] = mask
+    }
+    var needsResort = false
+    val matchedIds = HashSet<String>(byId.size)
+    val updated = ArrayList<MaskedEmail>(size + byId.size)
+    for (existing in this) {
+        val replacement = byId[existing.id]
+        if (replacement != null) {
+            matchedIds.add(existing.id)
+            if (replacement.lastActivityAt != existing.lastActivityAt) {
+                needsResort = true
+            }
+            updated.add(replacement)
+        } else {
+            updated.add(existing)
+        }
+    }
+    if (matchedIds.size < byId.size) {
+        needsResort = true
+        for ((id, mask) in byId) {
+            if (id !in matchedIds) {
+                updated.add(mask)
+            }
+        }
+    }
+    return if (needsResort) updated.mostRecentFirst() else updated
 }
 
 internal fun List<MaskedEmail>.mostRecentFirst(): List<MaskedEmail> =

@@ -11,9 +11,11 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.MaskSort
+import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.NotificationPromptSetting
+import com.fastmask.domain.repository.SwipeActionSetting
 import com.fastmask.domain.repository.WidgetSetting
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.delay
@@ -43,7 +45,7 @@ private const val READ_RETRY_MS = 5_000L
 @Singleton
 class SettingsDataStore @Inject constructor(
     @ApplicationContext private val context: Context
-) : NotificationPromptSetting, AccentSetting, MaskSortSetting, WidgetSetting {
+) : NotificationPromptSetting, AccentSetting, MaskSortSetting, WidgetSetting, SwipeActionSetting {
 
     private val accentKey = stringPreferencesKey("accent")
 
@@ -71,6 +73,33 @@ class SettingsDataStore @Inject constructor(
         context.settingsDataStore.edit { preferences ->
             preferences[sortFieldKey] = sort.field.name
             preferences[sortDirectionKey] = sort.direction.name
+        }
+    }
+
+    private val swipeStartToEndKey = stringPreferencesKey("swipe_start_to_end")
+    private val swipeEndToStartKey = stringPreferencesKey("swipe_end_to_start")
+
+    override val swipeStartToEnd: Flow<SwipeAction> = context.settingsDataStore.data
+        .map { preferences ->
+            SwipeAction.fromName(preferences[swipeStartToEndKey], SwipeAction.DEFAULT_START_TO_END)
+        }
+        .distinctUntilChanged()
+
+    override val swipeEndToStart: Flow<SwipeAction> = context.settingsDataStore.data
+        .map { preferences ->
+            SwipeAction.fromName(preferences[swipeEndToStartKey], SwipeAction.DEFAULT_END_TO_START)
+        }
+        .distinctUntilChanged()
+
+    override suspend fun setSwipeStartToEnd(action: SwipeAction) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[swipeStartToEndKey] = action.name
+        }
+    }
+
+    override suspend fun setSwipeEndToStart(action: SwipeAction) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[swipeEndToStartKey] = action.name
         }
     }
 
