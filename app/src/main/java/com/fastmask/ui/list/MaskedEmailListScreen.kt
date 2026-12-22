@@ -46,6 +46,7 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.quickmask.QuickMaskPostUnlockState
 import com.fastmask.ui.common.isCompactHeight
 import com.fastmask.ui.components.DemoBanner
+import com.fastmask.ui.components.MaskPresentationDialog
 import kotlinx.coroutines.delay
 
 @Composable
@@ -98,6 +99,13 @@ fun MaskedEmailListScreen(
     val currentOnNavigateToDetail by rememberUpdatedState(onNavigateToDetail)
     val onRowOpen = remember {
         { email: MaskedEmail -> currentOnNavigateToDetail(email.id) }
+    }
+    var presentedEmailId by rememberSaveable { mutableStateOf<String?>(null) }
+    val onRowPresent = remember {
+        { email: MaskedEmail -> presentedEmailId = email.id }
+    }
+    val presentedEmail = remember(presentedEmailId, uiState.emails) {
+        presentedEmailId?.let { id -> uiState.emails.firstOrNull { it.id == id } }
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -155,6 +163,7 @@ fun MaskedEmailListScreen(
                 onTogglePin = viewModel::togglePin,
                 onToggleState = viewModel::toggleMaskState,
                 onRequestArchive = viewModel::archiveMask,
+                onPresent = onRowPresent,
             ),
             selectionActions = ListSelectionActions(
                 onEnterSelectionMode = { viewModel.enterSelectionMode() },
@@ -189,6 +198,14 @@ fun MaskedEmailListScreen(
             onBulkArchiveSelected = viewModel::bulkArchiveSelected,
             onCompleteTutorial = viewModel::markTutorialCompleted,
         )
+
+        if (presentedEmail != null) {
+            MaskPresentationDialog(
+                email = presentedEmail,
+                onCopyEmail = { snackbarCoordinator.onRowCopy(presentedEmail) },
+                onDismiss = { presentedEmailId = null },
+            )
+        }
     }
 }
 

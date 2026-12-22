@@ -327,4 +327,15 @@
     <string name="create_duplicate_copy_cd">Vorhandene Maske %1$s kopieren</string>
     <string name="create_duplicate_open_cd">Vorhandene Maske %1$s öffnen</string>
     <string name="email_list_create_for_query">Maske für „%1$s“ erstellen</string>
+
+    <!-- Full-screen mask presentation -->
+    <string name="action_show_full_screen">Vollbild anzeigen</string>
+    <string name="presentation_mode_label">Anzeigemodus</string>
+    <string name="presentation_mode_large">Groß</string>
+    <string name="presentation_mode_phonetic">Phonetisch</string>
+    <string name="presentation_mode_qr">QR</string>
+    <string name="presentation_text_size">Textgröße</string>
+    <string name="presentation_text_size_sp">%1$d sp</string>
+    <string name="presentation_qr_mailto_toggle">mailto: einschließen</string>
+    <string name="presentation_qr_code_cd">QR-Code für %1$s</string>
 </resources>

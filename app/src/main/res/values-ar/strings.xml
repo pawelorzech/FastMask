@@ -359,4 +359,15 @@
     <string name="create_duplicate_copy_cd">نسخ القناع الموجود %1$s</string>
     <string name="create_duplicate_open_cd">فتح القناع الموجود %1$s</string>
     <string name="email_list_create_for_query">إنشاء قناع لـ \'%1$s\'</string>
+
+    <!-- Full-screen mask presentation -->
+    <string name="action_show_full_screen">عرض بملء الشاشة</string>
+    <string name="presentation_mode_label">وضع العرض</string>
+    <string name="presentation_mode_large">كبير</string>
+    <string name="presentation_mode_phonetic">صوتي</string>
+    <string name="presentation_mode_qr">QR</string>
+    <string name="presentation_text_size">حجم النص</string>
+    <string name="presentation_text_size_sp">%1$d sp</string>
+    <string name="presentation_qr_mailto_toggle">تضمين mailto:</string>
+    <string name="presentation_qr_code_cd">رمز QR للعنوان %1$s</string>
 </resources>

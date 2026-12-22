@@ -319,4 +319,15 @@
     <string name="create_duplicate_copy_cd">Salin masker yang ada %1$s</string>
     <string name="create_duplicate_open_cd">Buka masker yang ada %1$s</string>
     <string name="email_list_create_for_query">Buat masker untuk \'%1$s\'</string>
+
+    <!-- Full-screen mask presentation -->
+    <string name="action_show_full_screen">Tampilkan layar penuh</string>
+    <string name="presentation_mode_label">Mode tampilan</string>
+    <string name="presentation_mode_large">Besar</string>
+    <string name="presentation_mode_phonetic">Fonetik</string>
+    <string name="presentation_mode_qr">QR</string>
+    <string name="presentation_text_size">Ukuran teks</string>
+    <string name="presentation_text_size_sp">%1$d sp</string>
+    <string name="presentation_qr_mailto_toggle">Sertakan mailto:</string>
+    <string name="presentation_qr_code_cd">Kode QR untuk %1$s</string>
 </resources>

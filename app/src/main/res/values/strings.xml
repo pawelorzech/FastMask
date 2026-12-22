@@ -332,4 +332,15 @@
     <string name="create_duplicate_copy_cd">Copy existing mask %1$s</string>
     <string name="create_duplicate_open_cd">Open existing mask %1$s</string>
     <string name="email_list_create_for_query">Create mask for \'%1$s\'</string>
+
+    <!-- Full-screen mask presentation -->
+    <string name="action_show_full_screen">Show full screen</string>
+    <string name="presentation_mode_label">Display mode</string>
+    <string name="presentation_mode_large">Large</string>
+    <string name="presentation_mode_phonetic">Phonetic</string>
+    <string name="presentation_mode_qr">QR</string>
+    <string name="presentation_text_size">Text size</string>
+    <string name="presentation_text_size_sp">%1$d sp</string>
+    <string name="presentation_qr_mailto_toggle">Include mailto:</string>
+    <string name="presentation_qr_code_cd">QR code for %1$s</string>
 </resources>

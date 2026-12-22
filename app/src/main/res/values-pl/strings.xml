@@ -345,4 +345,15 @@
     <string name="create_duplicate_copy_cd">Kopiuj istniejącą maskę %1$s</string>
     <string name="create_duplicate_open_cd">Otwórz istniejącą maskę %1$s</string>
     <string name="email_list_create_for_query">Utwórz maskę dla „%1$s”</string>
+
+    <!-- Full-screen mask presentation -->
+    <string name="action_show_full_screen">Pokaż na pełnym ekranie</string>
+    <string name="presentation_mode_label">Tryb wyświetlania</string>
+    <string name="presentation_mode_large">Duży</string>
+    <string name="presentation_mode_phonetic">Fonetyczny</string>
+    <string name="presentation_mode_qr">QR</string>
+    <string name="presentation_text_size">Rozmiar tekstu</string>
+    <string name="presentation_text_size_sp">%1$d sp</string>
+    <string name="presentation_qr_mailto_toggle">Dołącz mailto:</string>
+    <string name="presentation_qr_code_cd">Kod QR dla %1$s</string>
 </resources>

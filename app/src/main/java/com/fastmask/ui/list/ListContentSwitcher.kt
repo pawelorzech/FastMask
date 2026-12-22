@@ -138,6 +138,7 @@ internal fun ListContentSwitcher(
                     onRowTogglePin = rowActions.onTogglePin,
                     onRowToggleState = rowActions.onToggleState,
                     onRowRequestArchive = rowActions.onRequestArchive,
+                    onRowPresent = rowActions.onPresent,
                 )
             }
         }
