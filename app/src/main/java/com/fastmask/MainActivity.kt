@@ -358,6 +358,11 @@ class MainActivity : AppCompatActivity() {
                                             useWorkspace = FastMaskAdaptiveRules.usesWorkspace(adaptiveInfo),
                                         )
                                     },
+                                    onOpenSettings = {
+                                        navController.navigate(NavRoutes.SETTINGS) {
+                                            launchSingleTop = true
+                                        }
+                                    },
                                 )
                                 FastMaskNavHost(
                                     navController = navController,

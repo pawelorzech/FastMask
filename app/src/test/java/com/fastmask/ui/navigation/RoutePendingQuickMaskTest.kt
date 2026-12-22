@@ -10,6 +10,7 @@ import com.fastmask.domain.model.Session
 import com.fastmask.quickmask.PendingQuickMask
 import com.fastmask.quickmask.QuickMaskNonceStore
 import com.fastmask.quickmask.createOpenDetailLaunchIntent
+import com.fastmask.quickmask.createOpenSettingsLaunchIntent
 import com.fastmask.quickmask.createPendingQuickMaskLaunchIntent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -51,6 +52,7 @@ class RoutePendingQuickMaskTest {
                     store.consume(it)
                 },
                 onOpenDetail = { error("Unexpected onOpenDetail($it)") },
+                onOpenSettings = { error("Unexpected onOpenSettings()") },
             )
         }
 
@@ -84,6 +86,7 @@ class RoutePendingQuickMaskTest {
                     store.consume(it)
                 },
                 onOpenDetail = { error("Unexpected onOpenDetail($it)") },
+                onOpenSettings = { error("Unexpected onOpenSettings()") },
             )
         }
 
@@ -117,6 +120,7 @@ class RoutePendingQuickMaskTest {
                 locked = false,
                 onResume = { error("Unexpected onResume($it)") },
                 onOpenDetail = { openedMasks += it },
+                onOpenSettings = { error("Unexpected onOpenSettings()") },
             )
         }
 
@@ -135,6 +139,7 @@ class RoutePendingQuickMaskTest {
 
         var resumed = false
         var opened = false
+        var openedSettings = false
 
         composeRule.setContent {
             RoutePendingQuickMask(
@@ -146,12 +151,73 @@ class RoutePendingQuickMaskTest {
                     true
                 },
                 onOpenDetail = { opened = true },
+                onOpenSettings = { openedSettings = true },
             )
         }
 
         composeRule.waitForIdle()
         assertFalse(resumed)
         assertFalse(opened)
+        assertFalse(openedSettings)
+        assertNull(pending.requestFlow.value)
+        assertFalse("Dropped nonce must be revoked", store.contains(nonce))
+    }
+
+    @Test
+    fun `open-settings handoff waits while locked and navigates once unlocked`() {
+        val store = QuickMaskNonceStore()
+        val nonce = store.issue()
+        val pending = PendingQuickMask(store)
+        pending.onCreate(createOpenSettingsLaunchIntent(context, nonce), null)
+
+        var locked by mutableStateOf(true)
+        var settingsOpens = 0
+
+        composeRule.setContent {
+            RoutePendingQuickMask(
+                pending = pending,
+                session = Session.ACCOUNT,
+                locked = locked,
+                onResume = { error("Unexpected onResume($it)") },
+                onOpenDetail = { error("Unexpected onOpenDetail($it)") },
+                onOpenSettings = { settingsOpens++ },
+            )
+        }
+
+        composeRule.waitForIdle()
+        assertEquals(0, settingsOpens)
+        assertNotNull("Pending settings request must remain held while locked", pending.requestFlow.value)
+
+        locked = false
+        composeRule.waitForIdle()
+
+        assertEquals(1, settingsOpens)
+        assertNull(pending.requestFlow.value)
+        assertFalse("Nonce must be consumed", store.contains(nonce))
+    }
+
+    @Test
+    fun `drops open-settings handoff in signed-out session without opening settings`() {
+        val store = QuickMaskNonceStore()
+        val nonce = store.issue()
+        val pending = PendingQuickMask(store)
+        pending.onCreate(createOpenSettingsLaunchIntent(context, nonce), null)
+
+        var openedSettings = false
+
+        composeRule.setContent {
+            RoutePendingQuickMask(
+                pending = pending,
+                session = Session.SIGNED_OUT,
+                locked = false,
+                onResume = { error("Unexpected onResume($it)") },
+                onOpenDetail = { error("Unexpected onOpenDetail($it)") },
+                onOpenSettings = { openedSettings = true },
+            )
+        }
+
+        composeRule.waitForIdle()
+        assertFalse(openedSettings)
         assertNull(pending.requestFlow.value)
         assertFalse("Dropped nonce must be revoked", store.contains(nonce))
     }

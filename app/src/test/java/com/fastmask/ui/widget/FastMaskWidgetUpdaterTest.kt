@@ -7,6 +7,7 @@ import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakePreferencesDataStore
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeWidgetSetting
@@ -54,6 +55,7 @@ class FastMaskWidgetUpdaterTest {
         )
 
         val widgetSetting = FakeWidgetSetting(show = true)
+        val pinnedRepo = FakePinnedMasksRepository()
         var updateCount = 0
         val updater = FastMaskWidgetUpdater(
             appScope = backgroundScope,
@@ -63,6 +65,7 @@ class FastMaskWidgetUpdaterTest {
             sessionRepository = sessionRepo,
             appLockStore = lockStore,
             widgetSetting = widgetSetting,
+            pinnedMasksRepository = pinnedRepo,
             updateWidgets = { updateCount++ },
         )
 
@@ -93,5 +96,19 @@ class FastMaskWidgetUpdaterTest {
         // 6. Address list switched off
         widgetSetting.setShowAddresses(false)
         assertEquals(7, updateCount)
+
+        // 7. Pin and unpin mutations trigger automatic refreshes
+        pinnedRepo.togglePinned("1")
+        assertEquals(8, updateCount)
+
+        pinnedRepo.setPinned("2", true)
+        assertEquals(9, updateCount)
+
+        // Idempotent setPinned does not trigger a redundant refresh
+        pinnedRepo.setPinned("2", true)
+        assertEquals(9, updateCount)
+
+        pinnedRepo.setPinned("1", false)
+        assertEquals(10, updateCount)
     }
 }

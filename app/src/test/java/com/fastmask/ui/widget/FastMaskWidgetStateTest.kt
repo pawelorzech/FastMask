@@ -8,8 +8,10 @@ import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.MaskedEmailRepository
+import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.WidgetSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakePreferencesDataStore
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeWidgetSetting
@@ -20,7 +22,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FastMaskWidgetStateTest {
@@ -103,22 +107,23 @@ class FastMaskWidgetStateTest {
         val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
 
         val optedIn = FakeWidgetSetting(show = true)
+        val pinnedRepo = FakePinnedMasksRepository()
 
         // Armed lock
         val armedStore = AppLockStore(FakePreferencesDataStore()).apply { setAppLockEnabled(true) }
-        val armedLoader = FastMaskWidgetStateLoader(armedStore, sessionRepo, repo, optedIn)
+        val armedLoader = FastMaskWidgetStateLoader(armedStore, sessionRepo, repo, optedIn, pinnedRepo)
         assertEquals(FastMaskWidgetState.Locked, armedLoader.loadState())
 
         // Corrupt type in AppLockStore
         val wrongTypeBacking = FakePreferencesDataStore(
             preferencesOf(stringPreferencesKey("app_lock_enabled") to "corrupt"),
         )
-        val corruptLoader = FastMaskWidgetStateLoader(AppLockStore(wrongTypeBacking), sessionRepo, repo, optedIn)
+        val corruptLoader = FastMaskWidgetStateLoader(AppLockStore(wrongTypeBacking), sessionRepo, repo, optedIn, pinnedRepo)
         assertEquals(FastMaskWidgetState.Locked, corruptLoader.loadState())
 
         // IOException in AppLockStore
         val unreadableBacking = FakePreferencesDataStore().apply { readFailure = IOException("disk error") }
-        val unreadableLoader = FastMaskWidgetStateLoader(AppLockStore(unreadableBacking), sessionRepo, repo, optedIn)
+        val unreadableLoader = FastMaskWidgetStateLoader(AppLockStore(unreadableBacking), sessionRepo, repo, optedIn, pinnedRepo)
         assertEquals(FastMaskWidgetState.Locked, unreadableLoader.loadState())
     }
 
@@ -133,7 +138,7 @@ class FastMaskWidgetStateTest {
         val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
         val lockStore = AppLockStore(FakePreferencesDataStore())
         val optedIn = FakeWidgetSetting(show = true)
-        val loader = FastMaskWidgetStateLoader(lockStore, sessionRepo, repo, optedIn)
+        val loader = FastMaskWidgetStateLoader(lockStore, sessionRepo, repo, optedIn, FakePinnedMasksRepository())
 
         val populated = loader.loadState() as FastMaskWidgetState.Populated
         assertEquals(1, populated.masks.size)
@@ -155,6 +160,7 @@ class FastMaskWidgetStateTest {
             FakeSessionRepository(initial = Session.ACCOUNT),
             signedInRepo(),
             FakeWidgetSetting(),
+            FakePinnedMasksRepository(),
         )
 
         assertEquals(FastMaskWidgetState.CreateOnly, loader.loadState())
@@ -168,6 +174,7 @@ class FastMaskWidgetStateTest {
             FakeSessionRepository(initial = Session.ACCOUNT),
             signedInRepo(),
             setting,
+            FakePinnedMasksRepository(),
         )
 
         setting.setShowAddresses(true)
@@ -185,6 +192,7 @@ class FastMaskWidgetStateTest {
             FakeSessionRepository(initial = Session.ACCOUNT),
             signedInRepo(),
             FakeWidgetSetting(show = true),
+            FakePinnedMasksRepository(),
         )
 
         lockStore.setAppLockEnabled(true)
@@ -203,6 +211,7 @@ class FastMaskWidgetStateTest {
             FakeSessionRepository(initial = Session.ACCOUNT),
             signedInRepo(),
             unreadable,
+            FakePinnedMasksRepository(),
         )
 
         assertEquals(FastMaskWidgetState.CreateOnly, loader.loadState())
@@ -222,6 +231,7 @@ class FastMaskWidgetStateTest {
             FakeSessionRepository(initial = Session.ACCOUNT),
             repo,
             FakeWidgetSetting(),
+            FakePinnedMasksRepository(),
         ).loadState()
 
         assertEquals(0, reads)
@@ -244,5 +254,81 @@ class FastMaskWidgetStateTest {
         assertEquals(1, widgetRowCount(140.dp))
         assertEquals(3, widgetRowCount(250.dp))
         assertEquals(5, widgetRowCount(900.dp))
+    }
+
+    @Test
+    fun `mapToWidgetState prioritizes active pinned masks ahead of unpinned within the 5-slot cap`() {
+        val base = Instant.parse("2026-10-01T12:00:00Z")
+        val masks = listOf(
+            mask(id = "old-pin-b", forDomain = "bank.com", createdAt = base.plusSeconds(10)),
+            mask(id = "old-pin-a", forDomain = "alpha.com", createdAt = base.plusSeconds(10)),
+            mask(id = "active-pin", forDomain = "work.com", createdAt = base.plusSeconds(5), lastMessageAt = base.plusSeconds(25)),
+            mask(id = "recent-1", forDomain = "new1.com", createdAt = base.plusSeconds(100)),
+            mask(id = "recent-2", forDomain = "new2.com", createdAt = base.plusSeconds(90)),
+            mask(id = "recent-3", forDomain = "new3.com", createdAt = base.plusSeconds(80)),
+            mask(id = "deleted-pin", forDomain = "gone.com", state = EmailState.DELETED, createdAt = base.plusSeconds(200)),
+            mask(id = "disabled-pin", forDomain = "off.com", state = EmailState.DISABLED, createdAt = base.plusSeconds(200)),
+        )
+
+        val state = mapToWidgetState(
+            locked = false,
+            session = Session.ACCOUNT,
+            optedIn = true,
+            cachedMasks = masks,
+            pinnedIds = setOf("old-pin-b", "old-pin-a", "active-pin", "deleted-pin", "disabled-pin"),
+        ) as FastMaskWidgetState.Populated
+
+        assertEquals(MAX_WIDGET_MASKS, state.masks.size)
+        assertEquals(
+            listOf("active-pin", "old-pin-a", "old-pin-b", "recent-1", "recent-2"),
+            state.masks.map { it.id },
+        )
+        assertEquals(listOf(true, true, true, false, false), state.masks.map { it.isPinned })
+    }
+
+    @Test
+    fun `state loader applies pinned priority from PinnedMasksRepository and degrades safely on read errors`() = runTest {
+        val base = Instant.parse("2026-10-01T12:00:00Z")
+        val repo = FakeMaskedEmailRepository(
+            cached = CachedMasks(
+                masks = listOf(
+                    mask(id = "older", forDomain = "pinned.com", createdAt = base.plusSeconds(10)),
+                    mask(id = "newer", forDomain = "recent.com", createdAt = base.plusSeconds(50)),
+                ),
+                cachedAt = base,
+            ),
+        )
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("older"))
+        val loader = FastMaskWidgetStateLoader(
+            AppLockStore(FakePreferencesDataStore()),
+            FakeSessionRepository(initial = Session.ACCOUNT),
+            repo,
+            FakeWidgetSetting(show = true),
+            pinnedRepo,
+        )
+
+        val populated = loader.loadState() as FastMaskWidgetState.Populated
+        assertEquals(listOf("older", "newer"), populated.masks.map { it.id })
+        assertTrue(populated.masks[0].isPinned)
+        assertFalse(populated.masks[1].isPinned)
+
+        // Unreadable pinned repository degrades to recency order rather than failing.
+        val failingPinnedRepo = object : PinnedMasksRepository {
+            override val pinnedIds: Flow<Set<String>> = flow { throw IOException("disk error") }
+            override suspend fun setPinned(id: String, pinned: Boolean) = Unit
+            override suspend fun togglePinned(id: String): Boolean = false
+            override suspend fun prune(validIds: Set<String>) = Unit
+            override suspend fun clear() = Unit
+        }
+        val fallbackLoader = FastMaskWidgetStateLoader(
+            AppLockStore(FakePreferencesDataStore()),
+            FakeSessionRepository(initial = Session.ACCOUNT),
+            repo,
+            FakeWidgetSetting(show = true),
+            failingPinnedRepo,
+        )
+        val fallback = fallbackLoader.loadState() as FastMaskWidgetState.Populated
+        assertEquals(listOf("newer", "older"), fallback.masks.map { it.id })
+        assertEquals(listOf(false, false), fallback.masks.map { it.isPinned })
     }
 }

@@ -109,6 +109,9 @@ private fun createMaskAction(context: Context) = actionStartActivity(
 private fun openAppAction() = actionStartActivity(WidgetOpenMaskActivity.intent(LocalContext.current, maskId = null))
 
 @Composable
+private fun openSettingsAction() = actionStartActivity(WidgetOpenMaskActivity.settingsIntent(LocalContext.current))
+
+@Composable
 private fun CompactWidgetContent(state: FastMaskWidgetState) {
     val context = LocalContext.current
     Row(
@@ -229,11 +232,13 @@ private fun ExpandedWidgetContent(state: FastMaskWidgetState) {
             FastMaskWidgetState.CreateOnly -> {
                 // No refresh here: there is no list to refresh.
                 ExpandedWidgetHeader(showRefresh = false)
-                Spacer(modifier = GlanceModifier.height(12.dp))
+                Spacer(modifier = GlanceModifier.height(8.dp))
+                val openSettings = openSettingsAction()
                 Box(
                     modifier = GlanceModifier
                         .fillMaxWidth()
-                        .defaultWeight(),
+                        .defaultWeight()
+                        .clickable(openSettings),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -246,7 +251,7 @@ private fun ExpandedWidgetContent(state: FastMaskWidgetState) {
                             ),
                             maxLines = 1,
                         )
-                        Spacer(modifier = GlanceModifier.height(4.dp))
+                        Spacer(modifier = GlanceModifier.height(2.dp))
                         Text(
                             text = context.getString(R.string.widget_hidden_subtitle),
                             style = TextStyle(
@@ -255,6 +260,26 @@ private fun ExpandedWidgetContent(state: FastMaskWidgetState) {
                             ),
                             maxLines = 2,
                         )
+                        Spacer(modifier = GlanceModifier.height(10.dp))
+                        Box(
+                            modifier = GlanceModifier
+                                .height(36.dp)
+                                .cornerRadius(18.dp)
+                                .background(GlanceTheme.colors.primary)
+                                .clickable(openSettings)
+                                .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = context.getString(R.string.settings_title),
+                                style = TextStyle(
+                                    color = GlanceTheme.colors.onPrimary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
             }
@@ -417,15 +442,29 @@ private fun MaskRowItem(item: FastMaskWidgetMaskItem) {
                 .defaultWeight()
                 .clickable(actionStartActivity(WidgetOpenMaskActivity.intent(context, item.id))),
         ) {
-            Text(
-                text = item.label,
-                style = TextStyle(
-                    color = GlanceTheme.colors.onSurface,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                maxLines = 1,
-            )
+            Row(
+                modifier = GlanceModifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (item.isPinned) {
+                    Image(
+                        provider = ImageProvider(R.drawable.ic_widget_pin),
+                        contentDescription = context.getString(R.string.list_section_pinned),
+                        colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
+                        modifier = GlanceModifier.size(13.dp),
+                    )
+                    Spacer(modifier = GlanceModifier.width(4.dp))
+                }
+                Text(
+                    text = item.label,
+                    style = TextStyle(
+                        color = GlanceTheme.colors.onSurface,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    maxLines = 1,
+                )
+            }
             Spacer(modifier = GlanceModifier.height(2.dp))
             Text(
                 text = item.email,

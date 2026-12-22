@@ -4,6 +4,7 @@ import com.fastmask.core.runSuspendCatching
 import com.fastmask.data.local.AppLockStore
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.MaskedEmailRepository
+import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.WidgetSetting
 import javax.inject.Inject
@@ -23,6 +24,7 @@ class FastMaskWidgetStateLoader @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val maskedEmailRepository: MaskedEmailRepository,
     private val widgetSetting: WidgetSetting,
+    private val pinnedMasksRepository: PinnedMasksRepository,
 ) {
     internal suspend fun loadState(): FastMaskWidgetState {
         val locked = runSuspendCatching { appLockStore.lockAtLaunch() }.getOrElse { true }
@@ -38,6 +40,14 @@ class FastMaskWidgetStateLoader @Inject constructor(
 
         val cached = runSuspendCatching { maskedEmailRepository.cachedMaskedEmails()?.masks }
             .getOrNull()
-        return mapToWidgetState(locked = false, session = session, optedIn = true, cachedMasks = cached)
+        val pinnedIds = runSuspendCatching { pinnedMasksRepository.pinnedIds.first() }
+            .getOrDefault(emptySet())
+        return mapToWidgetState(
+            locked = false,
+            session = session,
+            optedIn = true,
+            cachedMasks = cached,
+            pinnedIds = pinnedIds,
+        )
     }
 }

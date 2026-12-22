@@ -9,7 +9,9 @@ import com.fastmask.core.IoDispatcher
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.data.local.AppLockStore
 import com.fastmask.data.local.MaskedEmailCache
+import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.MaskedEmailRepository
+import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.WidgetSetting
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -30,7 +32,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Keeps all placed [FastMaskWidget] instances synchronized with mask mutations,
- * cache updates, sign-out / session changes, App Lock and the address list switch.
+ * cache updates, pinned mask changes, sign-out / session changes, App Lock and
+ * the address list switch.
  */
 @Singleton
 class FastMaskWidgetUpdater internal constructor(
@@ -41,6 +44,7 @@ class FastMaskWidgetUpdater internal constructor(
     private val sessionRepository: SessionRepository,
     private val appLockStore: AppLockStore,
     private val widgetSetting: WidgetSetting,
+    private val pinnedMasksRepository: PinnedMasksRepository,
     private val updateWidgets: suspend () -> Unit,
 ) {
     @Inject
@@ -53,6 +57,7 @@ class FastMaskWidgetUpdater internal constructor(
         sessionRepository: SessionRepository,
         appLockStore: AppLockStore,
         widgetSetting: WidgetSetting,
+        pinnedMasksRepository: PinnedMasksRepository,
     ) : this(
         appScope = appScope,
         ioDispatcher = ioDispatcher,
@@ -61,6 +66,7 @@ class FastMaskWidgetUpdater internal constructor(
         sessionRepository = sessionRepository,
         appLockStore = appLockStore,
         widgetSetting = widgetSetting,
+        pinnedMasksRepository = pinnedMasksRepository,
         updateWidgets = {
             // Nothing placed (the common case): leave Glance and WorkManager alone.
             val receiver = ComponentName(context, FastMaskWidgetReceiver::class.java)
@@ -82,8 +88,10 @@ class FastMaskWidgetUpdater internal constructor(
             sessionRepository.session,
             appLockStore.appLockEnabled,
             widgetSetting.showAddresses,
-            ::Triple,
-        ).distinctUntilChanged().map { }
+            pinnedMasksRepository.pinnedIds,
+        ) { session, locked, showAddresses, pinnedIds ->
+            WidgetVisibilitySnapshot(session, locked, showAddresses, pinnedIds)
+        }.distinctUntilChanged().map { }
         appScope.launch(ioDispatcher) {
             merge(
                 maskedEmailRepository.changes.map { },
@@ -99,4 +107,11 @@ class FastMaskWidgetUpdater internal constructor(
         _refreshVersion.update { it + 1L }
         runSuspendCatching { updateWidgets() }
     }
+
+    private data class WidgetVisibilitySnapshot(
+        val session: Session,
+        val appLockEnabled: Boolean,
+        val showAddresses: Boolean,
+        val pinnedIds: Set<String>,
+    )
 }

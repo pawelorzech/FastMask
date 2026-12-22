@@ -9,6 +9,7 @@ internal data class FastMaskWidgetMaskItem(
     val id: String,
     val label: String,
     val email: String,
+    val isPinned: Boolean = false,
 )
 
 internal sealed interface FastMaskWidgetState {
@@ -44,6 +45,7 @@ internal fun mapToWidgetState(
     session: Session,
     optedIn: Boolean,
     cachedMasks: List<MaskedEmail>?,
+    pinnedIds: Set<String> = emptySet(),
     maxItems: Int = MAX_WIDGET_MASKS,
 ): FastMaskWidgetState {
     if (locked) return FastMaskWidgetState.Locked
@@ -57,7 +59,8 @@ internal fun mapToWidgetState(
                 .asSequence()
                 .filter { it.isActive }
                 .sortedWith(
-                    compareByDescending<MaskedEmail> { it.lastActivityAt?.toEpochMilli() ?: Long.MIN_VALUE }
+                    compareByDescending<MaskedEmail> { it.id in pinnedIds }
+                        .thenByDescending { it.lastActivityAt?.toEpochMilli() ?: Long.MIN_VALUE }
                         .thenByDescending { it.createdAt?.toEpochMilli() ?: Long.MIN_VALUE }
                         .thenBy { it.id }
                 )
@@ -67,6 +70,7 @@ internal fun mapToWidgetState(
                         id = mask.id,
                         label = mask.widgetDisplayLabel(),
                         email = mask.email,
+                        isPinned = mask.id in pinnedIds,
                     )
                 }
                 .toList()
