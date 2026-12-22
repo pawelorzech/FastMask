@@ -70,9 +70,47 @@ class FastMaskWidgetUpdater internal constructor(
     )
 
     private val observing = AtomicBoolean(false)
+    private val refreshInProgress = AtomicBoolean(false)
 
     private val _refreshVersion = MutableStateFlow(0L)
     internal val refreshVersion: StateFlow<Long> = _refreshVersion.asStateFlow()
+
+    private val _refreshStatus = MutableStateFlow(WidgetRefreshStatus())
+    internal val refreshStatus: StateFlow<WidgetRefreshStatus> = _refreshStatus.asStateFlow()
+
+    internal fun currentRefreshStatus(): WidgetRefreshStatus = _refreshStatus.value
+
+    internal suspend fun tryBeginRefresh(): Boolean {
+        if (!refreshInProgress.compareAndSet(false, true)) return false
+        _refreshStatus.update { it.copy(isRefreshing = true) }
+        refreshAll()
+        return true
+    }
+
+    internal suspend fun finishRefreshSuccess() {
+        refreshInProgress.set(false)
+        _refreshStatus.value = WidgetRefreshStatus(isRefreshing = false, error = null)
+        refreshAll()
+    }
+
+    internal suspend fun finishRefreshFailure(error: WidgetRefreshError) {
+        refreshInProgress.set(false)
+        _refreshStatus.value = WidgetRefreshStatus(isRefreshing = false, error = error)
+        refreshAll()
+    }
+
+    internal suspend fun finishRefreshCancelled() {
+        if (refreshInProgress.compareAndSet(true, false)) {
+            _refreshStatus.update { it.copy(isRefreshing = false) }
+            refreshAll()
+        }
+    }
+
+    internal fun clearError() {
+        _refreshStatus.update { status ->
+            if (status.error == null) status else status.copy(error = null)
+        }
+    }
 
     fun startObserving() {
         if (!observing.compareAndSet(false, true)) return
@@ -90,6 +128,7 @@ class FastMaskWidgetUpdater internal constructor(
                 maskedEmailCache.snapshotUpdates,
                 visibility,
             ).collect {
+                clearError()
                 refreshAll()
             }
         }

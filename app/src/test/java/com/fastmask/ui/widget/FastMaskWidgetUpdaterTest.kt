@@ -94,4 +94,61 @@ class FastMaskWidgetUpdaterTest {
         widgetSetting.setShowAddresses(false)
         assertEquals(7, updateCount)
     }
+
+    @Test
+    fun `tracks in-flight refresh guard and clears active error on observed changes`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val repo = FakeMaskedEmailRepository()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val lockStore = AppLockStore(FakePreferencesDataStore())
+        val cache = MaskedEmailCache(
+            filesDirProvider = { temp.root },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = passthroughCrypto,
+            legacyReader = noOpLegacyReader,
+        )
+        val widgetSetting = FakeWidgetSetting(show = true)
+        var updateCount = 0
+        val updater = FastMaskWidgetUpdater(
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            maskedEmailRepository = repo,
+            maskedEmailCache = cache,
+            sessionRepository = sessionRepo,
+            appLockStore = lockStore,
+            widgetSetting = widgetSetting,
+            updateWidgets = { updateCount++ },
+        )
+
+        updater.startObserving()
+        val error = WidgetRefreshError(com.fastmask.R.string.error_network, WidgetRefreshErrorAction.RETRY)
+
+        // Begin refresh prevents overlapping starts until finished.
+        org.junit.Assert.assertTrue(updater.tryBeginRefresh())
+        org.junit.Assert.assertFalse(updater.tryBeginRefresh())
+        org.junit.Assert.assertTrue(updater.currentRefreshStatus().isRefreshing)
+
+        updater.finishRefreshFailure(error)
+        assertEquals(WidgetRefreshStatus(isRefreshing = false, error = error), updater.currentRefreshStatus())
+
+        // Repository mutation clears error automatically.
+        repo.emitChange(MaskedEmailChange.Upserted(mask(id = "1", forDomain = "figma.com")))
+        assertEquals(WidgetRefreshStatus(isRefreshing = false, error = null), updater.currentRefreshStatus())
+
+        // Cache update clears error automatically.
+        updater.finishRefreshFailure(error)
+        cache.refresh(owner = "owner-1") { Result.success(listOf(mask(id = "1"))) }
+        assertEquals(WidgetRefreshStatus(isRefreshing = false, error = null), updater.currentRefreshStatus())
+
+        // App Lock activation clears error automatically.
+        updater.finishRefreshFailure(error)
+        lockStore.setAppLockEnabled(true)
+        assertEquals(WidgetRefreshStatus(isRefreshing = false, error = null), updater.currentRefreshStatus())
+
+        // Sign-out clears error automatically.
+        updater.finishRefreshFailure(error)
+        sessionRepo.signOut()
+        assertEquals(WidgetRefreshStatus(isRefreshing = false, error = null), updater.currentRefreshStatus())
+    }
 }

@@ -3,7 +3,11 @@ package com.fastmask.ui.widget
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.fastmask.R
 import com.fastmask.data.local.AppLockStore
+import com.fastmask.domain.error.AuthRejectedException
+import com.fastmask.domain.error.RateLimitedException
+import com.fastmask.domain.error.ServerErrorException
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.Session
@@ -58,11 +62,11 @@ class FastMaskWidgetStateTest {
             mask(id = "deleted", state = EmailState.DELETED),
         )
         assertEquals(
-            FastMaskWidgetState.Empty,
+            FastMaskWidgetState.Empty(),
             mapToWidgetState(locked = false, session = Session.ACCOUNT, optedIn = true, cachedMasks = null),
         )
         assertEquals(
-            FastMaskWidgetState.Empty,
+            FastMaskWidgetState.Empty(),
             mapToWidgetState(locked = false, session = Session.ACCOUNT, optedIn = true, cachedMasks = inactive),
         )
     }
@@ -244,5 +248,78 @@ class FastMaskWidgetStateTest {
         assertEquals(1, widgetRowCount(140.dp))
         assertEquals(3, widgetRowCount(250.dp))
         assertEquals(5, widgetRowCount(900.dp))
+    }
+
+    @Test
+    fun `row count reduces visible rows when an inline error strip is shown`() {
+        assertEquals(1, widgetRowCount(140.dp, hasErrorBanner = true))
+        assertEquals(2, widgetRowCount(250.dp, hasErrorBanner = true))
+        assertEquals(3, widgetRowCount(310.dp, hasErrorBanner = true))
+        assertEquals(5, widgetRowCount(900.dp, hasErrorBanner = true))
+    }
+
+    @Test
+    fun `classifyWidgetRefreshError maps transport, rate-limit, server, auth, and fallback failures`() {
+        assertEquals(
+            WidgetRefreshError(R.string.error_network, WidgetRefreshErrorAction.RETRY),
+            classifyWidgetRefreshError(IOException("offline")),
+        )
+        assertEquals(
+            WidgetRefreshError(R.string.error_rate_limit, WidgetRefreshErrorAction.RETRY),
+            classifyWidgetRefreshError(RateLimitedException()),
+        )
+        assertEquals(
+            WidgetRefreshError(R.string.error_server, WidgetRefreshErrorAction.RETRY),
+            classifyWidgetRefreshError(ServerErrorException()),
+        )
+        assertEquals(
+            WidgetRefreshError(R.string.error_auth, WidgetRefreshErrorAction.SIGN_IN),
+            classifyWidgetRefreshError(AuthRejectedException()),
+        )
+        assertEquals(
+            WidgetRefreshError(R.string.error_load_emails, WidgetRefreshErrorAction.RETRY),
+            classifyWidgetRefreshError(IllegalStateException("unexpected")),
+        )
+    }
+
+    @Test
+    fun `state loader preserves cachedAt and refreshStatus only when addresses may be shown`() = runTest {
+        val cachedAt = Instant.parse("2026-10-01T12:34:56Z")
+        val status = WidgetRefreshStatus(
+            isRefreshing = false,
+            error = WidgetRefreshError(R.string.error_network, WidgetRefreshErrorAction.RETRY),
+        )
+        val repo = FakeMaskedEmailRepository(
+            cached = CachedMasks(
+                masks = listOf(mask(id = "1", forDomain = "figma.com")),
+                cachedAt = cachedAt,
+            ),
+        )
+        val lockStore = AppLockStore(FakePreferencesDataStore())
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val setting = FakeWidgetSetting(show = true)
+        val loader = FastMaskWidgetStateLoader(
+            appLockStore = lockStore,
+            sessionRepository = sessionRepo,
+            maskedEmailRepository = repo,
+            widgetSetting = setting,
+            refreshStatusProvider = { status },
+        )
+
+        val populated = loader.loadState() as FastMaskWidgetState.Populated
+        assertEquals(cachedAt, populated.cachedAt)
+        assertEquals(status, populated.refreshStatus)
+
+        // Fail closed: locked, opted out, and signed out never expose cachedAt or refreshStatus.
+        lockStore.setAppLockEnabled(true)
+        assertEquals(FastMaskWidgetState.Locked, loader.loadState())
+
+        lockStore.setAppLockEnabled(false)
+        setting.setShowAddresses(false)
+        assertEquals(FastMaskWidgetState.CreateOnly, loader.loadState())
+
+        setting.setShowAddresses(true)
+        sessionRepo.signOut()
+        assertEquals(FastMaskWidgetState.SignedOut, loader.loadState())
     }
 }

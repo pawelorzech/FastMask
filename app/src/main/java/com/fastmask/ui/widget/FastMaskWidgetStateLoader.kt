@@ -18,12 +18,28 @@ import kotlinx.coroutines.flow.first
  * or [FastMaskWidgetState.SignedOut] so plaintext addresses are never leaked.
  */
 @Singleton
-class FastMaskWidgetStateLoader @Inject constructor(
+class FastMaskWidgetStateLoader internal constructor(
     private val appLockStore: AppLockStore,
     private val sessionRepository: SessionRepository,
     private val maskedEmailRepository: MaskedEmailRepository,
     private val widgetSetting: WidgetSetting,
+    private val refreshStatusProvider: () -> WidgetRefreshStatus = { WidgetRefreshStatus() },
 ) {
+    @Inject
+    constructor(
+        appLockStore: AppLockStore,
+        sessionRepository: SessionRepository,
+        maskedEmailRepository: MaskedEmailRepository,
+        widgetSetting: WidgetSetting,
+        widgetUpdater: FastMaskWidgetUpdater,
+    ) : this(
+        appLockStore = appLockStore,
+        sessionRepository = sessionRepository,
+        maskedEmailRepository = maskedEmailRepository,
+        widgetSetting = widgetSetting,
+        refreshStatusProvider = widgetUpdater::currentRefreshStatus,
+    )
+
     internal suspend fun loadState(): FastMaskWidgetState {
         val locked = runSuspendCatching { appLockStore.lockAtLaunch() }.getOrElse { true }
         if (locked) return FastMaskWidgetState.Locked
@@ -36,8 +52,15 @@ class FastMaskWidgetStateLoader @Inject constructor(
             return mapToWidgetState(locked = false, session = session, optedIn = optedIn, cachedMasks = null)
         }
 
-        val cached = runSuspendCatching { maskedEmailRepository.cachedMaskedEmails()?.masks }
+        val cached = runSuspendCatching { maskedEmailRepository.cachedMaskedEmails() }
             .getOrNull()
-        return mapToWidgetState(locked = false, session = session, optedIn = true, cachedMasks = cached)
+        return mapToWidgetState(
+            locked = false,
+            session = session,
+            optedIn = true,
+            cachedMasks = cached?.masks,
+            cachedAt = cached?.cachedAt,
+            refreshStatus = refreshStatusProvider(),
+        )
     }
 }

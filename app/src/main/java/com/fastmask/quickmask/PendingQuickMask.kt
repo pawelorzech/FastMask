@@ -30,6 +30,9 @@ internal sealed interface PendingQuickMaskRoute {
     /** Verified detail deep-link from a Quick Mask notification. */
     data class OpenDetail(val maskId: String, val nonce: String) : PendingQuickMaskRoute
 
+    /** Verified re-authentication request from the widget auth error banner. */
+    data class Reauthenticate(val nonce: String) : PendingQuickMaskRoute
+
     /** Held behind the biometric gate until [com.fastmask.ui.lock.AppLockGate] unlocks. */
     data object WaitForUnlock : PendingQuickMaskRoute
 
@@ -57,12 +60,15 @@ internal object QuickMaskPendingRouter {
                 PendingQuickMaskRoute.OpenDetail(maskId = maskId, nonce = request.nonce)
             }
         }
+        request.action == PendingQuickMaskAction.REAUTHENTICATE ->
+            PendingQuickMaskRoute.Reauthenticate(request.nonce)
         else -> PendingQuickMaskRoute.Execute(request.nonce)
     }
 
     fun consumes(route: PendingQuickMaskRoute): Boolean = when (route) {
         is PendingQuickMaskRoute.Execute -> true
         is PendingQuickMaskRoute.OpenDetail -> true
+        is PendingQuickMaskRoute.Reauthenticate -> true
         PendingQuickMaskRoute.WaitForUnlock -> false
         is PendingQuickMaskRoute.Drop -> true
         PendingQuickMaskRoute.Idle -> true
@@ -152,6 +158,8 @@ class PendingQuickMask internal constructor(
                     ?: return null
                 PendingQuickMaskPayload.OpenDetail(maskId = maskId, nonce = nonce)
             }
+            PendingQuickMaskAction.REAUTHENTICATE ->
+                PendingQuickMaskPayload.Reauthenticate(nonce = nonce)
         }
     }
 
@@ -173,6 +181,12 @@ class PendingQuickMask internal constructor(
                 deliveryId = nextDeliveryId.incrementAndGet(),
                 action = PendingQuickMaskAction.OPEN_DETAIL,
                 maskId = payload.maskId,
+            )
+            is PendingQuickMaskPayload.Reauthenticate -> PendingQuickMaskRequest(
+                nonce = payload.nonce,
+                deliveryId = nextDeliveryId.incrementAndGet(),
+                action = PendingQuickMaskAction.REAUTHENTICATE,
+                maskId = null,
             )
         }
 

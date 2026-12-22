@@ -9,7 +9,10 @@ import com.fastmask.R
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.model.Session
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 internal val PARAM_MASK_ID: ActionParameters.Key<String> = ActionParameters.Key("mask_id")
@@ -30,31 +33,54 @@ class CopyMaskAction : ActionCallback {
     ) {
         val maskId = parameters[PARAM_MASK_ID]?.takeIf { it.isNotBlank() } ?: return
         val entry = widgetEntryPoint(context)
-
-        val mask = entry.widgetStateLoader().loadState().shownMask(maskId)
-        if (mask == null) {
-            entry.widgetUpdater().refreshAll()
-            return
-        }
-
-        val copied = withContext(Dispatchers.Main) {
-            copyToClipboard(context, mask.email)
-        }
-        if (copied) {
-            withContext(Dispatchers.Main) {
-                Toast.makeText(
-                    context,
-                    context.getString(R.string.widget_copied_toast),
-                    Toast.LENGTH_SHORT,
-                ).show()
-            }
-        }
+        performCopyMaskAction(
+            maskId = maskId,
+            loadState = { entry.widgetStateLoader().loadState() },
+            refreshAll = { entry.widgetUpdater().refreshAll() },
+            copyAddress = { email ->
+                withContext(Dispatchers.Main) {
+                    copyToClipboard(context, email)
+                }
+            },
+            showToast = { messageRes ->
+                withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        context,
+                        context.getString(messageRes),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            },
+        )
     }
 }
 
+internal suspend fun performCopyMaskAction(
+    maskId: String,
+    loadState: suspend () -> FastMaskWidgetState,
+    refreshAll: suspend () -> Unit,
+    copyAddress: suspend (String) -> Boolean,
+    showToast: suspend (Int) -> Unit,
+) {
+    val mask = loadState().shownMask(maskId)
+    if (mask == null) {
+        refreshAll()
+        showToast(R.string.widget_mask_unavailable_toast)
+        return
+    }
+
+    val copied = copyAddress(mask.email)
+    val messageRes = if (copied) {
+        R.string.widget_copied_toast
+    } else {
+        R.string.widget_copy_failed_toast
+    }
+    showToast(messageRes)
+}
+
 /**
- * Refreshes masks from the server when signed in and unlocked, then updates all
- * widget instances (falling back cleanly to the offline cache when offline).
+ * Refreshes masks from the server when signed in, unlocked, and opted in, surfacing
+ * inline loading and error state on the expanded widget while keeping cached masks readable.
  */
 class RefreshWidgetAction : ActionCallback {
     override suspend fun onAction(
@@ -63,12 +89,67 @@ class RefreshWidgetAction : ActionCallback {
         parameters: ActionParameters,
     ) {
         val entry = widgetEntryPoint(context)
-        val locked = runSuspendCatching { entry.appLockStore().lockAtLaunch() }.getOrElse { true }
-        val session = runSuspendCatching { entry.sessionRepository().current() }
-            .getOrElse { Session.SIGNED_OUT }
-        if (!locked && session == Session.ACCOUNT) {
-            runSuspendCatching { entry.maskedEmailRepository().getMaskedEmails() }
+        val updater = entry.widgetUpdater()
+        performRefreshWidgetAction(
+            mayRefresh = {
+                val locked = runSuspendCatching { entry.appLockStore().lockAtLaunch() }.getOrElse { true }
+                val session = runSuspendCatching { entry.sessionRepository().current() }
+                    .getOrElse { Session.SIGNED_OUT }
+                val optedIn = runSuspendCatching { entry.widgetSetting().showAddresses.first() }
+                    .getOrDefault(false)
+                widgetMayShowAddresses(locked = locked, session = session, optedIn = optedIn)
+            },
+            tryBeginRefresh = updater::tryBeginRefresh,
+            fetchMasks = { entry.maskedEmailRepository().getMaskedEmails() },
+            finishSuccess = updater::finishRefreshSuccess,
+            finishFailure = updater::finishRefreshFailure,
+            finishCancelled = updater::finishRefreshCancelled,
+            clearErrorAndRefresh = {
+                updater.clearError()
+                updater.refreshAll()
+            },
+        )
+    }
+}
+
+internal suspend fun performRefreshWidgetAction(
+    mayRefresh: suspend () -> Boolean,
+    tryBeginRefresh: suspend () -> Boolean,
+    fetchMasks: suspend () -> Result<*>,
+    finishSuccess: suspend () -> Unit,
+    finishFailure: suspend (WidgetRefreshError) -> Unit,
+    finishCancelled: suspend () -> Unit,
+    clearErrorAndRefresh: suspend () -> Unit,
+) {
+    if (!mayRefresh()) {
+        clearErrorAndRefresh()
+        return
+    }
+    if (!tryBeginRefresh()) return
+
+    var completed = false
+    try {
+        val result = runSuspendCatching { fetchMasks() }
+            .fold(
+                onSuccess = { it },
+                onFailure = { Result.failure<Any?>(it) },
+            )
+        if (!mayRefresh()) {
+            completed = true
+            finishSuccess()
+            return
         }
-        entry.widgetUpdater().refreshAll()
+        completed = true
+        result.fold(
+            onSuccess = { finishSuccess() },
+            onFailure = { error -> finishFailure(classifyWidgetRefreshError(error)) },
+        )
+    } catch (cancel: CancellationException) {
+        if (!completed) {
+            withContext(NonCancellable) {
+                finishCancelled()
+            }
+        }
+        throw cancel
     }
 }
