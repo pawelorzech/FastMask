@@ -88,3 +88,11 @@ data class UpdateMaskedEmailParams(
 
     val urlToSet: String? get() = url?.takeIf { it.isNotEmpty() }
 }
+
+internal fun MaskedEmail.applyUpdate(normalized: UpdateMaskedEmailParams): MaskedEmail =
+    copy(
+        state = normalized.state ?: state,
+        forDomain = normalized.forDomain ?: forDomain,
+        description = normalized.description ?: description,
+        url = if (normalized.clearsUrl) null else normalized.urlToSet ?: url,
+    )

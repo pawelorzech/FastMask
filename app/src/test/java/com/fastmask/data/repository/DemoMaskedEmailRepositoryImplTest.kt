@@ -5,6 +5,7 @@ import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.UpdateMaskedEmailParams
+import com.fastmask.domain.repository.MaskedEmailChange
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -159,5 +160,34 @@ class DemoMaskedEmailRepositoryImplTest {
         assertTrue(result.failedIds.isEmpty())
         assertEquals(EmailState.DELETED, repository.getMaskedEmail(m1.id).getOrThrow()?.state)
         assertEquals(EmailState.DELETED, repository.getMaskedEmail(m2.id).getOrThrow()?.state)
+    }
+
+    @Test
+    fun `updateMaskedEmails and archiveMaskedEmails emit BatchUpserted with updated demo masks`() = runTest {
+        val m1 = create(CreateMaskedEmailParams(state = EmailState.ENABLED))
+        val m2 = create(CreateMaskedEmailParams(state = EmailState.ENABLED))
+        val changes = mutableListOf<MaskedEmailChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.changes.collect { changes += it } }
+
+        repository.updateMaskedEmails(
+            mapOf(
+                m1.id to UpdateMaskedEmailParams(state = EmailState.DISABLED, description = "bulk"),
+                m2.id to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                "missing" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+            ),
+        ).getOrThrow()
+
+        assertEquals(1, changes.size)
+        val batchUpdate = changes[0] as MaskedEmailChange.BatchUpserted
+        assertEquals(setOf(m1.id, m2.id), batchUpdate.masks.map { it.id }.toSet())
+        assertTrue(batchUpdate.masks.all { it.state == EmailState.DISABLED })
+        assertEquals("bulk", batchUpdate.masks.first { it.id == m1.id }.description)
+
+        repository.archiveMaskedEmails(listOf(m1.id, m2.id)).getOrThrow()
+
+        assertEquals(2, changes.size)
+        val batchArchive = changes[1] as MaskedEmailChange.BatchUpserted
+        assertEquals(setOf(m1.id, m2.id), batchArchive.masks.map { it.id }.toSet())
+        assertTrue(batchArchive.masks.all { it.state == EmailState.DELETED })
     }
 }

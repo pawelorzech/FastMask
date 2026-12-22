@@ -3,6 +3,7 @@ package com.fastmask.data.local
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.UpdateMaskedEmailParams
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -994,6 +995,172 @@ class MaskedEmailCacheUnitTest {
 
         assertEquals(EmailState.DISABLED, cache.peekMemory("m1")?.state)
         assertEquals(EmailState.DISABLED, cache.read(owner)?.masks?.single()?.state)
+    }
+
+    @Test
+    fun `patchAll applies all patches atomically in one pass preserving cachedAt and jmapState with one encrypted write`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val encryptCount = AtomicInteger(0)
+        val baseCrypto = defaultTestCrypto()
+        val crypto = testCrypto(
+            delegate = baseCrypto,
+            onEncrypt = { plaintext, aad ->
+                encryptCount.incrementAndGet()
+                baseCrypto.encrypt(plaintext, aad)
+            },
+        )
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
+        val m1 = mask("m1", EmailState.ENABLED)
+        val m2 = mask("m2", EmailState.ENABLED)
+        val m3 = mask("m3", EmailState.ENABLED)
+        cache.refreshWithState(owner, takenAt) {
+            Result.success(SyncedMasks(masks = listOf(m1, m2, m3), jmapState = "state-42"))
+        }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertEquals(1, encryptCount.get())
+
+        val patched = cache.patchAll(
+            owner,
+            mapOf(
+                "m1" to UpdateMaskedEmailParams(state = EmailState.DISABLED, description = "paused"),
+                "m3" to UpdateMaskedEmailParams(state = EmailState.DELETED, url = ""),
+            ),
+        )
+
+        assertNotNull(patched)
+        assertEquals(listOf("m1", "m3"), patched!!.map { it.id })
+        assertEquals(EmailState.DISABLED, patched[0].state)
+        assertEquals("paused", patched[0].description)
+        assertEquals(EmailState.DELETED, patched[1].state)
+        assertNull(patched[1].url)
+        assertEquals(EmailState.DISABLED, cache.peekMemory("m1")?.state)
+        assertEquals(EmailState.ENABLED, cache.peekMemory("m2")?.state)
+        assertEquals(EmailState.DELETED, cache.peekMemory("m3")?.state)
+        assertEquals("state-42", cache.readWithState(owner)?.jmapState)
+        assertEquals(takenAt, cache.read(owner)?.cachedAt)
+
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertEquals(2, encryptCount.get())
+
+        // Cold restart reads back the atomically patched snapshot with unchanged jmapState.
+        val coldReader = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = baseCrypto,
+            legacyReader = failingLegacyReader,
+        )
+        val restored = coldReader.readWithState(owner)
+        assertEquals("state-42", restored?.jmapState)
+        assertEquals(takenAt, restored?.masks?.cachedAt)
+        assertEquals(EmailState.DISABLED, restored?.masks?.masks?.first { it.id == "m1" }?.state)
+        assertEquals(EmailState.ENABLED, restored?.masks?.masks?.first { it.id == "m2" }?.state)
+        assertEquals(EmailState.DELETED, restored?.masks?.masks?.first { it.id == "m3" }?.state)
+        assertNull(restored?.masks?.masks?.first { it.id == "m3" }?.url)
+    }
+
+    @Test
+    fun `patchAll returns null without mutating cache when empty, wrong owner, or any id is missing`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val encryptCount = AtomicInteger(0)
+        val baseCrypto = defaultTestCrypto()
+        val crypto = testCrypto(
+            delegate = baseCrypto,
+            onEncrypt = { plaintext, aad ->
+                encryptCount.incrementAndGet()
+                baseCrypto.encrypt(plaintext, aad)
+            },
+        )
+        val emptyCache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
+
+        // Empty cache
+        assertNull(emptyCache.patchAll(owner, mapOf("m1" to UpdateMaskedEmailParams(state = EmailState.DISABLED))))
+        testScheduler.advanceUntilIdle()
+        emptyCache.awaitPendingWrites()
+        assertEquals(0, encryptCount.get())
+        assertFalse(File(tempDir, MaskedEmailCache.FILE_NAME).exists())
+
+        // Seed cache with m1 and m2
+        emptyCache.refreshWithState(owner, takenAt) {
+            Result.success(SyncedMasks(masks = listOf(mask("m1"), mask("m2")), jmapState = "s1"))
+        }
+        testScheduler.advanceUntilIdle()
+        emptyCache.awaitPendingWrites()
+        assertEquals(1, encryptCount.get())
+
+        // Wrong owner must return null without mutating
+        assertNull(emptyCache.patchAll(otherOwner, mapOf("m1" to UpdateMaskedEmailParams(state = EmailState.DISABLED))))
+        assertEquals(EmailState.ENABLED, emptyCache.peekMemory("m1")?.state)
+
+        // Partial ID match (m1 exists, missing does not) must return null atomically without mutating m1
+        assertNull(
+            emptyCache.patchAll(
+                owner,
+                mapOf(
+                    "m1" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                    "missing" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                ),
+            ),
+        )
+        testScheduler.advanceUntilIdle()
+        emptyCache.awaitPendingWrites()
+
+        assertEquals(1, encryptCount.get())
+        assertEquals(EmailState.ENABLED, emptyCache.peekMemory("m1")?.state)
+        assertEquals(EmailState.ENABLED, emptyCache.peekMemory("m2")?.state)
+        assertEquals("s1", emptyCache.readWithState(owner)?.jmapState)
+    }
+
+    @Test
+    fun `patchAll on cold cache loads disk snapshot, patches atomically, and preserves jmapState`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val crypto = testCrypto()
+        val seeder = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
+        seeder.refreshWithState(owner, takenAt) {
+            Result.success(SyncedMasks(masks = listOf(mask("m1"), mask("m2")), jmapState = "s9"))
+        }
+        testScheduler.advanceUntilIdle()
+        seeder.awaitPendingWrites()
+
+        val coldCache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
+        val patched = coldCache.patchAll(
+            owner,
+            mapOf("m2" to UpdateMaskedEmailParams(state = EmailState.DELETED)),
+        )
+        assertNotNull(patched)
+        assertEquals(listOf("m2"), patched!!.map { it.id })
+        assertEquals(EmailState.DELETED, coldCache.peekMemory("m2")?.state)
+        assertEquals("s9", coldCache.readWithState(owner)?.jmapState)
+
+        testScheduler.advanceUntilIdle()
+        coldCache.awaitPendingWrites()
+        assertEquals(EmailState.DELETED, coldCache.read(owner)?.masks?.first { it.id == "m2" }?.state)
     }
 
     @Test
