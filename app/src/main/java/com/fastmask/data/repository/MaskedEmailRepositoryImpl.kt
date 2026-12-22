@@ -77,13 +77,29 @@ class MaskedEmailRepositoryImpl @Inject constructor(
         }.await()
 
     private suspend fun batchMutation(
-        block: suspend () -> Result<BatchMutationResult>,
+        token: String,
+        normalized: Map<String, UpdateMaskedEmailParams>,
     ): Result<BatchMutationResult> =
-        appScope.async(ioDispatcher) {
-            block().also { result ->
-                if (result.getOrNull()?.hasSuccesses == true) emitChange(MaskedEmailChange.FullRefresh)
+        jmapApi.updateMaskedEmails(token, normalized).also { result ->
+            val batch = result.getOrNull() ?: return@also
+            if (!batch.hasSuccesses) return@also
+            val confirmedPatches = LinkedHashMap<String, UpdateMaskedEmailParams>(batch.succeededIds.size)
+            for (id in batch.succeededIds) {
+                val params = normalized[id] ?: break
+                confirmedPatches[id] = params
             }
-        }.await()
+            val patched = if (confirmedPatches.size == batch.succeededIds.size) {
+                cache.patchAll(cacheOwner(token), confirmedPatches)
+            } else {
+                null
+            }
+            val change = if (patched != null && patched.size == batch.succeededIds.size) {
+                MaskedEmailChange.BatchUpserted(patched)
+            } else {
+                MaskedEmailChange.FullRefresh
+            }
+            emitChange(change)
+        }
 
     private inline fun <T> withToken(block: (token: String) -> Result<T>): Result<T> {
         val token = tokenStorage.getToken()
@@ -205,15 +221,15 @@ class MaskedEmailRepositoryImpl @Inject constructor(
         if (updates.isEmpty()) {
             return Result.success(BatchMutationResult(emptySet(), emptySet()))
         }
-        return batchMutation {
+        return appScope.async(ioDispatcher) {
             withToken { token ->
                 val normalized = LinkedHashMap<String, UpdateMaskedEmailParams>(updates.size)
                 for ((id, params) in updates) {
                     normalized[id] = params.normalized().getOrElse { return@withToken Result.failure(it) }
                 }
-                jmapApi.updateMaskedEmails(token, normalized)
+                batchMutation(token, normalized)
             }
-        }
+        }.await()
     }
 
     /**
@@ -246,15 +262,12 @@ class MaskedEmailRepositoryImpl @Inject constructor(
         if (uniqueIds.isEmpty()) {
             return Result.success(BatchMutationResult(emptySet(), emptySet()))
         }
-        return batchMutation {
+        return appScope.async(ioDispatcher) {
             withToken { token ->
                 val archiveParams = UpdateMaskedEmailParams(state = EmailState.DELETED)
-                jmapApi.updateMaskedEmails(
-                    token = token,
-                    updates = uniqueIds.associateWith { archiveParams },
-                )
+                batchMutation(token, uniqueIds.associateWith { archiveParams })
             }
-        }
+        }.await()
     }
 
     override suspend fun destroyMaskedEmail(id: String): Result<Unit> =
