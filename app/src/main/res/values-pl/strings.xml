@@ -254,6 +254,10 @@
     <string name="shortcut_quick_mask_long">Utwórz zamaskowany adres</string>
     <string name="quick_mask_channel_name">Szybka maska</string>
     <string name="quick_mask_channel_description">Potwierdza maskę utworzoną z kafelka lub skrótu.</string>
+    <string name="quick_mask_creating_subtitle">Tworzenie…</string>
+    <string name="quick_mask_creating_title">Tworzenie maski…</string>
+    <string name="quick_mask_sign_in">Zaloguj się</string>
+    <string name="quick_mask_create_unconfirmed">Nie udało się potwierdzić utworzenia maski. Sprawdź w FastMask, zanim utworzysz kolejną.</string>
     <string name="quick_mask_created_title">Maska utworzona</string>
     <string name="quick_mask_created_body">Adres skopiowany do schowka</string>
     <string name="quick_mask_open">Otwórz</string>

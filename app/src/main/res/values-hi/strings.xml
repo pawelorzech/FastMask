@@ -248,6 +248,10 @@
     <string name="shortcut_quick_mask_long">मास्क्ड पता बनाएं</string>
     <string name="quick_mask_channel_name">त्वरित मास्क</string>
     <string name="quick_mask_channel_description">टाइल या शॉर्टकट से बनाए गए मास्क की पुष्टि करता है।</string>
+    <string name="quick_mask_creating_subtitle">बनाया जा रहा है…</string>
+    <string name="quick_mask_creating_title">मास्क बनाया जा रहा है…</string>
+    <string name="quick_mask_sign_in">लॉग इन करें</string>
+    <string name="quick_mask_create_unconfirmed">मास्क बनने की पुष्टि नहीं हो सकी। दूसरा बनाने से पहले FastMask में जाँचें।</string>
     <string name="quick_mask_created_title">मास्क बन गया</string>
     <string name="quick_mask_created_body">पता क्लिपबोर्ड पर कॉपी किया गया</string>
     <string name="quick_mask_open">खोलें</string>

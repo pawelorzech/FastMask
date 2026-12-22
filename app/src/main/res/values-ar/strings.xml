@@ -256,6 +256,10 @@
     <string name="shortcut_quick_mask_long">إنشاء عنوان مقنّع</string>
     <string name="quick_mask_channel_name">قناع سريع</string>
     <string name="quick_mask_channel_description">يؤكّد إنشاء قناع من المربّع أو الاختصار.</string>
+    <string name="quick_mask_creating_subtitle">جارٍ الإنشاء…</string>
+    <string name="quick_mask_creating_title">جارٍ إنشاء القناع…</string>
+    <string name="quick_mask_sign_in">تسجيل الدخول</string>
+    <string name="quick_mask_create_unconfirmed">تعذر تأكيد إنشاء القناع. تحقق من FastMask قبل إنشاء قناع آخر.</string>
     <string name="quick_mask_created_title">تم إنشاء القناع</string>
     <string name="quick_mask_created_body">تم نسخ العنوان إلى الحافظة</string>
     <string name="quick_mask_open">فتح</string>

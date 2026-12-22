@@ -246,6 +246,10 @@
     <string name="shortcut_quick_mask_long">创建一个隐藏邮箱地址</string>
     <string name="quick_mask_channel_name">快速创建</string>
     <string name="quick_mask_channel_description">确认通过磁贴或快捷方式创建的隐藏邮箱。</string>
+    <string name="quick_mask_creating_subtitle">正在创建…</string>
+    <string name="quick_mask_creating_title">正在创建隐藏邮箱…</string>
+    <string name="quick_mask_sign_in">登录</string>
+    <string name="quick_mask_create_unconfirmed">无法确认掩码是否已创建。再次创建前请在 FastMask 中查看。</string>
     <string name="quick_mask_created_title">已创建隐藏邮箱</string>
     <string name="quick_mask_created_body">地址已复制到剪贴板</string>
     <string name="quick_mask_open">打开</string>

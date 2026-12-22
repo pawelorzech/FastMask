@@ -2,6 +2,7 @@ package com.fastmask.quickmask
 
 import android.app.PendingIntent
 import android.graphics.drawable.Icon
+import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import androidx.core.service.quicksettings.PendingIntentActivityWrapper
@@ -9,6 +10,13 @@ import androidx.core.service.quicksettings.TileServiceCompat
 import com.fastmask.R
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class QuickMaskTileService : TileService() {
@@ -16,9 +24,14 @@ class QuickMaskTileService : TileService() {
     @Inject
     lateinit var runner: QuickMaskRunner
 
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var listeningJob: Job? = null
+
     override fun onClick() {
         super.onClick()
         unlockAndRun {
+            if (runner.isCreating.value) return@unlockAndRun
+            updateTileState(creating = true)
             runner.createFromTile { pendingQuickMaskNonce ->
                 openAppAndCollapse(pendingQuickMaskNonce)
                 true
@@ -28,10 +41,34 @@ class QuickMaskTileService : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
+        updateTileState(creating = runner.isCreating.value)
+        listeningJob?.cancel()
+        listeningJob = serviceScope.launch {
+            runner.isCreating.drop(1).collect { creating ->
+                updateTileState(creating = creating)
+            }
+        }
+    }
+
+    override fun onStopListening() {
+        listeningJob?.cancel()
+        listeningJob = null
+        super.onStopListening()
+    }
+
+    override fun onDestroy() {
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+
+    private fun updateTileState(creating: Boolean) {
         val tile = qsTile ?: return
         tile.label = getString(R.string.quick_mask_tile_label)
         tile.icon = Icon.createWithResource(this, R.drawable.ic_quick_mask)
-        tile.state = Tile.STATE_ACTIVE
+        tile.state = if (creating) Tile.STATE_UNAVAILABLE else Tile.STATE_ACTIVE
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            tile.subtitle = if (creating) getString(R.string.quick_mask_creating_subtitle) else null
+        }
         tile.updateTile()
     }
 
