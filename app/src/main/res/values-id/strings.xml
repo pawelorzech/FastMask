@@ -71,8 +71,6 @@
     <string name="email_detail_save">Simpan Perubahan</string>
     <string name="email_detail_updated">Berhasil diperbarui</string>
     <string name="email_detail_copied">Disalin ke papan klip</string>
-    <string name="email_detail_delete_dialog_title">Arsipkan topeng ini?</string>
-    <string name="email_detail_delete_dialog_message">Email yang dikirim ke alamat ini akan ditolak. Anda dapat memulihkan topeng ini nanti.</string>
     <string name="email_detail_delete_confirm">Arsipkan</string>
 
     <!-- Email States -->

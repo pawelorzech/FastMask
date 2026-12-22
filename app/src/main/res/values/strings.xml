@@ -108,8 +108,6 @@
     <string name="email_detail_save">Save changes</string>
     <string name="email_detail_updated">Updated</string>
     <string name="email_detail_copied">Copied</string>
-    <string name="email_detail_delete_dialog_title">Archive this mask?</string>
-    <string name="email_detail_delete_dialog_message">Mail sent here will bounce. You can restore it later.</string>
     <string name="email_detail_delete_confirm">Archive</string>
     <string name="email_detail_error_load">Could not load this mask</string>
     <string name="error_update_mask">Could not update</string>

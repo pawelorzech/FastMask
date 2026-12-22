@@ -71,8 +71,6 @@
     <string name="email_detail_save">保存更改</string>
     <string name="email_detail_updated">更新成功</string>
     <string name="email_detail_copied">已复制到剪贴板</string>
-    <string name="email_detail_delete_dialog_title">存档这个面具？</string>
-    <string name="email_detail_delete_dialog_message">发往此地址的邮件将被退回。您可以稍后恢复此面具。</string>
     <string name="email_detail_delete_confirm">存档</string>
 
     <!-- Email States -->

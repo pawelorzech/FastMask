@@ -71,8 +71,6 @@
     <string name="email_detail_save">Зберегти зміни</string>
     <string name="email_detail_updated">Успішно оновлено</string>
     <string name="email_detail_copied">Скопійовано до буфера обміну</string>
-    <string name="email_detail_delete_dialog_title">Архівувати цю маску?</string>
-    <string name="email_detail_delete_dialog_message">Листи на цю адресу відхилятимуться. Маску можна відновити пізніше.</string>
     <string name="email_detail_delete_confirm">Архівувати</string>
 
     <!-- Email States -->

@@ -71,8 +71,6 @@
     <string name="email_detail_save">حفظ التغييرات</string>
     <string name="email_detail_updated">تم التحديث بنجاح</string>
     <string name="email_detail_copied">تم النسخ إلى الحافظة</string>
-    <string name="email_detail_delete_dialog_title">أرشفة هذا القناع؟</string>
-    <string name="email_detail_delete_dialog_message">سيتم رفض الرسائل المرسلة إلى هذا العنوان. يمكنك استعادة القناع لاحقًا.</string>
     <string name="email_detail_delete_confirm">أرشفة</string>
 
     <!-- Email States -->

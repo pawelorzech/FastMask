@@ -71,8 +71,6 @@
     <string name="email_detail_save">บันทึกการเปลี่ยนแปลง</string>
     <string name="email_detail_updated">อัปเดตสำเร็จ</string>
     <string name="email_detail_copied">คัดลอกไปยังคลิปบอร์ดแล้ว</string>
-    <string name="email_detail_delete_dialog_title">เก็บถาวรหน้ากากนี้หรือไม่</string>
-    <string name="email_detail_delete_dialog_message">อีเมลที่ส่งมายังที่อยู่นี้จะถูกตีกลับ คุณสามารถกู้คืนหน้ากากได้ในภายหลัง</string>
     <string name="email_detail_delete_confirm">เก็บถาวร</string>
 
     <!-- Email States -->
