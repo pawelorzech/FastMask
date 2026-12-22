@@ -71,8 +71,6 @@
     <string name="email_detail_save">Değişiklikleri Kaydet</string>
     <string name="email_detail_updated">Başarıyla güncellendi</string>
     <string name="email_detail_copied">Panoya kopyalandı</string>
-    <string name="email_detail_delete_dialog_title">Bu maske arşivlensin mi?</string>
-    <string name="email_detail_delete_dialog_message">Bu adrese gönderilen e-postalar geri döner. Maskeyi daha sonra geri yükleyebilirsiniz.</string>
     <string name="email_detail_delete_confirm">Arşivle</string>
 
     <!-- Email States -->
@@ -250,6 +248,10 @@
     <string name="shortcut_quick_mask_long">Maskeli adres oluştur</string>
     <string name="quick_mask_channel_name">Hızlı maske</string>
     <string name="quick_mask_channel_description">Karodan veya kısayoldan oluşturulan maskeyi bildirir.</string>
+    <string name="quick_mask_creating_subtitle">Oluşturuluyor…</string>
+    <string name="quick_mask_creating_title">Maske oluşturuluyor…</string>
+    <string name="quick_mask_sign_in">Giriş Yap</string>
+    <string name="quick_mask_create_unconfirmed">Maskenin oluşturulduğu doğrulanamadı. Yenisini oluşturmadan önce FastMask\'te kontrol edin.</string>
     <string name="quick_mask_created_title">Maske oluşturuldu</string>
     <string name="quick_mask_created_body">Adres panoya kopyalandı</string>
     <string name="quick_mask_open">Aç</string>

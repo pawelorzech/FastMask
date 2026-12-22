@@ -68,6 +68,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.core.app.ActivityCompat
@@ -339,6 +341,12 @@ internal fun SettingsContent(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
+    // The two settings are start/end based and the rows name a physical direction, which flips in RTL.
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val startToEndTitle = if (rtl) R.string.settings_swipe_left else R.string.settings_swipe_right
+    val startToEndIcon = if (rtl) Icons.Outlined.SwipeLeft else Icons.Outlined.SwipeRight
+    val endToStartTitle = if (rtl) R.string.settings_swipe_right else R.string.settings_swipe_left
+    val endToStartIcon = if (rtl) Icons.Outlined.SwipeRight else Icons.Outlined.SwipeLeft
     var showSwipeStartToEndDialog by rememberSaveable { mutableStateOf(false) }
     var showSwipeEndToStartDialog by rememberSaveable { mutableStateOf(false) }
     var showLockUnavailableDialog by rememberSaveable { mutableStateOf(false) }
@@ -371,8 +379,8 @@ internal fun SettingsContent(
 
     if (showSwipeStartToEndDialog) {
         SwipeActionPickerDialog(
-            title = stringResource(R.string.settings_swipe_right),
-            icon = Icons.Outlined.SwipeRight,
+            title = stringResource(startToEndTitle),
+            icon = startToEndIcon,
             selected = state.swipeStartToEnd,
             onSelect = {
                 callbacks.onSwipeStartToEndSelected(it)
@@ -384,8 +392,8 @@ internal fun SettingsContent(
 
     if (showSwipeEndToStartDialog) {
         SwipeActionPickerDialog(
-            title = stringResource(R.string.settings_swipe_left),
-            icon = Icons.Outlined.SwipeLeft,
+            title = stringResource(endToStartTitle),
+            icon = endToStartIcon,
             selected = state.swipeEndToStart,
             onSelect = {
                 callbacks.onSwipeEndToStartSelected(it)
@@ -671,9 +679,9 @@ internal fun SettingsContent(
                     SettingsRow(
                         index = index,
                         count = count,
-                        label = stringResource(R.string.settings_swipe_right),
+                        label = stringResource(startToEndTitle),
                         supporting = stringResource(state.swipeStartToEnd.labelRes),
-                        leading = { Icon(Icons.Outlined.SwipeRight, contentDescription = null) },
+                        leading = { Icon(startToEndIcon, contentDescription = null) },
                         trailing = { ChevronIcon() },
                         onClick = { showSwipeStartToEndDialog = true },
                     )
@@ -682,9 +690,9 @@ internal fun SettingsContent(
                     SettingsRow(
                         index = index,
                         count = count,
-                        label = stringResource(R.string.settings_swipe_left),
+                        label = stringResource(endToStartTitle),
                         supporting = stringResource(state.swipeEndToStart.labelRes),
-                        leading = { Icon(Icons.Outlined.SwipeLeft, contentDescription = null) },
+                        leading = { Icon(endToStartIcon, contentDescription = null) },
                         trailing = { ChevronIcon() },
                         onClick = { showSwipeEndToStartDialog = true },
                     )

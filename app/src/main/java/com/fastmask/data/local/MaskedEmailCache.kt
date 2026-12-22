@@ -7,6 +7,8 @@ import com.fastmask.core.IoDispatcher
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.UpdateMaskedEmailParams
+import com.fastmask.domain.model.applyUpdate
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -202,6 +204,42 @@ class MaskedEmailCache internal constructor(
     }
 
     /**
+     * Applies [patches] to matching masks in an existing cached snapshot for [owner] in one pass,
+     * preserving `jmapState` and `cachedAt`. Returns the patched masks when every patched ID exists
+     * in the snapshot, or `null` without mutating the snapshot when the cache is empty, belongs to
+     * another owner, or misses any ID in [patches].
+     */
+    fun patchAll(
+        owner: String,
+        patches: Map<String, UpdateMaskedEmailParams>,
+    ): List<MaskedEmail>? {
+        if (patches.isEmpty()) return emptyList()
+        var patchedMasks: List<MaskedEmail>? = null
+        val applied = patch(owner) { masks ->
+            val updated = ArrayList<MaskedEmail>(masks.size)
+            val patched = ArrayList<MaskedEmail>(patches.size)
+            for (mask in masks) {
+                val params = patches[mask.id]
+                if (params != null) {
+                    val next = mask.applyUpdate(params)
+                    updated.add(next)
+                    patched.add(next)
+                } else {
+                    updated.add(mask)
+                }
+            }
+            if (patched.size != patches.size) {
+                patchedMasks = null
+                null
+            } else {
+                patchedMasks = patched
+                updated
+            }
+        }
+        return if (applied) patchedMasks else null
+    }
+
+    /**
      * Removes a destroyed mask from an existing cached snapshot for [owner].
      */
     fun remove(owner: String, id: String) {
@@ -211,16 +249,16 @@ class MaskedEmailCache internal constructor(
         }
     }
 
-    private fun patch(owner: String, transform: (List<MaskedEmail>) -> List<MaskedEmail>?) {
+    private fun patch(owner: String, transform: (List<MaskedEmail>) -> List<MaskedEmail>?): Boolean {
         synchronized(stateLock) {
             val generation = guard.current()
             val current = memoryCache
             if (current != null && current.owner == owner && current.generation == generation) {
-                val updated = transform(current.masks.masks) ?: return
+                val updated = transform(current.masks.masks) ?: return false
                 val ticket = guard.nextTicket()
-                if (!guard.claimWrite(ticket)) return
+                if (!guard.claimWrite(ticket)) return false
                 enqueueLocked(updated, owner, current.masks.cachedAt, generation, ticket, current.jmapState)
-                return
+                return true
             }
         }
 
@@ -229,19 +267,19 @@ class MaskedEmailCache internal constructor(
                 val gen = guard.current()
                 val current = memoryCache
                 if (current != null && current.owner == owner && current.generation == gen) {
-                    val updated = transform(current.masks.masks) ?: return
+                    val updated = transform(current.masks.masks) ?: return false
                     val ticket = guard.nextTicket()
-                    if (!guard.claimWrite(ticket)) return
+                    if (!guard.claimWrite(ticket)) return false
                     enqueueLocked(updated, owner, current.masks.cachedAt, gen, ticket, current.jmapState)
-                    return
+                    return true
                 }
                 gen
             }
 
-            val diskState = readWithState(owner) ?: return
+            val diskState = readWithState(owner) ?: return false
 
             synchronized(stateLock) {
-                if (!guard.isCurrent(generation)) return
+                if (!guard.isCurrent(generation)) return false
                 val current = memoryCache
                 val baseMasks: CachedMasks
                 val baseJmapState: String?
@@ -252,10 +290,11 @@ class MaskedEmailCache internal constructor(
                     baseMasks = diskState.masks
                     baseJmapState = diskState.jmapState
                 }
-                val updated = transform(baseMasks.masks) ?: return
+                val updated = transform(baseMasks.masks) ?: return false
                 val ticket = guard.nextTicket()
-                if (!guard.claimWrite(ticket)) return
+                if (!guard.claimWrite(ticket)) return false
                 enqueueLocked(updated, owner, baseMasks.cachedAt, generation, ticket, baseJmapState)
+                return true
             }
         }
     }

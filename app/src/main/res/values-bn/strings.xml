@@ -71,8 +71,6 @@
     <string name="email_detail_save">পরিবর্তন সংরক্ষণ করুন</string>
     <string name="email_detail_updated">সফলভাবে আপডেট হয়েছে</string>
     <string name="email_detail_copied">ক্লিপবোর্ডে কপি হয়েছে</string>
-    <string name="email_detail_delete_dialog_title">এই মাস্কটি আর্কাইভ করবেন?</string>
-    <string name="email_detail_delete_dialog_message">এই ঠিকানায় পাঠানো মেইল ফেরত যাবে। আপনি পরে মাস্কটি পুনরুদ্ধার করতে পারবেন।</string>
     <string name="email_detail_delete_confirm">আর্কাইভ করুন</string>
 
     <!-- Email States -->
@@ -250,6 +248,10 @@
     <string name="shortcut_quick_mask_long">মাস্কড ঠিকানা তৈরি করুন</string>
     <string name="quick_mask_channel_name">দ্রুত মাস্ক</string>
     <string name="quick_mask_channel_description">টাইল বা শর্টকাট থেকে তৈরি মাস্ক নিশ্চিত করে।</string>
+    <string name="quick_mask_creating_subtitle">তৈরি হচ্ছে…</string>
+    <string name="quick_mask_creating_title">মাস্ক তৈরি হচ্ছে…</string>
+    <string name="quick_mask_sign_in">লগইন</string>
+    <string name="quick_mask_create_unconfirmed">মাস্ক তৈরি হয়েছে কিনা নিশ্চিত করা যায়নি। আরেকটি তৈরি করার আগে FastMask-এ দেখে নিন।</string>
     <string name="quick_mask_created_title">মাস্ক তৈরি হয়েছে</string>
     <string name="quick_mask_created_body">ঠিকানা ক্লিপবোর্ডে কপি করা হয়েছে</string>
     <string name="quick_mask_open">খুলুন</string>

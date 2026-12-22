@@ -71,8 +71,6 @@
     <string name="email_detail_save">Simpan Perubahan</string>
     <string name="email_detail_updated">Berhasil diperbarui</string>
     <string name="email_detail_copied">Disalin ke papan klip</string>
-    <string name="email_detail_delete_dialog_title">Arsipkan topeng ini?</string>
-    <string name="email_detail_delete_dialog_message">Email yang dikirim ke alamat ini akan ditolak. Anda dapat memulihkan topeng ini nanti.</string>
     <string name="email_detail_delete_confirm">Arsipkan</string>
 
     <!-- Email States -->
@@ -248,6 +246,10 @@
     <string name="shortcut_quick_mask_long">Buat alamat tersamar</string>
     <string name="quick_mask_channel_name">Tersamar cepat</string>
     <string name="quick_mask_channel_description">Mengonfirmasi email tersamar yang dibuat dari ubin atau pintasan.</string>
+    <string name="quick_mask_creating_subtitle">Membuat…</string>
+    <string name="quick_mask_creating_title">Membuat email tersamar…</string>
+    <string name="quick_mask_sign_in">Masuk</string>
+    <string name="quick_mask_create_unconfirmed">Pembuatan masker tidak dapat dikonfirmasi. Periksa di FastMask sebelum membuat yang lain.</string>
     <string name="quick_mask_created_title">Email tersamar dibuat</string>
     <string name="quick_mask_created_body">Alamat disalin ke papan klip</string>
     <string name="quick_mask_open">Buka</string>

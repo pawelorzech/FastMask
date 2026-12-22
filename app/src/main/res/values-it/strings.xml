@@ -71,8 +71,6 @@
     <string name="email_detail_save">Salva modifiche</string>
     <string name="email_detail_updated">Aggiornato con successo</string>
     <string name="email_detail_copied">Copiato negli appunti</string>
-    <string name="email_detail_delete_dialog_title">Archiviare questa maschera?</string>
-    <string name="email_detail_delete_dialog_message">La posta inviata a questo indirizzo verrà respinta. Potrai ripristinarla in seguito.</string>
     <string name="email_detail_delete_confirm">Archivia</string>
 
     <!-- Email States -->
@@ -252,6 +250,10 @@
     <string name="shortcut_quick_mask_long">Crea un indirizzo mascherato</string>
     <string name="quick_mask_channel_name">Maschera rapida</string>
     <string name="quick_mask_channel_description">Conferma una maschera creata dal riquadro o dalla scorciatoia.</string>
+    <string name="quick_mask_creating_subtitle">Creazione…</string>
+    <string name="quick_mask_creating_title">Creazione maschera…</string>
+    <string name="quick_mask_sign_in">Accedi</string>
+    <string name="quick_mask_create_unconfirmed">Impossibile confermare la creazione della maschera. Controlla in FastMask prima di crearne un\'altra.</string>
     <string name="quick_mask_created_title">Maschera creata</string>
     <string name="quick_mask_created_body">Indirizzo copiato negli appunti</string>
     <string name="quick_mask_open">Apri</string>

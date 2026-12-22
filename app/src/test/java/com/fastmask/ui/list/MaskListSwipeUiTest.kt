@@ -116,6 +116,8 @@ class MaskListSwipeUiTest {
         composeRule.waitForIdle()
 
         assertEquals(EmailState.DISABLED, repo.emails.first().state)
+        // The fake answers at once, so the row's new `email` arrives while it is still settling.
+        assertEquals("one swipe, one write", 1, repo.updateCalls)
         assertTrue(
             "Expected threshold haptic in ${haptics.events}",
             HapticFeedbackType.GestureThresholdActivate in haptics.events,

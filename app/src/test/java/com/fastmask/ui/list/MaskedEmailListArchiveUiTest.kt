@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -88,7 +89,7 @@ class MaskedEmailListArchiveUiTest {
         composeRule.waitForIdle()
 
         // No confirmation dialog appears; mask is archived immediately and Undo snackbar is shown.
-        composeRule.onNodeWithText(string(R.string.email_detail_delete_dialog_title)).assertDoesNotExist()
+        composeRule.onNode(isDialog()).assertDoesNotExist()
         assertEquals(EmailState.DELETED, repo.emails.first().state)
         composeRule.onNodeWithText(string(R.string.list_archived_snackbar)).assertIsDisplayed()
 

@@ -29,6 +29,6 @@
     <string name="swipe_action_toggle_state">Przełącz aktywny/wyłączony</string>
     <string name="swipe_action_pin_unpin">Przypnij / Odepnij</string>
     <string name="swipe_action_archive">Archiwizuj</string>
-    <string name="swipe_action_none">Wyłączone</string>
+    <string name="swipe_action_none">Brak</string>
     <string name="swipe_label_pause">Wstrzymaj</string>
 </resources>

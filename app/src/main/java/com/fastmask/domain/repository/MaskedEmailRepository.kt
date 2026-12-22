@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 
 sealed interface MaskedEmailChange {
     data class Upserted(val mask: MaskedEmail) : MaskedEmailChange
+    data class BatchUpserted(val masks: List<MaskedEmail>) : MaskedEmailChange
     data class Destroyed(val id: String) : MaskedEmailChange
     data object FullRefresh : MaskedEmailChange
 }
@@ -53,7 +54,9 @@ interface MaskedEmailRepository {
 
     /**
      * Batched `MaskedEmail/set` update of several masks at once. Per-id outcome is reported in
-     * [BatchMutationResult]; a successful batch announces a full refresh on [changes].
+     * [BatchMutationResult]; confirmed batches emit a typed [MaskedEmailChange.BatchUpserted]
+     * delta on [changes], falling back to [MaskedEmailChange.FullRefresh] if the local cache
+     * lacks any updated mask.
      */
     suspend fun updateMaskedEmails(updates: Map<String, UpdateMaskedEmailParams>): Result<BatchMutationResult>
 

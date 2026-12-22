@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,32 +79,41 @@ internal fun SwipeableMaskRow(
 
     val shape = segmentedShape(index, count)
 
+    // SwipeToDismissBox re-runs its effect when the onDismiss instance changes. The action changes
+    // `email`, so a lambda that captures it would fire twice: keep one instance for the row's life.
+    val latestOnDismiss by rememberUpdatedState<(SwipeToDismissBoxValue) -> Unit> { direction ->
+        val action = when (direction) {
+            SwipeToDismissBoxValue.StartToEnd -> swipeStartToEnd.takeIf { canSwipeStartToEnd }
+            SwipeToDismissBoxValue.EndToStart -> swipeEndToStart.takeIf { canSwipeEndToStart }
+            SwipeToDismissBoxValue.Settled -> null
+        }
+        if (action != null) {
+            if (!thresholdHapticFired) {
+                haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            }
+            thresholdHapticFired = false
+        }
+        scope.launch {
+            // Settle first, and at once: the action can move the row, and a row disposed while
+            // still dismissed is restored dismissed and fires again.
+            dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+            action?.invoke(
+                email = email,
+                onTogglePin = onTogglePin,
+                onToggleState = onToggleState,
+                onRequestArchive = onRequestArchive,
+            )
+        }
+    }
+    val onDismiss = remember { { direction: SwipeToDismissBoxValue -> latestOnDismiss(direction) } }
+
     SwipeToDismissBox(
         state = dismissState,
         modifier = modifier,
         enableDismissFromStartToEnd = canSwipeStartToEnd,
         enableDismissFromEndToStart = canSwipeEndToStart,
         gesturesEnabled = canSwipeStartToEnd || canSwipeEndToStart,
-        onDismiss = { direction ->
-            val action = when (direction) {
-                SwipeToDismissBoxValue.StartToEnd -> swipeStartToEnd.takeIf { canSwipeStartToEnd }
-                SwipeToDismissBoxValue.EndToStart -> swipeEndToStart.takeIf { canSwipeEndToStart }
-                SwipeToDismissBoxValue.Settled -> null
-            }
-            if (action != null) {
-                if (!thresholdHapticFired) {
-                    haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-                }
-                thresholdHapticFired = false
-                action.invoke(
-                    email = email,
-                    onTogglePin = onTogglePin,
-                    onToggleState = onToggleState,
-                    onRequestArchive = onRequestArchive,
-                )
-            }
-            scope.launch { dismissState.reset() }
-        },
+        onDismiss = onDismiss,
         backgroundContent = {
             val direction = dismissState.dismissDirection
             val action = when (direction) {
