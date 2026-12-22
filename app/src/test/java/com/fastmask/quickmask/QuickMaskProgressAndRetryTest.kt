@@ -17,17 +17,14 @@ import com.fastmask.domain.error.ServerErrorException
 import com.fastmask.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifyOrder
 import java.io.IOException
+import java.net.SocketTimeoutException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -238,7 +235,7 @@ class QuickMaskProgressAndRetryTest {
         val notifier = QuickMaskNotifier(context = context, nonceStore = QuickMaskNonceStore())
         val shadowNm = shadowOf(notificationManager)
 
-        // Retryable failure -> Retry action wired to QuickMaskRetryReceiver + tappable body.
+        // Retryable failure -> Retry action wired to QuickMaskActivity + tappable body.
         notifier.showFailure(R.string.error_network, FailureRecovery.RETRY)
         val retryNotif = requireNotNull(shadowNm.getNotification(QuickMaskSlot.FAILURE.notificationId))
         assertEquals(NotificationCompat.VISIBILITY_SECRET, retryNotif.visibility)
@@ -250,7 +247,9 @@ class QuickMaskProgressAndRetryTest {
         assertEquals(context.getString(R.string.error_retry), retryNotif.actions[0].title)
         val retryActionPi = shadowOf(retryNotif.actions[0].actionIntent)
         assertEquals(QuickMaskSlot.FAILURE.retryRequestCode, retryActionPi.requestCode)
-        assertEquals(QuickMaskRetryReceiver::class.java.name, retryActionPi.savedIntent.component?.className)
+        assertTrue("Retry must start an activity, not a broadcast trampoline", retryActionPi.isActivityIntent)
+        assertEquals(QuickMaskActivity::class.java.name, retryActionPi.savedIntent.component?.className)
+        assertEquals(ACTION_QUICK_MASK_RETRY, retryActionPi.savedIntent.action)
         assertTrue(retryActionPi.flags and PendingIntent.FLAG_IMMUTABLE != 0)
 
         // Auth failure -> Sign in action opening FastMask.
@@ -270,20 +269,7 @@ class QuickMaskProgressAndRetryTest {
         assertEquals(openNotif.contentIntent, openNotif.actions[0].actionIntent)
     }
 
-    // --- QuickMaskRetryReceiver & runner.retry() ----------------------------
-
-    @Test
-    fun `retry receiver dispatches retry to runner and finishes pending result on completion`() {
-        val mockRunner = mockk<QuickMaskRunner>()
-        val completedJob = Job().apply { complete() }
-        every { mockRunner.retry() } returns completedJob
-
-        var finished = false
-        QuickMaskRetryReceiver.dispatch(mockRunner) { finished = true }
-
-        assertTrue(finished)
-        verify(exactly = 1) { mockRunner.retry() }
-    }
+    // --- runner.retry() and unconfirmed creates -----------------------------
 
     @Test
     fun `runner retry dismisses failure notification and creates mask`() = runTest {
@@ -299,11 +285,9 @@ class QuickMaskProgressAndRetryTest {
             nonceStore = QuickMaskNonceStore(),
         )
 
-        var finished = false
-        runner.retry().invokeOnCompletion { finished = true }
+        runner.retry()
         advanceUntilIdle()
 
-        assertTrue(finished)
         coVerify(exactly = 1) { creator.create() }
         verifyOrder {
             notifier.cancelFailure()
@@ -314,13 +298,10 @@ class QuickMaskProgressAndRetryTest {
     }
 
     @Test
-    fun `hanging retry times out before BroadcastReceiver ANR deadline and posts retryable failure`() = runTest {
+    fun `a create that times out is reported as unconfirmed and never offers Retry`() = runTest {
         val creator = mockk<QuickMaskCreator>()
         val notifier = mockk<QuickMaskNotifier>(relaxed = true)
-        coEvery { creator.create() } coAnswers {
-            delay(30_000L)
-            QuickMaskResult.Created(id = "late", email = "late@fastmail.com")
-        }
+        coEvery { creator.create() } returns QuickMaskResult.Failed(cause = SocketTimeoutException("timeout"))
 
         val runner = QuickMaskRunner(
             context = context,
@@ -330,15 +311,15 @@ class QuickMaskProgressAndRetryTest {
             nonceStore = QuickMaskNonceStore(),
         )
 
-        var finished = false
-        runner.retry().invokeOnCompletion { finished = true }
-        advanceTimeBy(QuickMaskRetryReceiver.GO_ASYNC_BUDGET_MS - 1)
+        runner.createFromTile { true }
+        advanceUntilIdle()
+        runner.retry()
+        advanceUntilIdle()
 
-        assertTrue("goAsync must finish before the 10s BroadcastReceiver ANR ceiling", finished)
-        assertFalse(runner.isCreating.value)
-        verify(exactly = 1) { notifier.cancelFailure() }
-        verify(exactly = 1) { notifier.cancelCreating() }
-        verify(exactly = 1) { notifier.showFailure(R.string.error_network, FailureRecovery.RETRY) }
+        verify(exactly = 2) {
+            notifier.showFailure(R.string.quick_mask_create_unconfirmed, FailureRecovery.OPEN_APP)
+        }
+        verify(exactly = 0) { notifier.showFailure(any(), FailureRecovery.RETRY) }
     }
 
     // --- QuickMaskTileService -----------------------------------------------

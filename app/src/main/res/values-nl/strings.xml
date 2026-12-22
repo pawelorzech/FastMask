@@ -71,8 +71,6 @@
     <string name="email_detail_save">Wijzigingen opslaan</string>
     <string name="email_detail_updated">Succesvol bijgewerkt</string>
     <string name="email_detail_copied">Gekopieerd naar klembord</string>
-    <string name="email_detail_delete_dialog_title">Dit masker archiveren?</string>
-    <string name="email_detail_delete_dialog_message">E-mail naar dit adres wordt geweigerd. U kunt het masker later herstellen.</string>
     <string name="email_detail_delete_confirm">Archiveren</string>
 
     <!-- Email States -->
@@ -253,6 +251,7 @@
     <string name="quick_mask_creating_subtitle">Aanmaken…</string>
     <string name="quick_mask_creating_title">Masker aanmaken…</string>
     <string name="quick_mask_sign_in">Inloggen</string>
+    <string name="quick_mask_create_unconfirmed">Niet te bevestigen of het masker is gemaakt. Controleer FastMask voordat je er nog een maakt.</string>
     <string name="quick_mask_created_title">Masker aangemaakt</string>
     <string name="quick_mask_created_body">Adres gekopieerd naar het klembord</string>
     <string name="quick_mask_open">Openen</string>

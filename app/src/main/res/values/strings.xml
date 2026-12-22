@@ -108,8 +108,6 @@
     <string name="email_detail_save">Save changes</string>
     <string name="email_detail_updated">Updated</string>
     <string name="email_detail_copied">Copied</string>
-    <string name="email_detail_delete_dialog_title">Archive this mask?</string>
-    <string name="email_detail_delete_dialog_message">Mail sent here will bounce. You can restore it later.</string>
     <string name="email_detail_delete_confirm">Archive</string>
     <string name="email_detail_error_load">Could not load this mask</string>
     <string name="error_update_mask">Could not update</string>
@@ -267,6 +265,7 @@
     <string name="quick_mask_creating_subtitle">Creating…</string>
     <string name="quick_mask_creating_title">Creating mask…</string>
     <string name="quick_mask_sign_in">Sign in</string>
+    <string name="quick_mask_create_unconfirmed">Could not confirm the mask was created. Check FastMask before creating another.</string>
     <string name="quick_mask_created_title">Mask created</string>
     <string name="quick_mask_created_body">Address copied to the clipboard</string>
     <string name="quick_mask_open">Open</string>

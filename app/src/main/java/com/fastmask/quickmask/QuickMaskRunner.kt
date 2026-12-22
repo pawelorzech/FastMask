@@ -14,7 +14,7 @@ import com.fastmask.core.IoDispatcher
 import com.fastmask.domain.error.AuthRejectedException
 import com.fastmask.domain.repository.NotificationPromptSetting
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.io.IOException
+import java.io.InterruptedIOException
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -145,19 +145,10 @@ class QuickMaskRunner internal constructor(
         launchCreate(handOff = shortcutHandOff(), toastFallbackOnProgress = true)
     }
 
-    /**
-     * Dismisses the failure notification and re-runs Quick Mask creation within
-     * [QuickMaskRetryReceiver.RETRY_TIMEOUT_MS]. The returned [Job] completes
-     * once the attempt settles or times out so the receiver can finish its
-     * `BroadcastReceiver.goAsync()` result safely.
-     */
-    fun retry(): Job {
+    /** Dismisses the failure notification and re-runs Quick Mask creation. */
+    fun retry() {
         notifier.cancelFailure()
-        return launchCreate(
-            handOff = shortcutHandOff(),
-            toastFallbackOnProgress = false,
-            timeoutMs = QuickMaskRetryReceiver.RETRY_TIMEOUT_MS,
-        )
+        launchCreate(handOff = shortcutHandOff(), toastFallbackOnProgress = false)
     }
 
     private fun shortcutHandOff(): AppHandOff = AppHandOff { pendingQuickMaskNonce ->
@@ -202,15 +193,14 @@ class QuickMaskRunner internal constructor(
     private fun launchCreate(
         handOff: AppHandOff,
         toastFallbackOnProgress: Boolean,
-        timeoutMs: Long? = null,
-    ): Job {
+    ) {
         synchronized(createLock) {
-            if (createInFlight) return Job().apply { complete() }
+            if (createInFlight) return
             createInFlight = true
         }
         _isCreating.value = true
         notifier.showCreating(fallbackToToast = toastFallbackOnProgress)
-        return scope.launch {
+        scope.launch {
             var progressCleared = false
             fun clearProgress() {
                 if (!progressCleared) {
@@ -220,16 +210,9 @@ class QuickMaskRunner internal constructor(
             }
             try {
                 // Swallowing cancellation could post a stale failure after Android
-                // has cancelled the work, while a retry timeout maps to a retryable
-                // network failure so the user can try again.
+                // has cancelled the work.
                 val result = try {
-                    if (timeoutMs != null) {
-                        withTimeout(timeoutMs) { quickMaskCreator.create() }
-                    } else {
-                        quickMaskCreator.create()
-                    }
-                } catch (timeout: TimeoutCancellationException) {
-                    QuickMaskResult.Failed(cause = IOException("Quick mask retry timed out", timeout))
+                    quickMaskCreator.create()
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (throwable: Throwable) {
@@ -429,8 +412,15 @@ class QuickMaskRunner internal constructor(
     }
 
     private fun notifyFailure(throwable: Throwable?): Int {
-        val messageRes = ErrorMessages.messageRes(throwable, R.string.error_create_mask)
-        notifier.showFailure(messageRes, classifyFailureRecovery(throwable))
+        // A timed-out create may still have landed on Fastmail: a plain Retry could make a second mask.
+        val unconfirmed = throwable is InterruptedIOException
+        val messageRes = if (unconfirmed) {
+            R.string.quick_mask_create_unconfirmed
+        } else {
+            ErrorMessages.messageRes(throwable, R.string.error_create_mask)
+        }
+        val recovery = if (unconfirmed) FailureRecovery.OPEN_APP else classifyFailureRecovery(throwable)
+        notifier.showFailure(messageRes, recovery)
         return messageRes
     }
 

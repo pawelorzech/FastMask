@@ -71,8 +71,6 @@
     <string name="email_detail_save">Salvar alterações</string>
     <string name="email_detail_updated">Atualizado com sucesso</string>
     <string name="email_detail_copied">Copiado para a área de transferência</string>
-    <string name="email_detail_delete_dialog_title">Arquivar esta máscara?</string>
-    <string name="email_detail_delete_dialog_message">Os e-mails enviados para este endereço serão devolvidos. Você pode restaurá-la depois.</string>
     <string name="email_detail_delete_confirm">Arquivar</string>
 
     <!-- Email States -->
@@ -255,6 +253,7 @@
     <string name="quick_mask_creating_subtitle">Criando…</string>
     <string name="quick_mask_creating_title">Criando máscara…</string>
     <string name="quick_mask_sign_in">Entrar</string>
+    <string name="quick_mask_create_unconfirmed">Não foi possível confirmar a criação da máscara. Confira no FastMask antes de criar outra.</string>
     <string name="quick_mask_created_title">Máscara criada</string>
     <string name="quick_mask_created_body">Endereço copiado para a área de transferência</string>
     <string name="quick_mask_open">Abrir</string>

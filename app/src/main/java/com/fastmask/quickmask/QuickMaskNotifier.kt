@@ -21,6 +21,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** Longer than OkHttp's connect and read timeouts together. */
+internal const val CREATING_TIMEOUT_MS = 90_000L
+
 /**
  * [UNCONFIRMED]: the 8s window ran out before the server answered, so the mask
  * may well be gone already; it must not be reported as a plain failure.
@@ -154,6 +157,8 @@ class QuickMaskNotifier @Inject constructor(
         val progressNotification = notification(title = title, text = null)
             .setAutoCancel(false)
             .setOngoing(true)
+            // The process can die mid-request; an ongoing notification cannot be swiped away.
+            .setTimeoutAfter(CREATING_TIMEOUT_MS)
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)

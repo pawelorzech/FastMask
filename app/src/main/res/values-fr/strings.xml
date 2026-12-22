@@ -71,8 +71,6 @@
     <string name="email_detail_save">Enregistrer les modifications</string>
     <string name="email_detail_updated">Mis à jour avec succès</string>
     <string name="email_detail_copied">Copié dans le presse-papiers</string>
-    <string name="email_detail_delete_dialog_title">Archiver ce masque ?</string>
-    <string name="email_detail_delete_dialog_message">Les e-mails envoyés à cette adresse seront rejetés. Vous pourrez le restaurer plus tard.</string>
     <string name="email_detail_delete_confirm">Archiver</string>
 
     <!-- Email States -->
@@ -255,6 +253,7 @@
     <string name="quick_mask_creating_subtitle">Création…</string>
     <string name="quick_mask_creating_title">Création du masque…</string>
     <string name="quick_mask_sign_in">Connexion</string>
+    <string name="quick_mask_create_unconfirmed">Création du masque non confirmée. Vérifiez dans FastMask avant d\'en créer un autre.</string>
     <string name="quick_mask_created_title">Masque créé</string>
     <string name="quick_mask_created_body">Adresse copiée dans le presse-papiers</string>
     <string name="quick_mask_open">Ouvrir</string>

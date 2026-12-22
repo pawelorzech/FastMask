@@ -268,4 +268,126 @@ class ListSyncCoordinatorTest {
             assertEquals(mutationError, uiState.value.error)
         }
     }
+
+    @Test
+    fun `batchUpserted updates masks in place without triggering getMaskedEmails or re-sorting when lastActivityAt is unchanged`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1", state = EmailState.ENABLED, createdAt = t2, lastMessageAt = t2)
+            val m2 = mask("m2", state = EmailState.ENABLED, createdAt = t2, lastMessageAt = t2)
+            val m3 = mask("m3", state = EmailState.ENABLED, createdAt = t1, lastMessageAt = t1)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2, m3))
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+            )
+
+            coordinator.start()
+            advanceUntilIdle()
+            assertEquals(1, repo.getCalls)
+            assertEquals(listOf("m1", "m2", "m3"), coordinator.emailsFlow.value.map { it.id })
+
+            repo.emitChange(
+                MaskedEmailChange.BatchUpserted(
+                    listOf(
+                        m1.copy(state = EmailState.DISABLED),
+                        m3.copy(state = EmailState.DELETED),
+                    ),
+                ),
+            )
+            advanceUntilIdle()
+
+            assertEquals(1, repo.getCalls)
+            assertEquals(listOf("m1", "m2", "m3"), coordinator.emailsFlow.value.map { it.id })
+            assertEquals(EmailState.DISABLED, coordinator.emailsFlow.value[0].state)
+            assertEquals(EmailState.ENABLED, coordinator.emailsFlow.value[1].state)
+            assertEquals(EmailState.DELETED, coordinator.emailsFlow.value[2].state)
+        }
+    }
+
+    @Test
+    fun `batchUpserted re-sorts when lastActivityAt changes or a new mask is present`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1", state = EmailState.ENABLED, createdAt = t1, lastMessageAt = t1)
+            val m2 = mask("m2", state = EmailState.ENABLED, createdAt = t2, lastMessageAt = t2)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+            )
+
+            coordinator.start()
+            advanceUntilIdle()
+            assertEquals(listOf("m2", "m1"), coordinator.emailsFlow.value.map { it.id })
+
+            val m1Bumped = m1.copy(state = EmailState.DISABLED, lastMessageAt = t3)
+            val m3New = mask("m3", state = EmailState.ENABLED, createdAt = t2, lastMessageAt = t2.plusSeconds(10))
+            repo.emitChange(MaskedEmailChange.BatchUpserted(listOf(m1Bumped, m3New)))
+            advanceUntilIdle()
+
+            assertEquals(1, repo.getCalls)
+            assertEquals(listOf("m1", "m3", "m2"), coordinator.emailsFlow.value.map { it.id })
+        }
+    }
+
+    @Test
+    fun `in-flight batchUpserted is reconciled onto fetched snapshot`() = runTest {
+        withScope { scope ->
+            val gate = CompletableDeferred<Unit>()
+            val m1 = mask("m1", state = EmailState.ENABLED, createdAt = t1, lastMessageAt = t1)
+            val m2 = mask("m2", state = EmailState.ENABLED, createdAt = t2, lastMessageAt = t2)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+            repo.beforeGet = { gate.await() }
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+            )
+
+            coordinator.start()
+            runCurrent()
+
+            repo.emitChange(
+                MaskedEmailChange.BatchUpserted(
+                    listOf(
+                        m1.copy(state = EmailState.DELETED),
+                        m2.copy(state = EmailState.DISABLED),
+                    ),
+                ),
+            )
+            runCurrent()
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(listOf("m2", "m1"), coordinator.emailsFlow.value.map { it.id })
+            assertEquals(EmailState.DISABLED, coordinator.emailsFlow.value[0].state)
+            assertEquals(EmailState.DELETED, coordinator.emailsFlow.value[1].state)
+        }
+    }
+
+    @Test
+    fun `applyDelta handles BatchUpserted without mutating original list`() {
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val m2 = mask("m2", state = EmailState.ENABLED)
+        val initial = listOf(m1, m2)
+
+        val updatedM1 = m1.copy(state = EmailState.DISABLED)
+        val newM3 = mask("m3", state = EmailState.ENABLED)
+        val result = initial.applyDelta(MaskedEmailChange.BatchUpserted(listOf(updatedM1, newM3)))
+
+        assertEquals(listOf("m3", "m1", "m2"), result.map { it.id })
+        assertEquals(EmailState.DISABLED, result[1].state)
+        assertEquals(EmailState.ENABLED, initial.first().state)
+    }
 }

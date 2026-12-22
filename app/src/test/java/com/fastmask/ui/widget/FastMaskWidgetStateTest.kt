@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.fastmask.data.local.AppLockStore
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.WidgetSetting
@@ -16,11 +17,13 @@ import com.fastmask.testutil.FakeWidgetSetting
 import com.fastmask.testutil.mask
 import java.io.IOException
 import java.time.Instant
+import kotlin.random.Random
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FastMaskWidgetStateTest {
@@ -244,5 +247,209 @@ class FastMaskWidgetStateTest {
         assertEquals(1, widgetRowCount(140.dp))
         assertEquals(3, widgetRowCount(250.dp))
         assertEquals(5, widgetRowCount(900.dp))
+    }
+
+    @Test
+    fun `top-K selection matches full sort ordering including tie-breaking, null timestamps, and non-positive limits`() {
+        val base = Instant.parse("2026-10-01T12:00:00Z")
+        val masks = listOf(
+            // Ties in lastActivityAt broken by createdAt desc
+            mask(id = "b", createdAt = base.plusSeconds(10), lastMessageAt = base.plusSeconds(100)),
+            mask(id = "a", createdAt = base.plusSeconds(20), lastMessageAt = base.plusSeconds(100)),
+            // Ties in both lastActivityAt and createdAt broken by id asc
+            mask(id = "d", createdAt = base.plusSeconds(20), lastMessageAt = base.plusSeconds(100)),
+            mask(id = "c", createdAt = base.plusSeconds(20), lastMessageAt = base.plusSeconds(100)),
+            // Null timestamps sink to the bottom, ordered by id asc
+            mask(id = "z-null", createdAt = null, lastMessageAt = null),
+            mask(id = "a-null", createdAt = null, lastMessageAt = null),
+            // Inactive mask with newest timestamp must be excluded
+            mask(id = "inactive", state = EmailState.DISABLED, createdAt = base.plusSeconds(500), lastMessageAt = base.plusSeconds(500)),
+            // Earlier active mask
+            mask(id = "older", createdAt = base.plusSeconds(5), lastMessageAt = null),
+        )
+
+        val expectedIds = masks
+            .asSequence()
+            .filter { it.isActive }
+            .sortedWith(
+                compareByDescending<MaskedEmail> { it.lastActivityAt?.toEpochMilli() ?: Long.MIN_VALUE }
+                    .thenByDescending { it.createdAt?.toEpochMilli() ?: Long.MIN_VALUE }
+                    .thenBy { it.id },
+            )
+            .take(MAX_WIDGET_MASKS)
+            .map { it.id }
+            .toList()
+
+        val actual = mapToWidgetState(
+            locked = false,
+            session = Session.ACCOUNT,
+            optedIn = true,
+            cachedMasks = masks,
+        ) as FastMaskWidgetState.Populated
+        assertEquals(expectedIds, actual.masks.map { it.id })
+
+        // Non-positive maxItems yields Empty cleanly without throwing.
+        assertEquals(
+            FastMaskWidgetState.Empty,
+            mapToWidgetState(false, Session.ACCOUNT, true, masks, maxItems = 0),
+        )
+        assertEquals(
+            FastMaskWidgetState.Empty,
+            mapToWidgetState(false, Session.ACCOUNT, true, masks, maxItems = -3),
+        )
+    }
+
+    @Test
+    fun `loadShownMask enforces App Lock, session, opt-in, active state, and top-5 eligibility`() = runTest {
+        val base = Instant.parse("2026-10-01T12:00:00Z")
+        val cachedMasks = listOf(
+            mask(id = "m1", forDomain = "one.com", email = "1@fastmail.com", createdAt = base.plusSeconds(60)),
+            mask(id = "m2", forDomain = "two.com", email = "2@fastmail.com", createdAt = base.plusSeconds(50)),
+            mask(id = "m3", forDomain = "three.com", email = "3@fastmail.com", createdAt = base.plusSeconds(40)),
+            mask(id = "m4", forDomain = "four.com", email = "4@fastmail.com", createdAt = base.plusSeconds(30)),
+            mask(id = "m5", forDomain = "five.com", email = "5@fastmail.com", createdAt = base.plusSeconds(20)),
+            mask(id = "m6", forDomain = "six.com", email = "6@fastmail.com", createdAt = base.plusSeconds(10)),
+            mask(id = "disabled", forDomain = "off.com", email = "off@fastmail.com", state = EmailState.DISABLED, createdAt = base.plusSeconds(99)),
+        )
+        var cacheReads = 0
+        val backingRepo = FakeMaskedEmailRepository(
+            cached = CachedMasks(masks = cachedMasks, cachedAt = Instant.EPOCH),
+        )
+        val countingRepo = object : MaskedEmailRepository by backingRepo {
+            override suspend fun cachedMaskedEmails(): CachedMasks? {
+                cacheReads++
+                return backingRepo.cachedMaskedEmails()
+            }
+        }
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val lockStore = AppLockStore(FakePreferencesDataStore())
+        val setting = FakeWidgetSetting(show = true)
+        val loader = FastMaskWidgetStateLoader(lockStore, sessionRepo, countingRepo, setting)
+
+        // Top-5 active mask is returned with expected fields.
+        val shown = loader.loadShownMask("m5")
+        assertEquals(FastMaskWidgetMaskItem(id = "m5", label = "five.com", email = "5@fastmail.com"), shown)
+
+        // 6th-ranked active mask is outside top-5 (early exit) -> null.
+        assertNull(loader.loadShownMask("m6"))
+
+        // Inactive mask (even with newest timestamp) -> null.
+        assertNull(loader.loadShownMask("disabled"))
+
+        // Blank or unknown id -> null.
+        assertNull(loader.loadShownMask(""))
+        assertNull(loader.loadShownMask("missing"))
+
+        // Gating checks must fail closed without touching the cache.
+        val readsBeforeGating = cacheReads
+
+        // Opted out
+        setting.setShowAddresses(false)
+        assertNull(loader.loadShownMask("m1"))
+        setting.setShowAddresses(true)
+
+        // Signed out & Demo
+        sessionRepo.signOut()
+        assertNull(loader.loadShownMask("m1"))
+        sessionRepo.enterDemo()
+        assertNull(loader.loadShownMask("m1"))
+        sessionRepo.signIn("test-token")
+
+        // App Lock armed
+        lockStore.setAppLockEnabled(true)
+        assertNull(loader.loadShownMask("m1"))
+
+        assertEquals(readsBeforeGating, cacheReads)
+
+        // Corrupt and unreadable AppLockStore fail closed.
+        val corruptStore = AppLockStore(
+            FakePreferencesDataStore(preferencesOf(stringPreferencesKey("app_lock_enabled") to "corrupt")),
+        )
+        assertNull(FastMaskWidgetStateLoader(corruptStore, sessionRepo, countingRepo, setting).loadShownMask("m1"))
+        val unreadableStore = AppLockStore(
+            FakePreferencesDataStore().apply { readFailure = IOException("disk error") },
+        )
+        assertNull(FastMaskWidgetStateLoader(unreadableStore, sessionRepo, countingRepo, setting).loadShownMask("m1"))
+    }
+
+    @Test
+    fun `top-K selection and shown-mask lookup match full sort and run faster on large mask lists`() {
+        val rng = Random(42)
+        val base = Instant.parse("2026-01-01T00:00:00Z")
+        val count = 20_000
+        val masks = List(count) { i ->
+            val createdOffset = rng.nextLong(0L, 1_000_000L)
+            val msgOffset = if (i % 3 == 0) null else createdOffset + rng.nextLong(0L, 100_000L)
+            mask(
+                id = "mask-${i.toString().padStart(5, '0')}",
+                forDomain = "site-$i.example.com",
+                email = "m$i@fastmail.com",
+                state = if (i % 10 == 0) EmailState.DISABLED else EmailState.ENABLED,
+                createdAt = base.plusSeconds(createdOffset),
+                lastMessageAt = msgOffset?.let { base.plusSeconds(it) },
+            )
+        }
+
+        fun referenceTopK(list: List<MaskedEmail>): List<String> = list
+            .asSequence()
+            .filter { it.isActive }
+            .sortedWith(
+                compareByDescending<MaskedEmail> { it.lastActivityAt?.toEpochMilli() ?: Long.MIN_VALUE }
+                    .thenByDescending { it.createdAt?.toEpochMilli() ?: Long.MIN_VALUE }
+                    .thenBy { it.id },
+            )
+            .take(MAX_WIDGET_MASKS)
+            .map { it.id }
+            .toList()
+
+        val expectedIds = referenceTopK(masks)
+        val actualIds = selectTopActiveMasks(masks, MAX_WIDGET_MASKS).map { it.id }
+        assertEquals(expectedIds, actualIds)
+
+        // Verify findShownWidgetMask agrees with reference for both a top-5 mask and a non-top-5 mask.
+        val topId = expectedIds.last()
+        val nonTopId = masks.first { it.isActive && it.id !in expectedIds }.id
+        assertEquals(
+            topId,
+            findShownWidgetMask(false, Session.ACCOUNT, true, masks, topId)?.id,
+        )
+        assertNull(findShownWidgetMask(false, Session.ACCOUNT, true, masks, nonTopId))
+
+        // Warm up JIT.
+        repeat(5) {
+            referenceTopK(masks)
+            selectTopActiveMasks(masks, MAX_WIDGET_MASKS)
+            findShownWidgetMask(false, Session.ACCOUNT, true, masks, nonTopId)
+        }
+
+        val iterations = 15
+        val fullSortStart = System.nanoTime()
+        repeat(iterations) {
+            val ids = referenceTopK(masks)
+            assertEquals(MAX_WIDGET_MASKS, ids.size)
+        }
+        val fullSortNanos = System.nanoTime() - fullSortStart
+
+        val topKStart = System.nanoTime()
+        repeat(iterations) {
+            val selected = selectTopActiveMasks(masks, MAX_WIDGET_MASKS)
+            assertEquals(MAX_WIDGET_MASKS, selected.size)
+        }
+        val topKNanos = System.nanoTime() - topKStart
+
+        val lookupStart = System.nanoTime()
+        repeat(iterations) {
+            assertNull(findShownWidgetMask(false, Session.ACCOUNT, true, masks, nonTopId))
+        }
+        val lookupNanos = System.nanoTime() - lookupStart
+
+        assertTrue(
+            "Expected top-K (${topKNanos / 1_000_000}ms) to be faster than full sort (${fullSortNanos / 1_000_000}ms)",
+            topKNanos < fullSortNanos,
+        )
+        assertTrue(
+            "Expected shown-mask lookup (${lookupNanos / 1_000_000}ms) to be faster than full sort (${fullSortNanos / 1_000_000}ms)",
+            lookupNanos < fullSortNanos,
+        )
     }
 }

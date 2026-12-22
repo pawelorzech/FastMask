@@ -45,4 +45,21 @@ class DemoMaskedEmailRepositoryChangesTest {
         assertEquals(5, changes.size)
         assertTrue(changes[4] is MaskedEmailChange.FullRefresh)
     }
+
+    @Test
+    fun `bulk demo updates emit BatchUpserted instead of FullRefresh`() = runTest {
+        val repo = DemoMaskedEmailRepositoryImpl()
+        val changes = mutableListOf<MaskedEmailChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.changes.collect { changes += it } }
+        val ids = repo.getMaskedEmails().getOrThrow().take(2).map { it.id }
+
+        repo.updateMaskedEmails(
+            ids.associateWith { UpdateMaskedEmailParams(state = EmailState.DISABLED) },
+        ).getOrThrow()
+
+        assertEquals(1, changes.size)
+        val batch = changes.single() as MaskedEmailChange.BatchUpserted
+        assertEquals(ids.toSet(), batch.masks.map { it.id }.toSet())
+        assertTrue(batch.masks.all { it.state == EmailState.DISABLED })
+    }
 }

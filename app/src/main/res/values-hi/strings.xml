@@ -71,8 +71,6 @@
     <string name="email_detail_save">परिवर्तन सहेजें</string>
     <string name="email_detail_updated">सफलतापूर्वक अपडेट किया गया</string>
     <string name="email_detail_copied">क्लिपबोर्ड पर कॉपी किया गया</string>
-    <string name="email_detail_delete_dialog_title">इस मास्क को संग्रहीत करें?</string>
-    <string name="email_detail_delete_dialog_message">इस पते पर भेजे गए ईमेल वापस लौट जाएंगे। आप मास्क को बाद में पुनर्स्थापित कर सकते हैं।</string>
     <string name="email_detail_delete_confirm">संग्रहीत करें</string>
 
     <!-- Email States -->
@@ -253,6 +251,7 @@
     <string name="quick_mask_creating_subtitle">बनाया जा रहा है…</string>
     <string name="quick_mask_creating_title">मास्क बनाया जा रहा है…</string>
     <string name="quick_mask_sign_in">लॉग इन करें</string>
+    <string name="quick_mask_create_unconfirmed">मास्क बनने की पुष्टि नहीं हो सकी। दूसरा बनाने से पहले FastMask में जाँचें।</string>
     <string name="quick_mask_created_title">मास्क बन गया</string>
     <string name="quick_mask_created_body">पता क्लिपबोर्ड पर कॉपी किया गया</string>
     <string name="quick_mask_open">खोलें</string>

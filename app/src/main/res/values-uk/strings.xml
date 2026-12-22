@@ -71,8 +71,6 @@
     <string name="email_detail_save">Зберегти зміни</string>
     <string name="email_detail_updated">Успішно оновлено</string>
     <string name="email_detail_copied">Скопійовано до буфера обміну</string>
-    <string name="email_detail_delete_dialog_title">Архівувати цю маску?</string>
-    <string name="email_detail_delete_dialog_message">Листи на цю адресу відхилятимуться. Маску можна відновити пізніше.</string>
     <string name="email_detail_delete_confirm">Архівувати</string>
 
     <!-- Email States -->
@@ -257,6 +255,7 @@
     <string name="quick_mask_creating_subtitle">Створення…</string>
     <string name="quick_mask_creating_title">Створення маски…</string>
     <string name="quick_mask_sign_in">Увійти</string>
+    <string name="quick_mask_create_unconfirmed">Не вдалося підтвердити створення маски. Перевірте у FastMask, перш ніж створювати ще одну.</string>
     <string name="quick_mask_created_title">Маску створено</string>
     <string name="quick_mask_created_body">Адресу скопійовано в буфер обміну</string>
     <string name="quick_mask_open">Відкрити</string>

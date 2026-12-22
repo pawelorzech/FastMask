@@ -154,9 +154,6 @@
             android:name=".quickmask.QuickMaskLabelReceiver"
             android:exported="false" />
 
-        <receiver
-            android:name=".quickmask.QuickMaskRetryReceiver"
-            android:exported="false" />
 
         <service
             android:name=".quickmask.QuickMaskTileService"
