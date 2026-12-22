@@ -3,17 +3,34 @@ package com.fastmask.ui.accessibility
 import android.content.Context
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOff
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fastmask.R
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.model.MaskSort
+import com.fastmask.testutil.hasRole
 import com.fastmask.testutil.isHeadingNode
+import com.fastmask.testutil.isPoliteBusyIndicator
 import com.fastmask.testutil.isPoliteLiveRegion
 import com.fastmask.testutil.isSelectableGroup
 import com.fastmask.testutil.mask
@@ -24,13 +41,19 @@ import com.fastmask.ui.auth.LoginUiState
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.ui.components.EnabledDisabledToggle
+import com.fastmask.ui.create.CreateMaskedEmailContent
+import com.fastmask.ui.create.CreateMaskedEmailUiState
 import com.fastmask.ui.detail.Hero
+import com.fastmask.ui.detail.PinButton
+import com.fastmask.ui.list.BulkActionBar
 import com.fastmask.ui.list.MaskedEmailListContent
 import com.fastmask.ui.list.MaskedEmailListUiState
+import com.fastmask.ui.list.SortMasksSheetContent
 import com.fastmask.ui.lock.LockContent
 import com.fastmask.ui.settings.ColorSwatchRow
 import com.fastmask.ui.theme.FastMaskTheme
 import com.fastmask.ui.welcome.WelcomeContent
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -200,6 +223,148 @@ class ScreenAccessibilityTest {
 
         compose.onAllNodes(hasText(expected) and isPoliteLiveRegion, useUnmergedTree = true)
             .onFirst().assertExists()
+    }
+
+    // --- expandable controls announce expanded / collapsed state -------------------
+
+    @Test
+    fun createMoreOptionsToggleAnnouncesCollapsedAndExpandedState() {
+        compose.setContent {
+            FastMaskTheme {
+                CreateMaskedEmailContent(
+                    uiState = CreateMaskedEmailUiState(),
+                    banner = {},
+                    onClose = {},
+                    onPrefixChange = {},
+                    onDomainChange = {},
+                    onDescriptionChange = {},
+                    onUrlChange = {},
+                    onStateChange = {},
+                    onCreate = {},
+                    onReauthenticate = {},
+                )
+            }
+        }
+
+        val toggle = compose.onNodeWithTag("more_options_toggle")
+        toggle.performScrollTo()
+            .assert(hasStateDescription(string(R.string.state_collapsed)))
+            .performClick()
+        toggle.assert(hasStateDescription(string(R.string.state_expanded)))
+    }
+
+    @Test
+    fun loginHowToCardAnnouncesCollapsedAndExpandedState() {
+        compose.setContent { FastMaskTheme { loginContent(LoginUiState(), initiallyExpanded = false) } }
+
+        val header = compose.onNodeWithText(string(R.string.login_instructions_title))
+        header.performScrollTo()
+            .assert(hasStateDescription(string(R.string.state_collapsed)))
+            .performClick()
+        header.assert(hasStateDescription(string(R.string.state_expanded)))
+    }
+
+    // --- sort sheet title is a heading --------------------------------------------
+
+    @Test
+    fun sortMasksSheetTitleIsAHeading() {
+        compose.setContent {
+            FastMaskTheme {
+                SortMasksSheetContent(
+                    sort = MaskSort.DEFAULT,
+                    onSelectField = {},
+                    onSelectDirection = {},
+                )
+            }
+        }
+
+        compose.onAllNodes(isHeadingNode and hasText(string(R.string.list_sort_title)))
+            .onFirst().assertExists()
+    }
+
+    // --- pin button announces politely without swapping button node ---------------
+
+    @Test
+    fun pinButtonAnnouncesPolitelyAndKeepsStableButtonNode() {
+        compose.setContent {
+            FastMaskTheme {
+                var pinned by remember { mutableStateOf(false) }
+                PinButton(
+                    pinned = pinned,
+                    enabled = true,
+                    onClick = { pinned = !pinned },
+                )
+            }
+        }
+
+        val pinLabel = string(R.string.action_pin)
+        val unpinLabel = string(R.string.action_unpin)
+
+        compose.onAllNodes(hasText(pinLabel) and isPoliteLiveRegion, useUnmergedTree = true)
+            .onFirst().assertExists()
+        val initialButtonId = compose.onNodeWithText(pinLabel).fetchSemanticsNode().id
+
+        compose.onNodeWithText(pinLabel).performClick()
+
+        compose.onAllNodes(hasText(unpinLabel) and isPoliteLiveRegion, useUnmergedTree = true)
+            .onFirst().assertExists()
+        val updatedButtonId = compose.onNodeWithText(unpinLabel).fetchSemanticsNode().id
+        assertEquals(initialButtonId, updatedButtonId)
+    }
+
+    // --- bulk action bar announces progress and offline hint politely -------------
+
+    @Test
+    fun bulkActionBarAnnouncesBusyAndOfflineHintPolitely() {
+        compose.setContent {
+            FastMaskTheme {
+                BulkActionBar(
+                    canEnable = true,
+                    canDisable = true,
+                    canArchive = true,
+                    isUpdating = true,
+                    isOffline = true,
+                    onEnable = {},
+                    onDisable = {},
+                    onArchive = {},
+                )
+            }
+        }
+
+        compose.onAllNodes(
+            isPoliteBusyIndicator(string(R.string.state_working)),
+            useUnmergedTree = true,
+        ).onFirst().assertExists()
+        compose.onAllNodes(
+            hasTestTag("bulk_offline_hint") and isPoliteLiveRegion,
+            useUnmergedTree = true,
+        ).onFirst().assertExists()
+    }
+
+    // --- mask rows in selection mode expose checkbox semantics without duplicates -
+
+    @Test
+    fun maskRowSelectionModeExposesCheckboxRoleAndToggleableStateWithoutDuplicates() {
+        val checkedMask = mask("alpha.checked@example.com").copy(id = "1")
+        val uncheckedMask = mask("beta.unchecked@example.com").copy(id = "2")
+        compose.setContent {
+            FastMaskTheme {
+                listContent(
+                    MaskedEmailListUiState(
+                        emails = listOf(checkedMask, uncheckedMask),
+                        isSelectionMode = true,
+                        selectedIds = setOf("1"),
+                    ),
+                )
+            }
+        }
+
+        compose.onNodeWithText(checkedMask.email)
+            .assert(hasRole(Role.Checkbox) and isOn())
+        compose.onNodeWithText(uncheckedMask.email)
+            .assert(hasRole(Role.Checkbox) and isOff())
+        compose.onAllNodes(hasRole(Role.Checkbox), useUnmergedTree = true)
+            .assertCountEquals(2)
     }
 
     // --- helpers -------------------------------------------------------------------

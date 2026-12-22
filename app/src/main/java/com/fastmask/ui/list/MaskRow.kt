@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -227,12 +228,10 @@ internal fun MaskRow(
     SegmentedRow(
         index = index,
         count = count,
-        onClick = {
-            if (selectionMode) {
-                onToggleSelection?.invoke(email)
-            } else {
-                onOpen(email)
-            }
+        onClick = if (!selectionMode) {
+            { onOpen(email) }
+        } else {
+            null
         },
         onLongClick = if (!selectionMode && onLongClick != null) {
             {
@@ -243,6 +242,13 @@ internal fun MaskRow(
             null
         },
         onLongClickLabel = if (!selectionMode && onLongClick != null) selectLabel else null,
+        checked = isChecked,
+        onCheckedChange = if (selectionMode) {
+            { onToggleSelection?.invoke(email) }
+        } else {
+            null
+        },
+        toggleRole = Role.Checkbox,
         containerColor = containerColor,
         modifier = Modifier
             .then(
@@ -264,56 +270,61 @@ internal fun MaskRow(
                     )
                 }
             }
-            // The avatar's color is the only visual cue for the state; say it.
-            .semantics {
-                stateDescription = if (effectivePinned) "$pinnedStateLabel, $stateLabel" else stateLabel
-                if (selectionMode) {
-                    semanticsSelected = isChecked
+            // The avatar's color is the only visual cue for the state; say it in normal mode.
+            // In selection mode, SegmentedRow's Role.Checkbox toggleable semantics announce checked state.
+            .then(
+                if (!selectionMode) {
+                    Modifier.semantics {
+                        stateDescription = if (effectivePinned) "$pinnedStateLabel, $stateLabel" else stateLabel
+                        if (selected) semanticsSelected = true
+                        val actions = buildList {
+                            if (presentActionLabel != null && onPresent != null) {
+                                add(
+                                    CustomAccessibilityAction(presentActionLabel) {
+                                        onPresent(email)
+                                        true
+                                    },
+                                )
+                            }
+                            if (pinActionLabel != null && onTogglePin != null) {
+                                add(
+                                    CustomAccessibilityAction(pinActionLabel) {
+                                        onTogglePin(email)
+                                        true
+                                    },
+                                )
+                            }
+                            if (toggleActionLabel != null && onToggleState != null) {
+                                add(
+                                    CustomAccessibilityAction(toggleActionLabel) {
+                                        onToggleState(email)
+                                        true
+                                    },
+                                )
+                            }
+                            if (archiveActionLabel != null && onRequestArchive != null) {
+                                add(
+                                    CustomAccessibilityAction(archiveActionLabel) {
+                                        onRequestArchive(email)
+                                        true
+                                    },
+                                )
+                            }
+                        }
+                        if (actions.isNotEmpty()) {
+                            customActions = actions
+                        }
+                    }
                 } else {
-                    if (selected) semanticsSelected = true
-                    val actions = buildList {
-                        if (presentActionLabel != null && onPresent != null) {
-                            add(
-                                CustomAccessibilityAction(presentActionLabel) {
-                                    onPresent(email)
-                                    true
-                                },
-                            )
-                        }
-                        if (pinActionLabel != null && onTogglePin != null) {
-                            add(
-                                CustomAccessibilityAction(pinActionLabel) {
-                                    onTogglePin(email)
-                                    true
-                                },
-                            )
-                        }
-                        if (toggleActionLabel != null && onToggleState != null) {
-                            add(
-                                CustomAccessibilityAction(toggleActionLabel) {
-                                    onToggleState(email)
-                                    true
-                                },
-                            )
-                        }
-                        if (archiveActionLabel != null && onRequestArchive != null) {
-                            add(
-                                CustomAccessibilityAction(archiveActionLabel) {
-                                    onRequestArchive(email)
-                                    true
-                                },
-                            )
-                        }
-                    }
-                    if (actions.isNotEmpty()) {
-                        customActions = actions
-                    }
-                }
-            },
+                    Modifier
+                },
+            ),
         leading = {
             if (selectionMode) {
                 Box(
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clearAndSetSemantics {},
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isChecked) {

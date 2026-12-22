@@ -111,7 +111,22 @@ internal fun PinButton(
 ) {
     val height = ButtonDefaults.MediumContainerHeight
     val label = stringResource(if (pinned) R.string.action_unpin else R.string.action_pin)
-    val content: @Composable () -> Unit = {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = height),
+        shapes = ButtonDefaults.shapes(),
+        colors = if (pinned) {
+            ButtonDefaults.filledTonalButtonColors()
+        } else {
+            ButtonDefaults.outlinedButtonColors()
+        },
+        elevation = if (pinned) ButtonDefaults.filledTonalButtonElevation() else null,
+        border = if (pinned) null else ButtonDefaults.outlinedButtonBorder(enabled),
+        contentPadding = ButtonDefaults.contentPaddingFor(height),
+    ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(ButtonDefaults.iconSpacingFor(height)),
             verticalAlignment = Alignment.CenterVertically,
@@ -124,29 +139,9 @@ internal fun PinButton(
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.politeLiveRegion(),
             )
         }
-    }
-    if (pinned) {
-        FilledTonalButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = modifier
-                .fillMaxWidth()
-                .heightIn(min = height),
-            shapes = ButtonDefaults.shapes(),
-            contentPadding = ButtonDefaults.contentPaddingFor(height),
-        ) { content() }
-    } else {
-        OutlinedButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = modifier
-                .fillMaxWidth()
-                .heightIn(min = height),
-            shapes = ButtonDefaults.shapes(),
-            contentPadding = ButtonDefaults.contentPaddingFor(height),
-        ) { content() }
     }
 }
 
