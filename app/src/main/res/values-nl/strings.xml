@@ -71,8 +71,6 @@
     <string name="email_detail_save">Wijzigingen opslaan</string>
     <string name="email_detail_updated">Succesvol bijgewerkt</string>
     <string name="email_detail_copied">Gekopieerd naar klembord</string>
-    <string name="email_detail_delete_dialog_title">Dit masker archiveren?</string>
-    <string name="email_detail_delete_dialog_message">E-mail naar dit adres wordt geweigerd. U kunt het masker later herstellen.</string>
     <string name="email_detail_delete_confirm">Archiveren</string>
 
     <!-- Email States -->
@@ -250,6 +248,10 @@
     <string name="shortcut_quick_mask_long">Gemaskeerd adres aanmaken</string>
     <string name="quick_mask_channel_name">Snel masker</string>
     <string name="quick_mask_channel_description">Bevestigt een masker dat via de tegel of de snelkoppeling is aangemaakt.</string>
+    <string name="quick_mask_creating_subtitle">Aanmaken…</string>
+    <string name="quick_mask_creating_title">Masker aanmaken…</string>
+    <string name="quick_mask_sign_in">Inloggen</string>
+    <string name="quick_mask_create_unconfirmed">Niet te bevestigen of het masker is gemaakt. Controleer FastMask voordat je er nog een maakt.</string>
     <string name="quick_mask_created_title">Masker aangemaakt</string>
     <string name="quick_mask_created_body">Adres gekopieerd naar het klembord</string>
     <string name="quick_mask_open">Openen</string>
@@ -327,4 +329,15 @@
     <string name="create_duplicate_copy_cd">Bestaand masker %1$s kopiëren</string>
     <string name="create_duplicate_open_cd">Bestaand masker %1$s openen</string>
     <string name="email_list_create_for_query">Masker maken voor \'%1$s\'</string>
+
+    <!-- Full-screen mask presentation -->
+    <string name="action_show_full_screen">Volledig scherm tonen</string>
+    <string name="presentation_mode_label">Weergavemodus</string>
+    <string name="presentation_mode_large">Groot</string>
+    <string name="presentation_mode_phonetic">Fonetisch</string>
+    <string name="presentation_mode_qr">QR</string>
+    <string name="presentation_text_size">Tekstgrootte</string>
+    <string name="presentation_text_size_sp">%1$d sp</string>
+    <string name="presentation_qr_mailto_toggle">Inclusief mailto:</string>
+    <string name="presentation_qr_code_cd">QR-code voor %1$s</string>
 </resources>

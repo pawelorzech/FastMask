@@ -20,12 +20,8 @@ class ArchiveWordingTest {
         "filter_deleted",
         "state_deleted",
         "email_detail_delete",
-        "email_detail_delete_dialog_title",
         "email_detail_delete_confirm",
     )
-
-    /** The dialog body explains restore/bounce; it need not say "archive", but must not say delete. */
-    private val deleteFreeKeys = listOf("email_detail_delete_dialog_message")
 
     private class Words(val archive: List<String>, val delete: List<String>)
 
@@ -68,10 +64,6 @@ class ArchiveWordingTest {
             if (w.archive.none { snackbar.contains(it) }) {
                 problems += "$locale: list_archived_snackbar '$snackbar' has no archive root (fix the word list)"
                 continue
-            }
-            for (key in deleteFreeKeys) {
-                val text = s[key] ?: continue
-                if (w.delete.any { text.contains(it) }) problems += "$locale: $key says delete: '$text'"
             }
             for (key in archiveKeys) {
                 val text = s[key] ?: continue

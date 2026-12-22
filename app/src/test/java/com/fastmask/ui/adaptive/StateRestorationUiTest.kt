@@ -18,11 +18,11 @@ import androidx.lifecycle.SavedStateHandle
 import com.fastmask.R
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.Session
-import com.fastmask.domain.review.ReviewTrigger
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakeSessionRepository
+import com.fastmask.testutil.FakeSwipeActionSetting
 import com.fastmask.testutil.mask
 import com.fastmask.ui.create.CreateMaskedEmailContent
 import com.fastmask.ui.create.CreateMaskedEmailViewModel
@@ -78,12 +78,9 @@ class StateRestorationUiTest {
         val restorationTester = StateRestorationTester(composeRule)
         val handle = SavedStateHandle()
         val repo = FakeMaskedEmailRepository()
-        val trigger = object : ReviewTrigger {
-            override suspend fun onMaskCreated() = Unit
-        }
 
         restorationTester.setContent {
-            val vm = remember { CreateMaskedEmailViewModel(handle, repo, trigger, Dispatchers.Unconfined) }
+            val vm = remember { CreateMaskedEmailViewModel(handle, repo, Dispatchers.Unconfined) }
             val state by vm.uiState.collectAsState()
             FastMaskTheme {
                 ProvideFastMaskAdaptiveInfo {
@@ -104,7 +101,7 @@ class StateRestorationUiTest {
         }
 
         // Simulate user edits saved in SavedStateHandle across recreation.
-        val firstVm = CreateMaskedEmailViewModel(handle, repo, trigger, Dispatchers.Unconfined)
+        val firstVm = CreateMaskedEmailViewModel(handle, repo, Dispatchers.Unconfined)
         firstVm.onPrefixChange("news")
         firstVm.onDomainChange("example.org")
         firstVm.onDescriptionChange("Weekly digest")
@@ -112,7 +109,7 @@ class StateRestorationUiTest {
 
         restorationTester.emulateSavedInstanceStateRestore()
 
-        val recreated = CreateMaskedEmailViewModel(handle, repo, trigger, Dispatchers.Unconfined)
+        val recreated = CreateMaskedEmailViewModel(handle, repo, Dispatchers.Unconfined)
         assertEquals("news", recreated.uiState.value.emailPrefix)
         assertEquals("example.org", recreated.uiState.value.forDomain)
         assertEquals("Weekly digest", recreated.uiState.value.description)
@@ -126,12 +123,13 @@ class StateRestorationUiTest {
         val session = FakeSessionRepository(initial = Session.ACCOUNT)
         val sortSetting = FakeMaskSortSetting()
         val pinnedRepo = FakePinnedMasksRepository()
+        val swipeSetting = FakeSwipeActionSetting()
 
-        val first = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, handle, Dispatchers.Unconfined)
+        val first = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, swipeSetting, handle, Dispatchers.Unconfined)
         first.onSearchQueryChange("github")
         first.onFilterChange(EmailFilter.ENABLED)
 
-        val restored = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, handle, Dispatchers.Unconfined)
+        val restored = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, swipeSetting, handle, Dispatchers.Unconfined)
         assertEquals("github", restored.uiState.value.searchQuery)
         assertEquals(EmailFilter.ENABLED, restored.uiState.value.selectedFilter)
     }

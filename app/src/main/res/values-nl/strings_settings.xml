@@ -23,4 +23,12 @@
     <string name="settings_quick_access_share_description">Deel een link uit je browser naar FastMask om het domein vooraf in te vullen</string>
     <string name="settings_licenses_title">Open-sourcelicenties</string>
     <string name="settings_licenses_description">Lettertypen en pictogrammen in FastMask</string>
+    <string name="settings_swipe_actions_section">Veegacties</string>
+    <string name="settings_swipe_right">Naar rechts vegen</string>
+    <string name="settings_swipe_left">Naar links vegen</string>
+    <string name="swipe_action_toggle_state">Actief/uit schakelen</string>
+    <string name="swipe_action_pin_unpin">Vastzetten / Losmaken</string>
+    <string name="swipe_action_archive">Archiveren</string>
+    <string name="swipe_action_none">Uit</string>
+    <string name="swipe_label_pause">Pauzeren</string>
 </resources>

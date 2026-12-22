@@ -28,7 +28,7 @@ class FastMaskWidgetActionsTest {
 
         performCopyMaskAction(
             maskId = "m1",
-            loadState = { state },
+            loadShownMask = { state.shownMask(it) },
             refreshAll = { refreshCount++ },
             copyAddress = { email ->
                 copiedEmail = email
@@ -50,7 +50,7 @@ class FastMaskWidgetActionsTest {
 
         performCopyMaskAction(
             maskId = "stale-id",
-            loadState = { FastMaskWidgetState.Empty() },
+            loadShownMask = { null },
             refreshAll = { refreshCount++ },
             copyAddress = {
                 copyCalled = true
@@ -74,7 +74,7 @@ class FastMaskWidgetActionsTest {
 
         performCopyMaskAction(
             maskId = "m1",
-            loadState = { state },
+            loadShownMask = { state.shownMask(it) },
             refreshAll = { refreshCount++ },
             copyAddress = { false },
             showToast = { toasts += it },

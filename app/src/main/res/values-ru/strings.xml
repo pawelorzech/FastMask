@@ -71,8 +71,6 @@
     <string name="email_detail_save">Сохранить изменения</string>
     <string name="email_detail_updated">Успешно обновлено</string>
     <string name="email_detail_copied">Скопировано в буфер обмена</string>
-    <string name="email_detail_delete_dialog_title">Архивировать эту маску?</string>
-    <string name="email_detail_delete_dialog_message">Письма на этот адрес будут отклоняться. Маску можно восстановить позже.</string>
     <string name="email_detail_delete_confirm">Архивировать</string>
 
     <!-- Email States -->
@@ -254,6 +252,10 @@
     <string name="shortcut_quick_mask_long">Создать маску email</string>
     <string name="quick_mask_channel_name">Быстрая маска</string>
     <string name="quick_mask_channel_description">Подтверждает маску, созданную из плитки или ярлыка.</string>
+    <string name="quick_mask_creating_subtitle">Создание…</string>
+    <string name="quick_mask_creating_title">Создание маски…</string>
+    <string name="quick_mask_sign_in">Войти</string>
+    <string name="quick_mask_create_unconfirmed">Не удалось подтвердить создание маски. Проверьте в FastMask, прежде чем создавать ещё одну.</string>
     <string name="quick_mask_created_title">Маска создана</string>
     <string name="quick_mask_created_body">Адрес скопирован в буфер обмена</string>
     <string name="quick_mask_open">Открыть</string>
@@ -343,4 +345,15 @@
     <string name="create_duplicate_copy_cd">Копировать существующую маску %1$s</string>
     <string name="create_duplicate_open_cd">Открыть существующую маску %1$s</string>
     <string name="email_list_create_for_query">Создать маску для «%1$s»</string>
+
+    <!-- Full-screen mask presentation -->
+    <string name="action_show_full_screen">На весь экран</string>
+    <string name="presentation_mode_label">Режим отображения</string>
+    <string name="presentation_mode_large">Крупно</string>
+    <string name="presentation_mode_phonetic">Фонетика</string>
+    <string name="presentation_mode_qr">QR</string>
+    <string name="presentation_text_size">Размер текста</string>
+    <string name="presentation_text_size_sp">%1$d sp</string>
+    <string name="presentation_qr_mailto_toggle">Добавить mailto:</string>
+    <string name="presentation_qr_code_cd">QR-код для %1$s</string>
 </resources>

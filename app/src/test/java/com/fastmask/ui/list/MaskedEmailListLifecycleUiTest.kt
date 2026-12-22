@@ -17,6 +17,7 @@ import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakeSessionRepository
+import com.fastmask.testutil.FakeSwipeActionSetting
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.mask
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -54,6 +55,7 @@ class MaskedEmailListLifecycleUiTest {
             sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
             maskSortSetting = FakeMaskSortSetting(),
             pinnedMasksRepository = FakePinnedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
         )

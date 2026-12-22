@@ -23,4 +23,12 @@
     <string name="settings_quick_access_share_description">Поділіться будь-яким посиланням із браузера у FastMask, щоб автоматично заповнити домен</string>
     <string name="settings_licenses_title">Ліцензії відкритого коду</string>
     <string name="settings_licenses_description">Шрифти та значки, що використовуються у FastMask</string>
+    <string name="settings_swipe_actions_section">Дії змахування</string>
+    <string name="settings_swipe_right">Змахування вправо</string>
+    <string name="settings_swipe_left">Змахування вліво</string>
+    <string name="swipe_action_toggle_state">Перемкнути активний/вимкнений</string>
+    <string name="swipe_action_pin_unpin">Закріпити / Відкріпити</string>
+    <string name="swipe_action_archive">Архівувати</string>
+    <string name="swipe_action_none">Вимкнено</string>
+    <string name="swipe_label_pause">Призупинити</string>
 </resources>

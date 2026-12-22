@@ -13,7 +13,6 @@ import androidx.compose.ui.test.performClick
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
-import com.fastmask.domain.review.ReviewTrigger
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.mask
 import com.fastmask.ui.workspace.WorkspaceDetailPane
@@ -96,9 +95,6 @@ class NoMatchesCreateFromSearchUiTest {
         val createVm = CreateMaskedEmailViewModel(
             savedStateHandle = SavedStateHandle(),
             maskedEmailRepository = FakeMaskedEmailRepository(),
-            reviewTrigger = object : ReviewTrigger {
-                override suspend fun onMaskCreated() = Unit
-            },
             defaultDispatcher = Dispatchers.Unconfined,
         )
         val uiState = MaskedEmailListUiState(

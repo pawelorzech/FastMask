@@ -23,4 +23,12 @@
     <string name="settings_quick_access_share_description">Alan adını otomatik doldurmak için tarayıcınızdan herhangi bir bağlantıyı FastMask ile paylaşın</string>
     <string name="settings_licenses_title">Açık kaynak lisansları</string>
     <string name="settings_licenses_description">FastMask\'te kullanılan yazı tipleri ve simgeler</string>
+    <string name="settings_swipe_actions_section">Kaydırma eylemleri</string>
+    <string name="settings_swipe_right">Sağa kaydır</string>
+    <string name="settings_swipe_left">Sola kaydır</string>
+    <string name="swipe_action_toggle_state">Etkin/kapalı değiştir</string>
+    <string name="swipe_action_pin_unpin">Sabitle / Sabitlemeyi kaldır</string>
+    <string name="swipe_action_archive">Arşivle</string>
+    <string name="swipe_action_none">Kapalı</string>
+    <string name="swipe_label_pause">Duraklat</string>
 </resources>

@@ -368,4 +368,60 @@ class MaskRowActionsUiTest {
         val actions = rowNode.config.getOrNull(SemanticsActions.CustomActions).orEmpty()
         assertTrue("Deleted row should not expose pin action: $actions", actions.none { it.label == string(R.string.action_unpin) || it.label == string(R.string.action_pin) })
     }
+
+    @Test
+    fun overflowMenuShowsFullScreenActionAndInvokesOnPresent() {
+        val email = mask("quiet.harbor942@fastmail.com", note = "Amazon", state = EmailState.ENABLED)
+        var presented: MaskedEmail? = null
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = Instant.now().epochSecond,
+                    highlighted = false,
+                    onOpen = {},
+                    onCopy = { true },
+                    onPresent = { presented = it },
+                )
+            }
+        }
+
+        val moreActions = string(R.string.list_more_actions)
+        composeRule.onNodeWithContentDescription(moreActions).assertIsDisplayed().performClick()
+        composeRule.onNodeWithText(string(R.string.action_show_full_screen)).assertIsDisplayed().performClick()
+        assertEquals(email, presented)
+    }
+
+    @Test
+    fun rowSemanticsExposeShowFullScreenCustomAction() {
+        val email = mask("quiet.harbor942@fastmail.com", state = EmailState.ENABLED)
+        var presented = false
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = Instant.now().epochSecond,
+                    highlighted = false,
+                    onOpen = {},
+                    onCopy = { true },
+                    onPresent = { presented = true },
+                )
+            }
+        }
+
+        val presentLabel = string(R.string.action_show_full_screen)
+        val rowNode = composeRule.onNode(hasText(email.email)).fetchSemanticsNode()
+        val actions = rowNode.config.getOrNull(SemanticsActions.CustomActions).orEmpty()
+        val presentAction = actions.firstOrNull { it.label == presentLabel }
+        assertTrue("Expected custom action '$presentLabel' in $actions", presentAction != null)
+
+        composeRule.runOnIdle { presentAction!!.action() }
+        assertTrue(presented)
+    }
 }

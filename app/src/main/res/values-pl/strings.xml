@@ -86,8 +86,6 @@
     <string name="email_detail_save">Zapisz zmiany</string>
     <string name="email_detail_updated">Zaktualizowano</string>
     <string name="email_detail_copied">Skopiowano</string>
-    <string name="email_detail_delete_dialog_title">Zarchiwizować maskę?</string>
-    <string name="email_detail_delete_dialog_message">Poczta wysłana na ten adres nie dotrze. Można ją później przywrócić.</string>
     <string name="email_detail_delete_confirm">Archiwizuj</string>
     <string name="email_detail_error_load">Nie udało się wczytać maski</string>
     <string name="error_update_mask">Nie udało się zaktualizować</string>
@@ -256,6 +254,10 @@
     <string name="shortcut_quick_mask_long">Utwórz zamaskowany adres</string>
     <string name="quick_mask_channel_name">Szybka maska</string>
     <string name="quick_mask_channel_description">Potwierdza maskę utworzoną z kafelka lub skrótu.</string>
+    <string name="quick_mask_creating_subtitle">Tworzenie…</string>
+    <string name="quick_mask_creating_title">Tworzenie maski…</string>
+    <string name="quick_mask_sign_in">Zaloguj się</string>
+    <string name="quick_mask_create_unconfirmed">Nie udało się potwierdzić utworzenia maski. Sprawdź w FastMask, zanim utworzysz kolejną.</string>
     <string name="quick_mask_created_title">Maska utworzona</string>
     <string name="quick_mask_created_body">Adres skopiowany do schowka</string>
     <string name="quick_mask_open">Otwórz</string>
@@ -345,4 +347,15 @@
     <string name="create_duplicate_copy_cd">Kopiuj istniejącą maskę %1$s</string>
     <string name="create_duplicate_open_cd">Otwórz istniejącą maskę %1$s</string>
     <string name="email_list_create_for_query">Utwórz maskę dla „%1$s”</string>
+
+    <!-- Full-screen mask presentation -->
+    <string name="action_show_full_screen">Pokaż na pełnym ekranie</string>
+    <string name="presentation_mode_label">Tryb wyświetlania</string>
+    <string name="presentation_mode_large">Duży</string>
+    <string name="presentation_mode_phonetic">Fonetyczny</string>
+    <string name="presentation_mode_qr">QR</string>
+    <string name="presentation_text_size">Rozmiar tekstu</string>
+    <string name="presentation_text_size_sp">%1$d sp</string>
+    <string name="presentation_qr_mailto_toggle">Dołącz mailto:</string>
+    <string name="presentation_qr_code_cd">Kod QR dla %1$s</string>
 </resources>

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -194,7 +195,7 @@ class MaskedEmailDetailScreenUiTest {
             .performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText(string(R.string.email_detail_delete_dialog_title)).assertDoesNotExist()
+        composeRule.onNode(isDialog()).assertDoesNotExist()
         assertEquals("m1" to EmailState.DISABLED, archivedCallback)
     }
 
@@ -206,5 +207,44 @@ class MaskedEmailDetailScreenUiTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText("Restore").assertIsDisplayed()
+    }
+
+    @Test
+    fun showFullScreenOpensDialogSwitchesModesAndDismisses() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", email = "alpha.9@fastmail.com", state = EmailState.ENABLED)),
+        )
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.action_show_full_screen)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.presentation_mode_large)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.presentation_mode_phonetic)).performClick()
+        composeRule.onNodeWithText("Alfa").assertIsDisplayed()
+
+        composeRule.onNodeWithText(string(R.string.presentation_mode_qr)).performClick()
+        composeRule.onNodeWithText(string(R.string.presentation_qr_mailto_toggle)).assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription(string(R.string.action_close)).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.presentation_mode_large)).assertDoesNotExist()
+    }
+
+    @Test
+    fun archivedMaskCanOpenFullScreenDisplayFromDetailScreen() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", email = "archived.1@fastmail.com", state = EmailState.DELETED)),
+        )
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.action_show_full_screen)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.presentation_mode_large)).assertIsDisplayed()
     }
 }

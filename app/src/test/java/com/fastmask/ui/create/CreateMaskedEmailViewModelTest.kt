@@ -46,9 +46,6 @@ class CreateMaskedEmailViewModelTest {
                 if (forDomain == null) emptyMap() else mapOf(NavRoutes.ARG_FOR_DOMAIN to forDomain),
             ),
             repo,
-            object : com.fastmask.domain.review.ReviewTrigger {
-                override suspend fun onMaskCreated() = Unit
-            },
             defaultDispatcher,
         )
 
@@ -95,9 +92,6 @@ class CreateMaskedEmailViewModelTest {
         val viewModel = CreateMaskedEmailViewModel(
             SavedStateHandle(),
             GatedCreateRepository(repo, gate),
-            object : com.fastmask.domain.review.ReviewTrigger {
-                override suspend fun onMaskCreated() = Unit
-            },
             mainDispatcherRule.dispatcher,
         )
         val events = mutableListOf<CreateMaskedEmailEvent>()
@@ -335,17 +329,14 @@ class CreateMaskedEmailViewModelTest {
     fun `draft form fields survive recreation via SavedStateHandle`() = runTest {
         val handle = SavedStateHandle(mapOf(NavRoutes.ARG_FOR_DOMAIN to "https://initial.example"))
         val repo = FakeMaskedEmailRepository()
-        val trigger = object : com.fastmask.domain.review.ReviewTrigger {
-            override suspend fun onMaskCreated() = Unit
-        }
-        val first = CreateMaskedEmailViewModel(handle, repo, trigger, mainDispatcherRule.dispatcher)
+        val first = CreateMaskedEmailViewModel(handle, repo, mainDispatcherRule.dispatcher)
         first.onPrefixChange("shop")
         first.onDomainChange("https://edited.example")
         first.onDescriptionChange("Orders")
         first.onUrlChange("https://edited.example/login")
         first.onStateChange(EmailState.DISABLED)
 
-        val restored = CreateMaskedEmailViewModel(handle, repo, trigger, mainDispatcherRule.dispatcher)
+        val restored = CreateMaskedEmailViewModel(handle, repo, mainDispatcherRule.dispatcher)
         val state = restored.uiState.value
 
         assertEquals("shop", state.emailPrefix)

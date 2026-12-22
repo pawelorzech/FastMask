@@ -23,4 +23,12 @@
     <string name="settings_quick_access_share_description">ডোমেইন স্বয়ংক্রিয়ভাবে পূরণ করতে ব্রাউজার থেকে যেকোনো লিঙ্ক FastMask-এ শেয়ার করুন</string>
     <string name="settings_licenses_title">ওপেন-সোর্স লাইসেন্স</string>
     <string name="settings_licenses_description">FastMask-এ ব্যবহৃত ফন্ট ও আইকন</string>
+    <string name="settings_swipe_actions_section">সোয়াইপ অ্যাকশন</string>
+    <string name="settings_swipe_right">ডানে সোয়াইপ</string>
+    <string name="settings_swipe_left">বামে সোয়াইপ</string>
+    <string name="swipe_action_toggle_state">সক্রিয়/বন্ধ টগল করুন</string>
+    <string name="swipe_action_pin_unpin">পিন / আনপিন</string>
+    <string name="swipe_action_archive">আর্কাইভ</string>
+    <string name="swipe_action_none">বন্ধ</string>
+    <string name="swipe_label_pause">বিরতি</string>
 </resources>

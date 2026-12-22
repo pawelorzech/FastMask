@@ -35,7 +35,7 @@ class CopyMaskAction : ActionCallback {
         val entry = widgetEntryPoint(context)
         performCopyMaskAction(
             maskId = maskId,
-            loadState = { entry.widgetStateLoader().loadState() },
+            loadShownMask = { id -> entry.widgetStateLoader().loadShownMask(id) },
             refreshAll = { entry.widgetUpdater().refreshAll() },
             copyAddress = { email ->
                 withContext(Dispatchers.Main) {
@@ -57,12 +57,12 @@ class CopyMaskAction : ActionCallback {
 
 internal suspend fun performCopyMaskAction(
     maskId: String,
-    loadState: suspend () -> FastMaskWidgetState,
+    loadShownMask: suspend (String) -> FastMaskWidgetMaskItem?,
     refreshAll: suspend () -> Unit,
     copyAddress: suspend (String) -> Boolean,
     showToast: suspend (Int) -> Unit,
 ) {
-    val mask = loadState().shownMask(maskId)
+    val mask = loadShownMask(maskId)
     if (mask == null) {
         refreshAll()
         showToast(R.string.widget_mask_unavailable_toast)

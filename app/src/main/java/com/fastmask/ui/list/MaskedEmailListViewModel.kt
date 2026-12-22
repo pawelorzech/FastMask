@@ -14,12 +14,14 @@ import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.SortDirection
+import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.SwipeActionSetting
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrors
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -42,6 +44,7 @@ class MaskedEmailListViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val maskSortSetting: MaskSortSetting,
     private val pinnedMasksRepository: PinnedMasksRepository,
+    private val swipeActionSetting: SwipeActionSetting,
     private val savedStateHandle: SavedStateHandle,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
@@ -99,6 +102,20 @@ class MaskedEmailListViewModel @Inject constructor(
     init {
         derivationPipeline.start()
         syncCoordinator.start()
+        observeSwipeActions()
+    }
+
+    private fun observeSwipeActions() {
+        viewModelScope.launch {
+            swipeActionSetting.swipeStartToEnd.collect { action ->
+                _uiState.update { if (it.swipeStartToEnd == action) it else it.copy(swipeStartToEnd = action) }
+            }
+        }
+        viewModelScope.launch {
+            swipeActionSetting.swipeEndToStart.collect { action ->
+                _uiState.update { if (it.swipeEndToStart == action) it else it.copy(swipeEndToStart = action) }
+            }
+        }
     }
 
     fun createRandomMask() {
@@ -243,6 +260,8 @@ data class MaskedEmailListUiState(
     val isSelectionMode: Boolean = false,
     val isBulkUpdating: Boolean = false,
     val pinnedIds: Set<String> = emptySet(),
+    val swipeStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
+    val swipeEndToStart: SwipeAction = SwipeAction.DEFAULT_END_TO_START,
     val appliedSearchQuery: String = searchQuery,
     val filteredEmails: List<MaskedEmail> = filterMasks(emails, appliedSearchQuery, selectedFilter, pinnedIds)
         .sortedWith(sort.comparator()),
