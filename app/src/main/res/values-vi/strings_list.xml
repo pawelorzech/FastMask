@@ -26,4 +26,6 @@
     <string name="list_section_pinned">Đã ghim</string>
     <string name="action_pin">Ghim</string>
     <string name="action_unpin">Bỏ ghim</string>
+    <string name="email_list_no_pinned_title">Chưa có email ẩn danh nào được ghim</string>
+    <string name="email_list_no_pinned_body">Ghim email ẩn danh từ menu của hàng hoặc màn hình chi tiết để giữ chúng ở trên cùng.</string>
 </resources>

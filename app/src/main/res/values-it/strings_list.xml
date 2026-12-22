@@ -26,4 +26,6 @@
     <string name="list_section_pinned">Fissati</string>
     <string name="action_pin">Fissa</string>
     <string name="action_unpin">Rimuovi fissaggio</string>
+    <string name="email_list_no_pinned_title">Nessuna maschera fissata</string>
+    <string name="email_list_no_pinned_body">Fissa le maschere dal menu della riga o dalla schermata dei dettagli per tenerle in alto.</string>
 </resources>

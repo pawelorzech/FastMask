@@ -26,4 +26,6 @@
     <string name="list_section_pinned">Закреплённые</string>
     <string name="action_pin">Закрепить</string>
     <string name="action_unpin">Открепить</string>
+    <string name="email_list_no_pinned_title">Нет закреплённых масок</string>
+    <string name="email_list_no_pinned_body">Закрепляйте маски через меню строки или экран сведений, чтобы держать их сверху.</string>
 </resources>

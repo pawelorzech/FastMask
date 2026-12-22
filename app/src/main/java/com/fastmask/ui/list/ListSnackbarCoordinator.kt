@@ -248,12 +248,17 @@ internal fun rememberListSnackbarCoordinator(
         pendingCreated = null
         pendingCreatedCopied = false
     }
-    // Keyed on whether the target is in the list, not on the list: every emission of
-    // uiState.emails (each refetch) would otherwise restart the hold and scroll to the top again.
-    val highlightPresent = highlightEmail?.let { target -> uiState.emails.any { it.email == target } } == true
+    // Keyed on whether the target is present in the rendered sections, not on the sections list:
+    // every emission of uiState.sections (each refetch) would otherwise restart the hold and re-scroll.
+    val highlightTargetIndex = remember(highlightEmail, uiState.sections) {
+        highlightEmail?.let { target -> findMaskItemIndex(uiState.sections, target) }
+    }
+    val highlightPresent = highlightTargetIndex != null
+    val currentHighlightTargetIndex by rememberUpdatedState(highlightTargetIndex)
     LaunchedEffect(highlightEmail, highlightPresent) {
         if (highlightEmail == null || !highlightPresent) return@LaunchedEffect
-        listState.animateScrollToItem(0)
+        val targetIndex = currentHighlightTargetIndex ?: return@LaunchedEffect
+        listState.animateScrollToItem(targetIndex)
         delay(HIGHLIGHT_HOLD_MS)
         highlightEmail = null
     }
@@ -302,5 +307,23 @@ private data class PendingBulkUndo(
     val previousStates: HashMap<String, EmailState>,
     val delivery: String = UUID.randomUUID().toString(),
 ) : Serializable
+
+internal fun findMaskItemIndex(
+    sections: List<MaskListSection>,
+    targetEmail: String,
+): Int? {
+    // Index 0 is the leading demo-banner item in MaskList.
+    var index = 1
+    for (section in sections) {
+        if (section.titleRes != null) {
+            index++
+        }
+        for (item in section.items) {
+            if (item.email == targetEmail) return index
+            index++
+        }
+    }
+    return null
+}
 
 private const val HIGHLIGHT_GIVE_UP_MS = 10_000L

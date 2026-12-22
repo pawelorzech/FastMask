@@ -274,6 +274,7 @@ data class MaskedEmailListUiState(
     ),
     val filterCounts: Map<EmailFilter, Int> = EmailFilter.countsOf(emails, appliedSearchQuery, pinnedIds),
     val activeCount: Int = emails.count(EmailFilter.ENABLED::matches),
+    val pinnedCount: Int = emails.count { EmailFilter.PINNED.matches(it, pinnedIds) },
 ) {
     val inlineError: UiError?
         get() = error?.takeIf { emails.isNotEmpty() }

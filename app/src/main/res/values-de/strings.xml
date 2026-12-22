@@ -150,7 +150,7 @@
     <string name="tutorial_step_2_title">Suchen</string>
     <string name="tutorial_step_2_body">Suchen Sie eine beliebige Maske nach Name, Domäne oder Notiz.</string>
     <string name="tutorial_step_3_title">Filtern</string>
-    <string name="tutorial_step_3_body">Zeigen Sie nur aktive, deaktivierte oder archivierte Masken an.</string>
+    <string name="tutorial_step_3_body">Zeigen Sie nur angeheftete, aktive, deaktivierte oder archivierte Masken an.</string>
     <string name="tutorial_step_4_title">Tippen Sie auf eine Maske</string>
     <string name="tutorial_step_4_body">Öffnen Sie sie, um die Adresse zu kopieren, Notizen zu bearbeiten oder sie auszuschalten.</string>
     <string name="tutorial_step_5_title">Erstellen Sie eine neue Maske</string>

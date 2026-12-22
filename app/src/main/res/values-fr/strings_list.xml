@@ -26,4 +26,6 @@
     <string name="list_section_pinned">Épinglés</string>
     <string name="action_pin">Épingler</string>
     <string name="action_unpin">Désépingler</string>
+    <string name="email_list_no_pinned_title">Aucun masque épinglé</string>
+    <string name="email_list_no_pinned_body">Épinglez des masques depuis le menu de la ligne ou l\'écran de détail pour les garder en haut.</string>
 </resources>

@@ -26,4 +26,6 @@
     <string name="list_section_pinned">Przypięte</string>
     <string name="action_pin">Przypnij</string>
     <string name="action_unpin">Odepnij</string>
+    <string name="email_list_no_pinned_title">Brak przypiętych masek</string>
+    <string name="email_list_no_pinned_body">Przypnij maski z menu wiersza lub ekranu szczegółów, aby trzymać je na górze.</string>
 </resources>

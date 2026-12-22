@@ -26,4 +26,6 @@
     <string name="list_section_pinned">مثبّتة</string>
     <string name="action_pin">تثبيت</string>
     <string name="action_unpin">إلغاء التثبيت</string>
+    <string name="email_list_no_pinned_title">لا توجد عناوين مثبّتة</string>
+    <string name="email_list_no_pinned_body">ثبّت العناوين من قائمة الصف أو شاشة التفاصيل لإبقائها في الأعلى.</string>
 </resources>

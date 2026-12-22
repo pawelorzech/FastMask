@@ -26,4 +26,6 @@
     <string name="list_section_pinned">Sabitlenen</string>
     <string name="action_pin">Sabitle</string>
     <string name="action_unpin">Sabitlemeyi kaldır</string>
+    <string name="email_list_no_pinned_title">Sabitlenen maske yok</string>
+    <string name="email_list_no_pinned_body">Maskeleri üstte tutmak için satır menüsünden veya ayrıntı ekranından sabitleyin.</string>
 </resources>

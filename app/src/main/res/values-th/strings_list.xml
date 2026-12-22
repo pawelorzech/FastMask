@@ -26,4 +26,6 @@
     <string name="list_section_pinned">ปักหมุดแล้ว</string>
     <string name="action_pin">ปักหมุด</string>
     <string name="action_unpin">เลิกปักหมุด</string>
+    <string name="email_list_no_pinned_title">ไม่มีอีเมลซ่อนที่ปักหมุดไว้</string>
+    <string name="email_list_no_pinned_body">ปักหมุดอีเมลซ่อนจากเมนูของแถวหรือหน้ารายละเอียดเพื่อให้อยู่ด้านบนสุด</string>
 </resources>

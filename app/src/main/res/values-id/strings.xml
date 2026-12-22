@@ -150,7 +150,7 @@
     <string name="tutorial_step_2_title">Cari</string>
     <string name="tutorial_step_2_body">Temukan tersamar apa pun berdasarkan nama, domain, atau catatan.</string>
     <string name="tutorial_step_3_title">Filter</string>
-    <string name="tutorial_step_3_body">Tampilkan hanya tersamar Aktif, Nonaktif, atau Dihapus.</string>
+    <string name="tutorial_step_3_body">Tampilkan hanya tersamar Disematkan, Aktif, Nonaktif, atau Dihapus.</string>
     <string name="tutorial_step_4_title">Ketuk tersamar</string>
     <string name="tutorial_step_4_body">Buka untuk menyalin alamat, mengedit catatan, atau mematikannya.</string>
     <string name="tutorial_step_5_title">Buat tersamar baru</string>

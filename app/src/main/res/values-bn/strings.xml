@@ -150,7 +150,7 @@
     <string name="tutorial_step_2_title">অনুসন্ধান</string>
     <string name="tutorial_step_2_body">নাম, ডোমেইন বা নোট দ্বারা যেকোনো মাস্ক খুঁজুন।</string>
     <string name="tutorial_step_3_title">ফিল্টার</string>
-    <string name="tutorial_step_3_body">শুধুমাত্র সক্রিয়, বন্ধ বা আর্কাইভ করা মাস্ক দেখান।</string>
+    <string name="tutorial_step_3_body">শুধুমাত্র পিন করা, সক্রিয়, বন্ধ বা আর্কাইভ করা মাস্ক দেখান।</string>
     <string name="tutorial_step_4_title">একটি মাস্ক ট্যাপ করুন</string>
     <string name="tutorial_step_4_body">এটি খুলুন ঠিকানা কপি করতে, নোট সম্পাদনা করতে বা এটি বন্ধ করতে।</string>
     <string name="tutorial_step_5_title">নতুন মাস্ক তৈরি করুন</string>

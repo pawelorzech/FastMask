@@ -26,4 +26,6 @@
     <string name="list_section_pinned">पिन किए गए</string>
     <string name="action_pin">पिन करें</string>
     <string name="action_unpin">अनपिन करें</string>
+    <string name="email_list_no_pinned_title">कोई पिन किया गया मास्क नहीं</string>
+    <string name="email_list_no_pinned_body">मास्क को ऊपर रखने के लिए पंक्ति के मेनू या विवरण स्क्रीन से पिन करें।</string>
 </resources>

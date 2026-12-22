@@ -26,4 +26,6 @@
     <string name="list_section_pinned">Angeheftet</string>
     <string name="action_pin">Anheften</string>
     <string name="action_unpin">Lösen</string>
+    <string name="email_list_no_pinned_title">Keine angehefteten Masken</string>
+    <string name="email_list_no_pinned_body">Heften Sie Masken über das Zeilenmenü oder die Detailansicht an, um sie oben zu halten.</string>
 </resources>

@@ -26,4 +26,6 @@
     <string name="list_section_pinned">পিন করা</string>
     <string name="action_pin">পিন করুন</string>
     <string name="action_unpin">আনপিন করুন</string>
+    <string name="email_list_no_pinned_title">কোনো পিন করা মাস্ক নেই</string>
+    <string name="email_list_no_pinned_body">শীর্ষে রাখতে সারির মেনু বা বিবরণ স্ক্রিন থেকে মাস্ক পিন করুন।</string>
 </resources>

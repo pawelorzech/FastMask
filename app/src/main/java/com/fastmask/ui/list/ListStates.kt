@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ContainedLoadingIndicator
@@ -108,6 +109,20 @@ internal fun NoMatchesBlock(
     allMatchesCount: Int = 0,
     onShowAll: () -> Unit = {},
 ) {
+    if (selectedFilter == EmailFilter.PINNED && !hasQuery) {
+        StateBlock(
+            icon = Icons.Filled.PushPin,
+            title = stringResource(R.string.email_list_no_pinned_title),
+            body = stringResource(R.string.email_list_no_pinned_body),
+            contentPadding = ListStatePadding,
+            action = {
+                FilledTonalButton(onClick = onShowAll) {
+                    Text(stringResource(R.string.email_list_show_all))
+                }
+            },
+        )
+        return
+    }
     val trimmedQuery = query.trim()
     val hasFilter = selectedFilter != EmailFilter.ALL
     val filterLabel = stringResource(selectedFilter.labelRes)

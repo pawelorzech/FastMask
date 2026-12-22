@@ -150,7 +150,7 @@
     <string name="tutorial_step_2_title">搜索</string>
     <string name="tutorial_step_2_body">按名称、域名或备注查找任何隐藏邮箱。</string>
     <string name="tutorial_step_3_title">筛选</string>
-    <string name="tutorial_step_3_body">仅显示活跃、关闭或已归档的隐藏邮箱。</string>
+    <string name="tutorial_step_3_body">仅显示已置顶、活跃、关闭或已归档的隐藏邮箱。</string>
     <string name="tutorial_step_4_title">点击隐藏邮箱</string>
     <string name="tutorial_step_4_body">打开以复制地址、编辑备注或关闭它。</string>
     <string name="tutorial_step_5_title">创建新的隐藏邮箱</string>

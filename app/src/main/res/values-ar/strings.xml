@@ -150,7 +150,7 @@
     <string name="tutorial_step_2_title">البحث</string>
     <string name="tutorial_step_2_body">ابحث عن أي بريد مقنّع حسب الاسم أو النطاق أو الملاحظة.</string>
     <string name="tutorial_step_3_title">التصفية</string>
-    <string name="tutorial_step_3_body">عرض البريد المقنّع النشط أو المعطّل أو المؤرشفة فقط.</string>
+    <string name="tutorial_step_3_body">عرض البريد المقنّع المثبّت أو النشط أو المعطّل أو المؤرشف فقط.</string>
     <string name="tutorial_step_4_title">انقر على البريد المقنّع</string>
     <string name="tutorial_step_4_body">افتحه لنسخ العنوان أو تعديل الملاحظات أو إيقافه.</string>
     <string name="tutorial_step_5_title">إنشاء بريد مقنّع جديد</string>
