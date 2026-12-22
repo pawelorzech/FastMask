@@ -248,6 +248,9 @@
     <string name="shortcut_quick_mask_long">マスクアドレスを作成</string>
     <string name="quick_mask_channel_name">クイックマスク</string>
     <string name="quick_mask_channel_description">タイルまたはショートカットから作成したマスクを通知します。</string>
+    <string name="quick_mask_creating_subtitle">作成中…</string>
+    <string name="quick_mask_creating_title">マスクを作成中…</string>
+    <string name="quick_mask_sign_in">ログイン</string>
     <string name="quick_mask_created_title">マスクを作成しました</string>
     <string name="quick_mask_created_body">アドレスをクリップボードにコピーしました</string>
     <string name="quick_mask_open">開く</string>

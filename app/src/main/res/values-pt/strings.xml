@@ -252,6 +252,9 @@
     <string name="shortcut_quick_mask_long">Criar um endereço mascarado</string>
     <string name="quick_mask_channel_name">Máscara rápida</string>
     <string name="quick_mask_channel_description">Confirma uma máscara criada a partir do mosaico ou do atalho.</string>
+    <string name="quick_mask_creating_subtitle">Criando…</string>
+    <string name="quick_mask_creating_title">Criando máscara…</string>
+    <string name="quick_mask_sign_in">Entrar</string>
     <string name="quick_mask_created_title">Máscara criada</string>
     <string name="quick_mask_created_body">Endereço copiado para a área de transferência</string>
     <string name="quick_mask_open">Abrir</string>

@@ -252,6 +252,9 @@
     <string name="shortcut_quick_mask_long">Créer une adresse masquée</string>
     <string name="quick_mask_channel_name">Masque rapide</string>
     <string name="quick_mask_channel_description">Confirme un masque créé depuis la tuile ou le raccourci.</string>
+    <string name="quick_mask_creating_subtitle">Création…</string>
+    <string name="quick_mask_creating_title">Création du masque…</string>
+    <string name="quick_mask_sign_in">Connexion</string>
     <string name="quick_mask_created_title">Masque créé</string>
     <string name="quick_mask_created_body">Adresse copiée dans le presse-papiers</string>
     <string name="quick_mask_open">Ouvrir</string>

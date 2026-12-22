@@ -33,6 +33,12 @@ enum class UndoOutcome { DONE, FAILED, UNCONFIRMED }
  */
 enum class LabelOutcome { SAVED, FAILED, UNCONFIRMED }
 
+/**
+ * Recovery action offered on a Quick Mask failure notification alongside tapping
+ * the notification body (which always opens FastMask behind AppLockGate).
+ */
+enum class FailureRecovery { RETRY, SIGN_IN, OPEN_APP }
+
 @Singleton
 class QuickMaskNotifier @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -127,11 +133,77 @@ class QuickMaskNotifier @Inject constructor(
             .build()
     }
 
-    fun showFailure(@StringRes messageRes: Int) {
+    /**
+     * Posts a silent, ongoing, indeterminate progress notification on its own
+     * slot while background Quick Mask creation is in flight. When notifications
+     * are unavailable and [fallbackToToast] is true (shortcut / widget launches),
+     * displays a short progress toast so the tap still gives visible feedback.
+     */
+    @android.annotation.SuppressLint("MissingPermission") // guarded by canPost()
+    fun showCreating(fallbackToToast: Boolean = false): Boolean {
+        val title = context.getString(R.string.quick_mask_creating_title)
+        val manager = NotificationManagerCompat.from(context)
+        if (!canPost(manager)) {
+            if (fallbackToToast) {
+                showToast(title)
+            }
+            return false
+        }
+
+        ensureChannel()
+        val progressNotification = notification(title = title, text = null)
+            .setAutoCancel(false)
+            .setOngoing(true)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setProgress(0, 0, true)
+            .build()
+        manager.notify(QuickMaskSlot.CREATING.notificationId, progressNotification)
+        return true
+    }
+
+    /** Clears the in-flight progress notification once creation settles or cancels. */
+    fun cancelCreating() {
+        NotificationManagerCompat.from(context).cancel(QuickMaskSlot.CREATING.notificationId)
+    }
+
+    fun showFailure(
+        @StringRes messageRes: Int,
+        recovery: FailureRecovery = FailureRecovery.OPEN_APP,
+    ) {
         val message = context.getString(messageRes)
         postOrToast(QuickMaskSlot.FAILURE.notificationId, fallbackMessage = message) {
-            notification(title = context.getString(R.string.app_name), text = message).build()
+            val openPendingIntent = createAppPendingIntent(context, QuickMaskSlot.FAILURE)
+            val builder = notification(
+                title = context.getString(R.string.app_name),
+                text = message,
+                contentIntent = openPendingIntent,
+            )
+            when (recovery) {
+                FailureRecovery.RETRY -> builder.addAction(
+                    R.drawable.ic_quick_mask,
+                    context.getString(R.string.error_retry),
+                    createRetryPendingIntent(context),
+                )
+                FailureRecovery.SIGN_IN -> builder.addAction(
+                    R.drawable.ic_quick_mask,
+                    context.getString(R.string.quick_mask_sign_in),
+                    openPendingIntent,
+                )
+                FailureRecovery.OPEN_APP -> builder.addAction(
+                    R.drawable.ic_quick_mask,
+                    context.getString(R.string.quick_mask_open),
+                    openPendingIntent,
+                )
+            }
+            builder.build()
         }
+    }
+
+    /** Dismisses the active failure notification (e.g. when the user taps Retry). */
+    internal fun cancelFailure() {
+        NotificationManagerCompat.from(context).cancel(QuickMaskSlot.FAILURE.notificationId)
     }
 
     /** Dismisses only this mask's "Mask created" notification. */

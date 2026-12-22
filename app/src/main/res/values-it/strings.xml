@@ -252,6 +252,9 @@
     <string name="shortcut_quick_mask_long">Crea un indirizzo mascherato</string>
     <string name="quick_mask_channel_name">Maschera rapida</string>
     <string name="quick_mask_channel_description">Conferma una maschera creata dal riquadro o dalla scorciatoia.</string>
+    <string name="quick_mask_creating_subtitle">Creazione…</string>
+    <string name="quick_mask_creating_title">Creazione maschera…</string>
+    <string name="quick_mask_sign_in">Accedi</string>
     <string name="quick_mask_created_title">Maschera creata</string>
     <string name="quick_mask_created_body">Indirizzo copiato negli appunti</string>
     <string name="quick_mask_open">Apri</string>

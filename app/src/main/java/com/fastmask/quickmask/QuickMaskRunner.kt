@@ -11,8 +11,10 @@ import com.fastmask.core.runSuspendCatching
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.core.IoDispatcher
+import com.fastmask.domain.error.AuthRejectedException
 import com.fastmask.domain.repository.NotificationPromptSetting
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -93,13 +95,15 @@ class QuickMaskRunner internal constructor(
     private val scope: CoroutineScope =
         CoroutineScope(SupervisorJob() + dispatcher + crashGuard)
 
-    // A Quick Settings tile gives no feedback until the notification arrives, so
-    // impatient taps would otherwise create several real masks that share one
-    // notification. Post-unlock resumes that arrive while a launch or handoff is
-    // still winding down are queued behind it so the handoff is never dropped.
+    // Prevents duplicate mask creation from impatient taps while a request is in
+    // flight. Post-unlock resumes that arrive while a launch or handoff is still
+    // winding down are queued behind it so the handoff is never dropped.
     private val createLock = Any()
     private var createInFlight = false
     private var queuedAuthenticatedCreate = false
+
+    private val _isCreating = MutableStateFlow(false)
+    val isCreating: StateFlow<Boolean> = _isCreating.asStateFlow()
 
     private val nextPostUnlockDeliveryId = AtomicLong(0)
     private val _postUnlockState = MutableStateFlow<QuickMaskPostUnlockState>(QuickMaskPostUnlockState.Idle)
@@ -133,9 +137,30 @@ class QuickMaskRunner internal constructor(
         synchronized(undoneLock) { undoneIds.remove(id) }
     }
 
-    fun createFromTile(handOff: AppHandOff) = launchCreate(handOff)
+    fun createFromTile(handOff: AppHandOff) {
+        launchCreate(handOff = handOff, toastFallbackOnProgress = false)
+    }
 
-    fun createFromShortcut() = launchCreate { pendingQuickMaskNonce ->
+    fun createFromShortcut() {
+        launchCreate(handOff = shortcutHandOff(), toastFallbackOnProgress = true)
+    }
+
+    /**
+     * Dismisses the failure notification and re-runs Quick Mask creation within
+     * [QuickMaskRetryReceiver.RETRY_TIMEOUT_MS]. The returned [Job] completes
+     * once the attempt settles or times out so the receiver can finish its
+     * `BroadcastReceiver.goAsync()` result safely.
+     */
+    fun retry(): Job {
+        notifier.cancelFailure()
+        return launchCreate(
+            handOff = shortcutHandOff(),
+            toastFallbackOnProgress = false,
+            timeoutMs = QuickMaskRetryReceiver.RETRY_TIMEOUT_MS,
+        )
+    }
+
+    private fun shortcutHandOff(): AppHandOff = AppHandOff { pendingQuickMaskNonce ->
         val intent = if (pendingQuickMaskNonce != null) {
             createPendingQuickMaskLaunchIntent(context, pendingQuickMaskNonce)
         } else {
@@ -164,6 +189,9 @@ class QuickMaskRunner internal constructor(
                 true
             }
         }
+        if (startNow) {
+            _isCreating.value = true
+        }
         _postUnlockState.value = QuickMaskPostUnlockState.Creating
         if (startNow) {
             launchAuthenticatedCreate()
@@ -171,18 +199,44 @@ class QuickMaskRunner internal constructor(
         return true
     }
 
-    private fun launchCreate(handOff: AppHandOff) {
+    private fun launchCreate(
+        handOff: AppHandOff,
+        toastFallbackOnProgress: Boolean,
+        timeoutMs: Long? = null,
+    ): Job {
         synchronized(createLock) {
-            if (createInFlight) return
+            if (createInFlight) return Job().apply { complete() }
             createInFlight = true
         }
-        scope.launch {
+        _isCreating.value = true
+        notifier.showCreating(fallbackToToast = toastFallbackOnProgress)
+        return scope.launch {
+            var progressCleared = false
+            fun clearProgress() {
+                if (!progressCleared) {
+                    progressCleared = true
+                    notifier.cancelCreating()
+                }
+            }
             try {
                 // Swallowing cancellation could post a stale failure after Android
-                // has cancelled the work.
-                val result = runSuspendCatching { quickMaskCreator.create() }
-                    .getOrElse { throwable -> QuickMaskResult.Failed(cause = throwable) }
+                // has cancelled the work, while a retry timeout maps to a retryable
+                // network failure so the user can try again.
+                val result = try {
+                    if (timeoutMs != null) {
+                        withTimeout(timeoutMs) { quickMaskCreator.create() }
+                    } else {
+                        quickMaskCreator.create()
+                    }
+                } catch (timeout: TimeoutCancellationException) {
+                    QuickMaskResult.Failed(cause = IOException("Quick mask retry timed out", timeout))
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (throwable: Throwable) {
+                    QuickMaskResult.Failed(cause = throwable)
+                }
 
+                clearProgress()
                 when (result) {
                     is QuickMaskResult.Created -> deliverCreated(result)
                     // Nothing was created on any of these. Signing in and leaving
@@ -198,6 +252,7 @@ class QuickMaskRunner internal constructor(
                     is QuickMaskResult.Failed -> notifyFailure(result.cause)
                 }
             } finally {
+                clearProgress()
                 if (finishCreateStep()) {
                     launchAuthenticatedCreate()
                 }
@@ -258,6 +313,9 @@ class QuickMaskRunner internal constructor(
                 createInFlight = false
                 false
             }
+        }
+        if (!runQueued) {
+            _isCreating.value = false
         }
         if (resetPostUnlockIfUnsettled && !runQueued) {
             _postUnlockState.compareAndSet(
@@ -364,9 +422,15 @@ class QuickMaskRunner internal constructor(
         }
     }
 
+    private fun classifyFailureRecovery(throwable: Throwable?): FailureRecovery = when {
+        throwable is AuthRejectedException -> FailureRecovery.SIGN_IN
+        ErrorMessages.isRetryable(throwable) -> FailureRecovery.RETRY
+        else -> FailureRecovery.OPEN_APP
+    }
+
     private fun notifyFailure(throwable: Throwable?): Int {
         val messageRes = ErrorMessages.messageRes(throwable, R.string.error_create_mask)
-        notifier.showFailure(messageRes)
+        notifier.showFailure(messageRes, classifyFailureRecovery(throwable))
         return messageRes
     }
 

@@ -46,8 +46,10 @@ internal sealed interface QuickMaskSlot {
         override val openRequestCode = 7_302
     }
 
-    data object FAILURE : QuickMaskSlot {
+    data object FAILURE : OpensApp {
         override val notificationId = 7_304
+        override val openRequestCode = 7_303
+        const val retryRequestCode = 7_310
     }
 
     /**
@@ -66,8 +68,13 @@ internal sealed interface QuickMaskSlot {
         override val openRequestCode = 7_308
     }
 
+    /** Silent ongoing progress notification while background Quick Mask creation is in flight. */
+    data object CREATING : QuickMaskSlot {
+        override val notificationId = 7_309
+    }
+
     companion object {
-        val all: List<QuickMaskSlot> = listOf(TILE_HAND_OFF, FAILURE, UNDO_RESULT, CREATED_OPEN)
+        val all: List<QuickMaskSlot> = listOf(TILE_HAND_OFF, FAILURE, UNDO_RESULT, CREATED_OPEN, CREATING)
     }
 }
 
@@ -406,5 +413,19 @@ internal fun createUndoPendingIntent(context: Context, maskId: String): PendingI
         Intent(context, QuickMaskUndoReceiver::class.java)
             .setData(Uri.Builder().scheme("fastmask").authority("quickmask-undo").appendPath(maskId).build())
             .putExtra(EXTRA_QUICK_MASK_ID, maskId),
+        QUICK_MASK_PENDING_FLAGS,
+    )
+
+/**
+ * Explicit immutable broadcast PendingIntent for retrying a failed Quick Mask
+ * creation from the failure notification. [QuickMaskRetryReceiver] stays
+ * `android:exported="false"`.
+ */
+internal fun createRetryPendingIntent(context: Context): PendingIntent =
+    PendingIntent.getBroadcast(
+        context,
+        QuickMaskSlot.FAILURE.retryRequestCode,
+        Intent(context, QuickMaskRetryReceiver::class.java)
+            .setData(Uri.Builder().scheme("fastmask").authority("quickmask-retry").build()),
         QUICK_MASK_PENDING_FLAGS,
     )

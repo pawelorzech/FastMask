@@ -248,6 +248,9 @@
     <string name="shortcut_quick_mask_long">마스크 주소 생성</string>
     <string name="quick_mask_channel_name">빠른 마스크</string>
     <string name="quick_mask_channel_description">타일이나 바로가기로 만든 마스크를 알려줍니다.</string>
+    <string name="quick_mask_creating_subtitle">만드는 중…</string>
+    <string name="quick_mask_creating_title">마스크 만드는 중…</string>
+    <string name="quick_mask_sign_in">로그인</string>
     <string name="quick_mask_created_title">마스크 생성됨</string>
     <string name="quick_mask_created_body">주소를 클립보드에 복사했습니다</string>
     <string name="quick_mask_open">열기</string>

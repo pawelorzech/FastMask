@@ -250,6 +250,9 @@
     <string name="shortcut_quick_mask_long">Gemaskeerd adres aanmaken</string>
     <string name="quick_mask_channel_name">Snel masker</string>
     <string name="quick_mask_channel_description">Bevestigt een masker dat via de tegel of de snelkoppeling is aangemaakt.</string>
+    <string name="quick_mask_creating_subtitle">Aanmaken…</string>
+    <string name="quick_mask_creating_title">Masker aanmaken…</string>
+    <string name="quick_mask_sign_in">Inloggen</string>
     <string name="quick_mask_created_title">Masker aangemaakt</string>
     <string name="quick_mask_created_body">Adres gekopieerd naar het klembord</string>
     <string name="quick_mask_open">Openen</string>

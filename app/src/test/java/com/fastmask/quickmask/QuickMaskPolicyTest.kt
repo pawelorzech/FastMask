@@ -133,9 +133,13 @@ class QuickMaskPolicyTest {
         val codes = QuickMaskSlot.all.flatMap {
             listOfNotNull(
                 (it as? QuickMaskSlot.OpensApp)?.openRequestCode,
+                (it as? QuickMaskSlot.FAILURE)?.retryRequestCode,
             )
         }
 
+        val failureOpensApp: QuickMaskSlot.OpensApp = QuickMaskSlot.FAILURE
+        assertTrue("FAILURE slot must be registered in QuickMaskSlot.all", failureOpensApp in QuickMaskSlot.all)
+        assertTrue("CREATING slot must be registered in QuickMaskSlot.all", QuickMaskSlot.CREATING in QuickMaskSlot.all)
         assertEquals("notification ids collide: $ids", ids.size, ids.toSet().size)
         assertEquals("request codes collide: $codes", codes.size, codes.toSet().size)
         assertEquals(
