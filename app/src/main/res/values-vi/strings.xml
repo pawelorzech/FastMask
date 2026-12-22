@@ -332,4 +332,30 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">Bao gồm mailto:</string>
     <string name="presentation_qr_code_cd">Mã QR cho %1$s</string>
+
+    <!-- Rotate mask -->
+    <string name="action_rotate_mask">Đổi mặt nạ</string>
+    <string name="email_detail_rotate_title">Đổi mặt nạ</string>
+    <string name="email_detail_rotate_subtitle">Tạo địa chỉ mới với cùng thông tin chi tiết.</string>
+    <string name="email_detail_rotate_old_address_label">Đang thay thế</string>
+    <string name="email_detail_rotate_metadata_section">Chi tiết được sao chép</string>
+    <string name="email_detail_rotate_prefix_label">Tiền tố</string>
+    <string name="email_detail_rotate_old_mask_section">Mặt nạ cũ</string>
+    <string name="email_detail_rotate_pause_now_title">Tạm dừng mặt nạ cũ ngay</string>
+    <string name="email_detail_rotate_pause_now_body">Ngừng nhận thư tới địa chỉ cũ ngay lập tức. Bạn có thể hoàn tác.</string>
+    <string name="email_detail_rotate_keep_active_title">Giữ mặt nạ cũ hoạt động để xác minh</string>
+    <string name="email_detail_rotate_keep_active_body">Tiếp tục nhận liên kết xác nhận trong khi chuyển đổi.</string>
+    <string name="email_detail_rotate_confirm">Đổi mặt nạ</string>
+    <string name="email_detail_rotate_error_create">Không thể tạo mặt nạ thay thế</string>
+    <string name="email_detail_rotate_paused_copied">Đã sao chép mặt nạ mới · đã tạm dừng mặt nạ cũ</string>
+    <string name="email_detail_rotate_paused">Đã tạo mặt nạ mới · đã tạm dừng mặt nạ cũ</string>
+    <string name="email_detail_rotate_kept_copied">Đã sao chép mặt nạ mới · giữ mặt nạ cũ hoạt động</string>
+    <string name="email_detail_rotate_kept">Đã tạo mặt nạ mới · giữ mặt nạ cũ hoạt động</string>
+    <string name="email_detail_rotate_partial_copied">Đã sao chép mặt nạ mới, nhưng mặt nạ cũ vẫn đang hoạt động</string>
+    <string name="email_detail_rotate_partial">Đã tạo mặt nạ mới, nhưng mặt nạ cũ vẫn đang hoạt động</string>
+    <string name="email_detail_rotate_pause_old_action">Tạm dừng cũ</string>
+    <string name="email_detail_rotate_old_paused">Đã tạm dừng mặt nạ cũ</string>
+    <string name="email_detail_rotate_old_restored">Đã khôi phục mặt nạ cũ</string>
+    <string name="email_detail_rotate_error_restore">Không thể khôi phục mặt nạ cũ</string>
+    <string name="email_detail_rotate_error_pause_old">Không thể tạm dừng mặt nạ cũ</string>
 </resources>

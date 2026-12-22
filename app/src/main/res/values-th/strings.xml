@@ -332,4 +332,30 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">รวม mailto:</string>
     <string name="presentation_qr_code_cd">รหัส QR สำหรับ %1$s</string>
+
+    <!-- Rotate mask -->
+    <string name="action_rotate_mask">เปลี่ยนมาสก์</string>
+    <string name="email_detail_rotate_title">เปลี่ยนมาสก์</string>
+    <string name="email_detail_rotate_subtitle">สร้างที่อยู่ใหม่ด้วยรายละเอียดเดิม</string>
+    <string name="email_detail_rotate_old_address_label">กำลังแทนที่</string>
+    <string name="email_detail_rotate_metadata_section">รายละเอียดที่คัดลอก</string>
+    <string name="email_detail_rotate_prefix_label">คำนำหน้า</string>
+    <string name="email_detail_rotate_old_mask_section">มาสก์เดิม</string>
+    <string name="email_detail_rotate_pause_now_title">หยุดมาสก์เดิมทันที</string>
+    <string name="email_detail_rotate_pause_now_body">หยุดรับเมลไปยังที่อยู่เดิมทันที สามารถเลิกทำได้</string>
+    <string name="email_detail_rotate_keep_active_title">เปิดมาสก์เดิมไว้เพื่อยืนยัน</string>
+    <string name="email_detail_rotate_keep_active_body">รับลิงก์ยืนยันต่อไปขณะเปลี่ยนอีเมล</string>
+    <string name="email_detail_rotate_confirm">เปลี่ยนมาสก์</string>
+    <string name="email_detail_rotate_error_create">ไม่สามารถสร้างมาสก์ใหม่ได้</string>
+    <string name="email_detail_rotate_paused_copied">คัดลอกมาสก์ใหม่แล้ว · หยุดมาสก์เดิมแล้ว</string>
+    <string name="email_detail_rotate_paused">สร้างมาสก์ใหม่แล้ว · หยุดมาสก์เดิมแล้ว</string>
+    <string name="email_detail_rotate_kept_copied">คัดลอกมาสก์ใหม่แล้ว · เปิดมาสก์เดิมไว้</string>
+    <string name="email_detail_rotate_kept">สร้างมาสก์ใหม่แล้ว · เปิดมาสก์เดิมไว้</string>
+    <string name="email_detail_rotate_partial_copied">คัดลอกมาสก์ใหม่แล้ว แต่มาสก์เดิมยังเปิดอยู่</string>
+    <string name="email_detail_rotate_partial">สร้างมาสก์ใหม่แล้ว แต่มาสก์เดิมยังเปิดอยู่</string>
+    <string name="email_detail_rotate_pause_old_action">หยุดมาสก์เดิม</string>
+    <string name="email_detail_rotate_old_paused">หยุดมาสก์เดิมแล้ว</string>
+    <string name="email_detail_rotate_old_restored">กู้คืนมาสก์เดิมแล้ว</string>
+    <string name="email_detail_rotate_error_restore">ไม่สามารถกู้คืนมาสก์เดิมได้</string>
+    <string name="email_detail_rotate_error_pause_old">ไม่สามารถหยุดมาสก์เดิมได้</string>
 </resources>

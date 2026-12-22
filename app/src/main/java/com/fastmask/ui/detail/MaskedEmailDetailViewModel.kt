@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fastmask.R
+import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.MaskedEmailMetadata
@@ -48,6 +49,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
     private var generation = 0
 
     private var lastFailedOperation: FailedOperation? = null
+    private val inFlightOldMaskUpdates = mutableSetOf<String>()
 
     val emailId: String
         get() = currentEmailId
@@ -212,7 +214,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
 
     fun retryError() {
         val state = _uiState.value
-        if (currentEmailId.isEmpty() || state.isUpdating || state.isDeleting) return
+        if (currentEmailId.isEmpty() || state.isUpdating || state.isDeleting || state.isRotating) return
         val failed = lastFailedOperation
         if (failed == null) {
             dismissError()
@@ -368,8 +370,9 @@ class MaskedEmailDetailViewModel @Inject constructor(
     }
 
     fun discardEdits() {
-        // A save or delete in flight owns the draft; the UI disables Cancel then, and so must we.
-        if (_uiState.value.isUpdating || _uiState.value.isDeleting) return
+        // A save, delete, or rotation in flight owns the state; the UI disables Cancel then, and so must we.
+        val state = _uiState.value
+        if (state.isUpdating || state.isDeleting || state.isRotating) return
         lastFailedOperation = null
         clearSavedDrafts()
         _uiState.update {
@@ -391,7 +394,8 @@ class MaskedEmailDetailViewModel @Inject constructor(
 
     fun togglePin() {
         val targetId = currentEmailId
-        if (targetId.isEmpty() || _uiState.value.email?.state == EmailState.DELETED) return
+        val state = _uiState.value
+        if (targetId.isEmpty() || state.email?.state == EmailState.DELETED || state.isDeleting || state.isRotating) return
         viewModelScope.launch(QuietWriteFailure) {
             pinnedMasksRepository.togglePinned(targetId)
         }
@@ -433,7 +437,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
     ) {
         val targetId = currentEmailId
         val state = _uiState.value
-        if (targetId.isEmpty() || state.isUpdating || state.isDeleting) return
+        if (targetId.isEmpty() || state.isUpdating || state.isDeleting || state.isRotating) return
         val requestGeneration = generation
         lastFailedOperation = null
         _uiState.update { it.copy(updateOperation = operation, error = null) }
@@ -507,7 +511,8 @@ class MaskedEmailDetailViewModel @Inject constructor(
 
     fun delete() {
         val targetId = currentEmailId
-        if (targetId.isEmpty() || _uiState.value.isDeleting || _uiState.value.isUpdating) return
+        val state = _uiState.value
+        if (targetId.isEmpty() || state.isDeleting || state.isUpdating || state.isRotating) return
         val requestGeneration = generation
         // Sampled before the call: a reload landing while the request is in flight must not
         // turn "was DISABLED" into whatever the screen shows afterwards.
@@ -543,6 +548,173 @@ class MaskedEmailDetailViewModel @Inject constructor(
             )
         }
     }
+
+    fun openRotateSheet() {
+        val state = _uiState.value
+        val email = state.email ?: return
+        if (
+            currentEmailId.isEmpty() ||
+            email.state == EmailState.DELETED ||
+            state.isUpdating ||
+            state.isDeleting ||
+            state.isRotating ||
+            state.hasChanges
+        ) {
+            return
+        }
+        _uiState.update {
+            it.copy(
+                rotation = RotateMaskUiState(
+                    isOpen = true,
+                    mode = RotateOldMaskMode.PAUSE_NOW,
+                    isRotating = false,
+                    error = null,
+                ),
+            )
+        }
+    }
+
+    fun dismissRotateSheet() {
+        if (_uiState.value.isRotating) return
+        _uiState.update { it.copy(rotation = RotateMaskUiState()) }
+    }
+
+    fun selectRotateMode(mode: RotateOldMaskMode) {
+        if (_uiState.value.isRotating) return
+        _uiState.update { it.copy(rotation = it.rotation.copy(mode = mode)) }
+    }
+
+    fun dismissRotateError() {
+        _uiState.update {
+            if (it.rotation.error == null) it else it.copy(rotation = it.rotation.copy(error = null))
+        }
+    }
+
+    fun confirmRotate() {
+        val targetId = currentEmailId
+        val state = _uiState.value
+        val sourceEmail = state.email ?: return
+        if (
+            targetId.isEmpty() ||
+            sourceEmail.state == EmailState.DELETED ||
+            state.isUpdating ||
+            state.isDeleting ||
+            state.isRotating ||
+            state.hasChanges
+        ) {
+            return
+        }
+        val requestGeneration = generation
+        val oldId = sourceEmail.id
+        val oldPreviousState = sourceEmail.state
+        val wasPinned = state.isPinned
+        val mode = state.rotation.mode
+        val createParams = CreateMaskedEmailParams(
+            state = EmailState.ENABLED,
+            forDomain = sourceEmail.forDomain,
+            description = sourceEmail.description,
+            emailPrefix = sourceEmail.emailPrefix,
+            url = sourceEmail.url,
+        )
+
+        _uiState.update { it.copy(rotation = it.rotation.copy(isRotating = true, error = null)) }
+
+        viewModelScope.launch {
+            maskedEmailRepository.createMaskedEmail(createParams).fold(
+                onSuccess = { created ->
+                    if (wasPinned) {
+                        runCatching {
+                            pinnedMasksRepository.setPinned(created.id, true)
+                            pinnedMasksRepository.setPinned(oldId, false)
+                        }
+                    }
+
+                    var oldMaskPaused = false
+                    var oldMaskPauseFailed = false
+                    if (mode == RotateOldMaskMode.PAUSE_NOW) {
+                        val pauseResult = maskedEmailRepository.updateMaskedEmail(
+                            oldId,
+                            UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                        )
+                        oldMaskPaused = pauseResult.isSuccess
+                        oldMaskPauseFailed = pauseResult.isFailure
+                    }
+
+                    if (targetId == currentEmailId && requestGeneration == generation) {
+                        _uiState.update { it.copy(rotation = RotateMaskUiState()) }
+                    }
+                    _events.send(
+                        MaskedEmailDetailEvent.Rotated(
+                            newEmailId = created.id,
+                            newEmailAddress = created.email,
+                            oldEmailId = oldId,
+                            oldPreviousState = oldPreviousState,
+                            oldMaskPaused = oldMaskPaused,
+                            oldMaskPauseFailed = oldMaskPauseFailed,
+                        ),
+                    )
+                },
+                onFailure = { error ->
+                    if (targetId != currentEmailId || requestGeneration != generation) return@fold
+                    val uiError = UiErrors.of(
+                        error,
+                        R.string.email_detail_rotate_error_create,
+                        retryable = true,
+                    )
+                    _uiState.update {
+                        it.copy(
+                            rotation = it.rotation.copy(
+                                isRotating = false,
+                                error = uiError,
+                            ),
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    fun undoRotatePause(oldEmailId: String, previousState: EmailState) {
+        if (oldEmailId.isBlank() || !inFlightOldMaskUpdates.add(oldEmailId)) return
+        viewModelScope.launch {
+            try {
+                maskedEmailRepository.updateMaskedEmail(
+                    oldEmailId,
+                    UpdateMaskedEmailParams(state = previousState),
+                ).fold(
+                    onSuccess = {
+                        _events.send(MaskedEmailDetailEvent.OldMaskRestored)
+                    },
+                    onFailure = {
+                        _events.send(MaskedEmailDetailEvent.OldMaskRestoreFailed)
+                    },
+                )
+            } finally {
+                inFlightOldMaskUpdates.remove(oldEmailId)
+            }
+        }
+    }
+
+    fun retryPauseOldMask(oldEmailId: String, previousState: EmailState) {
+        if (oldEmailId.isBlank() || !inFlightOldMaskUpdates.add(oldEmailId)) return
+        viewModelScope.launch {
+            try {
+                maskedEmailRepository.updateMaskedEmail(
+                    oldEmailId,
+                    UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                ).fold(
+                    onSuccess = {
+                        _events.send(MaskedEmailDetailEvent.OldMaskPaused(oldEmailId, previousState))
+                    },
+                    onFailure = {
+                        _events.send(MaskedEmailDetailEvent.OldMaskPauseFailed(oldEmailId, previousState))
+                    },
+                )
+            } finally {
+                inFlightOldMaskUpdates.remove(oldEmailId)
+            }
+        }
+    }
 }
 
 data class MaskedEmailDetailUiState(
@@ -556,8 +728,11 @@ data class MaskedEmailDetailUiState(
     val editedForDomain: String = "",
     val editedUrl: String = "",
     val error: UiError? = null,
+    val rotation: RotateMaskUiState = RotateMaskUiState(),
 ) {
     val isUpdating: Boolean get() = updateOperation != null
+
+    val isRotating: Boolean get() = rotation.isRotating
 
     val hasChanges: Boolean get() = pendingChanges != null
 
@@ -585,9 +760,33 @@ enum class MaskedEmailDetailUpdate {
     SAVE_CHANGES,
 }
 
+enum class RotateOldMaskMode {
+    PAUSE_NOW,
+    KEEP_ACTIVE,
+}
+
+data class RotateMaskUiState(
+    val isOpen: Boolean = false,
+    val mode: RotateOldMaskMode = RotateOldMaskMode.PAUSE_NOW,
+    val isRotating: Boolean = false,
+    val error: UiError? = null,
+)
+
 sealed class MaskedEmailDetailEvent {
     data object Updated : MaskedEmailDetailEvent()
     data class Deleted(val id: String, val previousState: EmailState) : MaskedEmailDetailEvent()
+    data class Rotated(
+        val newEmailId: String,
+        val newEmailAddress: String,
+        val oldEmailId: String,
+        val oldPreviousState: EmailState,
+        val oldMaskPaused: Boolean,
+        val oldMaskPauseFailed: Boolean,
+    ) : MaskedEmailDetailEvent()
+    data object OldMaskRestored : MaskedEmailDetailEvent()
+    data object OldMaskRestoreFailed : MaskedEmailDetailEvent()
+    data class OldMaskPaused(val oldEmailId: String, val previousState: EmailState) : MaskedEmailDetailEvent()
+    data class OldMaskPauseFailed(val oldEmailId: String, val previousState: EmailState) : MaskedEmailDetailEvent()
 }
 
 private const val KEY_EDITING = "isEditing"

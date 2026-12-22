@@ -93,6 +93,7 @@ fun MasksWorkspace(
     val adaptiveInfo = currentFastMaskAdaptiveInfo()
     val detailPane by workspaceViewModel.detailPane.collectAsStateWithLifecycle()
     val workspacePendingResult by workspaceViewModel.pendingListResult.collectAsStateWithLifecycle()
+    val workspacePendingRotationNotice by workspaceViewModel.pendingRotationNotice.collectAsStateWithLifecycle()
     val listUiState by listViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -109,7 +110,8 @@ fun MasksWorkspace(
         WorkspaceDetailPane.None -> false
     }
     fun isActivePaneBusy(): Boolean =
-        workspaceViewModel.detailPane.value is WorkspaceDetailPane.Create && createVm.uiState.value.isLoading
+        (workspaceViewModel.detailPane.value is WorkspaceDetailPane.Create && createVm.uiState.value.isLoading) ||
+            (workspaceViewModel.detailPane.value is WorkspaceDetailPane.Detail && detailVm.uiState.value.isRotating)
     val selectEmail: (String) -> Unit = { id ->
         if (!isActivePaneBusy()) {
             workspaceViewModel.requestSelectEmail(id, hasUnsavedChanges = activePaneHasUnsavedChanges())
@@ -319,6 +321,9 @@ fun MasksWorkspace(
                             onArchived = { id, previousState ->
                                 workspaceViewModel.onMaskArchived(id, previousState)
                             },
+                            onRotated = workspaceViewModel::onMaskRotated,
+                            pendingRotationNotice = workspacePendingRotationNotice,
+                            onRotationNoticeConsumed = workspaceViewModel::consumeRotationNotice,
                             onSignInFromBanner = onSignInFromBanner,
                             onReauthenticate = onReauthenticate,
                             showBackButton = detailStandsAlone,

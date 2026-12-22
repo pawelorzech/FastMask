@@ -1,0 +1,292 @@
+package com.fastmask.ui.detail
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.fastmask.R
+import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.ui.components.ButtonLoadingLabel
+import com.fastmask.ui.components.InlineErrorBanner
+import com.fastmask.ui.components.expressive.SegmentedGroup
+import com.fastmask.ui.components.expressive.SegmentedRow
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun RotateMaskBottomSheet(
+    email: MaskedEmail,
+    rotationState: RotateMaskUiState,
+    onSelectMode: (RotateOldMaskMode) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    onDismissError: () -> Unit,
+    onReauthenticate: () -> Unit,
+) {
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        confirmValueChange = { target ->
+            !rotationState.isRotating || target != SheetValue.Hidden
+        },
+    )
+    ModalBottomSheet(
+        onDismissRequest = { if (!rotationState.isRotating) onDismiss() },
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        RotateMaskSheetContent(
+            email = email,
+            rotationState = rotationState,
+            onSelectMode = onSelectMode,
+            onConfirm = onConfirm,
+            onDismiss = onDismiss,
+            onDismissError = onDismissError,
+            onReauthenticate = onReauthenticate,
+        )
+    }
+}
+
+@Composable
+internal fun RotateMaskSheetContent(
+    email: MaskedEmail,
+    rotationState: RotateMaskUiState,
+    onSelectMode: (RotateOldMaskMode) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    onDismissError: () -> Unit,
+    onReauthenticate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptic = LocalHapticFeedback.current
+    val dash = "—"
+    val metadataRows = listOf(
+        stringResource(R.string.email_detail_domain_label) to
+            (email.forDomain?.takeIf { it.isNotBlank() } ?: dash),
+        stringResource(R.string.email_detail_description_label) to
+            (email.description?.takeIf { it.isNotBlank() } ?: dash),
+        stringResource(R.string.email_detail_url_label) to
+            (email.url?.takeIf { it.isNotBlank() } ?: dash),
+        stringResource(R.string.email_detail_rotate_prefix_label) to
+            (email.emailPrefix?.takeIf { it.isNotBlank() } ?: dash),
+    )
+    val options = listOf(
+        Triple(
+            RotateOldMaskMode.PAUSE_NOW,
+            stringResource(R.string.email_detail_rotate_pause_now_title),
+            stringResource(R.string.email_detail_rotate_pause_now_body),
+        ),
+        Triple(
+            RotateOldMaskMode.KEEP_ACTIVE,
+            stringResource(R.string.email_detail_rotate_keep_active_title),
+            stringResource(R.string.email_detail_rotate_keep_active_body),
+        ),
+    )
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 24.dp)
+            .navigationBarsPadding(),
+    ) {
+        Text(
+            text = stringResource(R.string.email_detail_rotate_title),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = stringResource(R.string.email_detail_rotate_subtitle),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        SegmentedGroup(count = 1) {
+            SegmentedRow(
+                index = 0,
+                count = 1,
+                supporting = {
+                    Text(
+                        text = email.email,
+                        style = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+            ) {
+                Text(
+                    text = stringResource(R.string.email_detail_rotate_old_address_label),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        Text(
+            text = stringResource(R.string.email_detail_rotate_metadata_section),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        SegmentedGroup(count = metadataRows.size) { index ->
+            val (label, value) = metadataRows[index]
+            SegmentedRow(
+                index = index,
+                count = metadataRows.size,
+                supporting = {
+                    Text(
+                        text = value,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        Text(
+            text = stringResource(R.string.email_detail_rotate_old_mask_section),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 8.dp),
+        )
+        SegmentedGroup(
+            count = options.size,
+            modifier = Modifier.selectableGroup(),
+        ) { index ->
+            val (mode, title, body) = options[index]
+            val selected = rotationState.mode == mode
+            SegmentedRow(
+                index = index,
+                count = options.size,
+                selected = selected,
+                onClick = if (rotationState.isRotating) {
+                    null
+                } else {
+                    {
+                        haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                        onSelectMode(mode)
+                    }
+                },
+                containerColor = if (selected) {
+                    MaterialTheme.colorScheme.secondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainer
+                },
+                supporting = {
+                    Text(
+                        text = body,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                },
+                trailing = {
+                    RadioButton(
+                        selected = selected,
+                        onClick = null,
+                        enabled = !rotationState.isRotating,
+                    )
+                },
+            ) {
+                Text(
+                    text = title,
+                    fontWeight = if (selected) FontWeight.Medium else null,
+                )
+            }
+        }
+
+        rotationState.error?.let { error ->
+            Spacer(Modifier.height(12.dp))
+            InlineErrorBanner(
+                error = error,
+                onRetry = { if (!rotationState.isRotating) onConfirm() },
+                onReauthenticate = onReauthenticate,
+                onDismiss = onDismissError,
+            )
+        }
+
+        Spacer(Modifier.height(20.dp))
+
+        val buttonHeight = ButtonDefaults.MediumContainerHeight
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedButton(
+                onClick = onDismiss,
+                enabled = !rotationState.isRotating,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = buttonHeight),
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight),
+            ) {
+                Text(
+                    text = stringResource(R.string.action_cancel),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            Button(
+                onClick = onConfirm,
+                enabled = !rotationState.isRotating,
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = buttonHeight),
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight),
+            ) {
+                ButtonLoadingLabel(
+                    loading = rotationState.isRotating,
+                    loadingDescription = stringResource(R.string.state_working),
+                    label = stringResource(R.string.email_detail_rotate_confirm),
+                    icon = Icons.Filled.Autorenew,
+                    iconSize = ButtonDefaults.iconSizeFor(buttonHeight),
+                    iconSpacing = ButtonDefaults.iconSpacingFor(buttonHeight),
+                    textStyle = MaterialTheme.typography.titleMedium,
+                )
+            }
+        }
+    }
+}

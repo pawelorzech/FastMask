@@ -1198,6 +1198,243 @@ class MaskedEmailDetailViewModelTest {
         assertEquals(false, viewModel.uiState.value.isPinned)
         assertTrue(pinnedRepo.pinnedIds.value.isEmpty())
     }
+
+    // --- rotate mask -------------------------------------------------------
+
+    @Test
+    fun `rotate with pause old now clones metadata, pauses old mask, transfers pin, and never destroys`() = runTest {
+        val source = mask(
+            id = "m1",
+            state = EmailState.ENABLED,
+            forDomain = "https://shop.example",
+            description = "Shopping",
+            url = "https://shop.example/account",
+            emailPrefix = "shop_user",
+        )
+        val repo = FakeMaskedEmailRepository(emails = listOf(source))
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1"))
+        val viewModel = vm(repo, "m1", pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailDetailEvent>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect(events::add) }
+
+        viewModel.openRotateSheet()
+        assertTrue(viewModel.uiState.value.rotation.isOpen)
+        assertEquals(RotateOldMaskMode.PAUSE_NOW, viewModel.uiState.value.rotation.mode)
+
+        viewModel.confirmRotate()
+        advanceUntilIdle()
+        job.cancel()
+
+        assertEquals(1, repo.createCalls)
+        assertEquals(EmailState.ENABLED, repo.lastCreateParams?.state)
+        assertEquals("https://shop.example", repo.lastCreateParams?.forDomain)
+        assertEquals("Shopping", repo.lastCreateParams?.description)
+        assertEquals("https://shop.example/account", repo.lastCreateParams?.url)
+        assertEquals("shop_user", repo.lastCreateParams?.emailPrefix)
+
+        assertEquals(1, repo.updateCalls)
+        assertEquals("m1", repo.lastUpdateId)
+        assertEquals(EmailState.DISABLED, repo.lastUpdateParams?.state)
+        assertEquals(0, repo.destroyCalls)
+        assertEquals(0, repo.archiveCalls)
+
+        assertEquals(setOf("created"), pinnedRepo.pinnedIds.value)
+        assertEquals(false, viewModel.uiState.value.rotation.isOpen)
+        assertEquals(false, viewModel.uiState.value.isRotating)
+
+        val rotated = events.single() as MaskedEmailDetailEvent.Rotated
+        assertEquals("created", rotated.newEmailId)
+        assertEquals("created@fastmail.com", rotated.newEmailAddress)
+        assertEquals("m1", rotated.oldEmailId)
+        assertEquals(EmailState.ENABLED, rotated.oldPreviousState)
+        assertTrue(rotated.oldMaskPaused)
+        assertEquals(false, rotated.oldMaskPauseFailed)
+    }
+
+    @Test
+    fun `rotate with keep old active creates replacement, transfers pin, and leaves old mask untouched`() = runTest {
+        val source = mask(
+            id = "m1",
+            state = EmailState.ENABLED,
+            forDomain = "https://bank.example",
+            description = "Banking",
+            url = "https://bank.example/settings",
+            emailPrefix = "bank",
+        )
+        val repo = FakeMaskedEmailRepository(emails = listOf(source))
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1"))
+        val viewModel = vm(repo, "m1", pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailDetailEvent>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect(events::add) }
+
+        viewModel.openRotateSheet()
+        viewModel.selectRotateMode(RotateOldMaskMode.KEEP_ACTIVE)
+        viewModel.confirmRotate()
+        advanceUntilIdle()
+        job.cancel()
+
+        assertEquals(1, repo.createCalls)
+        assertEquals(0, repo.updateCalls)
+        assertEquals(0, repo.destroyCalls)
+        assertEquals(setOf("created"), pinnedRepo.pinnedIds.value)
+
+        val rotated = events.single() as MaskedEmailDetailEvent.Rotated
+        assertEquals("created", rotated.newEmailId)
+        assertEquals("m1", rotated.oldEmailId)
+        assertEquals(false, rotated.oldMaskPaused)
+        assertEquals(false, rotated.oldMaskPauseFailed)
+    }
+
+    @Test
+    fun `rotate unpinned mask does not pin replacement`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val pinnedRepo = FakePinnedMasksRepository()
+        val viewModel = vm(repo, "m1", pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        viewModel.openRotateSheet()
+        viewModel.confirmRotate()
+        advanceUntilIdle()
+
+        assertTrue(pinnedRepo.pinnedIds.value.isEmpty())
+    }
+
+    @Test
+    fun `undoRotatePause restores old mask to ENABLED or PENDING`() = runTest {
+        for (previousState in listOf(EmailState.ENABLED, EmailState.PENDING)) {
+            val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.DISABLED)))
+            val viewModel = vm(repo, "m1")
+            advanceUntilIdle()
+
+            val events = mutableListOf<MaskedEmailDetailEvent>()
+            val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect(events::add) }
+
+            viewModel.undoRotatePause("m1", previousState)
+            advanceUntilIdle()
+            job.cancel()
+
+            assertEquals(1, repo.updateCalls)
+            assertEquals("m1", repo.lastUpdateId)
+            assertEquals(previousState, repo.lastUpdateParams?.state)
+            assertEquals(listOf(MaskedEmailDetailEvent.OldMaskRestored), events)
+        }
+    }
+
+    @Test
+    fun `create failure leaves old mask untouched and keeps retryable error in rotate sheet`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED))).apply {
+            createFailure = IOException("offline")
+        }
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1"))
+        val viewModel = vm(repo, "m1", pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        viewModel.openRotateSheet()
+        viewModel.confirmRotate()
+        advanceUntilIdle()
+
+        assertEquals(1, repo.createCalls)
+        assertEquals(0, repo.updateCalls)
+        assertEquals(setOf("m1"), pinnedRepo.pinnedIds.value)
+        assertTrue(viewModel.uiState.value.rotation.isOpen)
+        assertEquals(false, viewModel.uiState.value.isRotating)
+        assertNotNull(viewModel.uiState.value.rotation.error)
+        assertEquals(UiErrorAction.RETRY, viewModel.uiState.value.rotation.error?.action)
+
+        // Retrying after recovery succeeds.
+        repo.createFailure = null
+        viewModel.confirmRotate()
+        advanceUntilIdle()
+
+        assertEquals(2, repo.createCalls)
+        assertEquals(1, repo.updateCalls)
+        assertEquals(false, viewModel.uiState.value.rotation.isOpen)
+        assertEquals(setOf("created"), pinnedRepo.pinnedIds.value)
+    }
+
+    @Test
+    fun `partial failure opens new mask and retryPauseOldMask pauses without creating duplicates`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED))).apply {
+            updateFailure = IOException("pause timeout")
+        }
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1"))
+        val viewModel = vm(repo, "m1", pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailDetailEvent>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect(events::add) }
+
+        viewModel.openRotateSheet()
+        viewModel.confirmRotate()
+        advanceUntilIdle()
+
+        assertEquals(1, repo.createCalls)
+        assertEquals(1, repo.updateCalls)
+        assertEquals(setOf("created"), pinnedRepo.pinnedIds.value)
+        val rotated = events.single() as MaskedEmailDetailEvent.Rotated
+        assertEquals("created", rotated.newEmailId)
+        assertEquals(false, rotated.oldMaskPaused)
+        assertTrue(rotated.oldMaskPauseFailed)
+
+        // Retry pausing old mask: must NOT create another mask.
+        repo.updateFailure = null
+        viewModel.retryPauseOldMask(rotated.oldEmailId, rotated.oldPreviousState)
+        advanceUntilIdle()
+        job.cancel()
+
+        assertEquals(1, repo.createCalls)
+        assertEquals(2, repo.updateCalls)
+        assertEquals("m1", repo.lastUpdateId)
+        assertEquals(EmailState.DISABLED, repo.lastUpdateParams?.state)
+        assertEquals(
+            MaskedEmailDetailEvent.OldMaskPaused("m1", EmailState.ENABLED),
+            events.last(),
+        )
+    }
+
+    @Test
+    fun `rotate guards against double submit, deleted masks, and unsaved edits`() = runTest {
+        // Deleted mask cannot open rotate sheet.
+        val deletedRepo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.DELETED)))
+        val deletedVm = vm(deletedRepo, "m1")
+        advanceUntilIdle()
+        deletedVm.openRotateSheet()
+        assertEquals(false, deletedVm.uiState.value.rotation.isOpen)
+
+        // Dirty edits block opening rotate sheet and confirming rotation.
+        val dirtyRepo = FakeMaskedEmailRepository(emails = listOf(mask("m1", description = "orig")))
+        val dirtyVm = vm(dirtyRepo, "m1")
+        advanceUntilIdle()
+        dirtyVm.startEditing()
+        dirtyVm.onDescriptionChange("unsaved")
+        dirtyVm.openRotateSheet()
+        assertEquals(false, dirtyVm.uiState.value.rotation.isOpen)
+        dirtyVm.confirmRotate()
+        advanceUntilIdle()
+        assertEquals(0, dirtyRepo.createCalls)
+
+        // Double submit while create is in flight fires only one create.
+        val releaseCreate = CompletableDeferred<Unit>()
+        val flightRepo = FakeMaskedEmailRepository(emails = listOf(mask("m1"))).apply {
+            beforeCreate = { releaseCreate.await() }
+        }
+        val flightVm = vm(flightRepo, "m1")
+        advanceUntilIdle()
+        flightVm.openRotateSheet()
+        flightVm.confirmRotate()
+        runCurrent()
+        assertTrue(flightVm.uiState.value.isRotating)
+        flightVm.confirmRotate()
+        flightVm.dismissRotateSheet()
+        assertTrue(flightVm.uiState.value.rotation.isOpen)
+        releaseCreate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, flightRepo.createCalls)
+    }
 }
 
 private class ArchiveHookRepository(

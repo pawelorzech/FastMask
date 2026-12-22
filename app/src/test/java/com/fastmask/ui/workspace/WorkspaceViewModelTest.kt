@@ -2,6 +2,7 @@ package com.fastmask.ui.workspace
 
 import androidx.lifecycle.SavedStateHandle
 import com.fastmask.domain.model.EmailState
+import com.fastmask.ui.detail.RotationNotice
 import com.fastmask.ui.list.ListResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -255,5 +256,28 @@ class WorkspaceViewModelTest {
         vm.confirmPendingNavigation()
         assertEquals(WorkspaceDetailPane.Detail("mask-from-notification"), vm.detailPane.value)
         assertNull(vm.pendingNavigation.value)
+    }
+
+    @Test
+    fun `rotating a mask switches detail pane to replacement and posts rotation notice`() {
+        val vm = WorkspaceViewModel(SavedStateHandle())
+        vm.selectEmail("m-old")
+
+        val notice = RotationNotice(
+            newEmailId = "m-new",
+            newEmailAddress = "m-new@fastmail.com",
+            oldEmailId = "m-old",
+            oldPreviousState = EmailState.ENABLED,
+            oldMaskPaused = true,
+            oldMaskPauseFailed = false,
+            copied = true,
+        )
+        vm.onMaskRotated(notice)
+
+        assertEquals(WorkspaceDetailPane.Detail("m-new"), vm.detailPane.value)
+        assertEquals(notice, vm.pendingRotationNotice.value)
+
+        vm.consumeRotationNotice(notice)
+        assertNull(vm.pendingRotationNotice.value)
     }
 }

@@ -71,7 +71,7 @@ internal fun EditFields(
 ) {
     val domainFocus = remember { FocusRequester() }
     val urlFocus = remember { FocusRequester() }
-    val enabled = !uiState.isUpdating
+    val enabled = !uiState.isUpdating && !uiState.isDeleting && !uiState.isRotating
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         MaskDescriptionField(
             value = uiState.editedDescription,
