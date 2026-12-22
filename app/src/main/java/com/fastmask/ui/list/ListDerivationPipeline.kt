@@ -4,7 +4,10 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.Flow
 import androidx.lifecycle.SavedStateHandle
 import com.fastmask.core.QuietWriteFailure
+import com.fastmask.domain.hygiene.MaskHygieneAnalyzer
+import com.fastmask.domain.hygiene.MaskHygieneReport
 import com.fastmask.domain.model.MaskSort
+import java.time.Instant
 import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.SortDirection
@@ -148,10 +151,20 @@ internal class ListDerivationPipeline(
             }
         }
 
+        val hygieneFlow = combine(
+            emailsFlow,
+            minuteEpochFlow,
+        ) { emails, _ ->
+            withContext(defaultDispatcher) {
+                MaskHygieneAnalyzer.analyze(emails, Instant.ofEpochMilli(clockMillis()))
+            }
+        }
+
         val derivedFlow = combine(
             filteredFlow,
             minuteEpochFlow,
-        ) { filtered, nowSec ->
+            hygieneFlow,
+        ) { filtered, nowSec, hygieneReport ->
             withContext(defaultDispatcher) {
                 DerivedListData(
                     emails = filtered.emails,
@@ -167,6 +180,7 @@ internal class ListDerivationPipeline(
                     ),
                     filterCounts = filtered.filterCounts,
                     activeCount = filtered.activeCount,
+                    hygieneReport = hygieneReport,
                 )
             }
         }
@@ -189,6 +203,7 @@ internal class ListDerivationPipeline(
                         filterCounts = derived.filterCounts,
                         selectedIds = prunedSelectedIds,
                         activeCount = derived.activeCount,
+                        hygieneReport = derived.hygieneReport,
                     )
                 }
             }
@@ -240,6 +255,7 @@ internal class ListDerivationPipeline(
         val sections: List<MaskListSection>,
         val filterCounts: Map<EmailFilter, Int>,
         val activeCount: Int,
+        val hygieneReport: MaskHygieneReport,
     )
 
     companion object {
@@ -267,6 +283,7 @@ internal class ListDerivationPipeline(
                 filteredEmails = emptyList(),
                 sections = emptyList(),
                 filterCounts = EMPTY_FILTER_COUNTS,
+                hygieneReport = MaskHygieneReport.EMPTY,
             )
         }
     }

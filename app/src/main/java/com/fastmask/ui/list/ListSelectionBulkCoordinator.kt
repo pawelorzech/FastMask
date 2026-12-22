@@ -106,11 +106,22 @@ internal class ListSelectionBulkCoordinator(
         )
     }
 
+    fun bulkDisableMasks(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        runBulkStateUpdate(
+            targetIds = ids,
+            targetPredicate = { it.state.isActive },
+            targetState = EmailState.DISABLED,
+        )
+    }
+
     private fun runBulkStateUpdate(
+        targetIds: Set<String>? = null,
         targetPredicate: (MaskedEmail) -> Boolean,
         targetState: EmailState,
     ) {
         runBulkMutation(
+            targetIds = targetIds,
             targetPredicate = targetPredicate,
             fallbackErrorRes = R.string.error_update_mask,
             mutate = { targets ->
@@ -135,7 +146,17 @@ internal class ListSelectionBulkCoordinator(
     }
 
     fun bulkArchiveSelected() {
+        runBulkArchive(targetIds = null)
+    }
+
+    fun bulkArchiveMasks(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        runBulkArchive(targetIds = ids)
+    }
+
+    private fun runBulkArchive(targetIds: Set<String>?) {
         runBulkMutation(
+            targetIds = targetIds,
             targetPredicate = { it.state != EmailState.DELETED },
             fallbackErrorRes = R.string.email_detail_error_delete,
             mutate = { targets -> maskedEmailRepository.archiveMaskedEmails(targets.map { it.id }) },
@@ -184,6 +205,7 @@ internal class ListSelectionBulkCoordinator(
     }
 
     private fun runBulkMutation(
+        targetIds: Set<String>? = null,
         targetPredicate: (MaskedEmail) -> Boolean,
         @StringRes fallbackErrorRes: Int,
         mutate: suspend (List<MaskedEmail>) -> Result<BatchMutationResult>,
@@ -195,7 +217,13 @@ internal class ListSelectionBulkCoordinator(
             uiState.update { it.copy(error = UiError(R.string.error_network, UiErrorAction.NONE)) }
             return
         }
-        val targets = snapshot.selectedEmails.filter(targetPredicate)
+        val fromSelectionMode = targetIds == null
+        val candidates = if (targetIds == null) {
+            snapshot.selectedEmails
+        } else {
+            snapshot.emails.filter { it.id in targetIds }
+        }
+        val targets = candidates.filter(targetPredicate)
         if (targets.isEmpty()) return
         val requestSessionId = selectionSessionId
         clearMutationError()
@@ -209,7 +237,7 @@ internal class ListSelectionBulkCoordinator(
             result.fold(
                 onSuccess = { batch ->
                     onSuccess(targets, batch)
-                    applyBulkOutcome(batch, requestSessionId)
+                    applyBulkOutcome(batch, requestSessionId, fromSelectionMode)
                 },
                 onFailure = { error ->
                     uiState.update {
@@ -220,8 +248,12 @@ internal class ListSelectionBulkCoordinator(
         }
     }
 
-    private fun applyBulkOutcome(batch: BatchMutationResult, requestSessionId: Long) {
-        val sameSession = selectionSessionId == requestSessionId
+    private fun applyBulkOutcome(
+        batch: BatchMutationResult,
+        requestSessionId: Long,
+        fromSelectionMode: Boolean,
+    ) {
+        val sameSession = fromSelectionMode && selectionSessionId == requestSessionId
         if (batch.hasFailures) {
             uiState.update { state ->
                 val nextSelected = if (sameSession && state.isSelectionMode) {

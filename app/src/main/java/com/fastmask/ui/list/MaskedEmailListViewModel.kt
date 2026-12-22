@@ -7,6 +7,9 @@ import androidx.lifecycle.viewModelScope
 import com.fastmask.R
 import com.fastmask.core.DefaultDispatcher
 import com.fastmask.core.QuietWriteFailure
+import com.fastmask.domain.hygiene.MaskHygieneAnalyzer
+import com.fastmask.domain.hygiene.MaskHygieneReport
+import com.fastmask.domain.hygiene.MaskHygieneSummary
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskSort
@@ -214,7 +217,11 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun bulkDisableSelected() = selectionBulkCoordinator.bulkDisableSelected()
 
+    fun bulkDisableMasks(ids: Set<String>) = selectionBulkCoordinator.bulkDisableMasks(ids)
+
     fun bulkArchiveSelected() = selectionBulkCoordinator.bulkArchiveSelected()
+
+    fun bulkArchiveMasks(ids: Set<String>) = selectionBulkCoordinator.bulkArchiveMasks(ids)
 
     fun restoreMasks(previousStates: Map<String, EmailState>) = selectionBulkCoordinator.restoreMasks(previousStates)
 
@@ -274,7 +281,11 @@ data class MaskedEmailListUiState(
     ),
     val filterCounts: Map<EmailFilter, Int> = EmailFilter.countsOf(emails, appliedSearchQuery, pinnedIds),
     val activeCount: Int = emails.count(EmailFilter.ENABLED::matches),
+    val hygieneReport: MaskHygieneReport = MaskHygieneAnalyzer.analyze(emails, Instant.now()),
 ) {
+    val hygieneSummary: MaskHygieneSummary
+        get() = hygieneReport.summary
+
     val inlineError: UiError?
         get() = error?.takeIf { emails.isNotEmpty() }
 

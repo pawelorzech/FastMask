@@ -172,6 +172,8 @@ fun MaskedEmailListScreen(
                 onBulkEnable = viewModel::bulkEnableSelected,
                 onBulkDisable = viewModel::bulkDisableSelected,
                 onBulkRequestArchive = dialogsAndTutorial::requestBulkArchive,
+                onBulkDisableMasks = viewModel::bulkDisableMasks,
+                onBulkArchiveMasks = viewModel::bulkArchiveMasks,
             ),
             chromeActions = ListChromeActions(
                 onReauthenticate = onReauthenticate,
@@ -235,9 +237,11 @@ internal fun MaskedEmailListContent(
     val headerState = remember { CollapsingHeaderState() }
 
     var sortSheetVisible by rememberSaveable { mutableStateOf(false) }
+    var hygieneSheetVisible by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(uiState.isSelectionMode) {
         if (uiState.isSelectionMode) {
             sortSheetVisible = false
+            hygieneSheetVisible = false
         }
     }
     BackHandler(enabled = uiState.isSelectionMode) {
@@ -270,6 +274,7 @@ internal fun MaskedEmailListContent(
                     scrollBehavior = scrollBehavior,
                     selectionActions = selectionActions,
                     onRandomMask = chromeActions.onRandomMask,
+                    onOpenHygieneSheet = { hygieneSheetVisible = true },
                     onOpenSortSheet = { sortSheetVisible = true },
                     onNavigateToSettings = chromeActions.onNavigateToSettings,
                 )
@@ -322,7 +327,11 @@ internal fun MaskedEmailListContent(
             fabExtended = fabExtended,
             sortSheetVisible = sortSheetVisible,
             onDismissSortSheet = { sortSheetVisible = false },
+            hygieneSheetVisible = hygieneSheetVisible,
+            onDismissHygieneSheet = { hygieneSheetVisible = false },
             queryActions = queryActions,
+            rowActions = rowActions,
+            selectionActions = selectionActions,
             chromeActions = chromeActions,
         )
     }

@@ -211,4 +211,54 @@ class ListDerivationPipelineTest {
             collector.cancel()
         }
     }
+
+    @Test
+    fun `computes hygieneReport on defaultDispatcher and updates reactively after mutations`() = runTest {
+        withScope { scope ->
+            val now = Instant.parse("2026-06-15T12:00:00Z")
+            val emailsFlow = MutableStateFlow(
+                listOf(
+                    mask("p1", state = EmailState.PENDING, forDomain = "a.com", createdAt = now.minusSeconds(86_400L)),
+                    mask("u1", state = EmailState.ENABLED, forDomain = null, description = null, createdAt = now.minusSeconds(60)),
+                    mask("d1", state = EmailState.ENABLED, forDomain = "https://dup.com", createdAt = now.minusSeconds(200 * 86_400L)),
+                    mask("d2", state = EmailState.ENABLED, forDomain = "http://www.dup.com", createdAt = now.minusSeconds(10 * 86_400L)),
+                ),
+            )
+            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(SavedStateHandle()))
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                clockMillis = { now.toEpochMilli() },
+            )
+
+            pipeline.start()
+            advanceUntilIdle()
+
+            val initialSummary = uiState.value.hygieneSummary
+            assertEquals(1, initialSummary.pendingCount)
+            assertEquals(1, initialSummary.unlabeledCount)
+            assertEquals(1, initialSummary.duplicateDomainCount)
+            assertEquals(2, initialSummary.duplicateMaskCount)
+            assertEquals(1, initialSummary.dormantCount)
+
+            // Simulate mutating p1 to DISABLED and labeling u1.
+            emailsFlow.value = listOf(
+                mask("p1", state = EmailState.DISABLED, forDomain = "a.com", createdAt = now.minusSeconds(86_400L)),
+                mask("u1", state = EmailState.ENABLED, forDomain = "labeled.com", description = "Note", createdAt = now.minusSeconds(60)),
+                mask("d1", state = EmailState.DELETED, forDomain = "https://dup.com", createdAt = now.minusSeconds(200 * 86_400L)),
+                mask("d2", state = EmailState.ENABLED, forDomain = "http://www.dup.com", createdAt = now.minusSeconds(10 * 86_400L)),
+            )
+            advanceUntilIdle()
+
+            val updatedSummary = uiState.value.hygieneSummary
+            assertEquals(0, updatedSummary.pendingCount)
+            assertEquals(0, updatedSummary.unlabeledCount)
+            assertEquals(0, updatedSummary.duplicateDomainCount)
+            assertEquals(0, updatedSummary.dormantCount)
+        }
+    }
 }
