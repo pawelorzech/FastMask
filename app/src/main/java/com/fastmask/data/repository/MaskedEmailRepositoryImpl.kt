@@ -8,6 +8,7 @@ import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.SyncedMasks
 import com.fastmask.core.ApplicationScope
 import com.fastmask.core.IoDispatcher
+import com.fastmask.core.runSuspendCatching
 import com.fastmask.core.sha256Hex
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.domain.model.BatchMutationResult
@@ -19,6 +20,7 @@ import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.model.normalized
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
+import com.fastmask.domain.review.ReviewTrigger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -50,6 +52,7 @@ class MaskedEmailRepositoryImpl @Inject constructor(
     private val cache: MaskedEmailCache,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     @ApplicationScope private val appScope: CoroutineScope,
+    private val reviewTrigger: ReviewTrigger,
 ) : MaskedEmailRepository {
 
     private val _changes = MutableSharedFlow<MaskedEmailChange>(
@@ -179,7 +182,12 @@ class MaskedEmailRepositoryImpl @Inject constructor(
                 val create = params.normalized().getOrElse { return@withToken Result.failure(it) }
                 jmapApi.createMaskedEmail(token, create)
                     .map { it.toDomain() }
-                    .onSuccess { created -> cache.upsert(cacheOwner(token), created) }
+                    .onSuccess { created ->
+                        cache.upsert(cacheOwner(token), created)
+                        appScope.launch(ioDispatcher) {
+                            runSuspendCatching { reviewTrigger.onMaskCreated() }
+                        }
+                    }
             }
         }
 

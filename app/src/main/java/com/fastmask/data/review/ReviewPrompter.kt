@@ -37,11 +37,31 @@ class ReviewPrompter @Inject constructor(
 
     override suspend fun onMaskCreated() {
         runSuspendCatching {
-            val isDemo = sessionRepository.current().isDemo
+            val session = sessionRepository.current()
             // Demo masks are not counted at all: they must not pre-arm the prompt for a real account.
-            if (isDemo || preferences.alreadyAsked()) return@runSuspendCatching
+            if (!session.isSignedIn || session.isDemo || preferences.alreadyAsked()) return@runSuspendCatching
             val created = preferences.recordMaskCreated()
             if (ReviewPromptPolicy.shouldPrompt(created, alreadyAsked = false, isDemo = false)) {
+                _due.value = true
+            }
+        }
+    }
+
+    /**
+     * Re-evaluates persisted eligibility on foreground resume so masks created outside the main
+     * app (widget, tile, shortcut) still earn the prompt after process death.
+     */
+    suspend fun hydrate() {
+        runSuspendCatching {
+            val session = sessionRepository.current()
+            if (!session.isSignedIn || session.isDemo) {
+                _due.value = false
+                return@runSuspendCatching
+            }
+            if (launching.get()) return@runSuspendCatching
+            val alreadyAsked = preferences.alreadyAsked()
+            val created = preferences.createdMasks()
+            if (ReviewPromptPolicy.shouldPrompt(created, alreadyAsked = alreadyAsked, isDemo = false)) {
                 _due.value = true
             }
         }

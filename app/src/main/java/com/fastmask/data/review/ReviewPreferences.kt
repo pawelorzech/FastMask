@@ -41,6 +41,8 @@ class ReviewPreferences @Inject constructor(
         return result
     }
 
+    suspend fun createdMasks(): Int = store.data.first()[CREATED] ?: 0
+
     suspend fun alreadyAsked(): Boolean = store.data.first()[ASKED] ?: false
 
     suspend fun markAsked() {
