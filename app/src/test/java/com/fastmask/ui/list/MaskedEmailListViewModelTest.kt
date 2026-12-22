@@ -6,6 +6,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.fastmask.R
 import com.fastmask.domain.model.Session
 import com.fastmask.testutil.FakeSessionRepository
+import com.fastmask.testutil.FakeSwipeActionSetting
 import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.CachedMasks
@@ -50,8 +51,9 @@ class MaskedEmailListViewModelTest {
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
         sortSetting: FakeMaskSortSetting = FakeMaskSortSetting(),
         pinnedRepo: FakePinnedMasksRepository = FakePinnedMasksRepository(),
+        swipeSetting: FakeSwipeActionSetting = FakeSwipeActionSetting(),
         defaultDispatcher: CoroutineDispatcher = mainDispatcherRule.dispatcher,
-    ) = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, savedStateHandle, defaultDispatcher)
+    ) = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, swipeSetting, savedStateHandle, defaultDispatcher)
 
     private val t1: Instant = Instant.parse("2026-01-01T10:00:00Z")
     private val t2: Instant = Instant.parse("2026-02-01T10:00:00Z")

@@ -23,4 +23,12 @@
     <string name="settings_quick_access_share_description">ブラウザからリンクを FastMask に共有するとドメインが自動入力されます</string>
     <string name="settings_licenses_title">オープンソースライセンス</string>
     <string name="settings_licenses_description">FastMaskで使用しているフォントとアイコン</string>
+    <string name="settings_swipe_actions_section">スワイプ操作</string>
+    <string name="settings_swipe_right">右へスワイプ</string>
+    <string name="settings_swipe_left">左へスワイプ</string>
+    <string name="swipe_action_toggle_state">有効/オフを切り替え</string>
+    <string name="swipe_action_pin_unpin">ピン留め / 解除</string>
+    <string name="swipe_action_archive">アーカイブ</string>
+    <string name="swipe_action_none">オフ</string>
+    <string name="swipe_label_pause">一時停止</string>
 </resources>

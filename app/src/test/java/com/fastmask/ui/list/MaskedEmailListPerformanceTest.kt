@@ -11,6 +11,7 @@ import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakeSessionRepository
+import com.fastmask.testutil.FakeSwipeActionSetting
 import com.fastmask.testutil.MainDispatcherRule
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
@@ -86,6 +87,7 @@ class MaskedEmailListPerformanceTest {
             session,
             FakeMaskSortSetting(),
             FakePinnedMasksRepository(),
+            FakeSwipeActionSetting(),
             SavedStateHandle(),
             bgDispatcher,
         )

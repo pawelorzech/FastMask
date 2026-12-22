@@ -37,6 +37,8 @@ import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.SwipeLeft
+import androidx.compose.material.icons.outlined.SwipeRight
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Button
@@ -85,6 +87,7 @@ import com.fastmask.ui.common.readableWidth
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.ProFeature
+import com.fastmask.domain.model.SwipeAction
 import com.fastmask.core.platform.csvShareIntent
 import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.quickmask.QuickAccessPinning
@@ -113,6 +116,8 @@ internal data class SettingsViewState(
     val canPinShortcut: Boolean = true,
     val canPinWidget: Boolean = true,
     val widgetShowAddresses: Boolean? = false,
+    val swipeStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
+    val swipeEndToStart: SwipeAction = SwipeAction.DEFAULT_END_TO_START,
     val showNotificationRationale: Boolean = false,
     val selectedLanguage: Language? = null,
     val exportInFlight: Boolean = false,
@@ -138,6 +143,8 @@ internal class SettingsCallbacks(
     val onPinShortcutClick: (onFallbackToManual: () -> Unit) -> Unit = {},
     val onPinWidgetClick: (onFallbackToManual: () -> Unit) -> Unit = {},
     val onWidgetShowAddressesToggled: (Boolean) -> Unit = {},
+    val onSwipeStartToEndSelected: (SwipeAction) -> Unit = {},
+    val onSwipeEndToStartSelected: (SwipeAction) -> Unit = {},
     val onQuickMaskNotificationsClick: () -> Unit = {},
     val onNotificationRationaleConfirmed: () -> Unit = {},
     val onNotificationRationaleDismissed: () -> Unit = {},
@@ -157,6 +164,8 @@ fun SettingsScreen(
     val selectedAccent by viewModel.accent.collectAsStateWithLifecycle()
     val appLockEnabled by viewModel.appLockEnabled.collectAsStateWithLifecycle()
     val widgetShowAddresses by viewModel.widgetShowAddresses.collectAsStateWithLifecycle()
+    val swipeStartToEnd by viewModel.swipeStartToEnd.collectAsStateWithLifecycle()
+    val swipeEndToStart by viewModel.swipeEndToStart.collectAsStateWithLifecycle()
     val crashReportingEnabled by viewModel.crashReportingEnabled.collectAsStateWithLifecycle()
     val quickMaskNotificationsEnabled by viewModel.quickMaskNotificationsEnabled.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -250,6 +259,8 @@ fun SettingsScreen(
             canPinShortcut = canPinShortcut,
             canPinWidget = canPinWidget,
             widgetShowAddresses = widgetShowAddresses,
+            swipeStartToEnd = swipeStartToEnd,
+            swipeEndToStart = swipeEndToStart,
             showNotificationRationale = uiState.pendingNotificationRationale != null,
             selectedLanguage = uiState.selectedLanguage,
             exportInFlight = uiState.exportInFlight,
@@ -308,6 +319,8 @@ fun SettingsScreen(
                 }
             },
             onWidgetShowAddressesToggled = viewModel::onWidgetShowAddressesToggled,
+            onSwipeStartToEndSelected = viewModel::onSwipeStartToEndSelected,
+            onSwipeEndToStartSelected = viewModel::onSwipeEndToStartSelected,
             onQuickMaskNotificationsClick = {
                 viewModel.onQuickMaskNotificationsClick(shouldShowNotificationRationale(context))
             },
@@ -326,6 +339,8 @@ internal fun SettingsContent(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
+    var showSwipeStartToEndDialog by rememberSaveable { mutableStateOf(false) }
+    var showSwipeEndToStartDialog by rememberSaveable { mutableStateOf(false) }
     var showLockUnavailableDialog by rememberSaveable { mutableStateOf(false) }
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
     var showLicensesDialog by rememberSaveable { mutableStateOf(false) }
@@ -351,6 +366,32 @@ internal fun SettingsContent(
                 showLanguageDialog = false
             },
             onDismiss = { showLanguageDialog = false },
+        )
+    }
+
+    if (showSwipeStartToEndDialog) {
+        SwipeActionPickerDialog(
+            title = stringResource(R.string.settings_swipe_right),
+            icon = Icons.Outlined.SwipeRight,
+            selected = state.swipeStartToEnd,
+            onSelect = {
+                callbacks.onSwipeStartToEndSelected(it)
+                showSwipeStartToEndDialog = false
+            },
+            onDismiss = { showSwipeStartToEndDialog = false },
+        )
+    }
+
+    if (showSwipeEndToStartDialog) {
+        SwipeActionPickerDialog(
+            title = stringResource(R.string.settings_swipe_left),
+            icon = Icons.Outlined.SwipeLeft,
+            selected = state.swipeEndToStart,
+            onSelect = {
+                callbacks.onSwipeEndToStartSelected(it)
+                showSwipeEndToStartDialog = false
+            },
+            onDismiss = { showSwipeEndToStartDialog = false },
         )
     }
 
@@ -621,6 +662,31 @@ internal fun SettingsContent(
                         leading = { Icon(Icons.Outlined.Language, contentDescription = null) },
                         trailing = { ChevronIcon() },
                         onClick = { showLanguageDialog = true },
+                    )
+                }
+            }
+
+            SettingsSection(title = stringResource(R.string.settings_swipe_actions_section)) {
+                add { index, count ->
+                    SettingsRow(
+                        index = index,
+                        count = count,
+                        label = stringResource(R.string.settings_swipe_right),
+                        supporting = stringResource(state.swipeStartToEnd.labelRes),
+                        leading = { Icon(Icons.Outlined.SwipeRight, contentDescription = null) },
+                        trailing = { ChevronIcon() },
+                        onClick = { showSwipeStartToEndDialog = true },
+                    )
+                }
+                add { index, count ->
+                    SettingsRow(
+                        index = index,
+                        count = count,
+                        label = stringResource(R.string.settings_swipe_left),
+                        supporting = stringResource(state.swipeEndToStart.labelRes),
+                        leading = { Icon(Icons.Outlined.SwipeLeft, contentDescription = null) },
+                        trailing = { ChevronIcon() },
+                        onClick = { showSwipeEndToStartDialog = true },
                     )
                 }
             }

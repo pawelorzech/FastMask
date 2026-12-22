@@ -11,6 +11,7 @@ import com.fastmask.domain.model.MaskCsv
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
@@ -25,6 +26,7 @@ import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.SwipeActionSetting
 import com.fastmask.domain.repository.WidgetSetting
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -342,6 +344,29 @@ class FakeMaskSortSetting(initial: MaskSort = MaskSort.DEFAULT) : MaskSortSettin
     override suspend fun setSort(sort: MaskSort) {
         setCalls += sort
         state.value = sort
+    }
+}
+
+class FakeSwipeActionSetting(
+    initialStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
+    initialEndToStart: SwipeAction = SwipeAction.DEFAULT_END_TO_START,
+) : SwipeActionSetting {
+    val startToEndState = MutableStateFlow(initialStartToEnd)
+    val endToStartState = MutableStateFlow(initialEndToStart)
+    val setStartToEndCalls = mutableListOf<SwipeAction>()
+    val setEndToStartCalls = mutableListOf<SwipeAction>()
+
+    override val swipeStartToEnd: Flow<SwipeAction> = startToEndState
+    override val swipeEndToStart: Flow<SwipeAction> = endToStartState
+
+    override suspend fun setSwipeStartToEnd(action: SwipeAction) {
+        setStartToEndCalls += action
+        startToEndState.value = action
+    }
+
+    override suspend fun setSwipeEndToStart(action: SwipeAction) {
+        setEndToStartCalls += action
+        endToStartState.value = action
     }
 }
 

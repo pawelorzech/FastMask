@@ -19,6 +19,7 @@ import com.fastmask.testutil.FakeNotificationPromptSetting
 import com.fastmask.testutil.FakeNotificationStatusProvider
 import com.fastmask.testutil.FakeProRepository
 import com.fastmask.testutil.FakeSessionRepository
+import com.fastmask.testutil.FakeSwipeActionSetting
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.failureForStatus
 import com.fastmask.testutil.mask
@@ -80,6 +81,7 @@ class SettingsViewModelTest {
             notificationPromptSetting = notificationPromptSetting,
             notificationStatusProvider = notificationStatusProvider,
             widgetSetting = FakeWidgetSetting(),
+            swipeActionSetting = FakeSwipeActionSetting(),
         )
 
     private fun SettingsViewModel.requestAndConfirmExport() {

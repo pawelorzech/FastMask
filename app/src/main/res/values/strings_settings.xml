@@ -23,4 +23,12 @@
     <string name="settings_quick_access_share_description">Share any link from your browser to FastMask to pre-fill the domain</string>
     <string name="settings_licenses_title">Open-source licenses</string>
     <string name="settings_licenses_description">Fonts and icons used in FastMask</string>
+    <string name="settings_swipe_actions_section">Swipe actions</string>
+    <string name="settings_swipe_right">Swipe right</string>
+    <string name="settings_swipe_left">Swipe left</string>
+    <string name="swipe_action_toggle_state">Toggle active/off</string>
+    <string name="swipe_action_pin_unpin">Pin / Unpin</string>
+    <string name="swipe_action_archive">Archive</string>
+    <string name="swipe_action_none">Off</string>
+    <string name="swipe_label_pause">Pause</string>
 </resources>
