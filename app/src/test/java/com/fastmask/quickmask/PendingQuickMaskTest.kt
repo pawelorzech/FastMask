@@ -3,6 +3,7 @@ package com.fastmask.quickmask
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Bundle
+import androidx.core.service.quicksettings.PendingIntentActivityWrapper
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.domain.model.Session
 import org.junit.Assert.assertEquals
@@ -130,15 +131,31 @@ class PendingQuickMaskTest {
         assertNull(extractPendingQuickMaskNonce(plain))
         assertEquals("nonce-1", extractPendingQuickMaskNonce(pending))
 
-        val pendingPi = createPendingQuickMaskPendingIntent(
+        val wrapper = PendingIntentActivityWrapper(
             context,
-            QuickMaskSlot.TILE_HAND_OFF,
-            "nonce-1",
+            QuickMaskSlot.TILE_HAND_OFF.openRequestCode,
+            pending,
+            PendingIntent.FLAG_UPDATE_CURRENT,
+            false,
         )
+        assertFalse("PendingIntentActivityWrapper must be immutable", wrapper.isMutable)
+        assertEquals("nonce-1", extractPendingQuickMaskNonce(wrapper.intent))
+        assertEquals(QuickMaskSlot.TILE_HAND_OFF.openRequestCode, wrapper.requestCode)
+
+        val pendingPi = requireNotNull(wrapper.pendingIntent)
         val shadowPi = shadowOf(pendingPi)
         assertTrue(
             "PendingIntent must keep FLAG_IMMUTABLE",
             shadowPi.flags and PendingIntent.FLAG_IMMUTABLE != 0,
+        )
+        assertTrue(
+            "PendingIntent must keep FLAG_UPDATE_CURRENT",
+            shadowPi.flags and PendingIntent.FLAG_UPDATE_CURRENT != 0,
+        )
+        assertEquals("nonce-1", extractPendingQuickMaskNonce(shadowPi.savedIntent))
+        assertFalse(
+            "wrapper PendingIntent must not filterEqual a plain launch intent",
+            plain.filterEquals(shadowPi.savedIntent),
         )
         assertEquals(QuickMaskSlot.TILE_HAND_OFF.openRequestCode, shadowPi.requestCode)
         assertNotEquals(

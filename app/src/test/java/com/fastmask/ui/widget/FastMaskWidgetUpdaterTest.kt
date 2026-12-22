@@ -15,6 +15,8 @@ import com.fastmask.testutil.mask
 import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -69,46 +71,212 @@ class FastMaskWidgetUpdaterTest {
             updateWidgets = { updateCount++ },
         )
 
+        fun settleDebounce() {
+            advanceTimeBy(FastMaskWidgetUpdater.DEFAULT_DEBOUNCE_WINDOW_MS)
+            runCurrent()
+        }
+
         updater.startObserving()
+        settleDebounce()
         // Once at start, so a widget drawn before the process died cannot stay stale.
         assertEquals(1, updateCount)
 
         // 1. Repository mutation (e.g. Quick Mask creation or edit)
         repo.emitChange(MaskedEmailChange.Upserted(mask(id = "1", forDomain = "figma.com")))
+        settleDebounce()
         assertEquals(2, updateCount)
 
         // 2. Cache refresh / snapshot update
         cache.refresh(owner = "owner-1") { Result.success(listOf(mask(id = "1"))) }
+        settleDebounce()
         assertEquals(3, updateCount)
 
         // 3. App Lock armed
         lockStore.setAppLockEnabled(true)
+        settleDebounce()
         assertEquals(4, updateCount)
 
         // 4. Sign out
         sessionRepo.signOut()
+        settleDebounce()
         assertEquals(5, updateCount)
 
         // 5. Cache clear (sign-out cleanup)
         cache.clear()
+        settleDebounce()
         assertEquals(6, updateCount)
 
         // 6. Address list switched off
         widgetSetting.setShowAddresses(false)
+        settleDebounce()
         assertEquals(7, updateCount)
 
         // 7. Pin and unpin mutations trigger automatic refreshes
         pinnedRepo.togglePinned("1")
+        settleDebounce()
         assertEquals(8, updateCount)
 
         pinnedRepo.setPinned("2", true)
+        settleDebounce()
         assertEquals(9, updateCount)
 
         // Idempotent setPinned does not trigger a redundant refresh
         pinnedRepo.setPinned("2", true)
+        settleDebounce()
         assertEquals(9, updateCount)
 
         pinnedRepo.setPinned("1", false)
+        settleDebounce()
         assertEquals(10, updateCount)
+    }
+
+    @Test
+    fun `burst single-mask mutation coalesces cache patch and repository change into one update pass`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val repo = FakeMaskedEmailRepository()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val lockStore = AppLockStore(FakePreferencesDataStore())
+        val cache = MaskedEmailCache(
+            filesDirProvider = { temp.root },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = passthroughCrypto,
+            legacyReader = noOpLegacyReader,
+        )
+        val widgetSetting = FakeWidgetSetting(show = true)
+        var updateCount = 0
+        val updater = FastMaskWidgetUpdater(
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            maskedEmailRepository = repo,
+            maskedEmailCache = cache,
+            sessionRepository = sessionRepo,
+            appLockStore = lockStore,
+            widgetSetting = widgetSetting,
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            updateWidgets = { updateCount++ },
+        )
+
+        updater.startObserving()
+        advanceTimeBy(FastMaskWidgetUpdater.DEFAULT_DEBOUNCE_WINDOW_MS)
+        runCurrent()
+        assertEquals(1, updateCount)
+
+        // Seed cache snapshot first, then settle.
+        cache.refresh(owner = "owner-1") { Result.success(listOf(mask(id = "1"))) }
+        advanceTimeBy(FastMaskWidgetUpdater.DEFAULT_DEBOUNCE_WINDOW_MS)
+        runCurrent()
+        assertEquals(2, updateCount)
+
+        // Single-mask mutation emits both snapshotUpdates (via cache.upsert) and repository changes.
+        val updated = mask(id = "2", forDomain = "stripe.com")
+        cache.upsert(owner = "owner-1", mask = updated)
+        advanceTimeBy(10L)
+        repo.emitChange(MaskedEmailChange.Upserted(updated))
+
+        // Still inside debounce window: no update yet.
+        assertEquals(2, updateCount)
+
+        advanceTimeBy(FastMaskWidgetUpdater.DEFAULT_DEBOUNCE_WINDOW_MS)
+        runCurrent()
+        assertEquals(3, updateCount)
+    }
+
+    @Test
+    fun `manual refresh runs immediately and cancels pending debounced observer pass`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val repo = FakeMaskedEmailRepository()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val lockStore = AppLockStore(FakePreferencesDataStore())
+        val cache = MaskedEmailCache(
+            filesDirProvider = { temp.root },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = passthroughCrypto,
+            legacyReader = noOpLegacyReader,
+        )
+        val widgetSetting = FakeWidgetSetting(show = true)
+        var updateCount = 0
+        val updater = FastMaskWidgetUpdater(
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            maskedEmailRepository = repo,
+            maskedEmailCache = cache,
+            sessionRepository = sessionRepo,
+            appLockStore = lockStore,
+            widgetSetting = widgetSetting,
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            updateWidgets = { updateCount++ },
+        )
+
+        updater.startObserving()
+        advanceTimeBy(FastMaskWidgetUpdater.DEFAULT_DEBOUNCE_WINDOW_MS)
+        runCurrent()
+        assertEquals(1, updateCount)
+
+        // Simulates RefreshWidgetAction: getMaskedEmails() updates cache (emitting snapshotUpdates),
+        // followed immediately by updater.refreshAll().
+        cache.refresh(owner = "owner-1") { Result.success(listOf(mask(id = "1"))) }
+        updater.refreshAll()
+        assertEquals(2, updateCount)
+
+        // Advance well past the debounce window: the cancelled observer pass must not fire a second time.
+        advanceTimeBy(FastMaskWidgetUpdater.DEFAULT_DEBOUNCE_WINDOW_MS * 4)
+        runCurrent()
+        assertEquals(2, updateCount)
+
+        // Offline manual refresh (no cache emission) still updates immediately.
+        updater.refreshAll()
+        assertEquals(3, updateCount)
+
+        // A reactive trigger arriving after an explicit refreshAll is not dropped.
+        repo.emitChange(MaskedEmailChange.Upserted(mask(id = "2")))
+        advanceTimeBy(FastMaskWidgetUpdater.DEFAULT_DEBOUNCE_WINDOW_MS)
+        runCurrent()
+        assertEquals(4, updateCount)
+    }
+
+    @Test
+    fun `sign-out transition coalesces cache clear, opt-in reset, and session change into one update pass`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val repo = FakeMaskedEmailRepository()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val lockStore = AppLockStore(FakePreferencesDataStore())
+        val cache = MaskedEmailCache(
+            filesDirProvider = { temp.root },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = passthroughCrypto,
+            legacyReader = noOpLegacyReader,
+        )
+        val widgetSetting = FakeWidgetSetting(show = true)
+        var updateCount = 0
+        val updater = FastMaskWidgetUpdater(
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            maskedEmailRepository = repo,
+            maskedEmailCache = cache,
+            sessionRepository = sessionRepo,
+            appLockStore = lockStore,
+            widgetSetting = widgetSetting,
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            updateWidgets = { updateCount++ },
+        )
+
+        updater.startObserving()
+        advanceTimeBy(FastMaskWidgetUpdater.DEFAULT_DEBOUNCE_WINDOW_MS)
+        runCurrent()
+        assertEquals(1, updateCount)
+
+        // Mirrors SessionRepositoryImpl.signOut(): clearAccountCaches() + widgetSetting reset + session update.
+        cache.clear()
+        widgetSetting.setShowAddresses(false)
+        sessionRepo.signOut()
+
+        assertEquals(1, updateCount)
+
+        advanceTimeBy(FastMaskWidgetUpdater.DEFAULT_DEBOUNCE_WINDOW_MS)
+        runCurrent()
+        assertEquals(2, updateCount)
     }
 }

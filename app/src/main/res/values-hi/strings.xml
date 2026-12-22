@@ -71,8 +71,6 @@
     <string name="email_detail_save">परिवर्तन सहेजें</string>
     <string name="email_detail_updated">सफलतापूर्वक अपडेट किया गया</string>
     <string name="email_detail_copied">क्लिपबोर्ड पर कॉपी किया गया</string>
-    <string name="email_detail_delete_dialog_title">इस मास्क को संग्रहीत करें?</string>
-    <string name="email_detail_delete_dialog_message">इस पते पर भेजे गए ईमेल वापस लौट जाएंगे। आप मास्क को बाद में पुनर्स्थापित कर सकते हैं।</string>
     <string name="email_detail_delete_confirm">संग्रहीत करें</string>
 
     <!-- Email States -->
@@ -250,6 +248,10 @@
     <string name="shortcut_quick_mask_long">मास्क्ड पता बनाएं</string>
     <string name="quick_mask_channel_name">त्वरित मास्क</string>
     <string name="quick_mask_channel_description">टाइल या शॉर्टकट से बनाए गए मास्क की पुष्टि करता है।</string>
+    <string name="quick_mask_creating_subtitle">बनाया जा रहा है…</string>
+    <string name="quick_mask_creating_title">मास्क बनाया जा रहा है…</string>
+    <string name="quick_mask_sign_in">लॉग इन करें</string>
+    <string name="quick_mask_create_unconfirmed">मास्क बनने की पुष्टि नहीं हो सकी। दूसरा बनाने से पहले FastMask में जाँचें।</string>
     <string name="quick_mask_created_title">मास्क बन गया</string>
     <string name="quick_mask_created_body">पता क्लिपबोर्ड पर कॉपी किया गया</string>
     <string name="quick_mask_open">खोलें</string>
@@ -327,4 +329,15 @@
     <string name="create_duplicate_copy_cd">मौजूदा मास्क %1$s कॉपी करें</string>
     <string name="create_duplicate_open_cd">मौजूदा मास्क %1$s खोलें</string>
     <string name="email_list_create_for_query">\'%1$s\' के लिए मास्क बनाएं</string>
+
+    <!-- Full-screen mask presentation -->
+    <string name="action_show_full_screen">फ़ुल स्क्रीन में दिखाएं</string>
+    <string name="presentation_mode_label">प्रदर्शन मोड</string>
+    <string name="presentation_mode_large">बड़ा</string>
+    <string name="presentation_mode_phonetic">फ़ोनेटिक</string>
+    <string name="presentation_mode_qr">QR</string>
+    <string name="presentation_text_size">टेक्स्ट आकार</string>
+    <string name="presentation_text_size_sp">%1$d sp</string>
+    <string name="presentation_qr_mailto_toggle">mailto: शामिल करें</string>
+    <string name="presentation_qr_code_cd">%1$s के लिए QR कोड</string>
 </resources>

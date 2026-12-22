@@ -23,4 +23,12 @@
     <string name="settings_quick_access_share_description">Comparte cualquier enlace desde tu navegador con FastMask para rellenar el dominio</string>
     <string name="settings_licenses_title">Licencias de código abierto</string>
     <string name="settings_licenses_description">Fuentes e iconos usados en FastMask</string>
+    <string name="settings_swipe_actions_section">Acciones al deslizar</string>
+    <string name="settings_swipe_right">Deslizar a la derecha</string>
+    <string name="settings_swipe_left">Deslizar a la izquierda</string>
+    <string name="swipe_action_toggle_state">Alternar activo/desactivado</string>
+    <string name="swipe_action_pin_unpin">Fijar / Desfijar</string>
+    <string name="swipe_action_archive">Archivar</string>
+    <string name="swipe_action_none">Desactivado</string>
+    <string name="swipe_label_pause">Pausar</string>
 </resources>

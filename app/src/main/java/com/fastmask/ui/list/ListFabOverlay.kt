@@ -19,7 +19,7 @@ internal fun BoxScope.ListFabAndSortOverlay(
     queryActions: ListQueryActions,
     chromeActions: ListChromeActions,
 ) {
-    if (!uiState.isSelectionMode) {
+    if (!uiState.isSelectionMode && uiState.contentMode() != ListContentMode.EMPTY) {
         CreateFab(
             extended = fabExtended,
             onNewMask = chromeActions.onNavigateToCreate,

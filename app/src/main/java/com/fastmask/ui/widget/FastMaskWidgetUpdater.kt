@@ -16,19 +16,26 @@ import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.WidgetSetting
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Keeps all placed [FastMaskWidget] instances synchronized with mask mutations,
@@ -46,6 +53,7 @@ class FastMaskWidgetUpdater internal constructor(
     private val widgetSetting: WidgetSetting,
     private val pinnedMasksRepository: PinnedMasksRepository,
     private val updateWidgets: suspend () -> Unit,
+    private val debounceWindowMs: Long = DEFAULT_DEBOUNCE_WINDOW_MS,
 ) {
     @Inject
     constructor(
@@ -76,6 +84,8 @@ class FastMaskWidgetUpdater internal constructor(
     )
 
     private val observing = AtomicBoolean(false)
+    private val pendingObserverRefresh = AtomicReference<Job?>(null)
+    private val refreshMutex = Mutex()
 
     private val _refreshVersion = MutableStateFlow(0L)
     internal val refreshVersion: StateFlow<Long> = _refreshVersion.asStateFlow()
@@ -97,15 +107,39 @@ class FastMaskWidgetUpdater internal constructor(
                 maskedEmailRepository.changes.map { },
                 maskedEmailCache.snapshotUpdates,
                 visibility,
-            ).collect {
-                refreshAll()
+            ).conflate().collect {
+                scheduleObserverRefresh()
             }
         }
     }
 
+    private fun scheduleObserverRefresh() {
+        lateinit var nextJob: Job
+        nextJob = appScope.launch(ioDispatcher, start = CoroutineStart.LAZY) {
+            if (debounceWindowMs > 0L) {
+                delay(debounceWindowMs)
+            }
+            if (!pendingObserverRefresh.compareAndSet(nextJob, null)) return@launch
+            executeRefresh()
+        }
+        pendingObserverRefresh.getAndSet(nextJob)?.cancel()
+        nextJob.start()
+    }
+
     suspend fun refreshAll() {
-        _refreshVersion.update { it + 1L }
-        runSuspendCatching { updateWidgets() }
+        pendingObserverRefresh.getAndSet(null)?.cancel()
+        executeRefresh()
+    }
+
+    private suspend fun executeRefresh() {
+        refreshMutex.withLock {
+            _refreshVersion.update { it + 1L }
+            runSuspendCatching { updateWidgets() }
+        }
+    }
+
+    internal companion object {
+        internal const val DEFAULT_DEBOUNCE_WINDOW_MS: Long = 50L
     }
 
     private data class WidgetVisibilitySnapshot(

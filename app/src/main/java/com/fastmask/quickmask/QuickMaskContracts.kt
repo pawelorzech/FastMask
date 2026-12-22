@@ -20,6 +20,9 @@ import javax.inject.Singleton
  */
 internal const val ACTION_QUICK_MASK: String = "com.fastmask.action.QUICK_MASK"
 
+/** The failure notification's Retry: same as [ACTION_QUICK_MASK], and dismisses that notification. */
+internal const val ACTION_QUICK_MASK_RETRY: String = "com.fastmask.action.QUICK_MASK_RETRY"
+
 /**
  * Slots are separate because `notify` replaces whatever already sits under an
  * id: a failed create must not wipe a "Mask created" notification (and its
@@ -46,8 +49,10 @@ internal sealed interface QuickMaskSlot {
         override val openRequestCode = 7_302
     }
 
-    data object FAILURE : QuickMaskSlot {
+    data object FAILURE : OpensApp {
         override val notificationId = 7_304
+        override val openRequestCode = 7_303
+        const val retryRequestCode = 7_310
     }
 
     /**
@@ -66,8 +71,13 @@ internal sealed interface QuickMaskSlot {
         override val openRequestCode = 7_308
     }
 
+    /** Silent ongoing progress notification while background Quick Mask creation is in flight. */
+    data object CREATING : QuickMaskSlot {
+        override val notificationId = 7_309
+    }
+
     companion object {
-        val all: List<QuickMaskSlot> = listOf(TILE_HAND_OFF, FAILURE, UNDO_RESULT, CREATED_OPEN)
+        val all: List<QuickMaskSlot> = listOf(TILE_HAND_OFF, FAILURE, UNDO_RESULT, CREATED_OPEN, CREATING)
     }
 }
 
@@ -311,18 +321,6 @@ internal fun createAppPendingIntent(context: Context, requestCode: Int): Pending
 internal fun createAppPendingIntent(context: Context, slot: QuickMaskSlot.OpensApp): PendingIntent =
     createAppPendingIntent(context, slot.openRequestCode)
 
-internal fun createPendingQuickMaskPendingIntent(
-    context: Context,
-    slot: QuickMaskSlot.OpensApp,
-    nonce: String,
-): PendingIntent =
-    PendingIntent.getActivity(
-        context,
-        slot.openRequestCode,
-        createPendingQuickMaskLaunchIntent(context, nonce),
-        QUICK_MASK_PENDING_FLAGS,
-    )
-
 internal fun extractPendingQuickMaskPayload(intent: Intent?): PendingQuickMaskPayload? {
     if (intent == null) return null
     val nonce = intent.getStringExtra(EXTRA_QUICK_MASK_NONCE)?.takeIf { it.isNotBlank() } ?: return null
@@ -428,5 +426,22 @@ internal fun createUndoPendingIntent(context: Context, maskId: String): PendingI
         Intent(context, QuickMaskUndoReceiver::class.java)
             .setData(Uri.Builder().scheme("fastmask").authority("quickmask-undo").appendPath(maskId).build())
             .putExtra(EXTRA_QUICK_MASK_ID, maskId),
+        QUICK_MASK_PENDING_FLAGS,
+    )
+
+/**
+ * Explicit immutable activity PendingIntent for retrying a failed Quick Mask
+ * creation from the failure notification. An activity, not a broadcast: a retry
+ * that has to hand off to the app (App Lock, signed out, demo) may only start it
+ * from a foreground component (Android 12+ notification trampoline ban).
+ * [QuickMaskActivity] stays `android:exported="false"`.
+ */
+internal fun createRetryPendingIntent(context: Context): PendingIntent =
+    PendingIntent.getActivity(
+        context,
+        QuickMaskSlot.FAILURE.retryRequestCode,
+        Intent(context, QuickMaskActivity::class.java)
+            .setAction(ACTION_QUICK_MASK_RETRY)
+            .setData(Uri.Builder().scheme("fastmask").authority("quickmask-retry").build()),
         QUICK_MASK_PENDING_FLAGS,
     )

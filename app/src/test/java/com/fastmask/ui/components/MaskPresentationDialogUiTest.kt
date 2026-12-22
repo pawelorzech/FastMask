@@ -1,0 +1,120 @@
+package com.fastmask.ui.components
+
+import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.annotation.StringRes
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
+import com.fastmask.R
+import com.fastmask.testutil.mask
+import com.fastmask.ui.theme.FastMaskTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class MaskPresentationDialogUiTest {
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private fun string(@StringRes id: Int, vararg args: Any): String =
+        ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
+
+    @Test
+    fun switchesBetweenLargePhoneticAndQrModesAndTogglesMailto() {
+        val email = mask("m1", email = "coffee.48@fastmail.com", forDomain = "bluebottlecoffee.com")
+        var copiedAddress: String? = null
+        var dismissed = false
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskPresentationDialog(
+                    email = email,
+                    onCopyEmail = { addr ->
+                        copiedAddress = addr
+                        true
+                    },
+                    onDismiss = { dismissed = true },
+                )
+            }
+        }
+
+        // Default Large mode shows local part, domain, text size slider, and copy CTA.
+        composeRule.onNodeWithText("bluebottlecoffee.com").assertIsDisplayed()
+        composeRule.onNodeWithTag("presentation_large_local").assertIsDisplayed()
+        composeRule.onNodeWithText("@fastmail.com").assertIsDisplayed()
+        composeRule.onNodeWithTag("presentation_font_size_slider").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.presentation_text_size_sp, 48)).assertIsDisplayed()
+
+        // Switch to Phonetic mode: slider hides and NATO words appear.
+        composeRule.onNodeWithText(string(R.string.presentation_mode_phonetic)).performClick()
+        composeRule.onNodeWithTag("presentation_font_size_slider").assertDoesNotExist()
+        composeRule.onNodeWithTag("presentation_phonetic_list").assertIsDisplayed()
+        composeRule.onNodeWithText("Charlie").assertIsDisplayed()
+        composeRule.onNodeWithText("Oscar").assertIsDisplayed()
+
+        // Switch to QR mode and toggle mailto:.
+        composeRule.onNodeWithText(string(R.string.presentation_mode_qr)).performClick()
+        composeRule.onNodeWithTag("presentation_qr_canvas").assertIsDisplayed()
+        composeRule.onNodeWithText("coffee.48@fastmail.com").assertIsDisplayed()
+
+        composeRule.onNodeWithText(string(R.string.presentation_qr_mailto_toggle)).performClick()
+        composeRule.onNodeWithText("mailto:coffee.48@fastmail.com").assertIsDisplayed()
+
+        // Copy button copies the email address.
+        composeRule.onNodeWithText(string(R.string.email_detail_copy_email)).performClick()
+        assertEquals("coffee.48@fastmail.com", copiedAddress)
+
+        // Close button dismisses the dialog.
+        composeRule.onNodeWithContentDescription(string(R.string.action_close)).performClick()
+        assertTrue(dismissed)
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land")
+    fun phoneLandscapeStillShowsTheAddressAndReachesTheCopyButton() {
+        val email = mask("m1", email = "coffee.48@fastmail.com")
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskPresentationDialog(email = email, onCopyEmail = { true }, onDismiss = {})
+            }
+        }
+
+        composeRule.onNodeWithTag("presentation_large_local").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.email_detail_copy_email))
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun rendersLong64CharLocalPartCleanly() {
+        val longLocal = "a".repeat(64)
+        val email = mask("m-long", email = "$longLocal@fastmail.com")
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskPresentationDialog(
+                    email = email,
+                    onCopyEmail = { true },
+                    onDismiss = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("presentation_large_local").assertIsDisplayed()
+        composeRule.onNodeWithText("@fastmail.com").assertIsDisplayed()
+    }
+}

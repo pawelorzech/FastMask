@@ -71,8 +71,6 @@
     <string name="email_detail_save">Guardar cambios</string>
     <string name="email_detail_updated">Actualizado correctamente</string>
     <string name="email_detail_copied">Copiado al portapapeles</string>
-    <string name="email_detail_delete_dialog_title">¿Archivar esta máscara?</string>
-    <string name="email_detail_delete_dialog_message">El correo enviado a esta dirección será rechazado. Puedes restaurarla más tarde.</string>
     <string name="email_detail_delete_confirm">Archivar</string>
 
     <!-- Email States -->
@@ -252,6 +250,10 @@
     <string name="shortcut_quick_mask_long">Crear una dirección enmascarada</string>
     <string name="quick_mask_channel_name">Máscara rápida</string>
     <string name="quick_mask_channel_description">Confirma una máscara creada desde el mosaico o el acceso directo.</string>
+    <string name="quick_mask_creating_subtitle">Creando…</string>
+    <string name="quick_mask_creating_title">Creando máscara…</string>
+    <string name="quick_mask_sign_in">Iniciar sesión</string>
+    <string name="quick_mask_create_unconfirmed">No se pudo confirmar que se creara la máscara. Compruébalo en FastMask antes de crear otra.</string>
     <string name="quick_mask_created_title">Máscara creada</string>
     <string name="quick_mask_created_body">Dirección copiada al portapapeles</string>
     <string name="quick_mask_open">Abrir</string>
@@ -330,4 +332,15 @@
     <string name="create_duplicate_copy_cd">Copiar la máscara existente %1$s</string>
     <string name="create_duplicate_open_cd">Abrir la máscara existente %1$s</string>
     <string name="email_list_create_for_query">Crear máscara para \'%1$s\'</string>
+
+    <!-- Full-screen mask presentation -->
+    <string name="action_show_full_screen">Mostrar a pantalla completa</string>
+    <string name="presentation_mode_label">Modo de visualización</string>
+    <string name="presentation_mode_large">Grande</string>
+    <string name="presentation_mode_phonetic">Fonético</string>
+    <string name="presentation_mode_qr">QR</string>
+    <string name="presentation_text_size">Tamaño del texto</string>
+    <string name="presentation_text_size_sp">%1$d sp</string>
+    <string name="presentation_qr_mailto_toggle">Incluir mailto:</string>
+    <string name="presentation_qr_code_cd">Código QR para %1$s</string>
 </resources>

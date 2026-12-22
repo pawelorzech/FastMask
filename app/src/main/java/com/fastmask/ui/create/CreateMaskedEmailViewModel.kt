@@ -10,7 +10,6 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskPrefix
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.repository.MaskedEmailRepository
-import com.fastmask.domain.review.ReviewTrigger
 import com.fastmask.domain.share.ShareMaskResolver
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrors
@@ -34,7 +33,6 @@ import javax.inject.Inject
 class CreateMaskedEmailViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val maskedEmailRepository: MaskedEmailRepository,
-    private val reviewTrigger: ReviewTrigger,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -171,7 +169,6 @@ class CreateMaskedEmailViewModel @Inject constructor(
                 onSuccess = { email ->
                     // isLoading stays up: the screen is about to be left (or the form reset), and
                     // clearing it here reopened the submit button for the frames until then.
-                    reviewTrigger.onMaskCreated()
                     _events.send(CreateMaskedEmailEvent.Created(id = email.id, email = email.email))
                 },
                 onFailure = { error ->

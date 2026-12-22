@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.PushPin
@@ -100,6 +101,7 @@ internal fun MaskRow(
     onTogglePin: ((MaskedEmail) -> Unit)? = null,
     onToggleState: ((MaskedEmail) -> Unit)? = null,
     onRequestArchive: ((MaskedEmail) -> Unit)? = null,
+    onPresent: ((MaskedEmail) -> Unit)? = null,
 ) {
     // Key on the coarse bucket, not raw nowSec: a refresh must not re-run ICU formatting for rows whose bucket did not change.
     val timeBucket = remember(email.lastActivityAt, nowSec) {
@@ -123,6 +125,7 @@ internal fun MaskRow(
         onTogglePin = onTogglePin,
         onToggleState = onToggleState,
         onRequestArchive = onRequestArchive,
+        onPresent = onPresent,
     )
 }
 
@@ -145,6 +148,7 @@ internal fun MaskRow(
     onTogglePin: ((MaskedEmail) -> Unit)? = null,
     onToggleState: ((MaskedEmail) -> Unit)? = null,
     onRequestArchive: ((MaskedEmail) -> Unit)? = null,
+    onPresent: ((MaskedEmail) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -155,7 +159,12 @@ internal fun MaskRow(
     val effectivePinned = isPinned && email.state != EmailState.DELETED
     val pinnedStateLabel = stringResource(R.string.filter_pinned)
     val showOverflowMenu = email.state != EmailState.DELETED &&
-        (onTogglePin != null || onToggleState != null || onRequestArchive != null)
+        (onPresent != null || onTogglePin != null || onToggleState != null || onRequestArchive != null)
+    val presentActionLabel = if (email.state != EmailState.DELETED && onPresent != null) {
+        stringResource(R.string.action_show_full_screen)
+    } else {
+        null
+    }
     val pinActionLabel = if (email.state != EmailState.DELETED && onTogglePin != null) {
         stringResource(if (effectivePinned) R.string.action_unpin else R.string.action_pin)
     } else {
@@ -263,6 +272,14 @@ internal fun MaskRow(
                 } else {
                     if (selected) semanticsSelected = true
                     val actions = buildList {
+                        if (presentActionLabel != null && onPresent != null) {
+                            add(
+                                CustomAccessibilityAction(presentActionLabel) {
+                                    onPresent(email)
+                                    true
+                                },
+                            )
+                        }
                         if (pinActionLabel != null && onTogglePin != null) {
                             add(
                                 CustomAccessibilityAction(pinActionLabel) {
@@ -393,6 +410,8 @@ internal fun MaskRow(
                                     email = email,
                                     isPinned = effectivePinned,
                                     onCopy = onCopy,
+                                    presentActionLabel = presentActionLabel,
+                                    onPresent = onPresent,
                                     pinActionLabel = pinActionLabel,
                                     onTogglePin = onTogglePin,
                                     toggleActionLabel = toggleActionLabel,
@@ -445,6 +464,8 @@ internal fun MaskRow(
             email = email,
             isPinned = effectivePinned,
             onCopy = onCopy,
+            presentActionLabel = presentActionLabel,
+            onPresent = onPresent,
             pinActionLabel = pinActionLabel,
             onTogglePin = onTogglePin,
             toggleActionLabel = toggleActionLabel,
@@ -463,6 +484,8 @@ private fun MaskRowContextMenu(
     email: MaskedEmail,
     isPinned: Boolean,
     onCopy: (MaskedEmail) -> Boolean,
+    presentActionLabel: String?,
+    onPresent: ((MaskedEmail) -> Unit)?,
     pinActionLabel: String?,
     onTogglePin: ((MaskedEmail) -> Unit)?,
     toggleActionLabel: String?,
@@ -482,6 +505,16 @@ private fun MaskRowContextMenu(
                 onCopy(email)
             },
         )
+        if (presentActionLabel != null && onPresent != null) {
+            DropdownMenuItem(
+                text = { Text(presentActionLabel) },
+                leadingIcon = { Icon(Icons.Filled.Fullscreen, contentDescription = null) },
+                onClick = {
+                    onDismissRequest()
+                    onPresent(email)
+                },
+            )
+        }
         if (pinActionLabel != null && onTogglePin != null) {
             DropdownMenuItem(
                 text = { Text(pinActionLabel) },

@@ -13,6 +13,7 @@ import com.fastmask.domain.model.ProFeature
 import com.fastmask.ui.pro.PRO_SOURCE_SETTINGS
 import com.fastmask.domain.model.ProStatus
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.ExportOutcome
@@ -23,6 +24,7 @@ import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.ProRepository
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.SwipeActionSetting
 import com.fastmask.domain.repository.WidgetSetting
 import com.fastmask.core.QuietWriteFailure
 import com.fastmask.core.runSuspendCatching
@@ -56,6 +58,7 @@ class SettingsViewModel @Inject constructor(
     private val notificationPromptSetting: NotificationPromptSetting,
     private val notificationStatusProvider: NotificationStatusProvider,
     private val widgetSetting: WidgetSetting,
+    private val swipeActionSetting: SwipeActionSetting,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -90,6 +93,26 @@ class SettingsViewModel @Inject constructor(
 
     fun onWidgetShowAddressesToggled(show: Boolean) {
         viewModelScope.launch(QuietWriteFailure) { widgetSetting.setShowAddresses(show) }
+    }
+
+    val swipeStartToEnd: StateFlow<SwipeAction> = swipeActionSetting.swipeStartToEnd.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = SwipeAction.DEFAULT_START_TO_END,
+    )
+
+    val swipeEndToStart: StateFlow<SwipeAction> = swipeActionSetting.swipeEndToStart.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = SwipeAction.DEFAULT_END_TO_START,
+    )
+
+    fun onSwipeStartToEndSelected(action: SwipeAction) {
+        viewModelScope.launch(QuietWriteFailure) { swipeActionSetting.setSwipeStartToEnd(action) }
+    }
+
+    fun onSwipeEndToStartSelected(action: SwipeAction) {
+        viewModelScope.launch(QuietWriteFailure) { swipeActionSetting.setSwipeEndToStart(action) }
     }
 
     /** Null until DataStore emits, so an opted-out user never sees the switch ON on the first frame. */

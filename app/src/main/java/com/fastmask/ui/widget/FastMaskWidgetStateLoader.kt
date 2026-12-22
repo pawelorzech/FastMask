@@ -50,4 +50,31 @@ class FastMaskWidgetStateLoader @Inject constructor(
             pinnedIds = pinnedIds,
         )
     }
+
+    internal suspend fun loadShownMask(maskId: String): FastMaskWidgetMaskItem? {
+        if (maskId.isBlank()) return null
+        val locked = runSuspendCatching { appLockStore.lockAtLaunch() }.getOrElse { true }
+        if (locked) return null
+
+        val session = runSuspendCatching { sessionRepository.current() }
+            .getOrElse { Session.SIGNED_OUT }
+        val optedIn = runSuspendCatching { widgetSetting.showAddresses.first() }.getOrDefault(false)
+        // The cache is not even read unless the addresses may be drawn.
+        if (!widgetMayShowAddresses(locked = false, session = session, optedIn = optedIn)) {
+            return null
+        }
+
+        val cached = runSuspendCatching { maskedEmailRepository.cachedMaskedEmails()?.masks }
+            .getOrNull()
+        val pinnedIds = runSuspendCatching { pinnedMasksRepository.pinnedIds.first() }
+            .getOrDefault(emptySet())
+        return findShownWidgetMask(
+            locked = false,
+            session = session,
+            optedIn = true,
+            cachedMasks = cached,
+            maskId = maskId,
+            pinnedIds = pinnedIds,
+        )
+    }
 }

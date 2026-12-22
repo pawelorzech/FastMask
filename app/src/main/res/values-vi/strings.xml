@@ -71,8 +71,6 @@
     <string name="email_detail_save">Lưu thay đổi</string>
     <string name="email_detail_updated">Cập nhật thành công</string>
     <string name="email_detail_copied">Đã sao chép vào clipboard</string>
-    <string name="email_detail_delete_dialog_title">Lưu trữ mặt nạ này?</string>
-    <string name="email_detail_delete_dialog_message">Thư gửi tới địa chỉ này sẽ bị trả lại. Bạn có thể khôi phục mặt nạ sau.</string>
     <string name="email_detail_delete_confirm">Lưu trữ</string>
 
     <!-- Email States -->
@@ -248,6 +246,10 @@
     <string name="shortcut_quick_mask_long">Tạo địa chỉ email ẩn danh</string>
     <string name="quick_mask_channel_name">Tạo nhanh</string>
     <string name="quick_mask_channel_description">Xác nhận email ẩn danh được tạo từ ô hoặc lối tắt.</string>
+    <string name="quick_mask_creating_subtitle">Đang tạo…</string>
+    <string name="quick_mask_creating_title">Đang tạo email ẩn danh…</string>
+    <string name="quick_mask_sign_in">Đăng nhập</string>
+    <string name="quick_mask_create_unconfirmed">Không xác nhận được việc tạo mặt nạ. Hãy kiểm tra trong FastMask trước khi tạo thêm.</string>
     <string name="quick_mask_created_title">Đã tạo email ẩn danh</string>
     <string name="quick_mask_created_body">Đã sao chép địa chỉ vào bảng nhớ tạm</string>
     <string name="quick_mask_open">Mở</string>
@@ -319,4 +321,15 @@
     <string name="create_duplicate_copy_cd">Sao chép mặt nạ hiện có %1$s</string>
     <string name="create_duplicate_open_cd">Mở mặt nạ hiện có %1$s</string>
     <string name="email_list_create_for_query">Tạo mặt nạ cho \'%1$s\'</string>
+
+    <!-- Full-screen mask presentation -->
+    <string name="action_show_full_screen">Hiển thị toàn màn hình</string>
+    <string name="presentation_mode_label">Chế độ hiển thị</string>
+    <string name="presentation_mode_large">Lớn</string>
+    <string name="presentation_mode_phonetic">Phiên âm</string>
+    <string name="presentation_mode_qr">QR</string>
+    <string name="presentation_text_size">Cỡ chữ</string>
+    <string name="presentation_text_size_sp">%1$d sp</string>
+    <string name="presentation_qr_mailto_toggle">Bao gồm mailto:</string>
+    <string name="presentation_qr_code_cd">Mã QR cho %1$s</string>
 </resources>

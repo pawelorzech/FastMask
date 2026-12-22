@@ -18,6 +18,7 @@ import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.SwipeActionSetting
 import com.fastmask.domain.repository.WidgetSetting
 import dagger.Binds
 import dagger.Module
@@ -48,6 +49,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindWidgetSetting(impl: SettingsDataStore): WidgetSetting
+
+    @Binds
+    abstract fun bindSwipeActionSetting(impl: SettingsDataStore): SwipeActionSetting
 
     @Binds
     abstract fun bindLanguageSetting(impl: LanguageSettings): LanguageSetting
