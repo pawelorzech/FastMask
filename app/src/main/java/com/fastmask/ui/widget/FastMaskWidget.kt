@@ -118,7 +118,7 @@ private fun createMaskAction(context: Context) = actionStartActivity(
 private fun openAppAction() = actionStartActivity(WidgetOpenMaskActivity.intent(LocalContext.current, maskId = null))
 
 @Composable
-private fun openSettingsAction() = actionStartActivity(WidgetOpenMaskActivity.settingsIntent(LocalContext.current))
+private fun openWidgetOptInAction() = actionStartActivity(WidgetOptInActivity.intent(LocalContext.current))
 
 @Composable
 private fun CompactWidgetContent(state: FastMaskWidgetState) {
@@ -253,8 +253,8 @@ private fun ExpandedWidgetContent(state: FastMaskWidgetState) {
                     titleRes = R.string.widget_hidden_title,
                     subtitleRes = R.string.widget_hidden_subtitle,
                     showRefresh = false,
-                    actionLabelRes = R.string.settings_title,
-                    action = openSettingsAction(),
+                    actionLabelRes = R.string.widget_show_addresses_action,
+                    action = openWidgetOptInAction(),
                 )
             }
             FastMaskWidgetState.Empty -> ExpandedMessageState(

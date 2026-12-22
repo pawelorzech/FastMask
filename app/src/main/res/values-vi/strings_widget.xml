@@ -23,4 +23,5 @@
     <string name="settings_widget_addresses_app_lock">Địa chỉ vẫn ẩn khi khóa ứng dụng đang bật</string>
     <string name="widget_hidden_title">Địa chỉ đang được ẩn</string>
     <string name="widget_hidden_subtitle">Bạn có thể bật danh sách trong phần cài đặt của FastMask.</string>
+    <string name="widget_show_addresses_action">Hiển thị địa chỉ</string>
 </resources>

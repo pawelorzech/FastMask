@@ -23,4 +23,5 @@
     <string name="settings_widget_addresses_app_lock">Addresses stay hidden while app lock is on</string>
     <string name="widget_hidden_title">Addresses are hidden</string>
     <string name="widget_hidden_subtitle">You can turn the list on in FastMask settings.</string>
+    <string name="widget_show_addresses_action">Show addresses</string>
 </resources>

@@ -61,6 +61,7 @@ class SettingsViewModelTest {
     private var crashReportingSetting = FakeCrashReportingSetting(initial = true)
     private var notificationPromptSetting = FakeNotificationPromptSetting()
     private var notificationStatusProvider = FakeNotificationStatusProvider()
+    private val widgetSetting = FakeWidgetSetting()
 
     private val maskExporter: FakeMaskExporter by lazy {
         val dir = File(temp.newFolder("cache"), "exports")
@@ -80,7 +81,7 @@ class SettingsViewModelTest {
             crashReportingSetting = crashReportingSetting,
             notificationPromptSetting = notificationPromptSetting,
             notificationStatusProvider = notificationStatusProvider,
-            widgetSetting = FakeWidgetSetting(),
+            widgetSetting = widgetSetting,
             swipeActionSetting = FakeSwipeActionSetting(),
         )
 
@@ -664,5 +665,47 @@ class SettingsViewModelTest {
         advanceUntilIdle()
         assertNull(demoVm.uiState.value.pendingNotificationRationale)
         assertNull(withTimeoutOrNull(1) { demoVm.events.first() })
+    }
+
+    @Test
+    fun `widget addresses toggle ignores writes before app lock state emits`() = runTest {
+        appLockSetting.enabled = false
+        val vm = viewModel()
+
+        assertNull(vm.appLockEnabled.value)
+        vm.onWidgetShowAddressesToggled(true)
+        advanceUntilIdle()
+
+        assertTrue(widgetSetting.setCalls.isEmpty())
+    }
+
+    @Test
+    fun `widget addresses toggle ignores writes while app lock is enabled`() = runTest {
+        appLockSetting.enabled = true
+        val vm = viewModel()
+        val collector = launch { vm.appLockEnabled.collect { } }
+        advanceUntilIdle()
+        assertEquals(true, vm.appLockEnabled.value)
+
+        vm.onWidgetShowAddressesToggled(true)
+        advanceUntilIdle()
+
+        assertTrue(widgetSetting.setCalls.isEmpty())
+        collector.cancel()
+    }
+
+    @Test
+    fun `widget addresses toggle persists when app lock is disabled`() = runTest {
+        appLockSetting.enabled = false
+        val vm = viewModel()
+        val collector = launch { vm.appLockEnabled.collect { } }
+        advanceUntilIdle()
+        assertEquals(false, vm.appLockEnabled.value)
+
+        vm.onWidgetShowAddressesToggled(true)
+        advanceUntilIdle()
+
+        assertEquals(listOf(true), widgetSetting.setCalls)
+        collector.cancel()
     }
 }

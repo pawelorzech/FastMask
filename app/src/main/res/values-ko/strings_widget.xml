@@ -23,4 +23,5 @@
     <string name="settings_widget_addresses_app_lock">앱 잠금이 켜져 있는 동안 주소는 숨겨집니다</string>
     <string name="widget_hidden_title">주소가 숨겨져 있습니다</string>
     <string name="widget_hidden_subtitle">FastMask 설정에서 목록을 켤 수 있습니다.</string>
+    <string name="widget_show_addresses_action">주소 표시</string>
 </resources>

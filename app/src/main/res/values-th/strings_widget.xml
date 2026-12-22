@@ -23,4 +23,5 @@
     <string name="settings_widget_addresses_app_lock">ที่อยู่จะถูกซ่อนขณะเปิดการล็อกแอป</string>
     <string name="widget_hidden_title">ที่อยู่ถูกซ่อนอยู่</string>
     <string name="widget_hidden_subtitle">คุณเปิดรายการได้ในการตั้งค่า FastMask</string>
+    <string name="widget_show_addresses_action">แสดงที่อยู่</string>
 </resources>

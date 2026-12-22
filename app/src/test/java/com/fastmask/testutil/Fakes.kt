@@ -315,10 +315,12 @@ class FakeAppLockSetting(enabled: Boolean = false) : AppLockSetting {
 
 class FakeWidgetSetting(show: Boolean = false) : WidgetSetting {
     val state = MutableStateFlow(show)
+    val setCalls = mutableListOf<Boolean>()
 
     override val showAddresses: Flow<Boolean> = state
 
     override suspend fun setShowAddresses(show: Boolean) {
+        setCalls += show
         state.value = show
     }
 }

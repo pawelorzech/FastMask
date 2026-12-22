@@ -799,6 +799,7 @@ internal fun SettingsContent(
                             leading = { Icon(Icons.Outlined.Visibility, contentDescription = null) },
                             checked = state.widgetShowAddresses,
                             onCheckedChange = callbacks.onWidgetShowAddressesToggled,
+                            enabled = state.appLockEnabled == false,
                         )
                     }
                 }
