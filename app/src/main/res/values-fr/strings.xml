@@ -325,7 +325,21 @@
         <item quantity="one">%d masque désactivé</item>
         <item quantity="other">%d masques désactivés</item>
     </plurals>
-    <string name="list_bulk_offline_hint">Hors ligne · Reconnectez-vous pour mettre à jour les masques sélectionnés</string>
+    <string name="list_selection_empty_title">Sélectionner des masques</string>
+    <string name="list_bulk_empty_hint">Appuyez sur des masques pour sélectionner</string>
+    <plurals name="list_selection_pruned_snackbar">
+        <item quantity="one">%d masque masqué désélectionné</item>
+        <item quantity="other">%d masques masqués désélectionnés</item>
+    </plurals>
+    <plurals name="list_bulk_pinned_snackbar">
+        <item quantity="one">%d masque épinglé</item>
+        <item quantity="other">%d masques épinglés</item>
+    </plurals>
+    <plurals name="list_bulk_unpinned_snackbar">
+        <item quantity="one">%d masque désépinglé</item>
+        <item quantity="other">%d masques désépinglés</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Hors ligne · L’épinglage fonctionne hors ligne ; reconnectez-vous pour les actions serveur</string>
     <string name="create_duplicate_banner_title">Masque existant pour ce domaine</string>
     <string name="create_duplicate_banner_title_multiple">%1$d masques existants pour ce domaine</string>
     <string name="create_duplicate_open_action">Ouvrir</string>

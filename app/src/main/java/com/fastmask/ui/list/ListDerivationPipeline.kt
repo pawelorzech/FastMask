@@ -33,6 +33,7 @@ internal class ListDerivationPipeline(
     private val defaultDispatcher: CoroutineDispatcher,
     private val clockMillis: () -> Long,
     private val pinnedIdsFlow: Flow<Set<String>> = flowOf(emptySet()),
+    private val onSelectionPruned: suspend (Int) -> Unit = {},
 ) {
     private val searchQueryFlow = MutableStateFlow(readInitialSearchQuery(savedStateHandle))
     private val selectedFilterFlow = MutableStateFlow(readInitialSelectedFilter(savedStateHandle))
@@ -173,12 +174,18 @@ internal class ListDerivationPipeline(
 
         scope.launch {
             derivedFlow.collect { derived ->
+                var droppedCount = 0
                 uiState.update { state ->
                     val prunedSelectedIds = if (state.selectedIds.isEmpty()) {
                         state.selectedIds
                     } else {
                         val validIds = derived.filteredEmails.mapTo(HashSet(derived.filteredEmails.size)) { it.id }
                         state.selectedIds.filterTo(LinkedHashSet()) { it in validIds }
+                    }
+                    droppedCount = if (state.isSelectionMode && prunedSelectedIds.size < state.selectedIds.size) {
+                        state.selectedIds.size - prunedSelectedIds.size
+                    } else {
+                        0
                     }
                     state.copy(
                         emails = derived.emails,
@@ -190,6 +197,9 @@ internal class ListDerivationPipeline(
                         selectedIds = prunedSelectedIds,
                         activeCount = derived.activeCount,
                     )
+                }
+                if (droppedCount > 0) {
+                    onSelectionPruned(droppedCount)
                 }
             }
         }

@@ -338,7 +338,27 @@
         <item quantity="many">Вимкнено %d масок</item>
         <item quantity="other">Вимкнено масок: %d</item>
     </plurals>
-    <string name="list_bulk_offline_hint">Офлайн · Підключіться знову, щоб оновити вибрані маски</string>
+    <string name="list_selection_empty_title">Виберіть маски</string>
+    <string name="list_bulk_empty_hint">Торкніться масок, щоб вибрати</string>
+    <plurals name="list_selection_pruned_snackbar">
+        <item quantity="one">Знято вибір із %d прихованої маски</item>
+        <item quantity="few">Знято вибір із %d прихованих масок</item>
+        <item quantity="many">Знято вибір із %d прихованих масок</item>
+        <item quantity="other">Знято вибір із %d прихованої маски</item>
+    </plurals>
+    <plurals name="list_bulk_pinned_snackbar">
+        <item quantity="one">Закріплено %d маску</item>
+        <item quantity="few">Закріплено %d маски</item>
+        <item quantity="many">Закріплено %d масок</item>
+        <item quantity="other">Закріплено %d маски</item>
+    </plurals>
+    <plurals name="list_bulk_unpinned_snackbar">
+        <item quantity="one">Відкріплено %d маску</item>
+        <item quantity="few">Відкріплено %d маски</item>
+        <item quantity="many">Відкріплено %d масок</item>
+        <item quantity="other">Відкріплено %d маски</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Офлайн · Закріплення працює офлайн; підключіться знову для дій на сервері</string>
     <string name="create_duplicate_banner_title">Для цього домену вже є маска</string>
     <string name="create_duplicate_banner_title_multiple">Для цього домену вже є маски: %1$d</string>
     <string name="create_duplicate_open_action">Відкрити</string>

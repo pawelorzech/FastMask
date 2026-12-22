@@ -7,6 +7,7 @@ import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.mask
 import kotlinx.coroutines.CompletableDeferred
@@ -49,6 +50,7 @@ class ListSelectionBulkCoordinatorTest {
             val coordinator = ListSelectionBulkCoordinator(
                 scope = scope,
                 maskedEmailRepository = FakeMaskedEmailRepository(),
+                pinnedMasksRepository = FakePinnedMasksRepository(),
                 uiState = uiState,
                 emitEvent = {},
                 clearMutationError = {},
@@ -89,6 +91,7 @@ class ListSelectionBulkCoordinatorTest {
             val coordinator = ListSelectionBulkCoordinator(
                 scope = scope,
                 maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
                 uiState = uiState,
                 emitEvent = {},
                 clearMutationError = { uiState.update { it.copy(error = null) } },
@@ -121,6 +124,7 @@ class ListSelectionBulkCoordinatorTest {
             val coordinator = ListSelectionBulkCoordinator(
                 scope = scope,
                 maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
                 uiState = uiState,
                 emitEvent = {},
                 clearMutationError = { uiState.update { it.copy(error = null) } },
@@ -150,6 +154,7 @@ class ListSelectionBulkCoordinatorTest {
             val coordinator = ListSelectionBulkCoordinator(
                 scope = scope,
                 maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
                 uiState = uiState,
                 emitEvent = {},
                 clearMutationError = { uiState.update { it.copy(error = null) } },
@@ -192,6 +197,7 @@ class ListSelectionBulkCoordinatorTest {
             val coordinator = ListSelectionBulkCoordinator(
                 scope = scope,
                 maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
                 uiState = uiState,
                 emitEvent = { events.add(it) },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
@@ -222,6 +228,7 @@ class ListSelectionBulkCoordinatorTest {
             val coordinator = ListSelectionBulkCoordinator(
                 scope = scope,
                 maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
                 uiState = uiState,
                 emitEvent = {},
                 clearMutationError = { uiState.update { it.copy(error = null) } },
@@ -236,6 +243,112 @@ class ListSelectionBulkCoordinatorTest {
             assertEquals(0, repo.batchUpdateCalls)
             assertNotNull(uiState.value.error)
             assertEquals(R.string.error_network, uiState.value.error?.message)
+        }
+    }
+
+    @Test
+    fun `partial bulk failure with no visible failed ids exits selection mode and preserves error`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.ENABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+            repo.batchResult = Result.success(BatchMutationResult(succeededIds = setOf("m1"), failedIds = setOf("m2")))
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1, m2),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1", "m2"),
+                ),
+            )
+            // Simulate m2 leaving filteredEmails before the batch response lands.
+            repo.beforeBatchUpdate = {
+                uiState.update { it.copy(filteredEmails = listOf(m1)) }
+            }
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
+                uiState = uiState,
+                emitEvent = {},
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.bulkDisableSelected()
+            advanceUntilIdle()
+
+            assertFalse(uiState.value.isSelectionMode)
+            assertTrue(uiState.value.selectedIds.isEmpty())
+            assertEquals(R.string.list_bulk_partial_error, uiState.value.error?.message)
+            assertEquals(listOf(1), uiState.value.error?.formatArgs)
+        }
+    }
+
+    @Test
+    fun `bulkPinSelected and bulkUnpinSelected work offline exclude deleted commit in one batch and support undo`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.DISABLED)
+            val deleted = mask("d1", state = EmailState.DELETED)
+            val pinnedRepo = FakePinnedMasksRepository()
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1, m2, deleted),
+                    cachedAt = Instant.parse("2026-06-15T10:00:00Z"),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1", "m2", "d1"),
+                ),
+            )
+            val events = mutableListOf<MaskedEmailListEvent>()
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = FakeMaskedEmailRepository(),
+                pinnedMasksRepository = pinnedRepo,
+                uiState = uiState,
+                emitEvent = { events.add(it) },
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            assertTrue(uiState.value.canBulkPin)
+            assertFalse(uiState.value.canBulkUnpin)
+
+            coordinator.bulkPinSelected()
+            advanceUntilIdle()
+
+            assertEquals(1, pinnedRepo.batchSetPinnedCalls)
+            assertEquals(setOf("m1", "m2"), pinnedRepo.state.value)
+            assertFalse(uiState.value.isSelectionMode)
+            assertTrue(uiState.value.selectedIds.isEmpty())
+            assertEquals(
+                MaskedEmailListEvent.MasksBulkPinUpdated(ids = setOf("m1", "m2"), pinned = true),
+                events.single(),
+            )
+
+            // Undo pinning while offline restores unpinned state in a single batch call.
+            coordinator.restorePinned(setOf("m1", "m2"), pinned = false)
+            advanceUntilIdle()
+            assertEquals(2, pinnedRepo.batchSetPinnedCalls)
+            assertEquals(emptySet<String>(), pinnedRepo.state.value)
+
+            // Unpin selected when m1 is pinned and deleted is ignored.
+            pinnedRepo.state.value = setOf("m1", "d1")
+            uiState.update {
+                it.copy(
+                    pinnedIds = setOf("m1", "d1"),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1", "d1"),
+                )
+            }
+            assertFalse(uiState.value.canBulkPin)
+            assertTrue(uiState.value.canBulkUnpin)
+
+            coordinator.bulkUnpinSelected()
+            advanceUntilIdle()
+            assertEquals(3, pinnedRepo.batchSetPinnedCalls)
+            assertEquals(setOf("d1"), pinnedRepo.state.value)
+            assertEquals(
+                MaskedEmailListEvent.MasksBulkPinUpdated(ids = setOf("m1"), pinned = false),
+                events.last(),
+            )
         }
     }
 }

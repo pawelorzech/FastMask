@@ -169,6 +169,8 @@ fun MaskedEmailListScreen(
                 onEnterSelectionMode = { viewModel.enterSelectionMode() },
                 onExitSelectionMode = viewModel::exitSelectionMode,
                 onToggleSelectAllVisible = viewModel::toggleSelectAllVisible,
+                onBulkPin = viewModel::bulkPinSelected,
+                onBulkUnpin = viewModel::bulkUnpinSelected,
                 onBulkEnable = viewModel::bulkEnableSelected,
                 onBulkDisable = viewModel::bulkDisableSelected,
                 onBulkRequestArchive = dialogsAndTutorial::requestBulkArchive,

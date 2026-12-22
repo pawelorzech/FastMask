@@ -211,4 +211,65 @@ class ListDerivationPipelineTest {
             collector.cancel()
         }
     }
+
+    @Test
+    fun `emits pruning count only when selected ids are dropped during selection mode`() = runTest {
+        withScope { scope ->
+            val handle = SavedStateHandle()
+            val emailsFlow = MutableStateFlow(
+                listOf(
+                    mask("e1", state = EmailState.ENABLED, description = "bank"),
+                    mask("e2", state = EmailState.ENABLED, description = "shop"),
+                    mask("d1", state = EmailState.DISABLED, description = "bank"),
+                ),
+            )
+            val uiState = MutableStateFlow(
+                ListDerivationPipeline.initialUiState(handle).copy(
+                    isSelectionMode = true,
+                    selectedIds = setOf("e1", "d1"),
+                ),
+            )
+            val prunedCounts = mutableListOf<Int>()
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(),
+                savedStateHandle = handle,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                clockMillis = { Instant.parse("2026-06-15T12:00:00Z").toEpochMilli() },
+                onSelectionPruned = { prunedCounts.add(it) },
+            )
+
+            pipeline.start()
+            advanceUntilIdle()
+            assertEquals(emptyList<Int>(), prunedCounts)
+
+            // Search "bank" keeps both e1 and d1 -> zero dropped -> no pruning notification.
+            pipeline.onSearchQueryChange("bank")
+            advanceTimeBy(MaskedEmailListViewModel.SEARCH_DEBOUNCE_MS)
+            advanceUntilIdle()
+            assertEquals(setOf("e1", "d1"), uiState.value.selectedIds)
+            assertEquals(emptyList<Int>(), prunedCounts)
+
+            // Filter to ENABLED drops d1 -> emits 1.
+            pipeline.onFilterChange(EmailFilter.ENABLED)
+            advanceUntilIdle()
+            assertEquals(setOf("e1"), uiState.value.selectedIds)
+            assertEquals(listOf(1), prunedCounts)
+
+            // Narrowing query without dropping e1 emits nothing.
+            pipeline.onSearchQueryChange("ba")
+            advanceTimeBy(MaskedEmailListViewModel.SEARCH_DEBOUNCE_MS)
+            advanceUntilIdle()
+            assertEquals(setOf("e1"), uiState.value.selectedIds)
+            assertEquals(listOf(1), prunedCounts)
+
+            // Changing filter to DISABLED drops remaining e1 -> emits 1.
+            pipeline.onFilterChange(EmailFilter.DISABLED)
+            advanceUntilIdle()
+            assertEquals(emptySet<String>(), uiState.value.selectedIds)
+            assertEquals(listOf(1, 1), prunedCounts)
+        }
+    }
 }

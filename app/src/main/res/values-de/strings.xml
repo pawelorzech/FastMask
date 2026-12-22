@@ -322,7 +322,21 @@
         <item quantity="one">%d Maske deaktiviert</item>
         <item quantity="other">%d Masken deaktiviert</item>
     </plurals>
-    <string name="list_bulk_offline_hint">Offline · Zum Aktualisieren ausgewählter Masken wieder verbinden</string>
+    <string name="list_selection_empty_title">Masken auswählen</string>
+    <string name="list_bulk_empty_hint">Tippe auf Masken zum Auswählen</string>
+    <plurals name="list_selection_pruned_snackbar">
+        <item quantity="one">%d ausgeblendete Maske abgewählt</item>
+        <item quantity="other">%d ausgeblendete Masken abgewählt</item>
+    </plurals>
+    <plurals name="list_bulk_pinned_snackbar">
+        <item quantity="one">%d Maske angeheftet</item>
+        <item quantity="other">%d Masken angeheftet</item>
+    </plurals>
+    <plurals name="list_bulk_unpinned_snackbar">
+        <item quantity="one">%d Maske gelöst</item>
+        <item quantity="other">%d Masken gelöst</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Offline · Anheften funktioniert offline; für Serveraktionen wieder verbinden</string>
     <string name="create_duplicate_banner_title">Vorhandene Maske für diese Domain</string>
     <string name="create_duplicate_banner_title_multiple">%1$d vorhandene Masken für diese Domain</string>
     <string name="create_duplicate_open_action">Öffnen</string>

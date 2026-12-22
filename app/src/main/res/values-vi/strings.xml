@@ -314,7 +314,18 @@
     <plurals name="list_bulk_disabled_snackbar">
         <item quantity="other">Đã tắt %d địa chỉ ẩn</item>
     </plurals>
-    <string name="list_bulk_offline_hint">Ngoại tuyến · Kết nối lại để cập nhật các địa chỉ ẩn đã chọn</string>
+    <string name="list_selection_empty_title">Chọn địa chỉ ẩn</string>
+    <string name="list_bulk_empty_hint">Chạm vào địa chỉ ẩn để chọn</string>
+    <plurals name="list_selection_pruned_snackbar">
+        <item quantity="other">Đã bỏ chọn %d địa chỉ ẩn bị ẩn</item>
+    </plurals>
+    <plurals name="list_bulk_pinned_snackbar">
+        <item quantity="other">Đã ghim %d địa chỉ ẩn</item>
+    </plurals>
+    <plurals name="list_bulk_unpinned_snackbar">
+        <item quantity="other">Đã bỏ ghim %d địa chỉ ẩn</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Ngoại tuyến · Ghim hoạt động ngoại tuyến; kết nối lại cho thao tác máy chủ</string>
     <string name="create_duplicate_banner_title">Đã có mặt nạ cho tên miền này</string>
     <string name="create_duplicate_banner_title_multiple">Đã có %1$d mặt nạ cho tên miền này</string>
     <string name="create_duplicate_open_action">Mở</string>

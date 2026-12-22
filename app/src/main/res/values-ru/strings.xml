@@ -338,7 +338,27 @@
         <item quantity="many">Отключено %d масок</item>
         <item quantity="other">Отключено масок: %d</item>
     </plurals>
-    <string name="list_bulk_offline_hint">Офлайн · Подключитесь снова, чтобы обновить выбранные маски</string>
+    <string name="list_selection_empty_title">Выберите маски</string>
+    <string name="list_bulk_empty_hint">Нажмите на маски для выбора</string>
+    <plurals name="list_selection_pruned_snackbar">
+        <item quantity="one">Снято выделение с %d скрытой маски</item>
+        <item quantity="few">Снято выделение с %d скрытых масок</item>
+        <item quantity="many">Снято выделение с %d скрытых масок</item>
+        <item quantity="other">Снято выделение с %d скрытой маски</item>
+    </plurals>
+    <plurals name="list_bulk_pinned_snackbar">
+        <item quantity="one">Закреплена %d маска</item>
+        <item quantity="few">Закреплены %d маски</item>
+        <item quantity="many">Закреплено %d масок</item>
+        <item quantity="other">Закреплено %d маски</item>
+    </plurals>
+    <plurals name="list_bulk_unpinned_snackbar">
+        <item quantity="one">Откреплена %d маска</item>
+        <item quantity="few">Откреплены %d маски</item>
+        <item quantity="many">Откреплено %d масок</item>
+        <item quantity="other">Откреплено %d маски</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Офлайн · Закрепление работает офлайн; подключитесь снова для действий на сервере</string>
     <string name="create_duplicate_banner_title">Для этого домена уже есть маска</string>
     <string name="create_duplicate_banner_title_multiple">Для этого домена уже есть маски: %1$d</string>
     <string name="create_duplicate_open_action">Открыть</string>

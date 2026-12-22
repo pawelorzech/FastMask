@@ -322,7 +322,21 @@
         <item quantity="one">%d masker uitgeschakeld</item>
         <item quantity="other">%d maskers uitgeschakeld</item>
     </plurals>
-    <string name="list_bulk_offline_hint">Offline · Maak opnieuw verbinding om geselecteerde maskers bij te werken</string>
+    <string name="list_selection_empty_title">Selecteer maskers</string>
+    <string name="list_bulk_empty_hint">Tik op maskers om te selecteren</string>
+    <plurals name="list_selection_pruned_snackbar">
+        <item quantity="one">%d verborgen masker gedeselecteerd</item>
+        <item quantity="other">%d verborgen maskers gedeselecteerd</item>
+    </plurals>
+    <plurals name="list_bulk_pinned_snackbar">
+        <item quantity="one">%d masker vastgezet</item>
+        <item quantity="other">%d maskers vastgezet</item>
+    </plurals>
+    <plurals name="list_bulk_unpinned_snackbar">
+        <item quantity="one">%d masker losgemaakt</item>
+        <item quantity="other">%d maskers losgemaakt</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Offline · Vastzetten werkt offline; maak opnieuw verbinding voor serveracties</string>
     <string name="create_duplicate_banner_title">Bestaand masker voor dit domein</string>
     <string name="create_duplicate_banner_title_multiple">%1$d bestaande maskers voor dit domein</string>
     <string name="create_duplicate_open_action">Openen</string>

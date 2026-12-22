@@ -322,7 +322,21 @@
         <item quantity="one">%d maske devre dışı bırakıldı</item>
         <item quantity="other">%d maske devre dışı bırakıldı</item>
     </plurals>
-    <string name="list_bulk_offline_hint">Çevrimdışı · Seçili maskeleri güncellemek için yeniden bağlanın</string>
+    <string name="list_selection_empty_title">Maskeleri seç</string>
+    <string name="list_bulk_empty_hint">Seçmek için maskelere dokunun</string>
+    <plurals name="list_selection_pruned_snackbar">
+        <item quantity="one">%d gizli maskenin seçimi kaldırıldı</item>
+        <item quantity="other">%d gizli maskenin seçimi kaldırıldı</item>
+    </plurals>
+    <plurals name="list_bulk_pinned_snackbar">
+        <item quantity="one">%d maske sabitlendi</item>
+        <item quantity="other">%d maske sabitlendi</item>
+    </plurals>
+    <plurals name="list_bulk_unpinned_snackbar">
+        <item quantity="one">%d maskenin sabitlemesi kaldırıldı</item>
+        <item quantity="other">%d maskenin sabitlemesi kaldırıldı</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Çevrimdışı · Sabitleme çevrimdışı çalışır; sunucu işlemleri için yeniden bağlanın</string>
     <string name="create_duplicate_banner_title">Bu alan adı için mevcut maske</string>
     <string name="create_duplicate_banner_title_multiple">Bu alan adı için %1$d mevcut maske</string>
     <string name="create_duplicate_open_action">Aç</string>

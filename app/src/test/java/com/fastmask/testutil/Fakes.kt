@@ -478,12 +478,20 @@ class FakePinnedMasksRepository(
     override val pinnedIds: StateFlow<Set<String>> = state
 
     val pruneCalls = mutableListOf<Set<String>>()
+    var batchSetPinnedCalls = 0
     var clearCalls = 0
     var writeFailure: Throwable? = null
 
     override suspend fun setPinned(id: String, pinned: Boolean) {
         writeFailure?.let { throw it }
         state.value = if (pinned) state.value + id else state.value - id
+    }
+
+    override suspend fun setPinned(ids: Set<String>, pinned: Boolean) {
+        if (ids.isEmpty()) return
+        writeFailure?.let { throw it }
+        batchSetPinnedCalls++
+        state.value = if (pinned) state.value + ids else state.value - ids
     }
 
     override suspend fun togglePinned(id: String): Boolean {

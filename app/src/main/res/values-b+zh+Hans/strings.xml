@@ -314,7 +314,18 @@
     <plurals name="list_bulk_disabled_snackbar">
         <item quantity="other">已停用 %d 个掩码</item>
     </plurals>
-    <string name="list_bulk_offline_hint">离线 · 重新连接以更新所选掩码</string>
+    <string name="list_selection_empty_title">选择掩码</string>
+    <string name="list_bulk_empty_hint">点按掩码以选择</string>
+    <plurals name="list_selection_pruned_snackbar">
+        <item quantity="other">已取消选择 %d 个隐藏掩码</item>
+    </plurals>
+    <plurals name="list_bulk_pinned_snackbar">
+        <item quantity="other">已置顶 %d 个掩码</item>
+    </plurals>
+    <plurals name="list_bulk_unpinned_snackbar">
+        <item quantity="other">已取消置顶 %d 个掩码</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">离线 · 置顶可离线使用；重新连接以执行服务器操作</string>
     <string name="create_duplicate_banner_title">该域名已有掩码邮箱</string>
     <string name="create_duplicate_banner_title_multiple">该域名已有 %1$d 个掩码邮箱</string>
     <string name="create_duplicate_open_action">打开</string>

@@ -300,16 +300,22 @@
     <string name="settings_quick_mask_notifications_off">Off · Turn on for Quick Mask confirmation and Undo</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">Select</string>
+    <string name="list_selection_empty_title">Select masks</string>
     <string name="list_selection_close">Exit selection</string>
     <string name="list_selection_select_all">Select all</string>
     <string name="list_selection_deselect_all">Deselect all</string>
     <string name="list_bulk_enable">Turn on</string>
     <string name="list_bulk_disable">Turn off</string>
+    <string name="list_bulk_empty_hint">Tap masks to select</string>
     <string name="list_bulk_archive_dialog_message">Mail sent to these masks will bounce. You can restore them later.</string>
     <string name="list_bulk_partial_error">%1$d masks could not be updated.</string>
     <plurals name="list_selection_count">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="list_selection_pruned_snackbar">
+        <item quantity="one">%d hidden mask deselected</item>
+        <item quantity="other">%d hidden masks deselected</item>
     </plurals>
     <plurals name="list_bulk_archive_dialog_title">
         <item quantity="one">Archive %d mask?</item>
@@ -327,7 +333,15 @@
         <item quantity="one">%d mask disabled</item>
         <item quantity="other">%d masks disabled</item>
     </plurals>
-    <string name="list_bulk_offline_hint">Offline · Reconnect to update selected masks</string>
+    <plurals name="list_bulk_pinned_snackbar">
+        <item quantity="one">%d mask pinned</item>
+        <item quantity="other">%d masks pinned</item>
+    </plurals>
+    <plurals name="list_bulk_unpinned_snackbar">
+        <item quantity="one">%d mask unpinned</item>
+        <item quantity="other">%d masks unpinned</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Offline · Pinning works offline; reconnect for server actions</string>
     <string name="create_duplicate_banner_title">Existing mask for this domain</string>
     <string name="create_duplicate_banner_title_multiple">%1$d existing masks for this domain</string>
     <string name="create_duplicate_open_action">Open</string>

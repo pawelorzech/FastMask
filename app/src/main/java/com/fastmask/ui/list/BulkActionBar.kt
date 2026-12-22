@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -20,6 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
@@ -57,17 +60,22 @@ internal fun ListBulkActionBar(
     val exitEffects = motion.fastEffectsSpec<Float>()
 
     AnimatedVisibility(
-        visible = uiState.isSelectionMode && uiState.selectedIds.isNotEmpty(),
+        visible = uiState.isSelectionMode,
         enter = expandVertically(expandSpatial) + fadeIn(enterEffects),
         exit = shrinkVertically(shrinkSpatial) + fadeOut(exitEffects),
         modifier = modifier,
     ) {
         BulkActionBar(
+            hasSelection = uiState.selectedIds.isNotEmpty(),
+            canPin = uiState.canBulkPin,
+            canUnpin = uiState.canBulkUnpin,
             canEnable = uiState.canBulkEnable,
             canDisable = uiState.canBulkDisable,
             canArchive = uiState.canBulkArchive,
             isUpdating = uiState.isBulkUpdating,
             isOffline = uiState.cachedAt != null,
+            onPin = { selectionActions.onBulkPin?.invoke() },
+            onUnpin = { selectionActions.onBulkUnpin?.invoke() },
             onEnable = { selectionActions.onBulkEnable?.invoke() },
             onDisable = { selectionActions.onBulkDisable?.invoke() },
             onArchive = { selectionActions.onBulkRequestArchive?.invoke() },
@@ -78,22 +86,32 @@ internal fun ListBulkActionBar(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun BulkActionBar(
+    hasSelection: Boolean,
+    canPin: Boolean,
+    canUnpin: Boolean,
     canEnable: Boolean,
     canDisable: Boolean,
     canArchive: Boolean,
     isUpdating: Boolean,
     isOffline: Boolean,
+    onPin: () -> Unit,
+    onUnpin: () -> Unit,
     onEnable: () -> Unit,
     onDisable: () -> Unit,
     onArchive: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val pinText = stringResource(R.string.action_pin)
+    val unpinText = stringResource(R.string.action_unpin)
     val enableText = stringResource(R.string.list_bulk_enable)
     val disableText = stringResource(R.string.list_bulk_disable)
     val archiveText = stringResource(R.string.email_detail_delete_confirm)
-    val enableEnabled = canEnable && !isUpdating && !isOffline
-    val disableEnabled = canDisable && !isUpdating && !isOffline
-    val archiveEnabled = canArchive && !isUpdating && !isOffline
+    val pinEnabled = hasSelection && canPin && !isUpdating
+    val unpinEnabled = hasSelection && canUnpin && !isUpdating
+    val enableEnabled = hasSelection && canEnable && !isUpdating && !isOffline
+    val disableEnabled = hasSelection && canDisable && !isUpdating && !isOffline
+    val archiveEnabled = hasSelection && canArchive && !isUpdating && !isOffline
+    val buttonContentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
 
     Surface(
         modifier = modifier
@@ -106,7 +124,18 @@ internal fun BulkActionBar(
             if (isUpdating) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
-            if (isOffline) {
+            if (!hasSelection) {
+                Text(
+                    text = stringResource(R.string.list_bulk_empty_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                        .testTag("bulk_empty_hint"),
+                )
+            } else if (isOffline) {
                 Text(
                     text = stringResource(R.string.list_bulk_offline_hint),
                     style = MaterialTheme.typography.bodySmall,
@@ -131,8 +160,88 @@ internal fun BulkActionBar(
                             modifier = Modifier.testTag("bulk_action_overflow"),
                         )
                     },
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                 ) {
+                if (canPin || !canUnpin) {
+                    customItem(
+                        buttonGroupContent = {
+                            val source = remember { MutableInteractionSource() }
+                            TextButton(
+                                onClick = onPin,
+                                enabled = pinEnabled,
+                                interactionSource = source,
+                                contentPadding = buttonContentPadding,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .animateWidth(source),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.PushPin,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(pinText, maxLines = 1, softWrap = false)
+                            }
+                        },
+                        menuContent = { state ->
+                            DropdownMenuItem(
+                                text = { Text(pinText) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Filled.PushPin,
+                                        contentDescription = null,
+                                    )
+                                },
+                                enabled = pinEnabled,
+                                onClick = {
+                                    state.dismiss()
+                                    onPin()
+                                },
+                            )
+                        },
+                    )
+                }
+                if (canUnpin) {
+                    customItem(
+                        buttonGroupContent = {
+                            val source = remember { MutableInteractionSource() }
+                            TextButton(
+                                onClick = onUnpin,
+                                enabled = unpinEnabled,
+                                interactionSource = source,
+                                contentPadding = buttonContentPadding,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .animateWidth(source),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.PushPin,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(unpinText, maxLines = 1, softWrap = false)
+                            }
+                        },
+                        menuContent = { state ->
+                            DropdownMenuItem(
+                                text = { Text(unpinText) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.PushPin,
+                                        contentDescription = null,
+                                    )
+                                },
+                                enabled = unpinEnabled,
+                                onClick = {
+                                    state.dismiss()
+                                    onUnpin()
+                                },
+                            )
+                        },
+                    )
+                }
                 customItem(
                     buttonGroupContent = {
                         val source = remember { MutableInteractionSource() }
@@ -140,6 +249,7 @@ internal fun BulkActionBar(
                             onClick = onEnable,
                             enabled = enableEnabled,
                             interactionSource = source,
+                            contentPadding = buttonContentPadding,
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .animateWidth(source),
@@ -177,6 +287,7 @@ internal fun BulkActionBar(
                             onClick = onDisable,
                             enabled = disableEnabled,
                             interactionSource = source,
+                            contentPadding = buttonContentPadding,
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .animateWidth(source),
@@ -214,6 +325,7 @@ internal fun BulkActionBar(
                             onClick = onArchive,
                             enabled = archiveEnabled,
                             interactionSource = source,
+                            contentPadding = buttonContentPadding,
                             colors = ButtonDefaults.textButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error,
                             ),

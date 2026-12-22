@@ -325,7 +325,21 @@
         <item quantity="one">%d máscara desactivada</item>
         <item quantity="other">%d máscaras desactivadas</item>
     </plurals>
-    <string name="list_bulk_offline_hint">Sin conexión · Vuelve a conectarte para actualizar las máscaras seleccionadas</string>
+    <string name="list_selection_empty_title">Seleccionar máscaras</string>
+    <string name="list_bulk_empty_hint">Toca las máscaras para seleccionar</string>
+    <plurals name="list_selection_pruned_snackbar">
+        <item quantity="one">%d máscara oculta deseleccionada</item>
+        <item quantity="other">%d máscaras ocultas deseleccionadas</item>
+    </plurals>
+    <plurals name="list_bulk_pinned_snackbar">
+        <item quantity="one">%d máscara fijada</item>
+        <item quantity="other">%d máscaras fijadas</item>
+    </plurals>
+    <plurals name="list_bulk_unpinned_snackbar">
+        <item quantity="one">%d máscara desfijada</item>
+        <item quantity="other">%d máscaras desfijadas</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Sin conexión · Fijar funciona sin conexión; vuelve a conectarte para acciones del servidor</string>
     <string name="create_duplicate_banner_title">Ya existe una máscara para este dominio</string>
     <string name="create_duplicate_banner_title_multiple">Hay %1$d máscaras para este dominio</string>
     <string name="create_duplicate_open_action">Abrir</string>

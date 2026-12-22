@@ -91,23 +91,28 @@ internal fun rememberListSnackbarCoordinator(
     }
     LaunchedEffect(pendingBulkUndo) {
         val undo = pendingBulkUndo ?: return@LaunchedEffect
-        val pluralsRes = when (undo.kind) {
-            BulkUndoKind.ARCHIVED -> R.plurals.list_bulk_archived_snackbar
-            BulkUndoKind.ENABLED -> R.plurals.list_bulk_enabled_snackbar
-            BulkUndoKind.DISABLED -> R.plurals.list_bulk_disabled_snackbar
+        val (pluralsRes, count) = when (undo.kind) {
+            BulkUndoKind.ARCHIVED -> R.plurals.list_bulk_archived_snackbar to undo.previousStates.size
+            BulkUndoKind.ENABLED -> R.plurals.list_bulk_enabled_snackbar to undo.previousStates.size
+            BulkUndoKind.DISABLED -> R.plurals.list_bulk_disabled_snackbar to undo.previousStates.size
+            BulkUndoKind.PINNED -> R.plurals.list_bulk_pinned_snackbar to undo.pinnedIds.size
+            BulkUndoKind.UNPINNED -> R.plurals.list_bulk_unpinned_snackbar to undo.pinnedIds.size
         }
-        val message = resources.getQuantityString(
-            pluralsRes,
-            undo.previousStates.size,
-            undo.previousStates.size,
-        )
+        val message = resources.getQuantityString(pluralsRes, count, count)
         val result = snackbarHostState.showSnackbar(
             message = message,
             actionLabel = undoLabel,
             duration = SnackbarDuration.Long,
         )
         if (result == SnackbarResult.ActionPerformed) {
-            viewModel.restoreMasks(undo.previousStates)
+            when (undo.kind) {
+                BulkUndoKind.ARCHIVED,
+                BulkUndoKind.ENABLED,
+                BulkUndoKind.DISABLED,
+                -> viewModel.restoreMasks(undo.previousStates)
+                BulkUndoKind.PINNED -> viewModel.restorePinned(undo.pinnedIds.toSet(), pinned = false)
+                BulkUndoKind.UNPINNED -> viewModel.restorePinned(undo.pinnedIds.toSet(), pinned = true)
+            }
         }
         pendingBulkUndo = null
     }
@@ -161,6 +166,7 @@ internal fun rememberListSnackbarCoordinator(
             }
         }
     }
+    val pruningSnackbar = remember { mutableStateOf<Job?>(null) }
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
@@ -184,6 +190,7 @@ internal fun rememberListSnackbarCoordinator(
                     // A newer archive supersedes the Undo still on screen. Its effect is about
                     // to be cancelled before it can consume the result, and an unconsumed
                     // navigation result would bring that snackbar back after this one.
+                    pruningSnackbar.value?.cancel()
                     pendingBulkUndo = null
                     pendingUndo?.let { superseded ->
                         handledUndo = superseded
@@ -193,6 +200,7 @@ internal fun rememberListSnackbarCoordinator(
                     currentOnMaskArchived?.invoke(event.id)
                 }
                 is MaskedEmailListEvent.MasksBulkArchived -> {
+                    pruningSnackbar.value?.cancel()
                     pendingUndo?.let { superseded ->
                         handledUndo = superseded
                         currentOnResultConsumed(superseded)
@@ -205,6 +213,7 @@ internal fun rememberListSnackbarCoordinator(
                     currentOnMasksArchived?.invoke(event.previousStates.keys)
                 }
                 is MaskedEmailListEvent.MasksBulkStateUpdated -> {
+                    pruningSnackbar.value?.cancel()
                     pendingUndo?.let { superseded ->
                         handledUndo = superseded
                         currentOnResultConsumed(superseded)
@@ -219,6 +228,32 @@ internal fun rememberListSnackbarCoordinator(
                         kind = kind,
                         previousStates = HashMap(event.previousStates),
                     )
+                }
+                is MaskedEmailListEvent.MasksBulkPinUpdated -> {
+                    pruningSnackbar.value?.cancel()
+                    pendingUndo?.let { superseded ->
+                        handledUndo = superseded
+                        currentOnResultConsumed(superseded)
+                        pendingUndo = null
+                    }
+                    pendingBulkUndo = PendingBulkUndo(
+                        kind = if (event.pinned) BulkUndoKind.PINNED else BulkUndoKind.UNPINNED,
+                        pinnedIds = ArrayList(event.ids),
+                    )
+                }
+                is MaskedEmailListEvent.SelectionPruned -> {
+                    // Replace any previous pruning notice rather than queueing duplicates.
+                    pruningSnackbar.value?.cancel()
+                    pruningSnackbar.value = scope.launch {
+                        snackbarHostState.showSnackbar(
+                            message = resources.getQuantityString(
+                                R.plurals.list_selection_pruned_snackbar,
+                                event.count,
+                                event.count,
+                            ),
+                            duration = SnackbarDuration.Short,
+                        )
+                    }
                 }
             }
         }
@@ -295,11 +330,14 @@ private enum class BulkUndoKind {
     ARCHIVED,
     ENABLED,
     DISABLED,
+    PINNED,
+    UNPINNED,
 }
 
 private data class PendingBulkUndo(
     val kind: BulkUndoKind,
-    val previousStates: HashMap<String, EmailState>,
+    val previousStates: HashMap<String, EmailState> = hashMapOf(),
+    val pinnedIds: ArrayList<String> = arrayListOf(),
     val delivery: String = UUID.randomUUID().toString(),
 ) : Serializable
 

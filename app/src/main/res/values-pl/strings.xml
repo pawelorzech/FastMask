@@ -340,7 +340,27 @@
         <item quantity="many">Wyłączono %d masek</item>
         <item quantity="other">Wyłączono %d masek</item>
     </plurals>
-    <string name="list_bulk_offline_hint">Offline · Połącz ponownie, aby zaktualizować wybrane maski</string>
+    <string name="list_selection_empty_title">Wybierz maski</string>
+    <string name="list_bulk_empty_hint">Dotknij masek, aby wybrać</string>
+    <plurals name="list_selection_pruned_snackbar">
+        <item quantity="one">Odznaczono %d ukrytą maskę</item>
+        <item quantity="few">Odznaczono %d ukryte maski</item>
+        <item quantity="many">Odznaczono %d ukrytych masek</item>
+        <item quantity="other">Odznaczono %d ukrytej maski</item>
+    </plurals>
+    <plurals name="list_bulk_pinned_snackbar">
+        <item quantity="one">Przypięto %d maskę</item>
+        <item quantity="few">Przypięto %d maski</item>
+        <item quantity="many">Przypięto %d masek</item>
+        <item quantity="other">Przypięto %d maski</item>
+    </plurals>
+    <plurals name="list_bulk_unpinned_snackbar">
+        <item quantity="one">Odpięto %d maskę</item>
+        <item quantity="few">Odpięto %d maski</item>
+        <item quantity="many">Odpięto %d masek</item>
+        <item quantity="other">Odpięto %d maski</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Offline · Przypinanie działa offline; połącz ponownie dla akcji serwera</string>
     <string name="create_duplicate_banner_title">Istniejąca maska dla tej domeny</string>
     <string name="create_duplicate_banner_title_multiple">%1$d istniejące maski dla tej domeny</string>
     <string name="create_duplicate_open_action">Otwórz</string>
