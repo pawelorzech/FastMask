@@ -329,4 +329,15 @@
     <string name="create_duplicate_copy_cd">Mevcut %1$s maskesini kopyala</string>
     <string name="create_duplicate_open_cd">Mevcut %1$s maskesini aç</string>
     <string name="email_list_create_for_query">\'%1$s\' için maske oluştur</string>
+
+    <!-- Full-screen mask presentation -->
+    <string name="action_show_full_screen">Tam ekran göster</string>
+    <string name="presentation_mode_label">Görünüm modu</string>
+    <string name="presentation_mode_large">Büyük</string>
+    <string name="presentation_mode_phonetic">Fonetik</string>
+    <string name="presentation_mode_qr">QR</string>
+    <string name="presentation_text_size">Metin boyutu</string>
+    <string name="presentation_text_size_sp">%1$d sp</string>
+    <string name="presentation_qr_mailto_toggle">mailto: ekle</string>
+    <string name="presentation_qr_code_cd">%1$s için QR kodu</string>
 </resources>

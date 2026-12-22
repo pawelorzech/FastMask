@@ -332,4 +332,15 @@
     <string name="create_duplicate_copy_cd">Copia la maschera esistente %1$s</string>
     <string name="create_duplicate_open_cd">Apri la maschera esistente %1$s</string>
     <string name="email_list_create_for_query">Crea maschera per \'%1$s\'</string>
+
+    <!-- Full-screen mask presentation -->
+    <string name="action_show_full_screen">Mostra a schermo intero</string>
+    <string name="presentation_mode_label">Modalità di visualizzazione</string>
+    <string name="presentation_mode_large">Grande</string>
+    <string name="presentation_mode_phonetic">Fonetico</string>
+    <string name="presentation_mode_qr">QR</string>
+    <string name="presentation_text_size">Dimensione testo</string>
+    <string name="presentation_text_size_sp">%1$d sp</string>
+    <string name="presentation_qr_mailto_toggle">Includi mailto:</string>
+    <string name="presentation_qr_code_cd">Codice QR per %1$s</string>
 </resources>

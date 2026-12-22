@@ -76,6 +76,7 @@ import com.fastmask.ui.components.DemoBanner
 import com.fastmask.ui.components.DiscardChangesDialog
 import com.fastmask.ui.components.ErrorState
 import com.fastmask.ui.components.InlineErrorBanner
+import com.fastmask.ui.components.MaskPresentationDialog
 import com.fastmask.ui.components.ScrollRaisedTopBar
 import com.fastmask.ui.components.expressive.SectionHeader
 import com.fastmask.ui.components.rememberDiscardChangesGuard
@@ -208,6 +209,15 @@ internal fun MaskedEmailDetailContent(
 
     val email = uiState.email
     val backDesc = stringResource(R.string.navigate_back)
+    var presentedEmailId by rememberSaveable { mutableStateOf<String?>(null) }
+
+    if (presentedEmailId != null && email != null && email.id == presentedEmailId) {
+        MaskPresentationDialog(
+            email = email,
+            onCopyEmail = onCopyEmail,
+            onDismiss = { presentedEmailId = null },
+        )
+    }
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -311,6 +321,7 @@ internal fun MaskedEmailDetailContent(
                             onStartEditing = onStartEditing,
                             onCloseEditing = onCloseEditing,
                             onCopyEmail = onCopyEmail,
+                            onPresent = { presentedEmailId = readyEmail.id },
                             onArchiveClick = onArchiveClick,
                         )
                     }
@@ -338,6 +349,7 @@ private fun DetailBody(
     onStartEditing: () -> Unit,
     onCloseEditing: () -> Unit,
     onCopyEmail: (String) -> Boolean,
+    onPresent: () -> Unit,
     onArchiveClick: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -392,6 +404,7 @@ private fun DetailBody(
                 onEnable = onEnable,
                 onDisable = onDisable,
             )
+            PresentButton(onClick = onPresent)
             if (email.state != EmailState.DELETED) {
                 PinButton(
                     pinned = uiState.isPinned,

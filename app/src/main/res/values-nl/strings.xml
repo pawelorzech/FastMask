@@ -329,4 +329,15 @@
     <string name="create_duplicate_copy_cd">Bestaand masker %1$s kopiëren</string>
     <string name="create_duplicate_open_cd">Bestaand masker %1$s openen</string>
     <string name="email_list_create_for_query">Masker maken voor \'%1$s\'</string>
+
+    <!-- Full-screen mask presentation -->
+    <string name="action_show_full_screen">Volledig scherm tonen</string>
+    <string name="presentation_mode_label">Weergavemodus</string>
+    <string name="presentation_mode_large">Groot</string>
+    <string name="presentation_mode_phonetic">Fonetisch</string>
+    <string name="presentation_mode_qr">QR</string>
+    <string name="presentation_text_size">Tekstgrootte</string>
+    <string name="presentation_text_size_sp">%1$d sp</string>
+    <string name="presentation_qr_mailto_toggle">Inclusief mailto:</string>
+    <string name="presentation_qr_code_cd">QR-code voor %1$s</string>
 </resources>

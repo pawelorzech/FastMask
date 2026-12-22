@@ -57,6 +57,7 @@ internal fun MaskList(
     onRowTogglePin: ((MaskedEmail) -> Unit)? = null,
     onRowToggleState: ((MaskedEmail) -> Unit)? = null,
     onRowRequestArchive: ((MaskedEmail) -> Unit)? = null,
+    onRowPresent: ((MaskedEmail) -> Unit)? = null,
 ) {
     // "3 min ago" and the Today / Yesterday sections must not stand still on a list that stays open for hours.
     var minuteTick by remember { mutableIntStateOf(0) }
@@ -185,6 +186,7 @@ internal fun MaskList(
                             onTogglePin = onRowTogglePin,
                             onToggleState = onRowToggleState,
                             onRequestArchive = onRowRequestArchive,
+                            onPresent = onRowPresent,
                         )
                     }
                 }

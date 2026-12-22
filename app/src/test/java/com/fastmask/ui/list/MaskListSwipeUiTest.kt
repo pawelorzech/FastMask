@@ -239,6 +239,7 @@ class MaskListSwipeUiTest {
         val rowNode = composeRule.onNode(hasText("m1@fastmail.com")).fetchSemanticsNode()
         val actions = rowNode.config.getOrNull(SemanticsActions.CustomActions).orEmpty()
         assertTrue(actions.any { it.label == string(R.string.action_pin) })
+        assertTrue(actions.any { it.label == string(R.string.action_show_full_screen) })
         assertTrue(actions.any { it.label == string(R.string.context_disable_mask) })
         assertTrue(actions.any { it.label == string(R.string.email_detail_delete) })
 

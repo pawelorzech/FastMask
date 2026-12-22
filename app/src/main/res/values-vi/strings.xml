@@ -321,4 +321,15 @@
     <string name="create_duplicate_copy_cd">Sao chép mặt nạ hiện có %1$s</string>
     <string name="create_duplicate_open_cd">Mở mặt nạ hiện có %1$s</string>
     <string name="email_list_create_for_query">Tạo mặt nạ cho \'%1$s\'</string>
+
+    <!-- Full-screen mask presentation -->
+    <string name="action_show_full_screen">Hiển thị toàn màn hình</string>
+    <string name="presentation_mode_label">Chế độ hiển thị</string>
+    <string name="presentation_mode_large">Lớn</string>
+    <string name="presentation_mode_phonetic">Phiên âm</string>
+    <string name="presentation_mode_qr">QR</string>
+    <string name="presentation_text_size">Cỡ chữ</string>
+    <string name="presentation_text_size_sp">%1$d sp</string>
+    <string name="presentation_qr_mailto_toggle">Bao gồm mailto:</string>
+    <string name="presentation_qr_code_cd">Mã QR cho %1$s</string>
 </resources>
