@@ -27,11 +27,14 @@ internal data class PendingQuickMaskRequest(
 internal sealed interface PendingQuickMaskRoute {
     data class Execute(val nonce: String) : PendingQuickMaskRoute
 
-    /** Verified detail deep-link from a Quick Mask notification. */
+    /** Verified detail deep-link from a Quick Mask notification or widget row. */
     data class OpenDetail(val maskId: String, val nonce: String) : PendingQuickMaskRoute
 
     /** Verified re-authentication request from the widget auth error banner. */
     data class Reauthenticate(val nonce: String) : PendingQuickMaskRoute
+
+    /** Verified settings deep-link from the home screen widget. */
+    data class OpenSettings(val nonce: String) : PendingQuickMaskRoute
 
     /** Held behind the biometric gate until [com.fastmask.ui.lock.AppLockGate] unlocks. */
     data object WaitForUnlock : PendingQuickMaskRoute
@@ -62,6 +65,8 @@ internal object QuickMaskPendingRouter {
         }
         request.action == PendingQuickMaskAction.REAUTHENTICATE ->
             PendingQuickMaskRoute.Reauthenticate(request.nonce)
+        request.action == PendingQuickMaskAction.OPEN_SETTINGS ->
+            PendingQuickMaskRoute.OpenSettings(nonce = request.nonce)
         else -> PendingQuickMaskRoute.Execute(request.nonce)
     }
 
@@ -69,6 +74,7 @@ internal object QuickMaskPendingRouter {
         is PendingQuickMaskRoute.Execute -> true
         is PendingQuickMaskRoute.OpenDetail -> true
         is PendingQuickMaskRoute.Reauthenticate -> true
+        is PendingQuickMaskRoute.OpenSettings -> true
         PendingQuickMaskRoute.WaitForUnlock -> false
         is PendingQuickMaskRoute.Drop -> true
         PendingQuickMaskRoute.Idle -> true
@@ -160,6 +166,7 @@ class PendingQuickMask internal constructor(
             }
             PendingQuickMaskAction.REAUTHENTICATE ->
                 PendingQuickMaskPayload.Reauthenticate(nonce = nonce)
+            PendingQuickMaskAction.OPEN_SETTINGS -> PendingQuickMaskPayload.OpenSettings(nonce = nonce)
         }
     }
 
@@ -186,6 +193,12 @@ class PendingQuickMask internal constructor(
                 nonce = payload.nonce,
                 deliveryId = nextDeliveryId.incrementAndGet(),
                 action = PendingQuickMaskAction.REAUTHENTICATE,
+                maskId = null,
+            )
+            is PendingQuickMaskPayload.OpenSettings -> PendingQuickMaskRequest(
+                nonce = payload.nonce,
+                deliveryId = nextDeliveryId.incrementAndGet(),
+                action = PendingQuickMaskAction.OPEN_SETTINGS,
                 maskId = null,
             )
         }

@@ -7,6 +7,7 @@ import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakePreferencesDataStore
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeWidgetSetting
@@ -56,6 +57,7 @@ class FastMaskWidgetUpdaterTest {
         )
 
         val widgetSetting = FakeWidgetSetting(show = true)
+        val pinnedRepo = FakePinnedMasksRepository()
         var updateCount = 0
         val updater = FastMaskWidgetUpdater(
             appScope = backgroundScope,
@@ -65,6 +67,7 @@ class FastMaskWidgetUpdaterTest {
             sessionRepository = sessionRepo,
             appLockStore = lockStore,
             widgetSetting = widgetSetting,
+            pinnedMasksRepository = pinnedRepo,
             updateWidgets = { updateCount++ },
         )
 
@@ -107,6 +110,24 @@ class FastMaskWidgetUpdaterTest {
         widgetSetting.setShowAddresses(false)
         settleDebounce()
         assertEquals(7, updateCount)
+
+        // 7. Pin and unpin mutations trigger automatic refreshes
+        pinnedRepo.togglePinned("1")
+        settleDebounce()
+        assertEquals(8, updateCount)
+
+        pinnedRepo.setPinned("2", true)
+        settleDebounce()
+        assertEquals(9, updateCount)
+
+        // Idempotent setPinned does not trigger a redundant refresh
+        pinnedRepo.setPinned("2", true)
+        settleDebounce()
+        assertEquals(9, updateCount)
+
+        pinnedRepo.setPinned("1", false)
+        settleDebounce()
+        assertEquals(10, updateCount)
     }
 
     @Test
@@ -132,6 +153,7 @@ class FastMaskWidgetUpdaterTest {
             sessionRepository = sessionRepo,
             appLockStore = lockStore,
             widgetSetting = widgetSetting,
+            pinnedMasksRepository = FakePinnedMasksRepository(),
             updateWidgets = { updateCount++ },
         )
 
@@ -189,6 +211,7 @@ class FastMaskWidgetUpdaterTest {
             sessionRepository = sessionRepo,
             appLockStore = lockStore,
             widgetSetting = widgetSetting,
+            pinnedMasksRepository = FakePinnedMasksRepository(),
             updateWidgets = { updateCount++ },
         )
 
@@ -240,6 +263,7 @@ class FastMaskWidgetUpdaterTest {
             sessionRepository = sessionRepo,
             appLockStore = lockStore,
             widgetSetting = widgetSetting,
+            pinnedMasksRepository = FakePinnedMasksRepository(),
             updateWidgets = { updateCount++ },
         )
 
@@ -293,6 +317,7 @@ class FastMaskWidgetUpdaterTest {
             sessionRepository = sessionRepo,
             appLockStore = lockStore,
             widgetSetting = widgetSetting,
+            pinnedMasksRepository = FakePinnedMasksRepository(),
             updateWidgets = { updateCount++ },
         )
 

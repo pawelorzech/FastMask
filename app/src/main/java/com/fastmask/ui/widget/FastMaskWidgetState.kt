@@ -14,6 +14,7 @@ internal data class FastMaskWidgetMaskItem(
     val id: String,
     val label: String,
     val email: String,
+    val isPinned: Boolean = false,
 )
 
 internal enum class WidgetRefreshErrorAction {
@@ -93,15 +94,29 @@ internal val WIDGET_MASK_RECENCY_COMPARATOR: Comparator<MaskedEmail> = Comparato
     a.id.compareTo(b.id)
 }
 
+internal fun compareWidgetMaskPriority(
+    a: MaskedEmail,
+    b: MaskedEmail,
+    pinnedIds: Set<String>,
+): Int {
+    if (pinnedIds.isNotEmpty()) {
+        val aPinned = a.id in pinnedIds
+        val bPinned = b.id in pinnedIds
+        if (aPinned != bPinned) return if (aPinned) -1 else 1
+    }
+    return WIDGET_MASK_RECENCY_COMPARATOR.compare(a, b)
+}
+
 internal fun selectTopActiveMasks(
     cachedMasks: List<MaskedEmail>?,
     maxItems: Int = MAX_WIDGET_MASKS,
+    pinnedIds: Set<String> = emptySet(),
 ): List<MaskedEmail> {
     if (maxItems <= 0 || cachedMasks.isNullOrEmpty()) return emptyList()
     val top = ArrayList<MaskedEmail>(minOf(maxItems, cachedMasks.size))
     for (mask in cachedMasks) {
         if (!mask.isActive) continue
-        if (top.size == maxItems && WIDGET_MASK_RECENCY_COMPARATOR.compare(mask, top[maxItems - 1]) >= 0) {
+        if (top.size == maxItems && compareWidgetMaskPriority(mask, top[maxItems - 1], pinnedIds) >= 0) {
             continue
         }
         var insertIndex = top.size
@@ -111,7 +126,10 @@ internal fun selectTopActiveMasks(
         } else {
             top.add(mask)
         }
-        while (insertIndex > 0 && WIDGET_MASK_RECENCY_COMPARATOR.compare(top[insertIndex], top[insertIndex - 1]) < 0) {
+        while (
+            insertIndex > 0 &&
+            compareWidgetMaskPriority(top[insertIndex], top[insertIndex - 1], pinnedIds) < 0
+        ) {
             val prev = top[insertIndex - 1]
             top[insertIndex - 1] = top[insertIndex]
             top[insertIndex] = prev
@@ -127,6 +145,7 @@ internal fun findShownWidgetMask(
     optedIn: Boolean,
     cachedMasks: List<MaskedEmail>?,
     maskId: String,
+    pinnedIds: Set<String> = emptySet(),
     maxItems: Int = MAX_WIDGET_MASKS,
 ): FastMaskWidgetMaskItem? {
     if (!widgetMayShowAddresses(locked, session, optedIn) || maxItems <= 0 || cachedMasks.isNullOrEmpty()) {
@@ -136,12 +155,12 @@ internal fun findShownWidgetMask(
     var aheadCount = 0
     for (mask in cachedMasks) {
         if (mask === target || !mask.isActive) continue
-        if (WIDGET_MASK_RECENCY_COMPARATOR.compare(mask, target) < 0) {
+        if (compareWidgetMaskPriority(mask, target, pinnedIds) < 0) {
             aheadCount++
             if (aheadCount >= maxItems) return null
         }
     }
-    return target.toWidgetMaskItem()
+    return target.toWidgetMaskItem(isPinned = target.id in pinnedIds)
 }
 
 internal fun mapToWidgetState(
@@ -149,6 +168,7 @@ internal fun mapToWidgetState(
     session: Session,
     optedIn: Boolean,
     cachedMasks: List<MaskedEmail>?,
+    pinnedIds: Set<String> = emptySet(),
     maxItems: Int = MAX_WIDGET_MASKS,
     cachedAt: Instant? = null,
     refreshStatus: WidgetRefreshStatus = WidgetRefreshStatus(),
@@ -159,7 +179,9 @@ internal fun mapToWidgetState(
         Session.DEMO -> FastMaskWidgetState.Demo
         Session.ACCOUNT -> {
             if (!widgetMayShowAddresses(locked, session, optedIn)) return FastMaskWidgetState.CreateOnly
-            val active = selectTopActiveMasks(cachedMasks, maxItems).map { it.toWidgetMaskItem() }
+            val active = selectTopActiveMasks(cachedMasks, maxItems, pinnedIds).map {
+                it.toWidgetMaskItem(isPinned = it.id in pinnedIds)
+            }
             if (active.isEmpty()) {
                 FastMaskWidgetState.Empty(
                     cachedAt = cachedAt,
@@ -176,11 +198,13 @@ internal fun mapToWidgetState(
     }
 }
 
-private fun MaskedEmail.toWidgetMaskItem(): FastMaskWidgetMaskItem = FastMaskWidgetMaskItem(
-    id = id,
-    label = widgetDisplayLabel(),
-    email = email,
-)
+private fun MaskedEmail.toWidgetMaskItem(isPinned: Boolean = false): FastMaskWidgetMaskItem =
+    FastMaskWidgetMaskItem(
+        id = id,
+        label = widgetDisplayLabel(),
+        email = email,
+        isPinned = isPinned,
+    )
 
 internal fun MaskedEmail.widgetDisplayLabel(): String =
     siteHost?.takeIf { it.isNotBlank() }

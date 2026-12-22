@@ -127,6 +127,9 @@ private fun createMaskAction(context: Context) = actionStartActivity(
 private fun openAppAction() = actionStartActivity(WidgetOpenMaskActivity.intent(LocalContext.current, maskId = null))
 
 @Composable
+private fun openSettingsAction() = actionStartActivity(WidgetOpenMaskActivity.settingsIntent(LocalContext.current))
+
+@Composable
 private fun CompactWidgetContent(state: FastMaskWidgetState) {
     val context = LocalContext.current
     Row(
@@ -259,6 +262,8 @@ private fun ExpandedWidgetContent(state: FastMaskWidgetState) {
                     titleRes = R.string.widget_hidden_title,
                     subtitleRes = R.string.widget_hidden_subtitle,
                     showRefresh = false,
+                    actionLabelRes = R.string.settings_title,
+                    action = openSettingsAction(),
                 )
             }
             is FastMaskWidgetState.Empty -> {
@@ -515,15 +520,29 @@ private fun MaskRowItem(item: FastMaskWidgetMaskItem) {
                 .defaultWeight()
                 .clickable(actionStartActivity(WidgetOpenMaskActivity.intent(context, item.id))),
         ) {
-            Text(
-                text = item.label,
-                style = TextStyle(
-                    color = GlanceTheme.colors.onSurface,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                maxLines = 1,
-            )
+            Row(
+                modifier = GlanceModifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (item.isPinned) {
+                    Image(
+                        provider = ImageProvider(R.drawable.ic_widget_pin),
+                        contentDescription = context.getString(R.string.list_section_pinned),
+                        colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
+                        modifier = GlanceModifier.size(13.dp),
+                    )
+                    Spacer(modifier = GlanceModifier.width(4.dp))
+                }
+                Text(
+                    text = item.label,
+                    style = TextStyle(
+                        color = GlanceTheme.colors.onSurface,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    maxLines = 1,
+                )
+            }
             Spacer(modifier = GlanceModifier.height(2.dp))
             Text(
                 text = item.email,
@@ -567,8 +586,11 @@ private fun ColumnScope.ExpandedMessageState(
     isRefreshing: Boolean = false,
     updatedLabel: String? = null,
     refreshError: WidgetRefreshError? = null,
+    @StringRes actionLabelRes: Int? = null,
+    action: androidx.glance.action.Action? = null,
 ) {
     val context = LocalContext.current
+    val hasAction = actionLabelRes != null && action != null
     ExpandedWidgetHeader(
         showRefresh = showRefresh,
         isRefreshing = isRefreshing,
@@ -581,11 +603,13 @@ private fun ColumnScope.ExpandedMessageState(
             isRefreshing = isRefreshing,
         )
     }
-    Spacer(modifier = GlanceModifier.height(12.dp))
+    Spacer(modifier = GlanceModifier.height(if (hasAction) 8.dp else 12.dp))
+    val bodyModifier = GlanceModifier
+        .fillMaxWidth()
+        .defaultWeight()
+        .let { if (action != null) it.clickable(action) else it }
     Box(
-        modifier = GlanceModifier
-            .fillMaxWidth()
-            .defaultWeight(),
+        modifier = bodyModifier,
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -598,7 +622,7 @@ private fun ColumnScope.ExpandedMessageState(
                 ),
                 maxLines = 1,
             )
-            Spacer(modifier = GlanceModifier.height(4.dp))
+            Spacer(modifier = GlanceModifier.height(if (hasAction) 2.dp else 4.dp))
             Text(
                 text = context.getString(subtitleRes),
                 style = TextStyle(
@@ -607,6 +631,28 @@ private fun ColumnScope.ExpandedMessageState(
                 ),
                 maxLines = 2,
             )
+            if (actionLabelRes != null && action != null) {
+                Spacer(modifier = GlanceModifier.height(10.dp))
+                Box(
+                    modifier = GlanceModifier
+                        .height(36.dp)
+                        .cornerRadius(18.dp)
+                        .background(GlanceTheme.colors.primary)
+                        .clickable(action)
+                        .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = context.getString(actionLabelRes),
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                        ),
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

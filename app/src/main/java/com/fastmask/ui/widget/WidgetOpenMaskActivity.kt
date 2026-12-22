@@ -10,14 +10,16 @@ import com.fastmask.quickmask.EXTRA_QUICK_MASK_ID
 import com.fastmask.quickmask.QuickMaskNonceStore
 import com.fastmask.quickmask.createAppLaunchIntent
 import com.fastmask.quickmask.createOpenDetailLaunchIntent
+import com.fastmask.quickmask.createOpenSettingsLaunchIntent
 import com.fastmask.quickmask.createReauthenticateLaunchIntent
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 /**
- * Invisible, unexported hop from the widget into the app, a row's detail screen, or sign-in.
- * The one-time nonce is issued at tap time from the store [com.fastmask.MainActivity] validates
- * against, and an activity started by the tap may start the next one (a broadcast callback may not reliably).
+ * Invisible, unexported hop from the widget into the app, Settings, sign-in, or a row's detail
+ * screen. The one-time nonce is issued at tap time from the store [com.fastmask.MainActivity]
+ * validates against, and an activity started by the tap may start the next one (a broadcast
+ * callback may not reliably).
  */
 @AndroidEntryPoint
 class WidgetOpenMaskActivity : ComponentActivity() {
@@ -27,19 +29,33 @@ class WidgetOpenMaskActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val openSignIn = intent?.getBooleanExtra(EXTRA_WIDGET_SIGN_IN, false) == true
-        val maskId = intent?.getStringExtra(EXTRA_QUICK_MASK_ID)?.takeIf { it.isNotBlank() }
-        val next = when {
-            openSignIn -> createReauthenticateLaunchIntent(this, nonceStore.issue())
-            maskId == null -> createAppLaunchIntent(this)
-            else -> createOpenDetailLaunchIntent(this, maskId, nonceStore.issue())
-        }
+        val next = resolveLaunchIntent(this, intent, nonceStore)
         openExternalIntent(this, next)
         finish()
     }
 
     internal companion object {
         private const val EXTRA_WIDGET_SIGN_IN = "widget_sign_in"
+        private const val EXTRA_OPEN_SETTINGS = "open_settings"
+
+        internal fun resolveLaunchIntent(
+            context: Context,
+            incoming: Intent?,
+            nonceStore: QuickMaskNonceStore,
+        ): Intent {
+            if (incoming?.getBooleanExtra(EXTRA_WIDGET_SIGN_IN, false) == true) {
+                return createReauthenticateLaunchIntent(context, nonceStore.issue())
+            }
+            if (incoming?.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) == true) {
+                return createOpenSettingsLaunchIntent(context, nonceStore.issue())
+            }
+            val maskId = incoming?.getStringExtra(EXTRA_QUICK_MASK_ID)?.takeIf { it.isNotBlank() }
+            return if (maskId == null) {
+                createAppLaunchIntent(context)
+            } else {
+                createOpenDetailLaunchIntent(context, maskId, nonceStore.issue())
+            }
+        }
 
         /** The data URI keeps one row's intent distinct from another's. */
         fun intent(context: Context, maskId: String?): Intent =
@@ -51,5 +67,11 @@ class WidgetOpenMaskActivity : ComponentActivity() {
             Intent(context, WidgetOpenMaskActivity::class.java)
                 .setData(Uri.Builder().scheme("fastmask").authority("widget-sign-in").build())
                 .putExtra(EXTRA_WIDGET_SIGN_IN, true)
+
+        /** Distinct hop intent that issues a one-time nonce to open FastMask Settings. */
+        fun settingsIntent(context: Context): Intent =
+            Intent(context, WidgetOpenMaskActivity::class.java)
+                .setData(Uri.Builder().scheme("fastmask").authority("widget-settings").build())
+                .putExtra(EXTRA_OPEN_SETTINGS, true)
     }
 }

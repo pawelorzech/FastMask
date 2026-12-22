@@ -20,6 +20,7 @@ fun RoutePendingQuickMask(
     locked: Boolean,
     onResume: (String) -> Boolean,
     onOpenDetail: (String) -> Unit,
+    onOpenSettings: () -> Unit,
     onReauthenticate: () -> Unit = {},
 ) {
     val request by pending.requestFlow.collectAsState()
@@ -39,6 +40,11 @@ fun RoutePendingQuickMask(
             is PendingQuickMaskRoute.Reauthenticate -> {
                 if (pending.consumeNonce(route.nonce)) {
                     onReauthenticate()
+                }
+            }
+            is PendingQuickMaskRoute.OpenSettings -> {
+                if (pending.consumeNonce(route.nonce)) {
+                    onOpenSettings()
                 }
             }
             is PendingQuickMaskRoute.Drop,
