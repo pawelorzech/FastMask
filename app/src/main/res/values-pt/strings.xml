@@ -71,8 +71,6 @@
     <string name="email_detail_save">Salvar alterações</string>
     <string name="email_detail_updated">Atualizado com sucesso</string>
     <string name="email_detail_copied">Copiado para a área de transferência</string>
-    <string name="email_detail_delete_dialog_title">Arquivar esta máscara?</string>
-    <string name="email_detail_delete_dialog_message">Os e-mails enviados para este endereço serão devolvidos. Você pode restaurá-la depois.</string>
     <string name="email_detail_delete_confirm">Arquivar</string>
 
     <!-- Email States -->

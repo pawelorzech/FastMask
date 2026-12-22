@@ -71,8 +71,6 @@
     <string name="email_detail_save">Salva modifiche</string>
     <string name="email_detail_updated">Aggiornato con successo</string>
     <string name="email_detail_copied">Copiato negli appunti</string>
-    <string name="email_detail_delete_dialog_title">Archiviare questa maschera?</string>
-    <string name="email_detail_delete_dialog_message">La posta inviata a questo indirizzo verrà respinta. Potrai ripristinarla in seguito.</string>
     <string name="email_detail_delete_confirm">Archivia</string>
 
     <!-- Email States -->

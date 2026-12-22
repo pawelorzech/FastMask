@@ -71,8 +71,6 @@
     <string name="email_detail_save">परिवर्तन सहेजें</string>
     <string name="email_detail_updated">सफलतापूर्वक अपडेट किया गया</string>
     <string name="email_detail_copied">क्लिपबोर्ड पर कॉपी किया गया</string>
-    <string name="email_detail_delete_dialog_title">इस मास्क को संग्रहीत करें?</string>
-    <string name="email_detail_delete_dialog_message">इस पते पर भेजे गए ईमेल वापस लौट जाएंगे। आप मास्क को बाद में पुनर्स्थापित कर सकते हैं।</string>
     <string name="email_detail_delete_confirm">संग्रहीत करें</string>
 
     <!-- Email States -->

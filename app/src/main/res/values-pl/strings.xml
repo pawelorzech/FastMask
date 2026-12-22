@@ -86,8 +86,6 @@
     <string name="email_detail_save">Zapisz zmiany</string>
     <string name="email_detail_updated">Zaktualizowano</string>
     <string name="email_detail_copied">Skopiowano</string>
-    <string name="email_detail_delete_dialog_title">Zarchiwizować maskę?</string>
-    <string name="email_detail_delete_dialog_message">Poczta wysłana na ten adres nie dotrze. Można ją później przywrócić.</string>
     <string name="email_detail_delete_confirm">Archiwizuj</string>
     <string name="email_detail_error_load">Nie udało się wczytać maski</string>
     <string name="error_update_mask">Nie udało się zaktualizować</string>

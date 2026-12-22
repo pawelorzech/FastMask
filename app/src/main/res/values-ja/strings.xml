@@ -71,8 +71,6 @@
     <string name="email_detail_save">変更を保存</string>
     <string name="email_detail_updated">更新しました</string>
     <string name="email_detail_copied">クリップボードにコピーしました</string>
-    <string name="email_detail_delete_dialog_title">このマスクをアーカイブしますか？</string>
-    <string name="email_detail_delete_dialog_message">このアドレス宛てのメールは返送されます。マスクは後で復元できます。</string>
     <string name="email_detail_delete_confirm">アーカイブ</string>
 
     <!-- Email States -->

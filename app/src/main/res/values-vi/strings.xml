@@ -71,8 +71,6 @@
     <string name="email_detail_save">Lưu thay đổi</string>
     <string name="email_detail_updated">Cập nhật thành công</string>
     <string name="email_detail_copied">Đã sao chép vào clipboard</string>
-    <string name="email_detail_delete_dialog_title">Lưu trữ mặt nạ này?</string>
-    <string name="email_detail_delete_dialog_message">Thư gửi tới địa chỉ này sẽ bị trả lại. Bạn có thể khôi phục mặt nạ sau.</string>
     <string name="email_detail_delete_confirm">Lưu trữ</string>
 
     <!-- Email States -->

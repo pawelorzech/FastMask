@@ -71,8 +71,6 @@
     <string name="email_detail_save">Guardar cambios</string>
     <string name="email_detail_updated">Actualizado correctamente</string>
     <string name="email_detail_copied">Copiado al portapapeles</string>
-    <string name="email_detail_delete_dialog_title">¿Archivar esta máscara?</string>
-    <string name="email_detail_delete_dialog_message">El correo enviado a esta dirección será rechazado. Puedes restaurarla más tarde.</string>
     <string name="email_detail_delete_confirm">Archivar</string>
 
     <!-- Email States -->

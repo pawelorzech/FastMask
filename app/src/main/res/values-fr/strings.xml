@@ -71,8 +71,6 @@
     <string name="email_detail_save">Enregistrer les modifications</string>
     <string name="email_detail_updated">Mis à jour avec succès</string>
     <string name="email_detail_copied">Copié dans le presse-papiers</string>
-    <string name="email_detail_delete_dialog_title">Archiver ce masque ?</string>
-    <string name="email_detail_delete_dialog_message">Les e-mails envoyés à cette adresse seront rejetés. Vous pourrez le restaurer plus tard.</string>
     <string name="email_detail_delete_confirm">Archiver</string>
 
     <!-- Email States -->

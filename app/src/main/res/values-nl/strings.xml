@@ -71,8 +71,6 @@
     <string name="email_detail_save">Wijzigingen opslaan</string>
     <string name="email_detail_updated">Succesvol bijgewerkt</string>
     <string name="email_detail_copied">Gekopieerd naar klembord</string>
-    <string name="email_detail_delete_dialog_title">Dit masker archiveren?</string>
-    <string name="email_detail_delete_dialog_message">E-mail naar dit adres wordt geweigerd. U kunt het masker later herstellen.</string>
     <string name="email_detail_delete_confirm">Archiveren</string>
 
     <!-- Email States -->

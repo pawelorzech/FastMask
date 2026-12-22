@@ -71,8 +71,6 @@
     <string name="email_detail_save">Değişiklikleri Kaydet</string>
     <string name="email_detail_updated">Başarıyla güncellendi</string>
     <string name="email_detail_copied">Panoya kopyalandı</string>
-    <string name="email_detail_delete_dialog_title">Bu maske arşivlensin mi?</string>
-    <string name="email_detail_delete_dialog_message">Bu adrese gönderilen e-postalar geri döner. Maskeyi daha sonra geri yükleyebilirsiniz.</string>
     <string name="email_detail_delete_confirm">Arşivle</string>
 
     <!-- Email States -->

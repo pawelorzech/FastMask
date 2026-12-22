@@ -71,8 +71,6 @@
     <string name="email_detail_save">Änderungen speichern</string>
     <string name="email_detail_updated">Erfolgreich aktualisiert</string>
     <string name="email_detail_copied">In Zwischenablage kopiert</string>
-    <string name="email_detail_delete_dialog_title">Diese Maske archivieren?</string>
-    <string name="email_detail_delete_dialog_message">E-Mails an diese Adresse werden zurückgewiesen. Sie können die Maske später wiederherstellen.</string>
     <string name="email_detail_delete_confirm">Archivieren</string>
 
     <!-- Email States -->
