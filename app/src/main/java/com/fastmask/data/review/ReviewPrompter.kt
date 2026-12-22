@@ -6,9 +6,12 @@ import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.review.ReviewPromptPolicy
 import com.fastmask.domain.review.ReviewTrigger
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -37,11 +40,31 @@ class ReviewPrompter @Inject constructor(
 
     override suspend fun onMaskCreated() {
         runSuspendCatching {
-            val isDemo = sessionRepository.current().isDemo
+            val session = sessionRepository.current()
             // Demo masks are not counted at all: they must not pre-arm the prompt for a real account.
-            if (isDemo || preferences.alreadyAsked()) return@runSuspendCatching
+            if (!session.isSignedIn || session.isDemo || preferences.alreadyAsked()) return@runSuspendCatching
             val created = preferences.recordMaskCreated()
             if (ReviewPromptPolicy.shouldPrompt(created, alreadyAsked = false, isDemo = false)) {
+                _due.value = true
+            }
+        }
+    }
+
+    /**
+     * Re-evaluates persisted eligibility on foreground resume so masks created outside the main
+     * app (widget, tile, shortcut) still earn the prompt after process death.
+     */
+    suspend fun hydrate() {
+        runSuspendCatching {
+            val session = sessionRepository.current()
+            if (!session.isSignedIn || session.isDemo) {
+                _due.value = false
+                return@runSuspendCatching
+            }
+            if (launching.get()) return@runSuspendCatching
+            val alreadyAsked = preferences.alreadyAsked()
+            val created = preferences.createdMasks()
+            if (ReviewPromptPolicy.shouldPrompt(created, alreadyAsked = alreadyAsked, isDemo = false)) {
                 _due.value = true
             }
         }
@@ -55,6 +78,16 @@ class ReviewPrompter @Inject constructor(
                 _due.value = true
             }
         }
+    }
+
+    /**
+     * Runs [onReady] each time the card becomes due while [blocked] is false. `collect`, never
+     * `collectLatest`: [launch] lowers [due] itself, which would cancel the launch it is part of.
+     */
+    suspend fun whenReady(blocked: Flow<Boolean>, onReady: suspend () -> Unit) {
+        combine(due, blocked) { due, isBlocked -> due && !isBlocked }
+            .distinctUntilChanged()
+            .collect { ready -> if (ready) onReady() }
     }
 
     /**

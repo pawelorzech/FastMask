@@ -38,6 +38,7 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskedEmailChange
+import com.fastmask.domain.review.ReviewTrigger
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -64,8 +65,9 @@ class MaskedEmailRepositoryImplTest {
     private val jmapApi = mockk<JmapApi>()
     private val tokenStorage = mockk<TokenStorage>()
     private val cache = mockk<MaskedEmailCache>(relaxed = true)
+    private val reviewTrigger = mockk<ReviewTrigger>(relaxed = true)
     private val appScope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher())
-    private val repo = MaskedEmailRepositoryImpl(jmapApi, tokenStorage, cache, UnconfinedTestDispatcher(), appScope)
+    private val repo = MaskedEmailRepositoryImpl(jmapApi, tokenStorage, cache, UnconfinedTestDispatcher(), appScope, reviewTrigger)
 
     private var cachedSnapshot: CachedSnapshotState? = null
     private var lastSynced: SyncedMasks? = null
@@ -634,6 +636,7 @@ class MaskedEmailRepositoryImplTest {
                 cache = realCache,
                 ioDispatcher = dispatcher,
                 appScope = testScope,
+                reviewTrigger = reviewTrigger,
             )
             val uiState = MutableStateFlow(MaskedEmailListUiState())
             val coordinator = ListSyncCoordinator(
@@ -983,6 +986,7 @@ class MaskedEmailRepositoryImplTest {
             localCache,
             UnconfinedTestDispatcher(),
             appScope,
+            reviewTrigger,
         )
 
         // 1. Initial full refresh succeeds and caches state "s1".
@@ -1008,6 +1012,67 @@ class MaskedEmailRepositoryImplTest {
             ),
             observedMethods,
         )
+    }
+
+    @Test
+    fun `createMaskedEmail notifies reviewTrigger once on success`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        coEvery { jmapApi.createMaskedEmail("tok", any()) } returns Result.success(dto(id = "created-1"))
+
+        val result = repo.createMaskedEmail(CreateMaskedEmailParams())
+
+        assertTrue(result.isSuccess)
+        coVerify(exactly = 1) { reviewTrigger.onMaskCreated() }
+    }
+
+    @Test
+    fun `createMaskedEmail does not notify reviewTrigger on failure`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        coEvery { jmapApi.createMaskedEmail("tok", any()) } returns Result.failure(RuntimeException("boom"))
+
+        val result = repo.createMaskedEmail(CreateMaskedEmailParams())
+
+        assertTrue(result.isFailure)
+        coVerify(exactly = 0) { reviewTrigger.onMaskCreated() }
+    }
+
+    @Test
+    fun `createMaskedEmail neither fails nor delays when reviewTrigger throws or suspends`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        coEvery { jmapApi.createMaskedEmail("tok", any()) } returns Result.success(dto(id = "created-2"))
+
+        val throwingTrigger = object : ReviewTrigger {
+            override suspend fun onMaskCreated() {
+                throw IllegalStateException("DataStore corrupted")
+            }
+        }
+        val throwingRepo = MaskedEmailRepositoryImpl(
+            jmapApi,
+            tokenStorage,
+            cache,
+            UnconfinedTestDispatcher(),
+            appScope,
+            throwingTrigger,
+        )
+        assertTrue(throwingRepo.createMaskedEmail(CreateMaskedEmailParams()).isSuccess)
+
+        val gate = CompletableDeferred<Unit>()
+        val slowTrigger = object : ReviewTrigger {
+            override suspend fun onMaskCreated() {
+                gate.await()
+            }
+        }
+        val slowRepo = MaskedEmailRepositoryImpl(
+            jmapApi,
+            tokenStorage,
+            cache,
+            UnconfinedTestDispatcher(),
+            appScope,
+            slowTrigger,
+        )
+        // Must return immediately even while slowTrigger is still suspended.
+        assertTrue(slowRepo.createMaskedEmail(CreateMaskedEmailParams()).isSuccess)
+        gate.complete(Unit)
     }
 }
 

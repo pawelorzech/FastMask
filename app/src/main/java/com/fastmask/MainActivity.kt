@@ -80,6 +80,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -136,6 +138,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Latest app-lock preference seen by the UI; null until the first composition. */
     private var appLockEnabledNow: Boolean? = null
+    private val reviewBlocked = MutableStateFlow(true)
     private val pendingShare = PendingShare()
     private val pendingQuickMask by lazy { PendingQuickMask(quickMaskNonceStore) }
 
@@ -183,14 +186,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         // The create screen has already popped back to the list by the time this fires. The card is
-        // held back while the app lock is up or the update restart dialog is showing, and re-checked
-        // after a short pause so it does not land on top of the new mask's own feedback.
+        // held back while the app lock is up, the update restart dialog is showing, or the Quick
+        // Mask notification rationale dialog is showing, and re-checked after a short pause so it
+        // does not land on top of the new mask's own feedback.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                reviewPrompter.due.collect { due ->
-                    if (!due) return@collect
+                reviewPrompter.hydrate()
+                reviewPrompter.whenReady(reviewBlocked) {
                     delay(REVIEW_DELAY_MS)
-                    val blocked = (lockGate.locked && appLockStore.lockAtLaunch()) ||
+                    val blocked = reviewBlocked.value ||
+                        (lockGate.locked && (appLockEnabledNow ?: appLockStore.lockAtLaunch())) ||
                         appUpdateController.state.value == AppUpdateUiState.ReadyToInstall
                     if (reviewPrompter.due.value && !blocked) reviewPrompter.launch(this@MainActivity)
                 }
@@ -271,6 +276,16 @@ class MainActivity : AppCompatActivity() {
                         val quickMaskUsed by settingsDataStore.quickMaskUsed
                             .collectAsStateWithLifecycle(initialValue = cachedQuickMaskUsed)
                         var showNotificationRationale by rememberSaveable { mutableStateOf(false) }
+                        val updateState by appUpdateController.state.collectAsStateWithLifecycle()
+
+                        SideEffect {
+                            reviewBlocked.value = isReviewPromptBlocked(
+                                isReady = isReady,
+                                locked = isLocked,
+                                updateState = updateState,
+                                notificationRationaleShowing = showNotificationRationale && signedIn && !session.isDemo,
+                            )
+                        }
 
                         // Deferred until after first Quick Mask use without notification permission.
                         // Never shows while locked or in demo mode, and presents an in-app rationale
@@ -371,7 +386,6 @@ class MainActivity : AppCompatActivity() {
                                 // biometric gate. It reappears on the next check
                                 // anyway, and the download it offers to install is
                                 // not going anywhere.
-                                val updateState by appUpdateController.state.collectAsStateWithLifecycle()
                                 if (updateState == AppUpdateUiState.ReadyToInstall) {
                                     UpdateReadyDialog(
                                         onInstall = appUpdateController::completeInstall,
@@ -483,3 +497,14 @@ class MainActivity : AppCompatActivity() {
         const val REVIEW_DELAY_MS = 1_500L
     }
 }
+
+internal fun isReviewPromptBlocked(
+    isReady: Boolean,
+    locked: Boolean,
+    updateState: AppUpdateUiState,
+    notificationRationaleShowing: Boolean,
+): Boolean =
+    !isReady ||
+        locked ||
+        updateState == AppUpdateUiState.ReadyToInstall ||
+        notificationRationaleShowing

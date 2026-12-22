@@ -292,7 +292,10 @@ class JmapBatchBenchmarkTest {
             coEvery { cache.refreshWithState(any(), any(), any()) } coAnswers {
                 thirdArg<suspend (CachedSnapshotState?) -> Result<SyncedMasks>>().invoke(null).map { it.masks }
             }
-            val repo = MaskedEmailRepositoryImpl(api, tokenStorage, cache, Dispatchers.IO, appScope)
+            val reviewTrigger = object : com.fastmask.domain.review.ReviewTrigger {
+                override suspend fun onMaskCreated() = Unit
+            }
+            val repo = MaskedEmailRepositoryImpl(api, tokenStorage, cache, Dispatchers.IO, appScope, reviewTrigger)
 
             val pinnedRepo = FakePinnedMasksRepository()
             val listVm = MaskedEmailListViewModel(
