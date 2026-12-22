@@ -146,7 +146,7 @@ class QuickMaskResumeAfterUnlockTest {
         assertTrue(runner.resumeAfterUnlock(nonce))
         advanceUntilIdle()
 
-        verify(exactly = 1) { notifier.showFailure(R.string.error_network) }
+        verify(exactly = 1) { notifier.showFailure(R.string.error_network, FailureRecovery.RETRY) }
         verify(exactly = 0) { notifier.showCreated(any(), any()) }
     }
 

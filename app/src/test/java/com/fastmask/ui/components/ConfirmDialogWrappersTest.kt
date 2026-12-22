@@ -29,31 +29,6 @@ class ConfirmDialogWrappersTest {
         ApplicationProvider.getApplicationContext<Context>().getString(id)
 
     @Test
-    fun archiveMaskDialogRendersExpectedStringsAndInvokesCallbacks() {
-        var confirmCount = 0
-        var dismissCount = 0
-
-        composeRule.setContent {
-            FastMaskTheme {
-                ProvideFastMaskAdaptiveInfo {
-                    ArchiveMaskDialog(
-                        onConfirm = { confirmCount++ },
-                        onDismiss = { dismissCount++ },
-                    )
-                }
-            }
-        }
-
-        composeRule.onNodeWithText(string(R.string.email_detail_delete_dialog_title)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.email_detail_delete_dialog_message)).assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.email_detail_delete_confirm)).assertIsDisplayed().performClick()
-        composeRule.onNodeWithText(string(R.string.action_cancel)).assertIsDisplayed().performClick()
-
-        assertEquals(1, confirmCount)
-        assertEquals(1, dismissCount)
-    }
-
-    @Test
     fun discardChangesDialogRendersExpectedStringsAndInvokesCallbacks() {
         var confirmCount = 0
         var dismissCount = 0

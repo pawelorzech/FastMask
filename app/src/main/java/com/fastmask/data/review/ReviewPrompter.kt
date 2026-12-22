@@ -6,9 +6,12 @@ import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.review.ReviewPromptPolicy
 import com.fastmask.domain.review.ReviewTrigger
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -75,6 +78,16 @@ class ReviewPrompter @Inject constructor(
                 _due.value = true
             }
         }
+    }
+
+    /**
+     * Runs [onReady] each time the card becomes due while [blocked] is false. `collect`, never
+     * `collectLatest`: [launch] lowers [due] itself, which would cancel the launch it is part of.
+     */
+    suspend fun whenReady(blocked: Flow<Boolean>, onReady: suspend () -> Unit) {
+        combine(due, blocked) { due, isBlocked -> due && !isBlocked }
+            .distinctUntilChanged()
+            .collect { ready -> if (ready) onReady() }
     }
 
     /**

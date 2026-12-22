@@ -7,6 +7,7 @@ import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.UpdateMaskedEmailParams
+import com.fastmask.domain.model.applyUpdate
 import com.fastmask.domain.model.normalized
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
@@ -83,7 +84,7 @@ class DemoMaskedEmailRepositoryImpl @Inject constructor() : MaskedEmailRepositor
 
     override suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<MaskedEmail?> {
         val normalized = params.normalized().getOrElse { return Result.failure(it) }
-        return updateInPlace(id) { mask -> applyUpdate(mask, normalized) }
+        return updateInPlace(id) { mask -> mask.applyUpdate(normalized) }
     }
 
     override suspend fun updateMaskedEmails(
@@ -96,24 +97,27 @@ class DemoMaskedEmailRepositoryImpl @Inject constructor() : MaskedEmailRepositor
         for ((id, params) in updates) {
             normalized[id] = params.normalized().getOrElse { return Result.failure(it) }
         }
+        var updatedMasks = emptyList<MaskedEmail>()
         var succeededIds = emptySet<String>()
         state.update { current ->
             val found = LinkedHashSet<String>()
+            val patched = ArrayList<MaskedEmail>(normalized.size)
             val next = current.map { mask ->
                 val patch = normalized[mask.id]
                 if (patch != null) {
                     found += mask.id
-                    applyUpdate(mask, patch)
+                    mask.applyUpdate(patch).also { patched += it }
                 } else {
                     mask
                 }
             }
             succeededIds = found
+            updatedMasks = patched
             next
         }
         val failedIds = normalized.keys.filterTo(LinkedHashSet()) { it !in succeededIds }
-        if (succeededIds.isNotEmpty()) {
-            emitChange(MaskedEmailChange.FullRefresh)
+        if (updatedMasks.isNotEmpty()) {
+            emitChange(MaskedEmailChange.BatchUpserted(updatedMasks))
         }
         return Result.success(BatchMutationResult(succeededIds = succeededIds, failedIds = failedIds))
     }
@@ -129,14 +133,6 @@ class DemoMaskedEmailRepositoryImpl @Inject constructor() : MaskedEmailRepositor
         val archiveParams = UpdateMaskedEmailParams(state = EmailState.DELETED)
         return updateMaskedEmails(uniqueIds.associateWith { archiveParams })
     }
-
-    private fun applyUpdate(mask: MaskedEmail, normalized: UpdateMaskedEmailParams): MaskedEmail =
-        mask.copy(
-            state = normalized.state ?: mask.state,
-            forDomain = normalized.forDomain ?: mask.forDomain,
-            description = normalized.description ?: mask.description,
-            url = if (normalized.clearsUrl) null else normalized.urlToSet ?: mask.url,
-        )
 
     override suspend fun destroyMaskedEmail(id: String): Result<Unit> {
         var found = false

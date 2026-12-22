@@ -81,9 +81,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
+
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -194,16 +192,13 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 reviewPrompter.hydrate()
-                combine(reviewPrompter.due, reviewBlocked) { due, blocked -> due && !blocked }
-                    .distinctUntilChanged()
-                    .collectLatest { ready ->
-                        if (!ready) return@collectLatest
-                        delay(REVIEW_DELAY_MS)
-                        val blocked = reviewBlocked.value ||
-                            (lockGate.locked && (appLockEnabledNow ?: appLockStore.lockAtLaunch())) ||
-                            appUpdateController.state.value == AppUpdateUiState.ReadyToInstall
-                        if (reviewPrompter.due.value && !blocked) reviewPrompter.launch(this@MainActivity)
-                    }
+                reviewPrompter.whenReady(reviewBlocked) {
+                    delay(REVIEW_DELAY_MS)
+                    val blocked = reviewBlocked.value ||
+                        (lockGate.locked && (appLockEnabledNow ?: appLockStore.lockAtLaunch())) ||
+                        appUpdateController.state.value == AppUpdateUiState.ReadyToInstall
+                    if (reviewPrompter.due.value && !blocked) reviewPrompter.launch(this@MainActivity)
+                }
             }
         }
 

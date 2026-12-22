@@ -14,10 +14,10 @@ class QuickMaskActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (intent?.action == ACTION_QUICK_MASK) {
-            runner.createFromShortcut()
-        } else {
-            openExternalIntent(this, createAppLaunchIntent(this))
+        when (intent?.action) {
+            ACTION_QUICK_MASK -> runner.createFromShortcut()
+            ACTION_QUICK_MASK_RETRY -> runner.retry()
+            else -> openExternalIntent(this, createAppLaunchIntent(this))
         }
         finish()
     }
