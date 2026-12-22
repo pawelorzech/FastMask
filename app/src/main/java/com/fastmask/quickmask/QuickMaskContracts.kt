@@ -309,18 +309,6 @@ internal fun createAppPendingIntent(context: Context, requestCode: Int): Pending
 internal fun createAppPendingIntent(context: Context, slot: QuickMaskSlot.OpensApp): PendingIntent =
     createAppPendingIntent(context, slot.openRequestCode)
 
-internal fun createPendingQuickMaskPendingIntent(
-    context: Context,
-    slot: QuickMaskSlot.OpensApp,
-    nonce: String,
-): PendingIntent =
-    PendingIntent.getActivity(
-        context,
-        slot.openRequestCode,
-        createPendingQuickMaskLaunchIntent(context, nonce),
-        QUICK_MASK_PENDING_FLAGS,
-    )
-
 internal fun extractPendingQuickMaskPayload(intent: Intent?): PendingQuickMaskPayload? {
     if (intent == null) return null
     val nonce = intent.getStringExtra(EXTRA_QUICK_MASK_NONCE)?.takeIf { it.isNotBlank() } ?: return null
