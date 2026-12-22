@@ -2,6 +2,8 @@ package com.fastmask.ui.widget
 
 import android.content.Context
 import android.content.Intent
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -33,6 +35,7 @@ import androidx.glance.background
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
+import androidx.glance.layout.ColumnScope
 import androidx.glance.layout.Row
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
@@ -214,7 +217,6 @@ private fun CompactPrimaryPill(
 
 @Composable
 private fun ExpandedWidgetContent(state: FastMaskWidgetState) {
-    val context = LocalContext.current
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
@@ -223,72 +225,31 @@ private fun ExpandedWidgetContent(state: FastMaskWidgetState) {
             .padding(16.dp),
     ) {
         when (state) {
-            FastMaskWidgetState.Locked -> LockedWidgetCard()
+            FastMaskWidgetState.Locked -> ExpandedStatusCard(
+                iconRes = R.drawable.ic_widget_lock,
+                titleRes = R.string.widget_locked_title,
+                subtitleRes = R.string.widget_locked_subtitle,
+                actionLabelRes = R.string.app_lock_prompt_title,
+            )
             FastMaskWidgetState.SignedOut,
-            FastMaskWidgetState.Demo -> SignedOutWidgetCard()
+            FastMaskWidgetState.Demo -> ExpandedStatusCard(
+                iconRes = R.drawable.ic_quick_mask,
+                titleRes = R.string.widget_signed_out_title,
+                subtitleRes = R.string.widget_signed_out_subtitle,
+                actionLabelRes = R.string.widget_sign_in_action,
+            )
             FastMaskWidgetState.CreateOnly -> {
                 // No refresh here: there is no list to refresh.
-                ExpandedWidgetHeader(showRefresh = false)
-                Spacer(modifier = GlanceModifier.height(12.dp))
-                Box(
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .defaultWeight(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = context.getString(R.string.widget_hidden_title),
-                            style = TextStyle(
-                                color = GlanceTheme.colors.onSurface,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            maxLines = 1,
-                        )
-                        Spacer(modifier = GlanceModifier.height(4.dp))
-                        Text(
-                            text = context.getString(R.string.widget_hidden_subtitle),
-                            style = TextStyle(
-                                color = GlanceTheme.colors.onSurfaceVariant,
-                                fontSize = 13.sp,
-                            ),
-                            maxLines = 2,
-                        )
-                    }
-                }
+                ExpandedMessageState(
+                    titleRes = R.string.widget_hidden_title,
+                    subtitleRes = R.string.widget_hidden_subtitle,
+                    showRefresh = false,
+                )
             }
-            FastMaskWidgetState.Empty -> {
-                ExpandedWidgetHeader()
-                Spacer(modifier = GlanceModifier.height(12.dp))
-                Box(
-                    modifier = GlanceModifier
-                        .fillMaxWidth()
-                        .defaultWeight(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = context.getString(R.string.widget_empty_title),
-                            style = TextStyle(
-                                color = GlanceTheme.colors.onSurface,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            maxLines = 1,
-                        )
-                        Spacer(modifier = GlanceModifier.height(4.dp))
-                        Text(
-                            text = context.getString(R.string.widget_empty_subtitle),
-                            style = TextStyle(
-                                color = GlanceTheme.colors.onSurfaceVariant,
-                                fontSize = 13.sp,
-                            ),
-                            maxLines = 2,
-                        )
-                    }
-                }
-            }
+            FastMaskWidgetState.Empty -> ExpandedMessageState(
+                titleRes = R.string.widget_empty_title,
+                subtitleRes = R.string.widget_empty_subtitle,
+            )
             is FastMaskWidgetState.Populated -> {
                 ExpandedWidgetHeader()
                 Spacer(modifier = GlanceModifier.height(10.dp))
@@ -462,73 +423,50 @@ private fun MaskRowItem(item: FastMaskWidgetMaskItem) {
 }
 
 @Composable
-private fun LockedWidgetCard() {
+private fun ColumnScope.ExpandedMessageState(
+    @StringRes titleRes: Int,
+    @StringRes subtitleRes: Int,
+    showRefresh: Boolean = true,
+) {
     val context = LocalContext.current
-    Column(
+    ExpandedWidgetHeader(showRefresh = showRefresh)
+    Spacer(modifier = GlanceModifier.height(12.dp))
+    Box(
         modifier = GlanceModifier
-            .fillMaxSize()
-            .clickable(openAppAction()),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .fillMaxWidth()
+            .defaultWeight(),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = GlanceModifier
-                .size(40.dp)
-                .cornerRadius(20.dp)
-                .background(GlanceTheme.colors.secondaryContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_widget_lock),
-                contentDescription = null,
-                colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
-                modifier = GlanceModifier.size(20.dp),
-            )
-        }
-        Spacer(modifier = GlanceModifier.height(8.dp))
-        Text(
-            text = context.getString(R.string.widget_locked_title),
-            style = TextStyle(
-                color = GlanceTheme.colors.onSurface,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-            ),
-            maxLines = 1,
-        )
-        Spacer(modifier = GlanceModifier.height(4.dp))
-        Text(
-            text = context.getString(R.string.widget_locked_subtitle),
-            style = TextStyle(
-                color = GlanceTheme.colors.onSurfaceVariant,
-                fontSize = 13.sp,
-            ),
-            maxLines = 2,
-        )
-        Spacer(modifier = GlanceModifier.height(12.dp))
-        Box(
-            modifier = GlanceModifier
-                .height(36.dp)
-                .cornerRadius(18.dp)
-                .background(GlanceTheme.colors.primary)
-                .clickable(openAppAction())
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = context.getString(R.string.app_lock_prompt_title),
+                text = context.getString(titleRes),
                 style = TextStyle(
-                    color = GlanceTheme.colors.onPrimary,
-                    fontSize = 13.sp,
+                    color = GlanceTheme.colors.onSurface,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
                 ),
                 maxLines = 1,
+            )
+            Spacer(modifier = GlanceModifier.height(4.dp))
+            Text(
+                text = context.getString(subtitleRes),
+                style = TextStyle(
+                    color = GlanceTheme.colors.onSurfaceVariant,
+                    fontSize = 13.sp,
+                ),
+                maxLines = 2,
             )
         }
     }
 }
 
 @Composable
-private fun SignedOutWidgetCard() {
+private fun ExpandedStatusCard(
+    @DrawableRes iconRes: Int,
+    @StringRes titleRes: Int,
+    @StringRes subtitleRes: Int,
+    @StringRes actionLabelRes: Int,
+) {
     val context = LocalContext.current
     Column(
         modifier = GlanceModifier
@@ -545,7 +483,7 @@ private fun SignedOutWidgetCard() {
             contentAlignment = Alignment.Center,
         ) {
             Image(
-                provider = ImageProvider(R.drawable.ic_quick_mask),
+                provider = ImageProvider(iconRes),
                 contentDescription = null,
                 colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
                 modifier = GlanceModifier.size(20.dp),
@@ -553,7 +491,7 @@ private fun SignedOutWidgetCard() {
         }
         Spacer(modifier = GlanceModifier.height(8.dp))
         Text(
-            text = context.getString(R.string.widget_signed_out_title),
+            text = context.getString(titleRes),
             style = TextStyle(
                 color = GlanceTheme.colors.onSurface,
                 fontSize = 16.sp,
@@ -563,7 +501,7 @@ private fun SignedOutWidgetCard() {
         )
         Spacer(modifier = GlanceModifier.height(4.dp))
         Text(
-            text = context.getString(R.string.widget_signed_out_subtitle),
+            text = context.getString(subtitleRes),
             style = TextStyle(
                 color = GlanceTheme.colors.onSurfaceVariant,
                 fontSize = 13.sp,
@@ -581,7 +519,7 @@ private fun SignedOutWidgetCard() {
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = context.getString(R.string.widget_sign_in_action),
+                text = context.getString(actionLabelRes),
                 style = TextStyle(
                     color = GlanceTheme.colors.onPrimary,
                     fontSize = 13.sp,
