@@ -318,7 +318,18 @@
     <plurals name="list_bulk_disabled_snackbar">
         <item quantity="other">%d 件のマスクを無効にしました</item>
     </plurals>
-    <string name="list_bulk_offline_hint">オフライン · 選択したマスクを更新するには再接続してください</string>
+    <string name="list_selection_empty_title">マスクを選択</string>
+    <string name="list_bulk_empty_hint">マスクをタップして選択</string>
+    <plurals name="list_selection_pruned_snackbar">
+        <item quantity="other">非表示のマスク %d 件の選択を解除しました</item>
+    </plurals>
+    <plurals name="list_bulk_pinned_snackbar">
+        <item quantity="other">%d 件のマスクをピン留めしました</item>
+    </plurals>
+    <plurals name="list_bulk_unpinned_snackbar">
+        <item quantity="other">%d 件のマスクのピン留めを解除しました</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">オフライン · ピン留めはオフラインで利用できます。サーバー操作には再接続してください</string>
     <string name="create_duplicate_banner_title">このドメインの既存のマスク</string>
     <string name="create_duplicate_banner_title_multiple">このドメインに既存のマスクが %1$d 件あります</string>
     <string name="create_duplicate_open_action">開く</string>

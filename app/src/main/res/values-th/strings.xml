@@ -318,7 +318,18 @@
     <plurals name="list_bulk_disabled_snackbar">
         <item quantity="other">ปิดใช้งานแล้ว %d มาสก์</item>
     </plurals>
-    <string name="list_bulk_offline_hint">ออฟไลน์ · เชื่อมต่ออีกครั้งเพื่ออัปเดตมาสก์ที่เลือก</string>
+    <string name="list_selection_empty_title">เลือกมาสก์</string>
+    <string name="list_bulk_empty_hint">แตะมาสก์เพื่อเลือก</string>
+    <plurals name="list_selection_pruned_snackbar">
+        <item quantity="other">ยกเลิกการเลือกมาสก์ที่ซ่อนอยู่ %d รายการ</item>
+    </plurals>
+    <plurals name="list_bulk_pinned_snackbar">
+        <item quantity="other">ปักหมุดมาสก์ %d รายการแล้ว</item>
+    </plurals>
+    <plurals name="list_bulk_unpinned_snackbar">
+        <item quantity="other">เลิกปักหมุดมาสก์ %d รายการแล้ว</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">ออฟไลน์ · การปักหมุดใช้ได้แบบออฟไลน์ เชื่อมต่ออีกครั้งสำหรับการทำงานบนเซิร์ฟเวอร์</string>
     <string name="create_duplicate_banner_title">มีมาสก์อยู่แล้วสำหรับโดเมนนี้</string>
     <string name="create_duplicate_banner_title_multiple">มีมาสก์อยู่แล้ว %1$d รายการสำหรับโดเมนนี้</string>
     <string name="create_duplicate_open_action">เปิด</string>

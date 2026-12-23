@@ -355,6 +355,7 @@ class FastMaskWidgetStateTest {
         val failingPinnedRepo = object : PinnedMasksRepository {
             override val pinnedIds: Flow<Set<String>> = flow { throw IOException("disk error") }
             override suspend fun setPinned(id: String, pinned: Boolean) = Unit
+            override suspend fun setPinned(ids: Set<String>, pinned: Boolean) = Unit
             override suspend fun togglePinned(id: String): Boolean = false
             override suspend fun prune(validIds: Set<String>) = Unit
             override suspend fun clear() = Unit

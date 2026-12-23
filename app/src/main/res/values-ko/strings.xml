@@ -318,7 +318,18 @@
     <plurals name="list_bulk_disabled_snackbar">
         <item quantity="other">마스크 %d개 사용 중지됨</item>
     </plurals>
-    <string name="list_bulk_offline_hint">오프라인 · 선택한 마스크를 업데이트하려면 다시 연결하세요</string>
+    <string name="list_selection_empty_title">마스크 선택</string>
+    <string name="list_bulk_empty_hint">마스크를 탭하여 선택</string>
+    <plurals name="list_selection_pruned_snackbar">
+        <item quantity="other">숨겨진 마스크 %d개 선택 해제됨</item>
+    </plurals>
+    <plurals name="list_bulk_pinned_snackbar">
+        <item quantity="other">마스크 %d개 고정됨</item>
+    </plurals>
+    <plurals name="list_bulk_unpinned_snackbar">
+        <item quantity="other">마스크 %d개 고정 해제됨</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">오프라인 · 고정은 오프라인에서도 가능하며 서버 작업은 다시 연결해야 합니다</string>
     <string name="create_duplicate_banner_title">이 도메인에 기존 마스크가 있습니다</string>
     <string name="create_duplicate_banner_title_multiple">이 도메인에 기존 마스크 %1$d개가 있습니다</string>
     <string name="create_duplicate_open_action">열기</string>

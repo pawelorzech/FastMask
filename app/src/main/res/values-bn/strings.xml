@@ -326,7 +326,21 @@
         <item quantity="one">%dটি মাস্ক নিষ্ক্রিয় করা হয়েছে</item>
         <item quantity="other">%dটি মাস্ক নিষ্ক্রিয় করা হয়েছে</item>
     </plurals>
-    <string name="list_bulk_offline_hint">অফলাইন · নির্বাচিত মাস্ক আপডেট করতে পুনরায় সংযোগ করুন</string>
+    <string name="list_selection_empty_title">মাস্ক নির্বাচন করুন</string>
+    <string name="list_bulk_empty_hint">নির্বাচন করতে মাস্কে ট্যাপ করুন</string>
+    <plurals name="list_selection_pruned_snackbar">
+        <item quantity="one">%dটি লুকানো মাস্ক অনির্বাচিত করা হয়েছে</item>
+        <item quantity="other">%dটি লুকানো মাস্ক অনির্বাচিত করা হয়েছে</item>
+    </plurals>
+    <plurals name="list_bulk_pinned_snackbar">
+        <item quantity="one">%dটি মাস্ক পিন করা হয়েছে</item>
+        <item quantity="other">%dটি মাস্ক পিন করা হয়েছে</item>
+    </plurals>
+    <plurals name="list_bulk_unpinned_snackbar">
+        <item quantity="one">%dটি মাস্ক আনপিন করা হয়েছে</item>
+        <item quantity="other">%dটি মাস্ক আনপিন করা হয়েছে</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">অফলাইন · পিন করা অফলাইনে কাজ করে; সার্ভার অ্যাকশনের জন্য পুনরায় সংযোগ করুন</string>
     <string name="create_duplicate_banner_title">এই ডোমেইনের জন্য বিদ্যমান মাস্ক</string>
     <string name="create_duplicate_banner_title_multiple">এই ডোমেইনের জন্য %1$dটি বিদ্যমান মাস্ক</string>
     <string name="create_duplicate_open_action">খুলুন</string>

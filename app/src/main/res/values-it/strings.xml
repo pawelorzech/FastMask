@@ -329,7 +329,21 @@
         <item quantity="one">%d maschera disattivata</item>
         <item quantity="other">%d maschere disattivate</item>
     </plurals>
-    <string name="list_bulk_offline_hint">Offline · Riconnettiti per aggiornare le maschere selezionate</string>
+    <string name="list_selection_empty_title">Seleziona maschere</string>
+    <string name="list_bulk_empty_hint">Tocca le maschere per selezionare</string>
+    <plurals name="list_selection_pruned_snackbar">
+        <item quantity="one">%d maschera nascosta deselezionata</item>
+        <item quantity="other">%d maschere nascoste deselezionate</item>
+    </plurals>
+    <plurals name="list_bulk_pinned_snackbar">
+        <item quantity="one">%d maschera fissata</item>
+        <item quantity="other">%d maschere fissate</item>
+    </plurals>
+    <plurals name="list_bulk_unpinned_snackbar">
+        <item quantity="one">Fissaggio rimosso per %d maschera</item>
+        <item quantity="other">Fissaggio rimosso per %d maschere</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">Offline · Il fissaggio funziona offline; riconnettiti per le azioni del server</string>
     <string name="create_duplicate_banner_title">Maschera esistente per questo dominio</string>
     <string name="create_duplicate_banner_title_multiple">%1$d maschere esistenti per questo dominio</string>
     <string name="create_duplicate_open_action">Apri</string>

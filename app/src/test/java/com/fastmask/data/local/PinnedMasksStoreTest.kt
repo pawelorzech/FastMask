@@ -40,6 +40,20 @@ class PinnedMasksStoreTest {
     }
 
     @Test
+    fun `batch setPinned pins and unpins multiple ids in one edit`() = runTest {
+        val store = store()
+
+        store.setPinned("owner-a", setOf("m1", "m2", "m3"), pinned = true)
+        assertEquals(setOf("m1", "m2", "m3"), store.pinnedIds { "owner-a" }.first())
+
+        store.setPinned("owner-a", setOf("m1", "m3"), pinned = false)
+        assertEquals(setOf("m2"), store.pinnedIds { "owner-a" }.first())
+
+        store.setPinned("owner-a", setOf("m2"), pinned = false)
+        assertEquals(emptySet<String>(), store.pinnedIds { "owner-a" }.first())
+    }
+
+    @Test
     fun `pins are isolated per hashed account owner`() = runTest {
         val store = store()
         store.setPinned("owner-a", "m1", true)

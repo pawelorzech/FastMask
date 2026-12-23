@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.filterToOne
@@ -29,8 +30,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import com.fastmask.domain.model.BatchMutationResult
+import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.UpdateMaskedEmailParams
+import java.io.IOException
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePinnedMasksRepository
@@ -216,7 +219,7 @@ class MaskedEmailListSelectionUiTest {
     }
 
     @Test
-    fun filterChangePrunesHiddenSelectionAndHidesBulkActionBar() {
+    fun filterChangePrunesHiddenSelectionShowsGuidanceAndNotifiesViaSnackbar() {
         val repo = FakeMaskedEmailRepository(
             emails = listOf(
                 mask("m1", state = EmailState.ENABLED),
@@ -236,30 +239,13 @@ class MaskedEmailListSelectionUiTest {
 
         composeRule.setContent {
             FastMaskTheme {
-                val state by viewModel.uiState.collectAsState()
-                MaskedEmailListContent(
-                    uiState = state,
-                    snackbarHostState = remember { SnackbarHostState() },
-                    listState = rememberLazyListState(),
-                    queryActions = ListQueryActions(
-                        onSearchQueryChange = viewModel::onSearchQueryChange,
-                        onFilterSelect = viewModel::onFilterChange,
-                    ),
-                    rowActions = ListRowActions(
-                        onLongClick = { email -> viewModel.enterSelectionMode(email.id) },
-                        onToggleSelection = { email -> viewModel.toggleSelection(email.id) },
-                    ),
-                    selectionActions = ListSelectionActions(
-                        onEnterSelectionMode = { viewModel.enterSelectionMode() },
-                        onExitSelectionMode = viewModel::exitSelectionMode,
-                        onToggleSelectAllVisible = viewModel::toggleSelectAllVisible,
-                        onBulkEnable = viewModel::bulkEnableSelected,
-                        onBulkDisable = viewModel::bulkDisableSelected,
-                        onBulkRequestArchive = viewModel::bulkArchiveSelected,
-                    ),
-                    chromeActions = ListChromeActions(
-                        onRefresh = viewModel::loadMaskedEmails,
-                    ),
+                MaskedEmailListScreen(
+                    onNavigateToCreate = {},
+                    onNavigateToDetail = {},
+                    onNavigateToSettings = {},
+                    onSignInFromBanner = {},
+                    onReauthenticate = {},
+                    viewModel = viewModel,
                 )
             }
         }
@@ -269,14 +255,27 @@ class MaskedEmailListSelectionUiTest {
         composeRule.onNodeWithTag("bulk_action_bar").assertIsDisplayed()
         composeRule.onNodeWithText("1 selected").assertIsDisplayed()
 
+        // Filter to Enabled keeps m1 selected -> no pruning snackbar.
+        viewModel.onFilterChange(EmailFilter.ENABLED)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("1 selected").assertIsDisplayed()
+        composeRule.onNodeWithText("1 hidden mask deselected").assertDoesNotExist()
+
         // Filter to Disabled so the selected Enabled mask is no longer visible.
         viewModel.onFilterChange(EmailFilter.DISABLED)
         composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.selectedIds.isEmpty() }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("bulk_action_bar").assertDoesNotExist()
+        composeRule.onNodeWithText("1 hidden mask deselected").assertIsDisplayed()
         composeRule.onNodeWithTag("selection_top_bar").assertIsDisplayed()
-        composeRule.onNodeWithText("0 selected").assertIsDisplayed()
+        composeRule.onNodeWithText("Select masks").assertIsDisplayed()
+        composeRule.onNodeWithTag("bulk_action_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("bulk_empty_hint").assertIsDisplayed()
+        composeRule.onNodeWithText("Tap masks to select").assertIsDisplayed()
+        composeRule.onNodeWithText("Pin").assertIsNotEnabled()
+        composeRule.onNodeWithText("Turn on").assertIsNotEnabled()
+        composeRule.onNodeWithText("Turn off").assertIsNotEnabled()
+        composeRule.onNodeWithText("Archive").assertIsNotEnabled()
     }
 
     @Test
@@ -355,7 +354,8 @@ class MaskedEmailListSelectionUiTest {
         }
 
         composeRule.onNodeWithTag("bulk_offline_hint").assertIsDisplayed()
-        composeRule.onNodeWithText("Offline · Reconnect to update selected masks").assertIsDisplayed()
+        composeRule.onNodeWithText("Offline · Pinning works offline; reconnect for server actions").assertIsDisplayed()
+        composeRule.onNodeWithText("Pin").assertIsEnabled()
         composeRule.onNodeWithText("Turn on").assertIsNotEnabled()
         composeRule.onNodeWithText("Turn off").assertIsNotEnabled()
         composeRule.onNodeWithText("Archive").assertIsNotEnabled()
@@ -363,6 +363,58 @@ class MaskedEmailListSelectionUiTest {
         cachedAt = null
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("bulk_offline_hint").assertDoesNotExist()
+    }
+
+    @Test
+    fun offlineBulkPinShowsUndoSnackbarAndUndoRestoresPinnedState() {
+        val masks = listOf(
+            mask("m1", state = EmailState.ENABLED),
+            mask("m2", state = EmailState.DISABLED),
+        )
+        val repo = FakeMaskedEmailRepository(
+            emails = masks,
+            failure = IOException("offline"),
+            cached = CachedMasks(
+                masks = masks,
+                cachedAt = Instant.parse("2026-06-15T10:00:00Z"),
+            ),
+        )
+        val pinnedRepo = FakePinnedMasksRepository()
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = FakeSessionRepository(),
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = pinnedRepo,
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = Dispatchers.Unconfined,
+        )
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListScreen(
+                    onNavigateToCreate = {},
+                    onNavigateToDetail = {},
+                    onNavigateToSettings = {},
+                    onSignInFromBanner = {},
+                    onReauthenticate = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.emails.size == 2 }
+        composeRule.onNodeWithText("m1@fastmail.com").performTouchInput { longClick() }
+        composeRule.onNodeWithText("m2@fastmail.com").performClick()
+
+        composeRule.onNodeWithText("Pin").assertIsEnabled().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) { pinnedRepo.state.value == setOf("m1", "m2") }
+        assertEquals(1, pinnedRepo.batchSetPinnedCalls)
+        composeRule.onNodeWithText("2 masks pinned").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Undo").assertIsDisplayed().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) { pinnedRepo.state.value.isEmpty() }
     }
 
     @Test

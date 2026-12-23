@@ -48,11 +48,16 @@ class PinnedMasksRepositoryImpl @Inject constructor(
         .distinctUntilChanged()
 
     override suspend fun setPinned(id: String, pinned: Boolean) {
+        setPinned(setOf(id), pinned)
+    }
+
+    override suspend fun setPinned(ids: Set<String>, pinned: Boolean) {
+        if (ids.isEmpty()) return
         when (sessionRepository.current()) {
-            Session.DEMO -> demoPinnedIds.update { current -> if (pinned) current + id else current - id }
+            Session.DEMO -> demoPinnedIds.update { current -> if (pinned) current + ids else current - ids }
             Session.ACCOUNT -> withContext(ioDispatcher) {
                 val owner = currentOwner() ?: return@withContext
-                store.setPinned(owner, id, pinned)
+                store.setPinned(owner, ids, pinned)
             }
             Session.SIGNED_OUT -> Unit
         }

@@ -2,11 +2,13 @@ package com.fastmask.ui.list
 
 import androidx.annotation.StringRes
 import com.fastmask.R
+import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskedEmailRepository
+import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.ui.common.UiErrors
@@ -18,6 +20,7 @@ import kotlinx.coroutines.launch
 internal class ListSelectionBulkCoordinator(
     private val scope: CoroutineScope,
     private val maskedEmailRepository: MaskedEmailRepository,
+    private val pinnedMasksRepository: PinnedMasksRepository,
     private val uiState: MutableStateFlow<MaskedEmailListUiState>,
     private val emitEvent: suspend (MaskedEmailListEvent) -> Unit,
     private val clearMutationError: () -> Unit,
@@ -176,6 +179,71 @@ internal class ListSelectionBulkCoordinator(
         )
     }
 
+    fun bulkPinSelected() {
+        runBulkPinUpdate(pinned = true)
+    }
+
+    fun bulkUnpinSelected() {
+        runBulkPinUpdate(pinned = false)
+    }
+
+    private fun runBulkPinUpdate(pinned: Boolean) {
+        val snapshot = uiState.value
+        if (snapshot.isBulkUpdating) return
+        val targetIds = snapshot.selectedEmails
+            .asSequence()
+            .filter { email ->
+                email.state != EmailState.DELETED &&
+                    if (pinned) email.id !in snapshot.pinnedIds else email.id in snapshot.pinnedIds
+            }
+            .mapTo(LinkedHashSet()) { it.id }
+        if (targetIds.isEmpty()) return
+        val requestSessionId = selectionSessionId
+        clearMutationError()
+        uiState.update { it.copy(isBulkUpdating = true) }
+        scope.launch {
+            val result = try {
+                runSuspendCatching {
+                    pinnedMasksRepository.setPinned(targetIds, pinned = pinned)
+                }
+            } finally {
+                uiState.update { it.copy(isBulkUpdating = false) }
+            }
+            result.fold(
+                onSuccess = {
+                    emitEvent(
+                        MaskedEmailListEvent.MasksBulkPinUpdated(
+                            ids = targetIds,
+                            pinned = pinned,
+                        ),
+                    )
+                    if (selectionSessionId == requestSessionId && uiState.value.isSelectionMode) {
+                        exitSelectionMode()
+                    }
+                },
+                onFailure = { error ->
+                    uiState.update {
+                        it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
+                    }
+                },
+            )
+        }
+    }
+
+    fun restorePinned(ids: Set<String>, pinned: Boolean) {
+        if (ids.isEmpty()) return
+        clearMutationError()
+        scope.launch {
+            runSuspendCatching {
+                pinnedMasksRepository.setPinned(ids, pinned = pinned)
+            }.onFailure { error ->
+                uiState.update {
+                    it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
+                }
+            }
+        }
+    }
+
     fun restoreMasks(previousStates: Map<String, EmailState>) {
         if (previousStates.isEmpty()) return
         if (uiState.value.cachedAt != null) {
@@ -300,14 +368,23 @@ internal class ListSelectionBulkCoordinator(
     ) {
         val sameSession = fromSelectionMode && selectionSessionId == requestSessionId
         if (batch.hasFailures) {
+            var exitedSelection = false
             uiState.update { state ->
-                val nextSelected = if (sameSession && state.isSelectionMode) {
+                val inSameActiveSession = sameSession && state.isSelectionMode
+                val nextSelected = if (inSameActiveSession) {
                     val validIds = state.filteredEmails.mapTo(HashSet(state.filteredEmails.size)) { it.id }
                     batch.failedIds.filterTo(LinkedHashSet()) { it in validIds }
                 } else {
                     state.selectedIds
                 }
+                val nextIsSelectionMode = if (inSameActiveSession && nextSelected.isEmpty()) {
+                    false
+                } else {
+                    state.isSelectionMode
+                }
+                exitedSelection = inSameActiveSession && !nextIsSelectionMode
                 state.copy(
+                    isSelectionMode = nextIsSelectionMode,
                     selectedIds = nextSelected,
                     error = UiError(
                         message = R.string.list_bulk_partial_error,
@@ -315,6 +392,9 @@ internal class ListSelectionBulkCoordinator(
                         formatArgs = listOf(batch.failedIds.size),
                     ),
                 )
+            }
+            if (exitedSelection) {
+                selectionSessionId++
             }
         } else if (sameSession && uiState.value.isSelectionMode) {
             exitSelectionMode()
