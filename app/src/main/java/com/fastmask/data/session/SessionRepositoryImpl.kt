@@ -11,6 +11,7 @@ import com.fastmask.data.local.WatchedMasksStore
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.SessionSnapshot
 import com.fastmask.domain.repository.WatchedMaskAlertNotifier
 import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.domain.repository.WidgetSetting
@@ -53,12 +54,19 @@ class SessionRepositoryImpl @Inject constructor(
     private val _tutorialCompleted = MutableStateFlow(true)
     override val tutorialCompleted: StateFlow<Boolean> = _tutorialCompleted.asStateFlow()
 
-    override suspend fun current(): Session = mutex.withLock {
+    override suspend fun current(): Session = currentSnapshot().session
+
+    override suspend fun currentSnapshot(): SessionSnapshot = mutex.withLock {
         if (!loaded) publish(withContext(ioDispatcher) { read() })
-        _session.value
+        SessionSnapshot(_session.value, _accountGeneration.get())
     }
 
-    override suspend fun <T> runIfCurrentAccount(
+    override suspend fun runIfCurrentAccount(
+        expectedGeneration: Long,
+        action: suspend () -> Unit,
+    ): Boolean = withCurrentAccount(expectedGeneration) { action() } != null
+
+    override suspend fun <T> withCurrentAccount(
         expectedGeneration: Long,
         block: suspend () -> T,
     ): T? = mutex.withLock {

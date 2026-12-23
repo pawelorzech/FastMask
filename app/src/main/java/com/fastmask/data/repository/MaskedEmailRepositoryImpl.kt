@@ -235,7 +235,7 @@ class MaskedEmailRepositoryImpl @Inject constructor(
         expectedGeneration: Long,
     ): Result<MaskedEmail?> = appScope.async(ioDispatcher) {
         val normalized = params.normalized().getOrElse { return@async Result.failure(it) }
-        val token = sessionRepository.runIfCurrentAccount(expectedGeneration) {
+        val token = sessionRepository.withCurrentAccount(expectedGeneration) {
             tokenStorage.getToken()?.takeIf { cacheOwner(it) == expectedOwner }
         } ?: return@async Result.failure(StaleAccountException())
 

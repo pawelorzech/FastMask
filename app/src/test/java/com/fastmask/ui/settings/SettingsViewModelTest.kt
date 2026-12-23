@@ -7,6 +7,7 @@ import com.fastmask.domain.model.ProStatus
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.SessionSnapshot
 import com.fastmask.testutil.FakeAccentSetting
 import com.fastmask.testutil.FakeAppLockSetting
 import com.fastmask.testutil.FakeCrashReportingSetting
@@ -62,6 +63,7 @@ class SettingsViewModelTest {
     private var crashReportingSetting = FakeCrashReportingSetting(initial = true)
     private var notificationPromptSetting = FakeNotificationPromptSetting()
     private var notificationStatusProvider = FakeNotificationStatusProvider()
+    private val widgetSetting = FakeWidgetSetting()
 
     private val maskExporter: FakeMaskExporter by lazy {
         val dir = File(temp.newFolder("cache"), "exports")
@@ -81,7 +83,7 @@ class SettingsViewModelTest {
             crashReportingSetting = crashReportingSetting,
             notificationPromptSetting = notificationPromptSetting,
             notificationStatusProvider = notificationStatusProvider,
-            widgetSetting = FakeWidgetSetting(),
+            widgetSetting = widgetSetting,
             swipeActionSetting = FakeSwipeActionSetting(),
             watchSettings = com.fastmask.testutil.FakeWatchSettings(),
             watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
@@ -338,6 +340,11 @@ class SettingsViewModelTest {
         override val session: StateFlow<Session> = state
         override val tutorialCompleted: StateFlow<Boolean> = MutableStateFlow(false)
         override suspend fun current(): Session = state.value
+        override suspend fun currentSnapshot(): SessionSnapshot = SessionSnapshot(state.value, 0L)
+        override suspend fun runIfCurrentAccount(
+            expectedGeneration: Long,
+            action: suspend () -> Unit,
+        ): Boolean = false
         override suspend fun signIn(token: String): Result<Unit> = Result.success(Unit)
         override suspend fun enterDemo() = Unit
         override suspend fun signOut() {
@@ -686,5 +693,45 @@ class SettingsViewModelTest {
         advanceUntilIdle()
         assertNull(demoVm.uiState.value.pendingNotificationRationale)
         assertNull(withTimeoutOrNull(1) { demoVm.events.first() })
+    }
+
+    @Test
+    fun `widget addresses toggle ignores writes before app lock state emits`() = runTest {
+        appLockSetting.enabled = false
+        val vm = viewModel()
+
+        assertNull(vm.uiState.value.appLockEnabled)
+        vm.onAction(SettingsAction.ToggleWidgetShowAddresses(true))
+        advanceUntilIdle()
+
+        assertTrue(widgetSetting.setCalls.isEmpty())
+    }
+
+    @Test
+    fun `widget addresses toggle ignores writes while app lock is enabled`() = runTest {
+        appLockSetting.enabled = true
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+        assertEquals(true, vm.uiState.value.appLockEnabled)
+
+        vm.onAction(SettingsAction.ToggleWidgetShowAddresses(true))
+        advanceUntilIdle()
+
+        assertTrue(widgetSetting.setCalls.isEmpty())
+    }
+
+    @Test
+    fun `widget addresses toggle persists when app lock is disabled`() = runTest {
+        appLockSetting.enabled = false
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+        assertEquals(false, vm.uiState.value.appLockEnabled)
+
+        vm.onAction(SettingsAction.ToggleWidgetShowAddresses(true))
+        advanceUntilIdle()
+
+        assertEquals(listOf(true), widgetSetting.setCalls)
     }
 }

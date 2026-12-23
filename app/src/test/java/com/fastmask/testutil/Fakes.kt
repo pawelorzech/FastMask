@@ -26,6 +26,7 @@ import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.SessionSnapshot
 import com.fastmask.domain.repository.SwipeActionSetting
 import com.fastmask.domain.repository.WidgetSetting
 import kotlinx.coroutines.channels.BufferOverflow
@@ -34,6 +35,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.time.Instant
 
@@ -278,6 +281,10 @@ class FakeSessionRepository(
     /** Thrown by [enterDemo], to simulate a failed DataStore write. */
     var enterDemoFailure: Throwable? = null,
 ) : SessionRepository {
+    private val mutex = Mutex()
+    @Volatile
+    private var _accountGeneration = 0L
+    override val accountGeneration: Long get() = _accountGeneration
     private val _session = MutableStateFlow(initial)
     override val session: StateFlow<Session> = _session
     private val tutorial = MutableStateFlow(false)
@@ -287,22 +294,56 @@ class FakeSessionRepository(
     var lastToken: String? = null
     var enterDemoCalls = 0
 
-    override suspend fun current(): Session = _session.value
+    override suspend fun current(): Session = currentSnapshot().session
 
-    override suspend fun signIn(token: String): Result<Unit> {
-        signInCalls++
-        lastToken = token
-        return signInResult.onSuccess { _session.value = Session.ACCOUNT }
+    override suspend fun currentSnapshot(): SessionSnapshot = mutex.withLock {
+        SessionSnapshot(_session.value, _accountGeneration)
     }
 
-    override suspend fun enterDemo() {
+    override suspend fun runIfCurrentAccount(
+        expectedGeneration: Long,
+        action: suspend () -> Unit,
+    ): Boolean = withCurrentAccount(expectedGeneration) { action() } != null
+
+    override suspend fun <T> withCurrentAccount(
+        expectedGeneration: Long,
+        block: suspend () -> T,
+    ): T? = mutex.withLock {
+        if (_session.value != Session.ACCOUNT || _accountGeneration != expectedGeneration) {
+            return@withLock null
+        }
+        block()
+    }
+
+    override suspend fun <T> runIfNotAccount(
+        expectedGeneration: Long,
+        block: suspend () -> T,
+    ): T? = mutex.withLock {
+        if (_session.value == Session.ACCOUNT || _accountGeneration != expectedGeneration) {
+            return@withLock null
+        }
+        block()
+    }
+
+    override suspend fun signIn(token: String): Result<Unit> = mutex.withLock {
+        signInCalls++
+        lastToken = token
+        signInResult.onSuccess {
+            _accountGeneration++
+            _session.value = Session.ACCOUNT
+        }
+    }
+
+    override suspend fun enterDemo() = mutex.withLock {
         enterDemoCalls++
         enterDemoFailure?.let { throw it }
+        _accountGeneration++
         tutorial.value = false
         _session.value = Session.DEMO
     }
 
-    override suspend fun signOut() {
+    override suspend fun signOut() = mutex.withLock {
+        _accountGeneration++
         tutorial.value = false
         _session.value = Session.SIGNED_OUT
     }
@@ -336,10 +377,12 @@ class FakeAppLockSetting(enabled: Boolean = false) : AppLockSetting {
 
 class FakeWidgetSetting(show: Boolean = false) : WidgetSetting {
     val state = MutableStateFlow(show)
+    val setCalls = mutableListOf<Boolean>()
 
     override val showAddresses: Flow<Boolean> = state
 
     override suspend fun setShowAddresses(show: Boolean) {
+        setCalls += show
         state.value = show
     }
 }

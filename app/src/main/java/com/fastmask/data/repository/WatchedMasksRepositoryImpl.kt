@@ -105,9 +105,9 @@ class WatchedMasksRepositoryImpl @Inject constructor(
         expectedOwner: String,
         expectedGeneration: Long,
         block: suspend () -> T,
-    ): T? = sessionRepository.runIfCurrentAccount(expectedGeneration) {
+    ): T? = sessionRepository.withCurrentAccount(expectedGeneration) {
         val current = withContext(ioDispatcher) { currentOwner() }
-        if (current != expectedOwner) return@runIfCurrentAccount null
+        if (current != expectedOwner) return@withCurrentAccount null
         block()
     }
 

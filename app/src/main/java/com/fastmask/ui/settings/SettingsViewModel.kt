@@ -181,7 +181,7 @@ class SettingsViewModel @Inject constructor(
             SettingsAction.ConfirmExport -> onExportConfirmed()
             SettingsAction.DismissExportConfirmation -> onExportConfirmationDismissed()
             is SettingsAction.SelectLanguage -> writeSetting { languageSetting.set(action.language) }
-            is SettingsAction.ToggleWidgetShowAddresses -> writeSetting { widgetSetting.setShowAddresses(action.show) }
+            is SettingsAction.ToggleWidgetShowAddresses -> onWidgetShowAddressesToggled(action.show)
             is SettingsAction.SelectSwipeStartToEnd -> writeSetting { swipeActionSetting.setSwipeStartToEnd(action.action) }
             is SettingsAction.SelectSwipeEndToStart -> writeSetting { swipeActionSetting.setSwipeEndToStart(action.action) }
             is SettingsAction.SelectWatchInterval -> onWatchIntervalSelected(action.interval)
@@ -204,6 +204,11 @@ class SettingsViewModel @Inject constructor(
 
     private fun writeSetting(block: suspend () -> Unit) {
         viewModelScope.launch(QuietWriteFailure) { block() }
+    }
+
+    private fun onWidgetShowAddressesToggled(show: Boolean) {
+        if (uiState.value.appLockEnabled != false) return
+        writeSetting { widgetSetting.setShowAddresses(show) }
     }
 
     private fun onWatchIntervalSelected(interval: WatchInterval) {

@@ -271,7 +271,7 @@ class WatchedMasksStoreTest {
         val releaseA = CompletableDeferred<Unit>()
         var aLockAttempts = 0
         val gatedSessionRepo = object : SessionRepository by sessionRepo {
-            override suspend fun <T> runIfCurrentAccount(
+            override suspend fun <T> withCurrentAccount(
                 expectedGeneration: Long,
                 block: suspend () -> T,
             ): T? {
@@ -280,7 +280,7 @@ class WatchedMasksStoreTest {
                     if (attempt == 1) aSetPaused.complete(Unit) else aTogglePaused.complete(Unit)
                     releaseA.await()
                 }
-                return sessionRepo.runIfCurrentAccount(expectedGeneration, block)
+                return sessionRepo.withCurrentAccount(expectedGeneration, block)
             }
         }
         val repo = WatchedMasksRepositoryImpl(

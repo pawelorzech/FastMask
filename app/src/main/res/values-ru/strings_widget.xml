@@ -23,6 +23,7 @@
     <string name="settings_widget_addresses_app_lock">Пока включена блокировка приложения, адреса скрыты</string>
     <string name="widget_hidden_title">Адреса скрыты</string>
     <string name="widget_hidden_subtitle">Список можно включить в настройках FastMask.</string>
+    <string name="widget_show_addresses_action">Показать адреса</string>
     <string name="widget_updated_label">Обновлено %1$s</string>
     <string name="widget_refreshing_cd">Обновление масок</string>
     <string name="widget_mask_unavailable_toast">Маска больше недоступна</string>

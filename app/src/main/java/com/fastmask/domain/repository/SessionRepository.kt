@@ -3,6 +3,11 @@ package com.fastmask.domain.repository
 import com.fastmask.domain.model.Session
 import kotlinx.coroutines.flow.StateFlow
 
+data class SessionSnapshot(
+    val session: Session,
+    val accountGeneration: Long,
+)
+
 interface SessionRepository {
     /** [Session.SIGNED_OUT] until [current] has read storage once. */
     val session: StateFlow<Session>
@@ -16,6 +21,18 @@ interface SessionRepository {
 
     suspend fun current(): Session
 
+    suspend fun currentSnapshot(): SessionSnapshot
+
+    /**
+     * Runs [action] serialized against account transitions (`signIn`, `enterDemo`, `signOut`)
+     * if and only if the active session is still [Session.ACCOUNT] at [expectedGeneration].
+     * Returns `false` without running [action] otherwise.
+     */
+    suspend fun runIfCurrentAccount(
+        expectedGeneration: Long,
+        action: suspend () -> Unit,
+    ): Boolean
+
     /**
      * Runs [block] under the account-transition lock only if the active session is
      * [Session.ACCOUNT] and its generation still equals [expectedGeneration].
@@ -25,13 +42,15 @@ interface SessionRepository {
      * account transitions. Keep [block] fast and non-network, and do not re-enter
      * [SessionRepository] methods from inside [block].
      */
-    suspend fun <T> runIfCurrentAccount(
+    suspend fun <T> withCurrentAccount(
         expectedGeneration: Long,
         block: suspend () -> T,
-    ): T? = if (current() == Session.ACCOUNT && accountGeneration == expectedGeneration) {
-        block()
-    } else {
-        null
+    ): T? {
+        var result: T? = null
+        val ran = runIfCurrentAccount(expectedGeneration) {
+            result = block()
+        }
+        return if (ran) result else null
     }
 
     /**
@@ -41,10 +60,13 @@ interface SessionRepository {
     suspend fun <T> runIfNotAccount(
         expectedGeneration: Long,
         block: suspend () -> T,
-    ): T? = if (current() != Session.ACCOUNT && accountGeneration == expectedGeneration) {
-        block()
-    } else {
-        null
+    ): T? {
+        val snapshot = currentSnapshot()
+        return if (snapshot.session != Session.ACCOUNT && snapshot.accountGeneration == expectedGeneration) {
+            block()
+        } else {
+            null
+        }
     }
 
     suspend fun signIn(token: String): Result<Unit>
