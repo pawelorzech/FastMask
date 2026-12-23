@@ -46,6 +46,7 @@ fun mask(
     createdAt: Instant? = null,
     lastMessageAt: Instant? = null,
     email: String = "$id@fastmail.com",
+    emailPrefix: String? = null,
 ) = MaskedEmail(
     id = id,
     email = email,
@@ -54,7 +55,7 @@ fun mask(
     description = description,
     createdBy = null,
     url = url,
-    emailPrefix = null,
+    emailPrefix = emailPrefix,
     createdAt = createdAt,
     lastMessageAt = lastMessageAt,
 )
@@ -129,8 +130,11 @@ class FakeMaskedEmailRepository(
      * in-flight request — e.g. a sign-out landing before the response does.
      */
     var beforeGet: (suspend () -> Unit)? = null
+    var beforeCreate: (suspend () -> Unit)? = null
     var beforeUpdate: (suspend () -> Unit)? = null
     var beforeBatchUpdate: (suspend () -> Unit)? = null
+    var createFailure: Throwable? = null
+    var updateFailure: Throwable? = null
 
     override suspend fun getMaskedEmails(): Result<List<MaskedEmail>> {
         getCalls++
@@ -151,13 +155,15 @@ class FakeMaskedEmailRepository(
     override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> {
         createCalls++
         lastCreateParams = params
-        failure?.let { return Result.failure(it) }
+        beforeCreate?.invoke()
+        (createFailure ?: failure)?.let { return Result.failure(it) }
         val created = mask(
             id = "created",
             state = params.state,
             description = params.description,
             forDomain = params.forDomain,
             url = params.url,
+            emailPrefix = params.emailPrefix,
         )
         emails = emails.filterNot { it.id == created.id } + created
         _changes.tryEmit(MaskedEmailChange.Upserted(created))
@@ -170,7 +176,7 @@ class FakeMaskedEmailRepository(
         lastUpdateParams = params
         val before = emails.find { it.id == id }
         beforeUpdate?.invoke()
-        failure?.let { return Result.failure(it) }
+        (updateFailure ?: failure)?.let { return Result.failure(it) }
         updateResult?.let { result ->
             result.onSuccess { updated ->
                 if (updated != null) {

@@ -26,4 +26,22 @@
     <string name="list_section_pinned">مثبّتة</string>
     <string name="action_pin">تثبيت</string>
     <string name="action_unpin">إلغاء التثبيت</string>
+    <string name="list_hygiene_title">تنظيف الأقنعة</string>
+    <string name="list_hygiene_action_description">فحص نظافة الأقنعة</string>
+    <string name="list_hygiene_action_state_findings">%1$d عناصر للمراجعة</string>
+    <string name="list_hygiene_action_state_clean">لم يتم العثور على مشكلات</string>
+    <string name="list_hygiene_bucket_pending">معلّقة</string>
+    <string name="list_hygiene_bucket_unlabeled">بدون تسمية</string>
+    <string name="list_hygiene_bucket_duplicates">مكررة</string>
+    <string name="list_hygiene_bucket_dormant">خاملة</string>
+    <string name="list_hygiene_bucket_chip_label">%1$s (%2$d)</string>
+    <string name="list_hygiene_bucket_pending_desc">لم تتلقّ رسائل مطلقاً، الأقدم أولاً.</string>
+    <string name="list_hygiene_bucket_unlabeled_desc">تفتقر إلى النطاق والملاحظة معاً.</string>
+    <string name="list_hygiene_bucket_duplicates_desc">عدة أقنعة تشترك في نفس النطاق.</string>
+    <string name="list_hygiene_bucket_dormant_desc">أقنعة نشطة بلا نشاط منذ أكثر من 180 يوماً.</string>
+    <string name="list_hygiene_empty_bucket">لا يوجد ما يحتاج إلى تنظيف هنا.</string>
+    <string name="list_hygiene_select_mask_cd">تحديد %1$s</string>
+    <string name="list_hygiene_open_mask_cd">فتح %1$s</string>
+    <string name="list_hygiene_selected_state">محدد</string>
+    <string name="list_hygiene_not_selected_state">غير محدد</string>
 </resources>

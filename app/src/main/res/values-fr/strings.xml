@@ -345,4 +345,31 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">Inclure mailto:</string>
     <string name="presentation_qr_code_cd">Code QR pour %1$s</string>
+
+    <!-- Rotate mask -->
+    <string name="action_rotate_mask">Remplacer le masque</string>
+    <string name="email_detail_rotate_title">Remplacer le masque</string>
+    <string name="email_detail_rotate_subtitle">Créer une nouvelle adresse avec les mêmes détails.</string>
+    <string name="email_detail_rotate_old_address_label">Remplacement de</string>
+    <string name="email_detail_rotate_metadata_section">Détails copiés</string>
+    <string name="email_detail_rotate_prefix_label">Préfixe</string>
+    <string name="email_detail_rotate_old_mask_section">Ancien masque</string>
+    <string name="email_detail_rotate_pause_now_title">Mettre l\'ancien en pause</string>
+    <string name="email_detail_rotate_pause_now_body">Bloquer immédiatement les e-mails vers l\'ancienne adresse. Annulable.</string>
+    <string name="email_detail_rotate_keep_active_title">Garder l\'ancien actif pour vérifier</string>
+    <string name="email_detail_rotate_keep_active_body">Continuer à recevoir les liens de confirmation pendant le changement.</string>
+    <string name="email_detail_rotate_confirm">Remplacer le masque</string>
+    <string name="email_detail_rotate_error_create">Impossible de créer le masque de remplacement</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Impossible de confirmer si le nouveau masque a été créé. Actualisez vos masques avant de réessayer.</string>
+    <string name="email_detail_rotate_paused_copied">Nouveau masque copié · ancien en pause</string>
+    <string name="email_detail_rotate_paused">Nouveau masque créé · ancien en pause</string>
+    <string name="email_detail_rotate_kept_copied">Nouveau masque copié · ancien conservé actif</string>
+    <string name="email_detail_rotate_kept">Nouveau masque créé · ancien conservé actif</string>
+    <string name="email_detail_rotate_partial_copied">Nouveau masque copié, mais l\'ancien reste actif</string>
+    <string name="email_detail_rotate_partial">Nouveau masque créé, mais l\'ancien reste actif</string>
+    <string name="email_detail_rotate_pause_old_action">Mettre en pause</string>
+    <string name="email_detail_rotate_old_paused">Ancien masque mis en pause</string>
+    <string name="email_detail_rotate_old_restored">Ancien masque restauré</string>
+    <string name="email_detail_rotate_error_restore">Impossible de restaurer l\'ancien masque</string>
+    <string name="email_detail_rotate_error_pause_old">Impossible de mettre l\'ancien masque en pause</string>
 </resources>

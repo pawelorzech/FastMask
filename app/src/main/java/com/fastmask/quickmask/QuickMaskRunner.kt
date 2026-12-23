@@ -33,8 +33,20 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
+sealed interface AppHandOffTarget {
+    val nonce: String?
+
+    data object OpenApp : AppHandOffTarget {
+        override val nonce: String? = null
+    }
+
+    data class CreateMask(override val nonce: String) : AppHandOffTarget
+
+    data class OpenSignIn(override val nonce: String) : AppHandOffTarget
+}
+
 fun interface AppHandOff {
-    fun open(pendingQuickMaskNonce: String?): Boolean
+    fun open(target: AppHandOffTarget): Boolean
 }
 
 sealed interface QuickMaskPostUnlockState {
@@ -151,11 +163,11 @@ class QuickMaskRunner internal constructor(
         launchCreate(handOff = shortcutHandOff(), toastFallbackOnProgress = false)
     }
 
-    private fun shortcutHandOff(): AppHandOff = AppHandOff { pendingQuickMaskNonce ->
-        val intent = if (pendingQuickMaskNonce != null) {
-            createPendingQuickMaskLaunchIntent(context, pendingQuickMaskNonce)
-        } else {
-            createAppLaunchIntent(context)
+    private fun shortcutHandOff(): AppHandOff = AppHandOff { target ->
+        val intent = when (target) {
+            AppHandOffTarget.OpenApp -> createAppLaunchIntent(context)
+            is AppHandOffTarget.CreateMask -> createPendingQuickMaskLaunchIntent(context, target.nonce)
+            is AppHandOffTarget.OpenSignIn -> createOpenSignInLaunchIntent(context, target.nonce)
         }
         openExternalIntent(context, intent)
     }
@@ -222,15 +234,18 @@ class QuickMaskRunner internal constructor(
                 clearProgress()
                 when (result) {
                     is QuickMaskResult.Created -> deliverCreated(result)
-                    // Nothing was created on any of these. Signing in and leaving
-                    // demo mode use a plain app launch; LockRequired carries a
-                    // one-time in-process nonce so MainActivity can resume Quick
-                    // Mask creation immediately after biometric unlock.
-                    QuickMaskResult.NotSignedIn,
-                    QuickMaskResult.DemoMode -> handOffToApp(handOff, pendingQuickMaskNonce = null)
+                    // Nothing was created on any of these. Signed-out uses a plain app
+                    // launch; DemoMode carries a one-time nonce to open modal sign-in;
+                    // LockRequired carries a one-time nonce so MainActivity can resume
+                    // Quick Mask creation immediately after biometric unlock.
+                    QuickMaskResult.NotSignedIn -> handOffToApp(handOff, AppHandOffTarget.OpenApp)
+                    QuickMaskResult.DemoMode -> {
+                        val nonce = nonceStore.issue()
+                        handOffToApp(handOff, AppHandOffTarget.OpenSignIn(nonce))
+                    }
                     QuickMaskResult.LockRequired -> {
                         val nonce = nonceStore.issue()
-                        handOffToApp(handOff, pendingQuickMaskNonce = nonce)
+                        handOffToApp(handOff, AppHandOffTarget.CreateMask(nonce))
                     }
                     is QuickMaskResult.Failed -> notifyFailure(result.cause)
                 }
@@ -392,14 +407,14 @@ class QuickMaskRunner internal constructor(
             notifier.showLabelResult(id = id, outcome = outcome, copied = copied)
         }
 
-    private suspend fun handOffToApp(handOff: AppHandOff, pendingQuickMaskNonce: String?) {
+    private suspend fun handOffToApp(handOff: AppHandOff, target: AppHandOffTarget) {
         withContext(Dispatchers.Main) {
-            val opened = runCatching { handOff.open(pendingQuickMaskNonce) }.getOrElse { throwable ->
+            val opened = runCatching { handOff.open(target) }.getOrElse { throwable ->
                 if (BuildConfig.DEBUG) Log.w(TAG, "could not open the app", throwable)
                 false
             }
             if (!opened) {
-                nonceStore.consume(pendingQuickMaskNonce)
+                nonceStore.consume(target.nonce)
                 notifier.showFailure(messageRes = R.string.error_generic)
             }
         }

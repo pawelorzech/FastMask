@@ -77,7 +77,7 @@ internal fun EditFields(
     val urlFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val enabled = !uiState.isUpdating && !uiState.isDeleting
+    val enabled = !uiState.isUpdating && !uiState.isDeleting && !uiState.isRotating
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(14.dp),
