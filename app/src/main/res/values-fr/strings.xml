@@ -358,6 +358,7 @@
     <string name="email_detail_rotate_keep_active_body">Continuer à recevoir les liens de confirmation pendant le changement.</string>
     <string name="email_detail_rotate_confirm">Remplacer le masque</string>
     <string name="email_detail_rotate_error_create">Impossible de créer le masque de remplacement</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Impossible de confirmer si le nouveau masque a été créé. Actualisez vos masques avant de réessayer.</string>
     <string name="email_detail_rotate_paused_copied">Nouveau masque copié · ancien en pause</string>
     <string name="email_detail_rotate_paused">Nouveau masque créé · ancien en pause</string>
     <string name="email_detail_rotate_kept_copied">Nouveau masque copié · ancien conservé actif</string>

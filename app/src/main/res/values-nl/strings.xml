@@ -355,6 +355,7 @@
     <string name="email_detail_rotate_keep_active_body">Blijf bevestigingslinks ontvangen tijdens het overstappen.</string>
     <string name="email_detail_rotate_confirm">Masker roteren</string>
     <string name="email_detail_rotate_error_create">Kon geen vervangend masker maken</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Kan niet bevestigen of het nieuwe masker is aangemaakt. Vernieuw je maskers voordat je het opnieuw probeert.</string>
     <string name="email_detail_rotate_paused_copied">Nieuw masker gekopieerd · oud gepauzeerd</string>
     <string name="email_detail_rotate_paused">Nieuw masker gemaakt · oud gepauzeerd</string>
     <string name="email_detail_rotate_kept_copied">Nieuw masker gekopieerd · oud blijft actief</string>

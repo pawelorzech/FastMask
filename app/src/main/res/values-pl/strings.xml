@@ -373,6 +373,7 @@
     <string name="email_detail_rotate_keep_active_body">Odbieraj linki potwierdzające podczas zmiany adresu.</string>
     <string name="email_detail_rotate_confirm">Zamień maskę</string>
     <string name="email_detail_rotate_error_create">Nie udało się utworzyć nowej maski</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Nie udało się potwierdzić, czy nowa maska została utworzona. Odśwież listę masek przed kolejną próbą.</string>
     <string name="email_detail_rotate_paused_copied">Nowa maska skopiowana · stara wstrzymana</string>
     <string name="email_detail_rotate_paused">Nowa maska utworzona · stara wstrzymana</string>
     <string name="email_detail_rotate_kept_copied">Nowa maska skopiowana · stara nadal aktywna</string>

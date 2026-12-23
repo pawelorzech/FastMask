@@ -347,6 +347,7 @@
     <string name="email_detail_rotate_keep_active_body">切换期间继续接收确认链接。</string>
     <string name="email_detail_rotate_confirm">轮换掩码</string>
     <string name="email_detail_rotate_error_create">无法创建替换掩码</string>
+    <string name="email_detail_rotate_error_unknown_outcome">无法确认是否已创建新掩码。请先刷新掩码列表后再重试。</string>
     <string name="email_detail_rotate_paused_copied">已复制新掩码 · 已暂停旧掩码</string>
     <string name="email_detail_rotate_paused">已创建新掩码 · 已暂停旧掩码</string>
     <string name="email_detail_rotate_kept_copied">已复制新掩码 · 旧掩码保持活跃</string>

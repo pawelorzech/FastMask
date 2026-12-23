@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fastmask.R
+import com.fastmask.domain.error.isDefinitiveRejection
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
@@ -580,13 +581,18 @@ class MaskedEmailDetailViewModel @Inject constructor(
     }
 
     fun selectRotateMode(mode: RotateOldMaskMode) {
-        if (_uiState.value.isRotating) return
+        val rotation = _uiState.value.rotation
+        if (rotation.isRotating || rotation.creationOutcomeUnknown) return
         _uiState.update { it.copy(rotation = it.rotation.copy(mode = mode)) }
     }
 
     fun dismissRotateError() {
         _uiState.update {
-            if (it.rotation.error == null) it else it.copy(rotation = it.rotation.copy(error = null))
+            if (it.rotation.error == null || it.rotation.creationOutcomeUnknown) {
+                it
+            } else {
+                it.copy(rotation = it.rotation.copy(error = null))
+            }
         }
     }
 
@@ -600,6 +606,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
             state.isUpdating ||
             state.isDeleting ||
             state.isRotating ||
+            state.rotation.creationOutcomeUnknown ||
             state.hasChanges
         ) {
             return
@@ -656,15 +663,24 @@ class MaskedEmailDetailViewModel @Inject constructor(
                 },
                 onFailure = { error ->
                     if (targetId != currentEmailId || requestGeneration != generation) return@fold
-                    val uiError = UiErrors.of(
-                        error,
-                        R.string.email_detail_rotate_error_create,
-                        retryable = true,
-                    )
+                    val definitiveRejection = error.isDefinitiveRejection()
+                    val uiError = if (definitiveRejection) {
+                        UiErrors.of(
+                            error,
+                            R.string.email_detail_rotate_error_create,
+                            retryable = true,
+                        )
+                    } else {
+                        UiError(
+                            message = R.string.email_detail_rotate_error_unknown_outcome,
+                            action = UiErrorAction.NONE,
+                        )
+                    }
                     _uiState.update {
                         it.copy(
                             rotation = it.rotation.copy(
                                 isRotating = false,
+                                creationOutcomeUnknown = !definitiveRejection,
                                 error = uiError,
                             ),
                         )
@@ -769,6 +785,7 @@ data class RotateMaskUiState(
     val isOpen: Boolean = false,
     val mode: RotateOldMaskMode = RotateOldMaskMode.PAUSE_NOW,
     val isRotating: Boolean = false,
+    val creationOutcomeUnknown: Boolean = false,
     val error: UiError? = null,
 )
 

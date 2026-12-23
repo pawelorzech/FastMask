@@ -358,6 +358,7 @@
     <string name="email_detail_rotate_keep_active_body">Continua a ricevere i link di conferma durante il cambio.</string>
     <string name="email_detail_rotate_confirm">Ruota maschera</string>
     <string name="email_detail_rotate_error_create">Impossibile creare la maschera sostitutiva</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Impossibile confermare se la nuova maschera è stata creata. Aggiorna le tue maschere prima di riprovare.</string>
     <string name="email_detail_rotate_paused_copied">Nuova maschera copiata · vecchia in pausa</string>
     <string name="email_detail_rotate_paused">Nuova maschera creata · vecchia in pausa</string>
     <string name="email_detail_rotate_kept_copied">Nuova maschera copiata · vecchia attiva</string>

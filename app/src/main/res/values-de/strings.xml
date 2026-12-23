@@ -355,6 +355,7 @@
     <string name="email_detail_rotate_keep_active_body">Bestätigungslinks während des Wechsels weiter empfangen.</string>
     <string name="email_detail_rotate_confirm">Maske rotieren</string>
     <string name="email_detail_rotate_error_create">Ersatzmaske konnte nicht erstellt werden</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Es konnte nicht bestätigt werden, ob die neue Maske erstellt wurde. Aktualisiere deine Masken, bevor du es erneut versuchst.</string>
     <string name="email_detail_rotate_paused_copied">Neue Maske kopiert · alte pausiert</string>
     <string name="email_detail_rotate_paused">Neue Maske erstellt · alte pausiert</string>
     <string name="email_detail_rotate_kept_copied">Neue Maske kopiert · alte bleibt aktiv</string>

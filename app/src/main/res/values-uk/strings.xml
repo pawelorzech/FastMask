@@ -371,6 +371,7 @@
     <string name="email_detail_rotate_keep_active_body">Продовжуйте отримувати посилання підтвердження під час переходу.</string>
     <string name="email_detail_rotate_confirm">Замінити маску</string>
     <string name="email_detail_rotate_error_create">Не вдалося створити нову маску</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Не вдалося підтвердити, чи було створено нову маску. Оновіть список масок перед повторною спробою.</string>
     <string name="email_detail_rotate_paused_copied">Нову маску скопійовано · стару призупинено</string>
     <string name="email_detail_rotate_paused">Нову маску створено · стару призупинено</string>
     <string name="email_detail_rotate_kept_copied">Нову маску скопійовано · стара залишається активною</string>

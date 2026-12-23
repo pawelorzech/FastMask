@@ -4,6 +4,11 @@ package com.fastmask.ui.detail
 
 import androidx.lifecycle.SavedStateHandle
 import com.fastmask.R
+import com.fastmask.data.api.JmapException
+import com.fastmask.domain.error.AuthRejectedException
+import com.fastmask.domain.error.RateLimitedException
+import com.fastmask.domain.error.ServerErrorException
+import com.fastmask.domain.model.CreateMaskedEmailParams
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
@@ -1325,9 +1330,9 @@ class MaskedEmailDetailViewModelTest {
     }
 
     @Test
-    fun `create failure leaves old mask untouched and keeps retryable error in rotate sheet`() = runTest {
+    fun `definitive create rejection leaves old mask untouched and keeps retryable error in rotate sheet`() = runTest {
         val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED))).apply {
-            createFailure = IOException("offline")
+            createFailure = RateLimitedException("rateLimit")
         }
         val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1"))
         val viewModel = vm(repo, "m1", pinnedRepo = pinnedRepo)
@@ -1342,8 +1347,11 @@ class MaskedEmailDetailViewModelTest {
         assertEquals(setOf("m1"), pinnedRepo.pinnedIds.value)
         assertTrue(viewModel.uiState.value.rotation.isOpen)
         assertEquals(false, viewModel.uiState.value.isRotating)
-        assertNotNull(viewModel.uiState.value.rotation.error)
-        assertEquals(UiErrorAction.RETRY, viewModel.uiState.value.rotation.error?.action)
+        assertEquals(false, viewModel.uiState.value.rotation.creationOutcomeUnknown)
+        assertEquals(
+            UiError(R.string.error_rate_limit, UiErrorAction.RETRY),
+            viewModel.uiState.value.rotation.error,
+        )
 
         // Retrying after recovery succeeds.
         repo.createFailure = null
@@ -1354,6 +1362,120 @@ class MaskedEmailDetailViewModelTest {
         assertEquals(1, repo.updateCalls)
         assertEquals(false, viewModel.uiState.value.rotation.isOpen)
         assertEquals(setOf("created"), pinnedRepo.pinnedIds.value)
+    }
+
+    @Test
+    fun `jmap notCreated rejection is retryable and auth rejection asks to reauthenticate`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED))).apply {
+            createFailure = JmapException("Failed to create: overQuota", "overQuota")
+        }
+        val viewModel = vm(repo, "m1")
+        advanceUntilIdle()
+
+        viewModel.openRotateSheet()
+        viewModel.confirmRotate()
+        advanceUntilIdle()
+
+        assertEquals(false, viewModel.uiState.value.rotation.creationOutcomeUnknown)
+        assertEquals(
+            UiError(R.string.email_detail_rotate_error_create, UiErrorAction.RETRY),
+            viewModel.uiState.value.rotation.error,
+        )
+
+        repo.createFailure = AuthRejectedException()
+        viewModel.confirmRotate()
+        advanceUntilIdle()
+
+        assertEquals(2, repo.createCalls)
+        assertEquals(false, viewModel.uiState.value.rotation.creationOutcomeUnknown)
+        assertEquals(
+            UiError(R.string.error_auth, UiErrorAction.REAUTHENTICATE),
+            viewModel.uiState.value.rotation.error,
+        )
+    }
+
+    @Test
+    fun `ambiguous create failure after server commit surfaces unknown outcome and prevents duplicate create on retry`() = runTest {
+        val inner = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask(
+                    id = "m1",
+                    state = EmailState.ENABLED,
+                    forDomain = "https://shop.example",
+                    description = "Shopping",
+                ),
+            ),
+        )
+        val repo = CommitThenFailCreateRepository(inner) { IOException("timeout after commit") }
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1"))
+        val viewModel = MaskedEmailDetailViewModel(
+            SavedStateHandle(mapOf("emailId" to "m1")),
+            repo,
+            pinnedRepo,
+        )
+        advanceUntilIdle()
+
+        viewModel.openRotateSheet()
+        viewModel.confirmRotate()
+        advanceUntilIdle()
+
+        assertEquals(1, inner.createCalls)
+        assertEquals("server committed replacement before transport failure", 2, inner.emails.size)
+        assertEquals(0, inner.updateCalls)
+        assertEquals(setOf("m1"), pinnedRepo.pinnedIds.value)
+        assertTrue(viewModel.uiState.value.rotation.isOpen)
+        assertEquals(false, viewModel.uiState.value.isRotating)
+        assertTrue(viewModel.uiState.value.rotation.creationOutcomeUnknown)
+        assertEquals(
+            UiError(R.string.email_detail_rotate_error_unknown_outcome, UiErrorAction.NONE),
+            viewModel.uiState.value.rotation.error,
+        )
+
+        // Attempting to dismiss error, change mode, or retry must never issue another create.
+        viewModel.dismissRotateError()
+        viewModel.selectRotateMode(RotateOldMaskMode.KEEP_ACTIVE)
+        viewModel.confirmRotate()
+        advanceUntilIdle()
+
+        assertEquals(1, inner.createCalls)
+        assertEquals(2, inner.emails.size)
+        assertEquals(0, inner.updateCalls)
+        assertEquals(RotateOldMaskMode.PAUSE_NOW, viewModel.uiState.value.rotation.mode)
+        assertEquals(
+            UiError(R.string.email_detail_rotate_error_unknown_outcome, UiErrorAction.NONE),
+            viewModel.uiState.value.rotation.error,
+        )
+    }
+
+    @Test
+    fun `server error and malformed response on create surface unknown outcome and block retry`() = runTest {
+        for (ambiguousError in listOf(
+            ServerErrorException(),
+            IllegalStateException("Created email not found in response"),
+        )) {
+            val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED))).apply {
+                createFailure = ambiguousError
+            }
+            val viewModel = vm(repo, "m1")
+            advanceUntilIdle()
+
+            viewModel.openRotateSheet()
+            viewModel.confirmRotate()
+            advanceUntilIdle()
+
+            assertEquals(1, repo.createCalls)
+            assertTrue(viewModel.uiState.value.rotation.creationOutcomeUnknown)
+            assertEquals(
+                UiError(R.string.email_detail_rotate_error_unknown_outcome, UiErrorAction.NONE),
+                viewModel.uiState.value.rotation.error,
+            )
+
+            repo.createFailure = null
+            viewModel.confirmRotate()
+            advanceUntilIdle()
+
+            assertEquals(1, repo.createCalls)
+        }
     }
 
     @Test
@@ -1444,5 +1566,15 @@ private class ArchiveHookRepository(
     override suspend fun archiveMaskedEmail(id: String): Result<MaskedEmail?> {
         onArchive()
         return inner.archiveMaskedEmail(id)
+    }
+}
+
+private class CommitThenFailCreateRepository(
+    private val inner: FakeMaskedEmailRepository,
+    private val failureAfterCommit: () -> Throwable,
+) : MaskedEmailRepository by inner {
+    override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> {
+        inner.createMaskedEmail(params)
+        return Result.failure(failureAfterCommit())
     }
 }

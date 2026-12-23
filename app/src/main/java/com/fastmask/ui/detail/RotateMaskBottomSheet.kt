@@ -193,6 +193,7 @@ internal fun RotateMaskSheetContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 8.dp),
         )
+        val controlsEnabled = !rotationState.isRotating && !rotationState.creationOutcomeUnknown
         SegmentedGroup(
             count = options.size,
             modifier = Modifier.selectableGroup(),
@@ -203,7 +204,7 @@ internal fun RotateMaskSheetContent(
                 index = index,
                 count = options.size,
                 selected = selected,
-                onClick = if (rotationState.isRotating) {
+                onClick = if (!controlsEnabled) {
                     null
                 } else {
                     {
@@ -226,7 +227,7 @@ internal fun RotateMaskSheetContent(
                     RadioButton(
                         selected = selected,
                         onClick = null,
-                        enabled = !rotationState.isRotating,
+                        enabled = controlsEnabled,
                     )
                 },
             ) {
@@ -241,9 +242,9 @@ internal fun RotateMaskSheetContent(
             Spacer(Modifier.height(12.dp))
             InlineErrorBanner(
                 error = error,
-                onRetry = { if (!rotationState.isRotating) onConfirm() },
+                onRetry = { if (controlsEnabled) onConfirm() },
                 onReauthenticate = onReauthenticate,
-                onDismiss = onDismissError,
+                onDismiss = if (rotationState.creationOutcomeUnknown) null else onDismissError,
             )
         }
 
@@ -264,13 +265,19 @@ internal fun RotateMaskSheetContent(
                 contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight),
             ) {
                 Text(
-                    text = stringResource(R.string.action_cancel),
+                    text = stringResource(
+                        if (rotationState.creationOutcomeUnknown) {
+                            R.string.action_close
+                        } else {
+                            R.string.action_cancel
+                        },
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
             Button(
                 onClick = onConfirm,
-                enabled = !rotationState.isRotating,
+                enabled = controlsEnabled,
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = buttonHeight),

@@ -387,6 +387,7 @@
     <string name="email_detail_rotate_keep_active_body">استمر في استلام روابط التأكيد أثناء التبديل.</string>
     <string name="email_detail_rotate_confirm">تدوير القناع</string>
     <string name="email_detail_rotate_error_create">تعذر إنشاء قناع بديل</string>
+    <string name="email_detail_rotate_error_unknown_outcome">تعذّر التأكد مما إذا كان قد تم إنشاء القناع الجديد. حدّث أقنعتك قبل المحاولة مرة أخرى.</string>
     <string name="email_detail_rotate_paused_copied">تم نسخ القناع الجديد · تم إيقاف القديم</string>
     <string name="email_detail_rotate_paused">تم إنشاء القناع الجديد · تم إيقاف القديم</string>
     <string name="email_detail_rotate_kept_copied">تم نسخ القناع الجديد · بقي القديم نشطاً</string>

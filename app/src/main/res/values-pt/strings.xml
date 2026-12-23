@@ -358,6 +358,7 @@
     <string name="email_detail_rotate_keep_active_body">Continue recebendo links de confirmação durante a troca.</string>
     <string name="email_detail_rotate_confirm">Substituir máscara</string>
     <string name="email_detail_rotate_error_create">Não foi possível criar a máscara substituta</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Não foi possível confirmar se a nova máscara foi criada. Atualize suas máscaras antes de tentar novamente.</string>
     <string name="email_detail_rotate_paused_copied">Nova máscara copiada · antiga pausada</string>
     <string name="email_detail_rotate_paused">Nova máscara criada · antiga pausada</string>
     <string name="email_detail_rotate_kept_copied">Nova máscara copiada · antiga mantida ativa</string>

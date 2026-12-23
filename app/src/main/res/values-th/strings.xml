@@ -347,6 +347,7 @@
     <string name="email_detail_rotate_keep_active_body">รับลิงก์ยืนยันต่อไปขณะเปลี่ยนอีเมล</string>
     <string name="email_detail_rotate_confirm">เปลี่ยนมาสก์</string>
     <string name="email_detail_rotate_error_create">ไม่สามารถสร้างมาสก์ใหม่ได้</string>
+    <string name="email_detail_rotate_error_unknown_outcome">ไม่สามารถยืนยันได้ว่าสร้างหน้ากากใหม่แล้วหรือไม่ โปรดรีเฟรชรายการหน้ากากก่อนลองอีกครั้ง</string>
     <string name="email_detail_rotate_paused_copied">คัดลอกมาสก์ใหม่แล้ว · หยุดมาสก์เดิมแล้ว</string>
     <string name="email_detail_rotate_paused">สร้างมาสก์ใหม่แล้ว · หยุดมาสก์เดิมแล้ว</string>
     <string name="email_detail_rotate_kept_copied">คัดลอกมาสก์ใหม่แล้ว · เปิดมาสก์เดิมไว้</string>

@@ -355,6 +355,7 @@
     <string name="email_detail_rotate_keep_active_body">পরিবর্তনের সময় নিশ্চিতকরণ লিংক গ্রহণ করতে থাকুন।</string>
     <string name="email_detail_rotate_confirm">মাস্ক পরিবর্তন করুন</string>
     <string name="email_detail_rotate_error_create">বিকল্প মাস্ক তৈরি করা যায়নি</string>
+    <string name="email_detail_rotate_error_unknown_outcome">নতুন মাস্ক তৈরি হয়েছে কি না তা নিশ্চিত করা যায়নি। আবার চেষ্টা করার আগে আপনার মাস্কগুলো রিফ্রেশ করুন।</string>
     <string name="email_detail_rotate_paused_copied">নতুন মাস্ক কপি হয়েছে · পুরোনোটি বিরতি দেওয়া হয়েছে</string>
     <string name="email_detail_rotate_paused">নতুন মাস্ক তৈরি হয়েছে · পুরোনোটি বিরতি দেওয়া হয়েছে</string>
     <string name="email_detail_rotate_kept_copied">নতুন মাস্ক কপি হয়েছে · পুরোনোটি সক্রিয় রাখা হয়েছে</string>

@@ -355,6 +355,7 @@
     <string name="email_detail_rotate_keep_active_body">बदलते समय पुष्टि लिंक प्राप्त करते रहें।</string>
     <string name="email_detail_rotate_confirm">मास्क बदलें</string>
     <string name="email_detail_rotate_error_create">नया मास्क नहीं बनाया जा सका</string>
+    <string name="email_detail_rotate_error_unknown_outcome">यह पुष्टि नहीं हो सकी कि नया मास्क बना है या नहीं। फिर से कोशिश करने से पहले अपने मास्क रिफ़्रेश करें।</string>
     <string name="email_detail_rotate_paused_copied">नया मास्क कॉपी हुआ · पुराना रोका गया</string>
     <string name="email_detail_rotate_paused">नया मास्क बना · पुराना रोका गया</string>
     <string name="email_detail_rotate_kept_copied">नया मास्क कॉपी हुआ · पुराना सक्रिय है</string>

@@ -347,6 +347,7 @@
     <string name="email_detail_rotate_keep_active_body">전환하는 동안 확인 링크를 계속 받습니다.</string>
     <string name="email_detail_rotate_confirm">마스크 교체</string>
     <string name="email_detail_rotate_error_create">새 마스크를 만들 수 없습니다</string>
+    <string name="email_detail_rotate_error_unknown_outcome">새 마스크가 생성되었는지 확인할 수 없습니다. 다시 시도하기 전에 마스크 목록을 새로고침하세요.</string>
     <string name="email_detail_rotate_paused_copied">새 마스크 복사됨 · 이전 마스크 일시 중지됨</string>
     <string name="email_detail_rotate_paused">새 마스크 생성됨 · 이전 마스크 일시 중지됨</string>
     <string name="email_detail_rotate_kept_copied">새 마스크 복사됨 · 이전 마스크 활성 유지됨</string>

@@ -126,6 +126,7 @@
     <string name="email_detail_rotate_keep_active_body">Keep receiving confirmation links while you switch.</string>
     <string name="email_detail_rotate_confirm">Rotate mask</string>
     <string name="email_detail_rotate_error_create">Could not create replacement mask</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Could not confirm whether the new mask was created. Refresh your masks before trying again.</string>
     <string name="email_detail_rotate_paused_copied">New mask copied · old mask paused</string>
     <string name="email_detail_rotate_paused">New mask created · old mask paused</string>
     <string name="email_detail_rotate_kept_copied">New mask copied · old mask kept active</string>

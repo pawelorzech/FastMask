@@ -355,6 +355,7 @@
     <string name="email_detail_rotate_keep_active_body">Geçiş sırasında onay bağlantılarını almaya devam et.</string>
     <string name="email_detail_rotate_confirm">Maskeyi yenile</string>
     <string name="email_detail_rotate_error_create">Yeni maske oluşturulamadı</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Yeni maskenin oluşturulup oluşturulmadığı doğrulanamadı. Tekrar denemeden önce maskelerinizi yenileyin.</string>
     <string name="email_detail_rotate_paused_copied">Yeni maske kopyalandı · eski duraklatıldı</string>
     <string name="email_detail_rotate_paused">Yeni maske oluşturuldu · eski duraklatıldı</string>
     <string name="email_detail_rotate_kept_copied">Yeni maske kopyalandı · eski etkin bırakıldı</string>

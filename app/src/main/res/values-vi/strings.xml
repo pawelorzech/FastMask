@@ -347,6 +347,7 @@
     <string name="email_detail_rotate_keep_active_body">Tiếp tục nhận liên kết xác nhận trong khi chuyển đổi.</string>
     <string name="email_detail_rotate_confirm">Đổi mặt nạ</string>
     <string name="email_detail_rotate_error_create">Không thể tạo mặt nạ thay thế</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Không thể xác nhận liệu mặt nạ mới đã được tạo hay chưa. Hãy làm mới danh sách mặt nạ trước khi thử lại.</string>
     <string name="email_detail_rotate_paused_copied">Đã sao chép mặt nạ mới · đã tạm dừng mặt nạ cũ</string>
     <string name="email_detail_rotate_paused">Đã tạo mặt nạ mới · đã tạm dừng mặt nạ cũ</string>
     <string name="email_detail_rotate_kept_copied">Đã sao chép mặt nạ mới · giữ mặt nạ cũ hoạt động</string>
