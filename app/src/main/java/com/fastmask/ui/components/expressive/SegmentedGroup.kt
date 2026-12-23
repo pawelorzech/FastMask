@@ -96,6 +96,7 @@ fun SegmentedRow(
     selected: Boolean? = null,
     checked: Boolean = false,
     onCheckedChange: ((Boolean) -> Unit)? = null,
+    toggleRole: Role = Role.Switch,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     leading: (@Composable () -> Unit)? = null,
     supporting: (@Composable () -> Unit)? = null,
@@ -108,7 +109,7 @@ fun SegmentedRow(
             value = checked,
             interactionSource = interaction,
             indication = androidx.compose.material3.ripple(),
-            role = Role.Switch,
+            role = toggleRole,
             onValueChange = onCheckedChange,
         )
         selected != null && onClick != null -> Modifier.selectable(
