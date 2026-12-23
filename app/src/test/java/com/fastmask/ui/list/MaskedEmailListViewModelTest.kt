@@ -156,7 +156,7 @@ class MaskedEmailListViewModelTest {
 
         assertEquals(
             MaskedEmailListViewModel.MAX_SEARCH_QUERY_LENGTH,
-            viewModel.uiState.value.searchQuery.length,
+            viewModel.searchQuery.value.length,
         )
     }
 
@@ -874,7 +874,7 @@ class MaskedEmailListViewModelTest {
         val restored = vm(repo, handle)
         advanceUntilIdle()
 
-        assertEquals("github", restored.uiState.value.searchQuery)
+        assertEquals("github", restored.searchQuery.value)
         assertEquals(EmailFilter.DISABLED, restored.uiState.value.selectedFilter)
         assertEquals(listOf("m2"), restored.uiState.value.filteredEmails.map { it.id })
     }
@@ -1424,7 +1424,7 @@ class MaskedEmailListViewModelTest {
         advanceUntilIdle()
 
         viewModel.onSearchQueryChange("g")
-        assertEquals("g", viewModel.uiState.value.searchQuery)
+        assertEquals("g", viewModel.searchQuery.value)
         // Still pending debounce: appliedSearchQuery stays blank so TalkBack does not flash stale counts.
         assertEquals("", viewModel.uiState.value.appliedSearchQuery)
         assertEquals(3, viewModel.uiState.value.filteredEmails.size)
@@ -1442,7 +1442,7 @@ class MaskedEmailListViewModelTest {
         // Clearing emits immediately without waiting for debounce.
         viewModel.onSearchQueryChange("")
         runCurrent()
-        assertEquals("", viewModel.uiState.value.searchQuery)
+        assertEquals("", viewModel.searchQuery.value)
         assertEquals("", viewModel.uiState.value.appliedSearchQuery)
         assertEquals(3, viewModel.uiState.value.filteredEmails.size)
     }

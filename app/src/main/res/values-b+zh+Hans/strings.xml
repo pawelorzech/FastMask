@@ -345,4 +345,31 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">包含 mailto:</string>
     <string name="presentation_qr_code_cd">%1$s 的二维码</string>
+
+    <!-- Rotate mask -->
+    <string name="action_rotate_mask">轮换掩码</string>
+    <string name="email_detail_rotate_title">轮换掩码</string>
+    <string name="email_detail_rotate_subtitle">使用相同详情创建新地址。</string>
+    <string name="email_detail_rotate_old_address_label">正在替换</string>
+    <string name="email_detail_rotate_metadata_section">将复制的详情</string>
+    <string name="email_detail_rotate_prefix_label">前缀</string>
+    <string name="email_detail_rotate_old_mask_section">旧掩码</string>
+    <string name="email_detail_rotate_pause_now_title">立即暂停旧掩码</string>
+    <string name="email_detail_rotate_pause_now_body">立即停止向旧地址转发邮件，可撤销。</string>
+    <string name="email_detail_rotate_keep_active_title">保持旧掩码活跃以便验证</string>
+    <string name="email_detail_rotate_keep_active_body">切换期间继续接收确认链接。</string>
+    <string name="email_detail_rotate_confirm">轮换掩码</string>
+    <string name="email_detail_rotate_error_create">无法创建替换掩码</string>
+    <string name="email_detail_rotate_error_unknown_outcome">无法确认是否已创建新掩码。请先刷新掩码列表后再重试。</string>
+    <string name="email_detail_rotate_paused_copied">已复制新掩码 · 已暂停旧掩码</string>
+    <string name="email_detail_rotate_paused">已创建新掩码 · 已暂停旧掩码</string>
+    <string name="email_detail_rotate_kept_copied">已复制新掩码 · 旧掩码保持活跃</string>
+    <string name="email_detail_rotate_kept">已创建新掩码 · 旧掩码保持活跃</string>
+    <string name="email_detail_rotate_partial_copied">已复制新掩码，但旧掩码仍处于活跃状态</string>
+    <string name="email_detail_rotate_partial">已创建新掩码，但旧掩码仍处于活跃状态</string>
+    <string name="email_detail_rotate_pause_old_action">暂停旧掩码</string>
+    <string name="email_detail_rotate_old_paused">已暂停旧掩码</string>
+    <string name="email_detail_rotate_old_restored">已恢复旧掩码</string>
+    <string name="email_detail_rotate_error_restore">无法恢复旧掩码</string>
+    <string name="email_detail_rotate_error_pause_old">无法暂停旧掩码</string>
 </resources>

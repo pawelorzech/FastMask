@@ -200,6 +200,25 @@ class ArchitectureContractTest {
     }
 
     @Test
+    fun settingsPackageFilesStayUnderLineCap() {
+        val violationsByKey = linkedMapOf<String, String>()
+        for (file in kotlinFilesIn("com/fastmask/ui/settings")) {
+            val lineCount = file.readLines().size
+            if (lineCount > MAX_SETTINGS_FILE_LINES) {
+                val relativePath = file.relativeTo(fastmaskPackageDir).invariantSeparatorsPath
+                violationsByKey[relativePath] =
+                    "$relativePath has $lineCount lines (cap: $MAX_SETTINGS_FILE_LINES)"
+            }
+        }
+
+        assertMatchesAllowlist(
+            rule = "Kotlin files in com.fastmask.ui.settings must stay at or under $MAX_SETTINGS_FILE_LINES lines",
+            actual = violationsByKey,
+            allowed = LEGACY_OVERSIZED_SETTINGS_FILES,
+        )
+    }
+
+    @Test
     fun stronglyConnectedEdgesDetectSecondCycleAddedToAllowlistedGroup() {
         // Regression test: sorted DFS back-edge enumeration misses adding c -> d when
         // a -> b -> d -> a is already allowlisted and a -> c exists, because d is already
@@ -397,10 +416,14 @@ class ArchitectureContractTest {
     }
 
     private companion object {
+        const val MAX_SETTINGS_FILE_LINES = 400
+
         val LEGACY_NON_UI_IMPORTS: Set<String> = emptySet()
 
         val LEGACY_TOP_LEVEL_CYCLIC_EDGES: Set<String> = emptySet()
 
         val LEGACY_SECOND_LEVEL_CYCLIC_EDGES: Set<String> = emptySet()
+
+        val LEGACY_OVERSIZED_SETTINGS_FILES: Set<String> = emptySet()
     }
 }

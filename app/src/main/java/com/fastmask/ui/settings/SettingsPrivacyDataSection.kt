@@ -1,0 +1,115 @@
+package com.fastmask.ui.settings
+
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.fastmask.R
+import com.fastmask.domain.model.ProFeature
+import com.fastmask.ui.lock.canUseAppLock
+import com.fastmask.ui.pro.style
+
+@Composable
+internal fun SettingsPrivacyDataSection(
+    monetizationEnabled: Boolean,
+    isPro: Boolean,
+    appLockEnabled: Boolean?,
+    crashReportingEnabled: Boolean?,
+    exportInFlight: Boolean,
+    onAction: (SettingsAction) -> Unit,
+    onOpenDialog: (SettingsDialog) -> Unit,
+) {
+    val context = LocalContext.current
+
+    SettingsSection(title = stringResource(R.string.settings_privacy_section)) {
+        if (monetizationEnabled || appLockEnabled == true) {
+            add { index, count ->
+                // An armed lock keeps its switch even without Pro so it can always be turned off.
+                when {
+                    isPro || appLockEnabled == true -> {
+                        SettingsToggleRow(
+                            index = index,
+                            count = count,
+                            label = stringResource(R.string.settings_app_lock),
+                            supporting = stringResource(R.string.settings_app_lock_description),
+                            leading = { Icon(ProFeature.APP_LOCK.style.icon, contentDescription = null) },
+                            // The preference alone: the switch reports the lock that is actually
+                            // armed, not the entitlement behind it.
+                            checked = appLockEnabled,
+                            onCheckedChange = { enabled ->
+                                if (enabled && isPro && !canUseAppLock(context)) {
+                                    onOpenDialog(SettingsDialog.LOCK_UNAVAILABLE)
+                                } else {
+                                    onAction(SettingsAction.ToggleAppLock(enabled))
+                                }
+                            },
+                        )
+                    }
+                    appLockEnabled == false -> {
+                        SettingsRow(
+                            index = index,
+                            count = count,
+                            label = stringResource(R.string.settings_app_lock),
+                            supporting = stringResource(R.string.pro_feature_locked),
+                            leading = { Icon(ProFeature.APP_LOCK.style.icon, contentDescription = null) },
+                            trailing = { Icon(Icons.Filled.Lock, contentDescription = null) },
+                            onClick = { onAction(SettingsAction.ToggleAppLock(true)) },
+                        )
+                    }
+                    else -> {
+                        // Still loading from DataStore: hold the switch slot empty rather than
+                        // flashing a locked row or an inverted toggle for a lapsed Pro lock.
+                        SettingsToggleRow(
+                            index = index,
+                            count = count,
+                            label = stringResource(R.string.settings_app_lock),
+                            supporting = stringResource(R.string.settings_app_lock_description),
+                            leading = { Icon(ProFeature.APP_LOCK.style.icon, contentDescription = null) },
+                            checked = null,
+                            onCheckedChange = {},
+                        )
+                    }
+                }
+            }
+        }
+        add { index, count ->
+            // Not gated on Pro: a privacy control every user must reach.
+            SettingsToggleRow(
+                index = index,
+                count = count,
+                label = stringResource(R.string.settings_crash_reporting),
+                supporting = stringResource(R.string.settings_crash_reporting_description),
+                leading = { Icon(Icons.Outlined.BugReport, contentDescription = null) },
+                checked = crashReportingEnabled,
+                onCheckedChange = { onAction(SettingsAction.ToggleCrashReporting(it)) },
+            )
+        }
+    }
+
+    if (monetizationEnabled) {
+        SettingsSection(title = stringResource(R.string.settings_data_section)) {
+            add { index, count ->
+                SettingsRow(
+                    index = index,
+                    count = count,
+                    label = stringResource(R.string.settings_export_title),
+                    supporting = if (isPro) {
+                        stringResource(R.string.settings_export_description)
+                    } else {
+                        stringResource(R.string.pro_feature_locked)
+                    },
+                    leading = { Icon(ProFeature.EXPORT.style.icon, contentDescription = null) },
+                    trailing = {
+                        if (isPro) ChevronIcon() else Icon(Icons.Filled.Lock, contentDescription = null)
+                    },
+                    showProgress = exportInFlight,
+                    progressDescription = stringResource(R.string.state_working),
+                    onClick = { onAction(SettingsAction.RequestExport) },
+                )
+            }
+        }
+    }
+}

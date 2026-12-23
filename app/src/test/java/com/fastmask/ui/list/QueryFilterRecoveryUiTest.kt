@@ -79,11 +79,11 @@ class QueryFilterRecoveryUiTest {
     }
 
     private fun MaskedEmailListUiState.withQueryOrFilter(
-        searchQuery: String = this.searchQuery,
+        appliedSearchQuery: String = this.appliedSearchQuery,
         selectedFilter: EmailFilter = this.selectedFilter,
     ): MaskedEmailListUiState = MaskedEmailListUiState(
         emails = emails,
-        searchQuery = searchQuery,
+        appliedSearchQuery = appliedSearchQuery,
         selectedFilter = selectedFilter,
     )
 
@@ -102,7 +102,7 @@ class QueryFilterRecoveryUiTest {
         var uiState by mutableStateOf(
             MaskedEmailListUiState(
                 emails = listOf(activeMask, archivedMask),
-                searchQuery = "bank",
+                appliedSearchQuery = "bank",
                 selectedFilter = EmailFilter.ENABLED,
             ),
         )
@@ -112,7 +112,7 @@ class QueryFilterRecoveryUiTest {
                 MaskedEmailListContent(
                     uiState = uiState,
                     queryActions = ListQueryActions(
-                        onSearchQueryChange = { uiState = uiState.withQueryOrFilter(searchQuery = it) },
+                        onSearchQueryChange = { uiState = uiState.withQueryOrFilter(appliedSearchQuery = it) },
                         onFilterSelect = { uiState = uiState.withQueryOrFilter(selectedFilter = it) },
                     ),
                 )
@@ -143,7 +143,7 @@ class QueryFilterRecoveryUiTest {
         composeRule.waitForIdle()
 
         assertEquals(EmailFilter.ALL, uiState.selectedFilter)
-        assertEquals("bank", uiState.searchQuery)
+        assertEquals("bank", uiState.appliedSearchQuery)
         composeRule.onNodeWithText(archivedMask.email).assertIsDisplayed()
     }
 
@@ -153,7 +153,7 @@ class QueryFilterRecoveryUiTest {
         var uiState by mutableStateOf(
             MaskedEmailListUiState(
                 emails = listOf(archivedMask),
-                searchQuery = "zzzz",
+                appliedSearchQuery = "zzzz",
                 selectedFilter = EmailFilter.ENABLED,
             ),
         )
@@ -163,7 +163,7 @@ class QueryFilterRecoveryUiTest {
                 MaskedEmailListContent(
                     uiState = uiState,
                     queryActions = ListQueryActions(
-                        onSearchQueryChange = { uiState = uiState.withQueryOrFilter(searchQuery = it) },
+                        onSearchQueryChange = { uiState = uiState.withQueryOrFilter(appliedSearchQuery = it) },
                         onFilterSelect = { uiState = uiState.withQueryOrFilter(selectedFilter = it) },
                     ),
                 )
@@ -184,7 +184,7 @@ class QueryFilterRecoveryUiTest {
         composeRule.onNodeWithText(string(R.string.email_list_clear_search)).performClick()
         composeRule.waitForIdle()
 
-        assertEquals("", uiState.searchQuery)
+        assertEquals("", uiState.appliedSearchQuery)
         assertEquals(EmailFilter.ENABLED, uiState.selectedFilter)
         composeRule.onNodeWithText(string(R.string.email_list_no_matches_filter, activeLabel)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.email_list_show_all)).assertIsDisplayed().performClick()
@@ -200,7 +200,7 @@ class QueryFilterRecoveryUiTest {
         var uiState by mutableStateOf(
             MaskedEmailListUiState(
                 emails = listOf(archivedMask),
-                searchQuery = "zzzz",
+                appliedSearchQuery = "zzzz",
                 selectedFilter = EmailFilter.ENABLED,
             ),
         )
@@ -210,7 +210,7 @@ class QueryFilterRecoveryUiTest {
                 MaskedEmailListContent(
                     uiState = uiState,
                     queryActions = ListQueryActions(
-                        onSearchQueryChange = { uiState = uiState.withQueryOrFilter(searchQuery = it) },
+                        onSearchQueryChange = { uiState = uiState.withQueryOrFilter(appliedSearchQuery = it) },
                         onFilterSelect = { uiState = uiState.withQueryOrFilter(selectedFilter = it) },
                     ),
                 )
@@ -221,7 +221,7 @@ class QueryFilterRecoveryUiTest {
         composeRule.waitForIdle()
 
         assertEquals(EmailFilter.ALL, uiState.selectedFilter)
-        assertEquals("zzzz", uiState.searchQuery)
+        assertEquals("zzzz", uiState.appliedSearchQuery)
         composeRule.onNodeWithText(string(R.string.email_list_no_matches_query)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.email_list_clear_search)).assertIsDisplayed()
     }
@@ -234,7 +234,7 @@ class QueryFilterRecoveryUiTest {
         var uiState by mutableStateOf(
             MaskedEmailListUiState(
                 emails = listOf(activeBank, archivedBank, activeShop),
-                searchQuery = "bank",
+                appliedSearchQuery = "bank",
                 selectedFilter = EmailFilter.ENABLED,
             ),
         )
@@ -244,7 +244,7 @@ class QueryFilterRecoveryUiTest {
                 MaskedEmailListContent(
                     uiState = uiState,
                     queryActions = ListQueryActions(
-                        onSearchQueryChange = { uiState = uiState.withQueryOrFilter(searchQuery = it) },
+                        onSearchQueryChange = { uiState = uiState.withQueryOrFilter(appliedSearchQuery = it) },
                         onFilterSelect = { uiState = uiState.withQueryOrFilter(selectedFilter = it) },
                     ),
                 )
@@ -256,7 +256,7 @@ class QueryFilterRecoveryUiTest {
             string(R.string.email_list_result_count_other_statuses, 1, activeLabel, 2),
         ).assertIsDisplayed()
 
-        uiState = uiState.withQueryOrFilter(searchQuery = "shop")
+        uiState = uiState.withQueryOrFilter(appliedSearchQuery = "shop")
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(
@@ -269,7 +269,7 @@ class QueryFilterRecoveryUiTest {
         val activeMask = mask("1", "github.123@fastmail.com", EmailState.ENABLED)
         val uiState = MaskedEmailListUiState(
             emails = listOf(activeMask),
-            searchQuery = "   ",
+            appliedSearchQuery = "   ",
             selectedFilter = EmailFilter.DELETED,
         )
 

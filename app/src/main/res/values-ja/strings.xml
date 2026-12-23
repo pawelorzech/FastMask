@@ -345,4 +345,31 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">mailto: を含める</string>
     <string name="presentation_qr_code_cd">%1$s のQRコード</string>
+
+    <!-- Rotate mask -->
+    <string name="action_rotate_mask">マスクを入れ替える</string>
+    <string name="email_detail_rotate_title">マスクを入れ替える</string>
+    <string name="email_detail_rotate_subtitle">同じ詳細情報で新しいアドレスを作成します。</string>
+    <string name="email_detail_rotate_old_address_label">入れ替え対象</string>
+    <string name="email_detail_rotate_metadata_section">引き継ぐ詳細</string>
+    <string name="email_detail_rotate_prefix_label">プレフィックス</string>
+    <string name="email_detail_rotate_old_mask_section">古いマスク</string>
+    <string name="email_detail_rotate_pause_now_title">古いマスクを今すぐ一時停止</string>
+    <string name="email_detail_rotate_pause_now_body">古いアドレス宛のメールをすぐに停止します。元に戻せます。</string>
+    <string name="email_detail_rotate_keep_active_title">確認のため古いマスクを有効のままにする</string>
+    <string name="email_detail_rotate_keep_active_body">切り替え中に確認リンクを受け取り続けます。</string>
+    <string name="email_detail_rotate_confirm">マスクを入れ替える</string>
+    <string name="email_detail_rotate_error_create">新しいマスクを作成できませんでした</string>
+    <string name="email_detail_rotate_error_unknown_outcome">新しいマスクが作成されたか確認できませんでした。再試行する前にマスク一覧を更新してください。</string>
+    <string name="email_detail_rotate_paused_copied">新しいマスクをコピーしました・古いマスクを一時停止しました</string>
+    <string name="email_detail_rotate_paused">新しいマスクを作成しました・古いマスクを一時停止しました</string>
+    <string name="email_detail_rotate_kept_copied">新しいマスクをコピーしました・古いマスクは有効のままです</string>
+    <string name="email_detail_rotate_kept">新しいマスクを作成しました・古いマスクは有効のままです</string>
+    <string name="email_detail_rotate_partial_copied">新しいマスクをコピーしましたが、古いマスクはまだ有効です</string>
+    <string name="email_detail_rotate_partial">新しいマスクを作成しましたが、古いマスクはまだ有効です</string>
+    <string name="email_detail_rotate_pause_old_action">古いマスクを停止</string>
+    <string name="email_detail_rotate_old_paused">古いマスクを一時停止しました</string>
+    <string name="email_detail_rotate_old_restored">古いマスクを復元しました</string>
+    <string name="email_detail_rotate_error_restore">古いマスクを復元できませんでした</string>
+    <string name="email_detail_rotate_error_pause_old">古いマスクを一時停止できませんでした</string>
 </resources>

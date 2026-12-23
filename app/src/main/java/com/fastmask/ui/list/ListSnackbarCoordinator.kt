@@ -272,13 +272,12 @@ internal fun rememberListSnackbarCoordinator(
         uiState.sections,
         uiState.emails,
         uiState.selectedFilter,
-        uiState.searchQuery,
         uiState.appliedSearchQuery,
     ) {
         val target = pendingCreated ?: return@remember false
         val hasActiveFilterOrSearch =
             uiState.selectedFilter != EmailFilter.ALL ||
-                uiState.searchQuery.isNotBlank() ||
+                viewModel.searchQuery.value.isNotBlank() ||
                 uiState.appliedSearchQuery.isNotBlank()
         hasActiveFilterOrSearch &&
             findMaskListItemIndex(uiState.sections, target) == null &&
@@ -306,7 +305,7 @@ internal fun rememberListSnackbarCoordinator(
                 }
             } else if (hiddenByFilter) {
                 val current = viewModel.uiState.value
-                if (current.searchQuery.isNotEmpty()) {
+                if (viewModel.searchQuery.value.isNotEmpty()) {
                     viewModel.onSearchQueryChange("")
                 }
                 if (current.selectedFilter != EmailFilter.ALL) {
