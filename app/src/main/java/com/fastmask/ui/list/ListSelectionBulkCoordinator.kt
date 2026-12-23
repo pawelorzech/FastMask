@@ -175,10 +175,16 @@ internal class ListSelectionBulkCoordinator(
         if (targetIds.isEmpty()) return
         val requestSessionId = selectionSessionId
         clearMutationError()
+        uiState.update { it.copy(isBulkUpdating = true) }
         scope.launch {
-            runSuspendCatching {
-                pinnedMasksRepository.setPinned(targetIds, pinned = pinned)
-            }.fold(
+            val result = try {
+                runSuspendCatching {
+                    pinnedMasksRepository.setPinned(targetIds, pinned = pinned)
+                }
+            } finally {
+                uiState.update { it.copy(isBulkUpdating = false) }
+            }
+            result.fold(
                 onSuccess = {
                     emitEvent(
                         MaskedEmailListEvent.MasksBulkPinUpdated(

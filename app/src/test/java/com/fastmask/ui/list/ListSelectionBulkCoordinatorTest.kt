@@ -351,4 +351,143 @@ class ListSelectionBulkCoordinatorTest {
             )
         }
     }
+
+    @Test
+    fun `in-flight bulkPinSelected sets isBulkUpdating and blocks overlapping archive and enable`() = runTest {
+        withScope { scope ->
+            val gate = CompletableDeferred<Unit>()
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.DISABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+            val pinnedRepo = FakePinnedMasksRepository().apply {
+                beforeBatchSetPinned = { gate.await() }
+            }
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1, m2),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1", "m2"),
+                ),
+            )
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                pinnedMasksRepository = pinnedRepo,
+                uiState = uiState,
+                emitEvent = {},
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.bulkPinSelected()
+            assertTrue(uiState.value.isBulkUpdating)
+            runCurrent()
+            assertTrue(uiState.value.isBulkUpdating)
+
+            coordinator.bulkArchiveSelected()
+            coordinator.bulkEnableSelected()
+            coordinator.bulkPinSelected()
+            runCurrent()
+
+            assertEquals(0, repo.batchArchiveCalls)
+            assertEquals(0, repo.batchUpdateCalls)
+            assertEquals(1, pinnedRepo.batchSetPinnedCalls)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertFalse(uiState.value.isBulkUpdating)
+            assertFalse(uiState.value.isSelectionMode)
+            assertEquals(setOf("m1", "m2"), pinnedRepo.state.value)
+            assertEquals(0, repo.batchArchiveCalls)
+            assertEquals(0, repo.batchUpdateCalls)
+        }
+    }
+
+    @Test
+    fun `in-flight bulkArchiveSelected blocks bulkPinSelected so partial archive failure restores failed selection`() = runTest {
+        withScope { scope ->
+            val gate = CompletableDeferred<Unit>()
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.ENABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2)).apply {
+                beforeBatchUpdate = { gate.await() }
+                batchResult = Result.success(BatchMutationResult(succeededIds = setOf("m1"), failedIds = setOf("m2")))
+            }
+            val pinnedRepo = FakePinnedMasksRepository()
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1, m2),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1", "m2"),
+                ),
+            )
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                pinnedMasksRepository = pinnedRepo,
+                uiState = uiState,
+                emitEvent = {},
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.bulkArchiveSelected()
+            runCurrent()
+            assertTrue(uiState.value.isBulkUpdating)
+
+            coordinator.bulkPinSelected()
+            runCurrent()
+            assertEquals(0, pinnedRepo.batchSetPinnedCalls)
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertFalse(uiState.value.isBulkUpdating)
+            assertTrue(uiState.value.isSelectionMode)
+            assertEquals(setOf("m2"), uiState.value.selectedIds)
+            assertEquals(R.string.list_bulk_partial_error, uiState.value.error?.message)
+        }
+    }
+
+    @Test
+    fun `cancelling bulkPinSelected mid-flight clears isBulkUpdating without exiting selection or reporting error`() = runTest {
+        val pinScope = CoroutineScope(mainDispatcherRule.dispatcher + SupervisorJob())
+        try {
+            val gate = CompletableDeferred<Unit>()
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val pinnedRepo = FakePinnedMasksRepository().apply {
+                beforeBatchSetPinned = { gate.await() }
+            }
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1"),
+                ),
+            )
+            val events = mutableListOf<MaskedEmailListEvent>()
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = pinScope,
+                maskedEmailRepository = FakeMaskedEmailRepository(emails = listOf(m1)),
+                pinnedMasksRepository = pinnedRepo,
+                uiState = uiState,
+                emitEvent = { events.add(it) },
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.bulkPinSelected()
+            runCurrent()
+            assertTrue(uiState.value.isBulkUpdating)
+
+            pinScope.cancel()
+            advanceUntilIdle()
+
+            assertFalse(uiState.value.isBulkUpdating)
+            assertTrue(uiState.value.isSelectionMode)
+            assertEquals(setOf("m1"), uiState.value.selectedIds)
+            assertEquals(null, uiState.value.error)
+            assertTrue(events.isEmpty())
+        } finally {
+            pinScope.cancel()
+        }
+    }
 }

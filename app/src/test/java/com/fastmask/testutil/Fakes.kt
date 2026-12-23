@@ -481,6 +481,7 @@ class FakePinnedMasksRepository(
     var batchSetPinnedCalls = 0
     var clearCalls = 0
     var writeFailure: Throwable? = null
+    var beforeBatchSetPinned: (suspend () -> Unit)? = null
 
     override suspend fun setPinned(id: String, pinned: Boolean) {
         writeFailure?.let { throw it }
@@ -489,8 +490,9 @@ class FakePinnedMasksRepository(
 
     override suspend fun setPinned(ids: Set<String>, pinned: Boolean) {
         if (ids.isEmpty()) return
-        writeFailure?.let { throw it }
         batchSetPinnedCalls++
+        beforeBatchSetPinned?.invoke()
+        writeFailure?.let { throw it }
         state.value = if (pinned) state.value + ids else state.value - ids
     }
 
