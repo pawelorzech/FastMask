@@ -7,6 +7,7 @@ import com.fastmask.domain.model.ProStatus
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.SessionSnapshot
 import com.fastmask.testutil.FakeAccentSetting
 import com.fastmask.testutil.FakeWidgetSetting
 import com.fastmask.testutil.FakeAppLockSetting
@@ -327,6 +328,11 @@ class SettingsViewModelTest {
         override val session: StateFlow<Session> = state
         override val tutorialCompleted: StateFlow<Boolean> = MutableStateFlow(false)
         override suspend fun current(): Session = state.value
+        override suspend fun currentSnapshot(): SessionSnapshot = SessionSnapshot(state.value, 0L)
+        override suspend fun runIfCurrentAccount(
+            expectedGeneration: Long,
+            action: suspend () -> Unit,
+        ): Boolean = false
         override suspend fun signIn(token: String): Result<Unit> = Result.success(Unit)
         override suspend fun enterDemo() = Unit
         override suspend fun signOut() {

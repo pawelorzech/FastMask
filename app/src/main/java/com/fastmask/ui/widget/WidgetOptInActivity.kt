@@ -53,10 +53,10 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.launch
 
-internal enum class WidgetOptInGateResult {
-    SHOW_SHEET,
-    LOCKED,
-    NOT_ACCOUNT,
+internal sealed interface WidgetOptInGateResult {
+    data class ShowSheet(val accountGeneration: Long) : WidgetOptInGateResult
+    data object Locked : WidgetOptInGateResult
+    data object NotAccount : WidgetOptInGateResult
 }
 
 /**
@@ -68,13 +68,14 @@ internal suspend fun evaluateWidgetOptInGate(
     sessionRepository: SessionRepository,
 ): WidgetOptInGateResult {
     val locked = runSuspendCatching { appLockStore.lockAtLaunch() }.getOrElse { true }
-    if (locked) return WidgetOptInGateResult.LOCKED
+    if (locked) return WidgetOptInGateResult.Locked
 
-    val session = runSuspendCatching { sessionRepository.current() }.getOrElse { Session.SIGNED_OUT }
-    return if (session == Session.ACCOUNT) {
-        WidgetOptInGateResult.SHOW_SHEET
+    val snapshot = runSuspendCatching { sessionRepository.currentSnapshot() }
+        .getOrNull() ?: return WidgetOptInGateResult.NotAccount
+    return if (snapshot.session == Session.ACCOUNT) {
+        WidgetOptInGateResult.ShowSheet(snapshot.accountGeneration)
     } else {
-        WidgetOptInGateResult.NOT_ACCOUNT
+        WidgetOptInGateResult.NotAccount
     }
 }
 
@@ -86,8 +87,9 @@ internal enum class WidgetOptInConfirmResult {
 }
 
 /**
- * Re-checks the fail-closed gate before persisting opt-in so a stale sheet cannot
- * expose addresses if App Lock was armed or the user signed out in the meantime.
+ * Re-checks App Lock and executes the opt-in write serialized against account transitions
+ * for [expectedAccountGeneration], so a stale or suspended confirmation cannot expose
+ * addresses after App Lock is armed, sign-out occurs, or another account signs in.
  * Returns [WidgetOptInConfirmResult.WRITE_FAILED] if persisting the preference fails
  * so the caller can keep the sheet open with an error and retry action.
  */
@@ -96,26 +98,30 @@ internal suspend fun confirmWidgetOptIn(
     sessionRepository: SessionRepository,
     widgetSetting: WidgetSetting,
     widgetUpdater: FastMaskWidgetUpdater,
+    expectedAccountGeneration: Long,
 ): WidgetOptInConfirmResult {
-    return when (evaluateWidgetOptInGate(appLockStore, sessionRepository)) {
-        WidgetOptInGateResult.LOCKED -> {
-            widgetUpdater.refreshAll()
-            WidgetOptInConfirmResult.LOCKED
-        }
-        WidgetOptInGateResult.NOT_ACCOUNT -> {
-            widgetUpdater.refreshAll()
-            WidgetOptInConfirmResult.NOT_ACCOUNT
-        }
-        WidgetOptInGateResult.SHOW_SHEET -> {
-            val persisted = runSuspendCatching { widgetSetting.setShowAddresses(true) }.isSuccess
-            if (!persisted) {
-                WidgetOptInConfirmResult.WRITE_FAILED
-            } else {
-                widgetUpdater.refreshAll()
-                WidgetOptInConfirmResult.SAVED
-            }
-        }
+    val locked = runSuspendCatching { appLockStore.lockAtLaunch() }.getOrElse { true }
+    if (locked) {
+        widgetUpdater.refreshAll()
+        return WidgetOptInConfirmResult.LOCKED
     }
+
+    var writeSucceeded = false
+    val ranForAccount = runSuspendCatching {
+        sessionRepository.runIfCurrentAccount(expectedAccountGeneration) {
+            writeSucceeded = runSuspendCatching { widgetSetting.setShowAddresses(true) }.isSuccess
+        }
+    }.getOrElse { false }
+
+    if (!ranForAccount) {
+        widgetUpdater.refreshAll()
+        return WidgetOptInConfirmResult.NOT_ACCOUNT
+    }
+    if (!writeSucceeded) {
+        return WidgetOptInConfirmResult.WRITE_FAILED
+    }
+    widgetUpdater.refreshAll()
+    return WidgetOptInConfirmResult.SAVED
 }
 
 /**
@@ -155,17 +161,18 @@ class WidgetOptInActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         lifecycleScope.launch {
-            when (evaluateWidgetOptInGate(appLockStore, sessionRepository)) {
-                WidgetOptInGateResult.LOCKED -> {
+            when (val gate = evaluateWidgetOptInGate(appLockStore, sessionRepository)) {
+                WidgetOptInGateResult.Locked -> {
                     widgetUpdater.refreshAll()
                     openExternalIntent(this@WidgetOptInActivity, createAppLaunchIntent(this@WidgetOptInActivity))
                     finish()
                 }
-                WidgetOptInGateResult.NOT_ACCOUNT -> {
+                WidgetOptInGateResult.NotAccount -> {
                     widgetUpdater.refreshAll()
                     finish()
                 }
-                WidgetOptInGateResult.SHOW_SHEET -> {
+                is WidgetOptInGateResult.ShowSheet -> {
+                    val accountGeneration = gate.accountGeneration
                     setContent {
                         val accent by accentSetting.accent.collectAsStateWithLifecycle(initialValue = Accent.DEFAULT)
                         var confirming by remember { mutableStateOf(false) }
@@ -186,6 +193,7 @@ class WidgetOptInActivity : ComponentActivity() {
                                                 sessionRepository = sessionRepository,
                                                 widgetSetting = widgetSetting,
                                                 widgetUpdater = widgetUpdater,
+                                                expectedAccountGeneration = accountGeneration,
                                             )
                                         ) {
                                             WidgetOptInConfirmResult.SAVED,

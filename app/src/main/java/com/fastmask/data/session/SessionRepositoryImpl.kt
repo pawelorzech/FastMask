@@ -10,6 +10,7 @@ import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.SessionSnapshot
 import com.fastmask.domain.repository.WidgetSetting
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlin.coroutines.cancellation.CancellationException
@@ -38,15 +39,30 @@ class SessionRepositoryImpl @Inject constructor(
 
     private val mutex = Mutex()
     private var loaded = false
+    private var accountGeneration = 0L
     private val _session = MutableStateFlow(Session.SIGNED_OUT)
     override val session: StateFlow<Session> = _session.asStateFlow()
 
     private val _tutorialCompleted = MutableStateFlow(true)
     override val tutorialCompleted: StateFlow<Boolean> = _tutorialCompleted.asStateFlow()
 
-    override suspend fun current(): Session = mutex.withLock {
+    override suspend fun current(): Session = currentSnapshot().session
+
+    override suspend fun currentSnapshot(): SessionSnapshot = mutex.withLock {
         if (!loaded) publish(withContext(ioDispatcher) { read() })
-        _session.value
+        SessionSnapshot(_session.value, accountGeneration)
+    }
+
+    override suspend fun runIfCurrentAccount(
+        expectedGeneration: Long,
+        action: suspend () -> Unit,
+    ): Boolean = mutex.withLock {
+        if (!loaded) publish(withContext(ioDispatcher) { read() })
+        if (_session.value != Session.ACCOUNT || accountGeneration != expectedGeneration) {
+            return@withLock false
+        }
+        action()
+        true
     }
 
     private suspend fun read(): Session = when {
@@ -115,6 +131,7 @@ class SessionRepositoryImpl @Inject constructor(
     // they came from and must not outlive it. Showing addresses in the widget is a choice
     // made for that account, so the next one starts with it off.
     private suspend fun clearAccountCaches() {
+        accountGeneration++
         exportCache.clear()
         maskCache.clear()
         runSuspendCatching { pinnedMasksStore.clear() }
