@@ -10,10 +10,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -63,31 +61,27 @@ fun MediumActionButton(
         }
     }
 
-    when (style) {
-        MediumActionButtonStyle.Filled -> Button(
-            onClick = onClick,
-            modifier = buttonModifier,
-            enabled = enabled,
-            shapes = shapes,
-            contentPadding = contentPadding,
-        ) { content() }
-
-        MediumActionButtonStyle.Tonal -> FilledTonalButton(
-            onClick = onClick,
-            modifier = buttonModifier,
-            enabled = enabled,
-            shapes = shapes,
-            contentPadding = contentPadding,
-        ) { content() }
-
-        MediumActionButtonStyle.Outlined -> OutlinedButton(
-            onClick = onClick,
-            modifier = buttonModifier,
-            enabled = enabled,
-            shapes = shapes,
-            contentPadding = contentPadding,
-        ) { content() }
-    }
+    Button(
+        onClick = onClick,
+        modifier = buttonModifier,
+        enabled = enabled,
+        shapes = shapes,
+        colors = when (style) {
+            MediumActionButtonStyle.Filled -> ButtonDefaults.buttonColors()
+            MediumActionButtonStyle.Tonal -> ButtonDefaults.filledTonalButtonColors()
+            MediumActionButtonStyle.Outlined -> ButtonDefaults.outlinedButtonColors()
+        },
+        elevation = when (style) {
+            MediumActionButtonStyle.Filled -> ButtonDefaults.buttonElevation()
+            MediumActionButtonStyle.Tonal -> ButtonDefaults.filledTonalButtonElevation()
+            MediumActionButtonStyle.Outlined -> null
+        },
+        border = when (style) {
+            MediumActionButtonStyle.Outlined -> ButtonDefaults.outlinedButtonBorder(enabled)
+            MediumActionButtonStyle.Filled, MediumActionButtonStyle.Tonal -> null
+        },
+        contentPadding = contentPadding,
+    ) { content() }
 }
 
 @Composable

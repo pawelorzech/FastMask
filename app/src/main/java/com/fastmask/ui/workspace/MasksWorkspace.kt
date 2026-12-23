@@ -112,19 +112,46 @@ fun MasksWorkspace(
         workspaceViewModel.detailPane.value is WorkspaceDetailPane.Create && createVm.uiState.value.isLoading
     val selectEmail: (String) -> Unit = { id ->
         if (!isActivePaneBusy()) {
-            workspaceViewModel.requestSelectEmail(id, hasUnsavedChanges = activePaneHasUnsavedChanges())
+            val wasCreate = workspaceViewModel.detailPane.value is WorkspaceDetailPane.Create
+            val hasUnsavedChanges = activePaneHasUnsavedChanges()
+            workspaceViewModel.requestSelectEmail(id, hasUnsavedChanges = hasUnsavedChanges)
+            if (wasCreate && !hasUnsavedChanges) {
+                createVm.resetForm()
+            }
         }
     }
-    val openCreate: () -> Unit = {
+    val openCreate: (String?) -> Unit = { forDomain ->
         if (!isActivePaneBusy()) {
-            workspaceViewModel.requestOpenCreate(hasUnsavedChanges = activePaneHasUnsavedChanges())
+            val openedImmediately = workspaceViewModel.requestOpenCreate(
+                hasUnsavedChanges = activePaneHasUnsavedChanges(),
+                forDomain = forDomain,
+            )
+            if (openedImmediately && forDomain != null) {
+                createVm.resetForm(forDomain = forDomain)
+            }
         }
     }
     val confirmPendingNavigation: () -> Unit = {
+        val pending = workspaceViewModel.pendingNavigation.value
         when (workspaceViewModel.detailPane.value) {
-            is WorkspaceDetailPane.Create -> createVm.resetForm()
-            is WorkspaceDetailPane.Detail -> detailVm.discardEdits()
-            WorkspaceDetailPane.None -> Unit
+            is WorkspaceDetailPane.Create -> {
+                if (pending is PendingWorkspaceNavigation.OpenCreate) {
+                    createVm.resetForm(forDomain = pending.forDomain.orEmpty())
+                } else {
+                    createVm.resetForm()
+                }
+            }
+            is WorkspaceDetailPane.Detail -> {
+                detailVm.discardEdits()
+                if (pending is PendingWorkspaceNavigation.OpenCreate && pending.forDomain != null) {
+                    createVm.resetForm(forDomain = pending.forDomain)
+                }
+            }
+            WorkspaceDetailPane.None -> {
+                if (pending is PendingWorkspaceNavigation.OpenCreate && pending.forDomain != null) {
+                    createVm.resetForm(forDomain = pending.forDomain)
+                }
+            }
         }
         workspaceViewModel.confirmPendingNavigation()
     }
@@ -215,7 +242,7 @@ fun MasksWorkspace(
         modifier = modifier
             .fillMaxSize()
             .fastMaskKeyShortcuts(
-                onNewMask = openCreate,
+                onNewMask = { openCreate(null) },
                 onSearch = { runCatching { searchFocusRequester.requestFocus() } },
                 onCopySelected = {
                     val target = selectedEmail ?: return@fastMaskKeyShortcuts false
@@ -269,13 +296,8 @@ fun MasksWorkspace(
         listPane = {
             AnimatedPane(Modifier.preferredWidth(380.dp).focusGroup().testTag("pane_masks_list")) {
                 MaskedEmailListScreen(
-                    onNavigateToCreate = openCreate,
-                    onNavigateToCreateForQuery = { query ->
-                        if (!isActivePaneBusy()) {
-                            createVm.resetForm(forDomain = query)
-                            openCreate()
-                        }
-                    },
+                    onNavigateToCreate = { openCreate(null) },
+                    onNavigateToCreateForQuery = { query -> openCreate(query) },
                     onNavigateToDetail = selectEmail,
                     onNavigateToSettings = onNavigateToSettings,
                     onSignInFromBanner = onSignInFromBanner,
@@ -338,10 +360,7 @@ fun MasksWorkspace(
                                 createVm.resetForm()
                                 workspaceViewModel.onMaskCreated(id = id, email = email)
                             },
-                            onOpenExistingMask = { emailId ->
-                                createVm.resetForm()
-                                workspaceViewModel.selectEmail(emailId)
-                            },
+                            onOpenExistingMask = selectEmail,
                             onSignInFromBanner = onSignInFromBanner,
                             onReauthenticate = onReauthenticate,
                             showDemoBanner = detailStandsAlone,
