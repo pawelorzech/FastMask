@@ -165,6 +165,8 @@
     <string name="error_auth">رفضت Fastmail الرمز. تسجيل الدخول مرة أخرى.</string>
     <string name="list_copy_action">نسخ العنوان</string>
     <string name="list_archived_snackbar">تم أرشفة القناع</string>
+    <string name="list_disabled_snackbar">تم إيقاف القناع مؤقتاً</string>
+    <string name="list_enabled_snackbar">تم تفعيل القناع</string>
     <string name="list_undo">تراجع</string>
 
     <!-- FastMask Pro -->

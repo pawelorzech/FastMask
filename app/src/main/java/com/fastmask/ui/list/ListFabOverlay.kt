@@ -51,6 +51,7 @@ internal fun BoxScope.ListFabAndSortOverlay(
             report = uiState.hygieneReport,
             isBulkUpdating = uiState.isBulkUpdating,
             isOffline = uiState.cachedAt != null,
+            pendingMutationIds = uiState.pendingMutationIds,
             onOpenMask = rowActions.onOpen,
             onBulkDisable = { ids -> selectionActions.onBulkDisableMasks?.invoke(ids) },
             onBulkArchive = { ids -> selectionActions.onBulkArchiveMasks?.invoke(ids) },

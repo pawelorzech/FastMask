@@ -33,6 +33,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +50,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -98,6 +100,7 @@ internal fun MaskRow(
     selectionMode: Boolean = false,
     isChecked: Boolean = false,
     isPinned: Boolean = false,
+    isPending: Boolean = false,
     onLongClick: ((MaskedEmail) -> Unit)? = null,
     onToggleSelection: ((MaskedEmail) -> Unit)? = null,
     onTogglePin: ((MaskedEmail) -> Unit)? = null,
@@ -122,6 +125,7 @@ internal fun MaskRow(
         selectionMode = selectionMode,
         isChecked = isChecked,
         isPinned = isPinned,
+        isPending = isPending,
         onLongClick = onLongClick,
         onToggleSelection = onToggleSelection,
         onTogglePin = onTogglePin,
@@ -145,6 +149,7 @@ internal fun MaskRow(
     selectionMode: Boolean = false,
     isChecked: Boolean = false,
     isPinned: Boolean = false,
+    isPending: Boolean = false,
     onLongClick: ((MaskedEmail) -> Unit)? = null,
     onToggleSelection: ((MaskedEmail) -> Unit)? = null,
     onTogglePin: ((MaskedEmail) -> Unit)? = null,
@@ -158,9 +163,14 @@ internal fun MaskRow(
     val selectLabel = stringResource(R.string.list_selection_select)
     val moreActionsLabel = stringResource(R.string.list_more_actions)
     val stateLabel = stringResource(email.state.labelRes)
+    val workingLabel = stringResource(R.string.state_working)
     val effectivePinned = isPinned && email.state != EmailState.DELETED
     val pinnedStateLabel = stringResource(R.string.filter_pinned)
-    val maskStateDescription = if (effectivePinned) "$pinnedStateLabel, $stateLabel" else stateLabel
+    val maskStateDescription = when {
+        isPending -> workingLabel
+        effectivePinned -> "$pinnedStateLabel, $stateLabel"
+        else -> stateLabel
+    }
     val showOverflowMenu = email.state != EmailState.DELETED &&
         (onPresent != null || onTogglePin != null || onToggleState != null || onRequestArchive != null)
     val presentActionLabel = if (email.state != EmailState.DELETED && onPresent != null) {
@@ -298,7 +308,7 @@ internal fun MaskRow(
                                     },
                                 )
                             }
-                            if (toggleActionLabel != null && onToggleState != null) {
+                            if (!isPending && toggleActionLabel != null && onToggleState != null) {
                                 add(
                                     CustomAccessibilityAction(toggleActionLabel) {
                                         onToggleState(email)
@@ -306,7 +316,7 @@ internal fun MaskRow(
                                     },
                                 )
                             }
-                            if (archiveActionLabel != null && onRequestArchive != null) {
+                            if (!isPending && archiveActionLabel != null && onRequestArchive != null) {
                                 add(
                                     CustomAccessibilityAction(archiveActionLabel) {
                                         onRequestArchive(email)
@@ -351,6 +361,18 @@ internal fun MaskRow(
                             onCheckedChange = null,
                         )
                     }
+                }
+            } else if (isPending) {
+                // Keep the exact 40 dp avatar footprint so showing progress never shifts row height or wrapping.
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .testTag("mask_row_pending_${email.id}"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LoadingIndicator(
+                        modifier = Modifier.size(24.dp),
+                    )
                 }
             } else {
                 MaskAvatar(
@@ -424,6 +446,7 @@ internal fun MaskRow(
                                     onDismissRequest = { contextMenuExpanded = false },
                                     email = email,
                                     isPinned = effectivePinned,
+                                    isPending = isPending,
                                     onCopy = onCopy,
                                     presentActionLabel = presentActionLabel,
                                     onPresent = onPresent,
@@ -485,6 +508,7 @@ internal fun MaskRow(
             onDismissRequest = { contextMenuExpanded = false },
             email = email,
             isPinned = effectivePinned,
+            isPending = isPending,
             onCopy = onCopy,
             presentActionLabel = presentActionLabel,
             onPresent = onPresent,
@@ -505,6 +529,7 @@ private fun MaskRowContextMenu(
     onDismissRequest: () -> Unit,
     email: MaskedEmail,
     isPinned: Boolean,
+    isPending: Boolean,
     onCopy: (MaskedEmail) -> Boolean,
     presentActionLabel: String?,
     onPresent: ((MaskedEmail) -> Unit)?,
@@ -557,6 +582,7 @@ private fun MaskRowContextMenu(
             val isActive = email.state.isActive
             DropdownMenuItem(
                 text = { Text(toggleActionLabel) },
+                enabled = !isPending,
                 leadingIcon = {
                     Icon(
                         imageVector = if (isActive) Icons.Filled.Block else Icons.Filled.CheckCircle,
@@ -572,6 +598,7 @@ private fun MaskRowContextMenu(
         if (archiveActionLabel != null && onRequestArchive != null) {
             DropdownMenuItem(
                 text = { Text(archiveActionLabel) },
+                enabled = !isPending,
                 leadingIcon = { Icon(Icons.Filled.Archive, contentDescription = null) },
                 onClick = {
                     onDismissRequest()

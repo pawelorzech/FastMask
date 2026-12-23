@@ -165,6 +165,8 @@
     <string name="error_auth">Fastmail heeft het token geweigerd. Meld u opnieuw aan.</string>
     <string name="list_copy_action">Adres kopiëren</string>
     <string name="list_archived_snackbar">Masker gearchiveerd</string>
+    <string name="list_disabled_snackbar">Masker gepauzeerd</string>
+    <string name="list_enabled_snackbar">Masker ingeschakeld</string>
     <string name="list_undo">Ongedaan maken</string>
 
     <!-- FastMask Pro -->

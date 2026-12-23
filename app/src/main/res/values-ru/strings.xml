@@ -165,6 +165,8 @@
     <string name="error_auth">Fastmail отклонил токен. Войдите снова.</string>
     <string name="list_copy_action">Копировать адрес</string>
     <string name="list_archived_snackbar">Маска архивирована</string>
+    <string name="list_disabled_snackbar">Маска приостановлена</string>
+    <string name="list_enabled_snackbar">Маска включена</string>
     <string name="list_undo">Отменить</string>
 
     <!-- FastMask Pro -->

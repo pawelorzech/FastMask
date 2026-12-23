@@ -40,6 +40,8 @@
     <string name="email_list_empty_sub">Utwórz maskę, żeby otrzymywać pocztę bez ujawniania prawdziwego adresu.</string>
     <string name="list_copy_action">Kopiuj adres</string>
     <string name="list_archived_snackbar">Maska zarchiwizowana</string>
+    <string name="list_disabled_snackbar">Maska wstrzymana</string>
+    <string name="list_enabled_snackbar">Maska włączona</string>
     <string name="list_undo">Cofnij</string>
     <string name="email_list_settings">Ustawienia</string>
     <string name="list_stats">%1$s · %2$s</string>

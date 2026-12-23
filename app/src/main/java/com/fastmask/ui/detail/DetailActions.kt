@@ -61,6 +61,7 @@ internal fun PinButton(
         modifier = modifier,
         style = if (pinned) MediumActionButtonStyle.Tonal else MediumActionButtonStyle.Outlined,
         enabled = enabled,
+        fillMaxWidth = false,
         labelModifier = Modifier.politeLiveRegion(),
     )
 }

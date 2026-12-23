@@ -165,6 +165,8 @@
     <string name="error_auth">Fastmail belirteci reddetti. Tekrar oturum açın.</string>
     <string name="list_copy_action">Adresi kopyala</string>
     <string name="list_archived_snackbar">Maske arşivlendi</string>
+    <string name="list_disabled_snackbar">Maske duraklatıldı</string>
+    <string name="list_enabled_snackbar">Maske etkinleştirildi</string>
     <string name="list_undo">Geri al</string>
 
     <!-- FastMask Pro -->

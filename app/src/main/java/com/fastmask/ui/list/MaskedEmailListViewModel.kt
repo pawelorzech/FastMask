@@ -97,6 +97,8 @@ class MaskedEmailListViewModel @Inject constructor(
         onSelectionPruned = { count -> _events.send(MaskedEmailListEvent.SelectionPruned(count)) },
     )
 
+    private val pendingMutations = PendingMutationLock(_uiState)
+
     val searchQuery: StateFlow<String> = derivationPipeline.searchQueryFlow
 
     val nowSec: StateFlow<Long> = derivationPipeline.minuteEpochFlow
@@ -106,8 +108,16 @@ class MaskedEmailListViewModel @Inject constructor(
         maskedEmailRepository = maskedEmailRepository,
         pinnedMasksRepository = pinnedMasksRepository,
         uiState = _uiState,
+        pendingMutations = pendingMutations,
         emitEvent = _events::send,
         clearMutationError = ::clearMutationError,
+        onHandoffRestores = { restores ->
+            restores.forEach { (id, targetState) ->
+                viewModelScope.launch {
+                    runRestoreMutation(id, targetState)
+                }
+            }
+        },
     )
 
     init {
@@ -163,15 +173,10 @@ class MaskedEmailListViewModel @Inject constructor(
 
     /** Undo promises the previous state: a DISABLED mask must not come back accepting mail. */
     fun restoreMask(id: String, restoreTo: EmailState) {
+        if (!pendingMutations.tryAcquireOrQueueRestore(id, restoreTo)) return
         clearMutationError()
         viewModelScope.launch {
-            maskedEmailRepository.updateMaskedEmail(id, UpdateMaskedEmailParams(state = restoreTo))
-                .onFailure { error ->
-                    // Undo silently "succeeding" while the mask stays archived is worse than an error banner.
-                    _uiState.update {
-                        it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
-                    }
-                }
+            runRestoreMutation(id, restoreTo)
         }
     }
 
@@ -184,32 +189,118 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun toggleMaskState(email: MaskedEmail) {
         if (email.state == EmailState.DELETED) return
+        if (!pendingMutations.tryAcquire(email.id)) return
         val next = if (email.state.isActive) EmailState.DISABLED else EmailState.ENABLED
         clearMutationError()
         viewModelScope.launch {
-            maskedEmailRepository.updateMaskedEmail(email.id, UpdateMaskedEmailParams(state = next))
-                .onFailure { error ->
+            var handoffRestoreTo: EmailState? = null
+            var consumedByQueuedRestore = false
+            var result: Result<MaskedEmail?>? = null
+            var finished = false
+            try {
+                result = maskedEmailRepository.updateMaskedEmail(email.id, UpdateMaskedEmailParams(state = next))
+                handoffRestoreTo = pendingMutations.finishOrHandoff(email.id) { queued ->
+                    consumedByQueuedRestore = true
+                    !(result.isSuccess && next == queued)
+                }
+                finished = true
+            } finally {
+                if (!finished) {
+                    pendingMutations.clear(email.id)
+                }
+            }
+            val restoreTo = handoffRestoreTo
+            if (restoreTo != null) {
+                runRestoreMutation(email.id, restoreTo)
+            } else if (!consumedByQueuedRestore) {
+                result?.fold(
+                    onSuccess = {
+                        _events.send(
+                            MaskedEmailListEvent.MaskStateUpdated(
+                                id = email.id,
+                                targetState = next,
+                                previousState = email.state,
+                            ),
+                        )
+                    },
+                    onFailure = { error ->
+                        _uiState.update {
+                            it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    private suspend fun runRestoreMutation(id: String, initialRestoreTo: EmailState) {
+        var restoreTo: EmailState? = initialRestoreTo
+        while (restoreTo != null) {
+            val target = restoreTo
+            clearMutationError()
+            var nextRestore: EmailState? = null
+            var finished = false
+            val result = try {
+                maskedEmailRepository.updateMaskedEmail(id, UpdateMaskedEmailParams(state = target))
+                    .also {
+                        nextRestore = pendingMutations.finishOrHandoff(id) { queued ->
+                            queued != target
+                        }
+                        finished = true
+                    }
+            } finally {
+                if (!finished) {
+                    pendingMutations.clear(id)
+                }
+            }
+            if (nextRestore == null) {
+                result.onFailure { error ->
+                    // Undo silently "succeeding" while the mask stays archived is worse than an error banner.
                     _uiState.update {
                         it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
                     }
                 }
+            }
+            restoreTo = nextRestore
         }
     }
 
     fun archiveMask(email: MaskedEmail) {
         if (email.state == EmailState.DELETED) return
+        if (!pendingMutations.tryAcquire(email.id)) return
         clearMutationError()
         viewModelScope.launch {
-            maskedEmailRepository.archiveMaskedEmail(email.id).fold(
-                onSuccess = {
-                    _events.send(MaskedEmailListEvent.MaskArchived(id = email.id, previousState = email.state))
-                },
-                onFailure = { error ->
-                    _uiState.update {
-                        it.copy(error = UiErrors.of(error, R.string.email_detail_error_delete, retryable = false))
-                    }
-                },
-            )
+            var handoffRestoreTo: EmailState? = null
+            var consumedByQueuedRestore = false
+            var result: Result<MaskedEmail?>? = null
+            var finished = false
+            try {
+                result = maskedEmailRepository.archiveMaskedEmail(email.id)
+                handoffRestoreTo = pendingMutations.finishOrHandoff(email.id) { queued ->
+                    consumedByQueuedRestore = true
+                    !(result.isSuccess && EmailState.DELETED == queued)
+                }
+                finished = true
+            } finally {
+                if (!finished) {
+                    pendingMutations.clear(email.id)
+                }
+            }
+            val restoreTo = handoffRestoreTo
+            if (restoreTo != null) {
+                runRestoreMutation(email.id, restoreTo)
+            } else if (!consumedByQueuedRestore) {
+                result?.fold(
+                    onSuccess = {
+                        _events.send(MaskedEmailListEvent.MaskArchived(id = email.id, previousState = email.state))
+                    },
+                    onFailure = { error ->
+                        _uiState.update {
+                            it.copy(error = UiErrors.of(error, R.string.email_detail_error_delete, retryable = false))
+                        }
+                    },
+                )
+            }
         }
     }
 
@@ -281,6 +372,7 @@ data class MaskedEmailListUiState(
     val sort: MaskSort = MaskSort.DEFAULT,
     val error: UiError? = null,
     val isCreatingRandom: Boolean = false,
+    val pendingMutationIds: Set<String> = emptySet(),
     val selectedIds: Set<String> = emptySet(),
     val isSelectionMode: Boolean = false,
     val isBulkUpdating: Boolean = false,
@@ -321,19 +413,159 @@ data class MaskedEmailListUiState(
         get() = selectedEmails.any { it.state != EmailState.DELETED && it.id in pinnedIds }
 
     val canBulkEnable: Boolean
-        get() = selectedEmails.any { !it.state.isActive }
+        get() = selectedEmails.any { !it.state.isActive } &&
+            selectedEmails.none { !it.state.isActive && it.id in pendingMutationIds }
 
     val canBulkDisable: Boolean
-        get() = selectedEmails.any { it.state.isActive }
+        get() = selectedEmails.any { it.state.isActive } &&
+            selectedEmails.none { it.state.isActive && it.id in pendingMutationIds }
 
     val canBulkArchive: Boolean
-        get() = selectedEmails.any { it.state != EmailState.DELETED }
+        get() = selectedEmails.any { it.state != EmailState.DELETED } &&
+            selectedEmails.none { it.state != EmailState.DELETED && it.id in pendingMutationIds }
+}
+
+/**
+ * Central per-mask-ID lock coordinating single-row toggles, archives, bulk actions, and Undo
+ * restores so no two server state mutations for the same mask ID can overlap.
+ */
+internal class PendingMutationLock(
+    private val uiState: MutableStateFlow<MaskedEmailListUiState>,
+) {
+    private val lock = Any()
+    private val activeRestores = mutableMapOf<String, EmailState>()
+    private val queuedRestores = mutableMapOf<String, EmailState>()
+
+    fun tryAcquire(id: String): Boolean = tryAcquireAll(setOf(id))
+
+    fun tryAcquireAll(ids: Set<String>): Boolean = synchronized(lock) {
+        if (ids.isEmpty() || ids.any { it in uiState.value.pendingMutationIds }) {
+            false
+        } else {
+            uiState.update { state ->
+                state.copy(pendingMutationIds = state.pendingMutationIds + ids)
+            }
+            true
+        }
+    }
+
+    fun tryAcquireOrQueueRestore(id: String, restoreTo: EmailState): Boolean = synchronized(lock) {
+        if (id in uiState.value.pendingMutationIds) {
+            if (activeRestores[id] != restoreTo) {
+                queuedRestores[id] = restoreTo
+            }
+            false
+        } else {
+            activeRestores[id] = restoreTo
+            uiState.update { state ->
+                state.copy(pendingMutationIds = state.pendingMutationIds + id)
+            }
+            true
+        }
+    }
+
+    fun acquireOrQueueRestores(previousStates: Map<String, EmailState>): Map<String, EmailState> =
+        synchronized(lock) {
+            val acquired = LinkedHashMap<String, EmailState>()
+            val pending = uiState.value.pendingMutationIds
+            for ((id, restoreTo) in previousStates) {
+                if (id in pending) {
+                    if (activeRestores[id] != restoreTo) {
+                        queuedRestores[id] = restoreTo
+                    }
+                } else {
+                    activeRestores[id] = restoreTo
+                    acquired[id] = restoreTo
+                }
+            }
+            if (acquired.isNotEmpty()) {
+                uiState.update { state ->
+                    state.copy(pendingMutationIds = state.pendingMutationIds + acquired.keys)
+                }
+            }
+            acquired
+        }
+
+    fun finishOrHandoff(
+        id: String,
+        shouldRunQueued: (EmailState) -> Boolean,
+    ): EmailState? = synchronized(lock) {
+        val queued = queuedRestores.remove(id)
+        if (queued != null && shouldRunQueued(queued)) {
+            activeRestores[id] = queued
+            queued
+        } else {
+            activeRestores.remove(id)
+            uiState.update { state ->
+                if (id !in state.pendingMutationIds) {
+                    state
+                } else {
+                    state.copy(pendingMutationIds = state.pendingMutationIds - id)
+                }
+            }
+            null
+        }
+    }
+
+    fun finishOrHandoffAll(
+        ids: Set<String>,
+        shouldRunQueued: (id: String, queued: EmailState) -> Boolean,
+    ): Map<String, EmailState> = synchronized(lock) {
+        val handoff = LinkedHashMap<String, EmailState>()
+        val toRelease = LinkedHashSet<String>()
+        for (id in ids) {
+            val queued = queuedRestores.remove(id)
+            if (queued != null && shouldRunQueued(id, queued)) {
+                activeRestores[id] = queued
+                handoff[id] = queued
+            } else {
+                activeRestores.remove(id)
+                toRelease.add(id)
+            }
+        }
+        if (toRelease.isNotEmpty()) {
+            uiState.update { state ->
+                val remaining = state.pendingMutationIds - toRelease
+                if (remaining.size == state.pendingMutationIds.size) {
+                    state
+                } else {
+                    state.copy(pendingMutationIds = remaining)
+                }
+            }
+        }
+        handoff
+    }
+
+    fun clear(id: String) = clearAll(setOf(id))
+
+    fun clearAll(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        synchronized(lock) {
+            for (id in ids) {
+                activeRestores.remove(id)
+                queuedRestores.remove(id)
+            }
+            uiState.update { state ->
+                val remaining = state.pendingMutationIds - ids
+                if (remaining.size == state.pendingMutationIds.size) {
+                    state
+                } else {
+                    state.copy(pendingMutationIds = remaining)
+                }
+            }
+        }
+    }
 }
 
 sealed interface MaskedEmailListEvent {
     data class RandomCreated(val email: String, val id: String = "") : MaskedEmailListEvent
     data class RandomFailed(@StringRes val messageRes: Int) : MaskedEmailListEvent
     data class MaskArchived(val id: String, val previousState: EmailState) : MaskedEmailListEvent
+    data class MaskStateUpdated(
+        val id: String,
+        val targetState: EmailState,
+        val previousState: EmailState,
+    ) : MaskedEmailListEvent
     data class MasksBulkArchived(val previousStates: Map<String, EmailState>) : MaskedEmailListEvent
     data class MasksBulkStateUpdated(
         val targetState: EmailState,
