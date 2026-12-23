@@ -276,6 +276,8 @@
     <string name="share_requires_sign_in">سجّل الدخول إلى FastMask لإنشاء قناع لهذا الرابط.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">جارٍ التنفيذ…</string>
+    <string name="state_expanded">موسّع</string>
+    <string name="state_collapsed">مطوي</string>
     <string name="email_list_result_count">الأقنعة: %1$d/%2$d</string>
     <!-- In-app updates -->
     <string name="update_ready_title">التحديث جاهز</string>
@@ -372,4 +374,31 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">تضمين mailto:</string>
     <string name="presentation_qr_code_cd">رمز QR للعنوان %1$s</string>
+
+    <!-- Rotate mask -->
+    <string name="action_rotate_mask">تدوير القناع</string>
+    <string name="email_detail_rotate_title">تدوير القناع</string>
+    <string name="email_detail_rotate_subtitle">إنشاء عنوان جديد بنفس التفاصيل.</string>
+    <string name="email_detail_rotate_old_address_label">استبدال</string>
+    <string name="email_detail_rotate_metadata_section">التفاصيل المنسوخة</string>
+    <string name="email_detail_rotate_prefix_label">البادئة</string>
+    <string name="email_detail_rotate_old_mask_section">القناع القديم</string>
+    <string name="email_detail_rotate_pause_now_title">إيقاف القديم مؤقتاً الآن</string>
+    <string name="email_detail_rotate_pause_now_body">أوقف البريد إلى العنوان القديم فوراً. يمكنك التراجع.</string>
+    <string name="email_detail_rotate_keep_active_title">إبقاء القديم نشطاً للتحقق</string>
+    <string name="email_detail_rotate_keep_active_body">استمر في استلام روابط التأكيد أثناء التبديل.</string>
+    <string name="email_detail_rotate_confirm">تدوير القناع</string>
+    <string name="email_detail_rotate_error_create">تعذر إنشاء قناع بديل</string>
+    <string name="email_detail_rotate_error_unknown_outcome">تعذّر التأكد مما إذا كان قد تم إنشاء القناع الجديد. حدّث أقنعتك قبل المحاولة مرة أخرى.</string>
+    <string name="email_detail_rotate_paused_copied">تم نسخ القناع الجديد · تم إيقاف القديم</string>
+    <string name="email_detail_rotate_paused">تم إنشاء القناع الجديد · تم إيقاف القديم</string>
+    <string name="email_detail_rotate_kept_copied">تم نسخ القناع الجديد · بقي القديم نشطاً</string>
+    <string name="email_detail_rotate_kept">تم إنشاء القناع الجديد · بقي القديم نشطاً</string>
+    <string name="email_detail_rotate_partial_copied">تم نسخ القناع الجديد، لكن القناع القديم لا يزال نشطاً</string>
+    <string name="email_detail_rotate_partial">تم إنشاء القناع الجديد، لكن القناع القديم لا يزال نشطاً</string>
+    <string name="email_detail_rotate_pause_old_action">إيقاف القديم</string>
+    <string name="email_detail_rotate_old_paused">تم إيقاف القناع القديم</string>
+    <string name="email_detail_rotate_old_restored">تمت استعادة القناع القديم</string>
+    <string name="email_detail_rotate_error_restore">تعذرت استعادة القناع القديم</string>
+    <string name="email_detail_rotate_error_pause_old">تعذر إيقاف القناع القديم</string>
 </resources>

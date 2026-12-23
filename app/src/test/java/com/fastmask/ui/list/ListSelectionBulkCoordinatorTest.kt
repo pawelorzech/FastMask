@@ -238,4 +238,52 @@ class ListSelectionBulkCoordinatorTest {
             assertEquals(R.string.error_network, uiState.value.error?.message)
         }
     }
+
+    @Test
+    fun `bulkDisableMasks and bulkArchiveMasks operate on explicit ids with undo events and offline guard`() = runTest {
+        withScope { scope ->
+            val p1 = mask("p1", state = EmailState.PENDING)
+            val e1 = mask("e1", state = EmailState.ENABLED)
+            val d1 = mask("d1", state = EmailState.DISABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(p1, e1, d1))
+            val uiState = MutableStateFlow(MaskedEmailListUiState(emails = listOf(p1, e1, d1)))
+            val events = mutableListOf<MaskedEmailListEvent>()
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                uiState = uiState,
+                emitEvent = { events.add(it) },
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            // Disable skips already-disabled d1 and emits previous states for p1 and e1.
+            coordinator.bulkDisableMasks(setOf("p1", "e1", "d1"))
+            advanceUntilIdle()
+
+            assertEquals(
+                mapOf(
+                    "p1" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                    "e1" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                ),
+                repo.lastBatchUpdates,
+            )
+            val disableEvent = events.last() as MaskedEmailListEvent.MasksBulkStateUpdated
+            assertEquals(EmailState.DISABLED, disableEvent.targetState)
+            assertEquals(mapOf("p1" to EmailState.PENDING, "e1" to EmailState.ENABLED), disableEvent.previousStates)
+            assertFalse(uiState.value.isSelectionMode)
+
+            // Archive works on explicit ids and emits MasksBulkArchived.
+            coordinator.bulkArchiveMasks(setOf("p1", "d1"))
+            advanceUntilIdle()
+            val archiveEvent = events.last() as MaskedEmailListEvent.MasksBulkArchived
+            assertEquals(mapOf("p1" to EmailState.PENDING, "d1" to EmailState.DISABLED), archiveEvent.previousStates)
+
+            // Offline guard blocks explicit-id mutations too.
+            val prevCalls = repo.batchUpdateCalls
+            uiState.update { it.copy(cachedAt = Instant.parse("2026-06-15T10:00:00Z")) }
+            coordinator.bulkDisableMasks(setOf("e1"))
+            assertEquals(prevCalls, repo.batchUpdateCalls)
+            assertEquals(R.string.error_network, uiState.value.error?.message)
+        }
+    }
 }

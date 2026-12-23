@@ -39,12 +39,16 @@ class SettingsWidgetToggleUiTest {
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
-                    state = SettingsViewState(
+                    state = SettingsUiState(
                         appLockEnabled = true,
                         widgetShowAddresses = false,
                     ),
                     snackbarHostState = remember { SnackbarHostState() },
-                    callbacks = SettingsCallbacks(onWidgetShowAddressesToggled = { choices += it }),
+                    onAction = { action ->
+                        if (action is SettingsAction.ToggleWidgetShowAddresses) {
+                            choices += action.show
+                        }
+                    },
                 )
             }
         }
@@ -67,12 +71,16 @@ class SettingsWidgetToggleUiTest {
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
-                    state = SettingsViewState(
+                    state = SettingsUiState(
                         appLockEnabled = null,
                         widgetShowAddresses = false,
                     ),
                     snackbarHostState = remember { SnackbarHostState() },
-                    callbacks = SettingsCallbacks(onWidgetShowAddressesToggled = { choices += it }),
+                    onAction = { action ->
+                        if (action is SettingsAction.ToggleWidgetShowAddresses) {
+                            choices += action.show
+                        }
+                    },
                 )
             }
         }
@@ -93,12 +101,16 @@ class SettingsWidgetToggleUiTest {
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
-                    state = SettingsViewState(
+                    state = SettingsUiState(
                         appLockEnabled = false,
                         widgetShowAddresses = false,
                     ),
                     snackbarHostState = remember { SnackbarHostState() },
-                    callbacks = SettingsCallbacks(onWidgetShowAddressesToggled = { choices += it }),
+                    onAction = { action ->
+                        if (action is SettingsAction.ToggleWidgetShowAddresses) {
+                            choices += action.show
+                        }
+                    },
                 )
             }
         }

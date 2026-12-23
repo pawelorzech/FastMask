@@ -2,6 +2,8 @@ package com.fastmask.ui.list
 
 import androidx.lifecycle.SavedStateHandle
 import com.fastmask.core.QuietWriteFailure
+import com.fastmask.domain.hygiene.MaskHygieneAnalyzer
+import com.fastmask.domain.hygiene.MaskHygieneReport
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskSortDirectionGroup
 import com.fastmask.domain.model.MaskSortField
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 
 internal class ListDerivationPipeline(
     private val scope: CoroutineScope,
@@ -38,25 +41,37 @@ internal class ListDerivationPipeline(
     private val clockMillis: () -> Long,
     private val pinnedIdsFlow: Flow<Set<String>> = flowOf(emptySet()),
 ) {
-    private val searchQueryFlow = MutableStateFlow(readInitialSearchQuery(savedStateHandle))
+    private val _searchQueryFlow = MutableStateFlow(readInitialSearchQuery(savedStateHandle))
+    val searchQueryFlow: StateFlow<String> = _searchQueryFlow.asStateFlow()
     private val selectedFilterFlow = MutableStateFlow(readInitialSelectedFilter(savedStateHandle))
     private val sortFlow = MutableStateFlow(MaskSort.DEFAULT)
-    private val minuteEpochFlow = MutableStateFlow(currentMinuteSec())
+    private val _minuteEpochFlow = MutableStateFlow(currentMinuteSec())
+    val minuteEpochFlow: StateFlow<Long> = _minuteEpochFlow.asStateFlow()
+    private val hygieneRefreshTrigger = MutableStateFlow(0L)
+    private val nextDormancyDeadlineFlow = MutableStateFlow<Long?>(null)
 
     private val _appliedEmailsVersion = MutableStateFlow(-1L)
     val appliedEmailsVersion: StateFlow<Long> = _appliedEmailsVersion.asStateFlow()
 
-    private fun currentMinuteSec(): Long =
-        (clockMillis() / MaskedEmailListViewModel.MINUTE_MS) * 60L
+    private fun currentMinuteSec(): Long = minuteFloorSec(clockMillis())
 
     fun start() {
         observeDerivedState()
+        observeHygieneReport()
         observeMinuteTick()
         observeSortSetting()
     }
 
     fun refreshMinuteEpoch() {
-        minuteEpochFlow.value = currentMinuteSec()
+        _minuteEpochFlow.value = currentMinuteSec()
+        refreshHygieneIfDue()
+    }
+
+    fun refreshHygieneIfDue() {
+        val deadlineMs = nextDormancyDeadlineFlow.value ?: return
+        if (clockMillis() >= deadlineMs) {
+            hygieneRefreshTrigger.update { it + 1L }
+        }
     }
 
     fun onSearchQueryChange(query: String) {
@@ -64,8 +79,7 @@ internal class ListDerivationPipeline(
         // comparing an unbounded document on every keystroke makes typing lag.
         val boundedQuery = query.take(MaskedEmailListViewModel.MAX_SEARCH_QUERY_LENGTH)
         savedStateHandle[KEY_SEARCH_QUERY] = boundedQuery
-        uiState.update { it.copy(searchQuery = boundedQuery) }
-        searchQueryFlow.value = boundedQuery
+        _searchQueryFlow.value = boundedQuery
     }
 
     fun onFilterChange(filter: EmailFilter) {
@@ -170,7 +184,7 @@ internal class ListDerivationPipeline(
 
         val derivedFlow = filteredFlow.flatMapLatest { filtered ->
             if (filtered.sort.field.directionGroup == MaskSortDirectionGroup.DATE) {
-                minuteEpochFlow.map { nowSec ->
+                _minuteEpochFlow.map { nowSec ->
                     withContext(defaultDispatcher) {
                         deriveListData(filtered, nowSec)
                     }
@@ -209,6 +223,62 @@ internal class ListDerivationPipeline(
         }
     }
 
+    private fun observeHygieneReport() {
+        val hygieneInputFlow = combine(
+            emailsFlow,
+            hygieneRefreshTrigger,
+        ) { versionedEmails, _ -> versionedEmails.emails }
+
+        scope.launch {
+            hygieneInputFlow.collectLatest { emails ->
+                val (report, nextDeadlineMs) = withContext(defaultDispatcher) {
+                    val now = Instant.ofEpochMilli(clockMillis())
+                    MaskHygieneAnalyzer.analyze(emails, now) to
+                        MaskHygieneAnalyzer.nextDormancyDeadlineMillis(emails, now)
+                }
+                nextDormancyDeadlineFlow.value = nextDeadlineMs
+                uiState.update { state ->
+                    if (state.hygieneReport == report) state else state.copy(hygieneReport = report)
+                }
+            }
+        }
+
+        scope.launch {
+            combine(
+                uiState.subscriptionCount
+                    .map { it > 0 }
+                    .distinctUntilChanged(),
+                nextDormancyDeadlineFlow,
+            ) { hasSubscribers, deadlineMs ->
+                if (hasSubscribers) deadlineMs else null
+            }
+                .distinctUntilChanged()
+                .collectLatest { deadlineMs ->
+                    if (deadlineMs == null) return@collectLatest
+                    var minDelayMs = 1L
+                    while (true) {
+                        val sleepStartMs = clockMillis()
+                        val remainingMs = deadlineMs - sleepStartMs
+                        if (remainingMs <= 0L) {
+                            hygieneRefreshTrigger.update { it + 1L }
+                            return@collectLatest
+                        }
+                        delay(remainingMs.coerceAtLeast(minDelayMs))
+                        val afterMs = clockMillis()
+                        if (afterMs >= deadlineMs) {
+                            hygieneRefreshTrigger.update { it + 1L }
+                            return@collectLatest
+                        }
+                        minDelayMs = if (afterMs <= sleepStartMs) {
+                            MIN_CLOCK_RETRY_DELAY_MS
+                        } else {
+                            1L
+                        }
+                    }
+                }
+        }
+    }
+
     private fun deriveListData(filtered: FilteredWithCounts, nowSec: Long): DerivedListData =
         DerivedListData(
             version = filtered.version,
@@ -229,19 +299,14 @@ internal class ListDerivationPipeline(
 
     private fun observeMinuteTick() {
         scope.launch {
-            combine(
-                uiState.subscriptionCount
-                    .map { it > 0 }
-                    .distinctUntilChanged(),
-                sortFlow
-                    .map { it.field.directionGroup == MaskSortDirectionGroup.DATE }
-                    .distinctUntilChanged(),
-            ) { hasSubscribers, isDateSort -> hasSubscribers && isDateSort }
+            uiState.subscriptionCount
+                .map { it > 0 }
                 .distinctUntilChanged()
-                .collectLatest { shouldTick ->
-                    if (shouldTick) {
+                .collectLatest { hasSubscribers ->
+                    if (hasSubscribers) {
                         while (true) {
-                            minuteEpochFlow.value = currentMinuteSec()
+                            _minuteEpochFlow.value = currentMinuteSec()
+                            refreshHygieneIfDue()
                             val nowMs = clockMillis()
                             val delayMs = (MaskedEmailListViewModel.MINUTE_MS -
                                 Math.floorMod(nowMs, MaskedEmailListViewModel.MINUTE_MS)).coerceAtLeast(1L)
@@ -286,7 +351,11 @@ internal class ListDerivationPipeline(
     companion object {
         private const val KEY_SEARCH_QUERY = "search_query"
         private const val KEY_SELECTED_FILTER = "selected_filter"
+        private const val MIN_CLOCK_RETRY_DELAY_MS = 1_000L
         private val EMPTY_FILTER_COUNTS: Map<EmailFilter, Int> = EmailFilter.countsOf(emptyList())
+
+        internal fun minuteFloorSec(epochMillis: Long): Long =
+            (epochMillis / MaskedEmailListViewModel.MINUTE_MS) * 60L
 
         internal fun readInitialSearchQuery(savedStateHandle: SavedStateHandle): String =
             savedStateHandle.get<String>(KEY_SEARCH_QUERY)
@@ -302,12 +371,12 @@ internal class ListDerivationPipeline(
             val initialQuery = readInitialSearchQuery(savedStateHandle)
             val initialFilter = readInitialSelectedFilter(savedStateHandle)
             return MaskedEmailListUiState(
-                searchQuery = initialQuery,
                 selectedFilter = initialFilter,
                 appliedSearchQuery = initialQuery,
                 filteredEmails = emptyList(),
                 sections = emptyList(),
                 filterCounts = EMPTY_FILTER_COUNTS,
+                hygieneReport = MaskHygieneReport.EMPTY,
             )
         }
     }
