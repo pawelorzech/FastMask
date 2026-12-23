@@ -35,9 +35,14 @@ internal class ListSyncCoordinator(
     private val _emailsFlow = MutableStateFlow<List<MaskedEmail>>(emptyList())
     val emailsFlow: StateFlow<List<MaskedEmail>> = _emailsFlow.asStateFlow()
 
+    private class PendingDelta(
+        val change: MaskedEmailChange,
+        var reconciled: Boolean = false,
+    )
+
     private var lastFetchStartedAt: Long? = null
     private var fetchInFlight = false
-    private val pendingDeltas = mutableListOf<MaskedEmailChange>()
+    private val pendingDeltas = mutableListOf<PendingDelta>()
 
     private val fetchFlight = SingleFlight<Boolean>(
         scope = scope,
@@ -84,26 +89,29 @@ internal class ListSyncCoordinator(
     private suspend fun applyChange(change: MaskedEmailChange) {
         when (change) {
             is MaskedEmailChange.Upserted -> {
-                if (fetchInFlight) pendingDeltas.add(change)
+                if (fetchInFlight) pendingDeltas.add(PendingDelta(change))
                 _emailsFlow.update { emails ->
                     emails.upsertMostRecentFirst(change.mask)
                 }
             }
             is MaskedEmailChange.BatchUpserted -> {
                 if (change.masks.isEmpty()) return
-                val capturedDuringFetch = fetchInFlight
-                if (capturedDuringFetch) pendingDeltas.add(change)
+                val pending = if (fetchInFlight) {
+                    PendingDelta(change).also { pendingDeltas.add(it) }
+                } else {
+                    null
+                }
                 while (true) {
                     val snapshot = _emailsFlow.value
                     val updated = withContext(defaultDispatcher) {
                         snapshot.applyBatchUpsert(change.masks)
                     }
-                    if (capturedDuringFetch && !fetchInFlight) break
+                    if (pending?.reconciled == true) break
                     if (_emailsFlow.compareAndSet(snapshot, updated)) break
                 }
             }
             is MaskedEmailChange.Destroyed -> {
-                if (fetchInFlight) pendingDeltas.add(change)
+                if (fetchInFlight) pendingDeltas.add(PendingDelta(change))
                 _emailsFlow.update { emails ->
                     emails.applyDelta(change)
                 }
@@ -119,29 +127,35 @@ internal class ListSyncCoordinator(
         userInitiated: Boolean,
         error: UiError? = null,
     ) {
+        val reconciledDeltas = mutableListOf<PendingDelta>()
         val initialDeltas = if (pendingDeltas.isEmpty()) {
             emptyList()
         } else {
-            pendingDeltas.toList().also { pendingDeltas.clear() }
+            pendingDeltas.toList().also {
+                reconciledDeltas.addAll(it)
+                pendingDeltas.clear()
+            }
         }
         var reconciled = withContext(defaultDispatcher) {
             val withDeltas = if (initialDeltas.isEmpty()) {
                 rawEmails
             } else {
-                initialDeltas.fold(rawEmails) { list, delta -> list.applyDelta(delta) }
+                initialDeltas.fold(rawEmails) { list, delta -> list.applyDelta(delta.change) }
             }
             withDeltas.mostRecentFirst()
         }
         while (pendingDeltas.isNotEmpty()) {
             val extraDeltas = pendingDeltas.toList()
+            reconciledDeltas.addAll(extraDeltas)
             pendingDeltas.clear()
             reconciled = withContext(defaultDispatcher) {
-                extraDeltas.fold(reconciled) { list, delta -> list.applyDelta(delta) }.mostRecentFirst()
+                extraDeltas.fold(reconciled) { list, delta -> list.applyDelta(delta.change) }.mostRecentFirst()
             }
         }
         fetchInFlight = false
         if (cachedAt == null) onFreshFetch(reconciled)
         onRefreshMinuteEpoch()
+        reconciledDeltas.forEach { it.reconciled = true }
         if (reconciled != _emailsFlow.value) {
             _emailsFlow.value = reconciled
             awaitEmailsApplied(_emailsFlow.value)
@@ -175,7 +189,7 @@ internal class ListSyncCoordinator(
                         null
                     }
                     val reconciledCached = cached?.let {
-                        pendingDeltas.fold(it.masks) { list, delta -> list.applyDelta(delta) }
+                        pendingDeltas.fold(it.masks) { list, delta -> list.applyDelta(delta.change) }
                     }
                     val current = uiState.value
                     when {

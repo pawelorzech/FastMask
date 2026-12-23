@@ -1,6 +1,7 @@
 package com.fastmask.domain.model
 
 import java.time.Instant
+import java.util.Locale
 
 enum class MaskSortDirectionGroup {
     DATE,
@@ -123,24 +124,22 @@ private fun compareCaseInsensitive(a: String, b: String, direction: SortDirectio
     }
 
 internal fun compareIgnoreCaseRoot(a: String, b: String): Int {
+    if (a === b) return 0
     val lenA = a.length
     val lenB = b.length
     val minLen = minOf(lenA, lenB)
     for (i in 0 until minLen) {
         val ca = a[i]
         val cb = b[i]
+        if (ca.code >= 0x80 || cb.code >= 0x80) {
+            return a.lowercase(Locale.ROOT).compareTo(b.lowercase(Locale.ROOT))
+        }
         if (ca == cb) continue
-        val la = lowercaseCharRoot(ca)
-        val lb = lowercaseCharRoot(cb)
-        if (la != lb) return la.code - lb.code
+        val la = if (ca in 'A'..'Z') ca.code + 32 else ca.code
+        val lb = if (cb in 'A'..'Z') cb.code + 32 else cb.code
+        if (la != lb) return la - lb
     }
     return lenA - lenB
-}
-
-private fun lowercaseCharRoot(c: Char): Char = when {
-    c in 'A'..'Z' -> (c.code + 32).toChar()
-    c.code < 0x80 -> c
-    else -> Character.toLowerCase(c)
 }
 
 private fun compareStatus(a: EmailState, b: EmailState, direction: SortDirection): Int {

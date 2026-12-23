@@ -471,4 +471,73 @@ class ListSyncCoordinatorTest {
             assertEquals(listOf("m1", "m3", "m2"), coordinator.emailsFlow.value.map { it.id })
         }
     }
+
+    @Test
+    fun `in-flight batchUpserted suspended on defaultDispatcher still applies after failing refresh with existing data`() = runTest {
+        withScope { scope ->
+            var holdBgDispatch = false
+            val heldTasks = mutableListOf<Pair<CoroutineContext, Runnable>>()
+            val delegate = StandardTestDispatcher(testScheduler)
+            val bgDispatcher = object : CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    if (holdBgDispatch) {
+                        heldTasks.add(context to block)
+                    } else {
+                        delegate.dispatch(context, block)
+                    }
+                }
+            }
+            val m1 = mask("m1", state = EmailState.ENABLED, createdAt = t1, lastMessageAt = t1)
+            val m2 = mask("m2", state = EmailState.ENABLED, createdAt = t2, lastMessageAt = t2)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = bgDispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+            )
+
+            // Initial load populates existing displayed data.
+            coordinator.start()
+            advanceUntilIdle()
+            assertEquals(listOf("m2", "m1"), coordinator.emailsFlow.value.map { it.id })
+            assertEquals(listOf("m2", "m1"), uiState.value.emails.map { it.id })
+
+            // Start a gated refresh that will fail on the no-cache/error path.
+            val fetchGate = CompletableDeferred<Unit>()
+            repo.failure = IOException("network error")
+            repo.beforeGet = { fetchGate.await() }
+            coordinator.refreshMaskedEmails()
+            runCurrent()
+
+            // Emit a BatchUpserted while the failing refresh is in flight and suspend its background sort.
+            holdBgDispatch = true
+            repo.emitChange(
+                MaskedEmailChange.BatchUpserted(
+                    listOf(
+                        m1.copy(state = EmailState.DISABLED),
+                        m2.copy(state = EmailState.DELETED),
+                    ),
+                ),
+            )
+            runCurrent()
+            assertEquals("Expected BatchUpserted work to be suspended on defaultDispatcher", 1, heldTasks.size)
+
+            // Complete the failing refresh so fetchOnce() exits and clears fetchInFlight/pendingDeltas.
+            fetchGate.complete(Unit)
+            runCurrent()
+
+            // Resume the suspended BatchUpserted work; it must still update _emailsFlow.
+            holdBgDispatch = false
+            heldTasks.forEach { (ctx, block) -> delegate.dispatch(ctx, block) }
+            heldTasks.clear()
+            advanceUntilIdle()
+
+            assertEquals(listOf("m2", "m1"), coordinator.emailsFlow.value.map { it.id })
+            assertEquals(EmailState.DELETED, coordinator.emailsFlow.value[0].state)
+            assertEquals(EmailState.DISABLED, coordinator.emailsFlow.value[1].state)
+        }
+    }
 }
