@@ -26,10 +26,13 @@ import javax.inject.Singleton
 
 internal const val WATCH_ACTIVITY_CHANNEL_ID: String = "watched_mask_activity"
 internal const val EXTRA_WATCH_MASK_ID: String = "com.fastmask.extra.WATCH_MASK_ID"
+internal const val EXTRA_WATCH_OWNER: String = "com.fastmask.extra.WATCH_OWNER"
+internal const val EXTRA_WATCH_DISABLE_NONCE: String = "com.fastmask.extra.WATCH_DISABLE_NONCE"
 
 private const val WATCH_NOTIFICATION_ID_BASE: Int = 2_100_000_000
 private const val WATCH_DISABLE_REQUEST_CODE_BASE: Int = 2_120_000_000
 private const val WATCH_ID_SPAN: Int = 20_000_000
+private const val DISABLE_PENDING_TIMEOUT_MS: Long = 30_000L
 
 internal fun watchNotificationId(maskId: String): Int =
     WATCH_NOTIFICATION_ID_BASE + (maskId.hashCode() and 0x3FFF_FFFF) % WATCH_ID_SPAN
@@ -42,17 +45,22 @@ internal fun watchDisableRequestCode(maskId: String): Int =
  * [WATCH_ACTIVITY_CHANNEL_ID] channel.
  *
  * Raw masked email addresses are never placed in notification copy or lock-screen previews.
- * When App Lock is enabled, only generic copy is shown and tapping opens FastMask behind
- * `AppLockGate` via the existing nonce-verified detail handoff.
+ * When App Lock is enabled, only generic copy is shown, direct background actions are omitted,
+ * and tapping opens FastMask behind `AppLockGate` via the existing nonce-verified detail handoff.
  */
 @Singleton
 class WatchedMaskNotifier @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val nonceStore: QuickMaskNonceStore,
+    private val disableTokenStore: WatchDisableTokenStore,
 ) : WatchedMaskAlertNotifier {
 
     @SuppressLint("MissingPermission") // guarded by canPost()
-    override fun showActivityAlert(mask: MaskedEmail, appLockEnabled: Boolean): Boolean {
+    override fun showActivityAlert(
+        mask: MaskedEmail,
+        appLockEnabled: Boolean,
+        accountOwner: String?,
+    ): Boolean {
         val manager = NotificationManagerCompat.from(context)
         if (!canPost(manager)) return false
 
@@ -77,11 +85,12 @@ class WatchedMaskNotifier @Inject constructor(
                 openIntent,
             )
 
-        if (mask.isActive) {
+        if (mask.isActive && !appLockEnabled && !accountOwner.isNullOrBlank()) {
+            val disableNonce = disableTokenStore.issue(maskId = mask.id, owner = accountOwner)
             builder.addAction(
                 R.drawable.ic_quick_mask,
                 context.getString(R.string.watch_alert_action_disable),
-                createDisablePendingIntent(context, mask.id),
+                createDisablePendingIntent(context, mask.id, accountOwner, disableNonce),
             )
         }
 
@@ -89,8 +98,120 @@ class WatchedMaskNotifier @Inject constructor(
         return true
     }
 
+    @SuppressLint("MissingPermission") // guarded by canPost()
+    override fun showDisablePending(maskId: String) {
+        val manager = NotificationManagerCompat.from(context)
+        if (!canPost(manager)) return
+
+        ensureChannel()
+
+        val openIntent = createOpenDetailPendingIntent(context, maskId, nonceStore.issue())
+        val notification = NotificationCompat.Builder(context, WATCH_ACTIVITY_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_quick_mask)
+            .setContentTitle(context.getString(R.string.watch_disable_pending_title))
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(false)
+            .setOngoing(true)
+            .setTimeoutAfter(DISABLE_PENDING_TIMEOUT_MS)
+            .setProgress(0, 0, true)
+            .setContentIntent(openIntent)
+            .build()
+
+        manager.notify(watchNotificationId(maskId), notification)
+    }
+
+    @SuppressLint("MissingPermission") // guarded by canPost()
+    override fun showDisableFailure(
+        maskId: String,
+        accountOwner: String,
+        unconfirmed: Boolean,
+    ) {
+        val manager = NotificationManagerCompat.from(context)
+        if (!canPost(manager)) return
+
+        ensureChannel()
+
+        val title = context.getString(
+            if (unconfirmed) R.string.watch_disable_unconfirmed_title else R.string.watch_disable_failed_title,
+        )
+        val body = context.getString(
+            if (unconfirmed) R.string.watch_disable_unconfirmed_body else R.string.watch_disable_failed_body,
+        )
+        val openIntent = createOpenDetailPendingIntent(context, maskId, nonceStore.issue())
+        val retryNonce = disableTokenStore.issue(maskId = maskId, owner = accountOwner)
+        val retryIntent = createDisablePendingIntent(context, maskId, accountOwner, retryNonce)
+
+        val notification = NotificationCompat.Builder(context, WATCH_ACTIVITY_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_quick_mask)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(openIntent)
+            .addAction(
+                R.drawable.ic_quick_mask,
+                context.getString(R.string.error_retry),
+                retryIntent,
+            )
+            .addAction(
+                R.drawable.ic_quick_mask,
+                context.getString(R.string.quick_mask_open),
+                openIntent,
+            )
+            .build()
+
+        manager.notify(watchNotificationId(maskId), notification)
+    }
+
+    @SuppressLint("MissingPermission") // guarded by canPost()
+    override fun showDisableRequiresUnlock(maskId: String) {
+        val manager = NotificationManagerCompat.from(context)
+        if (!canPost(manager)) return
+
+        ensureChannel()
+
+        val openIntent = createOpenDetailPendingIntent(context, maskId, nonceStore.issue())
+        val notification = NotificationCompat.Builder(context, WATCH_ACTIVITY_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_quick_mask)
+            .setContentTitle(context.getString(R.string.watch_disable_locked_title))
+            .setContentText(context.getString(R.string.watch_alert_body_locked))
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(openIntent)
+            .addAction(
+                R.drawable.ic_quick_mask,
+                context.getString(R.string.quick_mask_open),
+                openIntent,
+            )
+            .build()
+
+        manager.notify(watchNotificationId(maskId), notification)
+    }
+
     override fun cancelAlert(maskId: String) {
         NotificationManagerCompat.from(context).cancel(watchNotificationId(maskId))
+    }
+
+    override fun cancelAllAlerts() {
+        disableTokenStore.revokeAll()
+        val systemManager = context.getSystemService(NotificationManager::class.java) ?: return
+        val compatManager = NotificationManagerCompat.from(context)
+        val active = runCatching { systemManager.activeNotifications }.getOrNull() ?: return
+        for (sbn in active) {
+            val isWatchChannel = sbn.notification?.channelId == WATCH_ACTIVITY_CHANNEL_ID
+            val isWatchIdRange = sbn.id in WATCH_NOTIFICATION_ID_BASE until (WATCH_NOTIFICATION_ID_BASE + WATCH_ID_SPAN)
+            if (isWatchChannel || isWatchIdRange) {
+                compatManager.cancel(sbn.tag, sbn.id)
+            }
+        }
     }
 
     internal fun notificationBody(mask: MaskedEmail, appLockEnabled: Boolean): String {
@@ -148,13 +269,20 @@ class WatchedMaskNotifier @Inject constructor(
             }
         }
 
-        internal fun createDisablePendingIntent(context: Context, maskId: String): PendingIntent =
+        internal fun createDisablePendingIntent(
+            context: Context,
+            maskId: String,
+            accountOwner: String,
+            nonce: String,
+        ): PendingIntent =
             PendingIntent.getBroadcast(
                 context,
                 watchDisableRequestCode(maskId),
                 Intent(context, WatchedMaskDisableReceiver::class.java)
                     .setData(Uri.Builder().scheme("fastmask").authority("watch-disable").appendPath(maskId).build())
-                    .putExtra(EXTRA_WATCH_MASK_ID, maskId),
+                    .putExtra(EXTRA_WATCH_MASK_ID, maskId)
+                    .putExtra(EXTRA_WATCH_OWNER, accountOwner)
+                    .putExtra(EXTRA_WATCH_DISABLE_NONCE, nonce),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
     }

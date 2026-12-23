@@ -11,6 +11,8 @@ import com.fastmask.testutil.FakeWatchedMaskAlertNotifier
 import com.fastmask.testutil.FakeWatchedMaskSyncScheduler
 import com.fastmask.testutil.FakeWatchedMasksRepository
 import com.fastmask.testutil.mask
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -165,5 +167,62 @@ class WatchedMaskSyncEngineTest {
         )
         assertEquals(WatchSyncOutcome.RETRY, engine2.run())
         assertTrue(notifier2.posted.isEmpty())
+    }
+
+    @Test
+    fun `delayed account A fetch after account B sign-in preserves B watches and posts no A alert`() = runTest {
+        val fetchStarted = CompletableDeferred<Unit>()
+        val releaseFetch = CompletableDeferred<Unit>()
+        val accountAMask = mask(
+            id = "mask-a",
+            forDomain = "account-a-secret.example",
+            description = "Account A bank",
+            lastMessageAt = t2,
+        )
+        val delayedRepo = object : com.fastmask.domain.repository.MaskedEmailRepository by FakeMaskedEmailRepository() {
+            override suspend fun getMaskedEmails(): Result<List<com.fastmask.domain.model.MaskedEmail>> {
+                fetchStarted.complete(Unit)
+                releaseFetch.await()
+                return Result.success(listOf(accountAMask))
+            }
+        }
+        val watchedRepo = FakeWatchedMasksRepository(
+            initial = mapOf("mask-a" to t1.toEpochMilli()),
+            currentOwner = "owner-a",
+            currentGeneration = 1L,
+        )
+        val scheduler = FakeWatchedMaskSyncScheduler()
+        val notifier = FakeWatchedMaskAlertNotifier()
+        val engine = WatchedMaskSyncEngine(
+            sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+            watchedMasksRepository = watchedRepo,
+            maskedEmailRepository = delayedRepo,
+            appLockSetting = FakeAppLockSetting(enabled = false),
+            syncScheduler = scheduler,
+            alertNotifier = notifier,
+        )
+
+        val syncJob = launch {
+            assertEquals(WatchSyncOutcome.SUCCESS, engine.run())
+        }
+        fetchStarted.await()
+
+        // While account A's fetch is still in flight, user switches to account B (still Session.ACCOUNT)
+        // and watches a new mask on account B.
+        watchedRepo.switchAccount(
+            newOwner = "owner-b",
+            newGeneration = 2L,
+            initialWatermarks = mapOf("mask-b" to t1.toEpochMilli()),
+        )
+        releaseFetch.complete(Unit)
+        syncJob.join()
+
+        assertEquals(
+            "Account B's watches must be preserved intact",
+            mapOf("mask-b" to t1.toEpochMilli()),
+            watchedRepo.currentWatermarks(),
+        )
+        assertTrue("No alert from stale account A may be posted", notifier.posted.isEmpty())
+        assertEquals("Stale A sync must not cancel B's schedule", 0, scheduler.cancelCalls)
     }
 }

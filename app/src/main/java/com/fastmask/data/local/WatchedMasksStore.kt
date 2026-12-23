@@ -116,28 +116,60 @@ class WatchedMasksStore internal constructor(
         owner: String,
         updatedWatermarks: Map<String, Long>,
         validNonArchivedIds: Set<String>,
-    ): Map<String, Long> {
-        var result: Map<String, Long> = emptyMap()
+    ): Map<String, Long> = updateWatermarksAndPruneWithClaim(
+        owner = owner,
+        updatedWatermarks = updatedWatermarks,
+        validNonArchivedIds = validNonArchivedIds,
+    ).remaining
+
+    suspend fun updateWatermarksAndPruneWithClaim(
+        owner: String,
+        updatedWatermarks: Map<String, Long>,
+        validNonArchivedIds: Set<String>,
+    ): WatchStoreUpdateResult {
+        var result = WatchStoreUpdateResult(
+            applied = false,
+            remaining = emptyMap(),
+            claimedIds = emptySet(),
+        )
         dataStore.edit { prefs ->
             if (prefs[ownerKey] != owner) {
-                result = emptyMap()
+                result = WatchStoreUpdateResult(
+                    applied = false,
+                    remaining = emptyMap(),
+                    claimedIds = emptySet(),
+                )
                 return@edit
             }
             val existing = decodeWatermarks(prefs[watermarksJsonKey])
             if (existing.isEmpty()) {
-                result = emptyMap()
+                result = WatchStoreUpdateResult(
+                    applied = true,
+                    remaining = emptyMap(),
+                    claimedIds = emptySet(),
+                )
                 return@edit
             }
             val next = LinkedHashMap<String, Long>(existing.size)
+            val claimed = LinkedHashSet<String>()
             for ((id, currentWatermark) in existing) {
                 if (id !in validNonArchivedIds) continue
                 val proposed = updatedWatermarks[id]
-                next[id] = if (proposed != null) maxOf(currentWatermark, proposed) else currentWatermark
+                if (proposed != null && proposed > currentWatermark) {
+                    next[id] = proposed
+                    claimed.add(id)
+                } else {
+                    next[id] = currentWatermark
+                }
             }
             if (next != existing) {
                 writeOwnerMap(prefs, owner, next)
             }
-            result = next.toMap()
+            result = WatchStoreUpdateResult(
+                applied = true,
+                remaining = next.toMap(),
+                claimedIds = claimed.toSet(),
+            )
         }
         return result
     }
@@ -180,3 +212,9 @@ class WatchedMasksStore internal constructor(
         private val json = Json { ignoreUnknownKeys = true }
     }
 }
+
+data class WatchStoreUpdateResult(
+    val applied: Boolean,
+    val remaining: Map<String, Long>,
+    val claimedIds: Set<String>,
+)

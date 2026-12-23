@@ -8,7 +8,9 @@ import com.fastmask.data.local.WatchedMasksStore
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.WatchAccountSnapshot
 import com.fastmask.domain.repository.WatchSettings
+import com.fastmask.domain.repository.WatchSyncClaimResult
 import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.domain.repository.WatchedMasksRepository
 import kotlinx.coroutines.CoroutineDispatcher
@@ -66,6 +68,37 @@ class WatchedMasksRepositoryImpl @Inject constructor(
         }
         Session.DEMO -> demoWatched.value
         Session.SIGNED_OUT -> emptyMap()
+    }
+
+    override suspend fun currentAccountSnapshot(): WatchAccountSnapshot? {
+        if (sessionRepository.current() != Session.ACCOUNT) return null
+        return withContext(ioDispatcher) {
+            val generation = sessionRepository.accountGeneration
+            val owner = currentOwner() ?: return@withContext null
+            val watermarks = store.readWatchedMasks(owner)
+            if (
+                sessionRepository.current() != Session.ACCOUNT ||
+                sessionRepository.accountGeneration != generation ||
+                currentOwner() != owner
+            ) {
+                return@withContext null
+            }
+            WatchAccountSnapshot(
+                owner = owner,
+                generation = generation,
+                watermarks = watermarks,
+            )
+        }
+    }
+
+    override suspend fun isCurrentAccount(owner: String, generation: Long): Boolean {
+        if (sessionRepository.current() != Session.ACCOUNT) return false
+        if (sessionRepository.accountGeneration != generation) return false
+        return withContext(ioDispatcher) {
+            sessionRepository.current() == Session.ACCOUNT &&
+                sessionRepository.accountGeneration == generation &&
+                currentOwner() == owner
+        }
     }
 
     override suspend fun setWatched(id: String, watched: Boolean, lastMessageAt: Instant?) {
@@ -128,6 +161,38 @@ class WatchedMasksRepositoryImpl @Inject constructor(
             }
             Session.SIGNED_OUT -> syncScheduler.cancel()
         }
+    }
+
+    override suspend fun updateWatermarksAndPruneForAccount(
+        expectedOwner: String,
+        expectedGeneration: Long,
+        updatedWatermarks: Map<String, Long>,
+        validIds: Set<String>,
+    ): WatchSyncClaimResult {
+        if (!isCurrentAccount(expectedOwner, expectedGeneration)) {
+            return WatchSyncClaimResult(applied = false, claimedIds = emptySet())
+        }
+        val storeResult = withContext(ioDispatcher) {
+            if (!isCurrentAccount(expectedOwner, expectedGeneration)) {
+                return@withContext null
+            }
+            store.updateWatermarksAndPruneWithClaim(
+                owner = expectedOwner,
+                updatedWatermarks = updatedWatermarks,
+                validNonArchivedIds = validIds,
+            )
+        } ?: return WatchSyncClaimResult(applied = false, claimedIds = emptySet())
+
+        if (!storeResult.applied) {
+            return WatchSyncClaimResult(applied = false, claimedIds = emptySet())
+        }
+        if (storeResult.remaining.isEmpty() && isCurrentAccount(expectedOwner, expectedGeneration)) {
+            syncScheduler.cancel()
+        }
+        return WatchSyncClaimResult(
+            applied = true,
+            claimedIds = storeResult.claimedIds,
+        )
     }
 
     override suspend fun prune(validIds: Set<String>) {

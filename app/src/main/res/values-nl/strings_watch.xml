@@ -18,6 +18,12 @@
     <string name="watch_alert_body_locked">Open FastMask om details te bekijken</string>
     <string name="watch_alert_body_labeled">%1$s · Nieuwe e-mail ontvangen</string>
     <string name="watch_alert_action_disable">Masker uitschakelen</string>
+    <string name="watch_disable_pending_title">Masker uitschakelen…</string>
+    <string name="watch_disable_failed_title">Kan masker niet uitschakelen</string>
+    <string name="watch_disable_failed_body">Dit masker ontvangt mogelijk nog steeds e-mail. Probeer opnieuw of open FastMask.</string>
+    <string name="watch_disable_unconfirmed_title">Time-out bij uitschakelen van masker</string>
+    <string name="watch_disable_unconfirmed_body">Kan niet bevestigen of dit masker is uitgeschakeld. Probeer opnieuw of open FastMask.</string>
+    <string name="watch_disable_locked_title">Ontgrendel FastMask om het masker uit te schakelen</string>
     <string name="watch_notification_rationale_title">Volgmeldingen inschakelen</string>
     <string name="watch_notification_rationale_message">Sta meldingen toe zodat FastMask je kan waarschuwen wanneer een gevolgd masker nieuwe e-mail ontvangt.</string>
     <string name="settings_watch_alerts_section">Meldingen voor gevolgde maskers</string>

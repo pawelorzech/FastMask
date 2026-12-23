@@ -11,9 +11,11 @@ import com.fastmask.data.local.WatchedMasksStore
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.WatchedMaskAlertNotifier
 import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.domain.repository.WidgetSetting
 import kotlinx.coroutines.CoroutineDispatcher
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,11 +38,14 @@ class SessionRepositoryImpl @Inject constructor(
     private val pinnedMasksStore: PinnedMasksStore,
     private val watchedMasksStore: WatchedMasksStore,
     private val watchedMaskSyncScheduler: WatchedMaskSyncScheduler,
+    private val watchedMaskAlertNotifier: WatchedMaskAlertNotifier,
     private val widgetSetting: WidgetSetting,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : SessionRepository {
 
     private val mutex = Mutex()
+    private val _accountGeneration = AtomicLong(0L)
+    override val accountGeneration: Long get() = _accountGeneration.get()
     private var loaded = false
     private val _session = MutableStateFlow(Session.SIGNED_OUT)
     override val session: StateFlow<Session> = _session.asStateFlow()
@@ -119,11 +124,13 @@ class SessionRepositoryImpl @Inject constructor(
     // they came from and must not outlive it. Showing addresses in the widget is a choice
     // made for that account, so the next one starts with it off.
     private suspend fun clearAccountCaches() {
+        _accountGeneration.incrementAndGet()
         exportCache.clear()
         maskCache.clear()
         runSuspendCatching { pinnedMasksStore.clear() }
         runSuspendCatching { watchedMasksStore.clear() }
         runSuspendCatching { watchedMaskSyncScheduler.cancel() }
+        runSuspendCatching { watchedMaskAlertNotifier.cancelAllAlerts() }
         runSuspendCatching { widgetSetting.setShowAddresses(false) }
     }
 

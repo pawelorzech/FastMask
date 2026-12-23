@@ -18,6 +18,12 @@
     <string name="watch_alert_body_locked">Откройте FastMask для просмотра подробностей</string>
     <string name="watch_alert_body_labeled">%1$s · Получено новое письмо</string>
     <string name="watch_alert_action_disable">Отключить маску</string>
+    <string name="watch_disable_pending_title">Отключение маски…</string>
+    <string name="watch_disable_failed_title">Не удалось отключить маску</string>
+    <string name="watch_disable_failed_body">Эта маска всё ещё может принимать письма. Повторите попытку или откройте FastMask.</string>
+    <string name="watch_disable_unconfirmed_title">Время отключения маски истекло</string>
+    <string name="watch_disable_unconfirmed_body">Не удалось подтвердить отключение маски. Повторите попытку или откройте FastMask.</string>
+    <string name="watch_disable_locked_title">Разблокируйте FastMask, чтобы отключить маску</string>
     <string name="watch_notification_rationale_title">Включить оповещения отслеживания</string>
     <string name="watch_notification_rationale_message">Разрешите уведомления, чтобы FastMask мог сообщать о новых письмах на отслеживаемых масках.</string>
     <string name="settings_watch_alerts_section">Оповещения отслеживаемых масок</string>

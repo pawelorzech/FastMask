@@ -18,6 +18,12 @@
     <string name="watch_alert_body_locked">Buka FastMask untuk melihat detail</string>
     <string name="watch_alert_body_labeled">%1$s · Email baru diterima</string>
     <string name="watch_alert_action_disable">Nonaktifkan mask</string>
+    <string name="watch_disable_pending_title">Menonaktifkan mask…</string>
+    <string name="watch_disable_failed_title">Tidak dapat menonaktifkan mask</string>
+    <string name="watch_disable_failed_body">Mask ini mungkin masih menerima email. Coba lagi atau buka FastMask.</string>
+    <string name="watch_disable_unconfirmed_title">Waktu menonaktifkan mask habis</string>
+    <string name="watch_disable_unconfirmed_body">Tidak dapat memastikan apakah mask ini sudah dinonaktifkan. Coba lagi atau buka FastMask.</string>
+    <string name="watch_disable_locked_title">Buka kunci FastMask untuk menonaktifkan mask</string>
     <string name="watch_notification_rationale_title">Aktifkan peringatan pantauan</string>
     <string name="watch_notification_rationale_message">Izinkan notifikasi agar FastMask dapat memberi tahu Anda saat mask yang dipantau menerima email baru.</string>
     <string name="settings_watch_alerts_section">Peringatan mask yang dipantau</string>

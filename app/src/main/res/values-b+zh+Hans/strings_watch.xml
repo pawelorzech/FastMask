@@ -18,6 +18,12 @@
     <string name="watch_alert_body_locked">打开 FastMask 查看详情</string>
     <string name="watch_alert_body_labeled">%1$s · 收到新邮件</string>
     <string name="watch_alert_action_disable">停用掩码</string>
+    <string name="watch_disable_pending_title">正在停用掩码…</string>
+    <string name="watch_disable_failed_title">无法停用掩码</string>
+    <string name="watch_disable_failed_body">此掩码可能仍会接收邮件。请重试或打开 FastMask。</string>
+    <string name="watch_disable_unconfirmed_title">停用掩码超时</string>
+    <string name="watch_disable_unconfirmed_body">无法确认此掩码是否已停用。请重试或打开 FastMask。</string>
+    <string name="watch_disable_locked_title">解锁 FastMask 以停用掩码</string>
     <string name="watch_notification_rationale_title">开启关注提醒</string>
     <string name="watch_notification_rationale_message">允许通知后，当已关注的掩码收到新邮件时，FastMask 会提醒您。</string>
     <string name="settings_watch_alerts_section">已关注掩码提醒</string>

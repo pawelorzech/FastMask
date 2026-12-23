@@ -18,6 +18,12 @@
     <string name="watch_alert_body_locked">Ouvrez FastMask pour voir les détails</string>
     <string name="watch_alert_body_labeled">%1$s · Nouvel e-mail reçu</string>
     <string name="watch_alert_action_disable">Désactiver le masque</string>
+    <string name="watch_disable_pending_title">Désactivation du masque…</string>
+    <string name="watch_disable_failed_title">Impossible de désactiver le masque</string>
+    <string name="watch_disable_failed_body">Ce masque peut encore recevoir des e-mails. Réessayez ou ouvrez FastMask.</string>
+    <string name="watch_disable_unconfirmed_title">Délai dépassé lors de la désactivation</string>
+    <string name="watch_disable_unconfirmed_body">Impossible de confirmer si ce masque a été désactivé. Réessayez ou ouvrez FastMask.</string>
+    <string name="watch_disable_locked_title">Déverrouillez FastMask pour désactiver le masque</string>
     <string name="watch_notification_rationale_title">Activer les alertes de suivi</string>
     <string name="watch_notification_rationale_message">Autorisez les notifications afin que FastMask vous prévienne lorsqu’un masque suivi reçoit un nouvel e-mail.</string>
     <string name="settings_watch_alerts_section">Alertes des masques suivis</string>

@@ -2,7 +2,9 @@ package com.fastmask.testutil
 
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.WatchInterval
+import com.fastmask.domain.repository.WatchAccountSnapshot
 import com.fastmask.domain.repository.WatchSettings
+import com.fastmask.domain.repository.WatchSyncClaimResult
 import com.fastmask.domain.repository.WatchedMaskAlertNotifier
 import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.domain.repository.WatchedMasksRepository
@@ -14,6 +16,8 @@ import java.time.Instant
 
 class FakeWatchedMasksRepository(
     initial: Map<String, Long> = emptyMap(),
+    var currentOwner: String? = "owner-a",
+    var currentGeneration: Long = 1L,
 ) : WatchedMasksRepository {
 
     private val state = MutableStateFlow(initial)
@@ -29,7 +33,29 @@ class FakeWatchedMasksRepository(
     var lastUpdatedWatermarks: Map<String, Long>? = null
     var lastPrunedValidIds: Set<String>? = null
 
+    fun switchAccount(
+        newOwner: String?,
+        newGeneration: Long = currentGeneration + 1L,
+        initialWatermarks: Map<String, Long> = emptyMap(),
+    ) {
+        currentOwner = newOwner
+        currentGeneration = newGeneration
+        state.value = initialWatermarks
+    }
+
     override suspend fun currentWatermarks(): Map<String, Long> = state.value
+
+    override suspend fun currentAccountSnapshot(): WatchAccountSnapshot? {
+        val owner = currentOwner ?: return null
+        return WatchAccountSnapshot(
+            owner = owner,
+            generation = currentGeneration,
+            watermarks = state.value,
+        )
+    }
+
+    override suspend fun isCurrentAccount(owner: String, generation: Long): Boolean =
+        currentOwner == owner && currentGeneration == generation
 
     override suspend fun setWatched(id: String, watched: Boolean, lastMessageAt: Instant?) {
         setCalls++
@@ -65,10 +91,40 @@ class FakeWatchedMasksRepository(
             val next = current.toMutableMap()
             next.keys.retainAll(validIds)
             for ((id, watermark) in updatedWatermarks) {
-                if (id in next) next[id] = watermark
+                if (id in next) next[id] = maxOf(next.getValue(id), watermark)
             }
             next.toMap()
         }
+    }
+
+    override suspend fun updateWatermarksAndPruneForAccount(
+        expectedOwner: String,
+        expectedGeneration: Long,
+        updatedWatermarks: Map<String, Long>,
+        validIds: Set<String>,
+    ): WatchSyncClaimResult {
+        if (!isCurrentAccount(expectedOwner, expectedGeneration)) {
+            return WatchSyncClaimResult(applied = false, claimedIds = emptySet())
+        }
+        updateWatermarksAndPruneCalls++
+        lastUpdatedWatermarks = updatedWatermarks
+        lastPrunedValidIds = validIds
+        val claimed = LinkedHashSet<String>()
+        state.update { current ->
+            val next = LinkedHashMap<String, Long>(current.size)
+            for ((id, existing) in current) {
+                if (id !in validIds) continue
+                val proposed = updatedWatermarks[id]
+                if (proposed != null && proposed > existing) {
+                    next[id] = proposed
+                    claimed.add(id)
+                } else {
+                    next[id] = existing
+                }
+            }
+            next.toMap()
+        }
+        return WatchSyncClaimResult(applied = true, claimedIds = claimed)
     }
 
     override suspend fun prune(validIds: Set<String>) {
@@ -117,17 +173,55 @@ class FakeWatchedMaskSyncScheduler : WatchedMaskSyncScheduler {
 }
 
 class FakeWatchedMaskAlertNotifier : WatchedMaskAlertNotifier {
-    data class PostedAlert(val mask: MaskedEmail, val appLockEnabled: Boolean)
+    data class PostedAlert(
+        val mask: MaskedEmail,
+        val appLockEnabled: Boolean,
+        val accountOwner: String?,
+    )
+
+    data class FailureAlert(
+        val maskId: String,
+        val accountOwner: String,
+        val unconfirmed: Boolean,
+    )
 
     val posted = mutableListOf<PostedAlert>()
+    val pendingIds = mutableListOf<String>()
+    val failureAlerts = mutableListOf<FailureAlert>()
+    val unlockRequiredIds = mutableListOf<String>()
     val cancelledIds = mutableListOf<String>()
+    var cancelAllCalls = 0
 
-    override fun showActivityAlert(mask: MaskedEmail, appLockEnabled: Boolean): Boolean {
-        posted += PostedAlert(mask, appLockEnabled)
+    override fun showActivityAlert(
+        mask: MaskedEmail,
+        appLockEnabled: Boolean,
+        accountOwner: String?,
+    ): Boolean {
+        posted += PostedAlert(mask, appLockEnabled, accountOwner)
         return true
+    }
+
+    override fun showDisablePending(maskId: String) {
+        pendingIds += maskId
+    }
+
+    override fun showDisableFailure(
+        maskId: String,
+        accountOwner: String,
+        unconfirmed: Boolean,
+    ) {
+        failureAlerts += FailureAlert(maskId, accountOwner, unconfirmed)
+    }
+
+    override fun showDisableRequiresUnlock(maskId: String) {
+        unlockRequiredIds += maskId
     }
 
     override fun cancelAlert(maskId: String) {
         cancelledIds += maskId
+    }
+
+    override fun cancelAllAlerts() {
+        cancelAllCalls++
     }
 }

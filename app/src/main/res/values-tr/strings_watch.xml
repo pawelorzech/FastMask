@@ -18,6 +18,12 @@
     <string name="watch_alert_body_locked">Ayrıntıları görmek için FastMask uygulamasını açın</string>
     <string name="watch_alert_body_labeled">%1$s · Yeni e-posta alındı</string>
     <string name="watch_alert_action_disable">Maskeyi devre dışı bırak</string>
+    <string name="watch_disable_pending_title">Maske devre dışı bırakılıyor…</string>
+    <string name="watch_disable_failed_title">Maske devre dışı bırakılamadı</string>
+    <string name="watch_disable_failed_body">Bu maske hâlâ e-posta alıyor olabilir. Tekrar deneyin veya FastMask\'i açın.</string>
+    <string name="watch_disable_unconfirmed_title">Maskeyi devre dışı bırakma zaman aşımına uğradı</string>
+    <string name="watch_disable_unconfirmed_body">Bu maskenin devre dışı bırakılıp bırakılmadığı doğrulanamadı. Tekrar deneyin veya FastMask\'i açın.</string>
+    <string name="watch_disable_locked_title">Maskeyi devre dışı bırakmak için FastMask kilidini açın</string>
     <string name="watch_notification_rationale_title">İzleme uyarılarını aç</string>
     <string name="watch_notification_rationale_message">İzlenen bir maskeye yeni e-posta geldiğinde FastMask uygulamasının sizi uyarabilmesi için bildirimlere izin verin.</string>
     <string name="settings_watch_alerts_section">İzlenen maske uyarıları</string>

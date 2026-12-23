@@ -18,6 +18,12 @@
     <string name="watch_alert_body_locked">विवरण देखने के लिए FastMask खोलें</string>
     <string name="watch_alert_body_labeled">%1$s · नया मेल प्राप्त हुआ</string>
     <string name="watch_alert_action_disable">मास्क बंद करें</string>
+    <string name="watch_disable_pending_title">मास्क अक्षम किया जा रहा है…</string>
+    <string name="watch_disable_failed_title">मास्क अक्षम नहीं किया जा सका</string>
+    <string name="watch_disable_failed_body">यह मास्क अभी भी मेल स्वीकार कर सकता है। पुनः प्रयास करें या FastMask खोलें।</string>
+    <string name="watch_disable_unconfirmed_title">मास्क अक्षम करने का समय समाप्त</string>
+    <string name="watch_disable_unconfirmed_body">पुष्टि नहीं हो सकी कि यह मास्क अक्षम हुआ या नहीं। पुनः प्रयास करें या FastMask खोलें।</string>
+    <string name="watch_disable_locked_title">मास्क अक्षम करने के लिए FastMask अनलॉक करें</string>
     <string name="watch_notification_rationale_title">निगरानी अलर्ट चालू करें</string>
     <string name="watch_notification_rationale_message">सूचनाओं की अनुमति दें ताकि निगरानी वाले मास्क पर नया मेल आने पर FastMask आपको सचेत कर सके।</string>
     <string name="settings_watch_alerts_section">निगरानी किए गए मास्क अलर्ट</string>

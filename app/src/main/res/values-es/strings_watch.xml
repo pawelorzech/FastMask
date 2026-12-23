@@ -18,6 +18,12 @@
     <string name="watch_alert_body_locked">Abre FastMask para ver los detalles</string>
     <string name="watch_alert_body_labeled">%1$s · Nuevo correo recibido</string>
     <string name="watch_alert_action_disable">Desactivar máscara</string>
+    <string name="watch_disable_pending_title">Desactivando máscara…</string>
+    <string name="watch_disable_failed_title">No se pudo desactivar la máscara</string>
+    <string name="watch_disable_failed_body">Es posible que esta máscara siga recibiendo correos. Reintenta o abre FastMask.</string>
+    <string name="watch_disable_unconfirmed_title">Tiempo agotado al desactivar la máscara</string>
+    <string name="watch_disable_unconfirmed_body">No se pudo confirmar si esta máscara se desactivó. Reintenta o abre FastMask.</string>
+    <string name="watch_disable_locked_title">Desbloquea FastMask para desactivar la máscara</string>
     <string name="watch_notification_rationale_title">Activar alertas de seguimiento</string>
     <string name="watch_notification_rationale_message">Permite las notificaciones para que FastMask te avise cuando una máscara seguida reciba correo nuevo.</string>
     <string name="settings_watch_alerts_section">Alertas de máscaras seguidas</string>

@@ -18,6 +18,12 @@
     <string name="watch_alert_body_locked">Відкрийте FastMask, щоб переглянути деталі</string>
     <string name="watch_alert_body_labeled">%1$s · Отримано новий лист</string>
     <string name="watch_alert_action_disable">Вимкнути маску</string>
+    <string name="watch_disable_pending_title">Вимкнення маски…</string>
+    <string name="watch_disable_failed_title">Не вдалося вимкнути маску</string>
+    <string name="watch_disable_failed_body">Ця маска все ще може приймати листи. Спробуйте ще раз або відкрийте FastMask.</string>
+    <string name="watch_disable_unconfirmed_title">Час вимкнення маски вийшов</string>
+    <string name="watch_disable_unconfirmed_body">Не вдалося підтвердити, чи вимкнено цю маску. Спробуйте ще раз або відкрийте FastMask.</string>
+    <string name="watch_disable_locked_title">Розблокуйте FastMask, щоб вимкнути маску</string>
     <string name="watch_notification_rationale_title">Увімкнути сповіщення відстеження</string>
     <string name="watch_notification_rationale_message">Дозвольте сповіщення, щоб FastMask міг попереджати вас про нові листи на відстежуваних масках.</string>
     <string name="settings_watch_alerts_section">Сповіщення відстежуваних масок</string>

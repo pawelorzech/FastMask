@@ -18,6 +18,12 @@
     <string name="watch_alert_body_locked">เปิด FastMask เพื่อดูรายละเอียด</string>
     <string name="watch_alert_body_labeled">%1$s · ได้รับอีเมลใหม่</string>
     <string name="watch_alert_action_disable">ปิดใช้งานมาสก์</string>
+    <string name="watch_disable_pending_title">กำลังปิดใช้งานมาสก์…</string>
+    <string name="watch_disable_failed_title">ไม่สามารถปิดใช้งานมาสก์ได้</string>
+    <string name="watch_disable_failed_body">มาสก์นี้อาจยังรับอีเมลได้อยู่ ลองอีกครั้งหรือเปิด FastMask</string>
+    <string name="watch_disable_unconfirmed_title">หมดเวลาการปิดใช้งานมาสก์</string>
+    <string name="watch_disable_unconfirmed_body">ไม่สามารถยืนยันได้ว่ามาสก์นี้ถูกปิดใช้งานแล้วหรือไม่ ลองอีกครั้งหรือเปิด FastMask</string>
+    <string name="watch_disable_locked_title">ปลดล็อก FastMask เพื่อปิดใช้งานมาสก์</string>
     <string name="watch_notification_rationale_title">เปิดการแจ้งเตือนการติดตาม</string>
     <string name="watch_notification_rationale_message">อนุญาตการแจ้งเตือนเพื่อให้ FastMask แจ้งคุณเมื่อมาสก์ที่ติดตามได้รับอีเมลใหม่</string>
     <string name="settings_watch_alerts_section">การแจ้งเตือนมาสก์ที่ติดตาม</string>

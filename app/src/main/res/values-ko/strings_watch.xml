@@ -18,6 +18,12 @@
     <string name="watch_alert_body_locked">세부 정보를 보려면 FastMask를 여세요</string>
     <string name="watch_alert_body_labeled">%1$s · 새 메일 도착</string>
     <string name="watch_alert_action_disable">마스크 비활성화</string>
+    <string name="watch_disable_pending_title">마스크 비활성화 중…</string>
+    <string name="watch_disable_failed_title">마스크를 비활성화하지 못했습니다</string>
+    <string name="watch_disable_failed_body">이 마스크가 계속 메일을 수신할 수 있습니다. 다시 시도하거나 FastMask를 여세요.</string>
+    <string name="watch_disable_unconfirmed_title">마스크 비활성화 시간 초과</string>
+    <string name="watch_disable_unconfirmed_body">이 마스크가 비활성화되었는지 확인할 수 없습니다. 다시 시도하거나 FastMask를 여세요.</string>
+    <string name="watch_disable_locked_title">마스크를 비활성화하려면 FastMask 잠금을 해제하세요</string>
     <string name="watch_notification_rationale_title">주시 알림 켜기</string>
     <string name="watch_notification_rationale_message">주시 중인 마스크에 새 메일이 도착했을 때 FastMask가 알릴 수 있도록 알림을 허용해 주세요.</string>
     <string name="settings_watch_alerts_section">주시 중인 마스크 알림</string>

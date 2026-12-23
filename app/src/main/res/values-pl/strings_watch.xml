@@ -18,6 +18,12 @@
     <string name="watch_alert_body_locked">Otwórz FastMask, aby zobaczyć szczegóły</string>
     <string name="watch_alert_body_labeled">%1$s · Otrzymano nową wiadomość</string>
     <string name="watch_alert_action_disable">Wyłącz maskę</string>
+    <string name="watch_disable_pending_title">Wyłączanie maski…</string>
+    <string name="watch_disable_failed_title">Nie udało się wyłączyć maski</string>
+    <string name="watch_disable_failed_body">Ta maska może nadal odbierać pocztę. Spróbuj ponownie lub otwórz FastMask.</string>
+    <string name="watch_disable_unconfirmed_title">Przekroczono czas wyłączania maski</string>
+    <string name="watch_disable_unconfirmed_body">Nie udało się potwierdzić, czy ta maska została wyłączona. Spróbuj ponownie lub otwórz FastMask.</string>
+    <string name="watch_disable_locked_title">Odblokuj FastMask, aby wyłączyć maskę</string>
     <string name="watch_notification_rationale_title">Włącz powiadomienia obserwowania</string>
     <string name="watch_notification_rationale_message">Zezwól na powiadomienia, aby FastMask mógł informować Cię o nowych wiadomościach na obserwowanych maskach.</string>
     <string name="settings_watch_alerts_section">Powiadomienia obserwowanych masek</string>

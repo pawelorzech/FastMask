@@ -38,13 +38,24 @@ class WatchedMaskSyncEngine @Inject constructor(
             return WatchSyncOutcome.SUCCESS
         }
 
-        val watermarks = watchedMasksRepository.currentWatermarks()
-        if (watermarks.isEmpty()) {
-            syncScheduler.cancel()
+        val snapshot = watchedMasksRepository.currentAccountSnapshot()
+            ?: return WatchSyncOutcome.SUCCESS
+
+        if (snapshot.watermarks.isEmpty()) {
+            if (watchedMasksRepository.isCurrentAccount(snapshot.owner, snapshot.generation)) {
+                syncScheduler.cancel()
+            }
             return WatchSyncOutcome.SUCCESS
         }
 
-        val masks = maskedEmailRepository.getMaskedEmails().getOrElse { error ->
+        val fetchResult = maskedEmailRepository.getMaskedEmails()
+
+        // Refuse stale results if the account switched or signed out while fetching.
+        if (!watchedMasksRepository.isCurrentAccount(snapshot.owner, snapshot.generation)) {
+            return WatchSyncOutcome.SUCCESS
+        }
+
+        val masks = fetchResult.getOrElse { error ->
             return when (error) {
                 is AuthRejectedException -> WatchSyncOutcome.FAILURE
                 is RateLimitedException -> WatchSyncOutcome.RETRY
@@ -64,7 +75,7 @@ class WatchedMaskSyncEngine @Inject constructor(
         val updatedWatermarks = LinkedHashMap<String, Long>()
         val alertsToPost = mutableListOf<MaskedEmail>()
 
-        for ((maskId, lastSeenEpochMs) in watermarks) {
+        for ((maskId, lastSeenEpochMs) in snapshot.watermarks) {
             val mask = masksById[maskId] ?: continue
             if (mask.state == EmailState.DELETED) continue
             val latestEpochMs = mask.lastMessageAt?.toEpochMilli() ?: continue
@@ -74,14 +85,15 @@ class WatchedMaskSyncEngine @Inject constructor(
             }
         }
 
-        // Advance watermarks and prune archived/destroyed masks BEFORE posting alerts so a crash
-        // or concurrent run can never emit duplicate notifications for the same activity.
-        watchedMasksRepository.updateWatermarksAndPrune(
+        // Atomically verify account ownership/generation, advance watermarks, claim alerts,
+        // and prune archived/destroyed masks BEFORE posting any notifications.
+        val claimResult = watchedMasksRepository.updateWatermarksAndPruneForAccount(
+            expectedOwner = snapshot.owner,
+            expectedGeneration = snapshot.generation,
             updatedWatermarks = updatedWatermarks,
             validIds = validNonArchivedIds,
         )
-
-        if (alertsToPost.isEmpty()) {
+        if (!claimResult.applied || claimResult.claimedIds.isEmpty()) {
             return WatchSyncOutcome.SUCCESS
         }
 
@@ -89,8 +101,20 @@ class WatchedMaskSyncEngine @Inject constructor(
         val appLockEnabled = runSuspendCatching { appLockSetting.appLockEnabled.first() }
             .getOrDefault(true)
 
+        if (!watchedMasksRepository.isCurrentAccount(snapshot.owner, snapshot.generation)) {
+            return WatchSyncOutcome.SUCCESS
+        }
+
         for (mask in alertsToPost) {
-            alertNotifier.showActivityAlert(mask = mask, appLockEnabled = appLockEnabled)
+            if (mask.id !in claimResult.claimedIds) continue
+            if (!watchedMasksRepository.isCurrentAccount(snapshot.owner, snapshot.generation)) {
+                return WatchSyncOutcome.SUCCESS
+            }
+            alertNotifier.showActivityAlert(
+                mask = mask,
+                appLockEnabled = appLockEnabled,
+                accountOwner = snapshot.owner,
+            )
         }
 
         return WatchSyncOutcome.SUCCESS

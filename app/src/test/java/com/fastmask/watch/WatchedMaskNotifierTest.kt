@@ -28,6 +28,7 @@ import org.robolectric.annotation.Config
 class WatchedMaskNotifierTest {
 
     private lateinit var app: Application
+    private lateinit var disableTokenStore: WatchDisableTokenStore
     private lateinit var notifier: WatchedMaskNotifier
     private lateinit var notificationManager: NotificationManager
 
@@ -35,7 +36,8 @@ class WatchedMaskNotifierTest {
     fun setUp() {
         app = ApplicationProvider.getApplicationContext()
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        notifier = WatchedMaskNotifier(app, QuickMaskNonceStore())
+        disableTokenStore = WatchDisableTokenStore()
+        notifier = WatchedMaskNotifier(app, QuickMaskNonceStore(), disableTokenStore)
         notificationManager = app.getSystemService(NotificationManager::class.java)!!
     }
 
@@ -49,7 +51,7 @@ class WatchedMaskNotifierTest {
             state = EmailState.ENABLED,
         )
 
-        assertTrue(notifier.showActivityAlert(m, appLockEnabled = false))
+        assertTrue(notifier.showActivityAlert(m, appLockEnabled = false, accountOwner = "owner-a"))
 
         val channel = notificationManager.getNotificationChannel(WATCH_ACTIVITY_CHANNEL_ID)
         assertNotNull(channel)
@@ -68,7 +70,7 @@ class WatchedMaskNotifierTest {
     }
 
     @Test
-    fun `uses generic copy without domain or description when AppLock is enabled`() {
+    fun `uses generic copy and omits Disable action when AppLock is enabled`() {
         val m = mask(
             id = "mask-2",
             email = "private.alias@fastmail.com",
@@ -77,7 +79,7 @@ class WatchedMaskNotifierTest {
             state = EmailState.ENABLED,
         )
 
-        assertTrue(notifier.showActivityAlert(m, appLockEnabled = true))
+        assertTrue(notifier.showActivityAlert(m, appLockEnabled = true, accountOwner = "owner-a"))
 
         val notification = shadowOf(notificationManager).allNotifications.single()
         val title = notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
@@ -87,27 +89,75 @@ class WatchedMaskNotifierTest {
         assertFalse(text.contains(m.email))
         assertFalse(text.contains("sensitive-bank.example"))
         assertFalse(text.contains("Private banking"))
+
+        val actionTitles = notification.actions.map { it.title.toString() }
+        assertTrue(actionTitles.contains(app.getString(R.string.quick_mask_open)))
+        assertFalse(
+            "Direct Disable action must not be exposed when App Lock is enabled",
+            actionTitles.contains(app.getString(R.string.watch_alert_action_disable)),
+        )
     }
 
     @Test
-    fun `includes Open and Disable actions for active mask and omits Disable for disabled mask`() {
+    fun `includes account-bound Disable action when unlocked and omits Disable for disabled mask`() {
         val active = mask("mask-active", state = EmailState.ENABLED, forDomain = "a.example")
-        assertTrue(notifier.showActivityAlert(active, appLockEnabled = false))
+        assertTrue(notifier.showActivityAlert(active, appLockEnabled = false, accountOwner = "owner-a"))
 
         val activeNotif = shadowOf(notificationManager).allNotifications.single()
         val activeActionTitles = activeNotif.actions.map { it.title.toString() }
         assertTrue(activeActionTitles.contains(app.getString(R.string.quick_mask_open)))
         assertTrue(activeActionTitles.contains(app.getString(R.string.watch_alert_action_disable)))
 
+        val disableAction = activeNotif.actions.first {
+            it.title.toString() == app.getString(R.string.watch_alert_action_disable)
+        }
+        val disableIntent = shadowOf(disableAction.actionIntent).savedIntent
+        assertEquals("mask-active", disableIntent.getStringExtra(EXTRA_WATCH_MASK_ID))
+        assertEquals("owner-a", disableIntent.getStringExtra(EXTRA_WATCH_OWNER))
+        val nonce = disableIntent.getStringExtra(EXTRA_WATCH_DISABLE_NONCE)
+        assertNotNull(nonce)
+        assertTrue(disableTokenStore.consume(nonce, "mask-active", "owner-a"))
+        assertFalse("One-time nonce must not replay", disableTokenStore.consume(nonce, "mask-active", "owner-a"))
+
         val tapIntent = shadowOf(activeNotif.contentIntent).savedIntent
         assertEquals("mask-active", tapIntent.getStringExtra(EXTRA_QUICK_MASK_ID))
 
         val disabled = mask("mask-disabled", state = EmailState.DISABLED, forDomain = "b.example")
-        assertTrue(notifier.showActivityAlert(disabled, appLockEnabled = false))
+        assertTrue(notifier.showActivityAlert(disabled, appLockEnabled = false, accountOwner = "owner-a"))
 
         val disabledNotif = shadowOf(notificationManager).allNotifications.last()
         val disabledActionTitles = disabledNotif.actions.map { it.title.toString() }
         assertTrue(disabledActionTitles.contains(app.getString(R.string.quick_mask_open)))
         assertFalse(disabledActionTitles.contains(app.getString(R.string.watch_alert_action_disable)))
+    }
+
+    @Test
+    fun `cancelAllAlerts revokes disable tokens and cancels active watch notifications`() {
+        val active = mask("mask-1", state = EmailState.ENABLED, forDomain = "a.example")
+        assertTrue(notifier.showActivityAlert(active, appLockEnabled = false, accountOwner = "owner-a"))
+        val disableAction = shadowOf(notificationManager).allNotifications.single().actions.first {
+            it.title.toString() == app.getString(R.string.watch_alert_action_disable)
+        }
+        val nonce = shadowOf(disableAction.actionIntent).savedIntent.getStringExtra(EXTRA_WATCH_DISABLE_NONCE)
+
+        notifier.cancelAllAlerts()
+
+        assertTrue(shadowOf(notificationManager).allNotifications.isEmpty())
+        assertFalse(disableTokenStore.consume(nonce, "mask-1", "owner-a"))
+    }
+
+    @Test
+    fun `disable failure and timeout notifications keep VISIBILITY_SECRET and offer Retry and Open`() {
+        notifier.showDisableFailure(maskId = "mask-fail", accountOwner = "owner-a", unconfirmed = true)
+
+        val notif = shadowOf(notificationManager).allNotifications.single()
+        assertEquals(NotificationCompat.VISIBILITY_SECRET, notif.visibility)
+        assertEquals(
+            app.getString(R.string.watch_disable_unconfirmed_title),
+            notif.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString(),
+        )
+        val actionTitles = notif.actions.map { it.title.toString() }
+        assertTrue(actionTitles.contains(app.getString(R.string.error_retry)))
+        assertTrue(actionTitles.contains(app.getString(R.string.quick_mask_open)))
     }
 }

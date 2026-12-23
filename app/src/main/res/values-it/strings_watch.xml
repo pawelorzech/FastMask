@@ -18,6 +18,12 @@
     <string name="watch_alert_body_locked">Apri FastMask per vedere i dettagli</string>
     <string name="watch_alert_body_labeled">%1$s · Nuova email ricevuta</string>
     <string name="watch_alert_action_disable">Disattiva maschera</string>
+    <string name="watch_disable_pending_title">Disattivazione maschera…</string>
+    <string name="watch_disable_failed_title">Impossibile disattivare la maschera</string>
+    <string name="watch_disable_failed_body">Questa maschera potrebbe ancora ricevere email. Riprova o apri FastMask.</string>
+    <string name="watch_disable_unconfirmed_title">Timeout durante la disattivazione</string>
+    <string name="watch_disable_unconfirmed_body">Impossibile confermare se la maschera è stata disattivata. Riprova o apri FastMask.</string>
+    <string name="watch_disable_locked_title">Sblocca FastMask per disattivare la maschera</string>
     <string name="watch_notification_rationale_title">Attiva gli avvisi di monitoraggio</string>
     <string name="watch_notification_rationale_message">Consenti le notifiche affinché FastMask possa avvisarti quando una maschera monitorata riceve nuove email.</string>
     <string name="settings_watch_alerts_section">Avvisi maschere monitorate</string>

@@ -18,6 +18,12 @@
     <string name="watch_alert_body_locked">Open FastMask to view details</string>
     <string name="watch_alert_body_labeled">%1$s · New mail received</string>
     <string name="watch_alert_action_disable">Disable mask</string>
+    <string name="watch_disable_pending_title">Disabling mask…</string>
+    <string name="watch_disable_failed_title">Couldn\'t disable mask</string>
+    <string name="watch_disable_failed_body">This mask may still accept mail. Retry or open FastMask.</string>
+    <string name="watch_disable_unconfirmed_title">Mask disable timed out</string>
+    <string name="watch_disable_unconfirmed_body">Couldn\'t confirm whether this mask was disabled. Retry or open FastMask.</string>
+    <string name="watch_disable_locked_title">Unlock FastMask to disable mask</string>
     <string name="watch_notification_rationale_title">Turn on watch alerts</string>
     <string name="watch_notification_rationale_message">Allow notifications so FastMask can alert you when a watched mask receives new mail.</string>
     <string name="settings_watch_alerts_section">Watched mask alerts</string>

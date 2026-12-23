@@ -18,6 +18,12 @@
     <string name="watch_alert_body_locked">افتح FastMask لعرض التفاصيل</string>
     <string name="watch_alert_body_labeled">%1$s · تم استلام بريد جديد</string>
     <string name="watch_alert_action_disable">تعطيل القناع</string>
+    <string name="watch_disable_pending_title">جارٍ تعطيل القناع…</string>
+    <string name="watch_disable_failed_title">تعذر تعطيل القناع</string>
+    <string name="watch_disable_failed_body">قد لا يزال هذا القناع يستقبل الرسائل. أعد المحاولة أو افتح FastMask.</string>
+    <string name="watch_disable_unconfirmed_title">انتهت مهلة تعطيل القناع</string>
+    <string name="watch_disable_unconfirmed_body">تعذر تأكيد تعطيل هذا القناع. أعد المحاولة أو افتح FastMask.</string>
+    <string name="watch_disable_locked_title">افتح قفل FastMask لتعطيل القناع</string>
     <string name="watch_notification_rationale_title">تفعيل تنبيهات المراقبة</string>
     <string name="watch_notification_rationale_message">اسمح بالإشعارات ليتمكن FastMask من تنبيهك عند وصول بريد جديد إلى قناع مراقَب.</string>
     <string name="settings_watch_alerts_section">تنبيهات الأقنعة المراقَبة</string>

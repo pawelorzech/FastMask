@@ -18,6 +18,12 @@
     <string name="watch_alert_body_locked">বিস্তারিত দেখতে FastMask খুলুন</string>
     <string name="watch_alert_body_labeled">%1$s · নতুন মেইল এসেছে</string>
     <string name="watch_alert_action_disable">মাস্ক নিষ্ক্রিয় করুন</string>
+    <string name="watch_disable_pending_title">মাস্ক নিষ্ক্রিয় করা হচ্ছে…</string>
+    <string name="watch_disable_failed_title">মাস্ক নিষ্ক্রিয় করা যায়নি</string>
+    <string name="watch_disable_failed_body">এই মাস্কটি এখনও মেইল গ্রহণ করতে পারে। আবার চেষ্টা করুন বা FastMask খুলুন।</string>
+    <string name="watch_disable_unconfirmed_title">মাস্ক নিষ্ক্রিয় করার সময়সীমা শেষ</string>
+    <string name="watch_disable_unconfirmed_body">এই মাস্কটি নিষ্ক্রিয় হয়েছে কিনা তা নিশ্চিত করা যায়নি। আবার চেষ্টা করুন বা FastMask খুলুন।</string>
+    <string name="watch_disable_locked_title">মাস্ক নিষ্ক্রিয় করতে FastMask আনলক করুন</string>
     <string name="watch_notification_rationale_title">নজরদারি সতর্কতা চালু করুন</string>
     <string name="watch_notification_rationale_message">নজরদারিতে থাকা মাস্কে নতুন মেইল এলে FastMask যেন আপনাকে সতর্ক করতে পারে সেজন্য বিজ্ঞপ্তির অনুমতি দিন।</string>
     <string name="settings_watch_alerts_section">নজরদারিকৃত মাস্ক সতর্কতা</string>

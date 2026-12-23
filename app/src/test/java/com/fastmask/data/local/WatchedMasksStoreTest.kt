@@ -137,4 +137,68 @@ class WatchedMasksStoreTest {
 
         assertTrue(scheduler.scheduledIntervals.isEmpty())
     }
+
+    @Test
+    fun `updateWatermarksAndPruneForAccount refuses stale account A write and preserves account B watches`() = runTest(UnconfinedTestDispatcher()) {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val store = newStore(this, "account-switch")
+        val settings = FakeWatchSettings(WatchInterval.FIFTEEN_MINUTES)
+        val scheduler = FakeWatchedMaskSyncScheduler()
+        var currentToken = "fmu1-token-a"
+        val tokenStorage = mockk<TokenStorage> {
+            every { getToken() } answers { currentToken }
+        }
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val repo = WatchedMasksRepositoryImpl(
+            store = store,
+            tokenStorage = tokenStorage,
+            sessionRepository = sessionRepo,
+            watchSettings = settings,
+            syncScheduler = scheduler,
+            ioDispatcher = dispatcher,
+        )
+
+        repo.setWatched("mask-a", true, Instant.ofEpochMilli(100L))
+        val snapshotA = repo.currentAccountSnapshot()!!
+        assertEquals(mapOf("mask-a" to 100L), snapshotA.watermarks)
+
+        // Account switches to B (still Session.ACCOUNT) and B adds its own watch.
+        currentToken = "fmu1-token-b"
+        store.clear()
+        repo.setWatched("mask-b", true, Instant.ofEpochMilli(200L))
+
+        val claim = repo.updateWatermarksAndPruneForAccount(
+            expectedOwner = snapshotA.owner,
+            expectedGeneration = snapshotA.generation,
+            updatedWatermarks = mapOf("mask-a" to 500L),
+            validIds = setOf("mask-a"),
+        )
+
+        assertFalse("Stale account A update must be rejected", claim.applied)
+        assertTrue(claim.claimedIds.isEmpty())
+        assertEquals(mapOf("mask-b" to 200L), repo.currentWatermarks())
+        assertEquals(0, scheduler.cancelCalls)
+    }
+
+    @Test
+    fun `updateWatermarksAndPruneWithClaim claims each watermark advancement at most once`() = runTest(UnconfinedTestDispatcher()) {
+        val store = newStore(this, "claim-once")
+        store.setWatched(owner, "m1", true, 100L)
+
+        val first = store.updateWatermarksAndPruneWithClaim(
+            owner = owner,
+            updatedWatermarks = mapOf("m1" to 250L),
+            validNonArchivedIds = setOf("m1"),
+        )
+        val second = store.updateWatermarksAndPruneWithClaim(
+            owner = owner,
+            updatedWatermarks = mapOf("m1" to 250L),
+            validNonArchivedIds = setOf("m1"),
+        )
+
+        assertTrue(first.applied)
+        assertEquals(setOf("m1"), first.claimedIds)
+        assertTrue(second.applied)
+        assertTrue("Second identical watermark update must not re-claim alert", second.claimedIds.isEmpty())
+    }
 }

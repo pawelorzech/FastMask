@@ -18,6 +18,12 @@
     <string name="watch_alert_body_locked">Mở FastMask để xem chi tiết</string>
     <string name="watch_alert_body_labeled">%1$s · Đã nhận thư mới</string>
     <string name="watch_alert_action_disable">Tắt mặt nạ</string>
+    <string name="watch_disable_pending_title">Đang tắt mặt nạ…</string>
+    <string name="watch_disable_failed_title">Không thể tắt mặt nạ</string>
+    <string name="watch_disable_failed_body">Mặt nạ này có thể vẫn đang nhận thư. Hãy thử lại hoặc mở FastMask.</string>
+    <string name="watch_disable_unconfirmed_title">Hết thời gian tắt mặt nạ</string>
+    <string name="watch_disable_unconfirmed_body">Không thể xác nhận mặt nạ này đã được tắt hay chưa. Hãy thử lại hoặc mở FastMask.</string>
+    <string name="watch_disable_locked_title">Mở khóa FastMask để tắt mặt nạ</string>
     <string name="watch_notification_rationale_title">Bật cảnh báo theo dõi</string>
     <string name="watch_notification_rationale_message">Cho phép thông báo để FastMask có thể cảnh báo bạn khi mặt nạ đang theo dõi nhận được thư mới.</string>
     <string name="settings_watch_alerts_section">Cảnh báo mặt nạ đang theo dõi</string>

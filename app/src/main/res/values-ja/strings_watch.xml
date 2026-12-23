@@ -18,6 +18,12 @@
     <string name="watch_alert_body_locked">FastMask を開いて詳細を確認</string>
     <string name="watch_alert_body_labeled">%1$s · 新着メールを受信</string>
     <string name="watch_alert_action_disable">マスクを無効化</string>
+    <string name="watch_disable_pending_title">マスクを無効にしています…</string>
+    <string name="watch_disable_failed_title">マスクを無効にできませんでした</string>
+    <string name="watch_disable_failed_body">このマスクは引き続きメールを受信する可能性があります。再試行するか FastMask を開いてください。</string>
+    <string name="watch_disable_unconfirmed_title">マスクの無効化がタイムアウトしました</string>
+    <string name="watch_disable_unconfirmed_body">このマスクが無効になったか確認できませんでした。再試行するか FastMask を開いてください。</string>
+    <string name="watch_disable_locked_title">マスクを無効にするには FastMask のロックを解除してください</string>
     <string name="watch_notification_rationale_title">監視通知をオンにする</string>
     <string name="watch_notification_rationale_message">監視中のマスクに新しいメールが届いたときに FastMask が通知できるよう、通知を許可してください。</string>
     <string name="settings_watch_alerts_section">監視中マスクの通知</string>
