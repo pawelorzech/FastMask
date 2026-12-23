@@ -32,10 +32,6 @@ internal sealed interface FastMaskWidgetState {
     data class Populated(val masks: List<FastMaskWidgetMaskItem>) : FastMaskWidgetState
 }
 
-/** The mask a tap may act on: only one the current state actually shows. */
-internal fun FastMaskWidgetState.shownMask(id: String): FastMaskWidgetMaskItem? =
-    (this as? FastMaskWidgetState.Populated)?.masks?.firstOrNull { it.id == id }
-
 /** The only condition under which an address may be drawn or copied from the widget. */
 internal fun widgetMayShowAddresses(locked: Boolean, session: Session, optedIn: Boolean): Boolean =
     !locked && session == Session.ACCOUNT && optedIn

@@ -28,6 +28,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -1921,5 +1923,161 @@ class MaskedEmailListViewModelTest {
         assertEquals(3, repo.updateCalls)
         assertEquals(EmailState.PENDING, viewModel.uiState.value.emails.single().state)
         assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+    }
+
+    // --- concurrent derivation handoff (monotonic version tokens) ----------
+
+    @Test
+    fun `concurrent Upserted during async derivation clears isLoading and keeps subsequent refreshes unblocked`() = runTest {
+        val m1 = mask("m1", description = "Initial", createdAt = t1, lastMessageAt = t1)
+        val m2 = mask("m2", description = "Concurrent", createdAt = t2, lastMessageAt = t2)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1))
+        val derivationScheduler = TestCoroutineScheduler()
+        val derivationDispatcher = StandardTestDispatcher(derivationScheduler)
+        var nowMs = 1_000_000L
+        var clockCalls = 0
+        val viewModel = vm(repo, defaultDispatcher = derivationDispatcher)
+        viewModel.clockMillis = {
+            clockCalls++
+            nowMs
+        }
+
+        fun drainAll() {
+            repeat(20) {
+                derivationScheduler.advanceUntilIdle()
+                advanceUntilIdle()
+            }
+        }
+
+        // Advance fetch through getMaskedEmails -> mostRecentFirst -> _emailsFlow = v1,
+        // pausing before ListDerivationPipeline finishes deriving v1 on derivationDispatcher.
+        runCurrent()
+        derivationScheduler.runCurrent() // completes rawEmails.mostRecentFirst()
+        runCurrent() // sets _emailsFlow = v1 and suspends on awaitEmailsApplied(1)
+        assertTrue(viewModel.uiState.value.isLoading)
+
+        // Concurrent Upserted overwrites _emailsFlow with v2 while derivation for v1 is still pending.
+        repo.emitChange(MaskedEmailChange.Upserted(m2))
+        runCurrent()
+
+        drainAll()
+
+        assertFalse("isLoading must clear after conflated version is applied", viewModel.uiState.value.isLoading)
+        assertEquals(listOf("m2", "m1"), viewModel.uiState.value.emails.map { it.id })
+        assertEquals(listOf("m2", "m1"), viewModel.uiState.value.filteredEmails.map { it.id })
+        assertEquals(1, repo.getCalls)
+
+        // Verify SingleFlight is not wedged: loadMaskedEmails, refreshIfStale, and FullRefresh all fetch.
+        viewModel.loadMaskedEmails()
+        drainAll()
+        assertEquals(2, repo.getCalls)
+        assertFalse(viewModel.uiState.value.isLoading)
+
+        nowMs += MaskedEmailListViewModel.STALE_AFTER_MS + 1L
+        viewModel.refreshIfStale()
+        drainAll()
+        assertEquals(3, repo.getCalls)
+
+        repo.emitChange(MaskedEmailChange.FullRefresh)
+        drainAll()
+        assertEquals(4, repo.getCalls)
+
+        // Verify no leaked _uiState subscriber keeps observeMinuteTick running with no UI collector.
+        val callsAfterSync = clockCalls
+        nowMs += 5 * MaskedEmailListViewModel.MINUTE_MS
+        advanceTimeBy(5 * MaskedEmailListViewModel.MINUTE_MS)
+        runCurrent()
+        assertEquals(callsAfterSync, clockCalls)
+    }
+
+    @Test
+    fun `concurrent Destroyed during async derivation clears isLoading and keeps subsequent refreshes unblocked`() = runTest {
+        val m1 = mask("m1", description = "First", createdAt = t1, lastMessageAt = t1)
+        val m2 = mask("m2", description = "Second", createdAt = t2, lastMessageAt = t2)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+        val derivationScheduler = TestCoroutineScheduler()
+        val derivationDispatcher = StandardTestDispatcher(derivationScheduler)
+        val viewModel = vm(repo, defaultDispatcher = derivationDispatcher)
+
+        fun drainAll() {
+            repeat(20) {
+                derivationScheduler.advanceUntilIdle()
+                advanceUntilIdle()
+            }
+        }
+
+        // Pause after _emailsFlow = v1 is emitted and awaitEmailsApplied(1) is suspended.
+        runCurrent()
+        derivationScheduler.runCurrent()
+        runCurrent()
+        assertTrue(viewModel.uiState.value.isLoading)
+
+        // Concurrent Destroyed overwrites _emailsFlow with v2 before v1 finishes deriving.
+        repo.emitChange(MaskedEmailChange.Destroyed("m1"))
+        runCurrent()
+
+        drainAll()
+
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertEquals(listOf("m2"), viewModel.uiState.value.emails.map { it.id })
+        assertEquals(listOf("m2"), viewModel.uiState.value.filteredEmails.map { it.id })
+
+        // Subsequent refresh still executes normally.
+        viewModel.loadMaskedEmails()
+        drainAll()
+        assertEquals(2, repo.getCalls)
+        assertFalse(viewModel.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `initial load transitions directly from LOADING to LIST without intermediate EMPTY flash`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", createdAt = t1)))
+        val derivationScheduler = TestCoroutineScheduler()
+        val derivationDispatcher = StandardTestDispatcher(derivationScheduler)
+        val viewModel = vm(repo, defaultDispatcher = derivationDispatcher)
+
+        val observedModes = mutableListOf<ListContentMode>()
+        val collector = backgroundScope.launch {
+            viewModel.uiState.collect { state ->
+                val mode = state.contentMode()
+                if (observedModes.lastOrNull() != mode) {
+                    observedModes.add(mode)
+                }
+            }
+        }
+
+        repeat(20) {
+            derivationScheduler.runCurrent()
+            runCurrent()
+        }
+        collector.cancel()
+
+        assertEquals(listOf(ListContentMode.LOADING, ListContentMode.LIST), observedModes)
+    }
+
+    @Test
+    fun `initial empty load transitions directly from LOADING to EMPTY`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = emptyList())
+        val derivationScheduler = TestCoroutineScheduler()
+        val derivationDispatcher = StandardTestDispatcher(derivationScheduler)
+        val viewModel = vm(repo, defaultDispatcher = derivationDispatcher)
+
+        val observedModes = mutableListOf<ListContentMode>()
+        val collector = backgroundScope.launch {
+            viewModel.uiState.collect { state ->
+                val mode = state.contentMode()
+                if (observedModes.lastOrNull() != mode) {
+                    observedModes.add(mode)
+                }
+            }
+        }
+
+        repeat(20) {
+            derivationScheduler.runCurrent()
+            runCurrent()
+        }
+        collector.cancel()
+
+        assertEquals(listOf(ListContentMode.LOADING, ListContentMode.EMPTY), observedModes)
     }
 }

@@ -11,11 +11,14 @@ import com.fastmask.domain.model.SortDirection
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.mask
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -24,6 +27,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
 
 class ListDerivationPipelineTest {
 
@@ -62,9 +67,12 @@ class ListDerivationPipelineTest {
         withScope { scope ->
             val handle = SavedStateHandle()
             val emailsFlow = MutableStateFlow(
-                listOf(
-                    mask("m1", description = "GitHub"),
-                    mask("m2", description = "Bank"),
+                VersionedEmails(
+                    version = 0L,
+                    emails = listOf(
+                        mask("m1", description = "GitHub"),
+                        mask("m2", description = "Bank"),
+                    ),
                 ),
             )
             val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(handle))
@@ -106,11 +114,14 @@ class ListDerivationPipelineTest {
         withScope { scope ->
             val handle = SavedStateHandle()
             val emailsFlow = MutableStateFlow(
-                listOf(
-                    mask("e1", state = EmailState.ENABLED, description = "bank"),
-                    mask("p1", state = EmailState.PENDING, description = "shop"),
-                    mask("d1", state = EmailState.DISABLED, description = "bank"),
-                    mask("a1", state = EmailState.DELETED, description = "old"),
+                VersionedEmails(
+                    version = 0L,
+                    emails = listOf(
+                        mask("e1", state = EmailState.ENABLED, description = "bank"),
+                        mask("p1", state = EmailState.PENDING, description = "shop"),
+                        mask("d1", state = EmailState.DISABLED, description = "bank"),
+                        mask("a1", state = EmailState.DELETED, description = "old"),
+                    ),
                 ),
             )
             val uiState = MutableStateFlow(
@@ -147,9 +158,12 @@ class ListDerivationPipelineTest {
         withScope { scope ->
             val sortSetting = FakeMaskSortSetting()
             val emailsFlow = MutableStateFlow(
-                listOf(
-                    mask("z", forDomain = "zebra.com"),
-                    mask("a", forDomain = "alpha.com"),
+                VersionedEmails(
+                    version = 0L,
+                    emails = listOf(
+                        mask("z", forDomain = "zebra.com"),
+                        mask("a", forDomain = "alpha.com"),
+                    ),
                 ),
             )
             val uiState = MutableStateFlow(MaskedEmailListUiState())
@@ -183,8 +197,11 @@ class ListDerivationPipelineTest {
         withScope { scope ->
             val base = Instant.parse("2026-06-15T12:00:00Z")
             var nowMs = base.toEpochMilli()
-            val emailsFlow = MutableStateFlow<List<MaskedEmail>>(
-                listOf(mask("m1", createdAt = base, lastMessageAt = base)),
+            val emailsFlow = MutableStateFlow(
+                VersionedEmails(
+                    version = 0L,
+                    emails = listOf(mask("m1", createdAt = base, lastMessageAt = base)),
+                ),
             )
             val uiState = MutableStateFlow(MaskedEmailListUiState())
             val pipeline = ListDerivationPipeline(
@@ -203,6 +220,166 @@ class ListDerivationPipelineTest {
             assertEquals(MaskTimeSection.TODAY.titleRes, uiState.value.sections.first().titleRes)
 
             // Advance clock by 2 days and trigger next minute tick.
+            nowMs = base.plusSeconds(2 * 86_400L).toEpochMilli()
+            advanceTimeBy(MaskedEmailListViewModel.MINUTE_MS)
+            runCurrent()
+            assertEquals(MaskTimeSection.THIS_WEEK.titleRes, uiState.value.sections.first().titleRes)
+
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun `appliedEmailsVersion updates after uiState commits and advances past conflated versions without uiState subscribers`() = runTest {
+        withScope { scope ->
+            val asyncDispatcher = StandardTestDispatcher(testScheduler)
+            val emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = emptyList()))
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = asyncDispatcher,
+                clockMillis = { Instant.parse("2026-06-15T12:00:00Z").toEpochMilli() },
+            )
+
+            assertEquals(-1L, pipeline.appliedEmailsVersion.value)
+
+            pipeline.start()
+            advanceUntilIdle()
+            assertEquals(0L, pipeline.appliedEmailsVersion.value)
+            assertEquals(0, uiState.subscriptionCount.value)
+
+            // Emit version 1 then immediately conflate with version 2 before async derivation runs.
+            val m1 = mask("m1", description = "First")
+            val m2 = mask("m2", description = "Second")
+            emailsFlow.value = VersionedEmails(version = 1L, emails = listOf(m1))
+            emailsFlow.value = VersionedEmails(version = 2L, emails = listOf(m1, m2))
+            advanceUntilIdle()
+
+            assertEquals(2L, pipeline.appliedEmailsVersion.value)
+            assertEquals(listOf("m1", "m2"), uiState.value.emails.map { it.id })
+            assertEquals(listOf("m1", "m2"), uiState.value.filteredEmails.map { it.id })
+            assertEquals(0, uiState.subscriptionCount.value)
+        }
+    }
+
+    @Test
+    fun `minute tick stops polling clock when uiState collector cancels`() = runTest {
+        withScope { scope ->
+            val base = Instant.parse("2026-06-15T12:00:00Z")
+            var nowMs = base.toEpochMilli()
+            var clockCalls = 0
+            val emailsFlow = MutableStateFlow(
+                VersionedEmails(
+                    version = 0L,
+                    emails = listOf(mask("m1", createdAt = base, lastMessageAt = base)),
+                ),
+            )
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                clockMillis = {
+                    clockCalls++
+                    nowMs
+                },
+            )
+
+            pipeline.start()
+            runCurrent()
+            assertEquals(0, uiState.subscriptionCount.value)
+
+            val collector = scope.launch { uiState.collect {} }
+            runCurrent()
+            assertEquals(1, uiState.subscriptionCount.value)
+
+            nowMs += MaskedEmailListViewModel.MINUTE_MS
+            advanceTimeBy(MaskedEmailListViewModel.MINUTE_MS)
+            runCurrent()
+
+            collector.cancel()
+            runCurrent()
+            assertEquals(0, uiState.subscriptionCount.value)
+
+            val callsAfterCancel = clockCalls
+            nowMs += 5 * MaskedEmailListViewModel.MINUTE_MS
+            advanceTimeBy(5 * MaskedEmailListViewModel.MINUTE_MS)
+            runCurrent()
+            assertEquals(callsAfterCancel, clockCalls)
+        }
+    }
+
+    @Test
+    fun `minute ticks emit zero updates and zero dispatches for non-time sorts`() = runTest {
+        withScope { scope ->
+            val base = Instant.parse("2026-06-15T12:00:00Z")
+            var nowMs = base.toEpochMilli()
+            val dispatches = AtomicInteger(0)
+            val countingDispatcher = object : CoroutineDispatcher() {
+                private val delegate = StandardTestDispatcher(testScheduler)
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    dispatches.incrementAndGet()
+                    delegate.dispatch(context, block)
+                }
+            }
+            val emailsFlow = MutableStateFlow(
+                VersionedEmails(
+                    version = 0L,
+                    emails = listOf(
+                        mask("a", forDomain = "alpha.com", createdAt = base, lastMessageAt = base),
+                        mask("b", forDomain = "beta.com", createdAt = base, lastMessageAt = base),
+                    ),
+                ),
+            )
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = countingDispatcher,
+                clockMillis = { nowMs },
+            )
+
+            pipeline.start()
+            var uiEmissions = 0
+            val collector = scope.launch {
+                uiState.collect { uiEmissions++ }
+            }
+            runCurrent()
+
+            for (nonTimeField in listOf(MaskSortField.STATUS, MaskSortField.SITE_DOMAIN, MaskSortField.EMAIL_ADDRESS)) {
+                pipeline.onSortFieldChange(nonTimeField)
+                runCurrent()
+
+                dispatches.set(0)
+                uiEmissions = 0
+
+                // Advance 3 minutes and explicitly call refreshMinuteEpoch().
+                repeat(3) {
+                    nowMs += MaskedEmailListViewModel.MINUTE_MS
+                    advanceTimeBy(MaskedEmailListViewModel.MINUTE_MS)
+                    pipeline.refreshMinuteEpoch()
+                    runCurrent()
+                }
+
+                assertEquals("Expected zero background dispatches on minute ticks for $nonTimeField", 0, dispatches.get())
+                assertEquals("Expected zero uiState emissions on minute ticks for $nonTimeField", 0, uiEmissions)
+            }
+
+            // Switching back to a DATE sort resumes minute-tick updates.
+            pipeline.onSortFieldChange(MaskSortField.LAST_ACTIVITY)
+            runCurrent()
+            assertEquals(MaskTimeSection.TODAY.titleRes, uiState.value.sections.first().titleRes)
+
             nowMs = base.plusSeconds(2 * 86_400L).toEpochMilli()
             advanceTimeBy(MaskedEmailListViewModel.MINUTE_MS)
             runCurrent()

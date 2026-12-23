@@ -1,0 +1,111 @@
+package com.fastmask.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import com.fastmask.R
+import com.fastmask.ui.accessibility.politeLiveRegion
+
+enum class MediumActionButtonStyle {
+    Filled,
+    Tonal,
+    Outlined,
+}
+
+@Composable
+fun MediumActionButton(
+    text: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    style: MediumActionButtonStyle = MediumActionButtonStyle.Filled,
+    enabled: Boolean = true,
+    labelModifier: Modifier = Modifier,
+) {
+    val height = ButtonDefaults.MediumContainerHeight
+    val buttonModifier = modifier
+        .fillMaxWidth()
+        .heightIn(min = height)
+    val shapes = ButtonDefaults.shapes()
+    val contentPadding = ButtonDefaults.contentPaddingFor(height)
+    val content: @Composable () -> Unit = {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(ButtonDefaults.iconSpacingFor(height)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(ButtonDefaults.iconSizeFor(height)),
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleMedium,
+                modifier = labelModifier,
+            )
+        }
+    }
+
+    when (style) {
+        MediumActionButtonStyle.Filled -> Button(
+            onClick = onClick,
+            modifier = buttonModifier,
+            enabled = enabled,
+            shapes = shapes,
+            contentPadding = contentPadding,
+        ) { content() }
+
+        MediumActionButtonStyle.Tonal -> FilledTonalButton(
+            onClick = onClick,
+            modifier = buttonModifier,
+            enabled = enabled,
+            shapes = shapes,
+            contentPadding = contentPadding,
+        ) { content() }
+
+        MediumActionButtonStyle.Outlined -> OutlinedButton(
+            onClick = onClick,
+            modifier = buttonModifier,
+            enabled = enabled,
+            shapes = shapes,
+            contentPadding = contentPadding,
+        ) { content() }
+    }
+}
+
+@Composable
+fun CopyEmailButton(
+    copied: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Copying is the screen's most repeated action: the state flips at once and the haptic
+    // (fired by the caller) is the confirmation. No transition here, in either direction.
+    MediumActionButton(
+        text = stringResource(
+            if (copied) R.string.email_detail_copied else R.string.email_detail_copy_email,
+        ),
+        icon = if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
+        onClick = onClick,
+        modifier = modifier,
+        style = MediumActionButtonStyle.Filled,
+        labelModifier = Modifier.politeLiveRegion(),
+    )
+}

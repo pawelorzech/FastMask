@@ -651,7 +651,7 @@ class MaskedEmailRepositoryImplTest {
             coordinator.start()
             testScheduler.advanceUntilIdle()
             realCache.awaitPendingWrites()
-            assertEquals("uiState.error=${uiState.value.error}", totalMasks, coordinator.emailsFlow.value.size)
+            assertEquals("uiState.error=${uiState.value.error}", totalMasks, coordinator.emailsFlow.value.emails.size)
             assertEquals(1, encryptCount.get())
             observedMethods.clear()
             encryptCount.set(0)
@@ -671,7 +671,7 @@ class MaskedEmailRepositoryImplTest {
                 observedMethods,
             )
             assertEquals(1, encryptCount.get())
-            assertTrue(coordinator.emailsFlow.value.all { it.state == EmailState.DISABLED })
+            assertTrue(coordinator.emailsFlow.value.emails.all { it.state == EmailState.DISABLED })
         } finally {
             testScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
             tempDir.deleteRecursively()
