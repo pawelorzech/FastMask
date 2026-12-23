@@ -22,13 +22,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fastmask.R
 import com.fastmask.ui.components.ErrorState
+import kotlinx.coroutines.flow.StateFlow
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ListContentSwitcher(
     uiState: MaskedEmailListUiState,
+    searchQueryFlow: StateFlow<String>,
     listState: LazyListState,
     displayOptions: ListDisplayOptions,
     queryActions: ListQueryActions,
@@ -105,12 +108,13 @@ internal fun ListContentSwitcher(
                 // Masks exist but none match the search/filter → don't
                 // show the "create your first mask" empty state, which
                 // wrongly implies the account is empty.
+                val searchQuery by searchQueryFlow.collectAsStateWithLifecycle()
                 Column(Modifier.fillMaxSize()) {
                     demoBanner()
                     NoMatchesBlock(
                         hasQuery = uiState.appliedSearchQuery.isNotBlank(),
                         onClearSearch = { queryActions.onSearchQueryChange("") },
-                        query = uiState.searchQuery,
+                        query = searchQuery,
                         onCreateForQuery = chromeActions.onNavigateToCreateForQuery,
                         selectedFilter = uiState.selectedFilter,
                         allMatchesCount = allMatchesCount,
@@ -120,8 +124,32 @@ internal fun ListContentSwitcher(
             }
 
             ListContentMode.LIST -> {
+                val maskListState = remember(
+                    uiState.isLoading,
+                    uiState.sections,
+                    uiState.pinnedIds,
+                    uiState.selectedIds,
+                    uiState.isSelectionMode,
+                    uiState.swipeStartToEnd,
+                    uiState.swipeEndToStart,
+                    uiState.appliedSearchQuery,
+                    uiState.nowSec,
+                ) {
+                    MaskListState(
+                        isLoading = uiState.isLoading,
+                        sections = uiState.sections,
+                        pinnedIds = uiState.pinnedIds,
+                        selectedIds = uiState.selectedIds,
+                        isSelectionMode = uiState.isSelectionMode,
+                        swipeStartToEnd = uiState.swipeStartToEnd,
+                        swipeEndToStart = uiState.swipeEndToStart,
+                        appliedSearchQuery = uiState.appliedSearchQuery,
+                        isSearching = uiState.appliedSearchQuery.isNotBlank(),
+                        nowSec = uiState.nowSec,
+                    )
+                }
                 MaskList(
-                    uiState = uiState,
+                    state = maskListState,
                     listState = listState,
                     highlightEmail = displayOptions.highlightEmail,
                     onRefresh = chromeActions.onRefresh,

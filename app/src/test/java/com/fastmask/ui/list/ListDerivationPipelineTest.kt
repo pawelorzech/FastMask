@@ -50,7 +50,11 @@ class ListDerivationPipelineTest {
         )
 
         val initial = ListDerivationPipeline.initialUiState(handle)
-        assertEquals(MaskedEmailListViewModel.MAX_SEARCH_QUERY_LENGTH, initial.searchQuery.length)
+        assertEquals(MaskedEmailListViewModel.MAX_SEARCH_QUERY_LENGTH, initial.appliedSearchQuery.length)
+        assertEquals(
+            MaskedEmailListViewModel.MAX_SEARCH_QUERY_LENGTH,
+            ListDerivationPipeline.readInitialSearchQuery(handle).length,
+        )
         assertEquals(EmailFilter.DISABLED, initial.selectedFilter)
 
         val invalidHandle = SavedStateHandle(mapOf("selected_filter" to "UNKNOWN_FILTER"))
@@ -82,11 +86,13 @@ class ListDerivationPipelineTest {
             advanceUntilIdle()
             assertEquals(2, uiState.value.filteredEmails.size)
 
+            val stateBeforeTyping = uiState.value
             pipeline.onSearchQueryChange("github")
             runCurrent()
-            assertEquals("github", uiState.value.searchQuery)
+            assertEquals("github", pipeline.searchQueryFlow.value)
             assertEquals("github", handle.get<String>("search_query"))
             assertEquals("", uiState.value.appliedSearchQuery)
+            assertEquals(stateBeforeTyping, uiState.value)
 
             advanceTimeBy(MaskedEmailListViewModel.SEARCH_DEBOUNCE_MS)
             runCurrent()
@@ -207,6 +213,7 @@ class ListDerivationPipelineTest {
             advanceTimeBy(MaskedEmailListViewModel.MINUTE_MS)
             runCurrent()
             assertEquals(MaskTimeSection.THIS_WEEK.titleRes, uiState.value.sections.first().titleRes)
+            assertEquals(ListDerivationPipeline.minuteFloorSec(nowMs), uiState.value.nowSec)
 
             collector.cancel()
         }

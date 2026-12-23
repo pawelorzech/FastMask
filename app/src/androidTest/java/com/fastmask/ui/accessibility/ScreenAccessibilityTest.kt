@@ -194,7 +194,7 @@ class ScreenAccessibilityTest {
         val expected = context.getString(R.string.email_list_result_count, 1, 3)
         compose.setContent {
             FastMaskTheme {
-                listContent(MaskedEmailListUiState(emails = emails, searchQuery = "alpha"))
+                listContent(MaskedEmailListUiState(emails = emails, appliedSearchQuery = "alpha"))
             }
         }
 

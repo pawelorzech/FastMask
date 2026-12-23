@@ -275,3 +275,13 @@ kotlin {
         )
     }
 }
+
+composeCompiler {
+    stabilityConfigurationFiles.add(
+        layout.projectDirectory.file("compose_compiler_config.conf"),
+    )
+    if (providers.gradleProperty("fastmask.composeCompilerReports").orNull == "true") {
+        reportsDestination = layout.buildDirectory.dir("compose_compiler")
+        metricsDestination = layout.buildDirectory.dir("compose_compiler")
+    }
+}

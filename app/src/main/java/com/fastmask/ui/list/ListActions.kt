@@ -10,10 +10,12 @@ import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.SortDirection
 import com.fastmask.ui.adaptive.fastMaskKeyShortcuts
+import kotlinx.coroutines.flow.StateFlow
 
 internal fun Modifier.listKeyShortcuts(
     inPane: Boolean,
-    uiState: MaskedEmailListUiState,
+    isSelectionMode: Boolean,
+    searchQueryFlow: StateFlow<String>,
     searchFocusRequester: FocusRequester,
     focusManager: FocusManager,
     onNavigateToCreate: () -> Unit,
@@ -27,11 +29,11 @@ internal fun Modifier.listKeyShortcuts(
         onSearch = { runCatching { searchFocusRequester.requestFocus() } },
         onEscape = {
             when {
-                uiState.isSelectionMode -> {
+                isSelectionMode -> {
                     onExitSelectionMode()
                     true
                 }
-                uiState.searchQuery.isNotEmpty() -> {
+                searchQueryFlow.value.isNotEmpty() -> {
                     onClearSearch()
                     focusManager.clearFocus()
                     true
