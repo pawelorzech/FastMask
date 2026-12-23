@@ -26,6 +26,8 @@
     <string name="list_section_pinned">Закріплені</string>
     <string name="action_pin">Закріпити</string>
     <string name="action_unpin">Відкріпити</string>
+    <string name="email_list_no_pinned_title">Немає закріплених масок</string>
+    <string name="email_list_no_pinned_body">Закріплюйте маски через меню рядка або екран деталей, щоб тримати їх угорі.</string>
     <string name="list_hygiene_title">Порядок у масках</string>
     <string name="list_hygiene_action_description">Перевірка порядку в масках</string>
     <string name="list_hygiene_action_state_findings">Елементів для перегляду: %1$d</string>

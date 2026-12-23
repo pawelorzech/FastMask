@@ -150,7 +150,7 @@
     <string name="tutorial_step_2_title">Pesquisar</string>
     <string name="tutorial_step_2_body">Encontre qualquer máscara por nome, domínio ou nota.</string>
     <string name="tutorial_step_3_title">Filtrar</string>
-    <string name="tutorial_step_3_body">Mostrar apenas máscaras Ativas, Desativadas ou Excluídas.</string>
+    <string name="tutorial_step_3_body">Mostrar apenas máscaras Fixadas, Ativas, Desativadas ou Excluídas.</string>
     <string name="tutorial_step_4_title">Toque em uma máscara</string>
     <string name="tutorial_step_4_body">Abra para copiar o endereço, editar notas ou desativá-la.</string>
     <string name="tutorial_step_5_title">Criar uma nova máscara</string>

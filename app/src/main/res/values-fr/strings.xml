@@ -150,7 +150,7 @@
     <string name="tutorial_step_2_title">Rechercher</string>
     <string name="tutorial_step_2_body">Trouvez n\'importe quel masque par nom, domaine ou note.</string>
     <string name="tutorial_step_3_title">Filtrer</string>
-    <string name="tutorial_step_3_body">Affichez uniquement les masques actifs, désactivés ou archivés.</string>
+    <string name="tutorial_step_3_body">Affichez uniquement les masques épinglés, actifs, désactivés ou archivés.</string>
     <string name="tutorial_step_4_title">Appuyez sur un masque</string>
     <string name="tutorial_step_4_body">Ouvrez-le pour copier l\'adresse, modifier les notes ou le désactiver.</string>
     <string name="tutorial_step_5_title">Créez un nouveau masque</string>

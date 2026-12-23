@@ -150,7 +150,7 @@
     <string name="tutorial_step_2_title">Поиск</string>
     <string name="tutorial_step_2_body">Найдите любую маску по названию, домену или заметке.</string>
     <string name="tutorial_step_3_title">Фильтр</string>
-    <string name="tutorial_step_3_body">Показывайте только активные, отключённые или архивированные маски.</string>
+    <string name="tutorial_step_3_body">Показывайте только закреплённые, активные, отключённые или архивированные маски.</string>
     <string name="tutorial_step_4_title">Нажмите на маску</string>
     <string name="tutorial_step_4_body">Откройте её для копирования адреса, редактирования заметок или отключения.</string>
     <string name="tutorial_step_5_title">Создать новую маску</string>

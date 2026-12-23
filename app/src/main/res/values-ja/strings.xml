@@ -150,7 +150,7 @@
     <string name="tutorial_step_2_title">検索</string>
     <string name="tutorial_step_2_body">名前、ドメイン、またはメモでマスクを検索できます。</string>
     <string name="tutorial_step_3_title">フィルター</string>
-    <string name="tutorial_step_3_body">有効、無効、または削除済みのマスクのみを表示します。</string>
+    <string name="tutorial_step_3_body">ピン留め、有効、無効、または削除済みのマスクのみを表示します。</string>
     <string name="tutorial_step_4_title">マスクをタップ</string>
     <string name="tutorial_step_4_body">アドレスをコピーしたり、メモを編集したり、オフにしたりできます。</string>
     <string name="tutorial_step_5_title">新しいマスクを作成</string>

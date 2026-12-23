@@ -150,7 +150,7 @@
     <string name="tutorial_step_2_title">ค้นหา</string>
     <string name="tutorial_step_2_body">ค้นหาอีเมลซ่อนตามชื่อ โดเมน หรือบันทึกย่อ</string>
     <string name="tutorial_step_3_title">ตัวกรอง</string>
-    <string name="tutorial_step_3_body">แสดงเฉพาะอีเมลซ่อนที่เปิดใช้งาน ปิดใช้งาน หรือเก็บถาวร</string>
+    <string name="tutorial_step_3_body">แสดงเฉพาะอีเมลซ่อนที่ปักหมุดแล้ว เปิดใช้งาน ปิดใช้งาน หรือเก็บถาวร</string>
     <string name="tutorial_step_4_title">แตะที่อยู่ซ่อน</string>
     <string name="tutorial_step_4_body">เปิดเพื่อคัดลอกที่อยู่ แก้ไขบันทึกย่อ หรือปิดใช้งาน</string>
     <string name="tutorial_step_5_title">สร้างอีเมลซ่อนใหม่</string>

@@ -26,6 +26,8 @@
     <string name="list_section_pinned">ピン留め</string>
     <string name="action_pin">ピン留め</string>
     <string name="action_unpin">ピン留め解除</string>
+    <string name="email_list_no_pinned_title">ピン留めされたマスクはありません</string>
+    <string name="email_list_no_pinned_body">行のメニューまたは詳細画面からマスクをピン留めすると上部に表示されます。</string>
     <string name="list_hygiene_title">マスクの整理</string>
     <string name="list_hygiene_action_description">マスクの整理チェック</string>
     <string name="list_hygiene_action_state_findings">確認対象 %1$d 件</string>

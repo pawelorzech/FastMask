@@ -26,6 +26,8 @@
     <string name="list_section_pinned">Fixados</string>
     <string name="action_pin">Fixar</string>
     <string name="action_unpin">Desafixar</string>
+    <string name="email_list_no_pinned_title">Nenhuma máscara fixada</string>
+    <string name="email_list_no_pinned_body">Fixe máscaras pelo menu da linha ou pela tela de detalhes para mantê-las no topo.</string>
     <string name="list_hygiene_title">Higiene de máscaras</string>
     <string name="list_hygiene_action_description">Auditoria de higiene de máscaras</string>
     <string name="list_hygiene_action_state_findings">%1$d itens para revisar</string>
