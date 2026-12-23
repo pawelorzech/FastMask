@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_watched">Đang theo dõi</string>
+    <string name="action_watch">Theo dõi</string>
+    <string name="action_watching">Đang theo dõi</string>
+    <string name="watch_detail_cadence_caption">Kiểm tra mỗi %1$s trong nền · Thay đổi trong Cài đặt</string>
+    <string name="watch_interval_15m">15 phút</string>
+    <string name="watch_interval_30m">30 phút</string>
+    <string name="watch_interval_1h">1 giờ</string>
+    <string name="watch_interval_3h">3 giờ</string>
+    <string name="watch_interval_15m_short">15 phút</string>
+    <string name="watch_interval_30m_short">30 phút</string>
+    <string name="watch_interval_1h_short">1 giờ</string>
+    <string name="watch_interval_3h_short">3 giờ</string>
+    <string name="watch_channel_name">Cảnh báo mặt nạ đang theo dõi</string>
+    <string name="watch_channel_description">Thông báo khi mặt nạ đang theo dõi nhận được thư mới.</string>
+    <string name="watch_alert_title">Hoạt động mới trên mặt nạ đang theo dõi</string>
+    <string name="watch_alert_body_locked">Mở FastMask để xem chi tiết</string>
+    <string name="watch_alert_body_labeled">%1$s · Đã nhận thư mới</string>
+    <string name="watch_alert_action_disable">Tắt mặt nạ</string>
+    <string name="watch_notification_rationale_title">Bật cảnh báo theo dõi</string>
+    <string name="watch_notification_rationale_message">Cho phép thông báo để FastMask có thể cảnh báo bạn khi mặt nạ đang theo dõi nhận được thư mới.</string>
+    <string name="settings_watch_alerts_section">Cảnh báo mặt nạ đang theo dõi</string>
+    <string name="settings_watch_alerts_title">Cảnh báo mặt nạ đang theo dõi</string>
+    <string name="settings_watch_alerts_on_none">Đang bật · Chưa theo dõi mặt nạ nào</string>
+    <string name="settings_watch_alerts_on_count">Đang bật · Đang theo dõi %1$d</string>
+    <string name="settings_watch_alerts_off">Đang tắt · Chạm để cho phép thông báo</string>
+    <string name="settings_watch_interval_title">Khoảng thời gian kiểm tra</string>
+</resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_watched">مُراقَبة</string>
+    <string name="action_watch">مراقبة</string>
+    <string name="action_watching">تتم المراقبة</string>
+    <string name="watch_detail_cadence_caption">الفحص كل %1$s في الخلفية · التغيير في الإعدادات</string>
+    <string name="watch_interval_15m">15 دقيقة</string>
+    <string name="watch_interval_30m">30 دقيقة</string>
+    <string name="watch_interval_1h">ساعة واحدة</string>
+    <string name="watch_interval_3h">3 ساعات</string>
+    <string name="watch_interval_15m_short">15 د</string>
+    <string name="watch_interval_30m_short">30 د</string>
+    <string name="watch_interval_1h_short">1 س</string>
+    <string name="watch_interval_3h_short">3 س</string>
+    <string name="watch_channel_name">تنبيهات الأقنعة المراقَبة</string>
+    <string name="watch_channel_description">يُعلمك عند وصول بريد جديد إلى قناع مراقَب.</string>
+    <string name="watch_alert_title">نشاط جديد على قناع مراقَب</string>
+    <string name="watch_alert_body_locked">افتح FastMask لعرض التفاصيل</string>
+    <string name="watch_alert_body_labeled">%1$s · تم استلام بريد جديد</string>
+    <string name="watch_alert_action_disable">تعطيل القناع</string>
+    <string name="watch_notification_rationale_title">تفعيل تنبيهات المراقبة</string>
+    <string name="watch_notification_rationale_message">اسمح بالإشعارات ليتمكن FastMask من تنبيهك عند وصول بريد جديد إلى قناع مراقَب.</string>
+    <string name="settings_watch_alerts_section">تنبيهات الأقنعة المراقَبة</string>
+    <string name="settings_watch_alerts_title">تنبيهات الأقنعة المراقَبة</string>
+    <string name="settings_watch_alerts_on_none">مفعّل · لا توجد أقنعة مراقَبة</string>
+    <string name="settings_watch_alerts_on_count">مفعّل · %1$d قيد المراقبة</string>
+    <string name="settings_watch_alerts_off">متوقف · اضغط للسماح بالإشعارات</string>
+    <string name="settings_watch_interval_title">فترة الفحص</string>
+</resources>

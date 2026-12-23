@@ -33,6 +33,7 @@ internal class ListDerivationPipeline(
     private val defaultDispatcher: CoroutineDispatcher,
     private val clockMillis: () -> Long,
     private val pinnedIdsFlow: Flow<Set<String>> = flowOf(emptySet()),
+    private val watchedIdsFlow: Flow<Set<String>> = flowOf(emptySet()),
 ) {
     private val searchQueryFlow = MutableStateFlow(readInitialSearchQuery(savedStateHandle))
     private val selectedFilterFlow = MutableStateFlow(readInitialSelectedFilter(savedStateHandle))
@@ -110,12 +111,18 @@ internal class ListDerivationPipeline(
         val emailsWithCountsFlow = combine(
             emailsFlow,
             pinnedIdsFlow,
-        ) { emails, pinnedIds ->
+            watchedIdsFlow,
+        ) { emails, pinnedIds, watchedIds ->
             withContext(defaultDispatcher) {
-                val accountCounts = EmailFilter.countsOf(emails, pinnedIds = pinnedIds)
+                val accountCounts = EmailFilter.countsOf(
+                    emails = emails,
+                    pinnedIds = pinnedIds,
+                    watchedIds = watchedIds,
+                )
                 EmailsWithCounts(
                     emails = emails,
                     pinnedIds = pinnedIds,
+                    watchedIds = watchedIds,
                     accountFilterCounts = accountCounts,
                     activeCount = accountCounts[EmailFilter.ENABLED] ?: 0,
                 )
@@ -132,18 +139,29 @@ internal class ListDerivationPipeline(
                 val filterCounts = if (query.isBlank()) {
                     emailsWithCounts.accountFilterCounts
                 } else {
-                    EmailFilter.countsOf(emailsWithCounts.emails, query, emailsWithCounts.pinnedIds)
+                    EmailFilter.countsOf(
+                        emails = emailsWithCounts.emails,
+                        query = query,
+                        pinnedIds = emailsWithCounts.pinnedIds,
+                        watchedIds = emailsWithCounts.watchedIds,
+                    )
                 }
                 FilteredWithCounts(
                     emails = emailsWithCounts.emails,
                     pinnedIds = emailsWithCounts.pinnedIds,
+                    watchedIds = emailsWithCounts.watchedIds,
                     filterCounts = filterCounts,
                     activeCount = emailsWithCounts.activeCount,
                     appliedQuery = query,
                     selectedFilter = filter,
                     sort = sort,
-                    filteredEmails = filterMasks(emailsWithCounts.emails, query, filter, emailsWithCounts.pinnedIds)
-                        .sortedWith(sort.comparator()),
+                    filteredEmails = filterMasks(
+                        emails = emailsWithCounts.emails,
+                        query = query,
+                        filter = filter,
+                        pinnedIds = emailsWithCounts.pinnedIds,
+                        watchedIds = emailsWithCounts.watchedIds,
+                    ).sortedWith(sort.comparator()),
                 )
             }
         }
@@ -156,6 +174,7 @@ internal class ListDerivationPipeline(
                 DerivedListData(
                     emails = filtered.emails,
                     pinnedIds = filtered.pinnedIds,
+                    watchedIds = filtered.watchedIds,
                     appliedQuery = filtered.appliedQuery,
                     filteredEmails = filtered.filteredEmails,
                     sections = groupMasksForSort(
@@ -183,6 +202,7 @@ internal class ListDerivationPipeline(
                     state.copy(
                         emails = derived.emails,
                         pinnedIds = derived.pinnedIds,
+                        watchedIds = derived.watchedIds,
                         appliedSearchQuery = derived.appliedQuery,
                         filteredEmails = derived.filteredEmails,
                         sections = derived.sections,
@@ -217,6 +237,7 @@ internal class ListDerivationPipeline(
     private data class EmailsWithCounts(
         val emails: List<MaskedEmail>,
         val pinnedIds: Set<String>,
+        val watchedIds: Set<String>,
         val accountFilterCounts: Map<EmailFilter, Int>,
         val activeCount: Int,
     )
@@ -224,6 +245,7 @@ internal class ListDerivationPipeline(
     private data class FilteredWithCounts(
         val emails: List<MaskedEmail>,
         val pinnedIds: Set<String>,
+        val watchedIds: Set<String>,
         val filterCounts: Map<EmailFilter, Int>,
         val activeCount: Int,
         val appliedQuery: String,
@@ -235,6 +257,7 @@ internal class ListDerivationPipeline(
     private data class DerivedListData(
         val emails: List<MaskedEmail>,
         val pinnedIds: Set<String>,
+        val watchedIds: Set<String>,
         val appliedQuery: String,
         val filteredEmails: List<MaskedEmail>,
         val sections: List<MaskListSection>,

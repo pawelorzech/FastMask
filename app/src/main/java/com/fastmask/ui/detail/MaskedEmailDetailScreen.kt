@@ -1,5 +1,15 @@
 package com.fastmask.ui.detail
 
+import android.Manifest
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -14,6 +24,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -41,6 +53,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -59,19 +72,24 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.app.ActivityCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fastmask.R
+import com.fastmask.core.platform.copyToClipboard
+import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
-import com.fastmask.ui.common.ContentWidth
-import com.fastmask.core.platform.copyToClipboard
-import com.fastmask.ui.list.MiddleTruncatedText
 import com.fastmask.ui.adaptive.ActionTooltip
+import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
+import com.fastmask.ui.common.shortLabelRes
+import com.fastmask.ui.components.ConfirmDialog
 import com.fastmask.ui.components.DemoBanner
 import com.fastmask.ui.components.DiscardChangesDialog
 import com.fastmask.ui.components.ErrorState
@@ -80,7 +98,9 @@ import com.fastmask.ui.components.MaskPresentationDialog
 import com.fastmask.ui.components.ScrollRaisedTopBar
 import com.fastmask.ui.components.expressive.SectionHeader
 import com.fastmask.ui.components.rememberDiscardChangesGuard
+import com.fastmask.ui.list.MiddleTruncatedText
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private const val COPIED_FEEDBACK_MS = 1800L
 
@@ -92,6 +112,7 @@ fun MaskedEmailDetailScreen(
     onArchived: (String, EmailState) -> Unit,
     onSignInFromBanner: () -> Unit,
     onReauthenticate: () -> Unit,
+    onNavigateToSettings: () -> Unit = {},
     showBackButton: Boolean = true,
     showDemoBanner: Boolean = true,
     viewModel: MaskedEmailDetailViewModel = hiltViewModel(),
@@ -100,6 +121,9 @@ fun MaskedEmailDetailScreen(
     val context = LocalContext.current
     val shownEmailId = viewModel.emailId
     val snackbarHostState = remember { SnackbarHostState() }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { }
 
     val isDirty = uiState.hasChanges
     val onBack = rememberDiscardChangesGuard(isDirty, onLeave = onNavigateBack)
@@ -119,7 +143,22 @@ fun MaskedEmailDetailScreen(
         )
     }
 
+    if (uiState.pendingNotificationRationale != null) {
+        ConfirmDialog(
+            title = stringResource(R.string.watch_notification_rationale_title),
+            message = stringResource(R.string.watch_notification_rationale_message),
+            confirmText = stringResource(R.string.quick_mask_notification_rationale_confirm),
+            dismissText = stringResource(R.string.quick_mask_notification_rationale_dismiss),
+            onConfirm = viewModel::onWatchNotificationRationaleConfirmed,
+            onDismiss = viewModel::onWatchNotificationRationaleDismissed,
+            destructive = false,
+            confirmHaptic = true,
+            icon = Icons.Outlined.Notifications,
+        )
+    }
+
     val updatedMessage = stringResource(R.string.email_detail_updated)
+    val noAppForLinkMessage = stringResource(R.string.error_no_app_for_link)
     val currentOnArchived by rememberUpdatedState(onArchived)
 
     LaunchedEffect(viewModel) {
@@ -130,6 +169,23 @@ fun MaskedEmailDetailScreen(
                 is MaskedEmailDetailEvent.Deleted -> {
                     // The list hosts the archived/undo snackbar, where the mask reappears.
                     currentOnArchived(event.id, event.previousState)
+                }
+                is MaskedEmailDetailEvent.RequestNotificationPermission -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        val launched = runCatching {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }.isSuccess
+                        if (launched) {
+                            viewModel.onNotificationPermissionLaunched()
+                        }
+                    } else if (!openDetailNotificationSettings(context)) {
+                        launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
+                    }
+                }
+                is MaskedEmailDetailEvent.OpenNotificationSettings -> {
+                    if (!openDetailNotificationSettings(context)) {
+                        launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
+                    }
                 }
             }
         }
@@ -154,6 +210,8 @@ fun MaskedEmailDetailScreen(
         onEnable = viewModel::enable,
         onDisable = viewModel::disable,
         onTogglePin = viewModel::togglePin,
+        onToggleWatch = { viewModel.toggleWatch(shouldShowDetailNotificationRationale(context)) },
+        onOpenWatchSettings = onNavigateToSettings,
         onSaveChanges = viewModel::saveChanges,
         onStartEditing = viewModel::startEditing,
         onCloseEditing = {
@@ -185,6 +243,8 @@ internal fun MaskedEmailDetailContent(
     onArchiveClick: () -> Unit,
     showBackButton: Boolean = true,
     onTogglePin: () -> Unit = {},
+    onToggleWatch: () -> Unit = {},
+    onOpenWatchSettings: () -> Unit = {},
 ) {
     val scrollState = rememberScrollState()
     val revealPx = with(LocalDensity.current) { TITLE_REVEAL_SCROLL_DP.dp.toPx() }
@@ -314,6 +374,8 @@ internal fun MaskedEmailDetailContent(
                             onEnable = onEnable,
                             onDisable = onDisable,
                             onTogglePin = onTogglePin,
+                            onToggleWatch = onToggleWatch,
+                            onOpenWatchSettings = onOpenWatchSettings,
                             onSaveChanges = onSaveChanges,
                             onRetry = onRetry,
                             onDismissError = onDismissError,
@@ -342,6 +404,8 @@ private fun DetailBody(
     onEnable: () -> Unit,
     onDisable: () -> Unit,
     onTogglePin: () -> Unit,
+    onToggleWatch: () -> Unit,
+    onOpenWatchSettings: () -> Unit,
     onSaveChanges: () -> Unit,
     onRetry: () -> Unit,
     onDismissError: () -> Unit,
@@ -406,16 +470,50 @@ private fun DetailBody(
             )
             PresentButton(onClick = onPresent)
             if (email.state != EmailState.DELETED) {
-                PinButton(
-                    pinned = uiState.isPinned,
-                    enabled = !uiState.isDeleting,
-                    onClick = {
-                        haptic.performHapticFeedback(
-                            if (uiState.isPinned) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
-                        )
-                        onTogglePin()
-                    },
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    PinButton(
+                        pinned = uiState.isPinned,
+                        enabled = !uiState.isDeleting,
+                        onClick = {
+                            haptic.performHapticFeedback(
+                                if (uiState.isPinned) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
+                            )
+                            onTogglePin()
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    WatchButton(
+                        watching = uiState.isWatched,
+                        enabled = !uiState.isDeleting,
+                        onClick = {
+                            haptic.performHapticFeedback(
+                                if (uiState.isWatched) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
+                            )
+                            onToggleWatch()
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                AnimatedVisibility(
+                    visible = uiState.isWatched,
+                    enter = fadeIn(motion.fastEffects) + expandVertically(motion.fastSpatialSize),
+                    exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+                ) {
+                    val intervalLabel = stringResource(uiState.watchInterval.shortLabelRes)
+                    Text(
+                        text = stringResource(R.string.watch_detail_cadence_caption, intervalLabel),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button, onClick = onOpenWatchSettings)
+                            .padding(vertical = 2.dp),
+                    )
+                }
             }
         }
 
@@ -554,6 +652,36 @@ private fun DetailBody(
 }
 
 private enum class DetailLoadMode { LOADING, ERROR, READY }
+
+private fun openDetailNotificationSettings(context: Context): Boolean {
+    val notificationSettings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    }
+    if (openExternalIntent(context, notificationSettings)) return true
+    val appDetails = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = Uri.fromParts("package", context.packageName, null)
+    }
+    return openExternalIntent(context, appDetails)
+}
+
+private fun shouldShowDetailNotificationRationale(context: Context): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        context.findActivity()?.let { activity ->
+            ActivityCompat.shouldShowRequestPermissionRationale(
+                activity,
+                Manifest.permission.POST_NOTIFICATIONS,
+            )
+        } ?: false
+    } else {
+        false
+    }
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 
 
 

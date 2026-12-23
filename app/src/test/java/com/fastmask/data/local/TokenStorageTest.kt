@@ -474,6 +474,8 @@ class TokenStorageTest {
             exportCache = exportCache,
             maskCache = maskCache,
             pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true),
+            watchedMasksStore = mockk<WatchedMasksStore>(relaxed = true),
+            watchedMaskSyncScheduler = com.fastmask.testutil.FakeWatchedMaskSyncScheduler(),
             widgetSetting = com.fastmask.testutil.FakeWidgetSetting(),
             ioDispatcher = dispatcher,
         )

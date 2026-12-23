@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_watched">Obserwowane</string>
+    <string name="action_watch">Obserwuj</string>
+    <string name="action_watching">Obserwowana</string>
+    <string name="watch_detail_cadence_caption">Sprawdzanie co %1$s w tle · Zmień w Ustawieniach</string>
+    <string name="watch_interval_15m">15 minut</string>
+    <string name="watch_interval_30m">30 minut</string>
+    <string name="watch_interval_1h">1 godzina</string>
+    <string name="watch_interval_3h">3 godziny</string>
+    <string name="watch_interval_15m_short">15 min</string>
+    <string name="watch_interval_30m_short">30 min</string>
+    <string name="watch_interval_1h_short">1 godz.</string>
+    <string name="watch_interval_3h_short">3 godz.</string>
+    <string name="watch_channel_name">Powiadomienia obserwowanych masek</string>
+    <string name="watch_channel_description">Informuje, gdy obserwowana maska otrzyma nową wiadomość.</string>
+    <string name="watch_alert_title">Nowa aktywność na obserwowanej masce</string>
+    <string name="watch_alert_body_locked">Otwórz FastMask, aby zobaczyć szczegóły</string>
+    <string name="watch_alert_body_labeled">%1$s · Otrzymano nową wiadomość</string>
+    <string name="watch_alert_action_disable">Wyłącz maskę</string>
+    <string name="watch_notification_rationale_title">Włącz powiadomienia obserwowania</string>
+    <string name="watch_notification_rationale_message">Zezwól na powiadomienia, aby FastMask mógł informować Cię o nowych wiadomościach na obserwowanych maskach.</string>
+    <string name="settings_watch_alerts_section">Powiadomienia obserwowanych masek</string>
+    <string name="settings_watch_alerts_title">Powiadomienia obserwowanych masek</string>
+    <string name="settings_watch_alerts_on_none">Włączone · Brak obserwowanych masek</string>
+    <string name="settings_watch_alerts_on_count">Włączone · Obserwowane: %1$d</string>
+    <string name="settings_watch_alerts_off">Wyłączone · Stuknij, aby zezwolić na powiadomienia</string>
+    <string name="settings_watch_interval_title">Częstotliwość sprawdzania</string>
+</resources>

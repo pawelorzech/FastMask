@@ -312,6 +312,9 @@ fun FastMaskNavHost(
                     navController.postToList(ListResult.Archived(id, previousState))
                     navController.popBackStack()
                 },
+                onNavigateToSettings = {
+                    navController.navigate(NavRoutes.SETTINGS) { launchSingleTop = true }
+                },
                 onSignInFromBanner = {
                     navController.resetTo(NavRoutes.login(modal = false))
                 },

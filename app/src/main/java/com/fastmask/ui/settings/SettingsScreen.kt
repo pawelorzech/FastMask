@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.SwipeLeft
 import androidx.compose.material.icons.outlined.SwipeRight
@@ -85,11 +86,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.fastmask.BuildConfig
 import com.fastmask.R
 import com.fastmask.ui.common.ContentWidth
+import com.fastmask.ui.common.labelRes
 import com.fastmask.ui.common.readableWidth
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.ProFeature
 import com.fastmask.domain.model.SwipeAction
+import com.fastmask.domain.model.WatchInterval
 import com.fastmask.core.platform.csvShareIntent
 import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.quickmask.QuickAccessPinning
@@ -120,6 +123,8 @@ internal data class SettingsViewState(
     val widgetShowAddresses: Boolean? = false,
     val swipeStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
     val swipeEndToStart: SwipeAction = SwipeAction.DEFAULT_END_TO_START,
+    val watchInterval: WatchInterval = WatchInterval.DEFAULT,
+    val watchedCount: Int = 0,
     val showNotificationRationale: Boolean = false,
     val selectedLanguage: Language? = null,
     val exportInFlight: Boolean = false,
@@ -147,6 +152,7 @@ internal class SettingsCallbacks(
     val onWidgetShowAddressesToggled: (Boolean) -> Unit = {},
     val onSwipeStartToEndSelected: (SwipeAction) -> Unit = {},
     val onSwipeEndToStartSelected: (SwipeAction) -> Unit = {},
+    val onWatchIntervalSelected: (WatchInterval) -> Unit = {},
     val onQuickMaskNotificationsClick: () -> Unit = {},
     val onNotificationRationaleConfirmed: () -> Unit = {},
     val onNotificationRationaleDismissed: () -> Unit = {},
@@ -168,6 +174,8 @@ fun SettingsScreen(
     val widgetShowAddresses by viewModel.widgetShowAddresses.collectAsStateWithLifecycle()
     val swipeStartToEnd by viewModel.swipeStartToEnd.collectAsStateWithLifecycle()
     val swipeEndToStart by viewModel.swipeEndToStart.collectAsStateWithLifecycle()
+    val watchInterval by viewModel.watchInterval.collectAsStateWithLifecycle()
+    val watchedCount by viewModel.watchedCount.collectAsStateWithLifecycle()
     val crashReportingEnabled by viewModel.crashReportingEnabled.collectAsStateWithLifecycle()
     val quickMaskNotificationsEnabled by viewModel.quickMaskNotificationsEnabled.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -263,6 +271,8 @@ fun SettingsScreen(
             widgetShowAddresses = widgetShowAddresses,
             swipeStartToEnd = swipeStartToEnd,
             swipeEndToStart = swipeEndToStart,
+            watchInterval = watchInterval,
+            watchedCount = watchedCount,
             showNotificationRationale = uiState.pendingNotificationRationale != null,
             selectedLanguage = uiState.selectedLanguage,
             exportInFlight = uiState.exportInFlight,
@@ -323,6 +333,7 @@ fun SettingsScreen(
             onWidgetShowAddressesToggled = viewModel::onWidgetShowAddressesToggled,
             onSwipeStartToEndSelected = viewModel::onSwipeStartToEndSelected,
             onSwipeEndToStartSelected = viewModel::onSwipeEndToStartSelected,
+            onWatchIntervalSelected = viewModel::onWatchIntervalSelected,
             onQuickMaskNotificationsClick = {
                 viewModel.onQuickMaskNotificationsClick(shouldShowNotificationRationale(context))
             },
@@ -349,6 +360,7 @@ internal fun SettingsContent(
     val endToStartIcon = if (rtl) Icons.Outlined.SwipeRight else Icons.Outlined.SwipeLeft
     var showSwipeStartToEndDialog by rememberSaveable { mutableStateOf(false) }
     var showSwipeEndToStartDialog by rememberSaveable { mutableStateOf(false) }
+    var showWatchIntervalDialog by rememberSaveable { mutableStateOf(false) }
     var showLockUnavailableDialog by rememberSaveable { mutableStateOf(false) }
     var showLogoutDialog by rememberSaveable { mutableStateOf(false) }
     var showLicensesDialog by rememberSaveable { mutableStateOf(false) }
@@ -400,6 +412,17 @@ internal fun SettingsContent(
                 showSwipeEndToStartDialog = false
             },
             onDismiss = { showSwipeEndToStartDialog = false },
+        )
+    }
+
+    if (showWatchIntervalDialog) {
+        WatchIntervalPickerDialog(
+            selected = state.watchInterval,
+            onSelect = {
+                callbacks.onWatchIntervalSelected(it)
+                showWatchIntervalDialog = false
+            },
+            onDismiss = { showWatchIntervalDialog = false },
         )
     }
 
@@ -835,6 +858,49 @@ internal fun SettingsContent(
                         trailing = { ChevronIcon() },
                         enabled = !state.isDemo,
                         onClick = callbacks.onQuickMaskNotificationsClick,
+                    )
+                }
+            }
+
+            SettingsSection(title = stringResource(R.string.settings_watch_alerts_section)) {
+                add { index, count ->
+                    SettingsRow(
+                        index = index,
+                        count = count,
+                        label = stringResource(R.string.settings_watch_alerts_title),
+                        supporting = when {
+                            !state.quickMaskNotificationsEnabled ->
+                                stringResource(R.string.settings_watch_alerts_off)
+                            state.watchedCount == 0 ->
+                                stringResource(R.string.settings_watch_alerts_on_none)
+                            else ->
+                                stringResource(R.string.settings_watch_alerts_on_count, state.watchedCount)
+                        },
+                        leading = {
+                            Icon(
+                                imageVector = if (state.quickMaskNotificationsEnabled) {
+                                    Icons.Outlined.Notifications
+                                } else {
+                                    Icons.Outlined.NotificationsOff
+                                },
+                                contentDescription = null,
+                            )
+                        },
+                        trailing = { ChevronIcon() },
+                        enabled = !state.isDemo,
+                        onClick = callbacks.onQuickMaskNotificationsClick,
+                    )
+                }
+                add { index, count ->
+                    SettingsRow(
+                        index = index,
+                        count = count,
+                        label = stringResource(R.string.settings_watch_interval_title),
+                        supporting = stringResource(state.watchInterval.labelRes),
+                        leading = { Icon(Icons.Outlined.Schedule, contentDescription = null) },
+                        trailing = { ChevronIcon() },
+                        enabled = !state.isDemo,
+                        onClick = { showWatchIntervalDialog = true },
                     )
                 }
             }

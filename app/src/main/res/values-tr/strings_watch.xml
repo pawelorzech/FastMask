@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_watched">İzlenen</string>
+    <string name="action_watch">İzle</string>
+    <string name="action_watching">İzleniyor</string>
+    <string name="watch_detail_cadence_caption">Arka planda her %1$s kontrol edilir · Ayarlardan değiştirin</string>
+    <string name="watch_interval_15m">15 dakika</string>
+    <string name="watch_interval_30m">30 dakika</string>
+    <string name="watch_interval_1h">1 saat</string>
+    <string name="watch_interval_3h">3 saat</string>
+    <string name="watch_interval_15m_short">15 dk</string>
+    <string name="watch_interval_30m_short">30 dk</string>
+    <string name="watch_interval_1h_short">1 sa</string>
+    <string name="watch_interval_3h_short">3 sa</string>
+    <string name="watch_channel_name">İzlenen maske uyarıları</string>
+    <string name="watch_channel_description">İzlenen bir maskeye yeni e-posta geldiğinde bildirim verir.</string>
+    <string name="watch_alert_title">İzlenen bir maskede yeni etkinlik</string>
+    <string name="watch_alert_body_locked">Ayrıntıları görmek için FastMask uygulamasını açın</string>
+    <string name="watch_alert_body_labeled">%1$s · Yeni e-posta alındı</string>
+    <string name="watch_alert_action_disable">Maskeyi devre dışı bırak</string>
+    <string name="watch_notification_rationale_title">İzleme uyarılarını aç</string>
+    <string name="watch_notification_rationale_message">İzlenen bir maskeye yeni e-posta geldiğinde FastMask uygulamasının sizi uyarabilmesi için bildirimlere izin verin.</string>
+    <string name="settings_watch_alerts_section">İzlenen maske uyarıları</string>
+    <string name="settings_watch_alerts_title">İzlenen maske uyarıları</string>
+    <string name="settings_watch_alerts_on_none">Açık · İzlenen maske yok</string>
+    <string name="settings_watch_alerts_on_count">Açık · %1$d izleniyor</string>
+    <string name="settings_watch_alerts_off">Kapalı · Bildirimlere izin vermek için dokunun</string>
+    <string name="settings_watch_interval_title">Kontrol aralığı</string>
+</resources>

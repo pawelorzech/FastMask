@@ -12,10 +12,12 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.SwipeAction
+import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.SwipeActionSetting
+import com.fastmask.domain.repository.WatchSettings
 import com.fastmask.domain.repository.WidgetSetting
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.delay
@@ -45,7 +47,7 @@ private const val READ_RETRY_MS = 5_000L
 @Singleton
 class SettingsDataStore @Inject constructor(
     @ApplicationContext private val context: Context
-) : NotificationPromptSetting, AccentSetting, MaskSortSetting, WidgetSetting, SwipeActionSetting {
+) : NotificationPromptSetting, AccentSetting, MaskSortSetting, WidgetSetting, SwipeActionSetting, WatchSettings {
 
     private val accentKey = stringPreferencesKey("accent")
 
@@ -156,6 +158,21 @@ class SettingsDataStore @Inject constructor(
     override suspend fun setQuickMaskUsed(used: Boolean) {
         context.settingsDataStore.edit { preferences ->
             preferences[quickMaskUsedKey] = used
+        }
+    }
+
+    private val watchCheckIntervalKey = stringPreferencesKey("watch_check_interval")
+
+    override val checkInterval: Flow<WatchInterval> = context.settingsDataStore.data
+        .map { preferences -> WatchInterval.fromName(preferences[watchCheckIntervalKey]) }
+        .distinctUntilChanged()
+
+    override suspend fun currentCheckInterval(): WatchInterval =
+        WatchInterval.fromName(context.settingsDataStore.data.first()[watchCheckIntervalKey])
+
+    override suspend fun setCheckInterval(interval: WatchInterval) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[watchCheckIntervalKey] = interval.name
         }
     }
 }

@@ -8,15 +8,24 @@ import com.fastmask.R
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.MaskedEmailMetadata
+import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.UpdateMaskedEmailParams
+import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.MaskedEmailRepository
+import com.fastmask.domain.repository.NotificationPromptSetting
+import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.PinnedMasksRepository
+import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.WatchSettings
+import com.fastmask.domain.repository.WatchedMasksRepository
+import com.fastmask.quickmask.QuickMaskPolicy
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.ui.common.UiErrors
 import com.fastmask.ui.common.trimmedIfChangedFrom
 import com.fastmask.core.QuietWriteFailure
 import com.fastmask.core.SingleFlight
+import com.fastmask.core.runSuspendCatching
 import com.fastmask.ui.routes.NavRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +47,11 @@ class MaskedEmailDetailViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val maskedEmailRepository: MaskedEmailRepository,
     private val pinnedMasksRepository: PinnedMasksRepository,
+    private val watchedMasksRepository: WatchedMasksRepository,
+    private val watchSettings: WatchSettings,
+    private val sessionRepository: SessionRepository,
+    private val notificationPromptSetting: NotificationPromptSetting,
+    private val notificationStatusProvider: NotificationStatusProvider,
 ) : ViewModel() {
 
     private var currentEmailId: String = savedStateHandle.get<String>(NavRoutes.ARG_EMAIL_ID).orEmpty()
@@ -90,6 +104,23 @@ class MaskedEmailDetailViewModel @Inject constructor(
                 if (id == currentEmailId) {
                     _uiState.update { if (it.isPinned == isPinned) it else it.copy(isPinned = isPinned) }
                 }
+            }
+        }
+        viewModelScope.launch {
+            combine(
+                currentEmailIdFlow,
+                watchedMasksRepository.watchedIds,
+            ) { id, watchedIds ->
+                id to (id.isNotEmpty() && id in watchedIds)
+            }.distinctUntilChanged().collect { (id, isWatched) ->
+                if (id == currentEmailId) {
+                    _uiState.update { if (it.isWatched == isWatched) it else it.copy(isWatched = isWatched) }
+                }
+            }
+        }
+        viewModelScope.launch {
+            watchSettings.checkInterval.collect { interval ->
+                _uiState.update { if (it.watchInterval == interval) it else it.copy(watchInterval = interval) }
             }
         }
     }
@@ -397,6 +428,72 @@ class MaskedEmailDetailViewModel @Inject constructor(
         }
     }
 
+    fun toggleWatch(shouldShowRationale: Boolean = false) {
+        val targetId = currentEmailId
+        val email = _uiState.value.email ?: return
+        if (targetId.isEmpty() || email.state == EmailState.DELETED) return
+        viewModelScope.launch(QuietWriteFailure) {
+            val nowWatched = watchedMasksRepository.toggleWatched(
+                id = targetId,
+                lastMessageAt = email.lastMessageAt,
+            )
+            if (nowWatched) {
+                maybeOfferNotificationRationale(shouldShowRationale)
+            }
+        }
+    }
+
+    private suspend fun maybeOfferNotificationRationale(shouldShowRationale: Boolean) {
+        if (sessionRepository.current() != Session.ACCOUNT) return
+        val status = notificationStatusProvider.currentStatus()
+        if (status.canPost) return
+        val sdkInt = if (status.requiresRuntimePermission) {
+            QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK
+        } else {
+            QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK - 1
+        }
+        val alreadyAsked = runSuspendCatching { notificationPromptSetting.notificationPromptShown() }
+            .getOrDefault(true)
+        val action = when (
+            QuickMaskPolicy.resolveSettingsNotificationAction(
+                sdkInt = sdkInt,
+                canPost = status.canPost,
+                postPermissionGranted = status.postPermissionGranted,
+                alreadyAsked = alreadyAsked,
+                shouldShowRationale = shouldShowRationale,
+            )
+        ) {
+            QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION ->
+                WatchNotificationRationaleAction.REQUEST_PERMISSION
+            QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
+                WatchNotificationRationaleAction.OPEN_SETTINGS
+        }
+        _uiState.update { it.copy(pendingNotificationRationale = action) }
+    }
+
+    fun onWatchNotificationRationaleConfirmed() {
+        val action = _uiState.value.pendingNotificationRationale ?: return
+        _uiState.update { it.copy(pendingNotificationRationale = null) }
+        viewModelScope.launch {
+            when (action) {
+                WatchNotificationRationaleAction.REQUEST_PERMISSION ->
+                    _events.send(MaskedEmailDetailEvent.RequestNotificationPermission)
+                WatchNotificationRationaleAction.OPEN_SETTINGS ->
+                    _events.send(MaskedEmailDetailEvent.OpenNotificationSettings)
+            }
+        }
+    }
+
+    fun onWatchNotificationRationaleDismissed() {
+        _uiState.update { it.copy(pendingNotificationRationale = null) }
+    }
+
+    fun onNotificationPermissionLaunched() {
+        viewModelScope.launch(QuietWriteFailure) {
+            notificationPromptSetting.setNotificationPromptShown(true)
+        }
+    }
+
     fun enable() = updateState(EmailState.ENABLED)
 
     fun disable() = updateState(EmailState.DISABLED)
@@ -519,6 +616,9 @@ class MaskedEmailDetailViewModel @Inject constructor(
                 onSuccess = {
                     if (targetId != currentEmailId || requestGeneration != generation) return@fold
                     lastFailedOperation = null
+                    viewModelScope.launch(QuietWriteFailure) {
+                        watchedMasksRepository.setWatched(targetId, watched = false)
+                    }
                     // Carry the pre-archive state so Undo restores it exactly: a DISABLED
                     // mask must not come back accepting mail.
                     _events.send(MaskedEmailDetailEvent.Deleted(id = targetId, previousState = previousState))
@@ -550,6 +650,9 @@ data class MaskedEmailDetailUiState(
     val updateOperation: MaskedEmailDetailUpdate? = null,
     val isDeleting: Boolean = false,
     val isPinned: Boolean = false,
+    val isWatched: Boolean = false,
+    val watchInterval: WatchInterval = WatchInterval.DEFAULT,
+    val pendingNotificationRationale: WatchNotificationRationaleAction? = null,
     val email: MaskedEmail? = null,
     val isEditing: Boolean = false,
     val editedDescription: String = "",
@@ -585,9 +688,16 @@ enum class MaskedEmailDetailUpdate {
     SAVE_CHANGES,
 }
 
+enum class WatchNotificationRationaleAction {
+    REQUEST_PERMISSION,
+    OPEN_SETTINGS,
+}
+
 sealed class MaskedEmailDetailEvent {
     data object Updated : MaskedEmailDetailEvent()
     data class Deleted(val id: String, val previousState: EmailState) : MaskedEmailDetailEvent()
+    data object RequestNotificationPermission : MaskedEmailDetailEvent()
+    data object OpenNotificationSettings : MaskedEmailDetailEvent()
 }
 
 private const val KEY_EDITING = "isEditing"

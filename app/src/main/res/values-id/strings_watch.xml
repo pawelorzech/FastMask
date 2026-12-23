@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_watched">Dipantau</string>
+    <string name="action_watch">Pantau</string>
+    <string name="action_watching">Memantau</string>
+    <string name="watch_detail_cadence_caption">Memeriksa setiap %1$s di latar belakang · Ubah di Setelan</string>
+    <string name="watch_interval_15m">15 menit</string>
+    <string name="watch_interval_30m">30 menit</string>
+    <string name="watch_interval_1h">1 jam</string>
+    <string name="watch_interval_3h">3 jam</string>
+    <string name="watch_interval_15m_short">15 mnt</string>
+    <string name="watch_interval_30m_short">30 mnt</string>
+    <string name="watch_interval_1h_short">1 jam</string>
+    <string name="watch_interval_3h_short">3 jam</string>
+    <string name="watch_channel_name">Peringatan mask yang dipantau</string>
+    <string name="watch_channel_description">Memberi tahu saat mask yang dipantau menerima email baru.</string>
+    <string name="watch_alert_title">Aktivitas baru pada mask yang dipantau</string>
+    <string name="watch_alert_body_locked">Buka FastMask untuk melihat detail</string>
+    <string name="watch_alert_body_labeled">%1$s · Email baru diterima</string>
+    <string name="watch_alert_action_disable">Nonaktifkan mask</string>
+    <string name="watch_notification_rationale_title">Aktifkan peringatan pantauan</string>
+    <string name="watch_notification_rationale_message">Izinkan notifikasi agar FastMask dapat memberi tahu Anda saat mask yang dipantau menerima email baru.</string>
+    <string name="settings_watch_alerts_section">Peringatan mask yang dipantau</string>
+    <string name="settings_watch_alerts_title">Peringatan mask yang dipantau</string>
+    <string name="settings_watch_alerts_on_none">Aktif · Belum ada mask yang dipantau</string>
+    <string name="settings_watch_alerts_on_count">Aktif · %1$d dipantau</string>
+    <string name="settings_watch_alerts_off">Nonaktif · Ketuk untuk mengizinkan notifikasi</string>
+    <string name="settings_watch_interval_title">Interval pemeriksaan</string>
+</resources>

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_watched">En seguimiento</string>
+    <string name="action_watch">Seguir</string>
+    <string name="action_watching">Siguiendo</string>
+    <string name="watch_detail_cadence_caption">Comprobando cada %1$s en segundo plano · Cambiar en Ajustes</string>
+    <string name="watch_interval_15m">15 minutos</string>
+    <string name="watch_interval_30m">30 minutos</string>
+    <string name="watch_interval_1h">1 hora</string>
+    <string name="watch_interval_3h">3 horas</string>
+    <string name="watch_interval_15m_short">15 min</string>
+    <string name="watch_interval_30m_short">30 min</string>
+    <string name="watch_interval_1h_short">1 h</string>
+    <string name="watch_interval_3h_short">3 h</string>
+    <string name="watch_channel_name">Alertas de máscaras seguidas</string>
+    <string name="watch_channel_description">Avisa cuando una máscara seguida recibe correo nuevo.</string>
+    <string name="watch_alert_title">Nueva actividad en una máscara seguida</string>
+    <string name="watch_alert_body_locked">Abre FastMask para ver los detalles</string>
+    <string name="watch_alert_body_labeled">%1$s · Nuevo correo recibido</string>
+    <string name="watch_alert_action_disable">Desactivar máscara</string>
+    <string name="watch_notification_rationale_title">Activar alertas de seguimiento</string>
+    <string name="watch_notification_rationale_message">Permite las notificaciones para que FastMask te avise cuando una máscara seguida reciba correo nuevo.</string>
+    <string name="settings_watch_alerts_section">Alertas de máscaras seguidas</string>
+    <string name="settings_watch_alerts_title">Alertas de máscaras seguidas</string>
+    <string name="settings_watch_alerts_on_none">Activado · Ninguna máscara seguida</string>
+    <string name="settings_watch_alerts_on_count">Activado · %1$d en seguimiento</string>
+    <string name="settings_watch_alerts_off">Desactivado · Toca para permitir notificaciones</string>
+    <string name="settings_watch_interval_title">Intervalo de comprobación</string>
+</resources>

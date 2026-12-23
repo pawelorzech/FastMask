@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_watched">監視中</string>
+    <string name="action_watch">監視する</string>
+    <string name="action_watching">監視中</string>
+    <string name="watch_detail_cadence_caption">バックグラウンドで %1$s ごとに確認 · 設定で変更</string>
+    <string name="watch_interval_15m">15 分</string>
+    <string name="watch_interval_30m">30 分</string>
+    <string name="watch_interval_1h">1 時間</string>
+    <string name="watch_interval_3h">3 時間</string>
+    <string name="watch_interval_15m_short">15 分</string>
+    <string name="watch_interval_30m_short">30 分</string>
+    <string name="watch_interval_1h_short">1 時間</string>
+    <string name="watch_interval_3h_short">3 時間</string>
+    <string name="watch_channel_name">監視中マスクの通知</string>
+    <string name="watch_channel_description">監視中のマスクに新しいメールが届いたときに通知します。</string>
+    <string name="watch_alert_title">監視中のマスクに新しいアクティビティ</string>
+    <string name="watch_alert_body_locked">FastMask を開いて詳細を確認</string>
+    <string name="watch_alert_body_labeled">%1$s · 新着メールを受信</string>
+    <string name="watch_alert_action_disable">マスクを無効化</string>
+    <string name="watch_notification_rationale_title">監視通知をオンにする</string>
+    <string name="watch_notification_rationale_message">監視中のマスクに新しいメールが届いたときに FastMask が通知できるよう、通知を許可してください。</string>
+    <string name="settings_watch_alerts_section">監視中マスクの通知</string>
+    <string name="settings_watch_alerts_title">監視中マスクの通知</string>
+    <string name="settings_watch_alerts_on_none">オン · 監視中のマスクはありません</string>
+    <string name="settings_watch_alerts_on_count">オン · %1$d 件を監視中</string>
+    <string name="settings_watch_alerts_off">オフ · タップして通知を許可</string>
+    <string name="settings_watch_interval_title">確認間隔</string>
+</resources>

@@ -321,6 +321,7 @@ fun MasksWorkspace(
                             },
                             onSignInFromBanner = onSignInFromBanner,
                             onReauthenticate = onReauthenticate,
+                            onNavigateToSettings = onNavigateToSettings,
                             showBackButton = detailStandsAlone,
                             showDemoBanner = detailStandsAlone,
                             viewModel = detailVm,

@@ -87,6 +87,7 @@ class MaskedEmailListPerformanceTest {
             session,
             FakeMaskSortSetting(),
             FakePinnedMasksRepository(),
+            com.fastmask.testutil.FakeWatchedMasksRepository(),
             FakeSwipeActionSetting(),
             SavedStateHandle(),
             bgDispatcher,

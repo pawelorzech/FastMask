@@ -74,6 +74,9 @@ class SettingsLifecycleUiTest {
             notificationStatusProvider = FakeNotificationStatusProvider(),
             widgetSetting = FakeWidgetSetting(),
             swipeActionSetting = FakeSwipeActionSetting(),
+            watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            watchedMaskSyncScheduler = com.fastmask.testutil.FakeWatchedMaskSyncScheduler(),
         )
         val lifecycleOwner = TestLifecycleOwner(Lifecycle.State.STARTED)
 

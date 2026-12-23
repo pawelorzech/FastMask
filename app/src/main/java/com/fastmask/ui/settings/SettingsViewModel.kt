@@ -14,6 +14,7 @@ import com.fastmask.ui.pro.PRO_SOURCE_SETTINGS
 import com.fastmask.domain.model.ProStatus
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.SwipeAction
+import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.ExportOutcome
@@ -25,6 +26,9 @@ import com.fastmask.domain.repository.ProRepository
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SwipeActionSetting
+import com.fastmask.domain.repository.WatchSettings
+import com.fastmask.domain.repository.WatchedMaskSyncScheduler
+import com.fastmask.domain.repository.WatchedMasksRepository
 import com.fastmask.domain.repository.WidgetSetting
 import com.fastmask.core.QuietWriteFailure
 import com.fastmask.core.runSuspendCatching
@@ -37,6 +41,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -59,6 +64,9 @@ class SettingsViewModel @Inject constructor(
     private val notificationStatusProvider: NotificationStatusProvider,
     private val widgetSetting: WidgetSetting,
     private val swipeActionSetting: SwipeActionSetting,
+    private val watchSettings: WatchSettings,
+    private val watchedMasksRepository: WatchedMasksRepository,
+    private val watchedMaskSyncScheduler: WatchedMaskSyncScheduler,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -113,6 +121,29 @@ class SettingsViewModel @Inject constructor(
 
     fun onSwipeEndToStartSelected(action: SwipeAction) {
         viewModelScope.launch(QuietWriteFailure) { swipeActionSetting.setSwipeEndToStart(action) }
+    }
+
+    val watchInterval: StateFlow<WatchInterval> = watchSettings.checkInterval.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = WatchInterval.DEFAULT,
+    )
+
+    val watchedCount: StateFlow<Int> = watchedMasksRepository.watchedIds
+        .map { it.size }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = 0,
+        )
+
+    fun onWatchIntervalSelected(interval: WatchInterval) {
+        viewModelScope.launch(QuietWriteFailure) {
+            watchSettings.setCheckInterval(interval)
+            if (session.value == Session.ACCOUNT && watchedMasksRepository.currentWatermarks().isNotEmpty()) {
+                watchedMaskSyncScheduler.schedule(interval)
+            }
+        }
     }
 
     /** Null until DataStore emits, so an opted-out user never sees the switch ON on the first frame. */

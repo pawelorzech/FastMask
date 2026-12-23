@@ -41,12 +41,37 @@ class MaskedEmailDetailViewModelTest {
         repo: FakeMaskedEmailRepository,
         emailId: String = "m1",
         pinnedRepo: FakePinnedMasksRepository = FakePinnedMasksRepository(),
+        watchedRepo: com.fastmask.testutil.FakeWatchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+        watchSettings: com.fastmask.testutil.FakeWatchSettings = com.fastmask.testutil.FakeWatchSettings(),
+        sessionRepo: com.fastmask.testutil.FakeSessionRepository = com.fastmask.testutil.FakeSessionRepository(initial = com.fastmask.domain.model.Session.ACCOUNT),
+        notificationPromptSetting: com.fastmask.testutil.FakeNotificationPromptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(),
+        notificationStatusProvider: com.fastmask.testutil.FakeNotificationStatusProvider = com.fastmask.testutil.FakeNotificationStatusProvider(),
     ) =
         MaskedEmailDetailViewModel(
             savedStateHandle = SavedStateHandle(mapOf("emailId" to emailId)),
             maskedEmailRepository = repo,
             pinnedMasksRepository = pinnedRepo,
+            watchedMasksRepository = watchedRepo,
+            watchSettings = watchSettings,
+            sessionRepository = sessionRepo,
+            notificationPromptSetting = notificationPromptSetting,
+            notificationStatusProvider = notificationStatusProvider,
         )
+
+    private fun detailVm(
+        handle: SavedStateHandle,
+        repo: com.fastmask.domain.repository.MaskedEmailRepository,
+        pinnedRepo: FakePinnedMasksRepository = FakePinnedMasksRepository(),
+    ) = MaskedEmailDetailViewModel(
+        savedStateHandle = handle,
+        maskedEmailRepository = repo,
+        pinnedMasksRepository = pinnedRepo,
+        watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+        watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+        sessionRepository = com.fastmask.testutil.FakeSessionRepository(initial = com.fastmask.domain.model.Session.ACCOUNT),
+        notificationPromptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(),
+        notificationStatusProvider = com.fastmask.testutil.FakeNotificationStatusProvider(),
+    )
 
     // --- clearing fields (regression: cleared fields silently reverted) ----
 
@@ -642,11 +667,11 @@ class MaskedEmailDetailViewModelTest {
         val handle = SavedStateHandle(mapOf("emailId" to "m1"))
         val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
         val pinnedRepo = FakePinnedMasksRepository()
-        val first = MaskedEmailDetailViewModel(handle, repo, pinnedRepo)
+        val first = detailVm(handle, repo, pinnedRepo)
         advanceUntilIdle()
 
         first.startEditing()
-        val restored = MaskedEmailDetailViewModel(handle, repo, pinnedRepo)
+        val restored = detailVm(handle, repo, pinnedRepo)
 
         assertEquals(true, restored.uiState.value.isEditing)
     }
@@ -848,14 +873,14 @@ class MaskedEmailDetailViewModelTest {
             ),
         )
         val pinnedRepo = FakePinnedMasksRepository()
-        val first = MaskedEmailDetailViewModel(handle, repo, pinnedRepo)
+        val first = detailVm(handle, repo, pinnedRepo)
         advanceUntilIdle()
         first.startEditing()
         first.onDescriptionChange("unsaved note")
         first.onForDomainChange("draft.example")
         first.onUrlChange("")
 
-        val restored = MaskedEmailDetailViewModel(handle, repo, pinnedRepo)
+        val restored = detailVm(handle, repo, pinnedRepo)
         advanceUntilIdle()
 
         assertEquals(true, restored.uiState.value.isEditing)
@@ -1009,7 +1034,7 @@ class MaskedEmailDetailViewModelTest {
     fun `archive reports the state the mask had before the request`() = runTest {
         val inner = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.DISABLED)))
         val repo = ArchiveHookRepository(inner)
-        val viewModel = MaskedEmailDetailViewModel(
+        val viewModel = detailVm(
             SavedStateHandle(mapOf("emailId" to "m1")),
             repo,
             FakePinnedMasksRepository(),

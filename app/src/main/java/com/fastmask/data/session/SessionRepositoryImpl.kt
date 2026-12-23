@@ -7,9 +7,11 @@ import com.fastmask.data.local.ExportCache
 import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.PinnedMasksStore
 import com.fastmask.data.local.TokenStorage
+import com.fastmask.data.local.WatchedMasksStore
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.domain.repository.WidgetSetting
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlin.coroutines.cancellation.CancellationException
@@ -32,6 +34,8 @@ class SessionRepositoryImpl @Inject constructor(
     private val exportCache: ExportCache,
     private val maskCache: MaskedEmailCache,
     private val pinnedMasksStore: PinnedMasksStore,
+    private val watchedMasksStore: WatchedMasksStore,
+    private val watchedMaskSyncScheduler: WatchedMaskSyncScheduler,
     private val widgetSetting: WidgetSetting,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : SessionRepository {
@@ -118,6 +122,8 @@ class SessionRepositoryImpl @Inject constructor(
         exportCache.clear()
         maskCache.clear()
         runSuspendCatching { pinnedMasksStore.clear() }
+        runSuspendCatching { watchedMasksStore.clear() }
+        runSuspendCatching { watchedMaskSyncScheduler.cancel() }
         runSuspendCatching { widgetSetting.setShowAddresses(false) }
     }
 

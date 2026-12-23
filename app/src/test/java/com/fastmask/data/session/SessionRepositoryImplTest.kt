@@ -58,6 +58,8 @@ class SessionRepositoryImplTest {
     }
     private val maskCache = mockk<MaskedEmailCache>(relaxed = true)
     private val pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true)
+    private val watchedMasksStore = mockk<com.fastmask.data.local.WatchedMasksStore>(relaxed = true)
+    private val watchedMaskSyncScheduler = com.fastmask.testutil.FakeWatchedMaskSyncScheduler()
     private val widgetSetting = FakeWidgetSetting(show = true)
     private val demoRepository = DemoMaskedEmailRepositoryImpl()
 
@@ -77,6 +79,8 @@ class SessionRepositoryImplTest {
         exportCache = exportCache,
         maskCache = maskCache,
         pinnedMasksStore = pinnedMasksStore,
+        watchedMasksStore = watchedMasksStore,
+        watchedMaskSyncScheduler = watchedMaskSyncScheduler,
         widgetSetting = widgetSetting,
         ioDispatcher = UnconfinedTestDispatcher(),
     )
@@ -355,5 +359,17 @@ class SessionRepositoryImplTest {
         verify(exactly = 0) { jmapApi.clearSession() }
         assertTrue(hasToken)
         assertEquals(Session.ACCOUNT, repository.session.value)
+    }
+
+    @Test
+    fun `sign out clears watched masks and cancels scheduled background sync`() = runTest {
+        hasToken = true
+        val repository = repository()
+        assertEquals(Session.ACCOUNT, repository.current())
+
+        repository.signOut()
+
+        coVerify(exactly = 1) { watchedMasksStore.clear() }
+        assertEquals(1, watchedMaskSyncScheduler.cancelCalls)
     }
 }

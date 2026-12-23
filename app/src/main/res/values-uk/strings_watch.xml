@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_watched">Відстежувані</string>
+    <string name="action_watch">Відстежувати</string>
+    <string name="action_watching">Відстежується</string>
+    <string name="watch_detail_cadence_caption">Перевірка кожні %1$s у фоні · Змінити в Налаштуваннях</string>
+    <string name="watch_interval_15m">15 хвилин</string>
+    <string name="watch_interval_30m">30 хвилин</string>
+    <string name="watch_interval_1h">1 година</string>
+    <string name="watch_interval_3h">3 години</string>
+    <string name="watch_interval_15m_short">15 хв</string>
+    <string name="watch_interval_30m_short">30 хв</string>
+    <string name="watch_interval_1h_short">1 год</string>
+    <string name="watch_interval_3h_short">3 год</string>
+    <string name="watch_channel_name">Сповіщення відстежуваних масок</string>
+    <string name="watch_channel_description">Повідомляє, коли на відстежувану маску надходить новий лист.</string>
+    <string name="watch_alert_title">Нова активність на відстежуваній масці</string>
+    <string name="watch_alert_body_locked">Відкрийте FastMask, щоб переглянути деталі</string>
+    <string name="watch_alert_body_labeled">%1$s · Отримано новий лист</string>
+    <string name="watch_alert_action_disable">Вимкнути маску</string>
+    <string name="watch_notification_rationale_title">Увімкнути сповіщення відстеження</string>
+    <string name="watch_notification_rationale_message">Дозвольте сповіщення, щоб FastMask міг попереджати вас про нові листи на відстежуваних масках.</string>
+    <string name="settings_watch_alerts_section">Сповіщення відстежуваних масок</string>
+    <string name="settings_watch_alerts_title">Сповіщення відстежуваних масок</string>
+    <string name="settings_watch_alerts_on_none">Увімкнено · Немає відстежуваних масок</string>
+    <string name="settings_watch_alerts_on_count">Увімкнено · Відстежується: %1$d</string>
+    <string name="settings_watch_alerts_off">Вимкнено · Торкніться, щоб дозволити сповіщення</string>
+    <string name="settings_watch_interval_title">Інтервал перевірки</string>
+</resources>

@@ -2,6 +2,8 @@ package com.fastmask
 
 import android.app.Application
 import android.util.Log
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.data.crash.CrashReporting
 import com.fastmask.data.local.ExportCache
@@ -16,7 +18,7 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltAndroidApp
-class FastMaskApplication : Application() {
+class FastMaskApplication : Application(), Configuration.Provider {
 
     /**
      * A SupervisorJob alone does not stop an uncaught exception from reaching
@@ -44,6 +46,14 @@ class FastMaskApplication : Application() {
 
     @Inject
     lateinit var widgetUpdater: FastMaskWidgetUpdater
+
+    @Inject
+    lateinit var workerFactory: HiltWorkerFactory
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder()
+            .setWorkerFactory(workerFactory)
+            .build()
 
     override fun onCreate() {
         super.onCreate()

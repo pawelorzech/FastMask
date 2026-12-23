@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_watched">Отслеживаемые</string>
+    <string name="action_watch">Отслеживать</string>
+    <string name="action_watching">Отслеживается</string>
+    <string name="watch_detail_cadence_caption">Проверка каждые %1$s в фоне · Изменить в Настройках</string>
+    <string name="watch_interval_15m">15 минут</string>
+    <string name="watch_interval_30m">30 минут</string>
+    <string name="watch_interval_1h">1 час</string>
+    <string name="watch_interval_3h">3 часа</string>
+    <string name="watch_interval_15m_short">15 мин</string>
+    <string name="watch_interval_30m_short">30 мин</string>
+    <string name="watch_interval_1h_short">1 ч</string>
+    <string name="watch_interval_3h_short">3 ч</string>
+    <string name="watch_channel_name">Оповещения отслеживаемых масок</string>
+    <string name="watch_channel_description">Уведомляет о получении нового письма на отслеживаемую маску.</string>
+    <string name="watch_alert_title">Новая активность на отслеживаемой маске</string>
+    <string name="watch_alert_body_locked">Откройте FastMask для просмотра подробностей</string>
+    <string name="watch_alert_body_labeled">%1$s · Получено новое письмо</string>
+    <string name="watch_alert_action_disable">Отключить маску</string>
+    <string name="watch_notification_rationale_title">Включить оповещения отслеживания</string>
+    <string name="watch_notification_rationale_message">Разрешите уведомления, чтобы FastMask мог сообщать о новых письмах на отслеживаемых масках.</string>
+    <string name="settings_watch_alerts_section">Оповещения отслеживаемых масок</string>
+    <string name="settings_watch_alerts_title">Оповещения отслеживаемых масок</string>
+    <string name="settings_watch_alerts_on_none">Вкл. · Нет отслеживаемых масок</string>
+    <string name="settings_watch_alerts_on_count">Вкл. · Отслеживается: %1$d</string>
+    <string name="settings_watch_alerts_off">Выкл. · Нажмите, чтобы разрешить уведомления</string>
+    <string name="settings_watch_interval_title">Интервал проверки</string>
+</resources>
