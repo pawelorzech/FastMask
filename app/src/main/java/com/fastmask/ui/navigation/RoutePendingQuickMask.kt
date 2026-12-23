@@ -21,6 +21,7 @@ fun RoutePendingQuickMask(
     onResume: (String) -> Boolean,
     onOpenDetail: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenSignIn: () -> Unit,
 ) {
     val request by pending.requestFlow.collectAsState()
     LaunchedEffect(request, session, locked) {
@@ -39,6 +40,11 @@ fun RoutePendingQuickMask(
             is PendingQuickMaskRoute.OpenSettings -> {
                 if (pending.consumeNonce(route.nonce)) {
                     onOpenSettings()
+                }
+            }
+            is PendingQuickMaskRoute.OpenSignIn -> {
+                if (pending.consumeNonce(route.nonce)) {
+                    onOpenSignIn()
                 }
             }
             is PendingQuickMaskRoute.Drop,
