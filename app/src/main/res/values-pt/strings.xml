@@ -269,7 +269,8 @@
     <string name="quick_mask_undone">Máscara eliminada</string>
     <string name="quick_mask_undo_failed">Não foi possível eliminar a máscara. Abra o FastMask e tente novamente.</string>
     <string name="quick_mask_undo_unconfirmed">Não foi possível confirmar a exclusão. A máscara pode já ter sumido — confira no FastMask.</string>
-    <string name="share_requires_sign_in">Entre no FastMask para criar uma máscara para este link.</string>
+    <string name="process_text_label">Abrir no FastMask</string>
+    <string name="share_requires_sign_in">Entre no FastMask para procurar ou criar uma máscara.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Processando…</string>
     <string name="state_expanded">Expandido</string>
