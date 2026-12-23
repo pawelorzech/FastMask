@@ -69,6 +69,8 @@ internal data class ListSelectionActions(
     val onEnterSelectionMode: (() -> Unit)? = null,
     val onExitSelectionMode: (() -> Unit)? = null,
     val onToggleSelectAllVisible: (() -> Unit)? = null,
+    val onBulkPin: (() -> Unit)? = null,
+    val onBulkUnpin: (() -> Unit)? = null,
     val onBulkEnable: (() -> Unit)? = null,
     val onBulkDisable: (() -> Unit)? = null,
     val onBulkRequestArchive: (() -> Unit)? = null,

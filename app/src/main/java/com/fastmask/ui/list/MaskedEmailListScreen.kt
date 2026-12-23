@@ -144,6 +144,8 @@ fun MaskedEmailListScreen(
     val onEnterSelectionMode = remember(viewModel) { { viewModel.enterSelectionMode() } }
     val onExitSelectionMode = remember(viewModel) { viewModel::exitSelectionMode }
     val onToggleSelectAllVisible = remember(viewModel) { viewModel::toggleSelectAllVisible }
+    val onBulkPin = remember(viewModel) { viewModel::bulkPinSelected }
+    val onBulkUnpin = remember(viewModel) { viewModel::bulkUnpinSelected }
     val onBulkEnable = remember(viewModel) { viewModel::bulkEnableSelected }
     val onBulkDisable = remember(viewModel) { viewModel::bulkDisableSelected }
     val onBulkDisableMasks = remember(viewModel) { viewModel::bulkDisableMasks }
@@ -215,6 +217,8 @@ fun MaskedEmailListScreen(
                 onEnterSelectionMode = onEnterSelectionMode,
                 onExitSelectionMode = onExitSelectionMode,
                 onToggleSelectAllVisible = onToggleSelectAllVisible,
+                onBulkPin = onBulkPin,
+                onBulkUnpin = onBulkUnpin,
                 onBulkEnable = onBulkEnable,
                 onBulkDisable = onBulkDisable,
                 onBulkRequestArchive = onBulkRequestArchive,

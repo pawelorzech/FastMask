@@ -108,11 +108,15 @@ private fun SelectionTopBar(
         },
         title = {
             Text(
-                text = pluralStringResource(
-                    R.plurals.list_selection_count,
-                    selectedCount,
-                    selectedCount,
-                ),
+                text = if (selectedCount == 0) {
+                    stringResource(R.string.list_selection_empty_title)
+                } else {
+                    pluralStringResource(
+                        R.plurals.list_selection_count,
+                        selectedCount,
+                        selectedCount,
+                    )
+                },
                 style = MaterialTheme.typography.titleLargeEmphasized,
                 modifier = Modifier.politeLiveRegion(),
             )

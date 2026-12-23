@@ -326,7 +326,21 @@
         <item quantity="one">%d मास्क निष्क्रिय किया गया</item>
         <item quantity="other">%d मास्क निष्क्रिय किए गए</item>
     </plurals>
-    <string name="list_bulk_offline_hint">ऑफ़लाइन · चयनित मास्क अपडेट करने के लिए फिर से कनेक्ट करें</string>
+    <string name="list_selection_empty_title">मास्क चुनें</string>
+    <string name="list_bulk_empty_hint">चुनने के लिए मास्क पर टैप करें</string>
+    <plurals name="list_selection_pruned_snackbar">
+        <item quantity="one">%d छिपा हुआ मास्क अचयनित किया गया</item>
+        <item quantity="other">%d छिपे हुए मास्क अचयनित किए गए</item>
+    </plurals>
+    <plurals name="list_bulk_pinned_snackbar">
+        <item quantity="one">%d मास्क पिन किया गया</item>
+        <item quantity="other">%d मास्क पिन किए गए</item>
+    </plurals>
+    <plurals name="list_bulk_unpinned_snackbar">
+        <item quantity="one">%d मास्क अनपिन किया गया</item>
+        <item quantity="other">%d मास्क अनपिन किए गए</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">ऑफ़लाइन · पिन करना ऑफ़लाइन काम करता है; सर्वर क्रियाओं के लिए फिर से कनेक्ट करें</string>
     <string name="create_duplicate_banner_title">इस डोमेन के लिए मौजूदा मास्क</string>
     <string name="create_duplicate_banner_title_multiple">इस डोमेन के लिए %1$d मौजूदा मास्क</string>
     <string name="create_duplicate_open_action">खोलें</string>

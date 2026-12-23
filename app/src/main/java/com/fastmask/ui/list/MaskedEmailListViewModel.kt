@@ -94,6 +94,7 @@ class MaskedEmailListViewModel @Inject constructor(
         defaultDispatcher = defaultDispatcher,
         clockMillis = { clockMillis() },
         pinnedIdsFlow = pinnedMasksRepository.pinnedIds,
+        onSelectionPruned = { count -> _events.send(MaskedEmailListEvent.SelectionPruned(count)) },
     )
 
     private val pendingMutations = PendingMutationLock(_uiState)
@@ -105,6 +106,7 @@ class MaskedEmailListViewModel @Inject constructor(
     private val selectionBulkCoordinator = ListSelectionBulkCoordinator(
         scope = viewModelScope,
         maskedEmailRepository = maskedEmailRepository,
+        pinnedMasksRepository = pinnedMasksRepository,
         uiState = _uiState,
         pendingMutations = pendingMutations,
         emitEvent = _events::send,
@@ -320,7 +322,13 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun bulkArchiveMasks(ids: Set<String>) = selectionBulkCoordinator.bulkArchiveMasks(ids)
 
+    fun bulkPinSelected() = selectionBulkCoordinator.bulkPinSelected()
+
+    fun bulkUnpinSelected() = selectionBulkCoordinator.bulkUnpinSelected()
+
     fun restoreMasks(previousStates: Map<String, EmailState>) = selectionBulkCoordinator.restoreMasks(previousStates)
+
+    fun restorePinned(ids: Set<String>, pinned: Boolean) = selectionBulkCoordinator.restorePinned(ids, pinned)
 
     /** The banner's dismiss: a failed mutation has no retry, so without this its error would stay until the next successful load. */
     fun dismissError() = clearMutationError()
@@ -398,6 +406,12 @@ data class MaskedEmailListUiState(
 
     val allVisibleSelected: Boolean
         get() = filteredEmails.isNotEmpty() && filteredEmails.all { it.id in selectedIds }
+
+    val canBulkPin: Boolean
+        get() = selectedEmails.any { it.state != EmailState.DELETED && it.id !in pinnedIds }
+
+    val canBulkUnpin: Boolean
+        get() = selectedEmails.any { it.state != EmailState.DELETED && it.id in pinnedIds }
 
     val canBulkEnable: Boolean
         get() = selectedEmails.any { !it.state.isActive } &&
@@ -558,4 +572,9 @@ sealed interface MaskedEmailListEvent {
         val targetState: EmailState,
         val previousStates: Map<String, EmailState>,
     ) : MaskedEmailListEvent
+    data class MasksBulkPinUpdated(
+        val ids: Set<String>,
+        val pinned: Boolean,
+    ) : MaskedEmailListEvent
+    data class SelectionPruned(val count: Int) : MaskedEmailListEvent
 }

@@ -81,4 +81,26 @@ class PinnedMasksRepositoryImplTest {
         assertFalse(repo.togglePinned("m1"))
         assertEquals(emptySet<String>(), repo.pinnedIds.first())
     }
+
+    @Test
+    fun `batch setPinned updates multiple ids in account and demo modes`() = runTest {
+        val tokenStorage = mockk<TokenStorage> {
+            every { getToken() } returns "fmu1-account-a"
+        }
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val repo = PinnedMasksRepositoryImpl(createStore(), tokenStorage, sessionRepo, UnconfinedTestDispatcher())
+
+        repo.setPinned(setOf("m1", "m2"), pinned = true)
+        assertEquals(setOf("m1", "m2"), repo.pinnedIds.first())
+
+        repo.setPinned(setOf("m1"), pinned = false)
+        assertEquals(setOf("m2"), repo.pinnedIds.first())
+
+        sessionRepo.enterDemo()
+        repo.setPinned(setOf("d1", "d2"), pinned = true)
+        assertEquals(setOf("d1", "d2"), repo.pinnedIds.first())
+
+        repo.setPinned(setOf("d1", "d2"), pinned = false)
+        assertEquals(emptySet<String>(), repo.pinnedIds.first())
+    }
 }

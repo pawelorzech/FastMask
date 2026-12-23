@@ -165,11 +165,16 @@ class ScreenAccessibilityUnitTest {
         composeRule.setContent {
             FastMaskTheme {
                 BulkActionBar(
+                    hasSelection = true,
+                    canPin = true,
+                    canUnpin = false,
                     canEnable = true,
                     canDisable = true,
                     canArchive = true,
                     isUpdating = true,
                     isOffline = true,
+                    onPin = {},
+                    onUnpin = {},
                     onEnable = {},
                     onDisable = {},
                     onArchive = {},

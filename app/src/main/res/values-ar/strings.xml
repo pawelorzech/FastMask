@@ -358,7 +358,33 @@
         <item quantity="many">تم تعطيل %d عنوانًا مقنّعًا</item>
         <item quantity="other">تم تعطيل %d عنوان مقنّع</item>
     </plurals>
-    <string name="list_bulk_offline_hint">دون اتصال · أعد الاتصال لتحديث العناوين المقنّعة المحددة</string>
+    <string name="list_selection_empty_title">تحديد العناوين المقنّعة</string>
+    <string name="list_bulk_empty_hint">اضغط على العناوين المقنّعة لتحديدها</string>
+    <plurals name="list_selection_pruned_snackbar">
+        <item quantity="zero">تم إلغاء تحديد %d عنوان مقنّع مخفي</item>
+        <item quantity="one">تم إلغاء تحديد عنوان مقنّع مخفي واحد (%d)</item>
+        <item quantity="two">تم إلغاء تحديد عنوانين مقنّعين مخفيين (%d)</item>
+        <item quantity="few">تم إلغاء تحديد %d عناوين مقنّعة مخفية</item>
+        <item quantity="many">تم إلغاء تحديد %d عنوانًا مقنّعًا مخفيًا</item>
+        <item quantity="other">تم إلغاء تحديد %d عنوان مقنّع مخفي</item>
+    </plurals>
+    <plurals name="list_bulk_pinned_snackbar">
+        <item quantity="zero">تم تثبيت %d عنوان مقنّع</item>
+        <item quantity="one">تم تثبيت عنوان مقنّع واحد (%d)</item>
+        <item quantity="two">تم تثبيت عنوانين مقنّعين (%d)</item>
+        <item quantity="few">تم تثبيت %d عناوين مقنّعة</item>
+        <item quantity="many">تم تثبيت %d عنوانًا مقنّعًا</item>
+        <item quantity="other">تم تثبيت %d عنوان مقنّع</item>
+    </plurals>
+    <plurals name="list_bulk_unpinned_snackbar">
+        <item quantity="zero">تم إلغاء تثبيت %d عنوان مقنّع</item>
+        <item quantity="one">تم إلغاء تثبيت عنوان مقنّع واحد (%d)</item>
+        <item quantity="two">تم إلغاء تثبيت عنوانين مقنّعين (%d)</item>
+        <item quantity="few">تم إلغاء تثبيت %d عناوين مقنّعة</item>
+        <item quantity="many">تم إلغاء تثبيت %d عنوانًا مقنّعًا</item>
+        <item quantity="other">تم إلغاء تثبيت %d عنوان مقنّع</item>
+    </plurals>
+    <string name="list_bulk_offline_hint">دون اتصال · يعمل التثبيت دون اتصال؛ أعد الاتصال لإجراءات الخادم</string>
     <string name="create_duplicate_banner_title">يوجد قناع بالفعل لهذا النطاق</string>
     <string name="create_duplicate_banner_title_multiple">يوجد %1$d أقنعة لهذا النطاق</string>
     <string name="create_duplicate_open_action">فتح</string>
