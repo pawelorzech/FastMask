@@ -10,4 +10,11 @@ interface AppLockSetting {
     val appLockEnabled: Flow<Boolean>
     suspend fun isAppLockEnabled(): Boolean
     suspend fun setAppLockEnabled(enabled: Boolean)
+
+    /**
+     * Startup and gate check: returns `true` (locked) whenever the setting is armed or
+     * cannot be read. Implementations must fail closed on any storage error so protected
+     * addresses are never exposed.
+     */
+    suspend fun lockAtLaunch(): Boolean
 }

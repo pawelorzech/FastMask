@@ -37,14 +37,16 @@ data class MaskedEmail(
      * stores the domain as an origin (see MaskedEmailMetadata.normalizeForDomain), so the raw value
      * starts with the scheme and gave every site-bound mask the avatar initial "H".
      */
-    val siteHost: String?
-        get() = siteDomain?.let { raw ->
-            raw.trim()
-                .substringAfter("://", raw.trim())
+    val siteHost: String? by lazy {
+        siteDomain?.let { raw ->
+            val trimmed = raw.trim()
+            trimmed
+                .substringAfter("://", trimmed)
                 .substringBefore('/')
                 .removePrefix("www.")
-                .ifBlank { raw.trim() }
+                .ifBlank { trimmed }
         }
+    }
 
     val avatarSeed: String
         get() = siteHost ?: email

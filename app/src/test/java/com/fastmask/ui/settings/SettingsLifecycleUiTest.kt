@@ -160,6 +160,8 @@ class SettingsLifecycleUiTest {
 
         override suspend fun isAppLockEnabled(): Boolean = state.value
 
+        override suspend fun lockAtLaunch(): Boolean = state.value
+
         override suspend fun setAppLockEnabled(enabled: Boolean) {
             state.value = enabled
         }

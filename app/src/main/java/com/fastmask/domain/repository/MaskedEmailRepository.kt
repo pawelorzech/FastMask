@@ -23,6 +23,12 @@ interface MaskedEmailRepository {
      */
     val changes: Flow<MaskedEmailChange>
 
+    /**
+     * Emits whenever the cached mask snapshot is refreshed, patched, or cleared.
+     * Implementations without an offline cache may return an empty flow.
+     */
+    val cachedSnapshotUpdates: Flow<Unit>
+
     suspend fun getMaskedEmails(): Result<List<MaskedEmail>>
 
     /**

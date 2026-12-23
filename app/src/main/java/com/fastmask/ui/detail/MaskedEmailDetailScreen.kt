@@ -90,6 +90,7 @@ import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
 import com.fastmask.ui.common.shortLabelRes
 import com.fastmask.ui.components.ConfirmDialog
+import com.fastmask.ui.components.CopyEmailButton
 import com.fastmask.ui.components.DemoBanner
 import com.fastmask.ui.components.DiscardChangesDialog
 import com.fastmask.ui.components.ErrorState
@@ -451,7 +452,7 @@ private fun DetailBody(
                 .padding(top = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            CopyButton(
+            CopyEmailButton(
                 copied = copied,
                 onClick = {
                     // Confirm only a copy that happened: a refusing clipboard must not look like success.

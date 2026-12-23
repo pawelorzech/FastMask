@@ -3,14 +3,10 @@ package com.fastmask.ui.detail
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PushPin
@@ -21,15 +17,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -37,71 +29,22 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
-import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.components.ButtonLoadingLabel
-
-@Composable
-internal fun CopyButton(copied: Boolean, onClick: () -> Unit) {
-    val height = ButtonDefaults.MediumContainerHeight
-    Button(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = height),
-        shapes = ButtonDefaults.shapes(),
-        contentPadding = ButtonDefaults.contentPaddingFor(height),
-    ) {
-        // Copying is the screen's most repeated action: the state flips at once and the haptic
-        // (fired by the caller) is the confirmation. No transition here, in either direction.
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(ButtonDefaults.iconSpacingFor(height)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
-                contentDescription = null,
-                modifier = Modifier.size(ButtonDefaults.iconSizeFor(height)),
-            )
-            Text(
-                text = stringResource(
-                    if (copied) R.string.email_detail_copied else R.string.email_detail_copy_email,
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.politeLiveRegion(),
-            )
-        }
-    }
-}
+import com.fastmask.ui.components.MediumActionButton
+import com.fastmask.ui.components.MediumActionButtonStyle
 
 @Composable
 internal fun PresentButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val height = ButtonDefaults.MediumContainerHeight
-    FilledTonalButton(
+    MediumActionButton(
+        text = stringResource(R.string.action_show_full_screen),
+        icon = Icons.Filled.Fullscreen,
         onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = height),
-        shapes = ButtonDefaults.shapes(),
-        contentPadding = ButtonDefaults.contentPaddingFor(height),
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(ButtonDefaults.iconSpacingFor(height)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Fullscreen,
-                contentDescription = null,
-                modifier = Modifier.size(ButtonDefaults.iconSizeFor(height)),
-            )
-            Text(
-                text = stringResource(R.string.action_show_full_screen),
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
-    }
+        modifier = modifier,
+        style = MediumActionButtonStyle.Tonal,
+    )
 }
 
 @Composable
@@ -111,45 +54,14 @@ internal fun PinButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val height = ButtonDefaults.MediumContainerHeight
-    val label = stringResource(if (pinned) R.string.action_unpin else R.string.action_pin)
-    val content: @Composable () -> Unit = {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(ButtonDefaults.iconSpacingFor(height)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-                contentDescription = null,
-                modifier = Modifier.size(ButtonDefaults.iconSizeFor(height)),
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
-    }
-    if (pinned) {
-        FilledTonalButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = modifier
-                .fillMaxWidth()
-                .heightIn(min = height),
-            shapes = ButtonDefaults.shapes(),
-            contentPadding = ButtonDefaults.contentPaddingFor(height),
-        ) { content() }
-    } else {
-        OutlinedButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = modifier
-                .fillMaxWidth()
-                .heightIn(min = height),
-            shapes = ButtonDefaults.shapes(),
-            contentPadding = ButtonDefaults.contentPaddingFor(height),
-        ) { content() }
-    }
+    MediumActionButton(
+        text = stringResource(if (pinned) R.string.action_unpin else R.string.action_pin),
+        icon = if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+        onClick = onClick,
+        modifier = modifier,
+        style = if (pinned) MediumActionButtonStyle.Tonal else MediumActionButtonStyle.Outlined,
+        enabled = enabled,
+    )
 }
 
 @Composable
@@ -159,46 +71,14 @@ internal fun WatchButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val height = ButtonDefaults.MediumContainerHeight
-    val label = stringResource(if (watching) R.string.action_watching else R.string.action_watch)
-    val content: @Composable () -> Unit = {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(ButtonDefaults.iconSpacingFor(height)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = if (watching) Icons.Filled.Notifications else Icons.Outlined.Notifications,
-                contentDescription = null,
-                modifier = Modifier.size(ButtonDefaults.iconSizeFor(height)),
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-            )
-        }
-    }
-    if (watching) {
-        FilledTonalButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = modifier
-                .fillMaxWidth()
-                .heightIn(min = height),
-            shapes = ButtonDefaults.shapes(),
-            contentPadding = ButtonDefaults.contentPaddingFor(height),
-        ) { content() }
-    } else {
-        OutlinedButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = modifier
-                .fillMaxWidth()
-                .heightIn(min = height),
-            shapes = ButtonDefaults.shapes(),
-            contentPadding = ButtonDefaults.contentPaddingFor(height),
-        ) { content() }
-    }
+    MediumActionButton(
+        text = stringResource(if (watching) R.string.action_watching else R.string.action_watch),
+        icon = if (watching) Icons.Filled.Notifications else Icons.Outlined.Notifications,
+        onClick = onClick,
+        modifier = modifier,
+        style = if (watching) MediumActionButtonStyle.Tonal else MediumActionButtonStyle.Outlined,
+        enabled = enabled,
+    )
 }
 
 @Composable

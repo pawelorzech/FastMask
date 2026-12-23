@@ -78,6 +78,69 @@ internal fun MaskedEmail.matchesQuery(query: String): Boolean =
         forDomain?.contains(query, ignoreCase = true) == true ||
         url?.contains(query, ignoreCase = true) == true
 
+internal data class FilteredMasksAndCounts(
+    val filterCounts: Map<EmailFilter, Int>,
+    val filteredEmails: List<MaskedEmail>,
+)
+
+internal fun filterAndCountMasks(
+    emails: List<MaskedEmail>,
+    query: String,
+    filter: EmailFilter,
+    pinnedIds: Set<String> = emptySet(),
+    watchedIds: Set<String> = emptySet(),
+): FilteredMasksAndCounts {
+    val hasQuery = query.isNotBlank()
+    val hasPinned = pinnedIds.isNotEmpty()
+    val hasWatched = watchedIds.isNotEmpty()
+    var all = 0
+    var pinned = 0
+    var watched = 0
+    var enabled = 0
+    var disabled = 0
+    var deleted = 0
+    val filtered = ArrayList<MaskedEmail>()
+    for (email in emails) {
+        if (hasQuery && !email.matchesQuery(query)) continue
+        all++
+        val isPinned = hasPinned && email.state != EmailState.DELETED && email.id in pinnedIds
+        if (isPinned) {
+            pinned++
+        }
+        val isWatched = hasWatched && email.state != EmailState.DELETED && email.id in watchedIds
+        if (isWatched) {
+            watched++
+        }
+        when (email.state) {
+            EmailState.ENABLED, EmailState.PENDING -> enabled++
+            EmailState.DISABLED -> disabled++
+            EmailState.DELETED -> deleted++
+        }
+        val matchesFilter = when (filter) {
+            EmailFilter.ALL -> true
+            EmailFilter.PINNED -> isPinned
+            EmailFilter.WATCHED -> isWatched
+            EmailFilter.ENABLED -> email.isActive
+            EmailFilter.DISABLED -> email.state == EmailState.DISABLED
+            EmailFilter.DELETED -> email.state == EmailState.DELETED
+        }
+        if (matchesFilter) {
+            filtered.add(email)
+        }
+    }
+    return FilteredMasksAndCounts(
+        filterCounts = mapOf(
+            EmailFilter.ALL to all,
+            EmailFilter.PINNED to pinned,
+            EmailFilter.WATCHED to watched,
+            EmailFilter.ENABLED to enabled,
+            EmailFilter.DISABLED to disabled,
+            EmailFilter.DELETED to deleted,
+        ),
+        filteredEmails = filtered,
+    )
+}
+
 fun filterMasks(
     emails: List<MaskedEmail>,
     query: String,
