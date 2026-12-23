@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
+import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.components.ButtonLoadingLabel
 import com.fastmask.ui.components.MediumActionButton
 import com.fastmask.ui.components.MediumActionButtonStyle
@@ -60,6 +61,7 @@ internal fun PinButton(
         modifier = modifier,
         style = if (pinned) MediumActionButtonStyle.Tonal else MediumActionButtonStyle.Outlined,
         enabled = enabled,
+        labelModifier = Modifier.politeLiveRegion(),
     )
 }
 
