@@ -111,6 +111,7 @@ fun MaskedEmailListScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            viewModel.refreshHygieneIfDue()
             delay(RESUME_REFRESH_DELAY_MS)
             viewModel.refreshIfStale()
         }
@@ -172,6 +173,8 @@ fun MaskedEmailListScreen(
                 onBulkEnable = viewModel::bulkEnableSelected,
                 onBulkDisable = viewModel::bulkDisableSelected,
                 onBulkRequestArchive = dialogsAndTutorial::requestBulkArchive,
+                onBulkDisableMasks = viewModel::bulkDisableMasks,
+                onBulkArchiveMasks = viewModel::bulkArchiveMasks,
             ),
             chromeActions = ListChromeActions(
                 onReauthenticate = onReauthenticate,
@@ -180,6 +183,7 @@ fun MaskedEmailListScreen(
                 onNavigateToCreate = onNavigateToCreate,
                 onNavigateToCreateForQuery = onNavigateToCreateForQuery,
                 onRandomMask = viewModel::createRandomMask,
+                onOpenHygieneSheet = viewModel::refreshHygieneIfDue,
                 onNavigateToSettings = onNavigateToSettings,
                 onTutorialBounds = dialogsAndTutorial::recordTutorialBounds,
             ),
@@ -235,9 +239,11 @@ internal fun MaskedEmailListContent(
     val headerState = remember { CollapsingHeaderState() }
 
     var sortSheetVisible by rememberSaveable { mutableStateOf(false) }
+    var hygieneSheetVisible by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(uiState.isSelectionMode) {
         if (uiState.isSelectionMode) {
             sortSheetVisible = false
+            hygieneSheetVisible = false
         }
     }
     BackHandler(enabled = uiState.isSelectionMode) {
@@ -270,6 +276,10 @@ internal fun MaskedEmailListContent(
                     scrollBehavior = scrollBehavior,
                     selectionActions = selectionActions,
                     onRandomMask = chromeActions.onRandomMask,
+                    onOpenHygieneSheet = {
+                        chromeActions.onOpenHygieneSheet()
+                        hygieneSheetVisible = true
+                    },
                     onOpenSortSheet = { sortSheetVisible = true },
                     onNavigateToSettings = chromeActions.onNavigateToSettings,
                 )
@@ -322,7 +332,11 @@ internal fun MaskedEmailListContent(
             fabExtended = fabExtended,
             sortSheetVisible = sortSheetVisible,
             onDismissSortSheet = { sortSheetVisible = false },
+            hygieneSheetVisible = hygieneSheetVisible,
+            onDismissHygieneSheet = { hygieneSheetVisible = false },
             queryActions = queryActions,
+            rowActions = rowActions,
+            selectionActions = selectionActions,
             chromeActions = chromeActions,
         )
     }

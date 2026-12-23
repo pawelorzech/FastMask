@@ -26,4 +26,22 @@
     <string name="list_section_pinned">Vastgezet</string>
     <string name="action_pin">Vastzetten</string>
     <string name="action_unpin">Losmaken</string>
+    <string name="list_hygiene_title">Maskerhygiëne</string>
+    <string name="list_hygiene_action_description">Maskerhygiëne controleren</string>
+    <string name="list_hygiene_action_state_findings">%1$d items om te bekijken</string>
+    <string name="list_hygiene_action_state_clean">Geen problemen gevonden</string>
+    <string name="list_hygiene_bucket_pending">In afwachting</string>
+    <string name="list_hygiene_bucket_unlabeled">Zonder label</string>
+    <string name="list_hygiene_bucket_duplicates">Duplicaten</string>
+    <string name="list_hygiene_bucket_dormant">Slapend</string>
+    <string name="list_hygiene_bucket_chip_label">%1$s (%2$d)</string>
+    <string name="list_hygiene_bucket_pending_desc">Nooit mail ontvangen, oudste eerst.</string>
+    <string name="list_hygiene_bucket_unlabeled_desc">Zowel domein als notitie ontbreekt.</string>
+    <string name="list_hygiene_bucket_duplicates_desc">Meerdere maskers delen hetzelfde domein.</string>
+    <string name="list_hygiene_bucket_dormant_desc">Actieve maskers zonder activiteit in meer dan 180 dagen.</string>
+    <string name="list_hygiene_empty_bucket">Niets om hier op te ruimen.</string>
+    <string name="list_hygiene_select_mask_cd">%1$s selecteren</string>
+    <string name="list_hygiene_open_mask_cd">%1$s openen</string>
+    <string name="list_hygiene_selected_state">Geselecteerd</string>
+    <string name="list_hygiene_not_selected_state">Niet geselecteerd</string>
 </resources>

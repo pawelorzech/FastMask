@@ -16,7 +16,11 @@ internal fun BoxScope.ListFabAndSortOverlay(
     fabExtended: Boolean,
     sortSheetVisible: Boolean,
     onDismissSortSheet: () -> Unit,
+    hygieneSheetVisible: Boolean,
+    onDismissHygieneSheet: () -> Unit,
     queryActions: ListQueryActions,
+    rowActions: ListRowActions,
+    selectionActions: ListSelectionActions,
     chromeActions: ListChromeActions,
 ) {
     if (!uiState.isSelectionMode && uiState.contentMode() != ListContentMode.EMPTY) {
@@ -39,6 +43,18 @@ internal fun BoxScope.ListFabAndSortOverlay(
             onSelectField = queryActions.onSortFieldSelect,
             onSelectDirection = queryActions.onSortDirectionSelect,
             onDismiss = onDismissSortSheet,
+        )
+    }
+
+    if (hygieneSheetVisible) {
+        MaskHygieneBottomSheet(
+            report = uiState.hygieneReport,
+            isBulkUpdating = uiState.isBulkUpdating,
+            isOffline = uiState.cachedAt != null,
+            onOpenMask = rowActions.onOpen,
+            onBulkDisable = { ids -> selectionActions.onBulkDisableMasks?.invoke(ids) },
+            onBulkArchive = { ids -> selectionActions.onBulkArchiveMasks?.invoke(ids) },
+            onDismiss = onDismissHygieneSheet,
         )
     }
 }
