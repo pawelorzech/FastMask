@@ -23,4 +23,8 @@
     <string name="settings_widget_addresses_app_lock">Uygulama kilidi açıkken adresler gizli kalır</string>
     <string name="widget_hidden_title">Adresler gizli</string>
     <string name="widget_hidden_subtitle">Listeyi FastMask ayarlarından açabilirsiniz.</string>
+    <string name="widget_updated_label">Güncellendi: %1$s</string>
+    <string name="widget_refreshing_cd">Maskeler yenileniyor</string>
+    <string name="widget_mask_unavailable_toast">Maske artık kullanılamıyor</string>
+    <string name="widget_copy_failed_toast">Adres kopyalanamadı</string>
 </resources>

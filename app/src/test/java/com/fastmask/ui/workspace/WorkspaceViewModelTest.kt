@@ -159,11 +159,11 @@ class WorkspaceViewModelTest {
         vm.requestOpenCreate(hasUnsavedChanges = true)
 
         assertEquals(WorkspaceDetailPane.Detail("m-1"), vm.detailPane.value)
-        assertEquals(PendingWorkspaceNavigation.OpenCreate, vm.pendingNavigation.value)
+        assertEquals(PendingWorkspaceNavigation.OpenCreate(), vm.pendingNavigation.value)
 
         val restored = WorkspaceViewModel(handle)
         assertEquals(WorkspaceDetailPane.Detail("m-1"), restored.detailPane.value)
-        assertEquals(PendingWorkspaceNavigation.OpenCreate, restored.pendingNavigation.value)
+        assertEquals(PendingWorkspaceNavigation.OpenCreate(), restored.pendingNavigation.value)
 
         restored.confirmPendingNavigation()
         assertEquals(WorkspaceDetailPane.Create, restored.detailPane.value)
@@ -279,5 +279,64 @@ class WorkspaceViewModelTest {
 
         vm.consumeRotationNotice(notice)
         assertNull(vm.pendingRotationNotice.value)
+    }
+
+    @Test
+    fun `requesting create for domain while create pane is dirty queues pending navigation and survives recreation`() {
+        val handle = SavedStateHandle()
+        val vm = WorkspaceViewModel(handle)
+        vm.openCreate()
+
+        val openedImmediately = vm.requestOpenCreate(hasUnsavedChanges = true, forDomain = "example.com")
+
+        assertEquals(false, openedImmediately)
+        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertEquals(PendingWorkspaceNavigation.OpenCreate(forDomain = "example.com"), vm.pendingNavigation.value)
+
+        val restored = WorkspaceViewModel(handle)
+        assertEquals(WorkspaceDetailPane.Create, restored.detailPane.value)
+        assertEquals(
+            PendingWorkspaceNavigation.OpenCreate(forDomain = "example.com"),
+            restored.pendingNavigation.value,
+        )
+
+        restored.confirmPendingNavigation()
+        assertEquals(WorkspaceDetailPane.Create, restored.detailPane.value)
+        assertNull(restored.pendingNavigation.value)
+        assertNull(WorkspaceViewModel(handle).pendingNavigation.value)
+    }
+
+    @Test
+    fun `requesting create for domain while create pane is clean opens immediately without pending navigation`() {
+        val vm = WorkspaceViewModel(SavedStateHandle())
+        vm.openCreate()
+
+        val openedImmediately = vm.requestOpenCreate(hasUnsavedChanges = false, forDomain = "example.com")
+
+        assertEquals(true, openedImmediately)
+        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertNull(vm.pendingNavigation.value)
+    }
+
+    @Test
+    fun `requesting create for domain from dirty detail preserves forDomain and clears on dismiss`() {
+        val handle = SavedStateHandle()
+        val vm = WorkspaceViewModel(handle)
+        vm.selectEmail("m-1")
+
+        val openedImmediately = vm.requestOpenCreate(hasUnsavedChanges = true, forDomain = "figma.com")
+
+        assertEquals(false, openedImmediately)
+        assertEquals(WorkspaceDetailPane.Detail("m-1"), vm.detailPane.value)
+        assertEquals(PendingWorkspaceNavigation.OpenCreate(forDomain = "figma.com"), vm.pendingNavigation.value)
+        assertEquals(
+            PendingWorkspaceNavigation.OpenCreate(forDomain = "figma.com"),
+            WorkspaceViewModel(handle).pendingNavigation.value,
+        )
+
+        vm.dismissPendingNavigation()
+        assertEquals(WorkspaceDetailPane.Detail("m-1"), vm.detailPane.value)
+        assertNull(vm.pendingNavigation.value)
+        assertNull(WorkspaceViewModel(handle).pendingNavigation.value)
     }
 }

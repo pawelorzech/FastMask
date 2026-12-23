@@ -49,14 +49,16 @@ class ArchitectureContractTest {
     }
 
     @Test
-    fun `SettingsViewModel does not import com_fastmask_data`() {
-        val file = File(mainJavaDir, "com/fastmask/ui/settings/SettingsViewModel.kt")
-        assertTrue("Expected ${file.path} to exist", file.isFile)
+    fun `ui package does not import com_fastmask_data`() {
+        val violations = kotlinFilesIn("com/fastmask/ui").flatMap { file ->
+            importsOf(file)
+                .filter { it.startsWith("com.fastmask.data.") }
+                .map { imp -> "${file.relativeTo(mainJavaDir).path}: $imp" }
+        }
 
-        val forbidden = importsOf(file).filter { it.startsWith("com.fastmask.data.") }
         assertTrue(
-            "SettingsViewModel must depend on domain interfaces, not com.fastmask.data.*: $forbidden",
-            forbidden.isEmpty(),
+            "UI layer must depend on domain interfaces, not com.fastmask.data.*: $violations",
+            violations.isEmpty(),
         )
     }
 

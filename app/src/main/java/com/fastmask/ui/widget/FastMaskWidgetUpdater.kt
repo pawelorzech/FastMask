@@ -7,9 +7,8 @@ import androidx.glance.appwidget.updateAll
 import com.fastmask.core.ApplicationScope
 import com.fastmask.core.IoDispatcher
 import com.fastmask.core.runSuspendCatching
-import com.fastmask.data.local.AppLockStore
-import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.SessionRepository
@@ -23,6 +22,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Keeps all placed [FastMaskWidget] instances synchronized with mask mutations,
@@ -47,9 +48,8 @@ class FastMaskWidgetUpdater internal constructor(
     private val appScope: CoroutineScope,
     private val ioDispatcher: CoroutineDispatcher,
     private val maskedEmailRepository: MaskedEmailRepository,
-    private val maskedEmailCache: MaskedEmailCache,
     private val sessionRepository: SessionRepository,
-    private val appLockStore: AppLockStore,
+    private val appLockSetting: AppLockSetting,
     private val widgetSetting: WidgetSetting,
     private val pinnedMasksRepository: PinnedMasksRepository,
     private val updateWidgets: suspend () -> Unit,
@@ -61,18 +61,16 @@ class FastMaskWidgetUpdater internal constructor(
         @ApplicationScope appScope: CoroutineScope,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
         maskedEmailRepository: MaskedEmailRepository,
-        maskedEmailCache: MaskedEmailCache,
         sessionRepository: SessionRepository,
-        appLockStore: AppLockStore,
+        appLockSetting: AppLockSetting,
         widgetSetting: WidgetSetting,
         pinnedMasksRepository: PinnedMasksRepository,
     ) : this(
         appScope = appScope,
         ioDispatcher = ioDispatcher,
         maskedEmailRepository = maskedEmailRepository,
-        maskedEmailCache = maskedEmailCache,
         sessionRepository = sessionRepository,
-        appLockStore = appLockStore,
+        appLockSetting = appLockSetting,
         widgetSetting = widgetSetting,
         pinnedMasksRepository = pinnedMasksRepository,
         updateWidgets = {
@@ -90,13 +88,73 @@ class FastMaskWidgetUpdater internal constructor(
     private val _refreshVersion = MutableStateFlow(0L)
     internal val refreshVersion: StateFlow<Long> = _refreshVersion.asStateFlow()
 
+    private val _refreshStatus = MutableStateFlow(WidgetRefreshStatus())
+    internal val refreshStatus: StateFlow<WidgetRefreshStatus> = _refreshStatus.asStateFlow()
+
+    internal fun currentRefreshStatus(): WidgetRefreshStatus = _refreshStatus.value
+
+    internal suspend fun tryBeginRefresh(): Boolean {
+        if (!tryAcquireRefresh()) return false
+        try {
+            refreshAll()
+            return true
+        } catch (t: Throwable) {
+            withContext(NonCancellable) {
+                finishRefreshCancelled()
+            }
+            throw t
+        }
+    }
+
+    internal suspend fun finishRefreshSuccess() {
+        _refreshStatus.value = WidgetRefreshStatus(isRefreshing = false, error = null)
+        refreshAll()
+    }
+
+    internal suspend fun finishRefreshFailure(error: WidgetRefreshError) {
+        _refreshStatus.value = WidgetRefreshStatus(isRefreshing = false, error = error)
+        refreshAll()
+    }
+
+    internal suspend fun finishRefreshCancelled() {
+        if (releaseRefreshOnCancel()) {
+            refreshAll()
+        }
+    }
+
+    internal fun clearError() {
+        _refreshStatus.update { status ->
+            if (status.error == null) status else status.copy(error = null)
+        }
+    }
+
+    private fun tryAcquireRefresh(): Boolean {
+        while (true) {
+            val current = _refreshStatus.value
+            if (current.isRefreshing) return false
+            if (_refreshStatus.compareAndSet(current, current.copy(isRefreshing = true))) {
+                return true
+            }
+        }
+    }
+
+    private fun releaseRefreshOnCancel(): Boolean {
+        while (true) {
+            val current = _refreshStatus.value
+            if (!current.isRefreshing) return false
+            if (_refreshStatus.compareAndSet(current, current.copy(isRefreshing = false))) {
+                return true
+            }
+        }
+    }
+
     fun startObserving() {
         if (!observing.compareAndSet(false, true)) return
         // Everything that decides whether an address may be on screen. The first value
         // refreshes too, so a widget drawn before the process died cannot stay stale.
         val visibility = combine(
             sessionRepository.session,
-            appLockStore.appLockEnabled,
+            appLockSetting.appLockEnabled,
             widgetSetting.showAddresses,
             pinnedMasksRepository.pinnedIds,
         ) { session, locked, showAddresses, pinnedIds ->
@@ -105,9 +163,10 @@ class FastMaskWidgetUpdater internal constructor(
         appScope.launch(ioDispatcher) {
             merge(
                 maskedEmailRepository.changes.map { },
-                maskedEmailCache.snapshotUpdates,
+                maskedEmailRepository.cachedSnapshotUpdates,
                 visibility,
             ).conflate().collect {
+                clearError()
                 scheduleObserverRefresh()
             }
         }
