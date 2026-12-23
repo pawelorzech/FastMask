@@ -201,7 +201,7 @@ class PinnedMasksUiTest {
                     emails = masks,
                     pinnedIds = setOf("m1"),
                     selectedFilter = EmailFilter.PINNED,
-                    searchQuery = "nonexistent",
+                    appliedSearchQuery = "nonexistent",
                 )
                 MaskedEmailListContent(
                     uiState = state,
@@ -228,7 +228,7 @@ class PinnedMasksUiTest {
                 val state = MaskedEmailListUiState(
                     emails = masks,
                     pinnedIds = setOf("m2"),
-                    searchQuery = "m1",
+                    appliedSearchQuery = "m1",
                     selectedFilter = EmailFilter.ALL,
                 )
                 MaskedEmailListContent(
