@@ -432,10 +432,11 @@ class MaskRowActionsUiTest {
     }
 
     @Test
-    fun pendingRowShowsInlineIndicatorKeepsStableHeightAnnouncesWorkingAndDisablesToggle() {
+    fun pendingRowShowsInlineIndicatorKeepsStableHeightAnnouncesWorkingAndDisablesToggleAndArchive() {
         val email = mask("quiet.harbor942@fastmail.com", note = "Amazon", state = EmailState.ENABLED)
         var pending by mutableStateOf(false)
         var toggled = false
+        var archived = false
 
         composeRule.setContent {
             FastMaskTheme {
@@ -449,7 +450,7 @@ class MaskRowActionsUiTest {
                     onOpen = {},
                     onCopy = { true },
                     onToggleState = { toggled = true },
-                    onRequestArchive = {},
+                    onRequestArchive = { archived = true },
                 )
             }
         }
@@ -474,12 +475,21 @@ class MaskRowActionsUiTest {
             "Pending row should omit toggle custom action: $actions",
             actions.none { it.label == string(R.string.context_disable_mask) },
         )
+        assertTrue(
+            "Pending row should omit archive custom action: $actions",
+            actions.none { it.label == string(R.string.email_detail_delete) },
+        )
 
         composeRule.onNodeWithContentDescription(string(R.string.list_more_actions)).performClick()
         composeRule.onNodeWithText(string(R.string.context_disable_mask))
             .assertIsDisplayed()
             .assertIsNotEnabled()
             .performClick()
+        composeRule.onNodeWithText(string(R.string.email_detail_delete))
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
+            .performClick()
         assertFalse(toggled)
+        assertFalse(archived)
     }
 }

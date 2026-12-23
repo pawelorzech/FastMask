@@ -94,10 +94,24 @@ internal fun rememberListSnackbarCoordinator(
         onResultConsumed(undo)
         pendingUndo = null
     }
+    LaunchedEffect(pendingUndo, uiState.pendingMutationIds) {
+        val undo = pendingUndo
+        if (undo != null && undo.id in uiState.pendingMutationIds) {
+            handledUndo = undo
+            onResultConsumed(undo)
+            pendingUndo = null
+        }
+    }
     LaunchedEffect(pendingStateUndo, uiState.pendingMutationIds) {
         val undo = pendingStateUndo
         if (undo != null && undo.id in uiState.pendingMutationIds) {
             pendingStateUndo = null
+        }
+    }
+    LaunchedEffect(pendingBulkUndo, uiState.pendingMutationIds) {
+        val undo = pendingBulkUndo
+        if (undo != null && undo.previousStates.keys.any { it in uiState.pendingMutationIds }) {
+            pendingBulkUndo = null
         }
     }
     LaunchedEffect(pendingStateUndo) {

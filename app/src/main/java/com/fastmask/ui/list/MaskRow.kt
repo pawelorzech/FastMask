@@ -316,7 +316,7 @@ internal fun MaskRow(
                                     },
                                 )
                             }
-                            if (archiveActionLabel != null && onRequestArchive != null) {
+                            if (!isPending && archiveActionLabel != null && onRequestArchive != null) {
                                 add(
                                     CustomAccessibilityAction(archiveActionLabel) {
                                         onRequestArchive(email)
@@ -598,6 +598,7 @@ private fun MaskRowContextMenu(
         if (archiveActionLabel != null && onRequestArchive != null) {
             DropdownMenuItem(
                 text = { Text(archiveActionLabel) },
+                enabled = !isPending,
                 leadingIcon = { Icon(Icons.Filled.Archive, contentDescription = null) },
                 onClick = {
                     onDismissRequest()

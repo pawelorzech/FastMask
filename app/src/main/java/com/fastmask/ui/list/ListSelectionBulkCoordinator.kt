@@ -21,6 +21,8 @@ internal class ListSelectionBulkCoordinator(
     private val uiState: MutableStateFlow<MaskedEmailListUiState>,
     private val emitEvent: suspend (MaskedEmailListEvent) -> Unit,
     private val clearMutationError: () -> Unit,
+    private val pendingMutations: PendingMutationLock = PendingMutationLock(uiState),
+    private val onHandoffRestores: (Map<String, EmailState>) -> Unit = {},
 ) {
     // Bumped on every selection session start/exit so an in-flight bulk result only
     // updates selectedIds or closes selection mode for the session that launched it.
@@ -112,6 +114,7 @@ internal class ListSelectionBulkCoordinator(
     ) {
         runBulkMutation(
             targetPredicate = targetPredicate,
+            targetState = targetState,
             fallbackErrorRes = R.string.error_update_mask,
             mutate = { targets ->
                 val patch = UpdateMaskedEmailParams(state = targetState)
@@ -137,6 +140,7 @@ internal class ListSelectionBulkCoordinator(
     fun bulkArchiveSelected() {
         runBulkMutation(
             targetPredicate = { it.state != EmailState.DELETED },
+            targetState = EmailState.DELETED,
             fallbackErrorRes = R.string.email_detail_error_delete,
             mutate = { targets -> maskedEmailRepository.archiveMaskedEmails(targets.map { it.id }) },
             onSuccess = { targets, batch ->
@@ -157,10 +161,29 @@ internal class ListSelectionBulkCoordinator(
             uiState.update { it.copy(error = UiError(R.string.error_network, UiErrorAction.NONE)) }
             return
         }
+        val acquired = pendingMutations.acquireOrQueueRestores(previousStates)
+        if (acquired.isEmpty()) return
         clearMutationError()
-        val updates = previousStates.mapValues { (_, state) -> UpdateMaskedEmailParams(state = state) }
+        val updates = acquired.mapValues { (_, state) -> UpdateMaskedEmailParams(state = state) }
         scope.launch {
-            maskedEmailRepository.updateMaskedEmails(updates).fold(
+            var handoffRestores: Map<String, EmailState> = emptyMap()
+            var finished = false
+            val result = try {
+                maskedEmailRepository.updateMaskedEmails(updates).also {
+                    handoffRestores = pendingMutations.finishOrHandoffAll(acquired.keys) { id, queued ->
+                        queued != acquired[id]
+                    }
+                    finished = true
+                }
+            } finally {
+                if (!finished) {
+                    pendingMutations.clearAll(acquired.keys)
+                }
+            }
+            if (handoffRestores.isNotEmpty()) {
+                onHandoffRestores(handoffRestores)
+            }
+            result.fold(
                 onSuccess = { batch ->
                     if (batch.hasFailures) {
                         uiState.update {
@@ -185,6 +208,7 @@ internal class ListSelectionBulkCoordinator(
 
     private fun runBulkMutation(
         targetPredicate: (MaskedEmail) -> Boolean,
+        targetState: EmailState,
         @StringRes fallbackErrorRes: Int,
         mutate: suspend (List<MaskedEmail>) -> Result<BatchMutationResult>,
         onSuccess: suspend (List<MaskedEmail>, BatchMutationResult) -> Unit = { _, _ -> },
@@ -197,18 +221,39 @@ internal class ListSelectionBulkCoordinator(
         }
         val targets = snapshot.selectedEmails.filter(targetPredicate)
         if (targets.isEmpty()) return
+        val targetIds = targets.mapTo(LinkedHashSet(targets.size)) { it.id }
+        if (!pendingMutations.tryAcquireAll(targetIds)) return
         val requestSessionId = selectionSessionId
         clearMutationError()
         uiState.update { it.copy(isBulkUpdating = true) }
         scope.launch {
+            var handoffRestores: Map<String, EmailState> = emptyMap()
+            var finished = false
             val result = try {
-                mutate(targets)
+                mutate(targets).also { outcome ->
+                    val succeededIds = outcome.getOrNull()?.succeededIds.orEmpty()
+                    handoffRestores = pendingMutations.finishOrHandoffAll(targetIds) { id, queued ->
+                        !(id in succeededIds && targetState == queued)
+                    }
+                    finished = true
+                }
             } finally {
+                if (!finished) {
+                    pendingMutations.clearAll(targetIds)
+                }
                 uiState.update { it.copy(isBulkUpdating = false) }
+            }
+            if (handoffRestores.isNotEmpty()) {
+                onHandoffRestores(handoffRestores)
             }
             result.fold(
                 onSuccess = { batch ->
-                    onSuccess(targets, batch)
+                    val filteredBatch = if (handoffRestores.isEmpty()) {
+                        batch
+                    } else {
+                        batch.copy(succeededIds = batch.succeededIds - handoffRestores.keys)
+                    }
+                    onSuccess(targets, filteredBatch)
                     applyBulkOutcome(batch, requestSessionId)
                 },
                 onFailure = { error ->
