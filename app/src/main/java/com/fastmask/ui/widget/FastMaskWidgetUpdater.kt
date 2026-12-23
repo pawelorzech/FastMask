@@ -23,6 +23,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Keeps all placed [FastMaskWidget] instances synchronized with mask mutations,
@@ -99,8 +101,15 @@ class FastMaskWidgetUpdater internal constructor(
     internal suspend fun tryBeginRefresh(): Boolean {
         if (!refreshInProgress.compareAndSet(false, true)) return false
         _refreshStatus.update { it.copy(isRefreshing = true) }
-        refreshAll()
-        return true
+        try {
+            refreshAll()
+            return true
+        } catch (t: Throwable) {
+            withContext(NonCancellable) {
+                finishRefreshCancelled()
+            }
+            throw t
+        }
     }
 
     internal suspend fun finishRefreshSuccess() {

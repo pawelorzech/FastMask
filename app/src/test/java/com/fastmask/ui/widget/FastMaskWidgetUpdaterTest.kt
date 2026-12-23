@@ -13,12 +13,17 @@ import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeWidgetSetting
 import com.fastmask.testutil.mask
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -186,6 +191,64 @@ class FastMaskWidgetUpdaterTest {
         updater.finishRefreshFailure(error)
         sessionRepo.signOut()
         assertEquals(WidgetRefreshStatus(isRefreshing = false, error = null), updater.currentRefreshStatus())
+    }
+
+    @Test
+    fun `cancellation during initial refreshAll in tryBeginRefresh rolls back state and allows retry`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val repo = FakeMaskedEmailRepository()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val lockStore = AppLockStore(FakePreferencesDataStore())
+        val cache = MaskedEmailCache(
+            filesDirProvider = { temp.root },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = passthroughCrypto,
+            legacyReader = noOpLegacyReader,
+        )
+        val widgetSetting = FakeWidgetSetting(show = true)
+        val firstRefreshStarted = CompletableDeferred<Unit>()
+        val firstRefreshGate = CompletableDeferred<Unit>()
+        val observedRefreshingStates = mutableListOf<Boolean>()
+        lateinit var updater: FastMaskWidgetUpdater
+        updater = FastMaskWidgetUpdater(
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            maskedEmailRepository = repo,
+            maskedEmailCache = cache,
+            sessionRepository = sessionRepo,
+            appLockStore = lockStore,
+            widgetSetting = widgetSetting,
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            updateWidgets = {
+                observedRefreshingStates += updater.currentRefreshStatus().isRefreshing
+                if (observedRefreshingStates.size == 1) {
+                    firstRefreshStarted.complete(Unit)
+                    firstRefreshGate.await()
+                }
+            },
+        )
+
+        val job = launch {
+            updater.tryBeginRefresh()
+        }
+        runCurrent()
+
+        assertTrue(firstRefreshStarted.isCompleted)
+        assertTrue(updater.currentRefreshStatus().isRefreshing)
+        // A concurrent caller does not acquire or clear the in-flight refresh.
+        assertFalse(updater.tryBeginRefresh())
+
+        job.cancelAndJoin()
+
+        assertFalse(updater.currentRefreshStatus().isRefreshing)
+        assertEquals(listOf(true, false), observedRefreshingStates)
+
+        // A later retry can acquire and finish cleanly.
+        assertTrue(updater.tryBeginRefresh())
+        assertTrue(updater.currentRefreshStatus().isRefreshing)
+        updater.finishRefreshSuccess()
+        assertFalse(updater.currentRefreshStatus().isRefreshing)
     }
 
     @Test

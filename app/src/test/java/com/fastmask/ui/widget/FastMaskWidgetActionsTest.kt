@@ -236,4 +236,58 @@ class FastMaskWidgetActionsTest {
         job.cancelAndJoin()
         assertEquals(1, cancelledCalls)
     }
+
+    @Test
+    fun `refresh action cancels cleanly when cancelled inside tryBeginRefresh`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        var fetchCalls = 0
+        var cancelledCalls = 0
+
+        val job = async {
+            performRefreshWidgetAction(
+                mayRefresh = { true },
+                tryBeginRefresh = {
+                    gate.await()
+                    true
+                },
+                fetchMasks = {
+                    fetchCalls++
+                    Result.success(Unit)
+                },
+                finishSuccess = { error("Unexpected success") },
+                finishFailure = { error("Unexpected failure") },
+                finishCancelled = { cancelledCalls++ },
+                clearErrorAndRefresh = { error("Unexpected clear") },
+            )
+        }
+
+        testScheduler.runCurrent()
+        job.cancelAndJoin()
+        assertEquals(0, fetchCalls)
+        assertEquals(0, cancelledCalls)
+    }
+
+    @Test
+    fun `refresh action releases busy state when post-acquisition check throws`() = runTest {
+        var checks = 0
+        var cancelledCalls = 0
+
+        val thrown = runCatching {
+            performRefreshWidgetAction(
+                mayRefresh = {
+                    checks++
+                    if (checks == 1) true else error("unexpected state")
+                },
+                tryBeginRefresh = { true },
+                fetchMasks = { Result.success(Unit) },
+                finishSuccess = { error("Unexpected success") },
+                finishFailure = { error("Unexpected failure") },
+                finishCancelled = { cancelledCalls++ },
+                clearErrorAndRefresh = { error("Unexpected clear") },
+            )
+        }.exceptionOrNull()
+
+        assertTrue(thrown is IllegalStateException)
+        assertEquals(1, cancelledCalls)
+    }
 }

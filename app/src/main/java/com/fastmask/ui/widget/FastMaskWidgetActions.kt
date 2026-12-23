@@ -9,7 +9,6 @@ import com.fastmask.R
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.model.Session
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
@@ -125,10 +124,12 @@ internal suspend fun performRefreshWidgetAction(
         clearErrorAndRefresh()
         return
     }
-    if (!tryBeginRefresh()) return
-
+    var acquired = false
     var completed = false
     try {
+        acquired = tryBeginRefresh()
+        if (!acquired) return
+
         val result = runSuspendCatching { fetchMasks() }
             .fold(
                 onSuccess = { it },
@@ -144,12 +145,11 @@ internal suspend fun performRefreshWidgetAction(
             onSuccess = { finishSuccess() },
             onFailure = { error -> finishFailure(classifyWidgetRefreshError(error)) },
         )
-    } catch (cancel: CancellationException) {
-        if (!completed) {
+    } finally {
+        if (acquired && !completed) {
             withContext(NonCancellable) {
                 finishCancelled()
             }
         }
-        throw cancel
     }
 }
