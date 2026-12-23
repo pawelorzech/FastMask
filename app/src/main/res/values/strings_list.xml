@@ -26,6 +26,8 @@
     <string name="list_section_pinned">Pinned</string>
     <string name="action_pin">Pin</string>
     <string name="action_unpin">Unpin</string>
+    <string name="email_list_no_pinned_title">No pinned masks</string>
+    <string name="email_list_no_pinned_body">Pin masks from a row\'s menu or detail screen to keep them at the top.</string>
     <string name="list_hygiene_title">Mask hygiene</string>
     <string name="list_hygiene_action_description">Mask hygiene audit</string>
     <string name="list_hygiene_action_state_findings">%1$d items to review</string>

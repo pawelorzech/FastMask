@@ -26,6 +26,8 @@
     <string name="list_section_pinned">Disematkan</string>
     <string name="action_pin">Sematkan</string>
     <string name="action_unpin">Lepas sematan</string>
+    <string name="email_list_no_pinned_title">Tidak ada alamat yang disematkan</string>
+    <string name="email_list_no_pinned_body">Sematkan alamat dari menu baris atau layar detail agar tetap berada di bagian atas.</string>
     <string name="list_hygiene_title">Kebersihan mask</string>
     <string name="list_hygiene_action_description">Audit kebersihan mask</string>
     <string name="list_hygiene_action_state_findings">%1$d item perlu ditinjau</string>

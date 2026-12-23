@@ -148,6 +148,7 @@ internal class ListDerivationPipeline(
                     watchedIds = watchedIds,
                     accountFilterCounts = accountCounts,
                     activeCount = accountCounts[EmailFilter.ENABLED] ?: 0,
+                    pinnedCount = accountCounts[EmailFilter.PINNED] ?: 0,
                 )
             }
         }
@@ -184,6 +185,7 @@ internal class ListDerivationPipeline(
                     watchedIds = emailsWithCounts.watchedIds,
                     filterCounts = filterCounts,
                     activeCount = emailsWithCounts.activeCount,
+                    pinnedCount = emailsWithCounts.pinnedCount,
                     appliedQuery = query,
                     selectedFilter = filter,
                     sort = sort,
@@ -227,6 +229,7 @@ internal class ListDerivationPipeline(
                         filterCounts = derived.filterCounts,
                         selectedIds = prunedSelectedIds,
                         activeCount = derived.activeCount,
+                        pinnedCount = derived.pinnedCount,
                     )
                 }
                 _appliedEmailsVersion.value = derived.version
@@ -307,6 +310,7 @@ internal class ListDerivationPipeline(
             ),
             filterCounts = filtered.filterCounts,
             activeCount = filtered.activeCount,
+            pinnedCount = filtered.pinnedCount,
         )
 
     private fun observeMinuteTick() {
@@ -336,6 +340,7 @@ internal class ListDerivationPipeline(
         val watchedIds: Set<String>,
         val accountFilterCounts: Map<EmailFilter, Int>,
         val activeCount: Int,
+        val pinnedCount: Int,
     )
 
     private data class FilteredWithCounts(
@@ -345,6 +350,7 @@ internal class ListDerivationPipeline(
         val watchedIds: Set<String>,
         val filterCounts: Map<EmailFilter, Int>,
         val activeCount: Int,
+        val pinnedCount: Int,
         val appliedQuery: String,
         val selectedFilter: EmailFilter,
         val sort: MaskSort,
@@ -361,6 +367,7 @@ internal class ListDerivationPipeline(
         val sections: List<MaskListSection>,
         val filterCounts: Map<EmailFilter, Int>,
         val activeCount: Int,
+        val pinnedCount: Int,
     )
 
     companion object {

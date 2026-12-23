@@ -150,7 +150,7 @@
     <string name="tutorial_step_2_title">खोज</string>
     <string name="tutorial_step_2_body">नाम, डोमेन या नोट द्वारा किसी भी मास्क को खोजें।</string>
     <string name="tutorial_step_3_title">फ़िल्टर</string>
-    <string name="tutorial_step_3_body">केवल सक्रिय, बंद, या आर्काइव किए गए मास्क दिखाएं।</string>
+    <string name="tutorial_step_3_body">केवल पिन किए गए, सक्रिय, बंद, या आर्काइव किए गए मास्क दिखाएं।</string>
     <string name="tutorial_step_4_title">एक मास्क को टैप करें</string>
     <string name="tutorial_step_4_body">पता कॉपी करने, नोट संपादित करने, या इसे बंद करने के लिए इसे खोलें।</string>
     <string name="tutorial_step_5_title">नया मास्क बनाएं</string>

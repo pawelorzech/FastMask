@@ -26,6 +26,8 @@
     <string name="list_section_pinned">Épinglés</string>
     <string name="action_pin">Épingler</string>
     <string name="action_unpin">Désépingler</string>
+    <string name="email_list_no_pinned_title">Aucun masque épinglé</string>
+    <string name="email_list_no_pinned_body">Épinglez des masques depuis le menu de la ligne ou l\'écran de détail pour les garder en haut.</string>
     <string name="list_hygiene_title">Hygiène des masques</string>
     <string name="list_hygiene_action_description">Audit d\'hygiène des masques</string>
     <string name="list_hygiene_action_state_findings">%1$d éléments à vérifier</string>

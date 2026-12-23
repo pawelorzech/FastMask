@@ -150,7 +150,7 @@
     <string name="tutorial_step_2_title">검색</string>
     <string name="tutorial_step_2_body">이름, 도메인 또는 메모로 마스크를 찾습니다.</string>
     <string name="tutorial_step_3_title">필터</string>
-    <string name="tutorial_step_3_body">활성화된, 비활성화된 또는 삭제된 마스크만 표시합니다.</string>
+    <string name="tutorial_step_3_body">고정됨, 활성화된, 비활성화된 또는 삭제된 마스크만 표시합니다.</string>
     <string name="tutorial_step_4_title">마스크 탭</string>
     <string name="tutorial_step_4_body">열어서 주소를 복사하거나 메모를 편집하거나 끕니다.</string>
     <string name="tutorial_step_5_title">새 마스크 생성</string>

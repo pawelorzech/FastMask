@@ -150,7 +150,7 @@
     <string name="tutorial_step_2_title">Tìm kiếm</string>
     <string name="tutorial_step_2_body">Tìm bất kỳ email ẩn danh nào theo tên, miền hoặc ghi chú.</string>
     <string name="tutorial_step_3_title">Lọc</string>
-    <string name="tutorial_step_3_body">Chỉ hiển thị các email ẩn danh đang hoạt động, tắt hoặc được lưu trữ.</string>
+    <string name="tutorial_step_3_body">Chỉ hiển thị các email ẩn danh đã ghim, đang hoạt động, tắt hoặc được lưu trữ.</string>
     <string name="tutorial_step_4_title">Nhấn vào email ẩn danh</string>
     <string name="tutorial_step_4_body">Mở nó để sao chép địa chỉ, chỉnh sửa ghi chú hoặc tắt nó.</string>
     <string name="tutorial_step_5_title">Tạo email ẩn danh mới</string>

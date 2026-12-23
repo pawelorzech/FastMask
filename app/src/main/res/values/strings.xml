@@ -186,7 +186,7 @@
     <string name="tutorial_step_2_title">Search</string>
     <string name="tutorial_step_2_body">Find any mask by name, domain, or note.</string>
     <string name="tutorial_step_3_title">Filter</string>
-    <string name="tutorial_step_3_body">Show only Active, Off, or Archived masks.</string>
+    <string name="tutorial_step_3_body">Show only Pinned, Active, Off, or Archived masks.</string>
     <string name="tutorial_step_4_title">Tap a mask</string>
     <string name="tutorial_step_4_body">Open it to copy the address, edit notes, or turn it off.</string>
     <string name="tutorial_step_5_title">Create a new mask</string>

@@ -150,7 +150,7 @@
     <string name="tutorial_step_2_title">Zoeken</string>
     <string name="tutorial_step_2_body">Zoek elk masker op naam, domein of notitie.</string>
     <string name="tutorial_step_3_title">Filteren</string>
-    <string name="tutorial_step_3_body">Geef alleen actieve, inactieve of verwijderde maskers weer.</string>
+    <string name="tutorial_step_3_body">Geef alleen vastgezette, actieve, inactieve of verwijderde maskers weer.</string>
     <string name="tutorial_step_4_title">Tik op een masker</string>
     <string name="tutorial_step_4_body">Open het om het adres te kopiëren, notities te bewerken of het uit te schakelen.</string>
     <string name="tutorial_step_5_title">Maak een nieuw masker</string>

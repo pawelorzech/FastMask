@@ -26,6 +26,8 @@
     <string name="list_section_pinned">已置顶</string>
     <string name="action_pin">置顶</string>
     <string name="action_unpin">取消置顶</string>
+    <string name="email_list_no_pinned_title">没有已置顶的隐藏邮箱</string>
+    <string name="email_list_no_pinned_body">从列表行菜单或详情页置顶隐藏邮箱，以便将其保留在顶部。</string>
     <string name="list_hygiene_title">掩码整理</string>
     <string name="list_hygiene_action_description">掩码健康检查</string>
     <string name="list_hygiene_action_state_findings">%1$d 项待处理</string>

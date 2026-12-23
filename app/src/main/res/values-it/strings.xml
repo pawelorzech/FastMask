@@ -150,7 +150,7 @@
     <string name="tutorial_step_2_title">Cerca</string>
     <string name="tutorial_step_2_body">Trova qualsiasi maschera per nome, dominio o nota.</string>
     <string name="tutorial_step_3_title">Filtra</string>
-    <string name="tutorial_step_3_body">Mostra solo maschere Attive, Disattivate o Eliminate.</string>
+    <string name="tutorial_step_3_body">Mostra solo maschere Fissate, Attive, Disattivate o Eliminate.</string>
     <string name="tutorial_step_4_title">Tocca una maschera</string>
     <string name="tutorial_step_4_body">Aprila per copiare l\'indirizzo, modificare le note, o disattivarla.</string>
     <string name="tutorial_step_5_title">Crea una nuova maschera</string>

@@ -26,6 +26,8 @@
     <string name="list_section_pinned">পিন করা</string>
     <string name="action_pin">পিন করুন</string>
     <string name="action_unpin">আনপিন করুন</string>
+    <string name="email_list_no_pinned_title">কোনো পিন করা মাস্ক নেই</string>
+    <string name="email_list_no_pinned_body">শীর্ষে রাখতে সারির মেনু বা বিবরণ স্ক্রিন থেকে মাস্ক পিন করুন।</string>
     <string name="list_hygiene_title">মাস্ক পরিচ্ছন্নতা</string>
     <string name="list_hygiene_action_description">মাস্ক পরিচ্ছন্নতা নিরীক্ষা</string>
     <string name="list_hygiene_action_state_findings">পর্যালোচনার জন্য %1$dটি আইটেম</string>
