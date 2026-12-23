@@ -28,4 +28,22 @@
     <string name="action_unpin">Désépingler</string>
     <string name="email_list_no_pinned_title">Aucun masque épinglé</string>
     <string name="email_list_no_pinned_body">Épinglez des masques depuis le menu de la ligne ou l\'écran de détail pour les garder en haut.</string>
+    <string name="list_hygiene_title">Hygiène des masques</string>
+    <string name="list_hygiene_action_description">Audit d\'hygiène des masques</string>
+    <string name="list_hygiene_action_state_findings">%1$d éléments à vérifier</string>
+    <string name="list_hygiene_action_state_clean">Aucun problème détecté</string>
+    <string name="list_hygiene_bucket_pending">En attente</string>
+    <string name="list_hygiene_bucket_unlabeled">Sans libellé</string>
+    <string name="list_hygiene_bucket_duplicates">Doublons</string>
+    <string name="list_hygiene_bucket_dormant">Dormants</string>
+    <string name="list_hygiene_bucket_chip_label">%1$s (%2$d)</string>
+    <string name="list_hygiene_bucket_pending_desc">Jamais utilisés, les plus anciens en premier.</string>
+    <string name="list_hygiene_bucket_unlabeled_desc">Sans domaine ni note renseignés.</string>
+    <string name="list_hygiene_bucket_duplicates_desc">Plusieurs masques partagent le même domaine.</string>
+    <string name="list_hygiene_bucket_dormant_desc">Masques actifs sans activité depuis plus de 180 jours.</string>
+    <string name="list_hygiene_empty_bucket">Rien à nettoyer ici.</string>
+    <string name="list_hygiene_select_mask_cd">Sélectionner %1$s</string>
+    <string name="list_hygiene_open_mask_cd">Ouvrir %1$s</string>
+    <string name="list_hygiene_selected_state">Sélectionné</string>
+    <string name="list_hygiene_not_selected_state">Non sélectionné</string>
 </resources>

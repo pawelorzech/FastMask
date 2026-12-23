@@ -28,4 +28,22 @@
     <string name="action_unpin">अनपिन करें</string>
     <string name="email_list_no_pinned_title">कोई पिन किया गया मास्क नहीं</string>
     <string name="email_list_no_pinned_body">मास्क को ऊपर रखने के लिए पंक्ति के मेनू या विवरण स्क्रीन से पिन करें।</string>
+    <string name="list_hygiene_title">मास्क स्वच्छता</string>
+    <string name="list_hygiene_action_description">मास्क स्वच्छता जांच</string>
+    <string name="list_hygiene_action_state_findings">समीक्षा के लिए %1$d आइटम</string>
+    <string name="list_hygiene_action_state_clean">कोई समस्या नहीं मिली</string>
+    <string name="list_hygiene_bucket_pending">लंबित</string>
+    <string name="list_hygiene_bucket_unlabeled">बिना लेबल</string>
+    <string name="list_hygiene_bucket_duplicates">डुप्लिकेट</string>
+    <string name="list_hygiene_bucket_dormant">निष्क्रिय</string>
+    <string name="list_hygiene_bucket_chip_label">%1$s (%2$d)</string>
+    <string name="list_hygiene_bucket_pending_desc">कभी मेल नहीं मिला, सबसे पुराने पहले।</string>
+    <string name="list_hygiene_bucket_unlabeled_desc">डोमेन और नोट दोनों खाली हैं।</string>
+    <string name="list_hygiene_bucket_duplicates_desc">एक ही डोमेन के लिए कई मास्क।</string>
+    <string name="list_hygiene_bucket_dormant_desc">180 से अधिक दिनों से निष्क्रिय सक्रिय मास्क।</string>
+    <string name="list_hygiene_empty_bucket">यहाँ साफ़ करने के लिए कुछ नहीं है।</string>
+    <string name="list_hygiene_select_mask_cd">%1$s चुनें</string>
+    <string name="list_hygiene_open_mask_cd">%1$s खोलें</string>
+    <string name="list_hygiene_selected_state">चयनित</string>
+    <string name="list_hygiene_not_selected_state">चयनित नहीं</string>
 </resources>

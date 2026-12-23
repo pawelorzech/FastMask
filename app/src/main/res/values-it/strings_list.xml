@@ -28,4 +28,22 @@
     <string name="action_unpin">Rimuovi fissaggio</string>
     <string name="email_list_no_pinned_title">Nessuna maschera fissata</string>
     <string name="email_list_no_pinned_body">Fissa le maschere dal menu della riga o dalla schermata dei dettagli per tenerle in alto.</string>
+    <string name="list_hygiene_title">Igiene maschere</string>
+    <string name="list_hygiene_action_description">Controllo igiene maschere</string>
+    <string name="list_hygiene_action_state_findings">%1$d elementi da controllare</string>
+    <string name="list_hygiene_action_state_clean">Nessun problema trovato</string>
+    <string name="list_hygiene_bucket_pending">In attesa</string>
+    <string name="list_hygiene_bucket_unlabeled">Senza etichetta</string>
+    <string name="list_hygiene_bucket_duplicates">Duplicati</string>
+    <string name="list_hygiene_bucket_dormant">Inattive</string>
+    <string name="list_hygiene_bucket_chip_label">%1$s (%2$d)</string>
+    <string name="list_hygiene_bucket_pending_desc">Mai usate, dalle più vecchie alle più recenti.</string>
+    <string name="list_hygiene_bucket_unlabeled_desc">Prive sia di dominio sia di nota.</string>
+    <string name="list_hygiene_bucket_duplicates_desc">Più maschere condividono lo stesso dominio.</string>
+    <string name="list_hygiene_bucket_dormant_desc">Maschere attive senza attività da oltre 180 giorni.</string>
+    <string name="list_hygiene_empty_bucket">Nulla da ripulire qui.</string>
+    <string name="list_hygiene_select_mask_cd">Seleziona %1$s</string>
+    <string name="list_hygiene_open_mask_cd">Apri %1$s</string>
+    <string name="list_hygiene_selected_state">Selezionata</string>
+    <string name="list_hygiene_not_selected_state">Non selezionata</string>
 </resources>

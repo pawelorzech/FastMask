@@ -28,4 +28,22 @@
     <string name="action_unpin">Bỏ ghim</string>
     <string name="email_list_no_pinned_title">Chưa có email ẩn danh nào được ghim</string>
     <string name="email_list_no_pinned_body">Ghim email ẩn danh từ menu của hàng hoặc màn hình chi tiết để giữ chúng ở trên cùng.</string>
+    <string name="list_hygiene_title">Dọn dẹp mặt nạ</string>
+    <string name="list_hygiene_action_description">Kiểm tra vệ sinh mặt nạ</string>
+    <string name="list_hygiene_action_state_findings">%1$d mục cần xem lại</string>
+    <string name="list_hygiene_action_state_clean">Không phát hiện vấn đề</string>
+    <string name="list_hygiene_bucket_pending">Đang chờ</string>
+    <string name="list_hygiene_bucket_unlabeled">Chưa gắn nhãn</string>
+    <string name="list_hygiene_bucket_duplicates">Trùng lặp</string>
+    <string name="list_hygiene_bucket_dormant">Ngủ đông</string>
+    <string name="list_hygiene_bucket_chip_label">%1$s (%2$d)</string>
+    <string name="list_hygiene_bucket_pending_desc">Chưa từng nhận thư, cũ nhất trước.</string>
+    <string name="list_hygiene_bucket_unlabeled_desc">Thiếu cả tên miền lẫn ghi chú.</string>
+    <string name="list_hygiene_bucket_duplicates_desc">Nhiều mặt nạ dùng chung một tên miền.</string>
+    <string name="list_hygiene_bucket_dormant_desc">Mặt nạ đang bật không hoạt động hơn 180 ngày.</string>
+    <string name="list_hygiene_empty_bucket">Không có gì cần dọn dẹp ở đây.</string>
+    <string name="list_hygiene_select_mask_cd">Chọn %1$s</string>
+    <string name="list_hygiene_open_mask_cd">Mở %1$s</string>
+    <string name="list_hygiene_selected_state">Đã chọn</string>
+    <string name="list_hygiene_not_selected_state">Chưa chọn</string>
 </resources>

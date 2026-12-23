@@ -90,6 +90,7 @@ import com.fastmask.R
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
 import com.fastmask.ui.components.expressive.ExpressiveTextField
+import com.fastmask.ui.accessibility.expandableStateDescription
 import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.core.platform.openExternalIntent
@@ -458,6 +459,8 @@ private fun HowToCard(
         modifier = modifier.fillMaxWidth(),
     ) {
         Column {
+            val expandedLabel = stringResource(R.string.state_expanded)
+            val collapsedLabel = stringResource(R.string.state_collapsed)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -467,6 +470,11 @@ private fun HowToCard(
                         indication = LocalIndication.current,
                         role = Role.Button,
                         onClick = { expanded = !expanded },
+                    )
+                    .expandableStateDescription(
+                        expanded = expanded,
+                        expandedLabel = expandedLabel,
+                        collapsedLabel = collapsedLabel,
                     )
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,

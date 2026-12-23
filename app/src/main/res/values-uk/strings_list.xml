@@ -28,4 +28,22 @@
     <string name="action_unpin">Відкріпити</string>
     <string name="email_list_no_pinned_title">Немає закріплених масок</string>
     <string name="email_list_no_pinned_body">Закріплюйте маски через меню рядка або екран деталей, щоб тримати їх угорі.</string>
+    <string name="list_hygiene_title">Порядок у масках</string>
+    <string name="list_hygiene_action_description">Перевірка порядку в масках</string>
+    <string name="list_hygiene_action_state_findings">Елементів для перегляду: %1$d</string>
+    <string name="list_hygiene_action_state_clean">Проблем не знайдено</string>
+    <string name="list_hygiene_bucket_pending">Очікують</string>
+    <string name="list_hygiene_bucket_unlabeled">Без мітки</string>
+    <string name="list_hygiene_bucket_duplicates">Дублікати</string>
+    <string name="list_hygiene_bucket_dormant">Неактивні</string>
+    <string name="list_hygiene_bucket_chip_label">%1$s (%2$d)</string>
+    <string name="list_hygiene_bucket_pending_desc">Ніколи не отримували листів, спершу старі.</string>
+    <string name="list_hygiene_bucket_unlabeled_desc">Не вказано ні домен, ні примітку.</string>
+    <string name="list_hygiene_bucket_duplicates_desc">Кілька масок для одного домену.</string>
+    <string name="list_hygiene_bucket_dormant_desc">Активні маски без активності понад 180 днів.</string>
+    <string name="list_hygiene_empty_bucket">Тут нічого прибирати.</string>
+    <string name="list_hygiene_select_mask_cd">Вибрати %1$s</string>
+    <string name="list_hygiene_open_mask_cd">Відкрити %1$s</string>
+    <string name="list_hygiene_selected_state">Вибрано</string>
+    <string name="list_hygiene_not_selected_state">Не вибрано</string>
 </resources>

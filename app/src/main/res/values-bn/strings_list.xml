@@ -28,4 +28,22 @@
     <string name="action_unpin">আনপিন করুন</string>
     <string name="email_list_no_pinned_title">কোনো পিন করা মাস্ক নেই</string>
     <string name="email_list_no_pinned_body">শীর্ষে রাখতে সারির মেনু বা বিবরণ স্ক্রিন থেকে মাস্ক পিন করুন।</string>
+    <string name="list_hygiene_title">মাস্ক পরিচ্ছন্নতা</string>
+    <string name="list_hygiene_action_description">মাস্ক পরিচ্ছন্নতা নিরীক্ষা</string>
+    <string name="list_hygiene_action_state_findings">পর্যালোচনার জন্য %1$dটি আইটেম</string>
+    <string name="list_hygiene_action_state_clean">কোনো সমস্যা পাওয়া যায়নি</string>
+    <string name="list_hygiene_bucket_pending">অপেক্ষমাণ</string>
+    <string name="list_hygiene_bucket_unlabeled">লেবেলহীন</string>
+    <string name="list_hygiene_bucket_duplicates">অনুরূপ</string>
+    <string name="list_hygiene_bucket_dormant">নিষ্ক্রিয়</string>
+    <string name="list_hygiene_bucket_chip_label">%1$s (%2$d)</string>
+    <string name="list_hygiene_bucket_pending_desc">কখনো মেইল পায়নি, পুরোনোগুলো আগে।</string>
+    <string name="list_hygiene_bucket_unlabeled_desc">ডোমেইন ও নোট দুটিই অনুপস্থিত।</string>
+    <string name="list_hygiene_bucket_duplicates_desc">একই ডোমেইনের একাধিক মাস্ক।</string>
+    <string name="list_hygiene_bucket_dormant_desc">১৮০ দিনের বেশি সময় ধরে নিষ্ক্রিয় সক্রিয় মাস্ক।</string>
+    <string name="list_hygiene_empty_bucket">এখানে পরিষ্কার করার মতো কিছু নেই।</string>
+    <string name="list_hygiene_select_mask_cd">%1$s নির্বাচন করুন</string>
+    <string name="list_hygiene_open_mask_cd">%1$s খুলুন</string>
+    <string name="list_hygiene_selected_state">নির্বাচিত</string>
+    <string name="list_hygiene_not_selected_state">নির্বাচিত নয়</string>
 </resources>

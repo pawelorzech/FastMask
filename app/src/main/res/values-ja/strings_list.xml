@@ -28,4 +28,22 @@
     <string name="action_unpin">ピン留め解除</string>
     <string name="email_list_no_pinned_title">ピン留めされたマスクはありません</string>
     <string name="email_list_no_pinned_body">行のメニューまたは詳細画面からマスクをピン留めすると上部に表示されます。</string>
+    <string name="list_hygiene_title">マスクの整理</string>
+    <string name="list_hygiene_action_description">マスクの整理チェック</string>
+    <string name="list_hygiene_action_state_findings">確認対象 %1$d 件</string>
+    <string name="list_hygiene_action_state_clean">問題は見つかりませんでした</string>
+    <string name="list_hygiene_bucket_pending">保留中</string>
+    <string name="list_hygiene_bucket_unlabeled">ラベルなし</string>
+    <string name="list_hygiene_bucket_duplicates">重複ドメイン</string>
+    <string name="list_hygiene_bucket_dormant">休眠中</string>
+    <string name="list_hygiene_bucket_chip_label">%1$s (%2$d)</string>
+    <string name="list_hygiene_bucket_pending_desc">メール未受信のマスク（古い順）。</string>
+    <string name="list_hygiene_bucket_unlabeled_desc">ドメインとメモの両方が未設定です。</string>
+    <string name="list_hygiene_bucket_duplicates_desc">同じドメインを共有する複数のマスク。</string>
+    <string name="list_hygiene_bucket_dormant_desc">180日以上活動がない有効なマスク。</string>
+    <string name="list_hygiene_empty_bucket">整理が必要なマスクはありません。</string>
+    <string name="list_hygiene_select_mask_cd">%1$s を選択</string>
+    <string name="list_hygiene_open_mask_cd">%1$s を開く</string>
+    <string name="list_hygiene_selected_state">選択済み</string>
+    <string name="list_hygiene_not_selected_state">未選択</string>
 </resources>

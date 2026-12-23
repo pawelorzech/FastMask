@@ -179,7 +179,15 @@ class QuickMaskNotifier @Inject constructor(
     ) {
         val message = context.getString(messageRes)
         postOrToast(QuickMaskSlot.FAILURE.notificationId, fallbackMessage = message) {
-            val openPendingIntent = createAppPendingIntent(context, QuickMaskSlot.FAILURE)
+            val openPendingIntent = when (recovery) {
+                FailureRecovery.SIGN_IN -> createOpenSignInPendingIntent(
+                    context = context,
+                    slot = QuickMaskSlot.FAILURE,
+                    nonce = nonceStore.issue(),
+                )
+                FailureRecovery.RETRY,
+                FailureRecovery.OPEN_APP -> createAppPendingIntent(context, QuickMaskSlot.FAILURE)
+            }
             val builder = notification(
                 title = context.getString(R.string.app_name),
                 text = message,
