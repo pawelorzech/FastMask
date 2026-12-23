@@ -41,6 +41,7 @@ internal data class MaskListState(
     val isLoading: Boolean,
     val sections: List<MaskListSection>,
     val pinnedIds: Set<String>,
+    val pendingMutationIds: Set<String> = emptySet(),
     val selectedIds: Set<String>,
     val isSelectionMode: Boolean,
     val swipeStartToEnd: SwipeAction,
@@ -156,6 +157,7 @@ internal fun MaskList(
                     }
                     val timeBucket = RelativeTimeBuckets.of(email.lastActivityAt?.epochSecond, nowSec)
                     val isPinned = email.id in state.pinnedIds
+                    val isPending = email.id in state.pendingMutationIds
                     val isChecked = email.id in state.selectedIds
                     val selectionMode = state.isSelectionMode
                     val sectionSize = section.items.size
@@ -165,6 +167,7 @@ internal fun MaskList(
                         count = sectionSize,
                         selectionMode = selectionMode,
                         isPinned = isPinned,
+                        isPending = isPending,
                         swipeStartToEnd = state.swipeStartToEnd,
                         swipeEndToStart = state.swipeEndToStart,
                         onTogglePin = onRowTogglePin,
@@ -182,6 +185,7 @@ internal fun MaskList(
                             selectionMode = selectionMode,
                             isChecked = isChecked,
                             isPinned = isPinned,
+                            isPending = isPending,
                             onOpen = onRowOpen,
                             onCopy = onRowCopy,
                             onLongClick = onRowLongClick,

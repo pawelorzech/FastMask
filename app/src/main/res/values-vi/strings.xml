@@ -165,6 +165,8 @@
     <string name="error_auth">Fastmail đã từ chối mã thông báo. Vui lòng đăng nhập lại.</string>
     <string name="list_copy_action">Sao chép địa chỉ</string>
     <string name="list_archived_snackbar">Mặt nạ đã được lưu trữ</string>
+    <string name="list_disabled_snackbar">Đã tạm dừng mặt nạ</string>
+    <string name="list_enabled_snackbar">Đã bật mặt nạ</string>
     <string name="list_undo">Hoàn tác</string>
 
     <!-- FastMask Pro -->

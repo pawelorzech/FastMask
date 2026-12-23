@@ -165,6 +165,8 @@
     <string name="error_auth">Fastmail rechazó el token. Inicia sesión de nuevo.</string>
     <string name="list_copy_action">Copiar dirección</string>
     <string name="list_archived_snackbar">Máscara archivada</string>
+    <string name="list_disabled_snackbar">Máscara en pausa</string>
+    <string name="list_enabled_snackbar">Máscara activada</string>
     <string name="list_undo">Deshacer</string>
 
     <!-- FastMask Pro -->

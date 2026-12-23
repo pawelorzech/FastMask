@@ -165,6 +165,8 @@
     <string name="error_auth">Fastmail이 토큰을 거부했습니다. 다시 로그인하세요.</string>
     <string name="list_copy_action">주소 복사</string>
     <string name="list_archived_snackbar">마스크가 보관됨</string>
+    <string name="list_disabled_snackbar">마스크 일시중지됨</string>
+    <string name="list_enabled_snackbar">마스크 활성화됨</string>
     <string name="list_undo">실행 취소</string>
 
     <!-- FastMask Pro -->
