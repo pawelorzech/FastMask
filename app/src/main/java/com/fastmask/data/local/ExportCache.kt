@@ -1,10 +1,8 @@
 package com.fastmask.data.local
 
 import android.content.Context
-import android.content.Intent
 import androidx.annotation.VisibleForTesting
 import com.fastmask.core.IoDispatcher
-import com.fastmask.core.platform.csvShareIntent
 import com.fastmask.domain.model.MaskCsv
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.repository.ExportOutcome
@@ -52,10 +50,6 @@ class ExportCache @Inject constructor(
                 onFailure = { if (it is ExportAbandoned) ExportOutcome.Cancelled else ExportOutcome.WriteFailed },
             )
     }
-
-    // The read grant on the FileProvider URI means the share target needs no
-    // storage permission.
-    fun shareIntent(file: File): Intent = csvShareIntent(context, file)
 
     private fun write(csv: String, generation: Long): File = synchronized(lock) {
         if (!guard.isCurrent(generation)) {

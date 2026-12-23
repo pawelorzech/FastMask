@@ -7,13 +7,14 @@ import com.fastmask.core.QuietWriteFailure
 import com.fastmask.domain.hygiene.MaskHygieneAnalyzer
 import com.fastmask.domain.hygiene.MaskHygieneReport
 import com.fastmask.domain.model.MaskSort
-import java.time.Instant
+import com.fastmask.domain.model.MaskSortDirectionGroup
 import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.SortDirection
 import com.fastmask.domain.repository.MaskSortSetting
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,10 +23,12 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 
 internal class ListDerivationPipeline(
     private val scope: CoroutineScope,
@@ -96,7 +99,7 @@ internal class ListDerivationPipeline(
         }
     }
 
-    @OptIn(FlowPreview::class)
+    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     private fun observeDerivedState() {
         var isFirstQuery = true
         val debouncedQueryFlow = searchQueryFlow
@@ -121,6 +124,7 @@ internal class ListDerivationPipeline(
                     pinnedIds = pinnedIds,
                     accountFilterCounts = accountCounts,
                     activeCount = accountCounts[EmailFilter.ENABLED] ?: 0,
+                    hygieneReport = MaskHygieneAnalyzer.analyze(emails, Instant.ofEpochMilli(clockMillis())),
                 )
             }
         }
@@ -132,55 +136,48 @@ internal class ListDerivationPipeline(
             sortFlow,
         ) { emailsWithCounts, query, filter, sort ->
             withContext(defaultDispatcher) {
-                val filterCounts = if (query.isBlank()) {
-                    emailsWithCounts.accountFilterCounts
+                val (filterCounts, matchingEmails) = if (query.isBlank()) {
+                    emailsWithCounts.accountFilterCounts to filterMasks(
+                        emailsWithCounts.emails,
+                        query,
+                        filter,
+                        emailsWithCounts.pinnedIds,
+                    )
                 } else {
-                    EmailFilter.countsOf(emailsWithCounts.emails, query, emailsWithCounts.pinnedIds)
+                    val result = filterAndCountMasks(
+                        emails = emailsWithCounts.emails,
+                        query = query,
+                        filter = filter,
+                        pinnedIds = emailsWithCounts.pinnedIds,
+                    )
+                    result.filterCounts to result.filteredEmails
                 }
                 FilteredWithCounts(
                     emails = emailsWithCounts.emails,
                     pinnedIds = emailsWithCounts.pinnedIds,
                     filterCounts = filterCounts,
                     activeCount = emailsWithCounts.activeCount,
+                    hygieneReport = emailsWithCounts.hygieneReport,
                     appliedQuery = query,
                     selectedFilter = filter,
                     sort = sort,
-                    filteredEmails = filterMasks(emailsWithCounts.emails, query, filter, emailsWithCounts.pinnedIds)
-                        .sortedWith(sort.comparator()),
+                    filteredEmails = matchingEmails.sortedWith(sort.comparator()),
                 )
             }
         }
 
-        val hygieneFlow = combine(
-            emailsFlow,
-            minuteEpochFlow,
-        ) { emails, _ ->
-            withContext(defaultDispatcher) {
-                MaskHygieneAnalyzer.analyze(emails, Instant.ofEpochMilli(clockMillis()))
-            }
-        }
-
-        val derivedFlow = combine(
-            filteredFlow,
-            minuteEpochFlow,
-            hygieneFlow,
-        ) { filtered, nowSec, hygieneReport ->
-            withContext(defaultDispatcher) {
-                DerivedListData(
-                    emails = filtered.emails,
-                    pinnedIds = filtered.pinnedIds,
-                    appliedQuery = filtered.appliedQuery,
-                    filteredEmails = filtered.filteredEmails,
-                    sections = groupMasksForSort(
-                        emails = filtered.filteredEmails,
-                        sort = filtered.sort,
-                        nowSec = nowSec,
-                        pinnedIds = filtered.pinnedIds,
-                        selectedFilter = filtered.selectedFilter,
-                    ),
-                    filterCounts = filtered.filterCounts,
-                    activeCount = filtered.activeCount,
-                    hygieneReport = hygieneReport,
+        val derivedFlow = filteredFlow.flatMapLatest { filtered ->
+            if (filtered.sort.field.directionGroup == MaskSortDirectionGroup.DATE) {
+                minuteEpochFlow.map { nowSec ->
+                    withContext(defaultDispatcher) {
+                        deriveListData(filtered, nowSec)
+                    }
+                }
+            } else {
+                flowOf(
+                    withContext(defaultDispatcher) {
+                        deriveListData(filtered, nowSec = 0L)
+                    },
                 )
             }
         }
@@ -210,13 +207,37 @@ internal class ListDerivationPipeline(
         }
     }
 
+    private fun deriveListData(filtered: FilteredWithCounts, nowSec: Long): DerivedListData =
+        DerivedListData(
+            emails = filtered.emails,
+            pinnedIds = filtered.pinnedIds,
+            appliedQuery = filtered.appliedQuery,
+            filteredEmails = filtered.filteredEmails,
+            sections = groupMasksForSort(
+                emails = filtered.filteredEmails,
+                sort = filtered.sort,
+                nowSec = nowSec,
+                pinnedIds = filtered.pinnedIds,
+                selectedFilter = filtered.selectedFilter,
+            ),
+            filterCounts = filtered.filterCounts,
+            activeCount = filtered.activeCount,
+            hygieneReport = filtered.hygieneReport,
+        )
+
     private fun observeMinuteTick() {
         scope.launch {
-            uiState.subscriptionCount
-                .map { it > 0 }
+            combine(
+                uiState.subscriptionCount
+                    .map { it > 0 }
+                    .distinctUntilChanged(),
+                sortFlow
+                    .map { it.field.directionGroup == MaskSortDirectionGroup.DATE }
+                    .distinctUntilChanged(),
+            ) { hasSubscribers, isDateSort -> hasSubscribers && isDateSort }
                 .distinctUntilChanged()
-                .collectLatest { hasSubscribers ->
-                    if (hasSubscribers) {
+                .collectLatest { shouldTick ->
+                    if (shouldTick) {
                         while (true) {
                             minuteEpochFlow.value = currentMinuteSec()
                             val nowMs = clockMillis()
@@ -234,6 +255,7 @@ internal class ListDerivationPipeline(
         val pinnedIds: Set<String>,
         val accountFilterCounts: Map<EmailFilter, Int>,
         val activeCount: Int,
+        val hygieneReport: MaskHygieneReport,
     )
 
     private data class FilteredWithCounts(
@@ -241,6 +263,7 @@ internal class ListDerivationPipeline(
         val pinnedIds: Set<String>,
         val filterCounts: Map<EmailFilter, Int>,
         val activeCount: Int,
+        val hygieneReport: MaskHygieneReport,
         val appliedQuery: String,
         val selectedFilter: EmailFilter,
         val sort: MaskSort,
