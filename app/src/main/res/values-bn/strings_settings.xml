@@ -31,4 +31,12 @@
     <string name="swipe_action_archive">আর্কাইভ</string>
     <string name="swipe_action_none">বন্ধ</string>
     <string name="swipe_label_pause">বিরতি</string>
+    <string name="settings_quick_access_custom_tile_title">কাস্টম মাস্ক টাইল</string>
+    <string name="settings_quick_access_custom_tile_description">প্রিফিক্স বেছে নিতে কুইক সেটিংসে কাস্টম মাস্ক যোগ করুন</string>
+    <string name="settings_quick_access_custom_tile_manual_summary">কুইক সেটিংস সম্পাদনা প্যানেল থেকে কাস্টম মাস্ক যোগ করুন</string>
+    <string name="settings_quick_access_custom_tile_manual_instructions">স্ক্রিনের উপর থেকে দুবার নিচে সোয়াইপ করুন, কুইক সেটিংসে সম্পাদনা বোতামে ট্যাপ করুন এবং কাস্টম মাস্ক আপনার সক্রিয় টাইলগুলোতে টেনে আনুন।</string>
+    <string name="settings_quick_access_custom_shortcut_title">কাস্টম মাস্ক শর্টকাট</string>
+    <string name="settings_quick_access_custom_shortcut_description">সরাসরি আপনার হোম স্ক্রিনে কাস্টম মাস্ক শর্টকাট পিন করুন</string>
+    <string name="settings_quick_access_custom_shortcut_manual_summary">হোম স্ক্রিনে কাস্টম মাস্ক টেনে আনতে FastMask আইকন চেপে ধরে রাখুন</string>
+    <string name="settings_quick_access_custom_shortcut_manual_instructions">আপনার লঞ্চার এক-ট্যাপ পিনিং সমর্থন করে না। FastMask অ্যাপ আইকন চেপে ধরে রাখুন, তারপর কাস্টম মাস্ক আপনার হোম স্ক্রিনে টেনে আনুন।</string>
 </resources>

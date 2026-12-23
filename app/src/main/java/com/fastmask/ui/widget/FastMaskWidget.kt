@@ -121,6 +121,9 @@ private fun openAppAction() = actionStartActivity(WidgetOpenMaskActivity.intent(
 private fun openSettingsAction() = actionStartActivity(WidgetOpenMaskActivity.settingsIntent(LocalContext.current))
 
 @Composable
+private fun openCustomCreateAction() = actionStartActivity(WidgetOpenMaskActivity.createMaskIntent(LocalContext.current))
+
+@Composable
 private fun CompactWidgetContent(state: FastMaskWidgetState) {
     val context = LocalContext.current
     Row(
@@ -343,8 +346,26 @@ private fun ExpandedWidgetHeader(showRefresh: Boolean = true) {
                 )
             }
 
-            Spacer(modifier = GlanceModifier.width(8.dp))
+            Spacer(modifier = GlanceModifier.width(6.dp))
         }
+
+        Box(
+            modifier = GlanceModifier
+                .size(36.dp)
+                .cornerRadius(18.dp)
+                .background(GlanceTheme.colors.secondaryContainer)
+                .clickable(openCustomCreateAction()),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_widget_custom_mask),
+                contentDescription = context.getString(R.string.widget_custom_mask_cd),
+                colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
+                modifier = GlanceModifier.size(18.dp),
+            )
+        }
+
+        Spacer(modifier = GlanceModifier.width(6.dp))
 
         Row(
             modifier = GlanceModifier

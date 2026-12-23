@@ -23,4 +23,5 @@
     <string name="settings_widget_addresses_app_lock">Пока включена блокировка приложения, адреса скрыты</string>
     <string name="widget_hidden_title">Адреса скрыты</string>
     <string name="widget_hidden_subtitle">Список можно включить в настройках FastMask.</string>
+    <string name="widget_custom_mask_cd">Своя маска</string>
 </resources>

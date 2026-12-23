@@ -23,4 +23,5 @@
     <string name="settings_widget_addresses_app_lock">Os endereços ficam ocultos com o bloqueio do app ativado</string>
     <string name="widget_hidden_title">Os endereços estão ocultos</string>
     <string name="widget_hidden_subtitle">Você pode ativar a lista nas configurações do FastMask.</string>
+    <string name="widget_custom_mask_cd">Máscara personalizada</string>
 </resources>

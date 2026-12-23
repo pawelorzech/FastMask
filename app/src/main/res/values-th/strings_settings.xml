@@ -31,4 +31,12 @@
     <string name="swipe_action_archive">เก็บถาวร</string>
     <string name="swipe_action_none">ปิด</string>
     <string name="swipe_label_pause">หยุดชั่วคราว</string>
+    <string name="settings_quick_access_custom_tile_title">ไทล์มาสก์กำหนดเอง</string>
+    <string name="settings_quick_access_custom_tile_description">เพิ่มมาสก์กำหนดเองไปยังการตั้งค่าด่วนเพื่อเลือกคำนำหน้า</string>
+    <string name="settings_quick_access_custom_tile_manual_summary">เพิ่มมาสก์กำหนดเองจากแผงแก้ไขการตั้งค่าด่วน</string>
+    <string name="settings_quick_access_custom_tile_manual_instructions">ปัดลงสองครั้งจากด้านบนของหน้าจอ แตะปุ่มแก้ไขในการตั้งค่าด่วน แล้วลากมาสก์กำหนดเองไปยังไทล์ที่ใช้งานอยู่</string>
+    <string name="settings_quick_access_custom_shortcut_title">ทางลัดมาสก์กำหนดเอง</string>
+    <string name="settings_quick_access_custom_shortcut_description">ปักหมุดทางลัดมาสก์กำหนดเองลงบนหน้าจอหลักโดยตรง</string>
+    <string name="settings_quick_access_custom_shortcut_manual_summary">แตะไอคอน FastMask ค้างไว้เพื่อลากมาสก์กำหนดเองไปยังหน้าจอหลัก</string>
+    <string name="settings_quick_access_custom_shortcut_manual_instructions">ตัวเรียกใช้งานของคุณไม่รองรับการปักหมุดด้วยการแตะครั้งเดียว แตะไอคอนแอป FastMask ค้างไว้ แล้วลากมาสก์กำหนดเองไปยังหน้าจอหลัก</string>
 </resources>

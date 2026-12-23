@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Two-tone custom mask glyph for the "Custom mask" launcher shortcut.
+    Kept strictly inside the 33dp adaptive safe radius around (54, 54).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#1A2238"
+        android:pathData="M36,64.5L36,72L43.5,72L65.6,49.9L58.1,42.4Z" />
+    <path
+        android:fillColor="#A8530F"
+        android:pathData="M71.4,44.1C72.2,43.3 72.2,42 71.4,41.2L66.8,36.6C66,35.8 64.7,35.8 63.9,36.6L60.2,40.3L67.7,47.8Z" />
+</vector>

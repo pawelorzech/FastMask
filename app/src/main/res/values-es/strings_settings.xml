@@ -31,4 +31,12 @@
     <string name="swipe_action_archive">Archivar</string>
     <string name="swipe_action_none">Desactivado</string>
     <string name="swipe_label_pause">Pausar</string>
+    <string name="settings_quick_access_custom_tile_title">Ajuste rápido personalizado</string>
+    <string name="settings_quick_access_custom_tile_description">Añade Máscara personalizada a Ajustes rápidos para elegir un prefijo</string>
+    <string name="settings_quick_access_custom_tile_manual_summary">Añade Máscara personalizada desde el panel de edición de Ajustes rápidos</string>
+    <string name="settings_quick_access_custom_tile_manual_instructions">Desliza hacia abajo dos veces desde la parte superior, toca el botón de editar en Ajustes rápidos y arrastra Máscara personalizada a tus accesos activos.</string>
+    <string name="settings_quick_access_custom_shortcut_title">Acceso directo personalizado</string>
+    <string name="settings_quick_access_custom_shortcut_description">Fija un acceso directo de Máscara personalizada en tu pantalla de inicio</string>
+    <string name="settings_quick_access_custom_shortcut_manual_summary">Mantén pulsado el icono de FastMask para arrastrar Máscara personalizada al inicio</string>
+    <string name="settings_quick_access_custom_shortcut_manual_instructions">Tu lanzador no admite fijar con un toque. Mantén pulsado el icono de FastMask y arrastra Máscara personalizada a tu pantalla de inicio.</string>
 </resources>

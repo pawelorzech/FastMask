@@ -23,4 +23,5 @@
     <string name="settings_widget_addresses_app_lock">Adressen blijven verborgen zolang app-vergrendeling aanstaat</string>
     <string name="widget_hidden_title">Adressen zijn verborgen</string>
     <string name="widget_hidden_subtitle">Je kunt de lijst aanzetten in de instellingen van FastMask.</string>
+    <string name="widget_custom_mask_cd">Aangepast masker</string>
 </resources>

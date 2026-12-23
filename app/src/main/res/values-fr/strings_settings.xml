@@ -31,4 +31,12 @@
     <string name="swipe_action_archive">Archiver</string>
     <string name="swipe_action_none">Désactivé</string>
     <string name="swipe_label_pause">Suspendre</string>
+    <string name="settings_quick_access_custom_tile_title">Tuile Masque personnalisé</string>
+    <string name="settings_quick_access_custom_tile_description">Ajoutez Masque personnalisé aux paramètres rapides pour choisir un préfixe</string>
+    <string name="settings_quick_access_custom_tile_manual_summary">Ajoutez Masque personnalisé depuis le panneau d’édition des paramètres rapides</string>
+    <string name="settings_quick_access_custom_tile_manual_instructions">Balayez deux fois vers le bas depuis le haut de l’écran, appuyez sur le bouton de modification des paramètres rapides et faites glisser Masque personnalisé dans vos tuiles actives.</string>
+    <string name="settings_quick_access_custom_shortcut_title">Raccourci Masque personnalisé</string>
+    <string name="settings_quick_access_custom_shortcut_description">Épinglez un raccourci Masque personnalisé directement sur l’écran d’accueil</string>
+    <string name="settings_quick_access_custom_shortcut_manual_summary">Appuyez longuement sur l’icône FastMask pour faire glisser Masque personnalisé</string>
+    <string name="settings_quick_access_custom_shortcut_manual_instructions">Votre lanceur ne prend pas en charge l’épinglage en un geste. Appuyez longuement sur l’icône FastMask, puis faites glisser Masque personnalisé sur l’écran d’accueil.</string>
 </resources>

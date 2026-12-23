@@ -332,4 +332,7 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">mailto: を含める</string>
     <string name="presentation_qr_code_cd">%1$s のQRコード</string>
+    <string name="custom_mask_tile_label">カスタムマスク</string>
+    <string name="shortcut_custom_mask_short">カスタムマスク</string>
+    <string name="shortcut_custom_mask_long">カスタムマスクアドレスを作成</string>
 </resources>

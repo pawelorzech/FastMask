@@ -166,6 +166,17 @@
             </intent-filter>
         </service>
 
+        <service
+            android:name=".quickmask.CustomMaskTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_custom_mask"
+            android:label="@string/custom_mask_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <!-- Widget row tap. Unexported: only the widget's own PendingIntent reaches it. -->
         <activity
             android:name=".ui.widget.WidgetOpenMaskActivity"

@@ -23,4 +23,5 @@
     <string name="settings_widget_addresses_app_lock">Alamat tetap tersembunyi selama kunci aplikasi aktif</string>
     <string name="widget_hidden_title">Alamat disembunyikan</string>
     <string name="widget_hidden_subtitle">Anda bisa mengaktifkan daftar di setelan FastMask.</string>
+    <string name="widget_custom_mask_cd">Masker kustom</string>
 </resources>

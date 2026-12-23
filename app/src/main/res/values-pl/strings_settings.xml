@@ -31,4 +31,12 @@
     <string name="swipe_action_archive">Archiwizuj</string>
     <string name="swipe_action_none">Brak</string>
     <string name="swipe_label_pause">Wstrzymaj</string>
+    <string name="settings_quick_access_custom_tile_title">Kafelek Własna maska</string>
+    <string name="settings_quick_access_custom_tile_description">Dodaj Własną maskę do Szybkich ustawień, aby wybrać prefiks</string>
+    <string name="settings_quick_access_custom_tile_manual_summary">Dodaj Własną maskę w panelu edycji Szybkich ustawień</string>
+    <string name="settings_quick_access_custom_tile_manual_instructions">Przesuń dwukrotnie palcem w dół od górnej krawędzi ekranu, dotknij przycisku edycji w Szybkich ustawieniach i przeciągnij Własną maskę do aktywnych kafelków.</string>
+    <string name="settings_quick_access_custom_shortcut_title">Skrót Własna maska</string>
+    <string name="settings_quick_access_custom_shortcut_description">Przypnij skrót Własna maska bezpośrednio do ekranu głównego</string>
+    <string name="settings_quick_access_custom_shortcut_manual_summary">Przytrzymaj ikonę FastMask, aby przeciągnąć Własną maskę na ekran główny</string>
+    <string name="settings_quick_access_custom_shortcut_manual_instructions">Twój ekran główny nie obsługuje przypinania jednym dotknięciem. Przytrzymaj ikonę aplikacji FastMask, a następnie przeciągnij Własną maskę na ekran główny.</string>
 </resources>

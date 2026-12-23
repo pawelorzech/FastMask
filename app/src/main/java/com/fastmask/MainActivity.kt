@@ -367,6 +367,11 @@ class MainActivity : AppCompatActivity() {
                                     session = session,
                                     locked = locked,
                                     onResume = quickMaskRunner::resumeAfterUnlock,
+                                    onOpenCreate = {
+                                        navController.navigate(NavRoutes.createEmail(expandCustom = true)) {
+                                            launchSingleTop = true
+                                        }
+                                    },
                                     onOpenDetail = { maskId ->
                                         navController.openMaskDetail(
                                             maskId = maskId,

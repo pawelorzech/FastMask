@@ -332,4 +332,7 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">รวม mailto:</string>
     <string name="presentation_qr_code_cd">รหัส QR สำหรับ %1$s</string>
+    <string name="custom_mask_tile_label">มาสก์กำหนดเอง</string>
+    <string name="shortcut_custom_mask_short">มาสก์กำหนดเอง</string>
+    <string name="shortcut_custom_mask_long">สร้างที่อยู่มาสก์แบบกำหนดเอง</string>
 </resources>

@@ -27,6 +27,9 @@ internal data class PendingQuickMaskRequest(
 internal sealed interface PendingQuickMaskRoute {
     data class Execute(val nonce: String) : PendingQuickMaskRoute
 
+    /** Verified custom-create deep-link from Quick Settings tile, launcher shortcut, or widget. */
+    data class OpenCreate(val nonce: String) : PendingQuickMaskRoute
+
     /** Verified detail deep-link from a Quick Mask notification or widget row. */
     data class OpenDetail(val maskId: String, val nonce: String) : PendingQuickMaskRoute
 
@@ -52,6 +55,8 @@ internal object QuickMaskPendingRouter {
         request == null -> PendingQuickMaskRoute.Idle
         locked -> PendingQuickMaskRoute.WaitForUnlock
         session != Session.ACCOUNT -> PendingQuickMaskRoute.Drop(request.nonce)
+        request.action == PendingQuickMaskAction.OPEN_CREATE ->
+            PendingQuickMaskRoute.OpenCreate(nonce = request.nonce)
         request.action == PendingQuickMaskAction.OPEN_DETAIL -> {
             val maskId = request.maskId
             if (maskId.isNullOrBlank()) {
@@ -67,6 +72,7 @@ internal object QuickMaskPendingRouter {
 
     fun consumes(route: PendingQuickMaskRoute): Boolean = when (route) {
         is PendingQuickMaskRoute.Execute -> true
+        is PendingQuickMaskRoute.OpenCreate -> true
         is PendingQuickMaskRoute.OpenDetail -> true
         is PendingQuickMaskRoute.OpenSettings -> true
         PendingQuickMaskRoute.WaitForUnlock -> false
@@ -152,6 +158,7 @@ class PendingQuickMask internal constructor(
         ) ?: PendingQuickMaskAction.CREATE_MASK
         return when (action) {
             PendingQuickMaskAction.CREATE_MASK -> PendingQuickMaskPayload.CreateMask(nonce = nonce)
+            PendingQuickMaskAction.OPEN_CREATE -> PendingQuickMaskPayload.OpenCreate(nonce = nonce)
             PendingQuickMaskAction.OPEN_DETAIL -> {
                 val maskId = savedInstanceState.getString(KEY_PENDING_MASK_ID)
                     ?.takeIf { it.isNotBlank() }
@@ -173,6 +180,12 @@ class PendingQuickMask internal constructor(
                 nonce = payload.nonce,
                 deliveryId = nextDeliveryId.incrementAndGet(),
                 action = PendingQuickMaskAction.CREATE_MASK,
+                maskId = null,
+            )
+            is PendingQuickMaskPayload.OpenCreate -> PendingQuickMaskRequest(
+                nonce = payload.nonce,
+                deliveryId = nextDeliveryId.incrementAndGet(),
+                action = PendingQuickMaskAction.OPEN_CREATE,
                 maskId = null,
             )
             is PendingQuickMaskPayload.OpenDetail -> PendingQuickMaskRequest(

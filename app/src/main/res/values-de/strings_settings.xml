@@ -31,4 +31,12 @@
     <string name="swipe_action_archive">Archivieren</string>
     <string name="swipe_action_none">Aus</string>
     <string name="swipe_label_pause">Pausieren</string>
+    <string name="settings_quick_access_custom_tile_title">Kachel „Eigene Maske“</string>
+    <string name="settings_quick_access_custom_tile_description">„Eigene Maske“ zu den Schnelleinstellungen hinzufügen, um ein Präfix zu wählen</string>
+    <string name="settings_quick_access_custom_tile_manual_summary">„Eigene Maske“ über das Bearbeiten-Menü der Schnelleinstellungen hinzufügen</string>
+    <string name="settings_quick_access_custom_tile_manual_instructions">Wische zweimal vom oberen Bildschirmrand nach unten, tippe in den Schnelleinstellungen auf Bearbeiten und ziehe „Eigene Maske“ in deine aktiven Kacheln.</string>
+    <string name="settings_quick_access_custom_shortcut_title">Verknüpfung „Eigene Maske“</string>
+    <string name="settings_quick_access_custom_shortcut_description">Verknüpfung für „Eigene Maske“ direkt auf dem Startbildschirm anheften</string>
+    <string name="settings_quick_access_custom_shortcut_manual_summary">Halte das FastMask-Symbol gedrückt, um „Eigene Maske“ auf den Startbildschirm zu ziehen</string>
+    <string name="settings_quick_access_custom_shortcut_manual_instructions">Dein Launcher unterstützt kein direktes Anheften. Halte das FastMask-App-Symbol gedrückt und ziehe dann „Eigene Maske“ auf deinen Startbildschirm.</string>
 </resources>

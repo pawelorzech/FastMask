@@ -13,4 +13,17 @@
             android:targetClass="com.fastmask.quickmask.QuickMaskActivity" />
         <categories android:name="com.fastmask.category.QUICK_MASK" />
     </shortcut>
+    <shortcut
+        android:shortcutId="custom_mask"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_custom_mask"
+        android:shortcutShortLabel="@string/shortcut_custom_mask_short"
+        android:shortcutLongLabel="@string/shortcut_custom_mask_long">
+        <!-- Own action: QuickMaskActivity issues a one-time nonce and opens the expanded create form. -->
+        <intent
+            android:action="com.fastmask.action.CUSTOM_MASK"
+            android:targetPackage="com.fastmask"
+            android:targetClass="com.fastmask.quickmask.QuickMaskActivity" />
+        <categories android:name="com.fastmask.category.CUSTOM_MASK" />
+    </shortcut>
 </shortcuts>

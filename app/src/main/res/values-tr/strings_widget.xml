@@ -23,4 +23,5 @@
     <string name="settings_widget_addresses_app_lock">Uygulama kilidi açıkken adresler gizli kalır</string>
     <string name="widget_hidden_title">Adresler gizli</string>
     <string name="widget_hidden_subtitle">Listeyi FastMask ayarlarından açabilirsiniz.</string>
+    <string name="widget_custom_mask_cd">Özel maske</string>
 </resources>

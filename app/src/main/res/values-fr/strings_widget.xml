@@ -23,4 +23,5 @@
     <string name="settings_widget_addresses_app_lock">Les adresses restent masquées tant que le verrouillage est activé</string>
     <string name="widget_hidden_title">Les adresses sont masquées</string>
     <string name="widget_hidden_subtitle">Vous pouvez activer la liste dans les réglages de FastMask.</string>
+    <string name="widget_custom_mask_cd">Masque personnalisé</string>
 </resources>

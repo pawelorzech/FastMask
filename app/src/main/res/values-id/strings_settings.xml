@@ -31,4 +31,12 @@
     <string name="swipe_action_archive">Arsipkan</string>
     <string name="swipe_action_none">Nonaktif</string>
     <string name="swipe_label_pause">Jeda</string>
+    <string name="settings_quick_access_custom_tile_title">Ubin Masker kustom</string>
+    <string name="settings_quick_access_custom_tile_description">Tambahkan Masker kustom ke Setelan Cepat untuk memilih awalan</string>
+    <string name="settings_quick_access_custom_tile_manual_summary">Tambahkan Masker kustom dari panel edit Setelan Cepat</string>
+    <string name="settings_quick_access_custom_tile_manual_instructions">Usap ke bawah dua kali dari bagian atas layar, ketuk tombol edit di Setelan Cepat, lalu seret Masker kustom ke ubin aktif Anda.</string>
+    <string name="settings_quick_access_custom_shortcut_title">Pintasan Masker kustom</string>
+    <string name="settings_quick_access_custom_shortcut_description">Sematkan pintasan Masker kustom langsung ke layar utama</string>
+    <string name="settings_quick_access_custom_shortcut_manual_summary">Tekan dan tahan ikon FastMask untuk menyeret Masker kustom ke layar utama</string>
+    <string name="settings_quick_access_custom_shortcut_manual_instructions">Peluncur Anda tidak mendukung penyematan satu ketukan. Tekan dan tahan ikon aplikasi FastMask, lalu seret Masker kustom ke layar utama Anda.</string>
 </resources>

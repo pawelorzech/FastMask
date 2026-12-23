@@ -145,4 +145,41 @@ class CreateFormProgressiveDisclosureUiTest {
         val initialState = CreateMaskedEmailUiState()
         assertEquals(EmailState.ENABLED, initialState.initialState)
     }
+
+    @Test
+    fun expandCustomOpensWithPreviewAndPrefixExpandedAndFocused() {
+        composeRule.setContent {
+            FastMaskTheme {
+                CreateMaskedEmailContent(
+                    uiState = CreateMaskedEmailUiState(),
+                    banner = {},
+                    onClose = {},
+                    onPrefixChange = {},
+                    onDomainChange = {},
+                    onDescriptionChange = {},
+                    onUrlChange = {},
+                    onStateChange = {},
+                    onCreate = {},
+                    onReauthenticate = {},
+                    expandCustom = true,
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.create_email_preview_label))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.create_email_prefix_label))
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsFocused()
+        composeRule.onNodeWithContentDescription(string(R.string.create_email_url_label))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.create_email_initial_state))
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
 }

@@ -142,7 +142,9 @@ internal class SettingsCallbacks(
     val onExportDismissed: () -> Unit = {},
     val onLanguageSelected: (Language?) -> Unit = {},
     val onAddQuickSettingsTileClick: (onFallbackToManual: () -> Unit) -> Unit = {},
+    val onAddCustomMaskTileClick: (onFallbackToManual: () -> Unit) -> Unit = {},
     val onPinShortcutClick: (onFallbackToManual: () -> Unit) -> Unit = {},
+    val onPinCustomMaskShortcutClick: (onFallbackToManual: () -> Unit) -> Unit = {},
     val onPinWidgetClick: (onFallbackToManual: () -> Unit) -> Unit = {},
     val onWidgetShowAddressesToggled: (Boolean) -> Unit = {},
     val onSwipeStartToEndSelected: (SwipeAction) -> Unit = {},
@@ -301,11 +303,34 @@ fun SettingsScreen(
                     }
                 }
             },
+            onAddCustomMaskTileClick = { onFallbackToManual ->
+                QuickAccessPinning.requestAddCustomMaskTile(context) { result ->
+                    when (result) {
+                        TileAddResult.ADDED -> {
+                            scope.launch { snackbarHostState.showSnackbar(tileAddedMessage) }
+                        }
+                        TileAddResult.ALREADY_ADDED -> {
+                            scope.launch { snackbarHostState.showSnackbar(tileAlreadyAddedMessage) }
+                        }
+                        TileAddResult.CANCELLED -> Unit
+                        TileAddResult.UNSUPPORTED,
+                        TileAddResult.FAILED -> onFallbackToManual()
+                    }
+                }
+            },
             onPinShortcutClick = { onFallbackToManual ->
                 when (QuickAccessPinning.requestPinQuickMaskShortcut(context)) {
                     ShortcutPinResult.REQUESTED -> {
                         scope.launch { snackbarHostState.showSnackbar(shortcutRequestedMessage) }
                         viewModel.onQuickAccessPinned(shouldShowNotificationRationale(context))
+                    }
+                    ShortcutPinResult.UNSUPPORTED -> onFallbackToManual()
+                }
+            },
+            onPinCustomMaskShortcutClick = { onFallbackToManual ->
+                when (QuickAccessPinning.requestPinCustomMaskShortcut(context)) {
+                    ShortcutPinResult.REQUESTED -> {
+                        scope.launch { snackbarHostState.showSnackbar(shortcutRequestedMessage) }
                     }
                     ShortcutPinResult.UNSUPPORTED -> onFallbackToManual()
                 }
@@ -354,7 +379,9 @@ internal fun SettingsContent(
     var showLicensesDialog by rememberSaveable { mutableStateOf(false) }
     var showMoreAppsDialog by rememberSaveable { mutableStateOf(false) }
     var showTileManualDialog by rememberSaveable { mutableStateOf(false) }
+    var showCustomTileManualDialog by rememberSaveable { mutableStateOf(false) }
     var showShortcutManualDialog by rememberSaveable { mutableStateOf(false) }
+    var showCustomShortcutManualDialog by rememberSaveable { mutableStateOf(false) }
     var showWidgetManualDialog by rememberSaveable { mutableStateOf(false) }
     val moreApps = remember(context.packageName) { MoreApps.otherThan(context.packageName) }
 
@@ -478,6 +505,21 @@ internal fun SettingsContent(
         )
     }
 
+    if (showCustomTileManualDialog) {
+        HingeAwareAlertDialog(
+            onDismissRequest = { showCustomTileManualDialog = false },
+            icon = { Icon(Icons.Outlined.DashboardCustomize, contentDescription = null) },
+            title = { Text(stringResource(R.string.settings_quick_access_custom_tile_title)) },
+            text = { Text(stringResource(R.string.settings_quick_access_custom_tile_manual_instructions)) },
+            confirmButton = {
+                DialogTextButton(
+                    text = stringResource(R.string.action_ok),
+                    onClick = { showCustomTileManualDialog = false },
+                )
+            },
+        )
+    }
+
     if (showShortcutManualDialog) {
         HingeAwareAlertDialog(
             onDismissRequest = { showShortcutManualDialog = false },
@@ -488,6 +530,21 @@ internal fun SettingsContent(
                 DialogTextButton(
                     text = stringResource(R.string.action_ok),
                     onClick = { showShortcutManualDialog = false },
+                )
+            },
+        )
+    }
+
+    if (showCustomShortcutManualDialog) {
+        HingeAwareAlertDialog(
+            onDismissRequest = { showCustomShortcutManualDialog = false },
+            icon = { Icon(Icons.AutoMirrored.Outlined.AddToHomeScreen, contentDescription = null) },
+            title = { Text(stringResource(R.string.settings_quick_access_custom_shortcut_title)) },
+            text = { Text(stringResource(R.string.settings_quick_access_custom_shortcut_manual_instructions)) },
+            confirmButton = {
+                DialogTextButton(
+                    text = stringResource(R.string.action_ok),
+                    onClick = { showCustomShortcutManualDialog = false },
                 )
             },
         )
@@ -743,6 +800,28 @@ internal fun SettingsContent(
                     SettingsRow(
                         index = index,
                         count = count,
+                        label = stringResource(R.string.settings_quick_access_custom_tile_title),
+                        supporting = if (state.canRequestAddTile) {
+                            stringResource(R.string.settings_quick_access_custom_tile_description)
+                        } else {
+                            stringResource(R.string.settings_quick_access_custom_tile_manual_summary)
+                        },
+                        leading = { Icon(Icons.Outlined.DashboardCustomize, contentDescription = null) },
+                        trailing = { ChevronIcon() },
+                        enabled = !state.isDemo,
+                        onClick = {
+                            if (state.canRequestAddTile) {
+                                callbacks.onAddCustomMaskTileClick { showCustomTileManualDialog = true }
+                            } else {
+                                showCustomTileManualDialog = true
+                            }
+                        },
+                    )
+                }
+                add { index, count ->
+                    SettingsRow(
+                        index = index,
+                        count = count,
                         label = stringResource(R.string.settings_quick_access_shortcut_title),
                         supporting = if (state.canPinShortcut) {
                             stringResource(R.string.settings_quick_access_shortcut_description)
@@ -757,6 +836,28 @@ internal fun SettingsContent(
                                 callbacks.onPinShortcutClick { showShortcutManualDialog = true }
                             } else {
                                 showShortcutManualDialog = true
+                            }
+                        },
+                    )
+                }
+                add { index, count ->
+                    SettingsRow(
+                        index = index,
+                        count = count,
+                        label = stringResource(R.string.settings_quick_access_custom_shortcut_title),
+                        supporting = if (state.canPinShortcut) {
+                            stringResource(R.string.settings_quick_access_custom_shortcut_description)
+                        } else {
+                            stringResource(R.string.settings_quick_access_custom_shortcut_manual_summary)
+                        },
+                        leading = { Icon(Icons.AutoMirrored.Outlined.AddToHomeScreen, contentDescription = null) },
+                        trailing = { ChevronIcon() },
+                        enabled = !state.isDemo,
+                        onClick = {
+                            if (state.canPinShortcut) {
+                                callbacks.onPinCustomMaskShortcutClick { showCustomShortcutManualDialog = true }
+                            } else {
+                                showCustomShortcutManualDialog = true
                             }
                         },
                     )

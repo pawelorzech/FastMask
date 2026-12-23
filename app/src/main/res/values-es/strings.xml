@@ -343,4 +343,7 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">Incluir mailto:</string>
     <string name="presentation_qr_code_cd">Código QR para %1$s</string>
+    <string name="custom_mask_tile_label">Máscara personalizada</string>
+    <string name="shortcut_custom_mask_short">Personalizada</string>
+    <string name="shortcut_custom_mask_long">Crear una dirección enmascarada personalizada</string>
 </resources>

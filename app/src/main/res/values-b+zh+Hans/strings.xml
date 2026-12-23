@@ -332,4 +332,7 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">包含 mailto:</string>
     <string name="presentation_qr_code_cd">%1$s 的二维码</string>
+    <string name="custom_mask_tile_label">自定义掩码</string>
+    <string name="shortcut_custom_mask_short">自定义掩码</string>
+    <string name="shortcut_custom_mask_long">创建自定义掩码地址</string>
 </resources>

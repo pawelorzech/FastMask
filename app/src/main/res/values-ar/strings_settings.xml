@@ -31,4 +31,12 @@
     <string name="swipe_action_archive">أرشفة</string>
     <string name="swipe_action_none">إيقاف</string>
     <string name="swipe_label_pause">إيقاف مؤقت</string>
+    <string name="settings_quick_access_custom_tile_title">مربع القناع المخصص</string>
+    <string name="settings_quick_access_custom_tile_description">أضف «قناع مخصص» إلى الإعدادات السريعة لاختيار بادئة</string>
+    <string name="settings_quick_access_custom_tile_manual_summary">أضف «قناع مخصص» من لوحة تعديل الإعدادات السريعة</string>
+    <string name="settings_quick_access_custom_tile_manual_instructions">اسحب للأسفل مرتين من أعلى الشاشة، اضغط على زر التعديل في الإعدادات السريعة، واسحب «قناع مخصص» إلى المربعات النشطة.</string>
+    <string name="settings_quick_access_custom_shortcut_title">اختصار القناع المخصص</string>
+    <string name="settings_quick_access_custom_shortcut_description">ثبّت اختصار «قناع مخصص» مباشرة على الشاشة الرئيسية</string>
+    <string name="settings_quick_access_custom_shortcut_manual_summary">اضغط مطولاً على أيقونة FastMask لسحب «قناع مخصص» إلى الشاشة الرئيسية</string>
+    <string name="settings_quick_access_custom_shortcut_manual_instructions">المشغّل لديك لا يدعم التثبيت بنقرة واحدة. اضغط مطولاً على أيقونة تطبيق FastMask ثم اسحب «قناع مخصص» إلى الشاشة الرئيسية.</string>
 </resources>

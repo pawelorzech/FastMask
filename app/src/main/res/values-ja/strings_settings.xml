@@ -31,4 +31,12 @@
     <string name="swipe_action_archive">アーカイブ</string>
     <string name="swipe_action_none">オフ</string>
     <string name="swipe_label_pause">一時停止</string>
+    <string name="settings_quick_access_custom_tile_title">カスタムマスクのタイル</string>
+    <string name="settings_quick_access_custom_tile_description">プレフィックスを選べるカスタムマスクをクイック設定に追加</string>
+    <string name="settings_quick_access_custom_tile_manual_summary">クイック設定の編集パネルからカスタムマスクを追加</string>
+    <string name="settings_quick_access_custom_tile_manual_instructions">画面の上部から2回下にスワイプし、クイック設定の編集ボタンをタップして、カスタムマスクを有効なタイルにドラッグします。</string>
+    <string name="settings_quick_access_custom_shortcut_title">カスタムマスクのショートカット</string>
+    <string name="settings_quick_access_custom_shortcut_description">カスタムマスクのショートカットをホーム画面に直接固定</string>
+    <string name="settings_quick_access_custom_shortcut_manual_summary">FastMaskアイコンを長押ししてカスタムマスクをホーム画面へドラッグ</string>
+    <string name="settings_quick_access_custom_shortcut_manual_instructions">お使いのランチャーはワンタップ固定に対応していません。FastMaskのアプリアイコンを長押しして、カスタムマスクをホーム画面にドラッグしてください。</string>
 </resources>

@@ -517,4 +517,111 @@ class PendingQuickMaskTest {
         val payload = extractPendingQuickMaskPayload(launched) as PendingQuickMaskPayload.OpenSettings
         assertTrue(store.contains(payload.nonce))
     }
+
+    // --- Open custom create deep-link handoff -------------------------------
+
+    @Test
+    fun `open-create intent is distinct and carries a verified payload`() {
+        val createIntent = createOpenCreateLaunchIntent(context, "nonce-create")
+        val plain = createAppLaunchIntent(context)
+        val quickMask = createPendingQuickMaskLaunchIntent(context, "nonce-create")
+        val settings = createOpenSettingsLaunchIntent(context, "nonce-create")
+
+        assertFalse(createIntent.filterEquals(plain))
+        assertFalse(createIntent.filterEquals(quickMask))
+        assertFalse(createIntent.filterEquals(settings))
+        assertEquals(
+            PendingQuickMaskPayload.OpenCreate(nonce = "nonce-create"),
+            extractPendingQuickMaskPayload(createIntent),
+        )
+    }
+
+    @Test
+    fun `forged or missing nonce open-create intents are ignored`() {
+        val store = QuickMaskNonceStore()
+        val pending = PendingQuickMask(store)
+
+        val forged = Intent(Intent.ACTION_MAIN)
+            .putExtra(EXTRA_PENDING_ACTION, PendingQuickMaskAction.OPEN_CREATE.wireValue)
+            .putExtra(EXTRA_QUICK_MASK_NONCE, "forged-nonce")
+        pending.onCreate(forged, null)
+        assertNull(pending.request)
+        assertFalse(pending.onNewIntent(forged))
+
+        val missingNonce = Intent(Intent.ACTION_MAIN)
+            .putExtra(EXTRA_PENDING_ACTION, PendingQuickMaskAction.OPEN_CREATE.wireValue)
+        assertFalse(pending.onNewIntent(missingNonce))
+        assertNull(pending.request)
+    }
+
+    @Test
+    fun `open-create handoff waits behind lock, survives rotation before unlock, drops when signed out or demo, and does not replay after consumption`() {
+        val store = QuickMaskNonceStore()
+        val nonce = store.issue()
+        val createIntent = createOpenCreateLaunchIntent(context, nonce)
+
+        val first = PendingQuickMask(store)
+        first.onCreate(createIntent, null)
+        assertEquals(PendingQuickMaskAction.OPEN_CREATE, first.request?.action)
+        assertNull(first.request?.maskId)
+
+        // Held behind AppLockGate while locked.
+        assertEquals(
+            PendingQuickMaskRoute.WaitForUnlock,
+            QuickMaskPendingRouter.route(first.request, session = Session.ACCOUNT, locked = true),
+        )
+        first.onRouted(PendingQuickMaskRoute.WaitForUnlock)
+        assertNotNull(first.request)
+
+        // Survives rotation before unlock.
+        val beforeUnlockState = Bundle()
+        first.save(beforeUnlockState)
+        val recreatedBeforeUnlock = PendingQuickMask(store)
+        recreatedBeforeUnlock.onCreate(Intent(Intent.ACTION_MAIN), beforeUnlockState)
+        assertEquals(PendingQuickMaskAction.OPEN_CREATE, recreatedBeforeUnlock.request?.action)
+        assertEquals(nonce, recreatedBeforeUnlock.request?.nonce)
+
+        // Drops in signed-out or demo sessions.
+        assertEquals(
+            PendingQuickMaskRoute.Drop(nonce),
+            QuickMaskPendingRouter.route(recreatedBeforeUnlock.request, session = Session.SIGNED_OUT, locked = false),
+        )
+        assertEquals(
+            PendingQuickMaskRoute.Drop(nonce),
+            QuickMaskPendingRouter.route(recreatedBeforeUnlock.request, session = Session.DEMO, locked = false),
+        )
+
+        // Routes to OpenCreate once unlocked in Session.ACCOUNT and consumes nonce once.
+        val route = QuickMaskPendingRouter.route(recreatedBeforeUnlock.request, session = Session.ACCOUNT, locked = false)
+        assertEquals(PendingQuickMaskRoute.OpenCreate(nonce = nonce), route)
+        assertTrue(QuickMaskPendingRouter.consumes(route))
+        assertTrue(recreatedBeforeUnlock.consumeNonce(nonce))
+        assertFalse("nonce must be one-time", recreatedBeforeUnlock.consumeNonce(nonce))
+        recreatedBeforeUnlock.onRouted(route)
+        assertNull(recreatedBeforeUnlock.request)
+
+        // Rotating after navigation does not replay a duplicate create screen.
+        val afterConsumeState = Bundle()
+        recreatedBeforeUnlock.save(afterConsumeState)
+        val recreatedAfterConsume = PendingQuickMask(store)
+        recreatedAfterConsume.onCreate(createIntent, afterConsumeState)
+        assertNull(recreatedAfterConsume.request)
+    }
+
+    @Test
+    fun `widget hop resolves createMaskIntent with a fresh one-time nonce`() {
+        val store = QuickMaskNonceStore()
+        val hopCreate = com.fastmask.ui.widget.WidgetOpenMaskActivity.createMaskIntent(context)
+        val hopSettings = com.fastmask.ui.widget.WidgetOpenMaskActivity.settingsIntent(context)
+        val hopApp = com.fastmask.ui.widget.WidgetOpenMaskActivity.intent(context, null)
+        val hopMask = com.fastmask.ui.widget.WidgetOpenMaskActivity.intent(context, "mask-7")
+
+        assertFalse(hopCreate.filterEquals(hopSettings))
+        assertFalse(hopCreate.filterEquals(hopApp))
+        assertFalse(hopCreate.filterEquals(hopMask))
+
+        val launched = com.fastmask.ui.widget.WidgetOpenMaskActivity.resolveLaunchIntent(context, hopCreate, store)
+        val payload = extractPendingQuickMaskPayload(launched) as PendingQuickMaskPayload.OpenCreate
+        assertTrue(store.contains(payload.nonce))
+    }
 }

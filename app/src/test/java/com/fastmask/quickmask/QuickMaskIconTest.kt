@@ -20,6 +20,7 @@ class QuickMaskIconTest {
     private fun res(path: String) = File("src/main/res/$path")
 
     private val shortcutForeground = res("drawable/ic_shortcut_quick_mask_foreground.xml").readText()
+    private val customShortcutForeground = res("drawable/ic_shortcut_custom_mask_foreground.xml").readText()
 
     // --- the non-tinting contract: the launcher shortcut ---------------------
 
@@ -27,24 +28,34 @@ class QuickMaskIconTest {
     fun `the shortcut glyph is not white`() {
         // The whole point: on the cream background a white mask would be the
         // same invisible icon in a new file.
-        assertFalse(
-            "the shortcut foreground is hard white — it would disappear on its light background",
-            Regex("""fillColor="#(FF)?FFFFFF"""", RegexOption.IGNORE_CASE)
-                .containsMatchIn(shortcutForeground),
-        )
+        for ((name, xml) in listOf(
+            "quick_mask" to shortcutForeground,
+            "custom_mask" to customShortcutForeground,
+        )) {
+            assertFalse(
+                "the $name shortcut foreground is hard white — it would disappear on its light background",
+                Regex("""fillColor="#(FF)?FFFFFF"""", RegexOption.IGNORE_CASE)
+                    .containsMatchIn(xml),
+            )
+        }
     }
 
     @Test
     fun `the shortcut glyph stays inside the adaptive safe zone`() {
         // Android's adaptive-icon guideline: the 66dp safe zone centred in the 108dp viewport is
         // never clipped by an OEM mask, so a 33dp radius from the centre is the limit.
-        val radius = maxRadiusFromCentre(shortcutForeground)
+        for ((name, xml) in listOf(
+            "quick_mask" to shortcutForeground,
+            "custom_mask" to customShortcutForeground,
+        )) {
+            val radius = maxRadiusFromCentre(xml)
 
-        assertTrue(
-            "the mark reaches $radius dp from the centre of the 108dp viewport; the safe " +
-                "circle is $SAFE_RADIUS dp and a launcher may crop the rest",
-            radius <= SAFE_RADIUS,
-        )
+            assertTrue(
+                "the $name mark reaches $radius dp from the centre of the 108dp viewport; the safe " +
+                    "circle is $SAFE_RADIUS dp and a launcher may crop the rest",
+                radius <= SAFE_RADIUS,
+            )
+        }
     }
 
     @Test

@@ -42,12 +42,38 @@ internal enum class WidgetPinResult {
 internal object QuickAccessPinning {
 
     const val QUICK_MASK_SHORTCUT_ID: String = "quick_mask"
+    const val CUSTOM_MASK_SHORTCUT_ID: String = "custom_mask"
 
     fun canRequestAddTile(sdkInt: Int = Build.VERSION.SDK_INT): Boolean =
         sdkInt >= Build.VERSION_CODES.TIRAMISU
 
     fun requestAddQuickSettingsTile(
         context: Context,
+        onResult: (TileAddResult) -> Unit,
+    ) = requestAddTile(
+        context = context,
+        serviceClass = QuickMaskTileService::class.java,
+        labelRes = R.string.quick_mask_tile_label,
+        iconRes = R.drawable.ic_quick_mask,
+        onResult = onResult,
+    )
+
+    fun requestAddCustomMaskTile(
+        context: Context,
+        onResult: (TileAddResult) -> Unit,
+    ) = requestAddTile(
+        context = context,
+        serviceClass = CustomMaskTileService::class.java,
+        labelRes = R.string.custom_mask_tile_label,
+        iconRes = R.drawable.ic_custom_mask,
+        onResult = onResult,
+    )
+
+    private fun requestAddTile(
+        context: Context,
+        serviceClass: Class<*>,
+        labelRes: Int,
+        iconRes: Int,
         onResult: (TileAddResult) -> Unit,
     ) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
@@ -61,9 +87,9 @@ internal object QuickAccessPinning {
         }
         val launched = runCatching {
             statusBarManager.requestAddTileService(
-                ComponentName(context, QuickMaskTileService::class.java),
-                context.getString(R.string.quick_mask_tile_label),
-                Icon.createWithResource(context, R.drawable.ic_quick_mask),
+                ComponentName(context, serviceClass),
+                context.getString(labelRes),
+                Icon.createWithResource(context, iconRes),
                 ContextCompat.getMainExecutor(context),
             ) { resultCode ->
                 val result = when (resultCode) {
@@ -94,12 +120,31 @@ internal object QuickAccessPinning {
             )
             .build()
 
-    fun requestPinQuickMaskShortcut(context: Context): ShortcutPinResult {
+    fun buildCustomMaskShortcut(context: Context): ShortcutInfoCompat =
+        ShortcutInfoCompat.Builder(context, CUSTOM_MASK_SHORTCUT_ID)
+            .setShortLabel(context.getString(R.string.shortcut_custom_mask_short))
+            .setLongLabel(context.getString(R.string.shortcut_custom_mask_long))
+            .setIcon(IconCompat.createWithResource(context, R.drawable.ic_shortcut_custom_mask))
+            .setIntent(
+                Intent(ACTION_CUSTOM_MASK).setClass(context, QuickMaskActivity::class.java),
+            )
+            .build()
+
+    fun requestPinQuickMaskShortcut(context: Context): ShortcutPinResult =
+        requestPinShortcut(context, buildQuickMaskShortcut(context))
+
+    fun requestPinCustomMaskShortcut(context: Context): ShortcutPinResult =
+        requestPinShortcut(context, buildCustomMaskShortcut(context))
+
+    private fun requestPinShortcut(
+        context: Context,
+        shortcut: ShortcutInfoCompat,
+    ): ShortcutPinResult {
         if (!isPinShortcutSupported(context)) return ShortcutPinResult.UNSUPPORTED
         val requested = runCatching {
             ShortcutManagerCompat.requestPinShortcut(
                 context,
-                buildQuickMaskShortcut(context),
+                shortcut,
                 null,
             )
         }.getOrDefault(false)
