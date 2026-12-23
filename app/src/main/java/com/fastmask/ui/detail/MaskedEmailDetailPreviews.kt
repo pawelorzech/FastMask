@@ -49,8 +49,7 @@ private fun PreviewHost(uiState: MaskedEmailDetailUiState) {
             onEnable = {},
             onDisable = {},
             onSaveChanges = {},
-            onStartEditing = {},
-            onCloseEditing = {},
+            onCancelEdits = {},
             onCopyEmail = { true },
             onArchiveClick = {},
         )
@@ -60,7 +59,7 @@ private fun PreviewHost(uiState: MaskedEmailDetailUiState) {
 @Preview(name = "Editing", showBackground = true, heightDp = 1000)
 @Composable
 private fun DetailEditingPreview() = PreviewHost(
-    previewState().copy(isEditing = true, editedDescription = "Figma work account"),
+    previewState().copy(editedDescription = "Figma work account"),
 )
 
 @Preview(name = "Active", showBackground = true, heightDp = 900)

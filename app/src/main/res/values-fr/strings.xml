@@ -165,6 +165,8 @@
     <string name="error_auth">Fastmail a rejeté le jeton. Connectez-vous à nouveau.</string>
     <string name="list_copy_action">Copier l\'adresse</string>
     <string name="list_archived_snackbar">Masque archivé</string>
+    <string name="list_disabled_snackbar">Masque en pause</string>
+    <string name="list_enabled_snackbar">Masque activé</string>
     <string name="list_undo">Annuler</string>
 
     <!-- FastMask Pro -->

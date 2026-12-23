@@ -24,6 +24,7 @@
     <string name="widget_hidden_title">ที่อยู่ถูกซ่อนอยู่</string>
     <string name="widget_hidden_subtitle">คุณเปิดรายการได้ในการตั้งค่า FastMask</string>
     <string name="widget_custom_mask_cd">มาสก์กำหนดเอง</string>
+    <string name="widget_show_addresses_action">แสดงที่อยู่</string>
     <string name="widget_updated_label">อัปเดตเมื่อ %1$s</string>
     <string name="widget_refreshing_cd">กำลังรีเฟรชมาสก์</string>
     <string name="widget_mask_unavailable_toast">มาสก์นี้ไม่สามารถใช้งานได้อีกต่อไป</string>

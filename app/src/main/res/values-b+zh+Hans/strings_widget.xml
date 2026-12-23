@@ -24,6 +24,7 @@
     <string name="widget_hidden_title">地址已隐藏</string>
     <string name="widget_hidden_subtitle">可在 FastMask 设置中开启列表。</string>
     <string name="widget_custom_mask_cd">自定义掩码</string>
+    <string name="widget_show_addresses_action">显示地址</string>
     <string name="widget_updated_label">更新于 %1$s</string>
     <string name="widget_refreshing_cd">正在刷新掩码邮箱</string>
     <string name="widget_mask_unavailable_toast">该掩码邮箱已不可用</string>

@@ -24,6 +24,7 @@
     <string name="widget_hidden_title">Adressen sind ausgeblendet</string>
     <string name="widget_hidden_subtitle">Du kannst die Liste in den FastMask-Einstellungen einschalten.</string>
     <string name="widget_custom_mask_cd">Eigene Maske</string>
+    <string name="widget_show_addresses_action">Adressen anzeigen</string>
     <string name="widget_updated_label">Aktualisiert %1$s</string>
     <string name="widget_refreshing_cd">Masken werden aktualisiert</string>
     <string name="widget_mask_unavailable_toast">Maske ist nicht mehr verfügbar</string>

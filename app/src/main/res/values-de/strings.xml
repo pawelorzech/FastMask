@@ -165,6 +165,8 @@
     <string name="error_auth">Fastmail hat das Token abgelehnt. Melden Sie sich erneut an.</string>
     <string name="list_copy_action">Adresse kopieren</string>
     <string name="list_archived_snackbar">Maske archiviert</string>
+    <string name="list_disabled_snackbar">Maske pausiert</string>
+    <string name="list_enabled_snackbar">Maske aktiviert</string>
     <string name="list_undo">Rückgängig</string>
 
     <!-- FastMask Pro -->

@@ -185,6 +185,14 @@
             android:noHistory="true"
             android:theme="@style/Theme.FastMask.Invisible" />
 
+        <!-- Widget address opt-in sheet. Unexported: only the widget's own PendingIntent reaches it. -->
+        <activity
+            android:name=".ui.widget.WidgetOptInActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@style/Theme.FastMask.TranslucentDialog" />
+
         <receiver
             android:name=".ui.widget.FastMaskWidgetReceiver"
             android:exported="true"

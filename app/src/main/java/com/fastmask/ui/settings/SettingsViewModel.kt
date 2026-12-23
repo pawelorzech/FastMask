@@ -176,6 +176,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun onWidgetShowAddressesToggled(show: Boolean) {
+        if (uiState.value.appLockEnabled != false) return
         viewModelScope.launch(QuietWriteFailure) { widgetSetting.setShowAddresses(show) }
     }
 

@@ -24,6 +24,7 @@
     <string name="widget_hidden_title">Gli indirizzi sono nascosti</string>
     <string name="widget_hidden_subtitle">Puoi attivare l\'elenco nelle impostazioni di FastMask.</string>
     <string name="widget_custom_mask_cd">Maschera personalizzata</string>
+    <string name="widget_show_addresses_action">Mostra indirizzi</string>
     <string name="widget_updated_label">Aggiornato %1$s</string>
     <string name="widget_refreshing_cd">Aggiornamento maschere</string>
     <string name="widget_mask_unavailable_toast">La maschera non è più disponibile</string>

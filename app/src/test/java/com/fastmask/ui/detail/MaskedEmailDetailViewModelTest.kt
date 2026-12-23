@@ -487,7 +487,6 @@ class MaskedEmailDetailViewModelTest {
         val viewModel = vm(repo)
         advanceUntilIdle()
 
-        viewModel.startEditing()
         viewModel.onDescriptionChange("new")
         repo.failure = IOException("offline")
         viewModel.saveChanges()
@@ -503,7 +502,7 @@ class MaskedEmailDetailViewModelTest {
         assertEquals(2, repo.updateCalls)
         assertEquals("new", repo.lastUpdateParams?.description)
         assertNull(viewModel.uiState.value.error)
-        assertEquals(false, viewModel.uiState.value.isEditing)
+        assertEquals(false, viewModel.uiState.value.hasChanges)
         assertEquals("new", viewModel.uiState.value.email?.description)
     }
 
@@ -537,7 +536,6 @@ class MaskedEmailDetailViewModelTest {
         val viewModel = vm(repo)
         advanceUntilIdle()
 
-        viewModel.startEditing()
         viewModel.onDescriptionChange("new")
         repo.failure = IOException("offline")
         viewModel.saveChanges()
@@ -563,7 +561,6 @@ class MaskedEmailDetailViewModelTest {
         val viewModel = vm(repo)
         advanceUntilIdle()
 
-        viewModel.startEditing()
         viewModel.onDescriptionChange("new")
         repo.failure = IOException("offline")
         viewModel.saveChanges()
@@ -633,73 +630,65 @@ class MaskedEmailDetailViewModelTest {
         assertEquals(1, repo.archiveCalls)
     }
 
-    // --- edit mode is owned by the ViewModel -------------------------------
+    // --- inline draft lifecycle is owned by the ViewModel ------------------
 
     @Test
-    fun `discarding edits restores the server values and leaves edit mode`() = runTest {
+    fun `discarding edits restores the server values and clears saved drafts`() = runTest {
+        val handle = SavedStateHandle(mapOf("emailId" to "m1"))
         val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", description = "note")))
-        val viewModel = vm(repo)
+        val pinnedRepo = FakePinnedMasksRepository()
+        val viewModel = MaskedEmailDetailViewModel(handle, repo, pinnedRepo)
         advanceUntilIdle()
 
-        viewModel.startEditing()
         viewModel.onDescriptionChange("typed")
-        assertEquals(true, viewModel.uiState.value.isEditing)
+        assertEquals(true, viewModel.uiState.value.hasChanges)
 
         viewModel.discardEdits()
 
-        assertEquals(false, viewModel.uiState.value.isEditing)
         assertEquals("note", viewModel.uiState.value.editedDescription)
         assertEquals(false, viewModel.uiState.value.hasChanges)
-    }
 
-    @Test
-    fun `edit mode is restored from the saved state`() = runTest {
-        val handle = SavedStateHandle(mapOf("emailId" to "m1"))
-        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")))
-        val pinnedRepo = FakePinnedMasksRepository()
-        val first = MaskedEmailDetailViewModel(handle, repo, pinnedRepo)
-        advanceUntilIdle()
-
-        first.startEditing()
         val restored = MaskedEmailDetailViewModel(handle, repo, pinnedRepo)
-
-        assertEquals(true, restored.uiState.value.isEditing)
+        advanceUntilIdle()
+        assertEquals("note", restored.uiState.value.editedDescription)
+        assertEquals(false, restored.uiState.value.hasChanges)
     }
 
     @Test
-    fun `a landed save leaves edit mode`() = runTest {
+    fun `a landed save clears dirty state and saved drafts`() = runTest {
+        val handle = SavedStateHandle(mapOf("emailId" to "m1"))
         val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", description = "old")))
         repo.beforeUpdate = { repo.emails = listOf(mask("m1", description = "new")) }
-        val viewModel = vm(repo)
+        val pinnedRepo = FakePinnedMasksRepository()
+        val viewModel = MaskedEmailDetailViewModel(handle, repo, pinnedRepo)
         advanceUntilIdle()
 
-        viewModel.startEditing()
         viewModel.onDescriptionChange("new")
         viewModel.saveChanges()
         advanceUntilIdle()
 
-        assertEquals(false, viewModel.uiState.value.isEditing)
+        assertEquals(false, viewModel.uiState.value.hasChanges)
         assertEquals("new", viewModel.uiState.value.email?.description)
+        assertEquals("new", viewModel.uiState.value.editedDescription)
     }
 
     @Test
-    fun `a failed save keeps the draft in edit mode`() = runTest {
+    fun `a failed save keeps the dirty draft`() = runTest {
         val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", description = "old")))
         val viewModel = vm(repo)
         advanceUntilIdle()
 
-        viewModel.startEditing()
         viewModel.onDescriptionChange("new")
         repo.failure = IOException("offline")
         viewModel.saveChanges()
         advanceUntilIdle()
 
-        assertEquals(true, viewModel.uiState.value.isEditing)
+        assertEquals("new", viewModel.uiState.value.editedDescription)
         assertEquals(true, viewModel.uiState.value.hasChanges)
     }
 
     @Test
-    fun `saving a bare domain syncs normalized server origin and leaves edit mode`() = runTest {
+    fun `saving a bare domain syncs normalized server origin and clears dirty state`() = runTest {
         val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", forDomain = null)))
         repo.beforeUpdate = {
             repo.emails = listOf(mask("m1", forDomain = "https://figma.com"))
@@ -707,12 +696,10 @@ class MaskedEmailDetailViewModelTest {
         val viewModel = vm(repo)
         advanceUntilIdle()
 
-        viewModel.startEditing()
         viewModel.onForDomainChange("figma.com")
         viewModel.saveChanges()
         advanceUntilIdle()
 
-        assertEquals(false, viewModel.uiState.value.isEditing)
         assertEquals("https://figma.com", viewModel.uiState.value.editedForDomain)
         assertEquals(false, viewModel.uiState.value.hasChanges)
     }
@@ -729,7 +716,6 @@ class MaskedEmailDetailViewModelTest {
         val viewModel = vm(repo)
         advanceUntilIdle()
 
-        viewModel.startEditing()
         viewModel.onForDomainChange("figma.com")
         viewModel.saveChanges()
         runCurrent()
@@ -738,7 +724,6 @@ class MaskedEmailDetailViewModelTest {
         releaseUpdate.complete(Unit)
         advanceUntilIdle()
 
-        assertEquals(true, viewModel.uiState.value.isEditing)
         assertEquals("notion.so", viewModel.uiState.value.editedForDomain)
         assertEquals(true, viewModel.uiState.value.hasChanges)
     }
@@ -865,7 +850,6 @@ class MaskedEmailDetailViewModelTest {
         val pinnedRepo = FakePinnedMasksRepository()
         val first = MaskedEmailDetailViewModel(handle, repo, pinnedRepo)
         advanceUntilIdle()
-        first.startEditing()
         first.onDescriptionChange("unsaved note")
         first.onForDomainChange("draft.example")
         first.onUrlChange("")
@@ -873,7 +857,6 @@ class MaskedEmailDetailViewModelTest {
         val restored = MaskedEmailDetailViewModel(handle, repo, pinnedRepo)
         advanceUntilIdle()
 
-        assertEquals(true, restored.uiState.value.isEditing)
         assertEquals("unsaved note", restored.uiState.value.editedDescription)
         assertEquals("draft.example", restored.uiState.value.editedForDomain)
         assertEquals("", restored.uiState.value.editedUrl)
@@ -947,7 +930,6 @@ class MaskedEmailDetailViewModelTest {
         val events = mutableListOf<MaskedEmailDetailEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
 
-        viewModel.startEditing()
         viewModel.onDescriptionChange("updated")
         viewModel.saveChanges()
         advanceUntilIdle()
@@ -955,7 +937,7 @@ class MaskedEmailDetailViewModelTest {
         assertEquals("saveChanges must not issue a follow-up getMaskedEmail", 1, repo.getSingleCalls)
         assertNull(viewModel.uiState.value.updateOperation)
         assertEquals("updated", viewModel.uiState.value.email?.description)
-        assertEquals(false, viewModel.uiState.value.isEditing)
+        assertEquals(false, viewModel.uiState.value.hasChanges)
         assertEquals(1, events.count { it == MaskedEmailDetailEvent.Updated })
 
         viewModel.disable()
@@ -1067,14 +1049,13 @@ class MaskedEmailDetailViewModelTest {
         val viewModel = vm(repo)
         advanceUntilIdle()
         repo.beforeUpdate = { releaseUpdate.await() }
-        viewModel.startEditing()
         viewModel.onDescriptionChange("new")
         viewModel.saveChanges()
         runCurrent()
 
         viewModel.discardEdits()
 
-        assertEquals(true, viewModel.uiState.value.isEditing)
+        assertEquals(true, viewModel.uiState.value.hasChanges)
         assertEquals("new", viewModel.uiState.value.editedDescription)
         releaseUpdate.complete(Unit)
         advanceUntilIdle()
@@ -1596,7 +1577,6 @@ class MaskedEmailDetailViewModelTest {
         val dirtyRepo = FakeMaskedEmailRepository(emails = listOf(mask("m1", description = "orig")))
         val dirtyVm = vm(dirtyRepo, "m1")
         advanceUntilIdle()
-        dirtyVm.startEditing()
         dirtyVm.onDescriptionChange("unsaved")
         dirtyVm.openRotateSheet()
         assertEquals(false, dirtyVm.uiState.value.rotation.isOpen)

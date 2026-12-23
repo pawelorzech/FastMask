@@ -2,7 +2,6 @@ package com.fastmask.ui.detail
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -11,7 +10,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -27,8 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -59,10 +55,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -106,6 +103,8 @@ fun MaskedEmailDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val haptic = LocalHapticFeedback.current
     val shownEmailId = viewModel.emailId
     val snackbarHostState = remember { SnackbarHostState() }
@@ -113,8 +112,9 @@ fun MaskedEmailDetailScreen(
     val copyEmail: (String) -> Boolean = onCopyEmail ?: { addr -> copyToClipboard(context, addr) }
 
     val isDirty = uiState.hasChanges
-    val onBack = rememberDiscardChangesGuard(isDirty, onLeave = onNavigateBack)
-    // The X next to the edit fields: closing edit mode drops the draft, so confirm like Back does.
+    val busy = uiState.isUpdating || uiState.isDeleting || uiState.isRotating
+    val onBack = rememberDiscardChangesGuard(isDirty, onLeave = onNavigateBack, isBusy = busy)
+    // Cancel drops the draft, so confirm like Back does.
     // Tied to the mask it was opened for, since this screen outlives selection changes.
     var discardEditsForId by rememberSaveable { mutableStateOf<String?>(null) }
     var discardForRotateId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -126,6 +126,8 @@ fun MaskedEmailDetailScreen(
         DiscardChangesDialog(
             onConfirm = {
                 discardEditsForId = null
+                focusManager.clearFocus()
+                keyboardController?.hide()
                 viewModel.discardEdits()
             },
             onDismiss = { discardEditsForId = null },
@@ -135,6 +137,8 @@ fun MaskedEmailDetailScreen(
         DiscardChangesDialog(
             onConfirm = {
                 discardForRotateId = null
+                focusManager.clearFocus()
+                keyboardController?.hide()
                 viewModel.discardEdits()
                 viewModel.openRotateSheet()
             },
@@ -201,8 +205,11 @@ fun MaskedEmailDetailScreen(
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                is MaskedEmailDetailEvent.Updated ->
+                is MaskedEmailDetailEvent.Updated -> {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
                     snackbarHostState.showSnackbar(updatedMessage, duration = SnackbarDuration.Short)
+                }
                 is MaskedEmailDetailEvent.Deleted -> {
                     // The list hosts the archived/undo snackbar, where the mask reappears.
                     currentOnArchived(event.id, event.previousState)
@@ -287,8 +294,7 @@ fun MaskedEmailDetailScreen(
         onDisable = viewModel::disable,
         onTogglePin = viewModel::togglePin,
         onSaveChanges = viewModel::saveChanges,
-        onStartEditing = viewModel::startEditing,
-        onCloseEditing = {
+        onCancelEdits = {
             if (isDirty) discardEditsForId = viewModel.emailId else viewModel.discardEdits()
         },
         onCopyEmail = copyEmail,
@@ -318,8 +324,7 @@ internal fun MaskedEmailDetailContent(
     onEnable: () -> Unit,
     onDisable: () -> Unit,
     onSaveChanges: () -> Unit,
-    onStartEditing: () -> Unit,
-    onCloseEditing: () -> Unit,
+    onCancelEdits: () -> Unit,
     onCopyEmail: (String) -> Boolean,
     onArchiveClick: () -> Unit,
     showBackButton: Boolean = true,
@@ -331,13 +336,19 @@ internal fun MaskedEmailDetailContent(
     onDismissRotateError: () -> Unit = {},
 ) {
     val scrollState = rememberScrollState()
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val revealPx = with(LocalDensity.current) { TITLE_REVEAL_SCROLL_DP.dp.toPx() }
     val titleVisible by remember(revealPx) { derivedStateOf { scrollState.value > revealPx } }
     val barRaised by remember { derivedStateOf { scrollState.value > 0 } }
     val motion = rememberMotion()
 
-    // One scroll state serves every mask the pane shows; start each at the top.
-    LaunchedEffect(uiState.email?.id) { scrollState.scrollTo(0) }
+    // One scroll state serves every mask the pane shows; start each at the top and clear focus.
+    LaunchedEffect(uiState.email?.id) {
+        scrollState.scrollTo(0)
+        focusManager.clearFocus()
+        keyboardController?.hide()
+    }
 
     val titleAlpha by animateFloatAsState(
         targetValue = if (titleVisible) 1f else 0f,
@@ -474,8 +485,7 @@ internal fun MaskedEmailDetailContent(
                             onRetry = onRetry,
                             onDismissError = onDismissError,
                             onReauthenticate = onReauthenticate,
-                            onStartEditing = onStartEditing,
-                            onCloseEditing = onCloseEditing,
+                            onCancelEdits = onCancelEdits,
                             onCopyEmail = onCopyEmail,
                             onPresent = { presentedEmailId = readyEmail.id },
                             onRotateClick = onRotateClick,
@@ -503,8 +513,7 @@ private fun DetailBody(
     onRetry: () -> Unit,
     onDismissError: () -> Unit,
     onReauthenticate: () -> Unit,
-    onStartEditing: () -> Unit,
-    onCloseEditing: () -> Unit,
+    onCancelEdits: () -> Unit,
     onCopyEmail: (String) -> Boolean,
     onPresent: () -> Unit,
     onRotateClick: () -> Unit,
@@ -512,7 +521,6 @@ private fun DetailBody(
 ) {
     val haptic = LocalHapticFeedback.current
     val motion = rememberMotion()
-    val editing = uiState.isEditing
     val saving = uiState.updateOperation == MaskedEmailDetailUpdate.SAVE_CHANGES
     val busy = uiState.isUpdating || uiState.isDeleting || uiState.isRotating
 
@@ -545,16 +553,36 @@ private fun DetailBody(
                 .padding(top = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            CopyEmailButton(
-                copied = copied,
-                onClick = {
-                    // Confirm only a copy that happened: a refusing clipboard must not look like success.
-                    if (onCopyEmail(email.email)) {
-                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                        copyNonce++
-                    }
-                },
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CopyEmailButton(
+                    copied = copied,
+                    onClick = {
+                        // Confirm only a copy that happened: a refusing clipboard must not look like success.
+                        if (onCopyEmail(email.email)) {
+                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            copyNonce++
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    fillMaxWidth = false,
+                )
+                if (email.state != EmailState.DELETED) {
+                    PinButton(
+                        pinned = uiState.isPinned,
+                        enabled = !uiState.isDeleting && !uiState.isRotating,
+                        onClick = {
+                            haptic.performHapticFeedback(
+                                if (uiState.isPinned) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
+                            )
+                            onTogglePin()
+                        },
+                    )
+                }
+            }
             StatusControl(
                 state = email.state,
                 toggling = uiState.updateOperation == MaskedEmailDetailUpdate.TOGGLE_STATE,
@@ -568,100 +596,21 @@ private fun DetailBody(
                     enabled = !busy,
                     onClick = onRotateClick,
                 )
-                PinButton(
-                    pinned = uiState.isPinned,
-                    enabled = !uiState.isDeleting && !uiState.isRotating,
-                    onClick = {
-                        haptic.performHapticFeedback(
-                            if (uiState.isPinned) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
-                        )
-                        onTogglePin()
-                    },
-                )
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SectionHeader(
-                text = stringResource(R.string.email_detail_edit_title),
-                modifier = Modifier.weight(1f),
-            )
-            val editRotate by animateFloatAsState(
-                targetValue = if (editing) 90f else 0f,
-                animationSpec = motion.fastSpatial,
-                label = "editRotate",
-            )
-            val editLabel = stringResource(
-                if (editing) R.string.email_detail_edit_stop else R.string.email_detail_edit_action,
-            )
-            ActionTooltip(label = editLabel) {
-                IconButton(
-                    onClick = {
-                        if (editing) onCloseEditing() else onStartEditing()
-                    },
-                    enabled = !busy,
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    AnimatedContent(
-                        targetState = editing,
-                        transitionSpec = {
-                            (fadeIn(motion.fastEffects) +
-                                scaleIn(motion.fastSpatial, initialScale = 0.9f)) togetherWith
-                                (fadeOut(motion.fastEffects) +
-                                    scaleOut(motion.fastSpatial, targetScale = 0.9f))
-                        },
-                        modifier = Modifier.graphicsLayer { rotationZ = editRotate },
-                        label = "editIcon",
-                    ) { isEditing ->
-                        Icon(
-                            imageVector = if (isEditing) Icons.Filled.Close else Icons.Filled.Edit,
-                            contentDescription = stringResource(
-                                if (isEditing) R.string.email_detail_edit_stop else R.string.email_detail_edit_action,
-                            ),
-                        )
-                    }
-                }
-            }
-        }
+        SectionHeader(
+            text = stringResource(R.string.email_detail_edit_title),
+        )
 
-        Box(modifier = Modifier.padding(horizontal = 16.dp)) {
-            AnimatedContent(
-                targetState = editing,
-                transitionSpec = {
-                    val enteringEdit = targetState
-                    val enterSlide = slideInVertically(motion.defaultSpatialOffset) { full ->
-                        if (enteringEdit) full / 12 else -full / 12
-                    }
-                    val exitSlide = slideOutVertically(motion.fastSpatialOffset) { full ->
-                        if (enteringEdit) -full / 12 else full / 12
-                    }
-                    (enterSlide +
-                        fadeIn(motion.defaultEffects) +
-                        scaleIn(motion.defaultSpatial, initialScale = 0.98f)) togetherWith
-                        (exitSlide +
-                            fadeOut(motion.fastEffects) +
-                            scaleOut(motion.fastSpatial, targetScale = 0.98f)) using
-                        SizeTransform(clip = false) { _, _ -> motion.defaultSpatialSize }
-                },
-                label = "detailsMode",
-            ) { isEditing ->
-                if (isEditing) {
-                    EditFields(
-                        uiState = uiState,
-                        onDescriptionChange = onDescriptionChange,
-                        onForDomainChange = onForDomainChange,
-                        onUrlChange = onUrlChange,
-                    )
-                } else {
-                    ReadFields(email = email)
-                }
-            }
-        }
+        EditFields(
+            uiState = uiState,
+            onDescriptionChange = onDescriptionChange,
+            onForDomainChange = onForDomainChange,
+            onUrlChange = onUrlChange,
+            onSaveChanges = onSaveChanges,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
 
         var lastInlineError by remember { mutableStateOf(uiState.error) }
         if (uiState.error != null) lastInlineError = uiState.error
@@ -686,7 +635,7 @@ private fun DetailBody(
         }
 
         AnimatedVisibility(
-            visible = editing,
+            visible = uiState.hasChanges || saving,
             enter = fadeIn(motion.defaultEffects) + expandVertically(motion.defaultSpatialSize),
             exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
         ) {
@@ -694,11 +643,16 @@ private fun DetailBody(
                 saving = saving,
                 busy = busy,
                 canSave = uiState.hasChanges,
-                onCancel = onCloseEditing,
+                onCancel = onCancelEdits,
                 onSave = onSaveChanges,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp),
             )
         }
+
+        DetailMetadata(
+            email = email,
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+        )
 
         AnimatedVisibility(
             visible = email.state != EmailState.DELETED,

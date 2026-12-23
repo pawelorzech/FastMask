@@ -191,6 +191,7 @@ internal fun SettingsQuickAccessSection(
                     leading = { Icon(Icons.Outlined.Visibility, contentDescription = null) },
                     checked = widgetShowAddresses,
                     onCheckedChange = { onAction(SettingsAction.ToggleWidgetShowAddresses(it)) },
+                    enabled = appLockEnabled == false,
                 )
             }
         }

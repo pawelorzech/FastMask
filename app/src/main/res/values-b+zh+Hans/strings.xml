@@ -165,6 +165,8 @@
     <string name="error_auth">Fastmail 拒绝了令牌。请重新登录。</string>
     <string name="list_copy_action">复制地址</string>
     <string name="list_archived_snackbar">面具已存档</string>
+    <string name="list_disabled_snackbar">面具已暂停</string>
+    <string name="list_enabled_snackbar">面具已启用</string>
     <string name="list_undo">撤销</string>
 
     <!-- FastMask Pro -->

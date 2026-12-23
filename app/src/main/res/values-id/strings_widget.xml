@@ -24,6 +24,7 @@
     <string name="widget_hidden_title">Alamat disembunyikan</string>
     <string name="widget_hidden_subtitle">Anda bisa mengaktifkan daftar di setelan FastMask.</string>
     <string name="widget_custom_mask_cd">Masker kustom</string>
+    <string name="widget_show_addresses_action">Tampilkan alamat</string>
     <string name="widget_updated_label">Diperbarui %1$s</string>
     <string name="widget_refreshing_cd">Menyegarkan mask</string>
     <string name="widget_mask_unavailable_toast">Mask tidak lagi tersedia</string>

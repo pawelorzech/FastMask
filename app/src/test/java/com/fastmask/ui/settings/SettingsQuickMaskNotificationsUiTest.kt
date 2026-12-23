@@ -127,7 +127,10 @@ class SettingsQuickMaskNotificationsUiTest {
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
-                    state = SettingsUiState(widgetShowAddresses = false),
+                    state = SettingsUiState(
+                        appLockEnabled = false,
+                        widgetShowAddresses = false,
+                    ),
                     snackbarHostState = remember { SnackbarHostState() },
                     onAction = { action ->
                         if (action is SettingsAction.ToggleWidgetShowAddresses) choices += action.show

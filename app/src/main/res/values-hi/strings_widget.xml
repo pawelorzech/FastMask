@@ -24,6 +24,7 @@
     <string name="widget_hidden_title">पते छिपे हुए हैं</string>
     <string name="widget_hidden_subtitle">आप FastMask सेटिंग में सूची चालू कर सकते हैं।</string>
     <string name="widget_custom_mask_cd">कस्टम मास्क</string>
+    <string name="widget_show_addresses_action">पते दिखाएँ</string>
     <string name="widget_updated_label">अपडेट किया गया %1$s</string>
     <string name="widget_refreshing_cd">मास्क रीफ़्रेश किए जा रहे हैं</string>
     <string name="widget_mask_unavailable_toast">यह मास्क अब उपलब्ध नहीं है</string>
