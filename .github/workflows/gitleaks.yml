@@ -1,0 +1,109 @@
+name: Secret Scanning
+
+# Catch secrets and forbidden signing/env files before (PR) and after (push) they land,
+# plus a weekly full-history sweep without triggering Android Gradle builds.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * 1" # Mondays 04:00 UTC — full-history scan
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GITLEAKS_VERSION: "8.30.1"
+
+jobs:
+  gitleaks:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # full history so push/scheduled scans see every commit
+          persist-credentials: false
+
+      - name: Check forbidden secret filenames
+        run: |
+          set -euo pipefail
+          FORBIDDEN_MATCHES=()
+          while IFS= read -r -d '' file; do
+            base=$(basename "$file")
+            case "$base" in
+              keystore.properties|local.properties|*.jks|*.keystore|*.p12|*.pem|*.key|*.env|.env|.env.*)
+                FORBIDDEN_MATCHES+=("$file")
+                ;;
+            esac
+          done < <(git ls-files -z)
+
+          if [ "${#FORBIDDEN_MATCHES[@]}" -gt 0 ]; then
+            echo "ERROR: Forbidden secret or local configuration file(s) tracked in repository:" >&2
+            for f in "${FORBIDDEN_MATCHES[@]}"; do
+              echo "  - $f" >&2
+            done
+            exit 1
+          fi
+
+      - name: Cache gitleaks binary
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/gitleaks
+          key: ${{ runner.os }}-${{ runner.arch }}-gitleaks-${{ env.GITLEAKS_VERSION }}
+
+      - name: Install gitleaks
+        run: |
+          set -euo pipefail
+          GITLEAKS="${HOME}/.cache/gitleaks/gitleaks"
+          if [ -x "$GITLEAKS" ] && [ "$("$GITLEAKS" version)" = "$GITLEAKS_VERSION" ]; then
+            echo "Using cached gitleaks ${GITLEAKS_VERSION}"
+            exit 0
+          fi
+          case "$(uname -m)" in
+            x86_64|amd64)
+              ARCH="x64"
+              EXPECTED_SHA256="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+              ;;
+            aarch64|arm64)
+              ARCH="arm64"
+              EXPECTED_SHA256="e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080"
+              ;;
+            *)
+              echo "Unsupported architecture: $(uname -m)" >&2
+              exit 1
+              ;;
+          esac
+          TARBALL="gitleaks_${GITLEAKS_VERSION}_linux_${ARCH}.tar.gz"
+          URL="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${TARBALL}"
+          TMPDIR="$(mktemp -d)"
+          trap 'rm -rf "$TMPDIR"' EXIT
+          curl -fsSL "$URL" -o "${TMPDIR}/${TARBALL}"
+          echo "${EXPECTED_SHA256}  ${TMPDIR}/${TARBALL}" | sha256sum -c -
+          mkdir -p "${HOME}/.cache/gitleaks"
+          tar -xzf "${TMPDIR}/${TARBALL}" -C "${HOME}/.cache/gitleaks" gitleaks
+          chmod +x "$GITLEAKS"
+
+      - name: Run gitleaks
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          GITLEAKS="${HOME}/.cache/gitleaks/gitleaks"
+          "$GITLEAKS" version
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_BASE_SHA" ] && [ -n "$PR_HEAD_SHA" ]; then
+            "$GITLEAKS" git --no-banner --redact --config .gitleaks.toml --log-opts "${PR_BASE_SHA}..${PR_HEAD_SHA}"
+          else
+            "$GITLEAKS" git --no-banner --redact --config .gitleaks.toml
+          fi
