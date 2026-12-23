@@ -11,7 +11,9 @@ import com.fastmask.domain.model.SortDirection
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.mask
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Runnable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +27,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
 
 class ListDerivationPipelineTest {
 
@@ -309,6 +313,79 @@ class ListDerivationPipelineTest {
             advanceTimeBy(5 * MaskedEmailListViewModel.MINUTE_MS)
             runCurrent()
             assertEquals(callsAfterCancel, clockCalls)
+        }
+    }
+
+    @Test
+    fun `minute ticks emit zero updates and zero dispatches for non-time sorts`() = runTest {
+        withScope { scope ->
+            val base = Instant.parse("2026-06-15T12:00:00Z")
+            var nowMs = base.toEpochMilli()
+            val dispatches = AtomicInteger(0)
+            val countingDispatcher = object : CoroutineDispatcher() {
+                private val delegate = StandardTestDispatcher(testScheduler)
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    dispatches.incrementAndGet()
+                    delegate.dispatch(context, block)
+                }
+            }
+            val emailsFlow = MutableStateFlow(
+                VersionedEmails(
+                    version = 0L,
+                    emails = listOf(
+                        mask("a", forDomain = "alpha.com", createdAt = base, lastMessageAt = base),
+                        mask("b", forDomain = "beta.com", createdAt = base, lastMessageAt = base),
+                    ),
+                ),
+            )
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = countingDispatcher,
+                clockMillis = { nowMs },
+            )
+
+            pipeline.start()
+            var uiEmissions = 0
+            val collector = scope.launch {
+                uiState.collect { uiEmissions++ }
+            }
+            runCurrent()
+
+            for (nonTimeField in listOf(MaskSortField.STATUS, MaskSortField.SITE_DOMAIN, MaskSortField.EMAIL_ADDRESS)) {
+                pipeline.onSortFieldChange(nonTimeField)
+                runCurrent()
+
+                dispatches.set(0)
+                uiEmissions = 0
+
+                // Advance 3 minutes and explicitly call refreshMinuteEpoch().
+                repeat(3) {
+                    nowMs += MaskedEmailListViewModel.MINUTE_MS
+                    advanceTimeBy(MaskedEmailListViewModel.MINUTE_MS)
+                    pipeline.refreshMinuteEpoch()
+                    runCurrent()
+                }
+
+                assertEquals("Expected zero background dispatches on minute ticks for $nonTimeField", 0, dispatches.get())
+                assertEquals("Expected zero uiState emissions on minute ticks for $nonTimeField", 0, uiEmissions)
+            }
+
+            // Switching back to a DATE sort resumes minute-tick updates.
+            pipeline.onSortFieldChange(MaskSortField.LAST_ACTIVITY)
+            runCurrent()
+            assertEquals(MaskTimeSection.TODAY.titleRes, uiState.value.sections.first().titleRes)
+
+            nowMs = base.plusSeconds(2 * 86_400L).toEpochMilli()
+            advanceTimeBy(MaskedEmailListViewModel.MINUTE_MS)
+            runCurrent()
+            assertEquals(MaskTimeSection.THIS_WEEK.titleRes, uiState.value.sections.first().titleRes)
+
+            collector.cancel()
         }
     }
 }
