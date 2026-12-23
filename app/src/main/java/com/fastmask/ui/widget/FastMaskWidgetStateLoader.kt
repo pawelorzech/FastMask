@@ -19,13 +19,31 @@ import kotlinx.coroutines.flow.first
  * or [FastMaskWidgetState.SignedOut] so plaintext addresses are never leaked.
  */
 @Singleton
-class FastMaskWidgetStateLoader @Inject constructor(
+class FastMaskWidgetStateLoader internal constructor(
     private val appLockSetting: AppLockSetting,
     private val sessionRepository: SessionRepository,
     private val maskedEmailRepository: MaskedEmailRepository,
     private val widgetSetting: WidgetSetting,
     private val pinnedMasksRepository: PinnedMasksRepository,
+    private val refreshStatusProvider: () -> WidgetRefreshStatus = { WidgetRefreshStatus() },
 ) {
+    @Inject
+    constructor(
+        appLockSetting: AppLockSetting,
+        sessionRepository: SessionRepository,
+        maskedEmailRepository: MaskedEmailRepository,
+        widgetSetting: WidgetSetting,
+        pinnedMasksRepository: PinnedMasksRepository,
+        widgetUpdater: FastMaskWidgetUpdater,
+    ) : this(
+        appLockSetting = appLockSetting,
+        sessionRepository = sessionRepository,
+        maskedEmailRepository = maskedEmailRepository,
+        widgetSetting = widgetSetting,
+        pinnedMasksRepository = pinnedMasksRepository,
+        refreshStatusProvider = widgetUpdater::currentRefreshStatus,
+    )
+
     internal suspend fun loadState(): FastMaskWidgetState {
         val locked = runSuspendCatching { appLockSetting.lockAtLaunch() }.getOrElse { true }
         if (locked) return FastMaskWidgetState.Locked
@@ -38,7 +56,7 @@ class FastMaskWidgetStateLoader @Inject constructor(
             return mapToWidgetState(locked = false, session = session, optedIn = optedIn, cachedMasks = null)
         }
 
-        val cached = runSuspendCatching { maskedEmailRepository.cachedMaskedEmails()?.masks }
+        val cached = runSuspendCatching { maskedEmailRepository.cachedMaskedEmails() }
             .getOrNull()
         val pinnedIds = runSuspendCatching { pinnedMasksRepository.pinnedIds.first() }
             .getOrDefault(emptySet())
@@ -46,8 +64,10 @@ class FastMaskWidgetStateLoader @Inject constructor(
             locked = false,
             session = session,
             optedIn = true,
-            cachedMasks = cached,
+            cachedMasks = cached?.masks,
             pinnedIds = pinnedIds,
+            cachedAt = cached?.cachedAt,
+            refreshStatus = refreshStatusProvider(),
         )
     }
 

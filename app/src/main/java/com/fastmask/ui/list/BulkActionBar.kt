@@ -42,6 +42,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
+import com.fastmask.ui.accessibility.politeBusyIndicator
+import com.fastmask.ui.accessibility.politeLiveRegion
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -104,7 +106,12 @@ internal fun BulkActionBar(
     ) {
         Column(modifier = Modifier.navigationBarsPadding()) {
             if (isUpdating) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                val workingDescription = stringResource(R.string.state_working)
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .politeBusyIndicator(workingDescription),
+                )
             }
             if (isOffline) {
                 Text(
@@ -115,7 +122,8 @@ internal fun BulkActionBar(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, top = 8.dp)
-                        .testTag("bulk_offline_hint"),
+                        .testTag("bulk_offline_hint")
+                        .politeLiveRegion(),
                 )
             }
             Box(
