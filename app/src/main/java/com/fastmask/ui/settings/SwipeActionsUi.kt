@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.SwipeLeft
+import androidx.compose.material.icons.outlined.SwipeRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -29,6 +32,21 @@ import com.fastmask.R
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.ui.adaptive.HingeAwareAlertDialog
 import com.fastmask.ui.components.DialogTextButton
+
+internal data class SwipeDirectionUi(
+    @StringRes val startToEndTitle: Int,
+    val startToEndIcon: ImageVector,
+    @StringRes val endToStartTitle: Int,
+    val endToStartIcon: ImageVector,
+)
+
+// The two settings are start/end based and the rows name a physical direction, which flips in RTL.
+internal fun swipeDirectionUi(rtl: Boolean): SwipeDirectionUi = SwipeDirectionUi(
+    startToEndTitle = if (rtl) R.string.settings_swipe_left else R.string.settings_swipe_right,
+    startToEndIcon = if (rtl) Icons.Outlined.SwipeLeft else Icons.Outlined.SwipeRight,
+    endToStartTitle = if (rtl) R.string.settings_swipe_right else R.string.settings_swipe_left,
+    endToStartIcon = if (rtl) Icons.Outlined.SwipeRight else Icons.Outlined.SwipeLeft,
+)
 
 @get:StringRes
 internal val SwipeAction.labelRes: Int
