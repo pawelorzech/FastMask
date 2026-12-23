@@ -43,7 +43,7 @@ fast pre-commit gate.
 
 ## Secret Scanning
 
-Enable the tracked pre-commit hook (runs `gitleaks protect --staged --redact --verbose --no-banner`) once per clone:
+Enable the tracked pre-commit hook (blocks forbidden secret/signing/local-config filenames and runs `gitleaks git --staged --redact --no-banner --config .gitleaks.toml`) once per clone:
 
 ```bash
 git config core.hooksPath .githooks
@@ -57,10 +57,10 @@ brew install gitleaks
 # Linux: download the release archive from https://github.com/gitleaks/gitleaks/releases
 ```
 
-Manual scan commands:
+Manual scan commands (matching `.github/workflows/gitleaks.yml`):
 
 ```bash
-gitleaks protect --staged --redact --verbose
-gitleaks detect --source . --redact --verbose
+gitleaks git --staged --redact --no-banner --config .gitleaks.toml
+gitleaks git --no-banner --redact --config .gitleaks.toml
 ```
 

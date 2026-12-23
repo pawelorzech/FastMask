@@ -123,4 +123,19 @@ class EmailFilterTest {
         assertEquals(1, queryCounts[EmailFilter.PINNED])
         assertEquals(listOf("c"), filterMasks(masks, "bank", EmailFilter.PINNED, pinnedIds).map { it.id })
     }
+
+    @Test
+    fun `filterAndCountMasks matches countsOf and filterMasks across all filters queries and pinned sets`() {
+        val pinnedIds = setOf("a", "c", "d")
+        val queries = listOf("", "   ", "bank", "BANK", "github.com", "d@fastmail", "zzzz-no-match")
+        for (query in queries) {
+            val expectedCounts = EmailFilter.countsOf(masks, query = query, pinnedIds = pinnedIds)
+            for (filter in EmailFilter.entries) {
+                val expectedFiltered = filterMasks(masks, query, filter, pinnedIds)
+                val result = filterAndCountMasks(masks, query, filter, pinnedIds)
+                assertEquals("counts mismatch for query='$query' filter=$filter", expectedCounts, result.filterCounts)
+                assertEquals("filtered mismatch for query='$query' filter=$filter", expectedFiltered, result.filteredEmails)
+            }
+        }
+    }
 }
