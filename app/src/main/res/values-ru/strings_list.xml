@@ -26,4 +26,22 @@
     <string name="list_section_pinned">Закреплённые</string>
     <string name="action_pin">Закрепить</string>
     <string name="action_unpin">Открепить</string>
+    <string name="list_hygiene_title">Порядок в масках</string>
+    <string name="list_hygiene_action_description">Проверка порядка в масках</string>
+    <string name="list_hygiene_action_state_findings">Элементов для проверки: %1$d</string>
+    <string name="list_hygiene_action_state_clean">Проблем не найдено</string>
+    <string name="list_hygiene_bucket_pending">Ожидающие</string>
+    <string name="list_hygiene_bucket_unlabeled">Без метки</string>
+    <string name="list_hygiene_bucket_duplicates">Дубликаты</string>
+    <string name="list_hygiene_bucket_dormant">Неактивные</string>
+    <string name="list_hygiene_bucket_chip_label">%1$s (%2$d)</string>
+    <string name="list_hygiene_bucket_pending_desc">Никогда не получали писем, сначала старые.</string>
+    <string name="list_hygiene_bucket_unlabeled_desc">Не указаны ни домен, ни заметка.</string>
+    <string name="list_hygiene_bucket_duplicates_desc">Несколько масок для одного домена.</string>
+    <string name="list_hygiene_bucket_dormant_desc">Активные маски без активности более 180 дней.</string>
+    <string name="list_hygiene_empty_bucket">Здесь нечего очищать.</string>
+    <string name="list_hygiene_select_mask_cd">Выбрать %1$s</string>
+    <string name="list_hygiene_open_mask_cd">Открыть %1$s</string>
+    <string name="list_hygiene_selected_state">Выбрано</string>
+    <string name="list_hygiene_not_selected_state">Не выбрано</string>
 </resources>

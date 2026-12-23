@@ -17,11 +17,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,16 +30,30 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.SwipeAction
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.components.expressive.SectionHeader
 import com.fastmask.ui.components.expressive.SegmentedGap
 import com.fastmask.ui.util.RelativeTimeBuckets
-import kotlinx.coroutines.delay
-import java.time.Instant
+
+@Immutable
+internal data class MaskListState(
+    val isLoading: Boolean,
+    val sections: List<MaskListSection>,
+    val pinnedIds: Set<String>,
+    val pendingMutationIds: Set<String> = emptySet(),
+    val selectedIds: Set<String>,
+    val isSelectionMode: Boolean,
+    val swipeStartToEnd: SwipeAction,
+    val swipeEndToStart: SwipeAction,
+    val appliedSearchQuery: String,
+    val isSearching: Boolean,
+    val nowSec: Long,
+)
 
 @Composable
 internal fun MaskList(
-    uiState: MaskedEmailListUiState,
+    state: MaskListState,
     listState: LazyListState,
     highlightEmail: String?,
     onRefresh: () -> Unit,
@@ -59,26 +70,16 @@ internal fun MaskList(
     onRowRequestArchive: ((MaskedEmail) -> Unit)? = null,
     onRowPresent: ((MaskedEmail) -> Unit)? = null,
 ) {
-    // "3 min ago" and the Today / Yesterday sections must not stand still on a list that stays open for hours.
-    var minuteTick by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(RELATIVE_TIME_REFRESH_MS)
-            minuteTick++
-        }
-    }
-    val nowSec = remember(uiState.emails, minuteTick) { Instant.now().epochSecond }
-    val sections = uiState.sections
+    val nowSec = state.nowSec
+    val sections = state.sections
     val pullState = rememberPullToRefreshState()
     // Typing a query re-filters asynchronously: rows then appear, leave and move at once.
     // Keyboard-driven changes never animate; archive, filter and refresh still do. The keystroke
     // that empties the query counts too, so the full list comes back at once. A plain holder, not
     // state: recording the query must not recompose and switch the specs back mid-insertion.
-    val appliedQuery = uiState.appliedSearchQuery
+    val appliedQuery = state.appliedSearchQuery
     val lastAppliedQuery = remember { arrayOf(appliedQuery) }
-    val searching = uiState.searchQuery.isNotBlank() ||
-        appliedQuery.isNotBlank() ||
-        appliedQuery != lastAppliedQuery[0]
+    val searching = state.isSearching || appliedQuery != lastAppliedQuery[0]
     SideEffect { lastAppliedQuery[0] = appliedQuery }
     val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>().takeUnless { searching }
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>().takeUnless { searching }
@@ -91,14 +92,14 @@ internal fun MaskList(
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val wideInset = if (inPane) 0.dp else ((maxWidth - ContentWidth.List) / 2).coerceAtLeast(0.dp)
     PullToRefreshBox(
-        isRefreshing = uiState.isLoading,
+        isRefreshing = state.isLoading,
         onRefresh = onRefresh,
         state = pullState,
         modifier = Modifier.fillMaxSize(),
         indicator = {
             PullToRefreshDefaults.LoadingIndicator(
                 state = pullState,
-                isRefreshing = uiState.isLoading,
+                isRefreshing = state.isLoading,
                 modifier = Modifier.align(Alignment.TopCenter),
             )
         },
@@ -155,17 +156,20 @@ internal fun MaskList(
                         }
                     }
                     val timeBucket = RelativeTimeBuckets.of(email.lastActivityAt?.epochSecond, nowSec)
-                    val isPinned = email.id in uiState.pinnedIds
-                    val isPending = email.id in uiState.pendingMutationIds
+                    val isPinned = email.id in state.pinnedIds
+                    val isPending = email.id in state.pendingMutationIds
+                    val isChecked = email.id in state.selectedIds
+                    val selectionMode = state.isSelectionMode
+                    val sectionSize = section.items.size
                     SwipeableMaskRow(
                         email = email,
                         index = index,
-                        count = section.items.size,
-                        selectionMode = uiState.isSelectionMode,
+                        count = sectionSize,
+                        selectionMode = selectionMode,
                         isPinned = isPinned,
                         isPending = isPending,
-                        swipeStartToEnd = uiState.swipeStartToEnd,
-                        swipeEndToStart = uiState.swipeEndToStart,
+                        swipeStartToEnd = state.swipeStartToEnd,
+                        swipeEndToStart = state.swipeEndToStart,
                         onTogglePin = onRowTogglePin,
                         onToggleState = onRowToggleState,
                         onRequestArchive = onRowRequestArchive,
@@ -174,12 +178,12 @@ internal fun MaskList(
                         MaskRow(
                             email = email,
                             index = index,
-                            count = section.items.size,
+                            count = sectionSize,
                             timeBucket = timeBucket,
                             highlighted = highlightEmail != null && email.email == highlightEmail,
                             selected = selectedEmailId != null && email.id == selectedEmailId,
-                            selectionMode = uiState.isSelectionMode,
-                            isChecked = email.id in uiState.selectedIds,
+                            selectionMode = selectionMode,
+                            isChecked = isChecked,
                             isPinned = isPinned,
                             isPending = isPending,
                             onOpen = onRowOpen,
@@ -226,5 +230,3 @@ internal fun findMaskListItemIndex(
     }
     return null
 }
-
-private const val RELATIVE_TIME_REFRESH_MS = 60_000L

@@ -108,11 +108,22 @@ internal class ListSelectionBulkCoordinator(
         )
     }
 
+    fun bulkDisableMasks(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        runBulkStateUpdate(
+            targetIds = ids,
+            targetPredicate = { it.state.isActive },
+            targetState = EmailState.DISABLED,
+        )
+    }
+
     private fun runBulkStateUpdate(
+        targetIds: Set<String>? = null,
         targetPredicate: (MaskedEmail) -> Boolean,
         targetState: EmailState,
     ) {
         runBulkMutation(
+            targetIds = targetIds,
             targetPredicate = targetPredicate,
             targetState = targetState,
             fallbackErrorRes = R.string.error_update_mask,
@@ -138,7 +149,17 @@ internal class ListSelectionBulkCoordinator(
     }
 
     fun bulkArchiveSelected() {
+        runBulkArchive(targetIds = null)
+    }
+
+    fun bulkArchiveMasks(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        runBulkArchive(targetIds = ids)
+    }
+
+    private fun runBulkArchive(targetIds: Set<String>?) {
         runBulkMutation(
+            targetIds = targetIds,
             targetPredicate = { it.state != EmailState.DELETED },
             targetState = EmailState.DELETED,
             fallbackErrorRes = R.string.email_detail_error_delete,
@@ -207,6 +228,7 @@ internal class ListSelectionBulkCoordinator(
     }
 
     private fun runBulkMutation(
+        targetIds: Set<String>? = null,
         targetPredicate: (MaskedEmail) -> Boolean,
         targetState: EmailState,
         @StringRes fallbackErrorRes: Int,
@@ -219,10 +241,16 @@ internal class ListSelectionBulkCoordinator(
             uiState.update { it.copy(error = UiError(R.string.error_network, UiErrorAction.NONE)) }
             return
         }
-        val targets = snapshot.selectedEmails.filter(targetPredicate)
+        val fromSelectionMode = targetIds == null
+        val candidates = if (targetIds == null) {
+            snapshot.selectedEmails
+        } else {
+            snapshot.emails.filter { it.id in targetIds }
+        }
+        val targets = candidates.filter(targetPredicate)
         if (targets.isEmpty()) return
-        val targetIds = targets.mapTo(LinkedHashSet(targets.size)) { it.id }
-        if (!pendingMutations.tryAcquireAll(targetIds)) return
+        val acquiredIds = targets.mapTo(LinkedHashSet(targets.size)) { it.id }
+        if (!pendingMutations.tryAcquireAll(acquiredIds)) return
         val requestSessionId = selectionSessionId
         clearMutationError()
         uiState.update { it.copy(isBulkUpdating = true) }
@@ -232,14 +260,14 @@ internal class ListSelectionBulkCoordinator(
             val result = try {
                 mutate(targets).also { outcome ->
                     val succeededIds = outcome.getOrNull()?.succeededIds.orEmpty()
-                    handoffRestores = pendingMutations.finishOrHandoffAll(targetIds) { id, queued ->
+                    handoffRestores = pendingMutations.finishOrHandoffAll(acquiredIds) { id, queued ->
                         !(id in succeededIds && targetState == queued)
                     }
                     finished = true
                 }
             } finally {
                 if (!finished) {
-                    pendingMutations.clearAll(targetIds)
+                    pendingMutations.clearAll(acquiredIds)
                 }
                 uiState.update { it.copy(isBulkUpdating = false) }
             }
@@ -254,7 +282,7 @@ internal class ListSelectionBulkCoordinator(
                         batch.copy(succeededIds = batch.succeededIds - handoffRestores.keys)
                     }
                     onSuccess(targets, filteredBatch)
-                    applyBulkOutcome(batch, requestSessionId)
+                    applyBulkOutcome(batch, requestSessionId, fromSelectionMode)
                 },
                 onFailure = { error ->
                     uiState.update {
@@ -265,8 +293,12 @@ internal class ListSelectionBulkCoordinator(
         }
     }
 
-    private fun applyBulkOutcome(batch: BatchMutationResult, requestSessionId: Long) {
-        val sameSession = selectionSessionId == requestSessionId
+    private fun applyBulkOutcome(
+        batch: BatchMutationResult,
+        requestSessionId: Long,
+        fromSelectionMode: Boolean,
+    ) {
+        val sameSession = fromSelectionMode && selectionSessionId == requestSessionId
         if (batch.hasFailures) {
             uiState.update { state ->
                 val nextSelected = if (sameSession && state.isSelectionMode) {

@@ -1,5 +1,6 @@
 package com.fastmask.domain.model
 
+import com.fastmask.domain.error.InvalidRequestException
 import java.net.IDN
 import java.net.URI
 import java.util.Locale
@@ -79,6 +80,6 @@ fun UpdateMaskedEmailParams.normalized(): Result<UpdateMaskedEmailParams> {
 private fun normalizedOrigin(forDomain: String?): Result<String?> {
     if (forDomain == null) return Result.success(null)
     val origin = MaskedEmailMetadata.normalizeForDomain(forDomain)
-        ?: return Result.failure(IllegalArgumentException("Invalid web origin"))
+        ?: return Result.failure(InvalidRequestException("Invalid web origin"))
     return Result.success(origin)
 }

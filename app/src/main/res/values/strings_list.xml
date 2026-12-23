@@ -26,4 +26,22 @@
     <string name="list_section_pinned">Pinned</string>
     <string name="action_pin">Pin</string>
     <string name="action_unpin">Unpin</string>
+    <string name="list_hygiene_title">Mask hygiene</string>
+    <string name="list_hygiene_action_description">Mask hygiene audit</string>
+    <string name="list_hygiene_action_state_findings">%1$d items to review</string>
+    <string name="list_hygiene_action_state_clean">No issues found</string>
+    <string name="list_hygiene_bucket_pending">Pending</string>
+    <string name="list_hygiene_bucket_unlabeled">Unlabeled</string>
+    <string name="list_hygiene_bucket_duplicates">Duplicates</string>
+    <string name="list_hygiene_bucket_dormant">Dormant</string>
+    <string name="list_hygiene_bucket_chip_label">%1$s (%2$d)</string>
+    <string name="list_hygiene_bucket_pending_desc">Never received mail, oldest first.</string>
+    <string name="list_hygiene_bucket_unlabeled_desc">Missing both domain and note.</string>
+    <string name="list_hygiene_bucket_duplicates_desc">Multiple masks sharing the same domain.</string>
+    <string name="list_hygiene_bucket_dormant_desc">Active masks with no activity in over 180 days.</string>
+    <string name="list_hygiene_empty_bucket">Nothing to clean up here.</string>
+    <string name="list_hygiene_select_mask_cd">Select %1$s</string>
+    <string name="list_hygiene_open_mask_cd">Open %1$s</string>
+    <string name="list_hygiene_selected_state">Selected</string>
+    <string name="list_hygiene_not_selected_state">Not selected</string>
 </resources>

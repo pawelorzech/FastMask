@@ -48,6 +48,9 @@ import com.fastmask.ui.common.isCompactHeight
 import com.fastmask.ui.components.DemoBanner
 import com.fastmask.ui.components.MaskPresentationDialog
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import java.time.Instant
 
 @Composable
 fun MaskedEmailListScreen(
@@ -111,6 +114,7 @@ fun MaskedEmailListScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            viewModel.refreshHygieneIfDue()
             delay(RESUME_REFRESH_DELAY_MS)
             viewModel.refreshIfStale()
         }
@@ -122,17 +126,57 @@ fun MaskedEmailListScreen(
         tutorialCompleted = tutorialCompleted,
     )
 
+    val onSearchQueryChange = remember(viewModel) { viewModel::onSearchQueryChange }
+    val onClearSearch = remember(viewModel) { { viewModel.onSearchQueryChange("") } }
+    val onFilterSelect = remember(viewModel, haptic) {
+        { filter: EmailFilter ->
+            haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+            viewModel.onFilterChange(filter)
+        }
+    }
+    val onSortFieldSelect = remember(viewModel) { viewModel::onSortFieldChange }
+    val onSortDirectionSelect = remember(viewModel) { viewModel::onSortDirectionChange }
+    val onRowLongClick = remember(viewModel) { { email: MaskedEmail -> viewModel.enterSelectionMode(email.id) } }
+    val onRowToggleSelection = remember(viewModel) { { email: MaskedEmail -> viewModel.toggleSelection(email.id) } }
+    val onRowTogglePin = remember(viewModel) { viewModel::togglePin }
+    val onRowToggleState = remember(viewModel) { viewModel::toggleMaskState }
+    val onRowRequestArchive = remember(viewModel) { viewModel::archiveMask }
+    val onEnterSelectionMode = remember(viewModel) { { viewModel.enterSelectionMode() } }
+    val onExitSelectionMode = remember(viewModel) { viewModel::exitSelectionMode }
+    val onToggleSelectAllVisible = remember(viewModel) { viewModel::toggleSelectAllVisible }
+    val onBulkEnable = remember(viewModel) { viewModel::bulkEnableSelected }
+    val onBulkDisable = remember(viewModel) { viewModel::bulkDisableSelected }
+    val onBulkDisableMasks = remember(viewModel) { viewModel::bulkDisableMasks }
+    val onBulkArchiveMasks = remember(viewModel) { viewModel::bulkArchiveMasks }
+    val onBulkArchiveSelected = remember(viewModel) { viewModel::bulkArchiveSelected }
+    val onCompleteTutorial = remember(viewModel) { viewModel::markTutorialCompleted }
+    val onRefresh = remember(viewModel) { viewModel::loadMaskedEmails }
+    val onDismissError = remember(viewModel) { viewModel::dismissError }
+    val onRandomMask = remember(viewModel) { viewModel::createRandomMask }
+    val onOpenHygieneSheet = remember(viewModel) { viewModel::refreshHygieneIfDue }
+    val onBulkRequestArchive = remember(dialogsAndTutorial) { dialogsAndTutorial::requestBulkArchive }
+    val onTutorialBounds = remember(dialogsAndTutorial) { dialogsAndTutorial::recordTutorialBounds }
+    val isDemo = session.isDemo
+    val demoBanner: @Composable () -> Unit = remember(isDemo, onSignInFromBanner) {
+        {
+            if (isDemo) {
+                DemoBanner(onSignInClick = onSignInFromBanner, modifier = Modifier.padding(horizontal = ListGutter))
+            }
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .listKeyShortcuts(
                 inPane = inPane,
-                uiState = uiState,
+                isSelectionMode = uiState.isSelectionMode,
+                searchQueryFlow = viewModel.searchQuery,
                 searchFocusRequester = effectiveSearchFocus,
                 focusManager = focusManager,
                 onNavigateToCreate = onNavigateToCreate,
-                onExitSelectionMode = viewModel::exitSelectionMode,
-                onClearSearch = { viewModel.onSearchQueryChange("") },
+                onExitSelectionMode = onExitSelectionMode,
+                onClearSearch = onClearSearch,
             )
             .onGloballyPositioned { coords ->
                 dialogsAndTutorial.updateContainerOrigin(coords.boundsInRoot().topLeft)
@@ -140,6 +184,8 @@ fun MaskedEmailListScreen(
     ) {
         MaskedEmailListContent(
             uiState = uiState,
+            searchQueryFlow = viewModel.searchQuery,
+            nowSecFlow = viewModel.nowSec,
             snackbarHostState = snackbarHostState,
             listState = listState,
             displayOptions = ListDisplayOptions(
@@ -150,44 +196,43 @@ fun MaskedEmailListScreen(
                 searchFocusRequester = effectiveSearchFocus,
             ),
             queryActions = ListQueryActions(
-                onSearchQueryChange = viewModel::onSearchQueryChange,
-                onFilterSelect = { haptic.performHapticFeedback(HapticFeedbackType.ToggleOn); viewModel.onFilterChange(it) },
-                onSortFieldSelect = viewModel::onSortFieldChange,
-                onSortDirectionSelect = viewModel::onSortDirectionChange,
+                onSearchQueryChange = onSearchQueryChange,
+                onFilterSelect = onFilterSelect,
+                onSortFieldSelect = onSortFieldSelect,
+                onSortDirectionSelect = onSortDirectionSelect,
             ),
             rowActions = ListRowActions(
                 onOpen = onRowOpen,
                 onCopy = snackbarCoordinator.onRowCopy,
-                onLongClick = { viewModel.enterSelectionMode(it.id) },
-                onToggleSelection = { viewModel.toggleSelection(it.id) },
-                onTogglePin = viewModel::togglePin,
-                onToggleState = viewModel::toggleMaskState,
-                onRequestArchive = viewModel::archiveMask,
+                onLongClick = onRowLongClick,
+                onToggleSelection = onRowToggleSelection,
+                onTogglePin = onRowTogglePin,
+                onToggleState = onRowToggleState,
+                onRequestArchive = onRowRequestArchive,
                 onPresent = onRowPresent,
             ),
             selectionActions = ListSelectionActions(
-                onEnterSelectionMode = { viewModel.enterSelectionMode() },
-                onExitSelectionMode = viewModel::exitSelectionMode,
-                onToggleSelectAllVisible = viewModel::toggleSelectAllVisible,
-                onBulkEnable = viewModel::bulkEnableSelected,
-                onBulkDisable = viewModel::bulkDisableSelected,
-                onBulkRequestArchive = dialogsAndTutorial::requestBulkArchive,
+                onEnterSelectionMode = onEnterSelectionMode,
+                onExitSelectionMode = onExitSelectionMode,
+                onToggleSelectAllVisible = onToggleSelectAllVisible,
+                onBulkEnable = onBulkEnable,
+                onBulkDisable = onBulkDisable,
+                onBulkRequestArchive = onBulkRequestArchive,
+                onBulkDisableMasks = onBulkDisableMasks,
+                onBulkArchiveMasks = onBulkArchiveMasks,
             ),
             chromeActions = ListChromeActions(
                 onReauthenticate = onReauthenticate,
-                onRefresh = viewModel::loadMaskedEmails,
-                onDismissError = viewModel::dismissError,
+                onRefresh = onRefresh,
+                onDismissError = onDismissError,
                 onNavigateToCreate = onNavigateToCreate,
                 onNavigateToCreateForQuery = onNavigateToCreateForQuery,
-                onRandomMask = viewModel::createRandomMask,
+                onRandomMask = onRandomMask,
+                onOpenHygieneSheet = onOpenHygieneSheet,
                 onNavigateToSettings = onNavigateToSettings,
-                onTutorialBounds = dialogsAndTutorial::recordTutorialBounds,
+                onTutorialBounds = onTutorialBounds,
             ),
-            demoBanner = {
-                if (session.isDemo) {
-                    DemoBanner(onSignInClick = onSignInFromBanner, modifier = Modifier.padding(horizontal = ListGutter))
-                }
-            },
+            demoBanner = demoBanner,
             // The scrim blocks touch but not screen readers: hide the subtree from TalkBack while the tutorial is up.
             modifier = if (dialogsAndTutorial.showTutorial) Modifier.clearAndSetSemantics { } else Modifier,
         )
@@ -195,8 +240,8 @@ fun MaskedEmailListScreen(
         ListDialogsAndTutorial(
             state = dialogsAndTutorial,
             uiState = uiState,
-            onBulkArchiveSelected = viewModel::bulkArchiveSelected,
-            onCompleteTutorial = viewModel::markTutorialCompleted,
+            onBulkArchiveSelected = onBulkArchiveSelected,
+            onCompleteTutorial = onCompleteTutorial,
         )
 
         if (presentedEmail != null) {
@@ -214,6 +259,8 @@ fun MaskedEmailListScreen(
 internal fun MaskedEmailListContent(
     uiState: MaskedEmailListUiState,
     modifier: Modifier = Modifier,
+    searchQueryFlow: StateFlow<String> = remember(uiState.appliedSearchQuery) { MutableStateFlow(uiState.appliedSearchQuery) },
+    nowSecFlow: StateFlow<Long> = remember { MutableStateFlow(Instant.now().epochSecond) },
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     listState: LazyListState = rememberLazyListState(),
     displayOptions: ListDisplayOptions = ListDisplayOptions(),
@@ -235,9 +282,11 @@ internal fun MaskedEmailListContent(
     val headerState = remember { CollapsingHeaderState() }
 
     var sortSheetVisible by rememberSaveable { mutableStateOf(false) }
+    var hygieneSheetVisible by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(uiState.isSelectionMode) {
         if (uiState.isSelectionMode) {
             sortSheetVisible = false
+            hygieneSheetVisible = false
         }
     }
     BackHandler(enabled = uiState.isSelectionMode) {
@@ -270,6 +319,10 @@ internal fun MaskedEmailListContent(
                     scrollBehavior = scrollBehavior,
                     selectionActions = selectionActions,
                     onRandomMask = chromeActions.onRandomMask,
+                    onOpenHygieneSheet = {
+                        chromeActions.onOpenHygieneSheet()
+                        hygieneSheetVisible = true
+                    },
                     onOpenSortSheet = { sortSheetVisible = true },
                     onNavigateToSettings = chromeActions.onNavigateToSettings,
                 )
@@ -288,6 +341,7 @@ internal fun MaskedEmailListContent(
                 Column(modifier = Modifier.fillMaxSize()) {
                     ListSearchFilterHeader(
                         uiState = uiState,
+                        searchQueryFlow = searchQueryFlow,
                         compactHeight = compactHeight,
                         inPane = displayOptions.inPane,
                         scrollBehavior = scrollBehavior,
@@ -298,6 +352,8 @@ internal fun MaskedEmailListContent(
                     )
                     ListContentSwitcher(
                         uiState = uiState,
+                        searchQueryFlow = searchQueryFlow,
+                        nowSecFlow = nowSecFlow,
                         listState = listState,
                         displayOptions = displayOptions,
                         queryActions = queryActions,
@@ -322,7 +378,11 @@ internal fun MaskedEmailListContent(
             fabExtended = fabExtended,
             sortSheetVisible = sortSheetVisible,
             onDismissSortSheet = { sortSheetVisible = false },
+            hygieneSheetVisible = hygieneSheetVisible,
+            onDismissHygieneSheet = { hygieneSheetVisible = false },
             queryActions = queryActions,
+            rowActions = rowActions,
+            selectionActions = selectionActions,
             chromeActions = chromeActions,
         )
     }

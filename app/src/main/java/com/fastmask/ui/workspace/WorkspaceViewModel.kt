@@ -3,6 +3,10 @@ package com.fastmask.ui.workspace
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.fastmask.domain.model.EmailState
+import com.fastmask.ui.detail.RotationNotice
+import com.fastmask.ui.detail.consumeRotationNotice
+import com.fastmask.ui.detail.pendingRotationNotice
+import com.fastmask.ui.detail.postRotationNotice
 import com.fastmask.ui.list.ListResult
 import com.fastmask.ui.list.consumeListResult
 import com.fastmask.ui.list.pendingListResult
@@ -37,6 +41,8 @@ class WorkspaceViewModel @Inject constructor(
     val detailPane: StateFlow<WorkspaceDetailPane> = _detailPane.asStateFlow()
 
     val pendingListResult: StateFlow<ListResult?> = savedStateHandle.pendingListResult()
+
+    val pendingRotationNotice: StateFlow<RotationNotice?> = savedStateHandle.pendingRotationNotice()
 
     val selectedEmailId: String?
         get() = (_detailPane.value as? WorkspaceDetailPane.Detail)?.emailId
@@ -153,6 +159,15 @@ class WorkspaceViewModel @Inject constructor(
         if (selectedEmailId == id) {
             clearDetail()
         }
+    }
+
+    fun onMaskRotated(notice: RotationNotice) {
+        savedStateHandle.postRotationNotice(notice)
+        selectEmail(notice.newEmailId)
+    }
+
+    fun consumeRotationNotice(notice: RotationNotice) {
+        savedStateHandle.consumeRotationNotice(notice)
     }
 
     fun postListResult(result: ListResult) {

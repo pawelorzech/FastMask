@@ -115,6 +115,31 @@
     <string name="error_update_mask">Could not update</string>
     <string name="email_detail_error_save">Could not save changes</string>
     <string name="email_detail_error_delete">Could not archive</string>
+    <string name="action_rotate_mask">Rotate mask</string>
+    <string name="email_detail_rotate_title">Rotate mask</string>
+    <string name="email_detail_rotate_subtitle">Create a fresh address with the same details.</string>
+    <string name="email_detail_rotate_old_address_label">Replacing</string>
+    <string name="email_detail_rotate_metadata_section">Cloned details</string>
+    <string name="email_detail_rotate_prefix_label">Prefix</string>
+    <string name="email_detail_rotate_old_mask_section">Old mask</string>
+    <string name="email_detail_rotate_pause_now_title">Pause old now</string>
+    <string name="email_detail_rotate_pause_now_body">Stop mail to the old address right away. You can undo.</string>
+    <string name="email_detail_rotate_keep_active_title">Keep old active for verification</string>
+    <string name="email_detail_rotate_keep_active_body">Keep receiving confirmation links while you switch.</string>
+    <string name="email_detail_rotate_confirm">Rotate mask</string>
+    <string name="email_detail_rotate_error_create">Could not create replacement mask</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Could not confirm whether the new mask was created. Refresh your masks before trying again.</string>
+    <string name="email_detail_rotate_paused_copied">New mask copied · old mask paused</string>
+    <string name="email_detail_rotate_paused">New mask created · old mask paused</string>
+    <string name="email_detail_rotate_kept_copied">New mask copied · old mask kept active</string>
+    <string name="email_detail_rotate_kept">New mask created · old mask kept active</string>
+    <string name="email_detail_rotate_partial_copied">New mask copied, but old mask is still active</string>
+    <string name="email_detail_rotate_partial">New mask created, but old mask is still active</string>
+    <string name="email_detail_rotate_pause_old_action">Pause old</string>
+    <string name="email_detail_rotate_old_paused">Old mask paused</string>
+    <string name="email_detail_rotate_old_restored">Old mask restored</string>
+    <string name="email_detail_rotate_error_restore">Could not restore old mask</string>
+    <string name="email_detail_rotate_error_pause_old">Could not pause old mask</string>
 
     <!-- Email States (lowercase rendering happens in UI) -->
     <string name="state_enabled">Active</string>

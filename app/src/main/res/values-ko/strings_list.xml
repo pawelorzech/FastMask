@@ -26,4 +26,22 @@
     <string name="list_section_pinned">고정됨</string>
     <string name="action_pin">고정</string>
     <string name="action_unpin">고정 해제</string>
+    <string name="list_hygiene_title">마스크 정리</string>
+    <string name="list_hygiene_action_description">마스크 정리 점검</string>
+    <string name="list_hygiene_action_state_findings">검토할 항목 %1$d개</string>
+    <string name="list_hygiene_action_state_clean">문제가 발견되지 않았습니다</string>
+    <string name="list_hygiene_bucket_pending">대기 중</string>
+    <string name="list_hygiene_bucket_unlabeled">라벨 없음</string>
+    <string name="list_hygiene_bucket_duplicates">중복 도메인</string>
+    <string name="list_hygiene_bucket_dormant">휴면</string>
+    <string name="list_hygiene_bucket_chip_label">%1$s (%2$d)</string>
+    <string name="list_hygiene_bucket_pending_desc">메일을 받은 적 없는 마스크(오래된 순).</string>
+    <string name="list_hygiene_bucket_unlabeled_desc">도메인과 메모가 모두 비어 있습니다.</string>
+    <string name="list_hygiene_bucket_duplicates_desc">같은 도메인을 공유하는 여러 마스크.</string>
+    <string name="list_hygiene_bucket_dormant_desc">180일 이상 활동이 없는 활성 마스크.</string>
+    <string name="list_hygiene_empty_bucket">정리할 항목이 없습니다.</string>
+    <string name="list_hygiene_select_mask_cd">%1$s 선택</string>
+    <string name="list_hygiene_open_mask_cd">%1$s 열기</string>
+    <string name="list_hygiene_selected_state">선택됨</string>
+    <string name="list_hygiene_not_selected_state">선택되지 않음</string>
 </resources>

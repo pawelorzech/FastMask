@@ -10,10 +10,12 @@ import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.SortDirection
 import com.fastmask.ui.adaptive.fastMaskKeyShortcuts
+import kotlinx.coroutines.flow.StateFlow
 
 internal fun Modifier.listKeyShortcuts(
     inPane: Boolean,
-    uiState: MaskedEmailListUiState,
+    isSelectionMode: Boolean,
+    searchQueryFlow: StateFlow<String>,
     searchFocusRequester: FocusRequester,
     focusManager: FocusManager,
     onNavigateToCreate: () -> Unit,
@@ -27,11 +29,11 @@ internal fun Modifier.listKeyShortcuts(
         onSearch = { runCatching { searchFocusRequester.requestFocus() } },
         onEscape = {
             when {
-                uiState.isSelectionMode -> {
+                isSelectionMode -> {
                     onExitSelectionMode()
                     true
                 }
-                uiState.searchQuery.isNotEmpty() -> {
+                searchQueryFlow.value.isNotEmpty() -> {
                     onClearSearch()
                     focusManager.clearFocus()
                     true
@@ -70,6 +72,8 @@ internal data class ListSelectionActions(
     val onBulkEnable: (() -> Unit)? = null,
     val onBulkDisable: (() -> Unit)? = null,
     val onBulkRequestArchive: (() -> Unit)? = null,
+    val onBulkDisableMasks: ((Set<String>) -> Unit)? = null,
+    val onBulkArchiveMasks: ((Set<String>) -> Unit)? = null,
 )
 
 @Immutable
@@ -80,6 +84,7 @@ internal data class ListChromeActions(
     val onNavigateToCreate: () -> Unit = {},
     val onNavigateToCreateForQuery: ((String) -> Unit)? = null,
     val onRandomMask: () -> Unit = {},
+    val onOpenHygieneSheet: () -> Unit = {},
     val onNavigateToSettings: () -> Unit = {},
     val onTutorialBounds: (TutorialTarget, Rect) -> Unit = { _, _ -> },
 )
