@@ -60,6 +60,11 @@ class MaskedEmailDetailScreenUiTest {
             savedStateHandle = SavedStateHandle(mapOf("emailId" to emailId)),
             maskedEmailRepository = repo,
             pinnedMasksRepository = pinnedRepo,
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+            sessionRepository = com.fastmask.testutil.FakeSessionRepository(initial = com.fastmask.domain.model.Session.ACCOUNT),
+            notificationPromptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(),
+            notificationStatusProvider = com.fastmask.testutil.FakeNotificationStatusProvider(),
         )
 
     private fun setDetailScreen(

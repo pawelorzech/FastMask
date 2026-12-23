@@ -58,6 +58,9 @@ class SessionRepositoryImplTest {
     }
     private val maskCache = mockk<MaskedEmailCache>(relaxed = true)
     private val pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true)
+    private val watchedMasksStore = mockk<com.fastmask.data.local.WatchedMasksStore>(relaxed = true)
+    private val watchedMaskSyncScheduler = com.fastmask.testutil.FakeWatchedMaskSyncScheduler()
+    private val watchedMaskAlertNotifier = com.fastmask.testutil.FakeWatchedMaskAlertNotifier()
     private val widgetSetting = FakeWidgetSetting(show = true)
     private val demoRepository = DemoMaskedEmailRepositoryImpl()
 
@@ -77,6 +80,9 @@ class SessionRepositoryImplTest {
         exportCache = exportCache,
         maskCache = maskCache,
         pinnedMasksStore = pinnedMasksStore,
+        watchedMasksStore = watchedMasksStore,
+        watchedMaskSyncScheduler = watchedMaskSyncScheduler,
+        watchedMaskAlertNotifier = watchedMaskAlertNotifier,
         widgetSetting = widgetSetting,
         ioDispatcher = UnconfinedTestDispatcher(),
     )
@@ -355,5 +361,35 @@ class SessionRepositoryImplTest {
         verify(exactly = 0) { jmapApi.clearSession() }
         assertTrue(hasToken)
         assertEquals(Session.ACCOUNT, repository.session.value)
+    }
+
+    @Test
+    fun `sign out clears watched masks, cancels alerts and background sync, and advances account generation`() = runTest {
+        hasToken = true
+        val repository = repository()
+        assertEquals(Session.ACCOUNT, repository.current())
+        val genBefore = repository.accountGeneration
+
+        repository.signOut()
+
+        coVerify(exactly = 1) { watchedMasksStore.clear() }
+        assertEquals(1, watchedMaskSyncScheduler.cancelCalls)
+        assertEquals(1, watchedMaskAlertNotifier.cancelAllCalls)
+        assertTrue(repository.accountGeneration > genBefore)
+    }
+
+    @Test
+    fun `sign in to another account cancels stale alerts and advances account generation`() = runTest {
+        hasToken = true
+        val repository = repository()
+        assertEquals(Session.ACCOUNT, repository.current())
+        val genBefore = repository.accountGeneration
+
+        assertTrue(repository.signIn("fmu1-account-b").isSuccess)
+
+        coVerify(exactly = 1) { watchedMasksStore.clear() }
+        assertEquals(1, watchedMaskSyncScheduler.cancelCalls)
+        assertEquals(1, watchedMaskAlertNotifier.cancelAllCalls)
+        assertTrue(repository.accountGeneration > genBefore)
     }
 }

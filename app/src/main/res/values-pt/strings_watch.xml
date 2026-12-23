@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_watched">Monitoradas</string>
+    <string name="action_watch">Monitorar</string>
+    <string name="action_watching">Monitorando</string>
+    <string name="watch_detail_cadence_caption">Verificando a cada %1$s em segundo plano · Alterar nas Configurações</string>
+    <string name="watch_interval_15m">15 minutos</string>
+    <string name="watch_interval_30m">30 minutos</string>
+    <string name="watch_interval_1h">1 hora</string>
+    <string name="watch_interval_3h">3 horas</string>
+    <string name="watch_interval_15m_short">15 min</string>
+    <string name="watch_interval_30m_short">30 min</string>
+    <string name="watch_interval_1h_short">1 h</string>
+    <string name="watch_interval_3h_short">3 h</string>
+    <string name="watch_channel_name">Alertas de máscaras monitoradas</string>
+    <string name="watch_channel_description">Avisa quando uma máscara monitorada recebe um novo e-mail.</string>
+    <string name="watch_alert_title">Nova atividade em uma máscara monitorada</string>
+    <string name="watch_alert_body_locked">Abra o FastMask para ver os detalhes</string>
+    <string name="watch_alert_body_labeled">%1$s · Novo e-mail recebido</string>
+    <string name="watch_alert_action_disable">Desativar máscara</string>
+    <string name="watch_disable_pending_title">Desativando máscara…</string>
+    <string name="watch_disable_failed_title">Não foi possível desativar a máscara</string>
+    <string name="watch_disable_failed_body">Esta máscara ainda pode receber e-mails. Tente novamente ou abra o FastMask.</string>
+    <string name="watch_disable_unconfirmed_title">Tempo esgotado ao desativar a máscara</string>
+    <string name="watch_disable_unconfirmed_body">Não foi possível confirmar se esta máscara foi desativada. Tente novamente ou abra o FastMask.</string>
+    <string name="watch_disable_locked_title">Desbloqueie o FastMask para desativar a máscara</string>
+    <string name="watch_notification_rationale_title">Ativar alertas de monitoramento</string>
+    <string name="watch_notification_rationale_message">Permita notificações para que o FastMask avise quando uma máscara monitorada receber um novo e-mail.</string>
+    <string name="settings_watch_alerts_section">Alertas de máscaras monitoradas</string>
+    <string name="settings_watch_alerts_title">Alertas de máscaras monitoradas</string>
+    <string name="settings_watch_alerts_on_none">Ativado · Nenhuma máscara monitorada</string>
+    <string name="settings_watch_alerts_on_count">Ativado · %1$d monitoradas</string>
+    <string name="settings_watch_alerts_off">Desativado · Toque para permitir notificações</string>
+    <string name="settings_watch_interval_title">Intervalo de verificação</string>
+</resources>

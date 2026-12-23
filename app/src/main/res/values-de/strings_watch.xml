@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_watched">Beobachtet</string>
+    <string name="action_watch">Beobachten</string>
+    <string name="action_watching">Beobachtet</string>
+    <string name="watch_detail_cadence_caption">Prüft alle %1$s im Hintergrund · In Einstellungen ändern</string>
+    <string name="watch_interval_15m">15 Minuten</string>
+    <string name="watch_interval_30m">30 Minuten</string>
+    <string name="watch_interval_1h">1 Stunde</string>
+    <string name="watch_interval_3h">3 Stunden</string>
+    <string name="watch_interval_15m_short">15 Min.</string>
+    <string name="watch_interval_30m_short">30 Min.</string>
+    <string name="watch_interval_1h_short">1 Std.</string>
+    <string name="watch_interval_3h_short">3 Std.</string>
+    <string name="watch_channel_name">Hinweise zu beobachteten Masken</string>
+    <string name="watch_channel_description">Benachrichtigt, wenn eine beobachtete Maske neue E-Mails erhält.</string>
+    <string name="watch_alert_title">Neue Aktivität auf einer beobachteten Maske</string>
+    <string name="watch_alert_body_locked">FastMask öffnen, um Details anzuzeigen</string>
+    <string name="watch_alert_body_labeled">%1$s · Neue E-Mail erhalten</string>
+    <string name="watch_alert_action_disable">Maske deaktivieren</string>
+    <string name="watch_disable_pending_title">Maske wird deaktiviert…</string>
+    <string name="watch_disable_failed_title">Maske konnte nicht deaktiviert werden</string>
+    <string name="watch_disable_failed_body">Diese Maske empfängt möglicherweise weiterhin E-Mails. Erneut versuchen oder FastMask öffnen.</string>
+    <string name="watch_disable_unconfirmed_title">Zeitüberschreitung beim Deaktivieren</string>
+    <string name="watch_disable_unconfirmed_body">Es konnte nicht bestätigt werden, ob diese Maske deaktiviert wurde. Erneut versuchen oder FastMask öffnen.</string>
+    <string name="watch_disable_locked_title">FastMask entsperren, um Maske zu deaktivieren</string>
+    <string name="watch_notification_rationale_title">Beobachtungshinweise aktivieren</string>
+    <string name="watch_notification_rationale_message">Erlaube Benachrichtigungen, damit FastMask dich informiert, wenn eine beobachtete Maske neue E-Mails erhält.</string>
+    <string name="settings_watch_alerts_section">Hinweise zu beobachteten Masken</string>
+    <string name="settings_watch_alerts_title">Hinweise zu beobachteten Masken</string>
+    <string name="settings_watch_alerts_on_none">Ein · Keine Masken beobachtet</string>
+    <string name="settings_watch_alerts_on_count">Ein · %1$d beobachtet</string>
+    <string name="settings_watch_alerts_off">Aus · Tippen, um Benachrichtigungen zu erlauben</string>
+    <string name="settings_watch_interval_title">Prüfintervall</string>
+</resources>

@@ -282,7 +282,9 @@ class FakeSessionRepository(
     var enterDemoFailure: Throwable? = null,
 ) : SessionRepository {
     private val mutex = Mutex()
-    private var accountGeneration = 0L
+    @Volatile
+    private var _accountGeneration = 0L
+    override val accountGeneration: Long get() = _accountGeneration
     private val _session = MutableStateFlow(initial)
     override val session: StateFlow<Session> = _session
     private val tutorial = MutableStateFlow(false)
@@ -295,25 +297,39 @@ class FakeSessionRepository(
     override suspend fun current(): Session = currentSnapshot().session
 
     override suspend fun currentSnapshot(): SessionSnapshot = mutex.withLock {
-        SessionSnapshot(_session.value, accountGeneration)
+        SessionSnapshot(_session.value, _accountGeneration)
     }
 
     override suspend fun runIfCurrentAccount(
         expectedGeneration: Long,
         action: suspend () -> Unit,
-    ): Boolean = mutex.withLock {
-        if (_session.value != Session.ACCOUNT || accountGeneration != expectedGeneration) {
-            return@withLock false
+    ): Boolean = withCurrentAccount(expectedGeneration) { action() } != null
+
+    override suspend fun <T> withCurrentAccount(
+        expectedGeneration: Long,
+        block: suspend () -> T,
+    ): T? = mutex.withLock {
+        if (_session.value != Session.ACCOUNT || _accountGeneration != expectedGeneration) {
+            return@withLock null
         }
-        action()
-        true
+        block()
+    }
+
+    override suspend fun <T> runIfNotAccount(
+        expectedGeneration: Long,
+        block: suspend () -> T,
+    ): T? = mutex.withLock {
+        if (_session.value == Session.ACCOUNT || _accountGeneration != expectedGeneration) {
+            return@withLock null
+        }
+        block()
     }
 
     override suspend fun signIn(token: String): Result<Unit> = mutex.withLock {
         signInCalls++
         lastToken = token
         signInResult.onSuccess {
-            accountGeneration++
+            _accountGeneration++
             _session.value = Session.ACCOUNT
         }
     }
@@ -321,13 +337,13 @@ class FakeSessionRepository(
     override suspend fun enterDemo() = mutex.withLock {
         enterDemoCalls++
         enterDemoFailure?.let { throw it }
-        accountGeneration++
+        _accountGeneration++
         tutorial.value = false
         _session.value = Session.DEMO
     }
 
     override suspend fun signOut() = mutex.withLock {
-        accountGeneration++
+        _accountGeneration++
         tutorial.value = false
         _session.value = Session.SIGNED_OUT
     }

@@ -22,6 +22,7 @@ import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeSwipeActionSetting
+import com.fastmask.testutil.FakeWatchedMasksRepository
 import com.fastmask.testutil.mask
 import com.fastmask.ui.theme.FastMaskTheme
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +68,7 @@ class CreatedMaskScrollAndRevealUiTest {
             sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
             maskSortSetting = FakeMaskSortSetting(),
             pinnedMasksRepository = FakePinnedMasksRepository(initial = pinnedMasks.map { it.id }.toSet()),
+            watchedMasksRepository = FakeWatchedMasksRepository(),
             swipeActionSetting = FakeSwipeActionSetting(),
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = Dispatchers.Unconfined,
@@ -118,6 +120,7 @@ class CreatedMaskScrollAndRevealUiTest {
                 initial = MaskSort(MaskSortField.LAST_MESSAGE, SortDirection.DESCENDING),
             ),
             pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = FakeWatchedMasksRepository(),
             swipeActionSetting = FakeSwipeActionSetting(),
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = Dispatchers.Unconfined,
@@ -167,6 +170,7 @@ class CreatedMaskScrollAndRevealUiTest {
             sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
             maskSortSetting = FakeMaskSortSetting(),
             pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = FakeWatchedMasksRepository(),
             swipeActionSetting = FakeSwipeActionSetting(),
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = Dispatchers.Unconfined,
@@ -226,6 +230,7 @@ class CreatedMaskScrollAndRevealUiTest {
             sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
             maskSortSetting = FakeMaskSortSetting(),
             pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = FakeWatchedMasksRepository(),
             swipeActionSetting = FakeSwipeActionSetting(),
             savedStateHandle = SavedStateHandle(mapOf("search_query" to "alpha")),
             defaultDispatcher = Dispatchers.Unconfined,

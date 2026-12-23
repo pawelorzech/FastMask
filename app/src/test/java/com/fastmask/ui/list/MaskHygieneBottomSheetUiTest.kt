@@ -26,6 +26,7 @@ import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeSwipeActionSetting
+import com.fastmask.testutil.FakeWatchedMasksRepository
 import com.fastmask.testutil.mask
 import com.fastmask.ui.theme.FastMaskTheme
 import kotlinx.coroutines.Dispatchers
@@ -137,6 +138,7 @@ class MaskHygieneBottomSheetUiTest {
             sessionRepository = FakeSessionRepository(),
             maskSortSetting = FakeMaskSortSetting(),
             pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = FakeWatchedMasksRepository(),
             swipeActionSetting = FakeSwipeActionSetting(),
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = Dispatchers.Unconfined,
@@ -212,6 +214,7 @@ class MaskHygieneBottomSheetUiTest {
             sessionRepository = FakeSessionRepository(),
             maskSortSetting = FakeMaskSortSetting(),
             pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = FakeWatchedMasksRepository(),
             swipeActionSetting = FakeSwipeActionSetting(),
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = Dispatchers.Unconfined,
@@ -272,6 +275,7 @@ class MaskHygieneBottomSheetUiTest {
             sessionRepository = FakeSessionRepository(),
             maskSortSetting = FakeMaskSortSetting(),
             pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = FakeWatchedMasksRepository(),
             swipeActionSetting = FakeSwipeActionSetting(),
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = Dispatchers.Unconfined,

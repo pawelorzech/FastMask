@@ -54,6 +54,18 @@ class MaskedEmailRepositoryDispatcher @Inject constructor(
     override suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<MaskedEmail?> =
         current().updateMaskedEmail(id, params)
 
+    override suspend fun updateMaskedEmailForAccount(
+        id: String,
+        params: UpdateMaskedEmailParams,
+        expectedOwner: String,
+        expectedGeneration: Long,
+    ): Result<MaskedEmail?> = realRepo.updateMaskedEmailForAccount(
+        id = id,
+        params = params,
+        expectedOwner = expectedOwner,
+        expectedGeneration = expectedGeneration,
+    )
+
     override suspend fun updateMaskedEmails(
         updates: Map<String, UpdateMaskedEmailParams>,
     ): Result<BatchMutationResult> = current().updateMaskedEmails(updates)

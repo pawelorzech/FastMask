@@ -214,6 +214,14 @@ internal fun SettingsContent(
                 onAction = onAction,
                 onOpenDialog = { activeDialog = it },
             )
+            SettingsWatchAlertsSection(
+                isDemo = state.isDemo,
+                quickMaskNotificationsEnabled = state.quickMaskNotificationsEnabled,
+                watchInterval = state.watchInterval,
+                watchedCount = state.watchedCount,
+                onAction = onAction,
+                onOpenDialog = { activeDialog = it },
+            )
             SettingsPrivacyDataSection(
                 monetizationEnabled = monetizationEnabled,
                 isPro = state.isPro,

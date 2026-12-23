@@ -110,6 +110,9 @@ class WidgetOptInTest {
             exportCache = ExportCache(context, dispatcher),
             maskCache = MaskedEmailCache(context, scope, dispatcher),
             pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true),
+            watchedMasksStore = mockk(relaxed = true),
+            watchedMaskSyncScheduler = mockk(relaxed = true),
+            watchedMaskAlertNotifier = mockk(relaxed = true),
             widgetSetting = widgetSetting,
             ioDispatcher = dispatcher,
         )

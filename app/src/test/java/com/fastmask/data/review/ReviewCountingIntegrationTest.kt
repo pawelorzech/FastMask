@@ -100,6 +100,7 @@ class ReviewCountingIntegrationTest {
             ioDispatcher = dispatcher,
             appScope = appScope,
             reviewTrigger = prompter,
+            sessionRepository = sessionRepo,
         )
         val demoRepo = DemoMaskedEmailRepositoryImpl()
         val repoDispatcher = MaskedEmailRepositoryDispatcher(
@@ -151,6 +152,7 @@ class ReviewCountingIntegrationTest {
             sessionRepository = wiring.sessionRepo,
             maskSortSetting = FakeMaskSortSetting(),
             pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
             swipeActionSetting = FakeSwipeActionSetting(),
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = mainDispatcherRule.dispatcher,

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_watched">निगरानी में</string>
+    <string name="action_watch">निगरानी करें</string>
+    <string name="action_watching">निगरानी चालू</string>
+    <string name="watch_detail_cadence_caption">बैकग्राउंड में हर %1$s में जाँच · सेटिंग्स में बदलें</string>
+    <string name="watch_interval_15m">15 मिनट</string>
+    <string name="watch_interval_30m">30 मिनट</string>
+    <string name="watch_interval_1h">1 घंटा</string>
+    <string name="watch_interval_3h">3 घंटे</string>
+    <string name="watch_interval_15m_short">15 मि.</string>
+    <string name="watch_interval_30m_short">30 मि.</string>
+    <string name="watch_interval_1h_short">1 घं.</string>
+    <string name="watch_interval_3h_short">3 घं.</string>
+    <string name="watch_channel_name">निगरानी किए गए मास्क अलर्ट</string>
+    <string name="watch_channel_description">जब किसी निगरानी वाले मास्क पर नया मेल आता है तो सूचना देता है।</string>
+    <string name="watch_alert_title">निगरानी वाले मास्क पर नई गतिविधि</string>
+    <string name="watch_alert_body_locked">विवरण देखने के लिए FastMask खोलें</string>
+    <string name="watch_alert_body_labeled">%1$s · नया मेल प्राप्त हुआ</string>
+    <string name="watch_alert_action_disable">मास्क बंद करें</string>
+    <string name="watch_disable_pending_title">मास्क अक्षम किया जा रहा है…</string>
+    <string name="watch_disable_failed_title">मास्क अक्षम नहीं किया जा सका</string>
+    <string name="watch_disable_failed_body">यह मास्क अभी भी मेल स्वीकार कर सकता है। पुनः प्रयास करें या FastMask खोलें।</string>
+    <string name="watch_disable_unconfirmed_title">मास्क अक्षम करने का समय समाप्त</string>
+    <string name="watch_disable_unconfirmed_body">पुष्टि नहीं हो सकी कि यह मास्क अक्षम हुआ या नहीं। पुनः प्रयास करें या FastMask खोलें।</string>
+    <string name="watch_disable_locked_title">मास्क अक्षम करने के लिए FastMask अनलॉक करें</string>
+    <string name="watch_notification_rationale_title">निगरानी अलर्ट चालू करें</string>
+    <string name="watch_notification_rationale_message">सूचनाओं की अनुमति दें ताकि निगरानी वाले मास्क पर नया मेल आने पर FastMask आपको सचेत कर सके।</string>
+    <string name="settings_watch_alerts_section">निगरानी किए गए मास्क अलर्ट</string>
+    <string name="settings_watch_alerts_title">निगरानी किए गए मास्क अलर्ट</string>
+    <string name="settings_watch_alerts_on_none">चालू · कोई मास्क निगरानी में नहीं</string>
+    <string name="settings_watch_alerts_on_count">चालू · %1$d निगरानी में</string>
+    <string name="settings_watch_alerts_off">बंद · सूचनाओं की अनुमति के लिए टैप करें</string>
+    <string name="settings_watch_interval_title">जाँच अंतराल</string>
+</resources>

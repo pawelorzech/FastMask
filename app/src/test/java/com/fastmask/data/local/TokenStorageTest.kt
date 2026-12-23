@@ -474,6 +474,9 @@ class TokenStorageTest {
             exportCache = exportCache,
             maskCache = maskCache,
             pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true),
+            watchedMasksStore = mockk<WatchedMasksStore>(relaxed = true),
+            watchedMaskSyncScheduler = com.fastmask.testutil.FakeWatchedMaskSyncScheduler(),
+            watchedMaskAlertNotifier = com.fastmask.testutil.FakeWatchedMaskAlertNotifier(),
             widgetSetting = com.fastmask.testutil.FakeWidgetSetting(),
             ioDispatcher = dispatcher,
         )
@@ -486,6 +489,7 @@ class TokenStorageTest {
             reviewTrigger = object : com.fastmask.domain.review.ReviewTrigger {
                 override suspend fun onMaskCreated() = Unit
             },
+            sessionRepository = sessionRepo,
         )
 
         assertEquals(Session.ACCOUNT, sessionRepo.current())

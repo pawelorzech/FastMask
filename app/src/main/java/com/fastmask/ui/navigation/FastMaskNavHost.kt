@@ -322,6 +322,9 @@ fun FastMaskNavHost(
                     navController.postToList(ListResult.Archived(id, previousState))
                     navController.popBackStack()
                 },
+                onNavigateToSettings = {
+                    navController.navigate(NavRoutes.SETTINGS) { launchSingleTop = true }
+                },
                 onRotated = { notice ->
                     navController.navigate(NavRoutes.emailDetail(notice.newEmailId)) {
                         popUpTo(NavRoutes.EMAIL_DETAIL) { inclusive = true }

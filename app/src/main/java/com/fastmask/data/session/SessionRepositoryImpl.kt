@@ -7,12 +7,16 @@ import com.fastmask.data.local.ExportCache
 import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.PinnedMasksStore
 import com.fastmask.data.local.TokenStorage
+import com.fastmask.data.local.WatchedMasksStore
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SessionSnapshot
+import com.fastmask.domain.repository.WatchedMaskAlertNotifier
+import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.domain.repository.WidgetSetting
 import kotlinx.coroutines.CoroutineDispatcher
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,13 +37,17 @@ class SessionRepositoryImpl @Inject constructor(
     private val exportCache: ExportCache,
     private val maskCache: MaskedEmailCache,
     private val pinnedMasksStore: PinnedMasksStore,
+    private val watchedMasksStore: WatchedMasksStore,
+    private val watchedMaskSyncScheduler: WatchedMaskSyncScheduler,
+    private val watchedMaskAlertNotifier: WatchedMaskAlertNotifier,
     private val widgetSetting: WidgetSetting,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : SessionRepository {
 
     private val mutex = Mutex()
+    private val _accountGeneration = AtomicLong(0L)
+    override val accountGeneration: Long get() = _accountGeneration.get()
     private var loaded = false
-    private var accountGeneration = 0L
     private val _session = MutableStateFlow(Session.SIGNED_OUT)
     override val session: StateFlow<Session> = _session.asStateFlow()
 
@@ -50,19 +58,34 @@ class SessionRepositoryImpl @Inject constructor(
 
     override suspend fun currentSnapshot(): SessionSnapshot = mutex.withLock {
         if (!loaded) publish(withContext(ioDispatcher) { read() })
-        SessionSnapshot(_session.value, accountGeneration)
+        SessionSnapshot(_session.value, _accountGeneration.get())
     }
 
     override suspend fun runIfCurrentAccount(
         expectedGeneration: Long,
         action: suspend () -> Unit,
-    ): Boolean = mutex.withLock {
+    ): Boolean = withCurrentAccount(expectedGeneration) { action() } != null
+
+    override suspend fun <T> withCurrentAccount(
+        expectedGeneration: Long,
+        block: suspend () -> T,
+    ): T? = mutex.withLock {
         if (!loaded) publish(withContext(ioDispatcher) { read() })
-        if (_session.value != Session.ACCOUNT || accountGeneration != expectedGeneration) {
-            return@withLock false
+        if (_session.value != Session.ACCOUNT || _accountGeneration.get() != expectedGeneration) {
+            return@withLock null
         }
-        action()
-        true
+        block()
+    }
+
+    override suspend fun <T> runIfNotAccount(
+        expectedGeneration: Long,
+        block: suspend () -> T,
+    ): T? = mutex.withLock {
+        if (!loaded) publish(withContext(ioDispatcher) { read() })
+        if (_session.value == Session.ACCOUNT || _accountGeneration.get() != expectedGeneration) {
+            return@withLock null
+        }
+        block()
     }
 
     private suspend fun read(): Session = when {
@@ -131,10 +154,13 @@ class SessionRepositoryImpl @Inject constructor(
     // they came from and must not outlive it. Showing addresses in the widget is a choice
     // made for that account, so the next one starts with it off.
     private suspend fun clearAccountCaches() {
-        accountGeneration++
+        _accountGeneration.incrementAndGet()
         exportCache.clear()
         maskCache.clear()
         runSuspendCatching { pinnedMasksStore.clear() }
+        runSuspendCatching { watchedMasksStore.clear() }
+        runSuspendCatching { watchedMaskSyncScheduler.cancel() }
+        runSuspendCatching { watchedMaskAlertNotifier.cancelAllAlerts() }
         runSuspendCatching { widgetSetting.setShowAddresses(false) }
     }
 

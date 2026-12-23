@@ -27,6 +27,7 @@ internal enum class SettingsDialog {
     LANGUAGE,
     SWIPE_START_TO_END,
     SWIPE_END_TO_START,
+    WATCH_INTERVAL,
     LOCK_UNAVAILABLE,
     LOGOUT,
     LICENSES,
@@ -83,6 +84,16 @@ internal fun SettingsDialogHost(
                 selected = state.swipeEndToStart,
                 onSelect = {
                     onAction(SettingsAction.SelectSwipeEndToStart(it))
+                    onDismissDialog()
+                },
+                onDismiss = onDismissDialog,
+            )
+        }
+        SettingsDialog.WATCH_INTERVAL -> {
+            WatchIntervalPickerDialog(
+                selected = state.watchInterval,
+                onSelect = {
+                    onAction(SettingsAction.SelectWatchInterval(it))
                     onDismissDialog()
                 },
                 onDismiss = onDismissDialog,

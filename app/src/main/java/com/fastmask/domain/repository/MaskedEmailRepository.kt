@@ -59,6 +59,19 @@ interface MaskedEmailRepository {
     suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<MaskedEmail?>
 
     /**
+     * Account-bound variant of [updateMaskedEmail] that captures the active account's
+     * credential atomically under the session account-transition lock only if
+     * [expectedOwner] and [expectedGeneration] still match. Fails with
+     * [com.fastmask.domain.error.StaleAccountException] if the account switched or signed out.
+     */
+    suspend fun updateMaskedEmailForAccount(
+        id: String,
+        params: UpdateMaskedEmailParams,
+        expectedOwner: String,
+        expectedGeneration: Long,
+    ): Result<MaskedEmail?> = updateMaskedEmail(id, params)
+
+    /**
      * Batched `MaskedEmail/set` update of several masks at once. Per-id outcome is reported in
      * [BatchMutationResult]; confirmed batches emit a typed [MaskedEmailChange.BatchUpserted]
      * delta on [changes], falling back to [MaskedEmailChange.FullRefresh] if the local cache

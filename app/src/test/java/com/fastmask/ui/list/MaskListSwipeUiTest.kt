@@ -78,6 +78,7 @@ class MaskListSwipeUiTest {
         sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
         maskSortSetting = FakeMaskSortSetting(),
         pinnedMasksRepository = pinnedRepo,
+        watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
         swipeActionSetting = swipeSetting,
         savedStateHandle = SavedStateHandle(),
         defaultDispatcher = Dispatchers.Unconfined,

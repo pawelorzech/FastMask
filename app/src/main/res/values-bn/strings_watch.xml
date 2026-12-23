@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_watched">নজরদারিতে</string>
+    <string name="action_watch">নজর রাখুন</string>
+    <string name="action_watching">নজর রাখা হচ্ছে</string>
+    <string name="watch_detail_cadence_caption">প্রতি %1$s পর ব্যাকগ্রাউন্ডে যাচাই করা হচ্ছে · সেটিংসে পরিবর্তন করুন</string>
+    <string name="watch_interval_15m">15 মিনিট</string>
+    <string name="watch_interval_30m">30 মিনিট</string>
+    <string name="watch_interval_1h">1 ঘণ্টা</string>
+    <string name="watch_interval_3h">3 ঘণ্টা</string>
+    <string name="watch_interval_15m_short">15 মি.</string>
+    <string name="watch_interval_30m_short">30 মি.</string>
+    <string name="watch_interval_1h_short">1 ঘ.</string>
+    <string name="watch_interval_3h_short">3 ঘ.</string>
+    <string name="watch_channel_name">নজরদারিকৃত মাস্ক সতর্কতা</string>
+    <string name="watch_channel_description">নজরদারিতে থাকা মাস্কে নতুন মেইল এলে বিজ্ঞপ্তি দেয়।</string>
+    <string name="watch_alert_title">নজরদারিতে থাকা মাস্কে নতুন কার্যকলাপ</string>
+    <string name="watch_alert_body_locked">বিস্তারিত দেখতে FastMask খুলুন</string>
+    <string name="watch_alert_body_labeled">%1$s · নতুন মেইল এসেছে</string>
+    <string name="watch_alert_action_disable">মাস্ক নিষ্ক্রিয় করুন</string>
+    <string name="watch_disable_pending_title">মাস্ক নিষ্ক্রিয় করা হচ্ছে…</string>
+    <string name="watch_disable_failed_title">মাস্ক নিষ্ক্রিয় করা যায়নি</string>
+    <string name="watch_disable_failed_body">এই মাস্কটি এখনও মেইল গ্রহণ করতে পারে। আবার চেষ্টা করুন বা FastMask খুলুন।</string>
+    <string name="watch_disable_unconfirmed_title">মাস্ক নিষ্ক্রিয় করার সময়সীমা শেষ</string>
+    <string name="watch_disable_unconfirmed_body">এই মাস্কটি নিষ্ক্রিয় হয়েছে কিনা তা নিশ্চিত করা যায়নি। আবার চেষ্টা করুন বা FastMask খুলুন।</string>
+    <string name="watch_disable_locked_title">মাস্ক নিষ্ক্রিয় করতে FastMask আনলক করুন</string>
+    <string name="watch_notification_rationale_title">নজরদারি সতর্কতা চালু করুন</string>
+    <string name="watch_notification_rationale_message">নজরদারিতে থাকা মাস্কে নতুন মেইল এলে FastMask যেন আপনাকে সতর্ক করতে পারে সেজন্য বিজ্ঞপ্তির অনুমতি দিন।</string>
+    <string name="settings_watch_alerts_section">নজরদারিকৃত মাস্ক সতর্কতা</string>
+    <string name="settings_watch_alerts_title">নজরদারিকৃত মাস্ক সতর্কতা</string>
+    <string name="settings_watch_alerts_on_none">চালু · কোনো মাস্কে নজরদারি নেই</string>
+    <string name="settings_watch_alerts_on_count">চালু · %1$dটি নজরদারিতে</string>
+    <string name="settings_watch_alerts_off">বন্ধ · বিজ্ঞপ্তির অনুমতি দিতে ট্যাপ করুন</string>
+    <string name="settings_watch_interval_title">যাচাইয়ের ব্যবধান</string>
+</resources>

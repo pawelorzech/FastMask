@@ -14,6 +14,10 @@ class RateLimitedException(message: String = "Rate limited", cause: Throwable? =
 class ServerErrorException(cause: Throwable? = null) :
     Exception("Server error", cause)
 
+/** The active account changed or signed out before an account-bound operation could execute. */
+class StaleAccountException :
+    Exception("Account switched or signed out before operation could execute")
+
 /**
  * The server explicitly rejected the request without committing it (such as a JMAP
  * `notCreated` or method-level error).

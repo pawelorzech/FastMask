@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_watched">Gevolgd</string>
+    <string name="action_watch">Volgen</string>
+    <string name="action_watching">Gevolgd</string>
+    <string name="watch_detail_cadence_caption">Controleert elke %1$s op de achtergrond · Wijzigen in Instellingen</string>
+    <string name="watch_interval_15m">15 minuten</string>
+    <string name="watch_interval_30m">30 minuten</string>
+    <string name="watch_interval_1h">1 uur</string>
+    <string name="watch_interval_3h">3 uur</string>
+    <string name="watch_interval_15m_short">15 min</string>
+    <string name="watch_interval_30m_short">30 min</string>
+    <string name="watch_interval_1h_short">1 u</string>
+    <string name="watch_interval_3h_short">3 u</string>
+    <string name="watch_channel_name">Meldingen voor gevolgde maskers</string>
+    <string name="watch_channel_description">Waarschuwt wanneer een gevolgd masker nieuwe e-mail ontvangt.</string>
+    <string name="watch_alert_title">Nieuwe activiteit op een gevolgd masker</string>
+    <string name="watch_alert_body_locked">Open FastMask om details te bekijken</string>
+    <string name="watch_alert_body_labeled">%1$s · Nieuwe e-mail ontvangen</string>
+    <string name="watch_alert_action_disable">Masker uitschakelen</string>
+    <string name="watch_disable_pending_title">Masker uitschakelen…</string>
+    <string name="watch_disable_failed_title">Kan masker niet uitschakelen</string>
+    <string name="watch_disable_failed_body">Dit masker ontvangt mogelijk nog steeds e-mail. Probeer opnieuw of open FastMask.</string>
+    <string name="watch_disable_unconfirmed_title">Time-out bij uitschakelen van masker</string>
+    <string name="watch_disable_unconfirmed_body">Kan niet bevestigen of dit masker is uitgeschakeld. Probeer opnieuw of open FastMask.</string>
+    <string name="watch_disable_locked_title">Ontgrendel FastMask om het masker uit te schakelen</string>
+    <string name="watch_notification_rationale_title">Volgmeldingen inschakelen</string>
+    <string name="watch_notification_rationale_message">Sta meldingen toe zodat FastMask je kan waarschuwen wanneer een gevolgd masker nieuwe e-mail ontvangt.</string>
+    <string name="settings_watch_alerts_section">Meldingen voor gevolgde maskers</string>
+    <string name="settings_watch_alerts_title">Meldingen voor gevolgde maskers</string>
+    <string name="settings_watch_alerts_on_none">Aan · Geen maskers gevolgd</string>
+    <string name="settings_watch_alerts_on_count">Aan · %1$d gevolgd</string>
+    <string name="settings_watch_alerts_off">Uit · Tik om meldingen toe te staan</string>
+    <string name="settings_watch_interval_title">Controle-interval</string>
+</resources>

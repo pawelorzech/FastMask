@@ -122,13 +122,14 @@ class StateRestorationUiTest {
         val session = FakeSessionRepository(initial = Session.ACCOUNT)
         val sortSetting = FakeMaskSortSetting()
         val pinnedRepo = FakePinnedMasksRepository()
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository()
         val swipeSetting = FakeSwipeActionSetting()
 
-        val first = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, swipeSetting, handle, Dispatchers.Unconfined)
+        val first = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, watchedRepo, swipeSetting, handle, Dispatchers.Unconfined)
         first.onSearchQueryChange("github")
         first.onFilterChange(EmailFilter.ENABLED)
 
-        val restored = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, swipeSetting, handle, Dispatchers.Unconfined)
+        val restored = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, watchedRepo, swipeSetting, handle, Dispatchers.Unconfined)
         assertEquals("github", restored.searchQuery.value)
         assertEquals(EmailFilter.ENABLED, restored.uiState.value.selectedFilter)
     }

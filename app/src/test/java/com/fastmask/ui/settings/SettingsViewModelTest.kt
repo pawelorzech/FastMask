@@ -85,6 +85,9 @@ class SettingsViewModelTest {
             notificationStatusProvider = notificationStatusProvider,
             widgetSetting = widgetSetting,
             swipeActionSetting = FakeSwipeActionSetting(),
+            watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            watchedMaskSyncScheduler = com.fastmask.testutil.FakeWatchedMaskSyncScheduler(),
         )
 
     private fun TestScope.collectUiState(vm: SettingsViewModel) {

@@ -1,0 +1,73 @@
+package com.fastmask.domain.repository
+
+import kotlinx.coroutines.flow.Flow
+import java.time.Instant
+
+/**
+ * Immutable account-scoped snapshot of watched masks captured before a background
+ * sync or notification action runs.
+ */
+data class WatchAccountSnapshot(
+    val owner: String,
+    val generation: Long,
+    val watermarks: Map<String, Long>,
+)
+
+/**
+ * Outcome of an atomic, account-bound watermark update and prune operation.
+ *
+ * [applied] is `false` if the account switched or signed out before the update
+ * could be committed; [claimedIds] lists the mask IDs whose watermark actually
+ * advanced in this commit (so concurrent sync runs cannot emit duplicate alerts).
+ */
+data class WatchSyncClaimResult(
+    val applied: Boolean,
+    val claimedIds: Set<String>,
+)
+
+interface WatchedMasksRepository {
+    val watchedIds: Flow<Set<String>>
+    val watchedWatermarks: Flow<Map<String, Long>>
+    suspend fun currentWatermarks(): Map<String, Long>
+    suspend fun currentAccountSnapshot(): WatchAccountSnapshot?
+    suspend fun isCurrentAccount(owner: String, generation: Long): Boolean
+    suspend fun <T> runIfCurrentAccount(
+        expectedOwner: String,
+        expectedGeneration: Long,
+        block: suspend () -> T,
+    ): T? = if (isCurrentAccount(expectedOwner, expectedGeneration)) block() else null
+    suspend fun <T> runIfCurrentAccountEmpty(
+        expectedOwner: String,
+        expectedGeneration: Long,
+        block: suspend () -> T,
+    ): T? = runIfCurrentAccount(expectedOwner, expectedGeneration) {
+        if (currentWatermarks().isEmpty()) block() else null
+    }
+    suspend fun setWatched(
+        id: String,
+        watched: Boolean,
+        lastMessageAt: Instant? = null,
+        expectedGeneration: Long? = null,
+    )
+    suspend fun toggleWatched(
+        id: String,
+        lastMessageAt: Instant? = null,
+        expectedGeneration: Long? = null,
+    ): Boolean
+    suspend fun updateWatermarksAndPrune(
+        updatedWatermarks: Map<String, Long>,
+        validIds: Set<String>,
+        expectedGeneration: Long? = null,
+    )
+    suspend fun updateWatermarksAndPruneForAccount(
+        expectedOwner: String,
+        expectedGeneration: Long,
+        updatedWatermarks: Map<String, Long>,
+        validIds: Set<String>,
+    ): WatchSyncClaimResult
+    suspend fun prune(
+        validIds: Set<String>,
+        expectedGeneration: Long? = null,
+    )
+    suspend fun clear()
+}

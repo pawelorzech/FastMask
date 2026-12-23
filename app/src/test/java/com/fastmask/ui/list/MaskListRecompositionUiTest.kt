@@ -30,6 +30,7 @@ import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeSwipeActionSetting
+import com.fastmask.testutil.FakeWatchedMasksRepository
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.ui.theme.FastMaskTheme
 import com.fastmask.ui.util.RelativeTime
@@ -112,6 +113,7 @@ class MaskListRecompositionUiTest {
             sessionRepository = sessionRepo,
             maskSortSetting = FakeMaskSortSetting(initialSort),
             pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = FakeWatchedMasksRepository(),
             swipeActionSetting = FakeSwipeActionSetting(),
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = mainDispatcherRule.dispatcher,

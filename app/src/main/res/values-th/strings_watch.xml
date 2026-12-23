@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_watched">ที่ติดตาม</string>
+    <string name="action_watch">ติดตาม</string>
+    <string name="action_watching">กำลังติดตาม</string>
+    <string name="watch_detail_cadence_caption">ตรวจสอบทุก %1$s ในพื้นหลัง · เปลี่ยนในการตั้งค่า</string>
+    <string name="watch_interval_15m">15 นาที</string>
+    <string name="watch_interval_30m">30 นาที</string>
+    <string name="watch_interval_1h">1 ชั่วโมง</string>
+    <string name="watch_interval_3h">3 ชั่วโมง</string>
+    <string name="watch_interval_15m_short">15 นาที</string>
+    <string name="watch_interval_30m_short">30 นาที</string>
+    <string name="watch_interval_1h_short">1 ชม.</string>
+    <string name="watch_interval_3h_short">3 ชม.</string>
+    <string name="watch_channel_name">การแจ้งเตือนมาสก์ที่ติดตาม</string>
+    <string name="watch_channel_description">แจ้งเตือนเมื่อมาสก์ที่ติดตามได้รับอีเมลใหม่</string>
+    <string name="watch_alert_title">มีกิจกรรมใหม่บนมาสก์ที่ติดตาม</string>
+    <string name="watch_alert_body_locked">เปิด FastMask เพื่อดูรายละเอียด</string>
+    <string name="watch_alert_body_labeled">%1$s · ได้รับอีเมลใหม่</string>
+    <string name="watch_alert_action_disable">ปิดใช้งานมาสก์</string>
+    <string name="watch_disable_pending_title">กำลังปิดใช้งานมาสก์…</string>
+    <string name="watch_disable_failed_title">ไม่สามารถปิดใช้งานมาสก์ได้</string>
+    <string name="watch_disable_failed_body">มาสก์นี้อาจยังรับอีเมลได้อยู่ ลองอีกครั้งหรือเปิด FastMask</string>
+    <string name="watch_disable_unconfirmed_title">หมดเวลาการปิดใช้งานมาสก์</string>
+    <string name="watch_disable_unconfirmed_body">ไม่สามารถยืนยันได้ว่ามาสก์นี้ถูกปิดใช้งานแล้วหรือไม่ ลองอีกครั้งหรือเปิด FastMask</string>
+    <string name="watch_disable_locked_title">ปลดล็อก FastMask เพื่อปิดใช้งานมาสก์</string>
+    <string name="watch_notification_rationale_title">เปิดการแจ้งเตือนการติดตาม</string>
+    <string name="watch_notification_rationale_message">อนุญาตการแจ้งเตือนเพื่อให้ FastMask แจ้งคุณเมื่อมาสก์ที่ติดตามได้รับอีเมลใหม่</string>
+    <string name="settings_watch_alerts_section">การแจ้งเตือนมาสก์ที่ติดตาม</string>
+    <string name="settings_watch_alerts_title">การแจ้งเตือนมาสก์ที่ติดตาม</string>
+    <string name="settings_watch_alerts_on_none">เปิดอยู่ · ยังไม่มีมาสก์ที่ติดตาม</string>
+    <string name="settings_watch_alerts_on_count">เปิดอยู่ · ติดตาม %1$d รายการ</string>
+    <string name="settings_watch_alerts_off">ปิดอยู่ · แตะเพื่ออนุญาตการแจ้งเตือน</string>
+    <string name="settings_watch_interval_title">ความถี่ในการตรวจสอบ</string>
+</resources>

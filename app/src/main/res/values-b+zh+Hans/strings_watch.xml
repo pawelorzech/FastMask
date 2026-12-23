@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="filter_watched">已关注</string>
+    <string name="action_watch">关注</string>
+    <string name="action_watching">已关注</string>
+    <string name="watch_detail_cadence_caption">每 %1$s 后台检查一次 · 可在设置中更改</string>
+    <string name="watch_interval_15m">15 分钟</string>
+    <string name="watch_interval_30m">30 分钟</string>
+    <string name="watch_interval_1h">1 小时</string>
+    <string name="watch_interval_3h">3 小时</string>
+    <string name="watch_interval_15m_short">15 分钟</string>
+    <string name="watch_interval_30m_short">30 分钟</string>
+    <string name="watch_interval_1h_short">1 小时</string>
+    <string name="watch_interval_3h_short">3 小时</string>
+    <string name="watch_channel_name">已关注掩码提醒</string>
+    <string name="watch_channel_description">当已关注的掩码收到新邮件时发出通知。</string>
+    <string name="watch_alert_title">已关注的掩码有新动态</string>
+    <string name="watch_alert_body_locked">打开 FastMask 查看详情</string>
+    <string name="watch_alert_body_labeled">%1$s · 收到新邮件</string>
+    <string name="watch_alert_action_disable">停用掩码</string>
+    <string name="watch_disable_pending_title">正在停用掩码…</string>
+    <string name="watch_disable_failed_title">无法停用掩码</string>
+    <string name="watch_disable_failed_body">此掩码可能仍会接收邮件。请重试或打开 FastMask。</string>
+    <string name="watch_disable_unconfirmed_title">停用掩码超时</string>
+    <string name="watch_disable_unconfirmed_body">无法确认此掩码是否已停用。请重试或打开 FastMask。</string>
+    <string name="watch_disable_locked_title">解锁 FastMask 以停用掩码</string>
+    <string name="watch_notification_rationale_title">开启关注提醒</string>
+    <string name="watch_notification_rationale_message">允许通知后，当已关注的掩码收到新邮件时，FastMask 会提醒您。</string>
+    <string name="settings_watch_alerts_section">已关注掩码提醒</string>
+    <string name="settings_watch_alerts_title">已关注掩码提醒</string>
+    <string name="settings_watch_alerts_on_none">已开启 · 暂无关注的掩码</string>
+    <string name="settings_watch_alerts_on_count">已开启 · 已关注 %1$d 个</string>
+    <string name="settings_watch_alerts_off">已关闭 · 点按以允许通知</string>
+    <string name="settings_watch_interval_title">检查间隔</string>
+</resources>

@@ -33,7 +33,16 @@ class DetailSelectionTest {
             peeked = mask("m1", description = "First cached")
             beforeGetSingle = { gate.await() }
         }
-        val vm = MaskedEmailDetailViewModel(SavedStateHandle(), repo, FakePinnedMasksRepository())
+        val vm = MaskedEmailDetailViewModel(
+            savedStateHandle = SavedStateHandle(),
+            maskedEmailRepository = repo,
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+            sessionRepository = com.fastmask.testutil.FakeSessionRepository(initial = com.fastmask.domain.model.Session.ACCOUNT),
+            notificationPromptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(),
+            notificationStatusProvider = com.fastmask.testutil.FakeNotificationStatusProvider(),
+        )
         val selection = DetailSelection()
 
         selection.follow(vm, "m1")

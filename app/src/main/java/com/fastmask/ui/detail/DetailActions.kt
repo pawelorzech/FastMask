@@ -9,7 +9,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -62,6 +64,24 @@ internal fun PinButton(
         style = if (pinned) MediumActionButtonStyle.Tonal else MediumActionButtonStyle.Outlined,
         enabled = enabled,
         fillMaxWidth = false,
+        labelModifier = Modifier.politeLiveRegion(),
+    )
+}
+
+@Composable
+internal fun WatchButton(
+    watching: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    MediumActionButton(
+        text = stringResource(if (watching) R.string.action_watching else R.string.action_watch),
+        icon = if (watching) Icons.Filled.Notifications else Icons.Outlined.Notifications,
+        onClick = onClick,
+        modifier = modifier,
+        style = if (watching) MediumActionButtonStyle.Tonal else MediumActionButtonStyle.Outlined,
+        enabled = enabled,
         labelModifier = Modifier.politeLiveRegion(),
     )
 }

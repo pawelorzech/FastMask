@@ -58,10 +58,18 @@ internal fun FilterGroup(
     onSelect: (EmailFilter) -> Unit,
     modifier: Modifier = Modifier,
     hasPinnedMasks: Boolean = (counts[EmailFilter.PINNED] ?: 0) > 0,
+    hasWatchedMasks: Boolean = (counts[EmailFilter.WATCHED] ?: 0) > 0,
 ) {
     val showPinned = hasPinnedMasks || selected == EmailFilter.PINNED
-    val filters = remember(showPinned) {
-        if (showPinned) EmailFilter.entries else EmailFilter.entries.filter { it != EmailFilter.PINNED }
+    val showWatched = hasWatchedMasks || selected == EmailFilter.WATCHED
+    val filters = remember(showPinned, showWatched) {
+        EmailFilter.entries.filter { filter ->
+            when (filter) {
+                EmailFilter.PINNED -> showPinned
+                EmailFilter.WATCHED -> showWatched
+                else -> true
+            }
+        }
     }
     val scroll = rememberScrollState()
     val density = LocalDensity.current

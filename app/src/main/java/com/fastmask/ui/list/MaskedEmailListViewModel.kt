@@ -25,6 +25,7 @@ import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SwipeActionSetting
+import com.fastmask.domain.repository.WatchedMasksRepository
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrors
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -47,6 +48,7 @@ class MaskedEmailListViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val maskSortSetting: MaskSortSetting,
     private val pinnedMasksRepository: PinnedMasksRepository,
+    private val watchedMasksRepository: WatchedMasksRepository,
     private val swipeActionSetting: SwipeActionSetting,
     private val savedStateHandle: SavedStateHandle,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
@@ -74,13 +76,28 @@ class MaskedEmailListViewModel @Inject constructor(
         awaitEmailsApplied = { targetVersion ->
             derivationPipeline.appliedEmailsVersion.first { it >= targetVersion }
         },
-        onFreshFetch = { emails ->
+        currentAccountGeneration = { sessionRepository.accountGeneration },
+        onFreshFetch = { emails, fetchGeneration ->
             val validIds = emails.mapTo(HashSet(emails.size)) { it.id }
+            val nonArchivedIds = emails.filter { it.state != EmailState.DELETED }
+                .mapTo(HashSet(emails.size)) { it.id }
             runSuspendCatching { pinnedMasksRepository.prune(validIds) }
+            runSuspendCatching {
+                watchedMasksRepository.prune(
+                    validIds = nonArchivedIds,
+                    expectedGeneration = fetchGeneration,
+                )
+            }
         },
         onDestroyed = { id ->
+            val generation = sessionRepository.accountGeneration
             viewModelScope.launch(QuietWriteFailure) {
                 pinnedMasksRepository.setPinned(id, pinned = false)
+                watchedMasksRepository.setWatched(
+                    id = id,
+                    watched = false,
+                    expectedGeneration = generation,
+                )
             }
         },
     )
@@ -94,6 +111,7 @@ class MaskedEmailListViewModel @Inject constructor(
         defaultDispatcher = defaultDispatcher,
         clockMillis = { clockMillis() },
         pinnedIdsFlow = pinnedMasksRepository.pinnedIds,
+        watchedIdsFlow = watchedMasksRepository.watchedIds,
         onSelectionPruned = { count -> _events.send(MaskedEmailListEvent.SelectionPruned(count)) },
     )
 
@@ -268,6 +286,7 @@ class MaskedEmailListViewModel @Inject constructor(
     fun archiveMask(email: MaskedEmail) {
         if (email.state == EmailState.DELETED) return
         if (!pendingMutations.tryAcquire(email.id)) return
+        val generation = sessionRepository.accountGeneration
         clearMutationError()
         viewModelScope.launch {
             var handoffRestoreTo: EmailState? = null
@@ -292,6 +311,13 @@ class MaskedEmailListViewModel @Inject constructor(
             } else if (!consumedByQueuedRestore) {
                 result?.fold(
                     onSuccess = {
+                        viewModelScope.launch(QuietWriteFailure) {
+                            watchedMasksRepository.setWatched(
+                                id = email.id,
+                                watched = false,
+                                expectedGeneration = generation,
+                            )
+                        }
                         _events.send(MaskedEmailListEvent.MaskArchived(id = email.id, previousState = email.state))
                     },
                     onFailure = { error ->
@@ -300,6 +326,14 @@ class MaskedEmailListViewModel @Inject constructor(
                         }
                     },
                 )
+            } else if (result?.isSuccess == true) {
+                viewModelScope.launch(QuietWriteFailure) {
+                    watchedMasksRepository.setWatched(
+                        id = email.id,
+                        watched = false,
+                        expectedGeneration = generation,
+                    )
+                }
             }
         }
     }
@@ -377,10 +411,11 @@ data class MaskedEmailListUiState(
     val isSelectionMode: Boolean = false,
     val isBulkUpdating: Boolean = false,
     val pinnedIds: Set<String> = emptySet(),
+    val watchedIds: Set<String> = emptySet(),
     val swipeStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
     val swipeEndToStart: SwipeAction = SwipeAction.DEFAULT_END_TO_START,
     val appliedSearchQuery: String = "",
-    val filteredEmails: List<MaskedEmail> = filterMasks(emails, appliedSearchQuery, selectedFilter, pinnedIds)
+    val filteredEmails: List<MaskedEmail> = filterMasks(emails, appliedSearchQuery, selectedFilter, pinnedIds, watchedIds)
         .sortedWith(sort.comparator()),
     val sections: List<MaskListSection> = groupMasksForSort(
         emails = filteredEmails,
@@ -389,9 +424,10 @@ data class MaskedEmailListUiState(
         pinnedIds = pinnedIds,
         selectedFilter = selectedFilter,
     ),
-    val filterCounts: Map<EmailFilter, Int> = EmailFilter.countsOf(emails, appliedSearchQuery, pinnedIds),
+    val filterCounts: Map<EmailFilter, Int> = EmailFilter.countsOf(emails, appliedSearchQuery, pinnedIds, watchedIds),
     val activeCount: Int = emails.count(EmailFilter.ENABLED::matches),
     val pinnedCount: Int = emails.count { EmailFilter.PINNED.matches(it, pinnedIds) },
+    val watchedCount: Int = emails.count { EmailFilter.WATCHED.matches(it, pinnedIds, watchedIds) },
     val hygieneReport: MaskHygieneReport = MaskHygieneAnalyzer.analyze(emails, Instant.now()),
 ) {
     val hygieneSummary: MaskHygieneSummary

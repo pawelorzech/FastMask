@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.SwipeAction
+import com.fastmask.domain.model.WatchInterval
 import java.io.File
 
 enum class NotificationRationaleAction {
@@ -19,6 +20,8 @@ data class SettingsUiState(
     val widgetShowAddresses: Boolean? = null,
     val swipeStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
     val swipeEndToStart: SwipeAction = SwipeAction.DEFAULT_END_TO_START,
+    val watchInterval: WatchInterval = WatchInterval.DEFAULT,
+    val watchedCount: Int = 0,
     val crashReportingEnabled: Boolean? = null,
     val quickMaskNotificationsEnabled: Boolean = true,
     val selectedLanguage: Language? = null,
@@ -57,6 +60,7 @@ sealed interface SettingsAction {
     data class ToggleWidgetShowAddresses(val show: Boolean) : SettingsAction
     data class SelectSwipeStartToEnd(val action: SwipeAction) : SettingsAction
     data class SelectSwipeEndToStart(val action: SwipeAction) : SettingsAction
+    data class SelectWatchInterval(val interval: WatchInterval) : SettingsAction
     data class QuickMaskNotificationsClicked(val shouldShowRationale: Boolean = false) : SettingsAction
     data class QuickAccessPinned(val shouldShowRationale: Boolean = false) : SettingsAction
     data object ConfirmNotificationRationale : SettingsAction

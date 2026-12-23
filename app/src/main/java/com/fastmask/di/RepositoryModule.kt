@@ -7,6 +7,7 @@ import com.fastmask.data.local.SettingsDataStore
 import com.fastmask.data.local.SystemNotificationStatusProvider
 import com.fastmask.data.repository.MaskedEmailRepositoryDispatcher
 import com.fastmask.data.repository.PinnedMasksRepositoryImpl
+import com.fastmask.data.repository.WatchedMasksRepositoryImpl
 import com.fastmask.data.session.SessionRepositoryImpl
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
@@ -19,7 +20,13 @@ import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SwipeActionSetting
+import com.fastmask.domain.repository.WatchSettings
+import com.fastmask.domain.repository.WatchedMaskAlertNotifier
+import com.fastmask.domain.repository.WatchedMaskSyncScheduler
+import com.fastmask.domain.repository.WatchedMasksRepository
 import com.fastmask.domain.repository.WidgetSetting
+import com.fastmask.watch.WatchedMaskNotifier
+import com.fastmask.watch.WorkManagerWatchedMaskSyncScheduler
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -54,6 +61,9 @@ abstract class RepositoryModule {
     abstract fun bindSwipeActionSetting(impl: SettingsDataStore): SwipeActionSetting
 
     @Binds
+    abstract fun bindWatchSettings(impl: SettingsDataStore): WatchSettings
+
+    @Binds
     abstract fun bindLanguageSetting(impl: LanguageSettings): LanguageSetting
 
     @Binds
@@ -64,4 +74,13 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindPinnedMasksRepository(impl: PinnedMasksRepositoryImpl): PinnedMasksRepository
+
+    @Binds
+    abstract fun bindWatchedMasksRepository(impl: WatchedMasksRepositoryImpl): WatchedMasksRepository
+
+    @Binds
+    abstract fun bindWatchedMaskSyncScheduler(impl: WorkManagerWatchedMaskSyncScheduler): WatchedMaskSyncScheduler
+
+    @Binds
+    abstract fun bindWatchedMaskAlertNotifier(impl: WatchedMaskNotifier): WatchedMaskAlertNotifier
 }

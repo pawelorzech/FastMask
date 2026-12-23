@@ -296,14 +296,17 @@ class JmapBatchBenchmarkTest {
             val reviewTrigger = object : com.fastmask.domain.review.ReviewTrigger {
                 override suspend fun onMaskCreated() = Unit
             }
-            val repo = MaskedEmailRepositoryImpl(api, tokenStorage, cache, Dispatchers.IO, appScope, reviewTrigger)
+            val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+            val repo = MaskedEmailRepositoryImpl(api, tokenStorage, cache, Dispatchers.IO, appScope, reviewTrigger, sessionRepo)
 
             val pinnedRepo = FakePinnedMasksRepository()
+            val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository()
             val listVm = MaskedEmailListViewModel(
                 maskedEmailRepository = repo,
-                sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+                sessionRepository = sessionRepo,
                 maskSortSetting = FakeMaskSortSetting(),
                 pinnedMasksRepository = pinnedRepo,
+                watchedMasksRepository = watchedRepo,
                 swipeActionSetting = FakeSwipeActionSetting(),
                 savedStateHandle = SavedStateHandle(),
                 defaultDispatcher = Dispatchers.Default,
@@ -312,6 +315,11 @@ class JmapBatchBenchmarkTest {
                 savedStateHandle = SavedStateHandle(mapOf("emailId" to "mask-42")),
                 maskedEmailRepository = repo,
                 pinnedMasksRepository = pinnedRepo,
+                watchedMasksRepository = watchedRepo,
+                watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+                sessionRepository = sessionRepo,
+                notificationPromptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(),
+                notificationStatusProvider = com.fastmask.testutil.FakeNotificationStatusProvider(),
             )
 
             withTimeout(5_000L) {
