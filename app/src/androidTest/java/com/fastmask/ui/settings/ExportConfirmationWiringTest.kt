@@ -42,17 +42,20 @@ class ExportConfirmationWiringTest {
         compose.setContent {
             FastMaskTheme {
                 SettingsContent(
-                    state = SettingsViewState(
+                    state = SettingsUiState(
                         isPro = true,
-                        monetizationEnabled = true,
                         showExportConfirmation = showConfirmation,
                     ),
                     snackbarHostState = remember { SnackbarHostState() },
-                    callbacks = SettingsCallbacks(
-                        onExportClick = { requested += 1 },
-                        onExportConfirmed = { confirmed += 1 },
-                        onExportDismissed = { dismissed += 1 },
-                    ),
+                    monetizationEnabled = true,
+                    onAction = { action ->
+                        when (action) {
+                            SettingsAction.RequestExport -> requested += 1
+                            SettingsAction.ConfirmExport -> confirmed += 1
+                            SettingsAction.DismissExportConfirmation -> dismissed += 1
+                            else -> Unit
+                        }
+                    },
                 )
             }
         }
