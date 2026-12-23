@@ -324,12 +324,6 @@ class MainFlowsTest {
     fun detailEditorUsesNextAndDoneToMoveThroughTheForm() {
         enterDemoAndDismissTutorial()
         composeRule.onAllNodesWithText("@", substring = true).onFirst().performClick()
-        awaitContentDescription(string(R.string.email_detail_delete))
-
-        // The fields live behind the Details edit toggle on the expressive screen.
-        composeRule.onNodeWithContentDescription(string(R.string.email_detail_edit_action))
-            .performScrollTo()
-            .performClick()
         awaitContentDescription(string(R.string.email_detail_description_label))
 
         val description = composeRule.onNodeWithContentDescription(

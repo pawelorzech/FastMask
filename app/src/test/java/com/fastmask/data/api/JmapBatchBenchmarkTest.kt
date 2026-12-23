@@ -330,7 +330,6 @@ class JmapBatchBenchmarkTest {
             // Measure only the detail save + list update.
             interceptor.resetMetrics()
             val afterStart = System.nanoTime()
-            detailVm.startEditing()
             detailVm.onDescriptionChange("After batched edit")
             detailVm.saveChanges()
             val event = withTimeout(5_000L) {
@@ -352,7 +351,7 @@ class JmapBatchBenchmarkTest {
 
             // Verify exact functional outcome on both screens.
             assertEquals("After batched edit", detailVm.uiState.value.email?.description)
-            assertEquals(false, detailVm.uiState.value.isEditing)
+            assertEquals(false, detailVm.uiState.value.hasChanges)
             assertEquals(MaskedEmailDetailEvent.Updated, event)
             assertEquals(
                 "After batched edit",

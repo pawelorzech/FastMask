@@ -30,7 +30,6 @@ import com.fastmask.core.SingleFlight
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.ui.routes.NavRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -39,7 +38,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -75,7 +73,6 @@ class MaskedEmailDetailViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(
         MaskedEmailDetailUiState(
             email = initialEmail,
-            isEditing = savedStateHandle[KEY_EDITING] ?: false,
             editedDescription = savedStateHandle.get<String>(KEY_EDITED_DESCRIPTION)
                 ?: initialEmail?.description.orEmpty(),
             editedForDomain = savedStateHandle.get<String>(KEY_EDITED_FOR_DOMAIN)
@@ -94,9 +91,6 @@ class MaskedEmailDetailViewModel @Inject constructor(
     val uiState: StateFlow<MaskedEmailDetailUiState> = _uiState.asStateFlow()
 
     init {
-        viewModelScope.launch(Dispatchers.Unconfined) {
-            _uiState.map { it.isEditing }.distinctUntilChanged().collect { savedStateHandle[KEY_EDITING] = it }
-        }
         viewModelScope.launch {
             combine(
                 currentEmailIdFlow,
@@ -204,13 +198,11 @@ class MaskedEmailDetailViewModel @Inject constructor(
         savedStateHandle[NavRoutes.ARG_EMAIL_ID] = newEmailId
         if (!sameSavedId) {
             clearSavedDrafts()
-            savedStateHandle[KEY_EDITING] = false
         }
         val peeked = maskedEmailRepository.peekMaskedEmail(newEmailId)
         _uiState.value = MaskedEmailDetailUiState(
             email = peeked,
             isLoading = peeked == null,
-            isEditing = if (sameSavedId) (savedStateHandle[KEY_EDITING] ?: false) else false,
             editedDescription = if (sameSavedId) {
                 savedStateHandle.get<String>(KEY_EDITED_DESCRIPTION) ?: peeked?.description.orEmpty()
             } else {
@@ -370,15 +362,12 @@ class MaskedEmailDetailViewModel @Inject constructor(
                 ),
             )
             // A save lands when the reload after it does: only then does the
-            // draft match the server again and edit mode can close. A failed
-            // save, or keystrokes typed while it was in flight, keep the draft
-            // and stay in edit mode.
+            // draft match the server again and saved drafts can be cleared. A failed
+            // save, or keystrokes typed while it was in flight, keep the draft.
             if (saved != null && !loaded.hasChanges) {
                 clearSavedDrafts()
-                loaded.copy(isEditing = false)
-            } else {
-                loaded
             }
+            loaded
         }
     }
 
@@ -397,10 +386,6 @@ class MaskedEmailDetailViewModel @Inject constructor(
         _uiState.update { it.copy(editedUrl = url) }
     }
 
-    fun startEditing() {
-        _uiState.update { it.copy(isEditing = true) }
-    }
-
     fun discardEdits() {
         // A save, delete, or rotation in flight owns the state; the UI disables Cancel then, and so must we.
         val state = _uiState.value
@@ -410,7 +395,6 @@ class MaskedEmailDetailViewModel @Inject constructor(
         _uiState.update {
             val email = it.email
             it.copy(
-                isEditing = false,
                 editedDescription = email?.description.orEmpty(),
                 editedForDomain = email?.forDomain.orEmpty(),
                 editedUrl = email?.url.orEmpty(),
@@ -849,7 +833,6 @@ data class MaskedEmailDetailUiState(
     val watchInterval: WatchInterval = WatchInterval.DEFAULT,
     val pendingNotificationRationale: WatchNotificationRationaleAction? = null,
     val email: MaskedEmail? = null,
-    val isEditing: Boolean = false,
     val editedDescription: String = "",
     val editedForDomain: String = "",
     val editedUrl: String = "",
@@ -923,7 +906,6 @@ sealed class MaskedEmailDetailEvent {
     data class OldMaskPauseFailed(val oldEmailId: String, val previousState: EmailState) : MaskedEmailDetailEvent()
 }
 
-private const val KEY_EDITING = "isEditing"
 private const val KEY_EDITED_DESCRIPTION = "editedDescription"
 private const val KEY_EDITED_FOR_DOMAIN = "editedForDomain"
 private const val KEY_EDITED_URL = "editedUrl"
