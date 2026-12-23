@@ -152,15 +152,20 @@ class MaskedEmailListViewModel @Inject constructor(
 
     /** Undo promises the previous state: a DISABLED mask must not come back accepting mail. */
     fun restoreMask(id: String, restoreTo: EmailState) {
+        if (!tryAcquirePendingMutation(id)) return
         clearMutationError()
         viewModelScope.launch {
-            maskedEmailRepository.updateMaskedEmail(id, UpdateMaskedEmailParams(state = restoreTo))
-                .onFailure { error ->
-                    // Undo silently "succeeding" while the mask stays archived is worse than an error banner.
-                    _uiState.update {
-                        it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
-                    }
+            val result = try {
+                maskedEmailRepository.updateMaskedEmail(id, UpdateMaskedEmailParams(state = restoreTo))
+            } finally {
+                releasePendingMutation(id)
+            }
+            result.onFailure { error ->
+                // Undo silently "succeeding" while the mask stays archived is worse than an error banner.
+                _uiState.update {
+                    it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
                 }
+            }
         }
     }
 
@@ -173,15 +178,55 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun toggleMaskState(email: MaskedEmail) {
         if (email.state == EmailState.DELETED) return
+        if (!tryAcquirePendingMutation(email.id)) return
         val next = if (email.state.isActive) EmailState.DISABLED else EmailState.ENABLED
         clearMutationError()
         viewModelScope.launch {
-            maskedEmailRepository.updateMaskedEmail(email.id, UpdateMaskedEmailParams(state = next))
-                .onFailure { error ->
+            val result = try {
+                maskedEmailRepository.updateMaskedEmail(email.id, UpdateMaskedEmailParams(state = next))
+            } finally {
+                releasePendingMutation(email.id)
+            }
+            result.fold(
+                onSuccess = {
+                    _events.send(
+                        MaskedEmailListEvent.MaskStateUpdated(
+                            id = email.id,
+                            targetState = next,
+                            previousState = email.state,
+                        ),
+                    )
+                },
+                onFailure = { error ->
                     _uiState.update {
                         it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
                     }
-                }
+                },
+            )
+        }
+    }
+
+    private fun tryAcquirePendingMutation(id: String): Boolean {
+        var acquired = false
+        _uiState.update { state ->
+            if (id in state.pendingMutationIds) {
+                acquired = false
+                state
+            } else {
+                acquired = true
+                state.copy(pendingMutationIds = state.pendingMutationIds + id)
+            }
+        }
+        return acquired
+    }
+
+    private fun releasePendingMutation(id: String) {
+        _uiState.update { state ->
+            if (id !in state.pendingMutationIds) {
+                state
+            } else {
+                state.copy(pendingMutationIds = state.pendingMutationIds - id)
+            }
         }
     }
 
@@ -256,6 +301,7 @@ data class MaskedEmailListUiState(
     val sort: MaskSort = MaskSort.DEFAULT,
     val error: UiError? = null,
     val isCreatingRandom: Boolean = false,
+    val pendingMutationIds: Set<String> = emptySet(),
     val selectedIds: Set<String> = emptySet(),
     val isSelectionMode: Boolean = false,
     val isBulkUpdating: Boolean = false,
@@ -299,6 +345,11 @@ sealed interface MaskedEmailListEvent {
     data class RandomCreated(val email: String, val id: String = "") : MaskedEmailListEvent
     data class RandomFailed(@StringRes val messageRes: Int) : MaskedEmailListEvent
     data class MaskArchived(val id: String, val previousState: EmailState) : MaskedEmailListEvent
+    data class MaskStateUpdated(
+        val id: String,
+        val targetState: EmailState,
+        val previousState: EmailState,
+    ) : MaskedEmailListEvent
     data class MasksBulkArchived(val previousStates: Map<String, EmailState>) : MaskedEmailListEvent
     data class MasksBulkStateUpdated(
         val targetState: EmailState,

@@ -156,12 +156,14 @@ internal fun MaskList(
                     }
                     val timeBucket = RelativeTimeBuckets.of(email.lastActivityAt?.epochSecond, nowSec)
                     val isPinned = email.id in uiState.pinnedIds
+                    val isPending = email.id in uiState.pendingMutationIds
                     SwipeableMaskRow(
                         email = email,
                         index = index,
                         count = section.items.size,
                         selectionMode = uiState.isSelectionMode,
                         isPinned = isPinned,
+                        isPending = isPending,
                         swipeStartToEnd = uiState.swipeStartToEnd,
                         swipeEndToStart = uiState.swipeEndToStart,
                         onTogglePin = onRowTogglePin,
@@ -179,6 +181,7 @@ internal fun MaskList(
                             selectionMode = uiState.isSelectionMode,
                             isChecked = email.id in uiState.selectedIds,
                             isPinned = isPinned,
+                            isPending = isPending,
                             onOpen = onRowOpen,
                             onCopy = onRowCopy,
                             onLongClick = onRowLongClick,

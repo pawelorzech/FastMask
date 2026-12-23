@@ -165,6 +165,8 @@
     <string name="error_auth">Fastmailがトークンを拒否しました。もう一度サインインしてください。</string>
     <string name="list_copy_action">アドレスをコピー</string>
     <string name="list_archived_snackbar">マスクをアーカイブしました</string>
+    <string name="list_disabled_snackbar">マスクを一時停止しました</string>
+    <string name="list_enabled_snackbar">マスクを有効にしました</string>
     <string name="list_undo">取り消す</string>
 
     <!-- FastMask Pro -->

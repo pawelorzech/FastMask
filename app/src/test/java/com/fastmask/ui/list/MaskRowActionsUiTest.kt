@@ -6,6 +6,9 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -13,9 +16,12 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
@@ -423,5 +429,57 @@ class MaskRowActionsUiTest {
 
         composeRule.runOnIdle { presentAction!!.action() }
         assertTrue(presented)
+    }
+
+    @Test
+    fun pendingRowShowsInlineIndicatorKeepsStableHeightAnnouncesWorkingAndDisablesToggle() {
+        val email = mask("quiet.harbor942@fastmail.com", note = "Amazon", state = EmailState.ENABLED)
+        var pending by mutableStateOf(false)
+        var toggled = false
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = Instant.now().epochSecond,
+                    highlighted = false,
+                    isPending = pending,
+                    onOpen = {},
+                    onCopy = { true },
+                    onToggleState = { toggled = true },
+                    onRequestArchive = {},
+                )
+            }
+        }
+
+        val restingHeight = composeRule.onNode(hasText(email.email)).getUnclippedBoundsInRoot().run { bottom - top }
+        composeRule.onNodeWithTag("mask_row_pending_${email.id}", useUnmergedTree = true).assertDoesNotExist()
+
+        pending = true
+        composeRule.waitForIdle()
+
+        val pendingHeight = composeRule.onNode(hasText(email.email)).getUnclippedBoundsInRoot().run { bottom - top }
+        assertEquals("Row height must not shift when showing pending indicator", restingHeight, pendingHeight)
+        composeRule.onNodeWithTag("mask_row_pending_${email.id}", useUnmergedTree = true).assertIsDisplayed()
+
+        val rowNode = composeRule.onNode(hasText(email.email)).fetchSemanticsNode()
+        assertEquals(
+            string(R.string.state_working),
+            rowNode.config.getOrNull(SemanticsProperties.StateDescription),
+        )
+        val actions = rowNode.config.getOrNull(SemanticsActions.CustomActions).orEmpty()
+        assertTrue(
+            "Pending row should omit toggle custom action: $actions",
+            actions.none { it.label == string(R.string.context_disable_mask) },
+        )
+
+        composeRule.onNodeWithContentDescription(string(R.string.list_more_actions)).performClick()
+        composeRule.onNodeWithText(string(R.string.context_disable_mask))
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
+            .performClick()
+        assertFalse(toggled)
     }
 }

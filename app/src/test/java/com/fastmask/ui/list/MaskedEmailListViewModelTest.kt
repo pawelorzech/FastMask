@@ -1673,4 +1673,164 @@ class MaskedEmailListViewModelTest {
 
         assertTrue(pinnedRepo.pinnedIds.value.isEmpty())
     }
+
+    // --- per-row pending state, duplicate guards, and single-row undo ------
+
+    @Test
+    fun `toggleMaskState tracks pending ID ignores duplicates and emits MaskStateUpdated on success`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val m2 = mask("m2", state = EmailState.DISABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+        repo.beforeUpdate = {
+            if (repo.lastUpdateId == "m1") gate.await()
+        }
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collectJob = launch { viewModel.events.collect { events += it } }
+
+        viewModel.toggleMaskState(m1)
+        assertTrue("m1" in viewModel.uiState.value.pendingMutationIds)
+        runCurrent()
+        assertEquals(1, repo.updateCalls)
+
+        // Duplicate trigger for the same mask is ignored while in flight.
+        viewModel.toggleMaskState(m1)
+        runCurrent()
+        assertEquals("duplicate trigger must not send overlapping request", 1, repo.updateCalls)
+        assertTrue(events.isEmpty())
+
+        // A different mask can still toggle concurrently.
+        viewModel.toggleMaskState(m2)
+        runCurrent()
+        assertEquals(2, repo.updateCalls)
+        assertFalse("m2" in viewModel.uiState.value.pendingMutationIds)
+        assertTrue("m1" in viewModel.uiState.value.pendingMutationIds)
+        assertEquals(
+            listOf(
+                MaskedEmailListEvent.MaskStateUpdated(
+                    id = "m2",
+                    targetState = EmailState.ENABLED,
+                    previousState = EmailState.DISABLED,
+                ),
+            ),
+            events,
+        )
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+        assertEquals(
+            MaskedEmailListEvent.MaskStateUpdated(
+                id = "m1",
+                targetState = EmailState.DISABLED,
+                previousState = EmailState.ENABLED,
+            ),
+            events.last(),
+        )
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `toggleMaskState preserves PENDING previousState for undo`() = runTest {
+        val pendingMask = mask("m1", state = EmailState.PENDING)
+        val repo = FakeMaskedEmailRepository(emails = listOf(pendingMask))
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collectJob = launch { viewModel.events.collect { events += it } }
+
+        viewModel.toggleMaskState(pendingMask)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                MaskedEmailListEvent.MaskStateUpdated(
+                    id = "m1",
+                    targetState = EmailState.DISABLED,
+                    previousState = EmailState.PENDING,
+                ),
+            ),
+            events,
+        )
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `toggleMaskState clears pendingMutationIds on failure without emitting MaskStateUpdated`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1))
+        repo.beforeUpdate = { gate.await() }
+        repo.failure = IOException("offline")
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collectJob = launch { viewModel.events.collect { events += it } }
+
+        viewModel.toggleMaskState(m1)
+        assertTrue("m1" in viewModel.uiState.value.pendingMutationIds)
+        runCurrent()
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+        assertTrue(events.isEmpty())
+        assertEquals(R.string.error_network, viewModel.uiState.value.error?.message)
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `toggleMaskState clears pendingMutationIds when coroutine is cancelled`() = runTest {
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1))
+        repo.beforeUpdate = { throw kotlinx.coroutines.CancellationException("cancelled") }
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.toggleMaskState(m1)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+    }
+
+    @Test
+    fun `restoreMask tracks pendingMutationIds guards duplicates and clears on completion or failure`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.DISABLED)))
+        repo.beforeUpdate = { gate.await() }
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.restoreMask("m1", restoreTo = EmailState.ENABLED)
+        assertTrue("m1" in viewModel.uiState.value.pendingMutationIds)
+        runCurrent()
+        assertEquals(1, repo.updateCalls)
+
+        // Duplicate restoreMask or toggleMaskState for the same mask is ignored while restore is in flight.
+        viewModel.restoreMask("m1", restoreTo = EmailState.ENABLED)
+        viewModel.toggleMaskState(mask("m1", state = EmailState.DISABLED))
+        runCurrent()
+        assertEquals(1, repo.updateCalls)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.emails.single().state)
+
+        // Failure also clears pendingMutationIds in finally and surfaces error.
+        repo.beforeUpdate = null
+        repo.failure = IOException("offline")
+        viewModel.restoreMask("m1", restoreTo = EmailState.DISABLED)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+        assertEquals(R.string.error_network, viewModel.uiState.value.error?.message)
+    }
 }

@@ -165,6 +165,8 @@
     <string name="error_auth">Fastmail ปฏิเสธโทเคน โปรดเข้าสู่ระบบอีกครั้ง</string>
     <string name="list_copy_action">คัดลอกที่อยู่</string>
     <string name="list_archived_snackbar">หน้ากากถูกเก็บไว้</string>
+    <string name="list_disabled_snackbar">พักหน้ากากแล้ว</string>
+    <string name="list_enabled_snackbar">เปิดใช้งานหน้ากากแล้ว</string>
     <string name="list_undo">เลิกทำ</string>
 
     <!-- FastMask Pro -->
