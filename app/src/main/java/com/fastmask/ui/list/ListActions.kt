@@ -82,6 +82,7 @@ internal data class ListChromeActions(
     val onNavigateToCreate: () -> Unit = {},
     val onNavigateToCreateForQuery: ((String) -> Unit)? = null,
     val onRandomMask: () -> Unit = {},
+    val onOpenHygieneSheet: () -> Unit = {},
     val onNavigateToSettings: () -> Unit = {},
     val onTutorialBounds: (TutorialTarget, Rect) -> Unit = { _, _ -> },
 )

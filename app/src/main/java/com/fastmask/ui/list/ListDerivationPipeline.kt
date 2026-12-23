@@ -44,18 +44,29 @@ internal class ListDerivationPipeline(
     private val selectedFilterFlow = MutableStateFlow(readInitialSelectedFilter(savedStateHandle))
     private val sortFlow = MutableStateFlow(MaskSort.DEFAULT)
     private val minuteEpochFlow = MutableStateFlow(currentMinuteSec())
+    private val hygieneRefreshTrigger = MutableStateFlow(0L)
+    private val nextDormancyDeadlineFlow = MutableStateFlow<Long?>(null)
 
     private fun currentMinuteSec(): Long =
         (clockMillis() / MaskedEmailListViewModel.MINUTE_MS) * 60L
 
     fun start() {
         observeDerivedState()
+        observeHygieneReport()
         observeMinuteTick()
         observeSortSetting()
     }
 
     fun refreshMinuteEpoch() {
         minuteEpochFlow.value = currentMinuteSec()
+        refreshHygieneIfDue()
+    }
+
+    fun refreshHygieneIfDue() {
+        val deadlineMs = nextDormancyDeadlineFlow.value ?: return
+        if (clockMillis() >= deadlineMs) {
+            hygieneRefreshTrigger.update { it + 1L }
+        }
     }
 
     fun onSearchQueryChange(query: String) {
@@ -124,7 +135,6 @@ internal class ListDerivationPipeline(
                     pinnedIds = pinnedIds,
                     accountFilterCounts = accountCounts,
                     activeCount = accountCounts[EmailFilter.ENABLED] ?: 0,
-                    hygieneReport = MaskHygieneAnalyzer.analyze(emails, Instant.ofEpochMilli(clockMillis())),
                 )
             }
         }
@@ -157,7 +167,6 @@ internal class ListDerivationPipeline(
                     pinnedIds = emailsWithCounts.pinnedIds,
                     filterCounts = filterCounts,
                     activeCount = emailsWithCounts.activeCount,
-                    hygieneReport = emailsWithCounts.hygieneReport,
                     appliedQuery = query,
                     selectedFilter = filter,
                     sort = sort,
@@ -200,10 +209,63 @@ internal class ListDerivationPipeline(
                         filterCounts = derived.filterCounts,
                         selectedIds = prunedSelectedIds,
                         activeCount = derived.activeCount,
-                        hygieneReport = derived.hygieneReport,
                     )
                 }
             }
+        }
+    }
+
+    private fun observeHygieneReport() {
+        val hygieneInputFlow = combine(
+            emailsFlow,
+            hygieneRefreshTrigger,
+        ) { emails, _ -> emails }
+
+        scope.launch {
+            hygieneInputFlow.collectLatest { emails ->
+                val (report, nextDeadlineMs) = withContext(defaultDispatcher) {
+                    val now = Instant.ofEpochMilli(clockMillis())
+                    MaskHygieneAnalyzer.analyze(emails, now) to
+                        MaskHygieneAnalyzer.nextDormancyDeadlineMillis(emails, now)
+                }
+                nextDormancyDeadlineFlow.value = nextDeadlineMs
+                uiState.update { state ->
+                    if (state.hygieneReport == report) state else state.copy(hygieneReport = report)
+                }
+            }
+        }
+
+        scope.launch {
+            combine(
+                uiState.subscriptionCount
+                    .map { it > 0 }
+                    .distinctUntilChanged(),
+                nextDormancyDeadlineFlow,
+            ) { hasSubscribers, deadlineMs ->
+                if (hasSubscribers) deadlineMs else null
+            }
+                .distinctUntilChanged()
+                .collectLatest { deadlineMs ->
+                    if (deadlineMs == null) return@collectLatest
+                    while (true) {
+                        val sleepStartMs = clockMillis()
+                        val remainingMs = deadlineMs - sleepStartMs
+                        if (remainingMs <= 0L) {
+                            hygieneRefreshTrigger.update { it + 1L }
+                            return@collectLatest
+                        }
+                        delay(remainingMs)
+                        val afterMs = clockMillis()
+                        if (afterMs >= deadlineMs) {
+                            hygieneRefreshTrigger.update { it + 1L }
+                            return@collectLatest
+                        }
+                        if (afterMs <= sleepStartMs) {
+                            // Clock did not advance (e.g. frozen test clock or wall clock stepped back).
+                            return@collectLatest
+                        }
+                    }
+                }
         }
     }
 
@@ -222,7 +284,6 @@ internal class ListDerivationPipeline(
             ),
             filterCounts = filtered.filterCounts,
             activeCount = filtered.activeCount,
-            hygieneReport = filtered.hygieneReport,
         )
 
     private fun observeMinuteTick() {
@@ -240,6 +301,7 @@ internal class ListDerivationPipeline(
                     if (shouldTick) {
                         while (true) {
                             minuteEpochFlow.value = currentMinuteSec()
+                            refreshHygieneIfDue()
                             val nowMs = clockMillis()
                             val delayMs = (MaskedEmailListViewModel.MINUTE_MS -
                                 Math.floorMod(nowMs, MaskedEmailListViewModel.MINUTE_MS)).coerceAtLeast(1L)
@@ -255,7 +317,6 @@ internal class ListDerivationPipeline(
         val pinnedIds: Set<String>,
         val accountFilterCounts: Map<EmailFilter, Int>,
         val activeCount: Int,
-        val hygieneReport: MaskHygieneReport,
     )
 
     private data class FilteredWithCounts(
@@ -263,7 +324,6 @@ internal class ListDerivationPipeline(
         val pinnedIds: Set<String>,
         val filterCounts: Map<EmailFilter, Int>,
         val activeCount: Int,
-        val hygieneReport: MaskHygieneReport,
         val appliedQuery: String,
         val selectedFilter: EmailFilter,
         val sort: MaskSort,
@@ -278,7 +338,6 @@ internal class ListDerivationPipeline(
         val sections: List<MaskListSection>,
         val filterCounts: Map<EmailFilter, Int>,
         val activeCount: Int,
-        val hygieneReport: MaskHygieneReport,
     )
 
     companion object {

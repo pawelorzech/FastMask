@@ -151,4 +151,30 @@ object MaskHygieneAnalyzer {
             dormant = dormant,
         )
     }
+
+    /**
+     * Returns the earliest epoch-millisecond timestamp strictly after [now] when any
+     * currently non-dormant `ENABLED` mask in [emails] crosses the dormancy cutoff,
+     * or `null` if no future dormancy transition is pending.
+     */
+    fun nextDormancyDeadlineMillis(emails: List<MaskedEmail>, now: Instant): Long? {
+        if (emails.isEmpty()) return null
+        val thresholdSeconds = DORMANT_THRESHOLD_DAYS * SECONDS_PER_DAY
+        val dormantCutoff = now.minusSeconds(thresholdSeconds)
+        var earliestDeadlineMs: Long? = null
+        for (email in emails) {
+            if (email.state != EmailState.ENABLED) continue
+            val lastActivity = email.lastActivityAt ?: continue
+            if (lastActivity.isBefore(dormantCutoff)) continue
+            val boundaryMillis = runCatching {
+                lastActivity.plusSeconds(thresholdSeconds).toEpochMilli()
+            }.getOrNull() ?: continue
+            if (boundaryMillis == Long.MAX_VALUE) continue
+            val deadlineMs = boundaryMillis + 1L
+            if (earliestDeadlineMs == null || deadlineMs < earliestDeadlineMs) {
+                earliestDeadlineMs = deadlineMs
+            }
+        }
+        return earliestDeadlineMs
+    }
 }

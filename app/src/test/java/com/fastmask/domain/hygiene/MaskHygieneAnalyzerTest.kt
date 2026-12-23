@@ -213,4 +213,70 @@ class MaskHygieneAnalyzerTest {
         assertEquals(4, multiOverlapReport.summary.totalFlaggedCount)
         assertTrue(multiOverlapReport.hasFindings)
     }
+
+    @Test
+    fun `nextDormancyDeadlineMillis returns earliest strict cutoff for non-dormant ENABLED masks`() {
+        val thresholdSeconds = MaskHygieneAnalyzer.DORMANT_THRESHOLD_DAYS * 86_400L
+        val exactCutoff = now.minusSeconds(thresholdSeconds)
+
+        assertEquals(null, MaskHygieneAnalyzer.nextDormancyDeadlineMillis(emptyList(), now))
+
+        val alreadyDormant = mask(
+            id = "already-dormant",
+            state = EmailState.ENABLED,
+            createdAt = exactCutoff.minusSeconds(1),
+        )
+        val pendingMask = mask(
+            id = "pending",
+            state = EmailState.PENDING,
+            createdAt = exactCutoff.plusSeconds(10),
+        )
+        val disabledMask = mask(
+            id = "disabled",
+            state = EmailState.DISABLED,
+            createdAt = exactCutoff.plusSeconds(10),
+        )
+        val deletedMask = mask(
+            id = "deleted",
+            state = EmailState.DELETED,
+            createdAt = exactCutoff.plusSeconds(10),
+        )
+        val noTimestamp = mask(
+            id = "no-ts",
+            state = EmailState.ENABLED,
+            createdAt = null,
+            lastMessageAt = null,
+        )
+        assertEquals(
+            null,
+            MaskHygieneAnalyzer.nextDormancyDeadlineMillis(
+                listOf(alreadyDormant, pendingMask, disabledMask, deletedMask, noTimestamp),
+                now,
+            ),
+        )
+
+        val soonest = mask(
+            id = "soonest",
+            state = EmailState.ENABLED,
+            createdAt = exactCutoff.plusSeconds(30),
+        )
+        val later = mask(
+            id = "later",
+            state = EmailState.ENABLED,
+            createdAt = now.minusSeconds(60),
+        )
+        val deadlineMs = MaskHygieneAnalyzer.nextDormancyDeadlineMillis(
+            listOf(alreadyDormant, later, soonest, pendingMask),
+            now,
+        )
+        val expectedDeadlineMs = now.plusSeconds(30).toEpochMilli() + 1L
+        assertEquals(expectedDeadlineMs, deadlineMs)
+
+        // One millisecond before the deadline it is still non-dormant; at the deadline it is dormant.
+        val beforeDeadline = MaskHygieneAnalyzer.analyze(listOf(soonest), Instant.ofEpochMilli(expectedDeadlineMs - 1L))
+        assertEquals(0, beforeDeadline.summary.dormantCount)
+
+        val atDeadline = MaskHygieneAnalyzer.analyze(listOf(soonest), Instant.ofEpochMilli(expectedDeadlineMs))
+        assertEquals(listOf("soonest"), atDeadline.dormant.map { it.id })
+    }
 }

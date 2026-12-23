@@ -111,6 +111,7 @@ fun MaskedEmailListScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            viewModel.refreshHygieneIfDue()
             delay(RESUME_REFRESH_DELAY_MS)
             viewModel.refreshIfStale()
         }
@@ -182,6 +183,7 @@ fun MaskedEmailListScreen(
                 onNavigateToCreate = onNavigateToCreate,
                 onNavigateToCreateForQuery = onNavigateToCreateForQuery,
                 onRandomMask = viewModel::createRandomMask,
+                onOpenHygieneSheet = viewModel::refreshHygieneIfDue,
                 onNavigateToSettings = onNavigateToSettings,
                 onTutorialBounds = dialogsAndTutorial::recordTutorialBounds,
             ),
@@ -274,7 +276,10 @@ internal fun MaskedEmailListContent(
                     scrollBehavior = scrollBehavior,
                     selectionActions = selectionActions,
                     onRandomMask = chromeActions.onRandomMask,
-                    onOpenHygieneSheet = { hygieneSheetVisible = true },
+                    onOpenHygieneSheet = {
+                        chromeActions.onOpenHygieneSheet()
+                        hygieneSheetVisible = true
+                    },
                     onOpenSortSheet = { sortSheetVisible = true },
                     onNavigateToSettings = chromeActions.onNavigateToSettings,
                 )

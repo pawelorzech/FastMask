@@ -236,7 +236,12 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun refreshMaskedEmails() = syncCoordinator.refreshMaskedEmails()
 
-    fun refreshIfStale() = syncCoordinator.refreshIfStale()
+    fun refreshIfStale() {
+        derivationPipeline.refreshHygieneIfDue()
+        syncCoordinator.refreshIfStale()
+    }
+
+    fun refreshHygieneIfDue() = derivationPipeline.refreshHygieneIfDue()
 
     fun onSearchQueryChange(query: String) = derivationPipeline.onSearchQueryChange(query)
 
