@@ -159,4 +159,58 @@ class MaskHygieneAnalyzerTest {
         assertEquals(2, report.summary.dormantCount)
         assertTrue(report.hasFindings)
     }
+
+    @Test
+    fun `totalFlaggedCount deduplicates masks appearing in multiple buckets while preserving per-bucket counts`() {
+        val dormantTime = now.minusSeconds(200L * 86_400L)
+
+        // Single mask in both PENDING and UNLABELED.
+        val pendingUnlabeled = mask(
+            id = "m-pending-unlabeled",
+            state = EmailState.PENDING,
+            forDomain = null,
+            description = null,
+            createdAt = now.minusSeconds(3_600L),
+        )
+        // Single mask in both UNLABELED and DORMANT.
+        val dormantUnlabeled = mask(
+            id = "m-dormant-unlabeled",
+            state = EmailState.ENABLED,
+            forDomain = "",
+            description = "   ",
+            createdAt = dormantTime,
+        )
+        // Two masks sharing a domain: one is also PENDING, one is also DORMANT.
+        val dupPending = mask(
+            id = "m-dup-pending",
+            state = EmailState.PENDING,
+            forDomain = "https://shop.example.com",
+            createdAt = now.minusSeconds(7_200L),
+        )
+        val dupDormant = mask(
+            id = "m-dup-dormant",
+            state = EmailState.ENABLED,
+            forDomain = "www.shop.example.com",
+            createdAt = dormantTime,
+        )
+
+        val singleOverlapReport = MaskHygieneAnalyzer.analyze(listOf(pendingUnlabeled), now)
+        assertEquals(1, singleOverlapReport.summary.pendingCount)
+        assertEquals(1, singleOverlapReport.summary.unlabeledCount)
+        assertEquals(1, singleOverlapReport.summary.totalFlaggedCount)
+        assertTrue(singleOverlapReport.hasFindings)
+
+        val multiOverlapReport = MaskHygieneAnalyzer.analyze(
+            listOf(pendingUnlabeled, dormantUnlabeled, dupPending, dupDormant),
+            now,
+        )
+        assertEquals(2, multiOverlapReport.summary.pendingCount)
+        assertEquals(2, multiOverlapReport.summary.unlabeledCount)
+        assertEquals(1, multiOverlapReport.summary.duplicateDomainCount)
+        assertEquals(2, multiOverlapReport.summary.duplicateMaskCount)
+        assertEquals(2, multiOverlapReport.summary.dormantCount)
+        // Sum of per-bucket counts is 8, but only 4 distinct masks are flagged.
+        assertEquals(4, multiOverlapReport.summary.totalFlaggedCount)
+        assertTrue(multiOverlapReport.hasFindings)
+    }
 }

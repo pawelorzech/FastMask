@@ -23,12 +23,14 @@ data class MaskHygieneSummary(
     val duplicateDomainCount: Int = 0,
     val duplicateMaskCount: Int = 0,
     val dormantCount: Int = 0,
+    val totalFlaggedCount: Int = pendingCount + unlabeledCount + duplicateMaskCount + dormantCount,
 ) {
-    val totalFlaggedCount: Int
-        get() = pendingCount + unlabeledCount + duplicateMaskCount + dormantCount
-
     val hasFindings: Boolean
-        get() = pendingCount > 0 || unlabeledCount > 0 || duplicateDomainCount > 0 || dormantCount > 0
+        get() = totalFlaggedCount > 0 ||
+            pendingCount > 0 ||
+            unlabeledCount > 0 ||
+            duplicateDomainCount > 0 ||
+            dormantCount > 0
 }
 
 data class MaskHygieneReport(
@@ -43,6 +45,12 @@ data class MaskHygieneReport(
         duplicateDomainCount = duplicateDomains.size,
         duplicateMaskCount = duplicateDomains.sumOf { it.masks.size },
         dormantCount = dormant.size,
+        totalFlaggedCount = buildSet {
+            pending.forEach { add(it.id) }
+            unlabeled.forEach { add(it.id) }
+            duplicateDomains.forEach { group -> group.masks.forEach { add(it.id) } }
+            dormant.forEach { add(it.id) }
+        }.size,
     )
 
     val hasFindings: Boolean
