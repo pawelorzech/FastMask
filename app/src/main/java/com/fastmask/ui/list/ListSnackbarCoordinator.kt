@@ -94,6 +94,12 @@ internal fun rememberListSnackbarCoordinator(
         onResultConsumed(undo)
         pendingUndo = null
     }
+    LaunchedEffect(pendingStateUndo, uiState.pendingMutationIds) {
+        val undo = pendingStateUndo
+        if (undo != null && undo.id in uiState.pendingMutationIds) {
+            pendingStateUndo = null
+        }
+    }
     LaunchedEffect(pendingStateUndo) {
         val undo = pendingStateUndo ?: return@LaunchedEffect
         val message = when (undo.targetState) {

@@ -385,4 +385,40 @@ class MaskListSwipeUiTest {
         assertEquals(EmailState.ENABLED, repo.emails.first { it.id == "m2" }.state)
         assertEquals(EmailState.DELETED, repo.emails.first { it.id == "m1" }.state)
     }
+
+    @Test
+    fun startingSecondToggleOnSameMaskDismissesStaleUndoSnackbar() {
+        val gate = CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val viewModel = createViewModel(repo)
+        setListContent(viewModel)
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.emails.size == 1 }
+        composeRule.waitForIdle()
+
+        // First toggle succeeds and shows Undo snackbar.
+        composeRule.onNodeWithText("m1@fastmail.com").performTouchInput { swipeRight() }
+        composeRule.waitUntil(timeoutMillis = 5_000) { repo.emails.first().state == EmailState.DISABLED }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.list_disabled_snackbar)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.list_undo)).assertIsDisplayed()
+
+        // Start a second toggle on the same mask that parks in flight and will fail.
+        repo.beforeUpdate = { gate.await() }
+        repo.failure = IOException("offline")
+        composeRule.onNodeWithText("m1@fastmail.com").performTouchInput { swipeRight() }
+        composeRule.waitUntil(timeoutMillis = 5_000) { "m1" in viewModel.uiState.value.pendingMutationIds }
+        composeRule.waitForIdle()
+
+        // Stale Undo snackbar for m1 is dismissed immediately when the newer mutation starts.
+        composeRule.onNodeWithText(string(R.string.list_disabled_snackbar)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.list_undo)).assertDoesNotExist()
+
+        gate.complete(Unit)
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.pendingMutationIds.isEmpty() }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.error_network)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.list_undo)).assertDoesNotExist()
+    }
 }
