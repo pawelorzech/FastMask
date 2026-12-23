@@ -80,7 +80,7 @@ class AppLockStore(
     override suspend fun isAppLockEnabled(): Boolean = appLockEnabled.first()
 
     /** The startup decision: a lock value that cannot be determined starts the gate locked. */
-    suspend fun lockAtLaunch(): Boolean = runSuspendCatching { appLockEnabled.first() }.getOrElse { true }
+    override suspend fun lockAtLaunch(): Boolean = runSuspendCatching { appLockEnabled.first() }.getOrElse { true }
 }
 
 /**

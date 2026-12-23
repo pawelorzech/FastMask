@@ -21,7 +21,7 @@ sealed interface WorkspaceDetailPane {
 
 sealed interface PendingWorkspaceNavigation {
     data class SelectEmail(val emailId: String) : PendingWorkspaceNavigation
-    data object OpenCreate : PendingWorkspaceNavigation
+    data class OpenCreate(val forDomain: String? = null) : PendingWorkspaceNavigation
 }
 
 /**
@@ -64,14 +64,20 @@ class WorkspaceViewModel @Inject constructor(
     /**
      * Opens the create pane unless the active pane holds unsaved edits ([hasUnsavedChanges]),
      * in which case the switch waits for [confirmPendingNavigation] or [dismissPendingNavigation].
+     *
+     * When [forDomain] is non-null, requesting create while the create pane is already open
+     * still checks [hasUnsavedChanges] so a dirty draft is never silently overwritten.
+     *
+     * @return `true` if create opened immediately, `false` if navigation was queued or ignored.
      */
-    fun requestOpenCreate(hasUnsavedChanges: Boolean) {
-        if (_detailPane.value is WorkspaceDetailPane.Create) return
+    fun requestOpenCreate(hasUnsavedChanges: Boolean, forDomain: String? = null): Boolean {
+        if (_detailPane.value is WorkspaceDetailPane.Create && forDomain == null) return false
         if (hasUnsavedChanges && _detailPane.value != WorkspaceDetailPane.None) {
-            setPendingNavigation(PendingWorkspaceNavigation.OpenCreate)
-        } else {
-            openCreate()
+            setPendingNavigation(PendingWorkspaceNavigation.OpenCreate(forDomain = forDomain))
+            return false
         }
+        openCreate()
+        return true
     }
 
     /** Completes the pending pane switch after the caller has cleared any discarded draft. */
@@ -79,7 +85,7 @@ class WorkspaceViewModel @Inject constructor(
         when (val target = _pendingNavigation.value) {
             null -> return
             is PendingWorkspaceNavigation.SelectEmail -> selectEmail(target.emailId)
-            PendingWorkspaceNavigation.OpenCreate -> openCreate()
+            is PendingWorkspaceNavigation.OpenCreate -> openCreate()
         }
     }
 
@@ -113,14 +119,21 @@ class WorkspaceViewModel @Inject constructor(
             null -> {
                 savedStateHandle.remove<String>(KEY_PENDING_MODE)
                 savedStateHandle.remove<String>(KEY_PENDING_EMAIL_ID)
+                savedStateHandle.remove<String>(KEY_PENDING_FOR_DOMAIN)
             }
             is PendingWorkspaceNavigation.SelectEmail -> {
                 savedStateHandle[KEY_PENDING_MODE] = MODE_DETAIL
                 savedStateHandle[KEY_PENDING_EMAIL_ID] = target.emailId
+                savedStateHandle.remove<String>(KEY_PENDING_FOR_DOMAIN)
             }
-            PendingWorkspaceNavigation.OpenCreate -> {
+            is PendingWorkspaceNavigation.OpenCreate -> {
                 savedStateHandle[KEY_PENDING_MODE] = MODE_CREATE
                 savedStateHandle.remove<String>(KEY_PENDING_EMAIL_ID)
+                if (target.forDomain != null) {
+                    savedStateHandle[KEY_PENDING_FOR_DOMAIN] = target.forDomain
+                } else {
+                    savedStateHandle.remove<String>(KEY_PENDING_FOR_DOMAIN)
+                }
             }
         }
         _pendingNavigation.value = target
@@ -155,6 +168,7 @@ class WorkspaceViewModel @Inject constructor(
         const val KEY_EMAIL_ID = "ws_detail_email_id"
         const val KEY_PENDING_MODE = "ws_pending_nav_mode"
         const val KEY_PENDING_EMAIL_ID = "ws_pending_nav_email_id"
+        const val KEY_PENDING_FOR_DOMAIN = "ws_pending_nav_for_domain"
 
         const val MODE_NONE = "none"
         const val MODE_DETAIL = "detail"
@@ -175,7 +189,9 @@ class WorkspaceViewModel @Inject constructor(
                 MODE_DETAIL -> handle.get<String>(KEY_PENDING_EMAIL_ID)
                     ?.takeIf { it.isNotBlank() }
                     ?.let { PendingWorkspaceNavigation.SelectEmail(it) }
-                MODE_CREATE -> PendingWorkspaceNavigation.OpenCreate
+                MODE_CREATE -> PendingWorkspaceNavigation.OpenCreate(
+                    forDomain = handle.get<String>(KEY_PENDING_FOR_DOMAIN),
+                )
                 else -> null
             }
     }
