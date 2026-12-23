@@ -1,6 +1,16 @@
 package com.fastmask.ui.list
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +37,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -60,6 +71,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.domain.hygiene.MaskHygieneBucket
@@ -128,6 +141,7 @@ internal fun MaskHygieneBottomSheet(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun MaskHygieneSheetContent(
     report: MaskHygieneReport,
@@ -186,6 +200,16 @@ internal fun MaskHygieneSheetContent(
     val closeLabel = stringResource(R.string.action_close)
     val selectedStateLabel = stringResource(R.string.list_hygiene_selected_state)
     val notSelectedStateLabel = stringResource(R.string.list_hygiene_not_selected_state)
+    val motion = MaterialTheme.motionScheme
+    val bucketEnterEffects = motion.defaultEffectsSpec<Float>()
+    val bucketExitEffects = motion.fastEffectsSpec<Float>()
+    val bucketEnterSpatial = motion.defaultSpatialSpec<IntOffset>()
+    val bucketExitSpatial = motion.fastSpatialSpec<IntOffset>()
+    val bucketSizeSpec = motion.defaultSpatialSpec<IntSize>()
+    val footerExpandSpatial = motion.defaultSpatialSpec<IntSize>()
+    val footerShrinkSpatial = motion.fastSpatialSpec<IntSize>()
+    val footerEnterEffects = motion.defaultEffectsSpec<Float>()
+    val footerExitEffects = motion.fastEffectsSpec<Float>()
 
     Column(
         modifier = modifier
@@ -256,142 +280,175 @@ internal fun MaskHygieneSheetContent(
             }
         }
 
-        Text(
-            text = stringResource(selectedBucket.descriptionRes),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = ListGutter, vertical = 8.dp),
-        )
-
-        if (activeBucketMasks.isNotEmpty()) {
-            val selectAllLabel = stringResource(
-                if (allBucketSelected) R.string.list_selection_deselect_all else R.string.list_selection_select_all,
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ListGutter),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = if (selectedIds.isNotEmpty()) {
-                        pluralStringResource(R.plurals.list_selection_count, selectedIds.size, selectedIds.size)
-                    } else {
-                        ""
-                    },
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                TextButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                        selectedIds = if (allBucketSelected) emptySet() else activeBucketIds
-                    },
-                    enabled = !isBulkUpdating,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("hygiene_select_all")
-                        .semantics { contentDescription = selectAllLabel },
-                ) {
-                    Text(selectAllLabel)
+        AnimatedContent(
+            targetState = selectedBucket,
+            transitionSpec = {
+                val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                val enter = fadeIn(bucketEnterEffects) + slideInHorizontally(bucketEnterSpatial) { width ->
+                    direction * (width / 10)
                 }
-            }
-        }
-
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-        if (activeBucketMasks.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ListGutter, vertical = 32.dp)
-                    .testTag("hygiene_empty_bucket"),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.CheckCircle,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(32.dp),
+                val exit = fadeOut(bucketExitEffects) + slideOutHorizontally(bucketExitSpatial) { width ->
+                    -direction * (width / 10)
+                }
+                (enter togetherWith exit).using(
+                    SizeTransform(clip = false) { _, _ -> bucketSizeSpec },
                 )
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false),
+            label = "hygieneBucketContent",
+        ) { bucket ->
+            val bucketMasks = remember(report, bucket) { report.masksIn(bucket) }
+            val bucketIds = remember(bucketMasks) {
+                bucketMasks.mapTo(LinkedHashSet(bucketMasks.size)) { it.id }
+            }
+            val bucketAllSelected = bucketIds.isNotEmpty() && bucketIds.all { it in selectedIds }
+
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = stringResource(R.string.list_hygiene_empty_bucket),
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = stringResource(bucket.descriptionRes),
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = ListGutter, vertical = 8.dp),
                 )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f, fill = false)
-                    .heightIn(max = 400.dp)
-                    .testTag("hygiene_mask_list"),
-            ) {
-                if (selectedBucket == MaskHygieneBucket.DUPLICATE_DOMAINS) {
-                    report.duplicateDomains.forEach { group ->
-                        item(key = "host_${group.host}") {
-                            val headerLabel = stringResource(
-                                R.string.list_hygiene_bucket_chip_label,
-                                group.host,
-                                group.masks.size,
-                            )
-                            Text(
-                                text = headerLabel,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = ListGutter, end = ListGutter, top = 12.dp, bottom = 4.dp)
-                                    .testTag("hygiene_duplicate_host_${group.host}")
-                                    .semantics { heading() },
-                            )
-                        }
-                        items(
-                            items = group.masks,
-                            key = { mask -> "dup_${group.host}_${mask.id}" },
-                        ) { mask ->
-                            HygieneMaskRow(
-                                email = mask,
-                                isChecked = mask.id in selectedIds,
-                                onToggleChecked = {
-                                    selectedIds = if (mask.id in selectedIds) {
-                                        selectedIds - mask.id
-                                    } else {
-                                        selectedIds + mask.id
-                                    }
-                                },
-                                onOpen = { onOpenMask(mask) },
-                            )
+
+                if (bucketMasks.isNotEmpty()) {
+                    val selectAllLabel = stringResource(
+                        if (bucketAllSelected) R.string.list_selection_deselect_all else R.string.list_selection_select_all,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = ListGutter),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = if (selectedIds.isNotEmpty()) {
+                                pluralStringResource(R.plurals.list_selection_count, selectedIds.size, selectedIds.size)
+                            } else {
+                                ""
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        TextButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                                selectedIds = if (bucketAllSelected) emptySet() else bucketIds
+                            },
+                            enabled = !isBulkUpdating,
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("hygiene_select_all")
+                                .semantics { contentDescription = selectAllLabel },
+                        ) {
+                            Text(selectAllLabel)
                         }
                     }
-                } else {
-                    items(
-                        items = activeBucketMasks,
-                        key = { mask -> "${selectedBucket.name}_${mask.id}" },
-                    ) { mask ->
-                        HygieneMaskRow(
-                            email = mask,
-                            isChecked = mask.id in selectedIds,
-                            onToggleChecked = {
-                                selectedIds = if (mask.id in selectedIds) {
-                                    selectedIds - mask.id
-                                } else {
-                                    selectedIds + mask.id
-                                }
-                            },
-                            onOpen = { onOpenMask(mask) },
+                }
+
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                if (bucketMasks.isEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = ListGutter, vertical = 32.dp)
+                            .testTag("hygiene_empty_bucket"),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(32.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.list_hygiene_empty_bucket),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
                         )
                     }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .heightIn(max = 400.dp)
+                            .testTag("hygiene_mask_list"),
+                    ) {
+                        if (bucket == MaskHygieneBucket.DUPLICATE_DOMAINS) {
+                            report.duplicateDomains.forEach { group ->
+                                item(key = "host_${group.host}") {
+                                    val headerLabel = stringResource(
+                                        R.string.list_hygiene_bucket_chip_label,
+                                        group.host,
+                                        group.masks.size,
+                                    )
+                                    Text(
+                                        text = headerLabel,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = ListGutter, end = ListGutter, top = 12.dp, bottom = 4.dp)
+                                            .testTag("hygiene_duplicate_host_${group.host}")
+                                            .semantics { heading() },
+                                    )
+                                }
+                                items(
+                                    items = group.masks,
+                                    key = { mask -> "dup_${group.host}_${mask.id}" },
+                                ) { mask ->
+                                    HygieneMaskRow(
+                                        email = mask,
+                                        isChecked = mask.id in selectedIds,
+                                        onToggleChecked = {
+                                            selectedIds = if (mask.id in selectedIds) {
+                                                selectedIds - mask.id
+                                            } else {
+                                                selectedIds + mask.id
+                                            }
+                                        },
+                                        onOpen = { onOpenMask(mask) },
+                                    )
+                                }
+                            }
+                        } else {
+                            items(
+                                items = bucketMasks,
+                                key = { mask -> "${bucket.name}_${mask.id}" },
+                            ) { mask ->
+                                HygieneMaskRow(
+                                    email = mask,
+                                    isChecked = mask.id in selectedIds,
+                                    onToggleChecked = {
+                                        selectedIds = if (mask.id in selectedIds) {
+                                            selectedIds - mask.id
+                                        } else {
+                                            selectedIds + mask.id
+                                        }
+                                    },
+                                    onOpen = { onOpenMask(mask) },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
 
-        if (selectedIds.isNotEmpty()) {
+        AnimatedVisibility(
+            visible = selectedIds.isNotEmpty(),
+            enter = expandVertically(footerExpandSpatial) + fadeIn(footerEnterEffects),
+            exit = shrinkVertically(footerShrinkSpatial) + fadeOut(footerExitEffects),
+            label = "hygieneBulkFooter",
+        ) {
             HygieneBulkFooter(
                 canDisable = canDisable,
                 canArchive = canArchive,

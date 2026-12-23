@@ -305,4 +305,52 @@ class MaskHygieneBottomSheetUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("hygiene_audit_sheet").assertDoesNotExist()
     }
+
+    @Test
+    fun switchingBucketsAndTogglingSelectionTransitionsContentAndBulkFooter() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val masks = listOf(
+            mask("p1", email = "pending@fastmail.com", state = EmailState.PENDING, forDomain = "pending.com", createdAt = now.minusSeconds(20 * 86_400L)),
+        )
+        val report = MaskHygieneAnalyzer.analyze(masks, now)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskHygieneSheetContent(
+                    report = report,
+                    isBulkUpdating = false,
+                    isOffline = false,
+                    onOpenMask = {},
+                    onBulkDisable = {},
+                    onBulkArchive = {},
+                    onClose = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Populated Pending bucket initially shows mask list and no bulk footer.
+        composeRule.onNodeWithTag("hygiene_mask_list").assertIsDisplayed()
+        composeRule.onNodeWithTag("hygiene_bulk_bar").assertDoesNotExist()
+
+        // Selecting a mask animates HygieneBulkFooter in; deselecting animates it out.
+        composeRule.onNodeWithTag("hygiene_checkbox_p1").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_bulk_bar").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("hygiene_checkbox_p1").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_bulk_bar").assertDoesNotExist()
+
+        // Switching to an empty bucket transitions to hygiene_empty_bucket; switching back restores the list.
+        composeRule.onNodeWithTag("hygiene_bucket_dormant").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_empty_bucket").assertIsDisplayed()
+        composeRule.onNodeWithTag("hygiene_mask_list").assertDoesNotExist()
+
+        composeRule.onNodeWithTag("hygiene_bucket_pending").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_mask_list").assertIsDisplayed()
+        composeRule.onNodeWithTag("hygiene_empty_bucket").assertDoesNotExist()
+    }
 }
