@@ -274,7 +274,8 @@ internal fun MaskRow(
             }
             // The avatar's color is the only visual cue for the state; say it in normal mode.
             // In selection mode, SegmentedRow's Role.Checkbox toggleable semantics announce checked state,
-            // while maskStateDescription is merged as accessible text in supporting so pinned/state remain announced.
+            // while maskStateDescription is merged as accessible text in headline so pinned/state remain
+            // announced without forcing a non-null supporting slot (which changes minHeight).
             .then(
                 if (!selectionMode) {
                     Modifier.semantics {
@@ -359,22 +360,13 @@ internal fun MaskRow(
                 )
             }
         },
-        supporting = if (supporting.isNotEmpty() || selectionMode) {
+        supporting = if (supporting.isNotEmpty()) {
             {
-                if (supporting.isNotEmpty()) {
-                    Text(
-                        text = supporting,
-                        maxLines = if (largeFont) 3 else 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                if (selectionMode) {
-                    Spacer(
-                        modifier = Modifier.semantics {
-                            text = AnnotatedString(maskStateDescription)
-                        },
-                    )
-                }
+                Text(
+                    text = supporting,
+                    maxLines = if (largeFont) 3 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         } else {
             null
@@ -476,6 +468,13 @@ internal fun MaskRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+            if (selectionMode) {
+                Spacer(
+                    modifier = Modifier.semantics {
+                        text = AnnotatedString(maskStateDescription)
+                    },
+                )
             }
         },
     )
