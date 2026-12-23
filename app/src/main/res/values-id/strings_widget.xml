@@ -23,4 +23,8 @@
     <string name="settings_widget_addresses_app_lock">Alamat tetap tersembunyi selama kunci aplikasi aktif</string>
     <string name="widget_hidden_title">Alamat disembunyikan</string>
     <string name="widget_hidden_subtitle">Anda bisa mengaktifkan daftar di setelan FastMask.</string>
+    <string name="widget_updated_label">Diperbarui %1$s</string>
+    <string name="widget_refreshing_cd">Menyegarkan mask</string>
+    <string name="widget_mask_unavailable_toast">Mask tidak lagi tersedia</string>
+    <string name="widget_copy_failed_toast">Tidak dapat menyalin alamat</string>
 </resources>
