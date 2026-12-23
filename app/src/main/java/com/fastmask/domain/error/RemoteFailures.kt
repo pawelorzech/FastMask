@@ -24,18 +24,31 @@ open class RequestRejectedException(
 ) : Exception(message, cause)
 
 /**
+ * Local pre-request validation rejected the request before it was sent to the server
+ * (such as an invalid web origin or untrusted session URL). Extends
+ * [IllegalArgumentException] for caller compatibility while remaining distinct from
+ * `kotlinx.serialization.SerializationException` and other response-decoding errors.
+ */
+class InvalidRequestException(
+    message: String,
+    cause: Throwable? = null,
+) : IllegalArgumentException(message, cause)
+
+/**
  * Returns `true` only when [this] represents a definitive rejection where the server
  * did not commit a create/mutation (auth rejection, rate limit, explicit JMAP
- * rejection, missing scope, or local validation failure). Transport timeouts, 5xx
- * server errors, and response-decoding failures return `false` because the server may
- * have already committed the change.
+ * rejection, missing scope, or verified local pre-request validation failure).
+ * Transport timeouts, 5xx server errors, and response-decoding failures (including
+ * `kotlinx.serialization.SerializationException`, which extends
+ * [IllegalArgumentException]) return `false` because the server may have already
+ * committed the change.
  */
 fun Throwable.isDefinitiveRejection(): Boolean = when (this) {
     is AuthRejectedException,
     is RateLimitedException,
     is RequestRejectedException,
     is MaskedEmailScopeMissingException,
-    is IllegalArgumentException,
+    is InvalidRequestException,
     -> true
     else -> false
 }

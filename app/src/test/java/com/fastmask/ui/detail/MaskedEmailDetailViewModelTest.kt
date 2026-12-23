@@ -5,10 +5,13 @@ package com.fastmask.ui.detail
 import androidx.lifecycle.SavedStateHandle
 import com.fastmask.R
 import com.fastmask.data.api.JmapException
+import com.fastmask.data.api.MaskedEmailDto
 import com.fastmask.domain.error.AuthRejectedException
+import com.fastmask.domain.error.InvalidRequestException
 import com.fastmask.domain.error.RateLimitedException
 import com.fastmask.domain.error.ServerErrorException
 import com.fastmask.domain.model.CreateMaskedEmailParams
+import com.fastmask.domain.model.normalized
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
@@ -27,6 +30,11 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
@@ -41,6 +49,8 @@ class MaskedEmailDetailViewModelTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
+
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true; explicitNulls = false }
 
     private fun vm(
         repo: FakeMaskedEmailRepository,
@@ -1392,6 +1402,19 @@ class MaskedEmailDetailViewModelTest {
             UiError(R.string.error_auth, UiErrorAction.REAUTHENTICATE),
             viewModel.uiState.value.rotation.error,
         )
+
+        val validationError = CreateMaskedEmailParams(forDomain = "ftp://example.com").normalized().exceptionOrNull()!!
+        assertTrue(validationError is InvalidRequestException)
+        repo.createFailure = validationError
+        viewModel.confirmRotate()
+        advanceUntilIdle()
+
+        assertEquals(3, repo.createCalls)
+        assertEquals(false, viewModel.uiState.value.rotation.creationOutcomeUnknown)
+        assertEquals(
+            UiError(R.string.email_detail_rotate_error_create, UiErrorAction.RETRY),
+            viewModel.uiState.value.rotation.error,
+        )
     }
 
     @Test
@@ -1449,9 +1472,16 @@ class MaskedEmailDetailViewModelTest {
 
     @Test
     fun `server error and malformed response on create surface unknown outcome and block retry`() = runTest {
+        val decodingFailure = runCatching {
+            json.decodeFromJsonElement<MaskedEmailDto>(buildJsonObject { put("id", "m9") })
+        }.exceptionOrNull()!!
+        assertTrue("expected SerializationException, got $decodingFailure", decodingFailure is SerializationException)
+
         for (ambiguousError in listOf(
             ServerErrorException(),
             IllegalStateException("Created email not found in response"),
+            decodingFailure,
+            IllegalArgumentException("unexpected parser error"),
         )) {
             val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED))).apply {
                 createFailure = ambiguousError
@@ -1476,6 +1506,41 @@ class MaskedEmailDetailViewModelTest {
 
             assertEquals(1, repo.createCalls)
         }
+    }
+
+    @Test
+    fun `committed create followed by malformed created dto SerializationException blocks duplicate retry`() = runTest {
+        val decodingFailure = runCatching {
+            json.decodeFromJsonElement<MaskedEmailDto>(buildJsonObject { put("id", "m9") })
+        }.exceptionOrNull()!!
+        assertTrue(decodingFailure is SerializationException)
+
+        val inner = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val repo = CommitThenFailCreateRepository(inner) { decodingFailure }
+        val viewModel = MaskedEmailDetailViewModel(
+            SavedStateHandle(mapOf("emailId" to "m1")),
+            repo,
+            FakePinnedMasksRepository(),
+        )
+        advanceUntilIdle()
+
+        viewModel.openRotateSheet()
+        viewModel.confirmRotate()
+        advanceUntilIdle()
+
+        assertEquals(1, inner.createCalls)
+        assertEquals(2, inner.emails.size)
+        assertTrue(viewModel.uiState.value.rotation.creationOutcomeUnknown)
+        assertEquals(
+            UiError(R.string.email_detail_rotate_error_unknown_outcome, UiErrorAction.NONE),
+            viewModel.uiState.value.rotation.error,
+        )
+
+        viewModel.confirmRotate()
+        advanceUntilIdle()
+
+        assertEquals(1, inner.createCalls)
+        assertEquals(2, inner.emails.size)
     }
 
     @Test
