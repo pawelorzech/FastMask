@@ -54,14 +54,14 @@ class MaskedEmailAddressTruncationSemanticsTest {
 
     @Test
     fun metadataValuesAreNotEllipsizedAtLargeFont() {
-        val email = mask(longAddress, note = longValue).copy(url = longValue, forDomain = longValue)
+        val email = mask(longAddress, note = longValue).copy(createdBy = longValue)
         compose.setContent {
             WithFontScale(2f) {
-                Box(Modifier.width(360.dp)) { ReadFields(email) }
+                Box(Modifier.width(360.dp)) { DetailMetadata(email) }
             }
         }
 
-        // The description, domain and url rows all show the same long value.
+        // The read-only metadata row shows the long creator value without ellipsizing.
         compose.onAllNodes(hasText(longValue), useUnmergedTree = true)
             .fetchSemanticsNodes()
             .also { check(it.isNotEmpty()) { "no metadata row showed the value" } }

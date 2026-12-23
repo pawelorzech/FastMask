@@ -139,6 +139,7 @@ fun MaskUrlField(
     label: String,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    onDone: (() -> Unit)? = null,
 ) = MaskField(
     value = value,
     onValueChange = onValueChange,
@@ -146,6 +147,7 @@ fun MaskUrlField(
     placeholder = stringResource(R.string.mask_field_url_placeholder),
     enabled = enabled,
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+    keyboardActions = KeyboardActions(onDone = onDone?.let { action -> { action() } }),
     modifier = modifier,
 )
 
