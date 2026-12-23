@@ -64,11 +64,10 @@ internal fun groupMasksForSort(
     if (selectedFilter != EmailFilter.PINNED && pinnedIds.isNotEmpty()) {
         val (pinned, unpinned) = emails.partition { it.state != EmailState.DELETED && it.id in pinnedIds }
         if (pinned.isNotEmpty()) {
-            val pinnedSorted = if (pinned.size > 1) pinned.sortedWith(sort.comparator()) else pinned
             val pinnedSection = MaskListSection(
                 key = "pinned",
                 titleRes = R.string.list_section_pinned,
-                items = pinnedSorted,
+                items = pinned,
             )
             return if (unpinned.isEmpty()) {
                 listOf(pinnedSection)
