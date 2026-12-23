@@ -18,6 +18,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.AppLockSetting
+import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.WatchedMaskAlertNotifier
 import com.fastmask.testutil.FakeAppLockSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
@@ -92,7 +93,7 @@ class WatchedMaskSyncEngineTest {
 
         assertEquals(WatchSyncOutcome.SUCCESS, outcome)
         assertEquals(1, scheduler.cancelCalls)
-        assertEquals(1, watchedRepo.clearCalls)
+        assertEquals(0, watchedRepo.clearCalls)
         assertEquals(0, repo.getCalls)
         assertTrue(notifier.posted.isEmpty())
     }
@@ -370,5 +371,109 @@ class WatchedMaskSyncEngineTest {
             listOf("cancelAllAlerts"),
             events,
         )
+    }
+
+    @Test
+    fun `non-account worker gated before cleanup preserves B watch and schedule after B signs in`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        var storedToken: String? = null
+        val tokenStorage = mockk<TokenStorage> {
+            every { hasToken() } answers { storedToken != null }
+            every { getToken() } answers { storedToken }
+            every { saveToken(any()) } answers { storedToken = firstArg() }
+            every { clearToken() } answers { storedToken = null }
+        }
+        val jmapApi = mockk<JmapApi> {
+            justRun { clearSession() }
+            coEvery { getSession(any()) } returns Result.success(mockk(relaxed = true))
+        }
+        var storedDemo = false
+        val sessionStore = mockk<SessionStore> {
+            coEvery { isDemo() } answers { storedDemo }
+            coEvery { startDemo() } answers { storedDemo = true }
+            coEvery { endDemo() } answers { storedDemo = false }
+            every { tutorialCompleted } returns flowOf(false)
+            coJustRun { completeTutorial() }
+        }
+        val watchedDataStore = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { File(temp.newFolder("ds-non-account"), "watched.preferences_pb") },
+        )
+        val watchedStore = WatchedMasksStore(watchedDataStore)
+        val scheduler = FakeWatchedMaskSyncScheduler()
+        val notifier = FakeWatchedMaskAlertNotifier()
+        val cacheDir = temp.newFolder("export-cache-non-account")
+        val mockContext = mockk<Context> { every { this@mockk.cacheDir } returns cacheDir }
+        val sessionRepo = SessionRepositoryImpl(
+            tokenStorage = tokenStorage,
+            jmapApi = jmapApi,
+            store = sessionStore,
+            demoRepository = DemoMaskedEmailRepositoryImpl(),
+            exportCache = ExportCache(mockContext, dispatcher),
+            maskCache = mockk<MaskedEmailCache>(relaxed = true),
+            pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true),
+            watchedMasksStore = watchedStore,
+            watchedMaskSyncScheduler = scheduler,
+            watchedMaskAlertNotifier = notifier,
+            widgetSetting = FakeWidgetSetting(),
+            ioDispatcher = dispatcher,
+        )
+        val watchedRepo = WatchedMasksRepositoryImpl(
+            store = watchedStore,
+            tokenStorage = tokenStorage,
+            sessionRepository = sessionRepo,
+            watchSettings = FakeWatchSettings(),
+            syncScheduler = scheduler,
+            ioDispatcher = dispatcher,
+        )
+
+        val nonAccountObserved = CompletableDeferred<Unit>()
+        val releaseStaleWorker = CompletableDeferred<Unit>()
+        val gatedSessionRepo = object : SessionRepository by sessionRepo {
+            override suspend fun current(): Session {
+                val result = sessionRepo.current()
+                if (result != Session.ACCOUNT) {
+                    nonAccountObserved.complete(Unit)
+                    releaseStaleWorker.await()
+                }
+                return result
+            }
+        }
+        val emailRepo = FakeMaskedEmailRepository()
+        val engine = WatchedMaskSyncEngine(
+            sessionRepository = gatedSessionRepo,
+            watchedMasksRepository = watchedRepo,
+            maskedEmailRepository = emailRepo,
+            appLockSetting = FakeAppLockSetting(enabled = false),
+            syncScheduler = scheduler,
+            alertNotifier = notifier,
+        )
+
+        val syncJob = launch {
+            assertEquals(WatchSyncOutcome.SUCCESS, engine.run())
+        }
+        nonAccountObserved.await()
+
+        // While the stale worker is paused after observing SIGNED_OUT, account B signs in
+        // and adds a watched mask (which schedules periodic sync).
+        assertTrue(sessionRepo.signIn("token-b").isSuccess)
+        watchedRepo.setWatched("mask-b", true, lastMessageAt = t1)
+        val cancelsBeforeRelease = scheduler.cancelCalls
+
+        releaseStaleWorker.complete(Unit)
+        syncJob.join()
+
+        assertEquals(
+            "Stale non-account worker must not erase account B's watched masks",
+            mapOf("mask-b" to t1.toEpochMilli()),
+            watchedRepo.currentWatermarks(),
+        )
+        assertEquals(
+            "Stale non-account worker must not cancel account B's newly scheduled work",
+            cancelsBeforeRelease,
+            scheduler.cancelCalls,
+        )
+        assertEquals(1, scheduler.scheduledIntervals.size)
+        assertEquals(0, emailRepo.getCalls)
     }
 }

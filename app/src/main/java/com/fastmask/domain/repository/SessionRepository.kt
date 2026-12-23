@@ -34,6 +34,19 @@ interface SessionRepository {
         null
     }
 
+    /**
+     * Runs [block] under the account-transition lock only if the active session is
+     * not [Session.ACCOUNT] and its generation still equals [expectedGeneration].
+     */
+    suspend fun <T> runIfNotAccount(
+        expectedGeneration: Long,
+        block: suspend () -> T,
+    ): T? = if (current() != Session.ACCOUNT && accountGeneration == expectedGeneration) {
+        block()
+    } else {
+        null
+    }
+
     suspend fun signIn(token: String): Result<Unit>
 
     /** Starts the demo from its seed list. Throws if the mode could not be stored. */

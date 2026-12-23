@@ -68,7 +68,11 @@ class WatchedMaskDisableHandler internal constructor(
         val snapshot = watchedMasksRepository.currentAccountSnapshot()
         if (snapshot == null || snapshot.owner != accountOwner || maskId !in snapshot.watermarks) {
             disableTokenStore.consume(nonce = nonce, maskId = maskId, owner = accountOwner)
-            alertNotifier.cancelAlert(maskId = maskId, accountOwner = accountOwner)
+            if (snapshot != null) {
+                watchedMasksRepository.runIfCurrentAccount(snapshot.owner, snapshot.generation) {
+                    alertNotifier.cancelAlert(maskId = maskId, accountOwner = accountOwner)
+                }
+            }
             return WatchDisableOutcome.REJECTED_STALE
         }
 
@@ -124,11 +128,12 @@ class WatchedMaskDisableHandler internal constructor(
         }
 
         when (outcome) {
-            WatchDisableOutcome.DISABLED -> {
-                alertNotifier.cancelAlert(maskId = maskId, accountOwner = accountOwner)
-            }
-            WatchDisableOutcome.REJECTED_STALE -> {
-                alertNotifier.cancelAlert(maskId = maskId, accountOwner = accountOwner)
+            WatchDisableOutcome.DISABLED,
+            WatchDisableOutcome.REJECTED_STALE,
+            -> {
+                watchedMasksRepository.runIfCurrentAccount(snapshot.owner, snapshot.generation) {
+                    alertNotifier.cancelAlert(maskId = maskId, accountOwner = accountOwner)
+                }
             }
             WatchDisableOutcome.FAILED,
             WatchDisableOutcome.UNCONFIRMED,

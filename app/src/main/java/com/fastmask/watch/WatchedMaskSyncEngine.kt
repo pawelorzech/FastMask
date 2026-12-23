@@ -33,8 +33,10 @@ class WatchedMaskSyncEngine @Inject constructor(
 ) {
     suspend fun run(): WatchSyncOutcome {
         if (sessionRepository.current() != Session.ACCOUNT) {
-            runSuspendCatching { watchedMasksRepository.clear() }
-            syncScheduler.cancel()
+            val generation = sessionRepository.accountGeneration
+            sessionRepository.runIfNotAccount(generation) {
+                syncScheduler.cancel()
+            }
             return WatchSyncOutcome.SUCCESS
         }
 

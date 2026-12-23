@@ -424,4 +424,193 @@ class WatchedMaskDisableReceiverTest {
         val remainingText = remaining.single().extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
         assertTrue("Account B's notification must remain untouched", remainingText.contains("b.example"))
     }
+
+    @Test
+    fun `same-token re-login with new same-mask alert before stale action completes preserves new alert`() = runTest {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val notificationManager = app.getSystemService(NotificationManager::class.java)!!
+        val dispatcher = StandardTestDispatcher(testScheduler)
+
+        var storedToken: String? = null
+        val tokenStorage = mockk<TokenStorage> {
+            every { hasToken() } answers { storedToken != null }
+            every { getToken() } answers { storedToken }
+            every { saveToken(any()) } answers { storedToken = firstArg() }
+            every { clearToken() } answers { storedToken = null }
+        }
+        val updateInFlight = CompletableDeferred<Unit>()
+        val releaseUpdate = CompletableDeferred<Unit>()
+        val jmapApi = mockk<JmapApi> {
+            justRun { clearSession() }
+            coEvery { getSession(any()) } returns Result.success(mockk(relaxed = true))
+            coEvery { updateMaskedEmail(any(), any(), any()) } coAnswers {
+                updateInFlight.complete(Unit)
+                releaseUpdate.await()
+                Result.success(null)
+            }
+        }
+        var storedDemo = false
+        val sessionStore = mockk<SessionStore> {
+            coEvery { isDemo() } answers { storedDemo }
+            coEvery { startDemo() } answers { storedDemo = true }
+            coEvery { endDemo() } answers { storedDemo = false }
+            every { tutorialCompleted } returns flowOf(false)
+            coJustRun { completeTutorial() }
+        }
+        val watchedDataStore = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { File(temp.newFolder("ds-same-token"), "watched.preferences_pb") },
+        )
+        val watchedStore = WatchedMasksStore(watchedDataStore)
+        val tokenStore = WatchDisableTokenStore()
+        val realNotifier = WatchedMaskNotifier(app, QuickMaskNonceStore(), tokenStore)
+        val scheduler = FakeWatchedMaskSyncScheduler()
+        val sessionRepo = SessionRepositoryImpl(
+            tokenStorage = tokenStorage,
+            jmapApi = jmapApi,
+            store = sessionStore,
+            demoRepository = DemoMaskedEmailRepositoryImpl(),
+            exportCache = ExportCache(app, dispatcher),
+            maskCache = mockk<MaskedEmailCache>(relaxed = true),
+            pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true),
+            watchedMasksStore = watchedStore,
+            watchedMaskSyncScheduler = scheduler,
+            watchedMaskAlertNotifier = realNotifier,
+            widgetSetting = FakeWidgetSetting(),
+            ioDispatcher = dispatcher,
+        )
+        val watchedRepo = WatchedMasksRepositoryImpl(
+            store = watchedStore,
+            tokenStorage = tokenStorage,
+            sessionRepository = sessionRepo,
+            watchSettings = FakeWatchSettings(),
+            syncScheduler = scheduler,
+            ioDispatcher = dispatcher,
+        )
+        val realEmailRepo = MaskedEmailRepositoryImpl(
+            jmapApi = jmapApi,
+            tokenStorage = tokenStorage,
+            cache = mockk<MaskedEmailCache>(relaxed = true),
+            ioDispatcher = dispatcher,
+            appScope = backgroundScope,
+            reviewTrigger = object : ReviewTrigger {
+                override suspend fun onMaskCreated() = Unit
+            },
+            sessionRepository = sessionRepo,
+        )
+        val realDispatcher = MaskedEmailRepositoryDispatcher(
+            realRepo = realEmailRepo,
+            demoRepo = DemoMaskedEmailRepositoryImpl(),
+            sessionRepository = sessionRepo,
+        )
+
+        val sameToken = "token-same-account"
+        val owner = sameToken.sha256Hex()
+
+        // Session 1: sign in, watch "shared-mask", post alert 1, start disable (pauses mid-HTTP).
+        assertTrue(sessionRepo.signIn(sameToken).isSuccess)
+        watchedRepo.setWatched("shared-mask", true)
+        assertTrue(
+            realNotifier.showActivityAlert(
+                mask = mask("shared-mask", forDomain = "old-session.example", state = EmailState.ENABLED),
+                appLockEnabled = false,
+                accountOwner = owner,
+            ),
+        )
+        val nonce1 = shadowOf(
+            shadowOf(notificationManager).allNotifications.single().actions.first {
+                it.title.toString() == app.getString(com.fastmask.R.string.watch_alert_action_disable)
+            }.actionIntent,
+        ).savedIntent.getStringExtra(EXTRA_WATCH_DISABLE_NONCE)!!
+
+        val handler = WatchedMaskDisableHandler(
+            watchedMasksRepository = watchedRepo,
+            maskedEmailRepository = realDispatcher,
+            appLockSetting = FakeAppLockSetting(enabled = false),
+            alertNotifier = realNotifier,
+            disableTokenStore = tokenStore,
+            timeoutMs = WatchedMaskDisableHandler.DEFAULT_DISABLE_TIMEOUT_MS,
+        )
+
+        val disabledDeferred = async {
+            handler.handleDisable(maskId = "shared-mask", accountOwner = owner, nonce = nonce1)
+        }
+        updateInFlight.await()
+
+        // Sign out and sign back in with the SAME token (identical owner hash, new generation),
+        // re-watch the same mask, and post a new alert for the new session.
+        sessionRepo.signOut()
+        assertTrue(sessionRepo.signIn(sameToken).isSuccess)
+        watchedRepo.setWatched("shared-mask", true)
+        assertTrue(
+            realNotifier.showActivityAlert(
+                mask = mask("shared-mask", forDomain = "new-session.example", state = EmailState.ENABLED),
+                appLockEnabled = false,
+                accountOwner = owner,
+            ),
+        )
+
+        // Release the stale gen-1 DISABLED completion and verify the new session's alert survives.
+        releaseUpdate.complete(Unit)
+        assertEquals(WatchDisableOutcome.DISABLED, disabledDeferred.await())
+
+        val afterDisabled = shadowOf(notificationManager).allNotifications
+        assertEquals("New session's alert must not be cancelled by stale DISABLED completion", 1, afterDisabled.size)
+        val afterDisabledText = afterDisabled.single().extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        assertTrue(afterDisabledText.contains("new-session.example"))
+
+        // Also verify the REJECTED_STALE path on same-token re-login: pause before mutation acquires token.
+        val nonce2 = shadowOf(
+            afterDisabled.single().actions.first {
+                it.title.toString() == app.getString(com.fastmask.R.string.watch_alert_action_disable)
+            }.actionIntent,
+        ).savedIntent.getStringExtra(EXTRA_WATCH_DISABLE_NONCE)!!
+        val preMutationEntered = CompletableDeferred<Unit>()
+        val releasePreMutation = CompletableDeferred<Unit>()
+        val gatedRepo = object : MaskedEmailRepository by realDispatcher {
+            override suspend fun updateMaskedEmailForAccount(
+                id: String,
+                params: UpdateMaskedEmailParams,
+                expectedOwner: String,
+                expectedGeneration: Long,
+            ): Result<MaskedEmail?> {
+                preMutationEntered.complete(Unit)
+                releasePreMutation.await()
+                return realDispatcher.updateMaskedEmailForAccount(id, params, expectedOwner, expectedGeneration)
+            }
+        }
+        val gatedHandler = WatchedMaskDisableHandler(
+            watchedMasksRepository = watchedRepo,
+            maskedEmailRepository = gatedRepo,
+            appLockSetting = FakeAppLockSetting(enabled = false),
+            alertNotifier = realNotifier,
+            disableTokenStore = tokenStore,
+            timeoutMs = WatchedMaskDisableHandler.DEFAULT_DISABLE_TIMEOUT_MS,
+        )
+
+        val staleDeferred = async {
+            gatedHandler.handleDisable(maskId = "shared-mask", accountOwner = owner, nonce = nonce2)
+        }
+        preMutationEntered.await()
+
+        // Sign out and re-login with the same token again, posting a fresh alert for the same mask.
+        sessionRepo.signOut()
+        assertTrue(sessionRepo.signIn(sameToken).isSuccess)
+        watchedRepo.setWatched("shared-mask", true)
+        assertTrue(
+            realNotifier.showActivityAlert(
+                mask = mask("shared-mask", forDomain = "third-session.example", state = EmailState.ENABLED),
+                appLockEnabled = false,
+                accountOwner = owner,
+            ),
+        )
+
+        releasePreMutation.complete(Unit)
+        assertEquals(WatchDisableOutcome.REJECTED_STALE, staleDeferred.await())
+
+        val afterStale = shadowOf(notificationManager).allNotifications
+        assertEquals("New session's alert must not be cancelled by stale REJECTED_STALE completion", 1, afterStale.size)
+        val afterStaleText = afterStale.single().extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        assertTrue(afterStaleText.contains("third-session.example"))
+    }
 }
