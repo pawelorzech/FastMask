@@ -67,9 +67,12 @@ class ListDerivationPipelineTest {
         withScope { scope ->
             val handle = SavedStateHandle()
             val emailsFlow = MutableStateFlow(
-                listOf(
-                    mask("m1", description = "GitHub"),
-                    mask("m2", description = "Bank"),
+                VersionedEmails(
+                    version = 0L,
+                    emails = listOf(
+                        mask("m1", description = "GitHub"),
+                        mask("m2", description = "Bank"),
+                    ),
                 ),
             )
             val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(handle))
@@ -111,11 +114,14 @@ class ListDerivationPipelineTest {
         withScope { scope ->
             val handle = SavedStateHandle()
             val emailsFlow = MutableStateFlow(
-                listOf(
-                    mask("e1", state = EmailState.ENABLED, description = "bank"),
-                    mask("p1", state = EmailState.PENDING, description = "shop"),
-                    mask("d1", state = EmailState.DISABLED, description = "bank"),
-                    mask("a1", state = EmailState.DELETED, description = "old"),
+                VersionedEmails(
+                    version = 0L,
+                    emails = listOf(
+                        mask("e1", state = EmailState.ENABLED, description = "bank"),
+                        mask("p1", state = EmailState.PENDING, description = "shop"),
+                        mask("d1", state = EmailState.DISABLED, description = "bank"),
+                        mask("a1", state = EmailState.DELETED, description = "old"),
+                    ),
                 ),
             )
             val uiState = MutableStateFlow(
@@ -152,9 +158,12 @@ class ListDerivationPipelineTest {
         withScope { scope ->
             val sortSetting = FakeMaskSortSetting()
             val emailsFlow = MutableStateFlow(
-                listOf(
-                    mask("z", forDomain = "zebra.com"),
-                    mask("a", forDomain = "alpha.com"),
+                VersionedEmails(
+                    version = 0L,
+                    emails = listOf(
+                        mask("z", forDomain = "zebra.com"),
+                        mask("a", forDomain = "alpha.com"),
+                    ),
                 ),
             )
             val uiState = MutableStateFlow(MaskedEmailListUiState())
@@ -188,8 +197,11 @@ class ListDerivationPipelineTest {
         withScope { scope ->
             val base = Instant.parse("2026-06-15T12:00:00Z")
             var nowMs = base.toEpochMilli()
-            val emailsFlow = MutableStateFlow<List<MaskedEmail>>(
-                listOf(mask("m1", createdAt = base, lastMessageAt = base)),
+            val emailsFlow = MutableStateFlow(
+                VersionedEmails(
+                    version = 0L,
+                    emails = listOf(mask("m1", createdAt = base, lastMessageAt = base)),
+                ),
             )
             val uiState = MutableStateFlow(MaskedEmailListUiState())
             val pipeline = ListDerivationPipeline(
@@ -218,15 +230,105 @@ class ListDerivationPipelineTest {
     }
 
     @Test
+    fun `appliedEmailsVersion updates after uiState commits and advances past conflated versions without uiState subscribers`() = runTest {
+        withScope { scope ->
+            val asyncDispatcher = StandardTestDispatcher(testScheduler)
+            val emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = emptyList()))
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = asyncDispatcher,
+                clockMillis = { Instant.parse("2026-06-15T12:00:00Z").toEpochMilli() },
+            )
+
+            assertEquals(-1L, pipeline.appliedEmailsVersion.value)
+
+            pipeline.start()
+            advanceUntilIdle()
+            assertEquals(0L, pipeline.appliedEmailsVersion.value)
+            assertEquals(0, uiState.subscriptionCount.value)
+
+            // Emit version 1 then immediately conflate with version 2 before async derivation runs.
+            val m1 = mask("m1", description = "First")
+            val m2 = mask("m2", description = "Second")
+            emailsFlow.value = VersionedEmails(version = 1L, emails = listOf(m1))
+            emailsFlow.value = VersionedEmails(version = 2L, emails = listOf(m1, m2))
+            advanceUntilIdle()
+
+            assertEquals(2L, pipeline.appliedEmailsVersion.value)
+            assertEquals(listOf("m1", "m2"), uiState.value.emails.map { it.id })
+            assertEquals(listOf("m1", "m2"), uiState.value.filteredEmails.map { it.id })
+            assertEquals(0, uiState.subscriptionCount.value)
+        }
+    }
+
+    @Test
+    fun `minute tick stops polling clock when uiState collector cancels`() = runTest {
+        withScope { scope ->
+            val base = Instant.parse("2026-06-15T12:00:00Z")
+            var nowMs = base.toEpochMilli()
+            var clockCalls = 0
+            val emailsFlow = MutableStateFlow(
+                VersionedEmails(
+                    version = 0L,
+                    emails = listOf(mask("m1", createdAt = base, lastMessageAt = base)),
+                ),
+            )
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                clockMillis = {
+                    clockCalls++
+                    nowMs
+                },
+            )
+
+            pipeline.start()
+            runCurrent()
+            assertEquals(0, uiState.subscriptionCount.value)
+
+            val collector = scope.launch { uiState.collect {} }
+            runCurrent()
+            assertEquals(1, uiState.subscriptionCount.value)
+
+            nowMs += MaskedEmailListViewModel.MINUTE_MS
+            advanceTimeBy(MaskedEmailListViewModel.MINUTE_MS)
+            runCurrent()
+
+            collector.cancel()
+            runCurrent()
+            assertEquals(0, uiState.subscriptionCount.value)
+
+            val callsAfterCancel = clockCalls
+            nowMs += 5 * MaskedEmailListViewModel.MINUTE_MS
+            advanceTimeBy(5 * MaskedEmailListViewModel.MINUTE_MS)
+            runCurrent()
+            assertEquals(callsAfterCancel, clockCalls)
+        }
+    }
+
+    @Test
     fun `computes hygieneReport on defaultDispatcher and updates reactively after mutations`() = runTest {
         withScope { scope ->
             val now = Instant.parse("2026-06-15T12:00:00Z")
             val emailsFlow = MutableStateFlow(
-                listOf(
-                    mask("p1", state = EmailState.PENDING, forDomain = "a.com", createdAt = now.minusSeconds(86_400L)),
-                    mask("u1", state = EmailState.ENABLED, forDomain = null, description = null, createdAt = now.minusSeconds(60)),
-                    mask("d1", state = EmailState.ENABLED, forDomain = "https://dup.com", createdAt = now.minusSeconds(200 * 86_400L)),
-                    mask("d2", state = EmailState.ENABLED, forDomain = "http://www.dup.com", createdAt = now.minusSeconds(10 * 86_400L)),
+                VersionedEmails(
+                    version = 0L,
+                    emails = listOf(
+                        mask("p1", state = EmailState.PENDING, forDomain = "a.com", createdAt = now.minusSeconds(86_400L)),
+                        mask("u1", state = EmailState.ENABLED, forDomain = null, description = null, createdAt = now.minusSeconds(60)),
+                        mask("d1", state = EmailState.ENABLED, forDomain = "https://dup.com", createdAt = now.minusSeconds(200 * 86_400L)),
+                        mask("d2", state = EmailState.ENABLED, forDomain = "http://www.dup.com", createdAt = now.minusSeconds(10 * 86_400L)),
+                    ),
                 ),
             )
             val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(SavedStateHandle()))
@@ -251,11 +353,14 @@ class ListDerivationPipelineTest {
             assertEquals(1, initialSummary.dormantCount)
 
             // Simulate mutating p1 to DISABLED and labeling u1.
-            emailsFlow.value = listOf(
-                mask("p1", state = EmailState.DISABLED, forDomain = "a.com", createdAt = now.minusSeconds(86_400L)),
-                mask("u1", state = EmailState.ENABLED, forDomain = "labeled.com", description = "Note", createdAt = now.minusSeconds(60)),
-                mask("d1", state = EmailState.DELETED, forDomain = "https://dup.com", createdAt = now.minusSeconds(200 * 86_400L)),
-                mask("d2", state = EmailState.ENABLED, forDomain = "http://www.dup.com", createdAt = now.minusSeconds(10 * 86_400L)),
+            emailsFlow.value = VersionedEmails(
+                version = 1L,
+                emails = listOf(
+                    mask("p1", state = EmailState.DISABLED, forDomain = "a.com", createdAt = now.minusSeconds(86_400L)),
+                    mask("u1", state = EmailState.ENABLED, forDomain = "labeled.com", description = "Note", createdAt = now.minusSeconds(60)),
+                    mask("d1", state = EmailState.DELETED, forDomain = "https://dup.com", createdAt = now.minusSeconds(200 * 86_400L)),
+                    mask("d2", state = EmailState.ENABLED, forDomain = "http://www.dup.com", createdAt = now.minusSeconds(10 * 86_400L)),
+                ),
             )
             advanceUntilIdle()
 
@@ -280,10 +385,13 @@ class ListDerivationPipelineTest {
                     delegate.dispatch(context, block)
                 }
             }
-            val emailsFlow = MutableStateFlow<List<MaskedEmail>>(
-                listOf(
-                    mask("a", forDomain = "alpha.com", createdAt = base, lastMessageAt = base),
-                    mask("b", forDomain = "beta.com", createdAt = base, lastMessageAt = base),
+            val emailsFlow = MutableStateFlow(
+                VersionedEmails(
+                    version = 0L,
+                    emails = listOf(
+                        mask("a", forDomain = "alpha.com", createdAt = base, lastMessageAt = base),
+                        mask("b", forDomain = "beta.com", createdAt = base, lastMessageAt = base),
+                    ),
                 ),
             )
             val uiState = MutableStateFlow(MaskedEmailListUiState())
@@ -352,7 +460,7 @@ class ListDerivationPipelineTest {
                     createdAt = base.minusSeconds(thresholdSeconds - 30L),
                     lastMessageAt = null,
                 )
-                val emailsFlow = MutableStateFlow(listOf(nearDormant))
+                val emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = listOf(nearDormant)))
                 val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(SavedStateHandle()))
                 val pipeline = ListDerivationPipeline(
                     scope = scope,
@@ -411,7 +519,7 @@ class ListDerivationPipelineTest {
                 createdAt = base.minusSeconds(thresholdSeconds - 86_400L),
                 lastMessageAt = null,
             )
-            val emailsFlow = MutableStateFlow(listOf(nearDormant))
+            val emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = listOf(nearDormant)))
             val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(SavedStateHandle()))
             val pipeline = ListDerivationPipeline(
                 scope = scope,
@@ -441,6 +549,116 @@ class ListDerivationPipelineTest {
             runCurrent()
             assertEquals(listOf("near-dormant"), uiState.value.hygieneReport.dormant.map { it.id })
             assertEquals(1, uiState.value.hygieneSummary.dormantCount)
+        }
+    }
+
+    @Test
+    fun `dormancy deadline timer stays armed after backward wall-clock jump while continuously subscribed`() = runTest {
+        withScope { scope ->
+            val base = Instant.parse("2026-06-15T12:00:00Z")
+            val startTime = testScheduler.currentTime
+            var wallClockOffsetMs = 0L
+            val clockMillis = { base.toEpochMilli() + (testScheduler.currentTime - startTime) + wallClockOffsetMs }
+            val thresholdSeconds = com.fastmask.domain.hygiene.MaskHygieneAnalyzer.DORMANT_THRESHOLD_DAYS * 86_400L
+            val nearDormant = mask(
+                id = "near-dormant",
+                state = EmailState.ENABLED,
+                forDomain = "example.com",
+                createdAt = base.minusSeconds(thresholdSeconds - 30L),
+                lastMessageAt = null,
+            )
+            val emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = listOf(nearDormant)))
+            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(SavedStateHandle()))
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING)),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                clockMillis = clockMillis,
+            )
+
+            pipeline.start()
+            val collector = scope.launch { uiState.collect {} }
+            runCurrent()
+            assertEquals(0, uiState.value.hygieneSummary.dormantCount)
+
+            // 10s into the 30s+1ms delay, device wall clock steps backward by 60s while continuously subscribed.
+            advanceTimeBy(10_000L)
+            runCurrent()
+            wallClockOffsetMs -= 60_000L
+
+            // Original delay finishes at monotonic +30_001ms, when wall time is 29_999ms before the initial start.
+            advanceTimeBy(20_001L)
+            runCurrent()
+            assertEquals(0, uiState.value.hygieneSummary.dormantCount)
+
+            // Advance to exact 180-day boundary under the adjusted clock (59_999ms later): still non-dormant.
+            advanceTimeBy(59_999L)
+            runCurrent()
+            assertEquals(0, uiState.value.hygieneSummary.dormantCount)
+
+            // Advance 1ms past the rescheduled cutoff with no email emissions, no minute ticks, and no resubscribe.
+            advanceTimeBy(1L)
+            runCurrent()
+            assertEquals(listOf("near-dormant"), uiState.value.hygieneReport.dormant.map { it.id })
+            assertEquals(1, uiState.value.hygieneSummary.dormantCount)
+
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun `dormancy deadline timer avoids busy loop on frozen clock and fires once clock resumes`() = runTest {
+        withScope { scope ->
+            val base = Instant.parse("2026-06-15T12:00:00Z")
+            var nowMs = base.toEpochMilli()
+            var clockCalls = 0
+            val thresholdSeconds = com.fastmask.domain.hygiene.MaskHygieneAnalyzer.DORMANT_THRESHOLD_DAYS * 86_400L
+            val nearDormant = mask(
+                id = "near-dormant",
+                state = EmailState.ENABLED,
+                forDomain = "example.com",
+                createdAt = base.minusSeconds(thresholdSeconds),
+                lastMessageAt = null,
+            )
+            val emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = listOf(nearDormant)))
+            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(SavedStateHandle()))
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING)),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                clockMillis = {
+                    clockCalls++
+                    nowMs
+                },
+            )
+
+            pipeline.start()
+            val collector = scope.launch { uiState.collect {} }
+            runCurrent()
+            assertEquals(0, uiState.value.hygieneSummary.dormantCount)
+
+            // Clock is frozen 1ms before the strict cutoff; advancing 5s should retry at bounded intervals, not every 1ms.
+            val callsBeforeFreeze = clockCalls
+            advanceTimeBy(5_000L)
+            runCurrent()
+            val callsDuringFreeze = clockCalls - callsBeforeFreeze
+            assertEquals(0, uiState.value.hygieneSummary.dormantCount)
+            assert(callsDuringFreeze <= 15) { "Expected bounded retries on frozen clock, got $callsDuringFreeze clock calls" }
+
+            // Once wall clock advances 1ms past the cutoff, the still-armed timer triggers the dormancy transition.
+            nowMs = base.toEpochMilli() + 1L
+            advanceTimeBy(1_000L)
+            runCurrent()
+            assertEquals(listOf("near-dormant"), uiState.value.hygieneReport.dormant.map { it.id })
+            assertEquals(1, uiState.value.hygieneSummary.dormantCount)
+
+            collector.cancel()
         }
     }
 }

@@ -1,7 +1,5 @@
 package com.fastmask.ui.list
 
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.Flow
 import androidx.lifecycle.SavedStateHandle
 import com.fastmask.core.QuietWriteFailure
 import com.fastmask.domain.hygiene.MaskHygieneAnalyzer
@@ -17,13 +15,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -32,7 +33,7 @@ import java.time.Instant
 
 internal class ListDerivationPipeline(
     private val scope: CoroutineScope,
-    private val emailsFlow: StateFlow<List<MaskedEmail>>,
+    private val emailsFlow: StateFlow<VersionedEmails>,
     private val uiState: MutableStateFlow<MaskedEmailListUiState>,
     private val maskSortSetting: MaskSortSetting,
     private val savedStateHandle: SavedStateHandle,
@@ -46,6 +47,9 @@ internal class ListDerivationPipeline(
     private val minuteEpochFlow = MutableStateFlow(currentMinuteSec())
     private val hygieneRefreshTrigger = MutableStateFlow(0L)
     private val nextDormancyDeadlineFlow = MutableStateFlow<Long?>(null)
+
+    private val _appliedEmailsVersion = MutableStateFlow(-1L)
+    val appliedEmailsVersion: StateFlow<Long> = _appliedEmailsVersion.asStateFlow()
 
     private fun currentMinuteSec(): Long =
         (clockMillis() / MaskedEmailListViewModel.MINUTE_MS) * 60L
@@ -127,10 +131,12 @@ internal class ListDerivationPipeline(
         val emailsWithCountsFlow = combine(
             emailsFlow,
             pinnedIdsFlow,
-        ) { emails, pinnedIds ->
+        ) { versionedEmails, pinnedIds ->
             withContext(defaultDispatcher) {
+                val emails = versionedEmails.emails
                 val accountCounts = EmailFilter.countsOf(emails, pinnedIds = pinnedIds)
                 EmailsWithCounts(
+                    version = versionedEmails.version,
                     emails = emails,
                     pinnedIds = pinnedIds,
                     accountFilterCounts = accountCounts,
@@ -163,6 +169,7 @@ internal class ListDerivationPipeline(
                     result.filterCounts to result.filteredEmails
                 }
                 FilteredWithCounts(
+                    version = emailsWithCounts.version,
                     emails = emailsWithCounts.emails,
                     pinnedIds = emailsWithCounts.pinnedIds,
                     filterCounts = filterCounts,
@@ -211,6 +218,7 @@ internal class ListDerivationPipeline(
                         activeCount = derived.activeCount,
                     )
                 }
+                _appliedEmailsVersion.value = derived.version
             }
         }
     }
@@ -219,7 +227,7 @@ internal class ListDerivationPipeline(
         val hygieneInputFlow = combine(
             emailsFlow,
             hygieneRefreshTrigger,
-        ) { emails, _ -> emails }
+        ) { versionedEmails, _ -> versionedEmails.emails }
 
         scope.launch {
             hygieneInputFlow.collectLatest { emails ->
@@ -247,6 +255,7 @@ internal class ListDerivationPipeline(
                 .distinctUntilChanged()
                 .collectLatest { deadlineMs ->
                     if (deadlineMs == null) return@collectLatest
+                    var minDelayMs = 1L
                     while (true) {
                         val sleepStartMs = clockMillis()
                         val remainingMs = deadlineMs - sleepStartMs
@@ -254,15 +263,16 @@ internal class ListDerivationPipeline(
                             hygieneRefreshTrigger.update { it + 1L }
                             return@collectLatest
                         }
-                        delay(remainingMs)
+                        delay(remainingMs.coerceAtLeast(minDelayMs))
                         val afterMs = clockMillis()
                         if (afterMs >= deadlineMs) {
                             hygieneRefreshTrigger.update { it + 1L }
                             return@collectLatest
                         }
-                        if (afterMs <= sleepStartMs) {
-                            // Clock did not advance (e.g. frozen test clock or wall clock stepped back).
-                            return@collectLatest
+                        minDelayMs = if (afterMs <= sleepStartMs) {
+                            MIN_CLOCK_RETRY_DELAY_MS
+                        } else {
+                            1L
                         }
                     }
                 }
@@ -271,6 +281,7 @@ internal class ListDerivationPipeline(
 
     private fun deriveListData(filtered: FilteredWithCounts, nowSec: Long): DerivedListData =
         DerivedListData(
+            version = filtered.version,
             emails = filtered.emails,
             pinnedIds = filtered.pinnedIds,
             appliedQuery = filtered.appliedQuery,
@@ -313,6 +324,7 @@ internal class ListDerivationPipeline(
     }
 
     private data class EmailsWithCounts(
+        val version: Long,
         val emails: List<MaskedEmail>,
         val pinnedIds: Set<String>,
         val accountFilterCounts: Map<EmailFilter, Int>,
@@ -320,6 +332,7 @@ internal class ListDerivationPipeline(
     )
 
     private data class FilteredWithCounts(
+        val version: Long,
         val emails: List<MaskedEmail>,
         val pinnedIds: Set<String>,
         val filterCounts: Map<EmailFilter, Int>,
@@ -331,6 +344,7 @@ internal class ListDerivationPipeline(
     )
 
     private data class DerivedListData(
+        val version: Long,
         val emails: List<MaskedEmail>,
         val pinnedIds: Set<String>,
         val appliedQuery: String,
@@ -343,6 +357,7 @@ internal class ListDerivationPipeline(
     companion object {
         private const val KEY_SEARCH_QUERY = "search_query"
         private const val KEY_SELECTED_FILTER = "selected_filter"
+        private const val MIN_CLOCK_RETRY_DELAY_MS = 1_000L
         private val EMPTY_FILTER_COUNTS: Map<EmailFilter, Int> = EmailFilter.countsOf(emptyList())
 
         internal fun readInitialSearchQuery(savedStateHandle: SavedStateHandle): String =

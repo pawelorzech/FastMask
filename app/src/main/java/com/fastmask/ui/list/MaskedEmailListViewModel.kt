@@ -71,7 +71,9 @@ class MaskedEmailListViewModel @Inject constructor(
         uiState = _uiState,
         clockMillis = { clockMillis() },
         onRefreshMinuteEpoch = { derivationPipeline.refreshMinuteEpoch() },
-        awaitEmailsApplied = { emails -> _uiState.first { it.emails === emails } },
+        awaitEmailsApplied = { targetVersion ->
+            derivationPipeline.appliedEmailsVersion.first { it >= targetVersion }
+        },
         onFreshFetch = { emails ->
             val validIds = emails.mapTo(HashSet(emails.size)) { it.id }
             runSuspendCatching { pinnedMasksRepository.prune(validIds) }

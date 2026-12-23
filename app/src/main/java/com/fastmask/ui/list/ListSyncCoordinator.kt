@@ -14,10 +14,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.time.Instant
+
+internal data class VersionedEmails(
+    val version: Long,
+    val emails: List<MaskedEmail>,
+)
 
 internal class ListSyncCoordinator(
     private val scope: CoroutineScope,
@@ -26,14 +32,12 @@ internal class ListSyncCoordinator(
     private val uiState: MutableStateFlow<MaskedEmailListUiState>,
     private val clockMillis: () -> Long,
     private val onRefreshMinuteEpoch: () -> Unit = {},
-    private val awaitEmailsApplied: suspend (List<MaskedEmail>) -> Unit = { emails ->
-        uiState.update { it.copy(emails = emails) }
-    },
+    private val awaitEmailsApplied: (suspend (Long) -> Unit)? = null,
     private val onFreshFetch: suspend (List<MaskedEmail>) -> Unit = {},
     private val onDestroyed: (String) -> Unit = {},
 ) {
-    private val _emailsFlow = MutableStateFlow<List<MaskedEmail>>(emptyList())
-    val emailsFlow: StateFlow<List<MaskedEmail>> = _emailsFlow.asStateFlow()
+    private val _emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = emptyList()))
+    val emailsFlow: StateFlow<VersionedEmails> = _emailsFlow.asStateFlow()
 
     private class PendingDelta(
         val change: MaskedEmailChange,
@@ -90,8 +94,11 @@ internal class ListSyncCoordinator(
         when (change) {
             is MaskedEmailChange.Upserted -> {
                 if (fetchInFlight) pendingDeltas.add(PendingDelta(change))
-                _emailsFlow.update { emails ->
-                    emails.upsertMostRecentFirst(change.mask)
+                _emailsFlow.update { current ->
+                    VersionedEmails(
+                        version = current.version + 1L,
+                        emails = current.emails.upsertMostRecentFirst(change.mask),
+                    )
                 }
             }
             is MaskedEmailChange.BatchUpserted -> {
@@ -103,17 +110,29 @@ internal class ListSyncCoordinator(
                 }
                 while (true) {
                     val snapshot = _emailsFlow.value
-                    val updated = withContext(defaultDispatcher) {
-                        snapshot.applyBatchUpsert(change.masks)
+                    val updatedEmails = withContext(defaultDispatcher) {
+                        snapshot.emails.applyBatchUpsert(change.masks)
                     }
                     if (pending?.reconciled == true) break
+                    val updated = VersionedEmails(
+                        version = snapshot.version + 1L,
+                        emails = updatedEmails,
+                    )
                     if (_emailsFlow.compareAndSet(snapshot, updated)) break
                 }
             }
             is MaskedEmailChange.Destroyed -> {
                 if (fetchInFlight) pendingDeltas.add(PendingDelta(change))
-                _emailsFlow.update { emails ->
-                    emails.applyDelta(change)
+                _emailsFlow.update { current ->
+                    val updated = current.emails.applyDelta(change)
+                    if (updated === current.emails) {
+                        current
+                    } else {
+                        VersionedEmails(
+                            version = current.version + 1L,
+                            emails = updated,
+                        )
+                    }
                 }
                 onDestroyed(change.id)
             }
@@ -156,9 +175,18 @@ internal class ListSyncCoordinator(
         if (cachedAt == null) onFreshFetch(reconciled)
         onRefreshMinuteEpoch()
         reconciledDeltas.forEach { it.reconciled = true }
-        if (reconciled != _emailsFlow.value) {
-            _emailsFlow.value = reconciled
-            awaitEmailsApplied(_emailsFlow.value)
+        val targetVersion = _emailsFlow.updateAndGet { current ->
+            if (reconciled != current.emails) {
+                VersionedEmails(version = current.version + 1L, emails = reconciled)
+            } else {
+                current
+            }
+        }.version
+        val awaiter = awaitEmailsApplied
+        if (awaiter != null) {
+            awaiter(targetVersion)
+        } else {
+            uiState.update { it.copy(emails = _emailsFlow.value.emails) }
         }
         uiState.update {
             it.copy(
@@ -183,7 +211,7 @@ internal class ListSyncCoordinator(
                     lastFetchStartedAt = null
                     // The most common reason to open the app is reading back an address
                     // already created, which must not require a connection.
-                    val cached = if (_emailsFlow.value.isEmpty() && uiState.value.emails.isEmpty()) {
+                    val cached = if (_emailsFlow.value.emails.isEmpty() && uiState.value.emails.isEmpty()) {
                         maskedEmailRepository.cachedMaskedEmails()
                     } else {
                         null
