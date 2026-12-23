@@ -165,6 +165,8 @@
     <string name="error_auth">Fastmail menolak token. Masuk kembali.</string>
     <string name="list_copy_action">Salin alamat</string>
     <string name="list_archived_snackbar">Topeng telah diarsipkan</string>
+    <string name="list_disabled_snackbar">Topeng dijeda</string>
+    <string name="list_enabled_snackbar">Topeng diaktifkan</string>
     <string name="list_undo">Batalkan</string>
 
     <!-- FastMask Pro -->
@@ -334,4 +336,31 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">Sertakan mailto:</string>
     <string name="presentation_qr_code_cd">Kode QR untuk %1$s</string>
+
+    <!-- Rotate mask -->
+    <string name="action_rotate_mask">Putar mask</string>
+    <string name="email_detail_rotate_title">Putar mask</string>
+    <string name="email_detail_rotate_subtitle">Buat alamat baru dengan detail yang sama.</string>
+    <string name="email_detail_rotate_old_address_label">Mengganti</string>
+    <string name="email_detail_rotate_metadata_section">Detail yang disalin</string>
+    <string name="email_detail_rotate_prefix_label">Prefiks</string>
+    <string name="email_detail_rotate_old_mask_section">Mask lama</string>
+    <string name="email_detail_rotate_pause_now_title">Jeda yang lama sekarang</string>
+    <string name="email_detail_rotate_pause_now_body">Hentikan email ke alamat lama segera. Bisa dibatalkan.</string>
+    <string name="email_detail_rotate_keep_active_title">Biarkan yang lama aktif untuk verifikasi</string>
+    <string name="email_detail_rotate_keep_active_body">Tetap terima tautan konfirmasi selama pergantian.</string>
+    <string name="email_detail_rotate_confirm">Putar mask</string>
+    <string name="email_detail_rotate_error_create">Tidak dapat membuat mask pengganti</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Tidak dapat memastikan apakah mask baru telah dibuat. Muat ulang daftar mask Anda sebelum mencoba lagi.</string>
+    <string name="email_detail_rotate_paused_copied">Mask baru disalin · mask lama dijeda</string>
+    <string name="email_detail_rotate_paused">Mask baru dibuat · mask lama dijeda</string>
+    <string name="email_detail_rotate_kept_copied">Mask baru disalin · mask lama tetap aktif</string>
+    <string name="email_detail_rotate_kept">Mask baru dibuat · mask lama tetap aktif</string>
+    <string name="email_detail_rotate_partial_copied">Mask baru disalin, tetapi mask lama masih aktif</string>
+    <string name="email_detail_rotate_partial">Mask baru dibuat, tetapi mask lama masih aktif</string>
+    <string name="email_detail_rotate_pause_old_action">Jeda lama</string>
+    <string name="email_detail_rotate_old_paused">Mask lama dijeda</string>
+    <string name="email_detail_rotate_old_restored">Mask lama dipulihkan</string>
+    <string name="email_detail_rotate_error_restore">Tidak dapat memulihkan mask lama</string>
+    <string name="email_detail_rotate_error_pause_old">Tidak dapat menjeda mask lama</string>
 </resources>

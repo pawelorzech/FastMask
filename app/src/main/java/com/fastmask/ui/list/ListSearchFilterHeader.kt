@@ -34,17 +34,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fastmask.R
 import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
 import com.fastmask.ui.components.InlineErrorBanner
 import com.fastmask.ui.util.RelativeTime
+import kotlinx.coroutines.flow.StateFlow
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ListSearchFilterHeader(
     uiState: MaskedEmailListUiState,
+    searchQueryFlow: StateFlow<String>,
     compactHeight: Boolean,
     inPane: Boolean,
     scrollBehavior: TopAppBarScrollBehavior,
@@ -133,8 +136,8 @@ internal fun ListSearchFilterHeader(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val gutterPx = with(LocalDensity.current) { ListGutter.toPx() }
-        SearchField(
-            query = uiState.searchQuery,
+        SearchFieldSection(
+            searchQueryFlow = searchQueryFlow,
             onQueryChange = queryActions.onSearchQueryChange,
             focusRequester = searchFocusRequester,
             modifier = Modifier
@@ -163,50 +166,85 @@ internal fun ListSearchFilterHeader(
             },
         )
 
-        // Live region for TalkBack: announces the hit count while searching. Without a
-        // query the filter buttons already carry the counts, so it stays out of the way.
-        // Wait for appliedSearchQuery to be non-blank too so we never flash an unfiltered
-        // count while the first debounced keystroke is still pending.
-        val showResultCount = uiState.emails.isNotEmpty() &&
-            uiState.searchQuery.isNotBlank() &&
-            uiState.appliedSearchQuery.isNotBlank()
-        val resultCountText = if (showResultCount) {
-            val filterMatches = uiState.filteredEmails.size
-            when {
-                uiState.selectedFilter == EmailFilter.ALL -> stringResource(
-                    R.string.email_list_result_count,
-                    filterMatches,
-                    uiState.emails.size,
-                )
-                allMatchesCount == 0 -> stringResource(R.string.email_list_result_count_none)
-                allMatchesCount > filterMatches -> stringResource(
-                    R.string.email_list_result_count_other_statuses,
-                    filterMatches,
-                    stringResource(uiState.selectedFilter.labelRes),
-                    allMatchesCount,
-                )
-                else -> stringResource(
-                    R.string.email_list_result_count_in_filter,
-                    filterMatches,
-                    stringResource(uiState.selectedFilter.labelRes),
-                )
-            }
-        } else {
-            null
-        }
-        // Shown by the first keystroke and hidden by the last one: keyboard-driven, so it
-        // appears at once instead of expanding and pushing the list down.
-        if (resultCountText != null) {
-            Text(
-                text = resultCountText,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ListGutter)
-                    .politeLiveRegion(),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.End,
+        SearchResultCount(
+            searchQueryFlow = searchQueryFlow,
+            appliedSearchQuery = uiState.appliedSearchQuery,
+            totalEmailsCount = uiState.emails.size,
+            filteredEmailsCount = uiState.filteredEmails.size,
+            selectedFilter = uiState.selectedFilter,
+            allMatchesCount = allMatchesCount,
+        )
+    }
+}
+
+@Composable
+private fun SearchFieldSection(
+    searchQueryFlow: StateFlow<String>,
+    onQueryChange: (String) -> Unit,
+    focusRequester: FocusRequester?,
+    modifier: Modifier = Modifier,
+) {
+    val searchQuery by searchQueryFlow.collectAsStateWithLifecycle()
+    SearchField(
+        query = searchQuery,
+        onQueryChange = onQueryChange,
+        focusRequester = focusRequester,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun SearchResultCount(
+    searchQueryFlow: StateFlow<String>,
+    appliedSearchQuery: String,
+    totalEmailsCount: Int,
+    filteredEmailsCount: Int,
+    selectedFilter: EmailFilter,
+    allMatchesCount: Int,
+) {
+    val searchQuery by searchQueryFlow.collectAsStateWithLifecycle()
+    // Live region for TalkBack: announces the hit count while searching. Without a
+    // query the filter buttons already carry the counts, so it stays out of the way.
+    // Wait for appliedSearchQuery to be non-blank too so we never flash an unfiltered
+    // count while the first debounced keystroke is still pending.
+    val showResultCount = totalEmailsCount > 0 &&
+        searchQuery.isNotBlank() &&
+        appliedSearchQuery.isNotBlank()
+    val resultCountText = if (showResultCount) {
+        when {
+            selectedFilter == EmailFilter.ALL -> stringResource(
+                R.string.email_list_result_count,
+                filteredEmailsCount,
+                totalEmailsCount,
+            )
+            allMatchesCount == 0 -> stringResource(R.string.email_list_result_count_none)
+            allMatchesCount > filteredEmailsCount -> stringResource(
+                R.string.email_list_result_count_other_statuses,
+                filteredEmailsCount,
+                stringResource(selectedFilter.labelRes),
+                allMatchesCount,
+            )
+            else -> stringResource(
+                R.string.email_list_result_count_in_filter,
+                filteredEmailsCount,
+                stringResource(selectedFilter.labelRes),
             )
         }
+    } else {
+        null
+    }
+    // Shown by the first keystroke and hidden by the last one: keyboard-driven, so it
+    // appears at once instead of expanding and pushing the list down.
+    if (resultCountText != null) {
+        Text(
+            text = resultCountText,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = ListGutter)
+                .politeLiveRegion(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.End,
+        )
     }
 }

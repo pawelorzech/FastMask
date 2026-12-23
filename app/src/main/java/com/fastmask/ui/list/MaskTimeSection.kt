@@ -1,6 +1,7 @@
 package com.fastmask.ui.list
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Immutable
 import com.fastmask.R
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskSort
@@ -19,6 +20,7 @@ enum class MaskTimeSection(@param:StringRes val titleRes: Int) {
     NEVER_USED(R.string.list_section_never_used),
 }
 
+@Immutable
 data class MaskListSection(
     val key: String,
     @param:StringRes val titleRes: Int?,

@@ -165,6 +165,8 @@
     <string name="error_auth">Fastmail heeft het token geweigerd. Meld u opnieuw aan.</string>
     <string name="list_copy_action">Adres kopiëren</string>
     <string name="list_archived_snackbar">Masker gearchiveerd</string>
+    <string name="list_disabled_snackbar">Masker gepauzeerd</string>
+    <string name="list_enabled_snackbar">Masker ingeschakeld</string>
     <string name="list_undo">Ongedaan maken</string>
 
     <!-- FastMask Pro -->
@@ -342,4 +344,31 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">Inclusief mailto:</string>
     <string name="presentation_qr_code_cd">QR-code voor %1$s</string>
+
+    <!-- Rotate mask -->
+    <string name="action_rotate_mask">Masker roteren</string>
+    <string name="email_detail_rotate_title">Masker roteren</string>
+    <string name="email_detail_rotate_subtitle">Maak een nieuw adres met dezelfde gegevens.</string>
+    <string name="email_detail_rotate_old_address_label">Vervangen</string>
+    <string name="email_detail_rotate_metadata_section">Gekopieerde gegevens</string>
+    <string name="email_detail_rotate_prefix_label">Voorvoegsel</string>
+    <string name="email_detail_rotate_old_mask_section">Oud masker</string>
+    <string name="email_detail_rotate_pause_now_title">Oud nu pauzeren</string>
+    <string name="email_detail_rotate_pause_now_body">Stop e-mail naar het oude adres direct. Je kunt dit ongedaan maken.</string>
+    <string name="email_detail_rotate_keep_active_title">Oud actief houden voor verificatie</string>
+    <string name="email_detail_rotate_keep_active_body">Blijf bevestigingslinks ontvangen tijdens het overstappen.</string>
+    <string name="email_detail_rotate_confirm">Masker roteren</string>
+    <string name="email_detail_rotate_error_create">Kon geen vervangend masker maken</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Kan niet bevestigen of het nieuwe masker is aangemaakt. Vernieuw je maskers voordat je het opnieuw probeert.</string>
+    <string name="email_detail_rotate_paused_copied">Nieuw masker gekopieerd · oud gepauzeerd</string>
+    <string name="email_detail_rotate_paused">Nieuw masker gemaakt · oud gepauzeerd</string>
+    <string name="email_detail_rotate_kept_copied">Nieuw masker gekopieerd · oud blijft actief</string>
+    <string name="email_detail_rotate_kept">Nieuw masker gemaakt · oud blijft actief</string>
+    <string name="email_detail_rotate_partial_copied">Nieuw masker gekopieerd, maar het oude masker is nog actief</string>
+    <string name="email_detail_rotate_partial">Nieuw masker gemaakt, maar het oude masker is nog actief</string>
+    <string name="email_detail_rotate_pause_old_action">Oud pauzeren</string>
+    <string name="email_detail_rotate_old_paused">Oud masker gepauzeerd</string>
+    <string name="email_detail_rotate_old_restored">Oud masker hersteld</string>
+    <string name="email_detail_rotate_error_restore">Kon oud masker niet herstellen</string>
+    <string name="email_detail_rotate_error_pause_old">Kon oud masker niet pauzeren</string>
 </resources>

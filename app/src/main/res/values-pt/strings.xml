@@ -165,6 +165,8 @@
     <string name="error_auth">Fastmail rejeitou o token. Entre novamente.</string>
     <string name="list_copy_action">Copiar endereço</string>
     <string name="list_archived_snackbar">Máscara arquivada</string>
+    <string name="list_disabled_snackbar">Máscara pausada</string>
+    <string name="list_enabled_snackbar">Máscara ativada</string>
     <string name="list_undo">Desfazer</string>
 
     <!-- FastMask Pro -->
@@ -345,4 +347,31 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">Incluir mailto:</string>
     <string name="presentation_qr_code_cd">Código QR para %1$s</string>
+
+    <!-- Rotate mask -->
+    <string name="action_rotate_mask">Substituir máscara</string>
+    <string name="email_detail_rotate_title">Substituir máscara</string>
+    <string name="email_detail_rotate_subtitle">Crie um novo endereço com os mesmos detalhes.</string>
+    <string name="email_detail_rotate_old_address_label">Substituindo</string>
+    <string name="email_detail_rotate_metadata_section">Detalhes copiados</string>
+    <string name="email_detail_rotate_prefix_label">Prefixo</string>
+    <string name="email_detail_rotate_old_mask_section">Máscara antiga</string>
+    <string name="email_detail_rotate_pause_now_title">Pausar a antiga agora</string>
+    <string name="email_detail_rotate_pause_now_body">Interrompa e-mails para o endereço antigo na hora. Você pode desfazer.</string>
+    <string name="email_detail_rotate_keep_active_title">Manter a antiga ativa para verificação</string>
+    <string name="email_detail_rotate_keep_active_body">Continue recebendo links de confirmação durante a troca.</string>
+    <string name="email_detail_rotate_confirm">Substituir máscara</string>
+    <string name="email_detail_rotate_error_create">Não foi possível criar a máscara substituta</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Não foi possível confirmar se a nova máscara foi criada. Atualize suas máscaras antes de tentar novamente.</string>
+    <string name="email_detail_rotate_paused_copied">Nova máscara copiada · antiga pausada</string>
+    <string name="email_detail_rotate_paused">Nova máscara criada · antiga pausada</string>
+    <string name="email_detail_rotate_kept_copied">Nova máscara copiada · antiga mantida ativa</string>
+    <string name="email_detail_rotate_kept">Nova máscara criada · antiga mantida ativa</string>
+    <string name="email_detail_rotate_partial_copied">Nova máscara copiada, mas a antiga continua ativa</string>
+    <string name="email_detail_rotate_partial">Nova máscara criada, mas a antiga continua ativa</string>
+    <string name="email_detail_rotate_pause_old_action">Pausar antiga</string>
+    <string name="email_detail_rotate_old_paused">Máscara antiga pausada</string>
+    <string name="email_detail_rotate_old_restored">Máscara antiga restaurada</string>
+    <string name="email_detail_rotate_error_restore">Não foi possível restaurar a máscara antiga</string>
+    <string name="email_detail_rotate_error_pause_old">Não foi possível pausar a máscara antiga</string>
 </resources>

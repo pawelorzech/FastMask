@@ -161,19 +161,32 @@ internal fun SettingsToggleRow(
     leading: @Composable () -> Unit,
     checked: Boolean?,
     onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
 ) {
     val haptic = LocalHapticFeedback.current
+    val rowModifier = if (enabled) {
+        Modifier
+    } else {
+        Modifier
+            .alpha(0.38f)
+            .semantics { disabled() }
+    }
     SegmentedRow(
         index = index,
         count = count,
+        modifier = rowModifier,
         checked = checked ?: false,
-        onCheckedChange = checked?.let {
-            { enabled ->
-                haptic.performHapticFeedback(
-                    if (enabled) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                )
-                onCheckedChange(enabled)
+        onCheckedChange = if (enabled) {
+            checked?.let {
+                { next ->
+                    haptic.performHapticFeedback(
+                        if (next) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
+                    )
+                    onCheckedChange(next)
+                }
             }
+        } else {
+            null
         },
         leading = leading,
         supporting = { Text(supporting) },
@@ -182,6 +195,7 @@ internal fun SettingsToggleRow(
                 Switch(
                     checked = checked,
                     onCheckedChange = null,
+                    enabled = enabled,
                     thumbContent = if (checked) {
                         {
                             Icon(

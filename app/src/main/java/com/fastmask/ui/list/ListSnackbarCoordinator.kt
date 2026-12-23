@@ -57,6 +57,8 @@ internal fun rememberListSnackbarCoordinator(
 
     val copiedFormat = stringResource(R.string.list_copied_value)
     val archivedMessage = stringResource(R.string.list_archived_snackbar)
+    val disabledMessage = stringResource(R.string.list_disabled_snackbar)
+    val enabledMessage = stringResource(R.string.list_enabled_snackbar)
     val undoLabel = stringResource(R.string.list_undo)
 
     // Latch the id into local state BEFORE consuming: consuming writes null into
@@ -64,9 +66,12 @@ internal fun rememberListSnackbarCoordinator(
     // be cancelled mid-showSnackbar, dismissing it after one frame.
     var pendingUndo by rememberSaveable { mutableStateOf<ListResult.Archived?>(null) }
     var handledUndo by rememberSaveable { mutableStateOf<ListResult.Archived?>(null) }
+    var pendingStateUndo by rememberSaveable { mutableStateOf<PendingStateUndo?>(null) }
     var pendingBulkUndo by rememberSaveable { mutableStateOf<PendingBulkUndo?>(null) }
     LaunchedEffect(pendingResult, pendingUndo) {
         if (pendingResult is ListResult.Archived && pendingUndo == null && pendingResult != handledUndo) {
+            pendingStateUndo = null
+            pendingBulkUndo = null
             pendingUndo = pendingResult
         }
     }
@@ -88,6 +93,42 @@ internal fun rememberListSnackbarCoordinator(
         handledUndo = undo
         onResultConsumed(undo)
         pendingUndo = null
+    }
+    LaunchedEffect(pendingUndo, uiState.pendingMutationIds) {
+        val undo = pendingUndo
+        if (undo != null && undo.id in uiState.pendingMutationIds) {
+            handledUndo = undo
+            onResultConsumed(undo)
+            pendingUndo = null
+        }
+    }
+    LaunchedEffect(pendingStateUndo, uiState.pendingMutationIds) {
+        val undo = pendingStateUndo
+        if (undo != null && undo.id in uiState.pendingMutationIds) {
+            pendingStateUndo = null
+        }
+    }
+    LaunchedEffect(pendingBulkUndo, uiState.pendingMutationIds) {
+        val undo = pendingBulkUndo
+        if (undo != null && undo.previousStates.keys.any { it in uiState.pendingMutationIds }) {
+            pendingBulkUndo = null
+        }
+    }
+    LaunchedEffect(pendingStateUndo) {
+        val undo = pendingStateUndo ?: return@LaunchedEffect
+        val message = when (undo.targetState) {
+            EmailState.ENABLED -> enabledMessage
+            else -> disabledMessage
+        }
+        val result = snackbarHostState.showSnackbar(
+            message = message,
+            actionLabel = undoLabel,
+            duration = SnackbarDuration.Long,
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            viewModel.restoreMask(undo.id, undo.previousState)
+        }
+        pendingStateUndo = null
     }
     LaunchedEffect(pendingBulkUndo) {
         val undo = pendingBulkUndo ?: return@LaunchedEffect
@@ -184,6 +225,7 @@ internal fun rememberListSnackbarCoordinator(
                     // A newer archive supersedes the Undo still on screen. Its effect is about
                     // to be cancelled before it can consume the result, and an unconsumed
                     // navigation result would bring that snackbar back after this one.
+                    pendingStateUndo = null
                     pendingBulkUndo = null
                     pendingUndo?.let { superseded ->
                         handledUndo = superseded
@@ -192,7 +234,21 @@ internal fun rememberListSnackbarCoordinator(
                     pendingUndo = ListResult.Archived(event.id, event.previousState)
                     currentOnMaskArchived?.invoke(event.id)
                 }
+                is MaskedEmailListEvent.MaskStateUpdated -> {
+                    pendingBulkUndo = null
+                    pendingUndo?.let { superseded ->
+                        handledUndo = superseded
+                        currentOnResultConsumed(superseded)
+                        pendingUndo = null
+                    }
+                    pendingStateUndo = PendingStateUndo(
+                        id = event.id,
+                        targetState = event.targetState,
+                        previousState = event.previousState,
+                    )
+                }
                 is MaskedEmailListEvent.MasksBulkArchived -> {
+                    pendingStateUndo = null
                     pendingUndo?.let { superseded ->
                         handledUndo = superseded
                         currentOnResultConsumed(superseded)
@@ -205,6 +261,7 @@ internal fun rememberListSnackbarCoordinator(
                     currentOnMasksArchived?.invoke(event.previousStates.keys)
                 }
                 is MaskedEmailListEvent.MasksBulkStateUpdated -> {
+                    pendingStateUndo = null
                     pendingUndo?.let { superseded ->
                         handledUndo = superseded
                         currentOnResultConsumed(superseded)
@@ -237,13 +294,12 @@ internal fun rememberListSnackbarCoordinator(
         uiState.sections,
         uiState.emails,
         uiState.selectedFilter,
-        uiState.searchQuery,
         uiState.appliedSearchQuery,
     ) {
         val target = pendingCreated ?: return@remember false
         val hasActiveFilterOrSearch =
             uiState.selectedFilter != EmailFilter.ALL ||
-                uiState.searchQuery.isNotBlank() ||
+                viewModel.searchQuery.value.isNotBlank() ||
                 uiState.appliedSearchQuery.isNotBlank()
         hasActiveFilterOrSearch &&
             findMaskListItemIndex(uiState.sections, target) == null &&
@@ -271,7 +327,7 @@ internal fun rememberListSnackbarCoordinator(
                 }
             } else if (hiddenByFilter) {
                 val current = viewModel.uiState.value
-                if (current.searchQuery.isNotEmpty()) {
+                if (viewModel.searchQuery.value.isNotEmpty()) {
                     viewModel.onSearchQueryChange("")
                 }
                 if (current.selectedFilter != EmailFilter.ALL) {
@@ -337,6 +393,13 @@ private enum class BulkUndoKind {
     ENABLED,
     DISABLED,
 }
+
+private data class PendingStateUndo(
+    val id: String,
+    val targetState: EmailState,
+    val previousState: EmailState,
+    val delivery: String = UUID.randomUUID().toString(),
+) : Serializable
 
 private data class PendingBulkUndo(
     val kind: BulkUndoKind,

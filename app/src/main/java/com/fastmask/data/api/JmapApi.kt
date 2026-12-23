@@ -3,7 +3,9 @@ package com.fastmask.data.api
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.auth.MaskedEmailScopeMissingException
 import com.fastmask.domain.error.AuthRejectedException
+import com.fastmask.domain.error.InvalidRequestException
 import com.fastmask.domain.error.RateLimitedException
+import com.fastmask.domain.error.RequestRejectedException
 import com.fastmask.domain.error.ServerErrorException
 import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.CreateMaskedEmailParams
@@ -53,8 +55,8 @@ class JmapApi @Inject constructor(
 
     private suspend fun loadSession(token: String): CachedSession {
         val session = jmapService.getSession(FastmailEndpoints.SESSION_URL, bearer(token))
-        require(FastmailEndpoints.isTrustedHttpsUrl(session.apiUrl)) {
-            "Untrusted apiUrl in session response"
+        if (!FastmailEndpoints.isTrustedHttpsUrl(session.apiUrl)) {
+            throw InvalidRequestException("Untrusted apiUrl in session response")
         }
         val accountId = MaskedEmailScope.accountId(session)
             ?: throw MaskedEmailScopeMissingException()
@@ -450,7 +452,7 @@ sealed interface MaskedEmailChangesResult {
     data object Unsupported : MaskedEmailChangesResult
 }
 
-class JmapException(message: String, val errorType: String? = null) : Exception(message)
+class JmapException(message: String, val errorType: String? = null) : RequestRejectedException(message)
 
 
 internal fun Throwable.asDomainFailure(): Throwable = when {

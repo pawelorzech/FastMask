@@ -54,9 +54,10 @@ internal fun SwipeableMaskRow(
     onToggleState: ((MaskedEmail) -> Unit)?,
     onRequestArchive: ((MaskedEmail) -> Unit)?,
     modifier: Modifier = Modifier,
+    isPending: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val swipeAllowed = !selectionMode && email.state != EmailState.DELETED
+    val swipeAllowed = !selectionMode && !isPending && email.state != EmailState.DELETED
     val canSwipeStartToEnd = swipeAllowed && swipeStartToEnd.hasHandler(onTogglePin, onToggleState, onRequestArchive)
     val canSwipeEndToStart = swipeAllowed && swipeEndToStart.hasHandler(onTogglePin, onToggleState, onRequestArchive)
 

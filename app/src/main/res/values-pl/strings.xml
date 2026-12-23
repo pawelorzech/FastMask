@@ -40,6 +40,8 @@
     <string name="email_list_empty_sub">Utwórz maskę, żeby otrzymywać pocztę bez ujawniania prawdziwego adresu.</string>
     <string name="list_copy_action">Kopiuj adres</string>
     <string name="list_archived_snackbar">Maska zarchiwizowana</string>
+    <string name="list_disabled_snackbar">Maska wstrzymana</string>
+    <string name="list_enabled_snackbar">Maska włączona</string>
     <string name="list_undo">Cofnij</string>
     <string name="email_list_settings">Ustawienia</string>
     <string name="list_stats">%1$s · %2$s</string>
@@ -360,4 +362,31 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">Dołącz mailto:</string>
     <string name="presentation_qr_code_cd">Kod QR dla %1$s</string>
+
+    <!-- Rotate mask -->
+    <string name="action_rotate_mask">Zamień maskę</string>
+    <string name="email_detail_rotate_title">Zamień maskę</string>
+    <string name="email_detail_rotate_subtitle">Utwórz nowy adres z tymi samymi szczegółami.</string>
+    <string name="email_detail_rotate_old_address_label">Zastępowany adres</string>
+    <string name="email_detail_rotate_metadata_section">Skopiowane szczegóły</string>
+    <string name="email_detail_rotate_prefix_label">Prefiks</string>
+    <string name="email_detail_rotate_old_mask_section">Stara maska</string>
+    <string name="email_detail_rotate_pause_now_title">Wstrzymaj starą teraz</string>
+    <string name="email_detail_rotate_pause_now_body">Natychmiast zatrzymaj pocztę na stary adres. Możesz cofnąć.</string>
+    <string name="email_detail_rotate_keep_active_title">Zostaw starą aktywną do weryfikacji</string>
+    <string name="email_detail_rotate_keep_active_body">Odbieraj linki potwierdzające podczas zmiany adresu.</string>
+    <string name="email_detail_rotate_confirm">Zamień maskę</string>
+    <string name="email_detail_rotate_error_create">Nie udało się utworzyć nowej maski</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Nie udało się potwierdzić, czy nowa maska została utworzona. Odśwież listę masek przed kolejną próbą.</string>
+    <string name="email_detail_rotate_paused_copied">Nowa maska skopiowana · stara wstrzymana</string>
+    <string name="email_detail_rotate_paused">Nowa maska utworzona · stara wstrzymana</string>
+    <string name="email_detail_rotate_kept_copied">Nowa maska skopiowana · stara nadal aktywna</string>
+    <string name="email_detail_rotate_kept">Nowa maska utworzona · stara nadal aktywna</string>
+    <string name="email_detail_rotate_partial_copied">Nowa maska skopiowana, ale stara nadal jest aktywna</string>
+    <string name="email_detail_rotate_partial">Nowa maska utworzona, ale stara nadal jest aktywna</string>
+    <string name="email_detail_rotate_pause_old_action">Wstrzymaj starą</string>
+    <string name="email_detail_rotate_old_paused">Stara maska wstrzymana</string>
+    <string name="email_detail_rotate_old_restored">Stara maska przywrócona</string>
+    <string name="email_detail_rotate_error_restore">Nie udało się przywrócić starej maski</string>
+    <string name="email_detail_rotate_error_pause_old">Nie udało się wstrzymać starej maski</string>
 </resources>

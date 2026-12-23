@@ -165,6 +165,8 @@
     <string name="error_auth">Fastmail টোকেন প্রত্যাখ্যান করেছে। আবার সাইন ইন করুন।</string>
     <string name="list_copy_action">ঠিকানা অনুলিপি করুন</string>
     <string name="list_archived_snackbar">মাস্ক আর্কাইভ করা হয়েছে</string>
+    <string name="list_disabled_snackbar">মাস্ক বিরতি দেওয়া হয়েছে</string>
+    <string name="list_enabled_snackbar">মাস্ক সক্রিয় করা হয়েছে</string>
     <string name="list_undo">পূর্ববর্তী অবস্থায় ফিরান</string>
 
     <!-- FastMask Pro -->
@@ -342,4 +344,31 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">mailto: যুক্ত করুন</string>
     <string name="presentation_qr_code_cd">%1$s-এর QR কোড</string>
+
+    <!-- Rotate mask -->
+    <string name="action_rotate_mask">মাস্ক পরিবর্তন করুন</string>
+    <string name="email_detail_rotate_title">মাস্ক পরিবর্তন করুন</string>
+    <string name="email_detail_rotate_subtitle">একই বিবরণ দিয়ে একটি নতুন ঠিকানা তৈরি করুন।</string>
+    <string name="email_detail_rotate_old_address_label">প্রতিস্থাপন করা হচ্ছে</string>
+    <string name="email_detail_rotate_metadata_section">কপি করা বিবরণ</string>
+    <string name="email_detail_rotate_prefix_label">প্রিফিক্স</string>
+    <string name="email_detail_rotate_old_mask_section">পুরোনো মাস্ক</string>
+    <string name="email_detail_rotate_pause_now_title">এখনই পুরোনোটি বিরতি দিন</string>
+    <string name="email_detail_rotate_pause_now_body">পুরোনো ঠিকানায় মেইল বন্ধ করুন। পরে পূর্বাবস্থায় ফেরানো যাবে।</string>
+    <string name="email_detail_rotate_keep_active_title">যাচাইয়ের জন্য পুরোনোটি সক্রিয় রাখুন</string>
+    <string name="email_detail_rotate_keep_active_body">পরিবর্তনের সময় নিশ্চিতকরণ লিংক গ্রহণ করতে থাকুন।</string>
+    <string name="email_detail_rotate_confirm">মাস্ক পরিবর্তন করুন</string>
+    <string name="email_detail_rotate_error_create">বিকল্প মাস্ক তৈরি করা যায়নি</string>
+    <string name="email_detail_rotate_error_unknown_outcome">নতুন মাস্ক তৈরি হয়েছে কি না তা নিশ্চিত করা যায়নি। আবার চেষ্টা করার আগে আপনার মাস্কগুলো রিফ্রেশ করুন।</string>
+    <string name="email_detail_rotate_paused_copied">নতুন মাস্ক কপি হয়েছে · পুরোনোটি বিরতি দেওয়া হয়েছে</string>
+    <string name="email_detail_rotate_paused">নতুন মাস্ক তৈরি হয়েছে · পুরোনোটি বিরতি দেওয়া হয়েছে</string>
+    <string name="email_detail_rotate_kept_copied">নতুন মাস্ক কপি হয়েছে · পুরোনোটি সক্রিয় রাখা হয়েছে</string>
+    <string name="email_detail_rotate_kept">নতুন মাস্ক তৈরি হয়েছে · পুরোনোটি সক্রিয় রাখা হয়েছে</string>
+    <string name="email_detail_rotate_partial_copied">নতুন মাস্ক কপি হয়েছে, তবে পুরোনোটি এখনও সক্রিয় আছে</string>
+    <string name="email_detail_rotate_partial">নতুন মাস্ক তৈরি হয়েছে, তবে পুরোনোটি এখনও সক্রিয় আছে</string>
+    <string name="email_detail_rotate_pause_old_action">পুরোনোটি বিরতি দিন</string>
+    <string name="email_detail_rotate_old_paused">পুরোনো মাস্ক বিরতি দেওয়া হয়েছে</string>
+    <string name="email_detail_rotate_old_restored">পুরোনো মাস্ক পুনরুদ্ধার হয়েছে</string>
+    <string name="email_detail_rotate_error_restore">পুরোনো মাস্ক পুনরুদ্ধার করা যায়নি</string>
+    <string name="email_detail_rotate_error_pause_old">পুরোনো মাস্ক বিরতি দেওয়া যায়নি</string>
 </resources>

@@ -1,47 +1,45 @@
 package com.fastmask.ui.settings
 
-import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fastmask.R
+import com.fastmask.core.QuietWriteFailure
+import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.analytics.MonetizationAnalytics
 import com.fastmask.domain.analytics.MonetizationEvent
 import com.fastmask.domain.crash.CrashReportingSetting
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.ProFeature
-import com.fastmask.ui.pro.PRO_SOURCE_SETTINGS
-import com.fastmask.domain.model.ProStatus
-import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.ExportOutcome
 import com.fastmask.domain.repository.LanguageSetting
 import com.fastmask.domain.repository.MaskExporter
+import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.ProRepository
-import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SwipeActionSetting
 import com.fastmask.domain.repository.WidgetSetting
-import com.fastmask.core.QuietWriteFailure
-import com.fastmask.core.runSuspendCatching
 import com.fastmask.quickmask.QuickMaskPolicy
 import com.fastmask.ui.common.UiErrors
+import com.fastmask.ui.pro.PRO_SOURCE_SETTINGS
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.File
 import javax.inject.Inject
 
 @HiltViewModel
@@ -61,82 +59,144 @@ class SettingsViewModel @Inject constructor(
     private val swipeActionSetting: SwipeActionSetting,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(SettingsUiState())
-    val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+    private data class SettingsLocalState(
+        val showExportConfirmation: Boolean = false,
+        val exportInFlight: Boolean = false,
+        val pendingNotificationRationale: NotificationRationaleAction? = null,
+        val quickMaskNotificationsEnabled: Boolean = true,
+    )
+
+    private data class PreferencesSnapshot(
+        val accent: Accent,
+        val appLockEnabled: Boolean?,
+        val widgetShowAddresses: Boolean?,
+        val crashReportingEnabled: Boolean?,
+        val selectedLanguage: Language?,
+    )
+
+    private val _localState = MutableStateFlow(
+        SettingsLocalState(
+            quickMaskNotificationsEnabled = notificationStatusProvider.currentStatus().canPost,
+        ),
+    )
 
     private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
     val events: Flow<SettingsEvent> = _events.receiveAsFlow()
 
-    val session: StateFlow<Session> = sessionRepository.session
+    /**
+     * Null initial values for [SettingsUiState.appLockEnabled], [SettingsUiState.widgetShowAddresses],
+     * and [SettingsUiState.crashReportingEnabled] ensure switches never flash the wrong state
+     * before DataStore emits.
+     */
+    private val preferencesFlow: Flow<PreferencesSnapshot> = combine(
+        accentSetting.accent.onStart { emit(Accent.DEFAULT) },
+        appLockSetting.appLockEnabled.map<Boolean, Boolean?> { it }.onStart { emit(null) },
+        widgetSetting.showAddresses.map<Boolean, Boolean?> { it }.onStart { emit(null) },
+        crashReportingSetting.enabled.map<Boolean, Boolean?> { it }.onStart { emit(null) },
+        languageSetting.language.onStart { emit(null) },
+    ) { accent, appLockEnabled, widgetShowAddresses, crashReportingEnabled, selectedLanguage ->
+        PreferencesSnapshot(
+            accent = accent,
+            appLockEnabled = appLockEnabled,
+            widgetShowAddresses = widgetShowAddresses,
+            crashReportingEnabled = crashReportingEnabled,
+            selectedLanguage = selectedLanguage,
+        )
+    }
 
-    val proStatus: StateFlow<ProStatus> = proRepository.proStatus
+    private val swipeFlow: Flow<Pair<SwipeAction, SwipeAction>> = combine(
+        swipeActionSetting.swipeStartToEnd.onStart { emit(SwipeAction.DEFAULT_START_TO_END) },
+        swipeActionSetting.swipeEndToStart.onStart { emit(SwipeAction.DEFAULT_END_TO_START) },
+    ) { startToEnd, endToStart -> startToEnd to endToStart }
 
-    val accent: StateFlow<Accent> = accentSetting.accent.stateIn(
+    val uiState: StateFlow<SettingsUiState> = combine(
+        sessionRepository.session,
+        proRepository.proStatus,
+        preferencesFlow,
+        swipeFlow,
+        _localState,
+    ) { session, proStatus, prefs, (swipeStartToEnd, swipeEndToStart), local ->
+        SettingsUiState(
+            isDemo = session.isDemo,
+            isPro = proStatus.isPro,
+            accent = prefs.accent.shownFor(proStatus),
+            appLockEnabled = prefs.appLockEnabled,
+            widgetShowAddresses = prefs.widgetShowAddresses,
+            swipeStartToEnd = swipeStartToEnd,
+            swipeEndToStart = swipeEndToStart,
+            crashReportingEnabled = prefs.crashReportingEnabled,
+            quickMaskNotificationsEnabled = local.quickMaskNotificationsEnabled,
+            selectedLanguage = prefs.selectedLanguage,
+            showExportConfirmation = local.showExportConfirmation,
+            exportInFlight = local.exportInFlight,
+            pendingNotificationRationale = local.pendingNotificationRationale,
+        )
+    }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = Accent.DEFAULT,
+        initialValue = SettingsUiState(
+            isDemo = sessionRepository.session.value.isDemo,
+            isPro = proRepository.proStatus.value.isPro,
+            quickMaskNotificationsEnabled = notificationStatusProvider.currentStatus().canPost,
+        ),
     )
 
-    /** Null until DataStore emits, so an armed lock never flashes OFF on the first frame. */
-    val appLockEnabled: StateFlow<Boolean?> = appLockSetting.appLockEnabled.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = null,
-    )
+    fun onAction(action: SettingsAction) {
+        when (action) {
+            SettingsAction.ExitDemoMode -> signOut(SettingsEvent.GoToSignIn)
+            SettingsAction.SignOut -> signOut(SettingsEvent.LoggedOut)
+            SettingsAction.OpenPro -> onProRowClick()
+            is SettingsAction.SelectAccent -> onAccentSelected(action.accent)
+            SettingsAction.UnlockColors -> hasPro(ProFeature.ACCENT)
+            is SettingsAction.ToggleAppLock -> onAppLockToggled(action.enabled)
+            is SettingsAction.ToggleCrashReporting -> onCrashReportingToggled(action.enabled)
+            SettingsAction.RequestExport -> onExportClick()
+            SettingsAction.ConfirmExport -> onExportConfirmed()
+            SettingsAction.DismissExportConfirmation -> onExportConfirmationDismissed()
+            is SettingsAction.SelectLanguage -> onLanguageSelected(action.language)
+            is SettingsAction.ToggleWidgetShowAddresses -> onWidgetShowAddressesToggled(action.show)
+            is SettingsAction.SelectSwipeStartToEnd -> onSwipeStartToEndSelected(action.action)
+            is SettingsAction.SelectSwipeEndToStart -> onSwipeEndToStartSelected(action.action)
+            is SettingsAction.QuickMaskNotificationsClicked ->
+                onQuickMaskNotificationsClick(action.shouldShowRationale)
+            is SettingsAction.QuickAccessPinned -> onQuickAccessPinned(action.shouldShowRationale)
+            SettingsAction.ConfirmNotificationRationale -> onNotificationRationaleConfirmed()
+            SettingsAction.DismissNotificationRationale -> onNotificationRationaleDismissed()
+            SettingsAction.RefreshQuickMaskNotifications -> refreshQuickMaskNotifications()
+            SettingsAction.NotificationPermissionLaunched -> onNotificationPermissionLaunched()
+            SettingsAction.NotificationPermissionResult -> refreshQuickMaskNotifications()
+            SettingsAction.NavigateBack,
+            is SettingsAction.AddQuickSettingsTile,
+            is SettingsAction.PinShortcut,
+            is SettingsAction.PinWidget,
+            -> Unit
+        }
+    }
 
-    /** Null until DataStore emits, so the switch never flashes the wrong position. */
-    val widgetShowAddresses: StateFlow<Boolean?> = widgetSetting.showAddresses.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = null,
-    )
-
-    fun onWidgetShowAddressesToggled(show: Boolean) {
+    private fun onWidgetShowAddressesToggled(show: Boolean) {
+        if (uiState.value.appLockEnabled != false) return
         viewModelScope.launch(QuietWriteFailure) { widgetSetting.setShowAddresses(show) }
     }
 
-    val swipeStartToEnd: StateFlow<SwipeAction> = swipeActionSetting.swipeStartToEnd.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = SwipeAction.DEFAULT_START_TO_END,
-    )
-
-    val swipeEndToStart: StateFlow<SwipeAction> = swipeActionSetting.swipeEndToStart.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = SwipeAction.DEFAULT_END_TO_START,
-    )
-
-    fun onSwipeStartToEndSelected(action: SwipeAction) {
+    private fun onSwipeStartToEndSelected(action: SwipeAction) {
         viewModelScope.launch(QuietWriteFailure) { swipeActionSetting.setSwipeStartToEnd(action) }
     }
 
-    fun onSwipeEndToStartSelected(action: SwipeAction) {
+    private fun onSwipeEndToStartSelected(action: SwipeAction) {
         viewModelScope.launch(QuietWriteFailure) { swipeActionSetting.setSwipeEndToStart(action) }
     }
 
-    /** Null until DataStore emits, so an opted-out user never sees the switch ON on the first frame. */
-    val crashReportingEnabled: StateFlow<Boolean?> =
-        crashReportingSetting.enabled.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = null,
-        )
-
-    private val _quickMaskNotificationsEnabled =
-        MutableStateFlow(notificationStatusProvider.currentStatus().canPost)
-    val quickMaskNotificationsEnabled: StateFlow<Boolean> =
-        _quickMaskNotificationsEnabled.asStateFlow()
-
-    fun refreshQuickMaskNotifications() {
-        _quickMaskNotificationsEnabled.value = notificationStatusProvider.currentStatus().canPost
+    private fun refreshQuickMaskNotifications() {
+        _localState.update {
+            it.copy(quickMaskNotificationsEnabled = notificationStatusProvider.currentStatus().canPost)
+        }
     }
 
-    fun onQuickMaskNotificationsClick(shouldShowRationale: Boolean) {
-        if (session.value.isDemo) return
+    private fun onQuickMaskNotificationsClick(shouldShowRationale: Boolean) {
+        if (sessionRepository.session.value.isDemo) return
         viewModelScope.launch {
             val status = notificationStatusProvider.currentStatus()
-            _quickMaskNotificationsEnabled.value = status.canPost
+            _localState.update { it.copy(quickMaskNotificationsEnabled = status.canPost) }
             val alreadyAsked = runSuspendCatching { notificationPromptSetting.notificationPromptShown() }
                 .getOrDefault(true)
             val sdkInt = if (status.requiresRuntimePermission) {
@@ -154,7 +214,7 @@ class SettingsViewModel @Inject constructor(
                 )
             ) {
                 QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION -> {
-                    _uiState.update {
+                    _localState.update {
                         it.copy(pendingNotificationRationale = NotificationRationaleAction.REQUEST_PERMISSION)
                     }
                 }
@@ -165,11 +225,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun onQuickAccessPinned(shouldShowRationale: Boolean) {
-        if (session.value.isDemo) return
+    private fun onQuickAccessPinned(shouldShowRationale: Boolean) {
+        val isDemo = sessionRepository.session.value.isDemo
+        if (isDemo) return
         viewModelScope.launch {
             val status = notificationStatusProvider.currentStatus()
-            _quickMaskNotificationsEnabled.value = status.canPost
+            _localState.update { it.copy(quickMaskNotificationsEnabled = status.canPost) }
             val sdkInt = if (status.requiresRuntimePermission) {
                 QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK
             } else {
@@ -180,7 +241,7 @@ class SettingsViewModel @Inject constructor(
                     sdkInt = sdkInt,
                     canPost = status.canPost,
                     postPermissionGranted = status.postPermissionGranted,
-                    demoMode = session.value.isDemo,
+                    demoMode = isDemo,
                 )
             ) {
                 return@launch
@@ -201,13 +262,13 @@ class SettingsViewModel @Inject constructor(
                 QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
                     NotificationRationaleAction.OPEN_SETTINGS
             }
-            _uiState.update { it.copy(pendingNotificationRationale = action) }
+            _localState.update { it.copy(pendingNotificationRationale = action) }
         }
     }
 
-    fun onNotificationRationaleConfirmed() {
-        val action = _uiState.value.pendingNotificationRationale ?: return
-        _uiState.update { it.copy(pendingNotificationRationale = null) }
+    private fun onNotificationRationaleConfirmed() {
+        val action = _localState.value.pendingNotificationRationale ?: return
+        _localState.update { it.copy(pendingNotificationRationale = null) }
         viewModelScope.launch {
             when (action) {
                 NotificationRationaleAction.REQUEST_PERMISSION ->
@@ -218,51 +279,30 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun onNotificationRationaleDismissed() {
-        _uiState.update { it.copy(pendingNotificationRationale = null) }
+    private fun onNotificationRationaleDismissed() {
+        _localState.update { it.copy(pendingNotificationRationale = null) }
     }
 
-    fun onNotificationPermissionLaunched() {
+    private fun onNotificationPermissionLaunched() {
         viewModelScope.launch(QuietWriteFailure) {
             notificationPromptSetting.setNotificationPromptShown(true)
         }
     }
 
-    fun onNotificationPermissionResult() {
-        refreshQuickMaskNotifications()
-    }
-
-    fun onCrashReportingToggled(enabled: Boolean) {
+    private fun onCrashReportingToggled(enabled: Boolean) {
         viewModelScope.launch(QuietWriteFailure) {
             crashReportingSetting.setEnabled(enabled)
         }
     }
 
-    init {
-        loadCurrentLanguage()
-    }
-
-    private fun loadCurrentLanguage() {
-        viewModelScope.launch {
-            languageSetting.language.collect { language ->
-                _uiState.update { it.copy(selectedLanguage = language) }
-            }
-        }
-    }
-
-    fun onLanguageSelected(language: Language?) {
+    private fun onLanguageSelected(language: Language?) {
         viewModelScope.launch(QuietWriteFailure) {
             languageSetting.set(language)
-            _uiState.update { it.copy(selectedLanguage = language) }
         }
     }
 
     /** Logout and demo exit share one sign-out: a double tap must not run two. Main thread only. */
     private var signOutInFlight = false
-
-    fun logout() = signOut(SettingsEvent.LoggedOut)
-
-    fun exitDemoMode() = signOut(SettingsEvent.GoToSignIn)
 
     private fun signOut(done: SettingsEvent) {
         if (signOutInFlight) return
@@ -277,52 +317,48 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun onProRowClick() {
+    private fun onProRowClick() {
         viewModelScope.launch { _events.send(SettingsEvent.OpenPro(source = PRO_SOURCE_SETTINGS)) }
     }
 
     private fun hasPro(feature: ProFeature): Boolean {
-        if (proStatus.value.isPro) return true
+        if (proRepository.proStatus.value.isPro) return true
         analytics.track(MonetizationEvent.PREMIUM_FEATURE_TAPPED, source = feature.source)
         viewModelScope.launch { _events.send(SettingsEvent.OpenPro(source = feature.source)) }
         return false
     }
 
-    fun onAccentClick() {
-        hasPro(ProFeature.ACCENT)
-    }
-
-    fun onAccentSelected(accent: Accent) {
+    private fun onAccentSelected(accent: Accent) {
         // The picker locks Pro seeds, so a tap on one never reaches here without Pro.
-        if (accent.isLockedFor(proStatus.value.isPro)) return
+        if (accent.isLockedFor(proRepository.proStatus.value.isPro)) return
         viewModelScope.launch(QuietWriteFailure) { accentSetting.setAccent(accent) }
     }
 
-    fun onAppLockToggled(enabled: Boolean) {
+    private fun onAppLockToggled(enabled: Boolean) {
         if (enabled && !hasPro(ProFeature.APP_LOCK)) return
         viewModelScope.launch(QuietWriteFailure) { appLockSetting.setAppLockEnabled(enabled) }
     }
 
-    fun onExportClick() {
+    private fun onExportClick() {
         if (!hasPro(ProFeature.EXPORT)) return
-        if (_uiState.value.exportInFlight) return
-        _uiState.update { it.copy(showExportConfirmation = true) }
+        if (_localState.value.exportInFlight) return
+        _localState.update { it.copy(showExportConfirmation = true) }
     }
 
-    fun onExportConfirmationDismissed() {
-        _uiState.update { it.copy(showExportConfirmation = false) }
+    private fun onExportConfirmationDismissed() {
+        _localState.update { it.copy(showExportConfirmation = false) }
     }
 
-    fun onExportConfirmed() {
-        if (!_uiState.value.showExportConfirmation) return
-        _uiState.update { it.copy(showExportConfirmation = false) }
+    private fun onExportConfirmed() {
+        if (!_localState.value.showExportConfirmation) return
+        _localState.update { it.copy(showExportConfirmation = false) }
 
         // Entitlement can change while the confirmation dialog is open. Do not
         // let a stale Pro snapshot bypass the same gate as the original tap.
         if (!hasPro(ProFeature.EXPORT)) return
 
-        if (_uiState.value.exportInFlight) return
-        _uiState.update { it.copy(exportInFlight = true) }
+        if (_localState.value.exportInFlight) return
+        _localState.update { it.copy(exportInFlight = true) }
         viewModelScope.launch {
             // finally: a throw or cancellation inside export must not leave the row spinning for good.
             try {
@@ -330,41 +366,18 @@ class SettingsViewModel @Inject constructor(
                 when (outcome) {
                     is ExportOutcome.Written -> _events.send(SettingsEvent.ShareCsv(outcome.file))
                     ExportOutcome.WriteFailed -> _events.send(
-                        SettingsEvent.ExportFailed(R.string.settings_export_failed_write)
+                        SettingsEvent.ExportFailed(R.string.settings_export_failed_write),
                     )
                     ExportOutcome.Cancelled -> Unit // signed out meanwhile: no share sheet, no error
                     is ExportOutcome.FetchFailed -> _events.send(
                         SettingsEvent.ExportFailed(
-                            UiErrors.messageRes(outcome.error, R.string.settings_export_failed)
-                        )
+                            UiErrors.messageRes(outcome.error, R.string.settings_export_failed),
+                        ),
                     )
                 }
             } finally {
-                _uiState.update { it.copy(exportInFlight = false) }
+                _localState.update { it.copy(exportInFlight = false) }
             }
         }
     }
-}
-
-enum class NotificationRationaleAction {
-    REQUEST_PERMISSION,
-    OPEN_SETTINGS,
-}
-
-data class SettingsUiState(
-    val selectedLanguage: Language? = null,
-    val showExportConfirmation: Boolean = false,
-    val exportInFlight: Boolean = false,
-    val pendingNotificationRationale: NotificationRationaleAction? = null,
-)
-
-sealed class SettingsEvent {
-    data object LoggedOut : SettingsEvent()
-    data object GoToSignIn : SettingsEvent()
-    data class OpenPro(val source: String) : SettingsEvent()
-    data class ShareCsv(val file: File) : SettingsEvent()
-
-    data class ExportFailed(@StringRes val messageRes: Int) : SettingsEvent()
-    data object RequestNotificationPermission : SettingsEvent()
-    data object OpenNotificationSettings : SettingsEvent()
 }

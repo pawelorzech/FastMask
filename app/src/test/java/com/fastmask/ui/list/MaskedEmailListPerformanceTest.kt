@@ -120,6 +120,7 @@ class MaskedEmailListPerformanceTest {
         bgDispatcher.dispatches.set(0)
 
         // New behavior: 5 rapid keystrokes spaced 20ms apart (all within 150ms debounce).
+        val uiStateBeforeTyping = viewModel.uiState.value
         val mainThreadStartNs = System.nanoTime()
         for (q in keystrokes) {
             viewModel.onSearchQueryChange(q)
@@ -128,9 +129,11 @@ class MaskedEmailListPerformanceTest {
         }
         val mainThreadElapsedUs = (System.nanoTime() - mainThreadStartNs) / 1_000L
 
-        // Before debounce elapses, zero background filter passes have run, while searchQuery is live.
-        assertEquals("amber", viewModel.uiState.value.searchQuery)
+        // Before debounce elapses, zero background filter passes have run, searchQuery is live,
+        // and monolithic uiState has not been mutated.
+        assertEquals("amber", viewModel.searchQuery.value)
         assertEquals("", viewModel.uiState.value.appliedSearchQuery)
+        assertEquals(uiStateBeforeTyping, viewModel.uiState.value)
         assertEquals(0, bgDispatcher.dispatches.get())
 
         // After debounce elapses, exactly one coalesced background pipeline pass runs on @DefaultDispatcher.

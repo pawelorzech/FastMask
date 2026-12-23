@@ -2,14 +2,17 @@ package com.fastmask.data.api
 
 import com.fastmask.domain.auth.MaskedEmailScopeMissingException
 import com.fastmask.domain.error.AuthRejectedException
+import com.fastmask.domain.error.InvalidRequestException
 import com.fastmask.domain.error.RateLimitedException
 import com.fastmask.domain.error.ServerErrorException
+import com.fastmask.domain.error.isDefinitiveRejection
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.testutil.rawHttpException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -173,6 +176,8 @@ class JmapApiTest {
         val call = api.getMaskedEmails("tok")
 
         assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is InvalidRequestException)
+        assertTrue(result.exceptionOrNull()!!.isDefinitiveRejection())
         assertTrue("a rejected session must not be used for requests", call.isFailure)
         assertEquals("nothing was cached, so the call fetched again", 2, service.sessionFetches)
         assertEquals("no request was sent to the untrusted host", 0, service.executeCount)
@@ -457,6 +462,35 @@ class JmapApiTest {
         val result = api.createMaskedEmail("tok", CreateMaskedEmailParams())
 
         assertTrue(result.exceptionOrNull() is RateLimitedException)
+    }
+
+    @Test
+    fun `create with malformed created dto fails with SerializationException that is not a definitive rejection`() = runTest {
+        val payload = buildJsonObject {
+            put("accountId", "acc-1")
+            putJsonObject("created") {
+                putJsonObject("new1") {
+                    put("id", "m9")
+                    // Omit required `email` field so decodeFromJsonElement throws MissingFieldException.
+                }
+            }
+        }
+        val api = JmapApi(
+            FakeJmapService(
+                session = session("https://api.fastmail.com/jmap/api/"),
+                response = methodResponse("MaskedEmail/set", payload),
+            ),
+            json,
+        )
+
+        val result = api.createMaskedEmail("tok", CreateMaskedEmailParams())
+
+        val error = result.exceptionOrNull()
+        assertTrue("expected SerializationException, got $error", error is SerializationException)
+        assertFalse(
+            "decoding a committed create response must not be classified as a definitive rejection",
+            error!!.isDefinitiveRejection(),
+        )
     }
 
     // --- set parsing: update ----------------------------------------------

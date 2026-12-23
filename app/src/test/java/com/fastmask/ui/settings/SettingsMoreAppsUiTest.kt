@@ -30,9 +30,10 @@ class SettingsMoreAppsUiTest {
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
-                    state = SettingsViewState(versionName = "1.20.0"),
+                    state = SettingsUiState(),
                     snackbarHostState = remember { SnackbarHostState() },
-                    callbacks = SettingsCallbacks(),
+                    onAction = {},
+                    versionName = "1.20.0",
                 )
             }
         }
@@ -92,9 +93,10 @@ class SettingsMoreAppsUiTest {
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
-                    state = SettingsViewState(versionName = "1.20.0"),
+                    state = SettingsUiState(),
                     snackbarHostState = remember { SnackbarHostState() },
-                    callbacks = SettingsCallbacks(),
+                    onAction = {},
+                    versionName = "1.20.0",
                 )
             }
         }

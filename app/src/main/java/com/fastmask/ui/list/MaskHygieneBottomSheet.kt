@@ -94,6 +94,7 @@ internal fun MaskHygieneBottomSheet(
     report: MaskHygieneReport,
     isBulkUpdating: Boolean,
     isOffline: Boolean,
+    pendingMutationIds: Set<String> = emptySet(),
     onOpenMask: (MaskedEmail) -> Unit,
     onBulkDisable: (Set<String>) -> Unit,
     onBulkArchive: (Set<String>) -> Unit,
@@ -109,6 +110,7 @@ internal fun MaskHygieneBottomSheet(
             report = report,
             isBulkUpdating = isBulkUpdating,
             isOffline = isOffline,
+            pendingMutationIds = pendingMutationIds,
             onOpenMask = { email ->
                 onDismiss()
                 onOpenMask(email)
@@ -136,6 +138,7 @@ internal fun MaskHygieneSheetContent(
     onBulkArchive: (Set<String>) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    pendingMutationIds: Set<String> = emptySet(),
 ) {
     val haptic = LocalHapticFeedback.current
     var selectedBucketName by rememberSaveable {
@@ -167,8 +170,17 @@ internal fun MaskHygieneSheetContent(
     val selectedMasks = remember(activeBucketMasks, selectedIds) {
         if (selectedIds.isEmpty()) emptyList() else activeBucketMasks.filter { it.id in selectedIds }
     }
-    val canDisable = remember(selectedMasks) { selectedMasks.any { it.state.isActive } }
-    val canArchive = remember(selectedMasks) { selectedMasks.any { it.state != EmailState.DELETED } }
+    val canDisable = remember(selectedMasks, pendingMutationIds) {
+        selectedMasks.any { it.state.isActive } &&
+            selectedMasks.none { it.state.isActive && it.id in pendingMutationIds }
+    }
+    val canArchive = remember(selectedMasks, pendingMutationIds) {
+        selectedMasks.any { it.state != EmailState.DELETED } &&
+            selectedMasks.none { it.state != EmailState.DELETED && it.id in pendingMutationIds }
+    }
+    LaunchedEffect(canArchive) {
+        if (!canArchive) showArchiveConfirm = false
+    }
     val allBucketSelected = activeBucketIds.isNotEmpty() && activeBucketIds.all { it in selectedIds }
 
     val closeLabel = stringResource(R.string.action_close)

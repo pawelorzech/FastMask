@@ -7,8 +7,8 @@ import com.fastmask.domain.model.ProStatus
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.SessionSnapshot
 import com.fastmask.testutil.FakeAccentSetting
-import com.fastmask.testutil.FakeWidgetSetting
 import com.fastmask.testutil.FakeAppLockSetting
 import com.fastmask.testutil.FakeCrashReportingSetting
 import com.fastmask.testutil.FakeLanguageSetting
@@ -20,6 +20,7 @@ import com.fastmask.testutil.FakeNotificationStatusProvider
 import com.fastmask.testutil.FakeProRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeSwipeActionSetting
+import com.fastmask.testutil.FakeWidgetSetting
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.failureForStatus
 import com.fastmask.testutil.mask
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
@@ -61,6 +63,7 @@ class SettingsViewModelTest {
     private var crashReportingSetting = FakeCrashReportingSetting(initial = true)
     private var notificationPromptSetting = FakeNotificationPromptSetting()
     private var notificationStatusProvider = FakeNotificationStatusProvider()
+    private val widgetSetting = FakeWidgetSetting()
 
     private val maskExporter: FakeMaskExporter by lazy {
         val dir = File(temp.newFolder("cache"), "exports")
@@ -80,13 +83,17 @@ class SettingsViewModelTest {
             crashReportingSetting = crashReportingSetting,
             notificationPromptSetting = notificationPromptSetting,
             notificationStatusProvider = notificationStatusProvider,
-            widgetSetting = FakeWidgetSetting(),
+            widgetSetting = widgetSetting,
             swipeActionSetting = FakeSwipeActionSetting(),
         )
 
+    private fun TestScope.collectUiState(vm: SettingsViewModel) {
+        backgroundScope.launch { vm.uiState.collect { } }
+    }
+
     private fun SettingsViewModel.requestAndConfirmExport() {
-        onExportClick()
-        onExportConfirmed()
+        onAction(SettingsAction.RequestExport)
+        onAction(SettingsAction.ConfirmExport)
     }
 
     private fun hasCsvFile(): Boolean =
@@ -95,7 +102,7 @@ class SettingsViewModelTest {
     @Test
     fun `accent tap without pro routes to paywall and tracks the gate`() = runTest {
         val vm = viewModel()
-        vm.onAccentClick()
+        vm.onAction(SettingsAction.UnlockColors)
         advanceUntilIdle()
 
         val event = vm.events.first()
@@ -107,7 +114,7 @@ class SettingsViewModelTest {
     fun `selecting an accent with pro persists it`() = runTest {
         proRepository.statusFlow.value = ProStatus.PRO
         val vm = viewModel()
-        vm.onAccentSelected(Accent.SAGE)
+        vm.onAction(SettingsAction.SelectAccent(Accent.SAGE))
         advanceUntilIdle()
 
         assertEquals(listOf(Accent.SAGE), accentSetting.setCalls)
@@ -118,7 +125,7 @@ class SettingsViewModelTest {
     @Test
     fun `selecting the wallpaper accent without pro persists it`() = runTest {
         val vm = viewModel()
-        vm.onAccentSelected(Accent.DYNAMIC)
+        vm.onAction(SettingsAction.SelectAccent(Accent.DYNAMIC))
         advanceUntilIdle()
 
         assertEquals(listOf(Accent.DYNAMIC), accentSetting.setCalls)
@@ -127,7 +134,7 @@ class SettingsViewModelTest {
     @Test
     fun `selecting a seed accent without pro persists nothing`() = runTest {
         val vm = viewModel()
-        vm.onAccentSelected(Accent.SAGE)
+        vm.onAction(SettingsAction.SelectAccent(Accent.SAGE))
         advanceUntilIdle()
 
         assertTrue(accentSetting.setCalls.isEmpty())
@@ -136,7 +143,7 @@ class SettingsViewModelTest {
     @Test
     fun `enabling app lock without pro routes to paywall and does not persist`() = runTest {
         val vm = viewModel()
-        vm.onAppLockToggled(true)
+        vm.onAction(SettingsAction.ToggleAppLock(true))
         advanceUntilIdle()
 
         assertEquals(SettingsEvent.OpenPro("app_lock"), vm.events.first())
@@ -146,7 +153,7 @@ class SettingsViewModelTest {
     @Test
     fun `disabling app lock always works even without pro`() = runTest {
         val vm = viewModel()
-        vm.onAppLockToggled(false)
+        vm.onAction(SettingsAction.ToggleAppLock(false))
         advanceUntilIdle()
 
         assertEquals(listOf(false), appLockSetting.setCalls)
@@ -159,23 +166,23 @@ class SettingsViewModelTest {
 
         assertNull(
             "the switch must not paint OFF before storage emits for an armed lock",
-            vm.appLockEnabled.value,
+            vm.uiState.value.appLockEnabled,
         )
 
-        val collector = launch { vm.appLockEnabled.collect { } }
+        val collector = launch { vm.uiState.collect { } }
         advanceUntilIdle()
-        assertEquals(true, vm.appLockEnabled.value)
+        assertEquals(true, vm.uiState.value.appLockEnabled)
 
         appLockSetting.enabled = false
         advanceUntilIdle()
-        assertEquals(false, vm.appLockEnabled.value)
+        assertEquals(false, vm.uiState.value.appLockEnabled)
         collector.cancel()
     }
 
     @Test
     fun `export without pro routes to paywall`() = runTest {
         val vm = viewModel()
-        vm.onExportClick()
+        vm.onAction(SettingsAction.RequestExport)
         advanceUntilIdle()
 
         assertEquals(SettingsEvent.OpenPro("export"), vm.events.first())
@@ -186,8 +193,9 @@ class SettingsViewModelTest {
     fun `export with pro waits for explicit confirmation before reading or writing data`() = runTest {
         proRepository.statusFlow.value = ProStatus.PRO
         val vm = viewModel()
+        collectUiState(vm)
 
-        vm.onExportClick()
+        vm.onAction(SettingsAction.RequestExport)
         advanceUntilIdle()
 
         assertTrue(vm.uiState.value.showExportConfirmation)
@@ -199,9 +207,10 @@ class SettingsViewModelTest {
     fun `dismissing export confirmation creates no plaintext file`() = runTest {
         proRepository.statusFlow.value = ProStatus.PRO
         val vm = viewModel()
+        collectUiState(vm)
 
-        vm.onExportClick()
-        vm.onExportConfirmationDismissed()
+        vm.onAction(SettingsAction.RequestExport)
+        vm.onAction(SettingsAction.DismissExportConfirmation)
         advanceUntilIdle()
 
         assertFalse(vm.uiState.value.showExportConfirmation)
@@ -213,10 +222,10 @@ class SettingsViewModelTest {
     fun `losing pro while export confirmation is open rechecks the gate`() = runTest {
         proRepository.statusFlow.value = ProStatus.PRO
         val vm = viewModel()
-        vm.onExportClick()
+        vm.onAction(SettingsAction.RequestExport)
         proRepository.statusFlow.value = ProStatus.FREE
 
-        vm.onExportConfirmed()
+        vm.onAction(SettingsAction.ConfirmExport)
         advanceUntilIdle()
 
         assertEquals(SettingsEvent.OpenPro("export"), vm.events.first())
@@ -229,10 +238,10 @@ class SettingsViewModelTest {
         proRepository.statusFlow.value = ProStatus.PRO
         maskRepository.emails = listOf(mask("one"))
         val vm = viewModel()
-        vm.onExportClick()
+        vm.onAction(SettingsAction.RequestExport)
 
-        vm.onExportConfirmed()
-        vm.onExportConfirmed()
+        vm.onAction(SettingsAction.ConfirmExport)
+        vm.onAction(SettingsAction.ConfirmExport)
         advanceUntilIdle()
 
         assertEquals(1, maskRepository.getCalls)
@@ -261,6 +270,7 @@ class SettingsViewModelTest {
         maskRepository.emails = listOf(mask("one"))
         maskRepository.beforeGet = { maskExporter.cancelInFlight() }
         val vm = viewModel()
+        collectUiState(vm)
 
         vm.requestAndConfirmExport()
         advanceUntilIdle()
@@ -311,6 +321,7 @@ class SettingsViewModelTest {
         proRepository.statusFlow.value = ProStatus.PRO
         maskRepository.beforeGet = { throw CancellationException("scope closed") }
         val vm = viewModel()
+        collectUiState(vm)
 
         vm.requestAndConfirmExport()
         advanceUntilIdle()
@@ -326,6 +337,11 @@ class SettingsViewModelTest {
         override val session: StateFlow<Session> = state
         override val tutorialCompleted: StateFlow<Boolean> = MutableStateFlow(false)
         override suspend fun current(): Session = state.value
+        override suspend fun currentSnapshot(): SessionSnapshot = SessionSnapshot(state.value, 0L)
+        override suspend fun runIfCurrentAccount(
+            expectedGeneration: Long,
+            action: suspend () -> Unit,
+        ): Boolean = false
         override suspend fun signIn(token: String): Result<Unit> = Result.success(Unit)
         override suspend fun enterDemo() = Unit
         override suspend fun signOut() {
@@ -340,9 +356,9 @@ class SettingsViewModelTest {
         val sessions = SlowSignOutRepository()
         val vm = viewModel(sessions)
 
-        vm.logout()
-        vm.logout()
-        vm.exitDemoMode()
+        vm.onAction(SettingsAction.SignOut)
+        vm.onAction(SettingsAction.SignOut)
+        vm.onAction(SettingsAction.ExitDemoMode)
         advanceUntilIdle()
         sessions.gate.complete(Unit)
         advanceUntilIdle()
@@ -356,9 +372,9 @@ class SettingsViewModelTest {
         val sessions = SlowSignOutRepository().apply { gate.complete(Unit) }
         val vm = viewModel(sessions)
 
-        vm.logout()
+        vm.onAction(SettingsAction.SignOut)
         advanceUntilIdle()
-        vm.logout()
+        vm.onAction(SettingsAction.SignOut)
         advanceUntilIdle()
 
         assertEquals(2, sessions.signOuts)
@@ -374,30 +390,30 @@ class SettingsViewModelTest {
 
         assertNull(
             "the switch must never flash ON before storage emits for someone who opted out",
-            vm.crashReportingEnabled.value,
+            vm.uiState.value.crashReportingEnabled,
         )
 
-        val collector = launch { vm.crashReportingEnabled.collect { } }
+        val collector = launch { vm.uiState.collect { } }
         advanceUntilIdle()
-        assertEquals(false, vm.crashReportingEnabled.value)
+        assertEquals(false, vm.uiState.value.crashReportingEnabled)
         collector.cancel()
     }
 
     @Test
     fun `the crash reporting switch follows the stored preference in both directions`() = runTest {
         val vm = viewModel()
-        val collector = launch { vm.crashReportingEnabled.collect { } }
+        val collector = launch { vm.uiState.collect { } }
         advanceUntilIdle()
 
-        assertEquals("an untouched install is opted in", true, vm.crashReportingEnabled.value)
+        assertEquals("an untouched install is opted in", true, vm.uiState.value.crashReportingEnabled)
 
         crashReportingSetting.state.value = false
         advanceUntilIdle()
-        assertEquals("an opt-out must show as off", false, vm.crashReportingEnabled.value)
+        assertEquals("an opt-out must show as off", false, vm.uiState.value.crashReportingEnabled)
 
         crashReportingSetting.state.value = true
         advanceUntilIdle()
-        assertEquals("opting back in must show as on", true, vm.crashReportingEnabled.value)
+        assertEquals("opting back in must show as on", true, vm.uiState.value.crashReportingEnabled)
 
         collector.cancel()
     }
@@ -406,7 +422,7 @@ class SettingsViewModelTest {
     fun `opting out persists the choice`() = runTest {
         val vm = viewModel()
 
-        vm.onCrashReportingToggled(false)
+        vm.onAction(SettingsAction.ToggleCrashReporting(false))
         advanceUntilIdle()
 
         assertEquals(listOf(false), crashReportingSetting.setCalls)
@@ -419,7 +435,7 @@ class SettingsViewModelTest {
         crashReportingSetting.writeFailure = IOException("No space left on device")
         val vm = viewModel()
 
-        vm.onCrashReportingToggled(false)
+        vm.onAction(SettingsAction.ToggleCrashReporting(false))
         advanceUntilIdle()
 
         assertEquals(listOf(false), crashReportingSetting.setCalls)
@@ -436,17 +452,19 @@ class SettingsViewModelTest {
             requiresRuntimePermission = true,
         )
         val vm = viewModel()
-        assertFalse(vm.quickMaskNotificationsEnabled.value)
+        assertFalse(vm.uiState.value.quickMaskNotificationsEnabled)
 
+        collectUiState(vm)
         notificationStatusProvider.status = NotificationStatus(
             canPost = true,
             notificationsEnabled = true,
             postPermissionGranted = true,
             requiresRuntimePermission = true,
         )
-        vm.refreshQuickMaskNotifications()
+        vm.onAction(SettingsAction.RefreshQuickMaskNotifications)
+        advanceUntilIdle()
 
-        assertTrue(vm.quickMaskNotificationsEnabled.value)
+        assertTrue(vm.uiState.value.quickMaskNotificationsEnabled)
     }
 
     @Test
@@ -459,8 +477,9 @@ class SettingsViewModelTest {
             requiresRuntimePermission = true,
         )
         val vm = viewModel()
+        collectUiState(vm)
 
-        vm.onQuickMaskNotificationsClick(shouldShowRationale = false)
+        vm.onAction(SettingsAction.QuickMaskNotificationsClicked(shouldShowRationale = false))
         advanceUntilIdle()
 
         assertEquals(
@@ -469,7 +488,7 @@ class SettingsViewModelTest {
         )
         assertNull(withTimeoutOrNull(1) { vm.events.first() })
 
-        vm.onNotificationRationaleConfirmed()
+        vm.onAction(SettingsAction.ConfirmNotificationRationale)
         advanceUntilIdle()
 
         assertNull(vm.uiState.value.pendingNotificationRationale)
@@ -486,10 +505,11 @@ class SettingsViewModelTest {
             requiresRuntimePermission = true,
         )
         val vm = viewModel()
+        collectUiState(vm)
 
-        vm.onQuickMaskNotificationsClick(shouldShowRationale = false)
+        vm.onAction(SettingsAction.QuickMaskNotificationsClicked(shouldShowRationale = false))
         advanceUntilIdle()
-        vm.onNotificationRationaleDismissed()
+        vm.onAction(SettingsAction.DismissNotificationRationale)
         advanceUntilIdle()
 
         assertNull(vm.uiState.value.pendingNotificationRationale)
@@ -497,7 +517,7 @@ class SettingsViewModelTest {
         assertNull(withTimeoutOrNull(1) { vm.events.first() })
 
         // User can tap again later and still get the rationale + OS prompt.
-        vm.onQuickMaskNotificationsClick(shouldShowRationale = false)
+        vm.onAction(SettingsAction.QuickMaskNotificationsClicked(shouldShowRationale = false))
         advanceUntilIdle()
         assertEquals(
             NotificationRationaleAction.REQUEST_PERMISSION,
@@ -509,7 +529,7 @@ class SettingsViewModelTest {
     fun `launching notification permission from settings persists notification_prompt_shown`() = runTest {
         val vm = viewModel()
 
-        vm.onNotificationPermissionLaunched()
+        vm.onAction(SettingsAction.NotificationPermissionLaunched)
         advanceUntilIdle()
 
         assertTrue(notificationPromptSetting.shown)
@@ -526,15 +546,16 @@ class SettingsViewModelTest {
             requiresRuntimePermission = true,
         )
         val vm = viewModel()
+        collectUiState(vm)
 
-        vm.onQuickMaskNotificationsClick(shouldShowRationale = true)
+        vm.onAction(SettingsAction.QuickMaskNotificationsClicked(shouldShowRationale = true))
         advanceUntilIdle()
         assertEquals(
             NotificationRationaleAction.REQUEST_PERMISSION,
             vm.uiState.value.pendingNotificationRationale,
         )
 
-        vm.onNotificationRationaleConfirmed()
+        vm.onAction(SettingsAction.ConfirmNotificationRationale)
         advanceUntilIdle()
 
         assertEquals(SettingsEvent.RequestNotificationPermission, vm.events.first())
@@ -550,8 +571,9 @@ class SettingsViewModelTest {
             requiresRuntimePermission = true,
         )
         val vm = viewModel()
+        collectUiState(vm)
 
-        vm.onQuickMaskNotificationsClick(shouldShowRationale = false)
+        vm.onAction(SettingsAction.QuickMaskNotificationsClicked(shouldShowRationale = false))
         advanceUntilIdle()
 
         assertNull(vm.uiState.value.pendingNotificationRationale)
@@ -568,7 +590,7 @@ class SettingsViewModelTest {
         )
         val vm = viewModel()
 
-        vm.onQuickMaskNotificationsClick(shouldShowRationale = false)
+        vm.onAction(SettingsAction.QuickMaskNotificationsClicked(shouldShowRationale = false))
         advanceUntilIdle()
 
         assertEquals(SettingsEvent.OpenNotificationSettings, vm.events.first())
@@ -584,7 +606,7 @@ class SettingsViewModelTest {
         )
         val vm = viewModel()
 
-        vm.onQuickMaskNotificationsClick(shouldShowRationale = false)
+        vm.onAction(SettingsAction.QuickMaskNotificationsClicked(shouldShowRationale = false))
         advanceUntilIdle()
 
         assertEquals(SettingsEvent.OpenNotificationSettings, vm.events.first())
@@ -600,8 +622,9 @@ class SettingsViewModelTest {
             requiresRuntimePermission = true,
         )
         val vm = viewModel()
+        collectUiState(vm)
 
-        vm.onQuickAccessPinned(shouldShowRationale = false)
+        vm.onAction(SettingsAction.QuickAccessPinned(shouldShowRationale = false))
         advanceUntilIdle()
 
         assertEquals(
@@ -609,7 +632,7 @@ class SettingsViewModelTest {
             vm.uiState.value.pendingNotificationRationale,
         )
 
-        vm.onNotificationRationaleConfirmed()
+        vm.onAction(SettingsAction.ConfirmNotificationRationale)
         advanceUntilIdle()
         assertEquals(SettingsEvent.RequestNotificationPermission, vm.events.first())
     }
@@ -624,8 +647,9 @@ class SettingsViewModelTest {
             requiresRuntimePermission = true,
         )
         val vm = viewModel()
+        collectUiState(vm)
 
-        vm.onQuickAccessPinned(shouldShowRationale = false)
+        vm.onAction(SettingsAction.QuickAccessPinned(shouldShowRationale = false))
         advanceUntilIdle()
 
         assertEquals(
@@ -633,7 +657,7 @@ class SettingsViewModelTest {
             vm.uiState.value.pendingNotificationRationale,
         )
 
-        vm.onNotificationRationaleConfirmed()
+        vm.onAction(SettingsAction.ConfirmNotificationRationale)
         advanceUntilIdle()
         assertEquals(SettingsEvent.OpenNotificationSettings, vm.events.first())
     }
@@ -647,7 +671,8 @@ class SettingsViewModelTest {
             requiresRuntimePermission = true,
         )
         val realVm = viewModel()
-        realVm.onQuickAccessPinned(shouldShowRationale = false)
+        collectUiState(realVm)
+        realVm.onAction(SettingsAction.QuickAccessPinned(shouldShowRationale = false))
         advanceUntilIdle()
         assertNull(realVm.uiState.value.pendingNotificationRationale)
 
@@ -659,10 +684,51 @@ class SettingsViewModelTest {
         )
         val demoSessions = FakeSessionRepository(initial = Session.DEMO)
         val demoVm = viewModel(demoSessions)
-        demoVm.onQuickAccessPinned(shouldShowRationale = false)
-        demoVm.onQuickMaskNotificationsClick(shouldShowRationale = false)
+        collectUiState(demoVm)
+        demoVm.onAction(SettingsAction.QuickAccessPinned(shouldShowRationale = false))
+        demoVm.onAction(SettingsAction.QuickMaskNotificationsClicked(shouldShowRationale = false))
         advanceUntilIdle()
         assertNull(demoVm.uiState.value.pendingNotificationRationale)
         assertNull(withTimeoutOrNull(1) { demoVm.events.first() })
+    }
+
+    @Test
+    fun `widget addresses toggle ignores writes before app lock state emits`() = runTest {
+        appLockSetting.enabled = false
+        val vm = viewModel()
+
+        assertNull(vm.uiState.value.appLockEnabled)
+        vm.onAction(SettingsAction.ToggleWidgetShowAddresses(true))
+        advanceUntilIdle()
+
+        assertTrue(widgetSetting.setCalls.isEmpty())
+    }
+
+    @Test
+    fun `widget addresses toggle ignores writes while app lock is enabled`() = runTest {
+        appLockSetting.enabled = true
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+        assertEquals(true, vm.uiState.value.appLockEnabled)
+
+        vm.onAction(SettingsAction.ToggleWidgetShowAddresses(true))
+        advanceUntilIdle()
+
+        assertTrue(widgetSetting.setCalls.isEmpty())
+    }
+
+    @Test
+    fun `widget addresses toggle persists when app lock is disabled`() = runTest {
+        appLockSetting.enabled = false
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+        assertEquals(false, vm.uiState.value.appLockEnabled)
+
+        vm.onAction(SettingsAction.ToggleWidgetShowAddresses(true))
+        advanceUntilIdle()
+
+        assertEquals(listOf(true), widgetSetting.setCalls)
     }
 }

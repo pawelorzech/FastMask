@@ -165,6 +165,8 @@
     <string name="error_auth">Fastmail hat das Token abgelehnt. Melden Sie sich erneut an.</string>
     <string name="list_copy_action">Adresse kopieren</string>
     <string name="list_archived_snackbar">Maske archiviert</string>
+    <string name="list_disabled_snackbar">Maske pausiert</string>
+    <string name="list_enabled_snackbar">Maske aktiviert</string>
     <string name="list_undo">Rückgängig</string>
 
     <!-- FastMask Pro -->
@@ -342,4 +344,31 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">mailto: einschließen</string>
     <string name="presentation_qr_code_cd">QR-Code für %1$s</string>
+
+    <!-- Rotate mask -->
+    <string name="action_rotate_mask">Maske rotieren</string>
+    <string name="email_detail_rotate_title">Maske rotieren</string>
+    <string name="email_detail_rotate_subtitle">Eine neue Adresse mit denselben Angaben erstellen.</string>
+    <string name="email_detail_rotate_old_address_label">Wird ersetzt</string>
+    <string name="email_detail_rotate_metadata_section">Übernommene Angaben</string>
+    <string name="email_detail_rotate_prefix_label">Präfix</string>
+    <string name="email_detail_rotate_old_mask_section">Alte Maske</string>
+    <string name="email_detail_rotate_pause_now_title">Alte jetzt pausieren</string>
+    <string name="email_detail_rotate_pause_now_body">E-Mails an die alte Adresse sofort stoppen. Rückgängig möglich.</string>
+    <string name="email_detail_rotate_keep_active_title">Alte zur Bestätigung aktiv lassen</string>
+    <string name="email_detail_rotate_keep_active_body">Bestätigungslinks während des Wechsels weiter empfangen.</string>
+    <string name="email_detail_rotate_confirm">Maske rotieren</string>
+    <string name="email_detail_rotate_error_create">Ersatzmaske konnte nicht erstellt werden</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Es konnte nicht bestätigt werden, ob die neue Maske erstellt wurde. Aktualisiere deine Masken, bevor du es erneut versuchst.</string>
+    <string name="email_detail_rotate_paused_copied">Neue Maske kopiert · alte pausiert</string>
+    <string name="email_detail_rotate_paused">Neue Maske erstellt · alte pausiert</string>
+    <string name="email_detail_rotate_kept_copied">Neue Maske kopiert · alte bleibt aktiv</string>
+    <string name="email_detail_rotate_kept">Neue Maske erstellt · alte bleibt aktiv</string>
+    <string name="email_detail_rotate_partial_copied">Neue Maske kopiert, alte Maske ist aber noch aktiv</string>
+    <string name="email_detail_rotate_partial">Neue Maske erstellt, alte Maske ist aber noch aktiv</string>
+    <string name="email_detail_rotate_pause_old_action">Alte pausieren</string>
+    <string name="email_detail_rotate_old_paused">Alte Maske pausiert</string>
+    <string name="email_detail_rotate_old_restored">Alte Maske wiederhergestellt</string>
+    <string name="email_detail_rotate_error_restore">Alte Maske konnte nicht wiederhergestellt werden</string>
+    <string name="email_detail_rotate_error_pause_old">Alte Maske konnte nicht pausiert werden</string>
 </resources>
