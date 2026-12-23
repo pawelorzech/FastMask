@@ -2,6 +2,8 @@ package com.fastmask.domain.model
 
 import com.fastmask.testutil.mask
 import java.time.Instant
+import java.util.Locale
+import kotlin.math.sign
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -144,5 +146,35 @@ class MaskSortTest {
         assertEquals(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.DESCENDING), valid)
         assertFalse(valid.isDefault)
         assertTrue(MaskSort.DEFAULT.isDefault)
+    }
+
+    @Test
+    fun `compareIgnoreCaseRoot matches Locale ROOT lowercase comparison`() {
+        val samples = listOf(
+            "",
+            "a",
+            "A",
+            "alpha",
+            "ALPHA",
+            "Alpha.com",
+            "alpha_1.com",
+            "alpha-1.com",
+            "alpha[1]",
+            "beta@fastmail.com",
+            "BETA@FASTMAIL.COM",
+            "zebra",
+            "Zebra",
+            "ümlaut.de",
+            "ÜMLAUT.DE",
+            "allegro.pl",
+            "ALLEGRO.PL",
+        )
+        for (a in samples) {
+            for (b in samples) {
+                val expected = a.lowercase(Locale.ROOT).compareTo(b.lowercase(Locale.ROOT)).sign
+                val actual = compareIgnoreCaseRoot(a, b).sign
+                assertEquals("Mismatch comparing '$a' vs '$b'", expected, actual)
+            }
+        }
     }
 }
