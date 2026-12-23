@@ -23,6 +23,7 @@
     <string name="settings_widget_addresses_app_lock">Las direcciones siguen ocultas con el bloqueo de la app activado</string>
     <string name="widget_hidden_title">Las direcciones están ocultas</string>
     <string name="widget_hidden_subtitle">Puedes activar la lista en los ajustes de FastMask.</string>
+    <string name="widget_custom_mask_cd">Máscara personalizada</string>
     <string name="widget_show_addresses_action">Mostrar direcciones</string>
     <string name="widget_updated_label">Actualizado %1$s</string>
     <string name="widget_refreshing_cd">Actualizando máscaras</string>

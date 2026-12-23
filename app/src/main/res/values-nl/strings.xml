@@ -358,6 +358,9 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">Inclusief mailto:</string>
     <string name="presentation_qr_code_cd">QR-code voor %1$s</string>
+    <string name="custom_mask_tile_label">Aangepast masker</string>
+    <string name="shortcut_custom_mask_short">Aangepast</string>
+    <string name="shortcut_custom_mask_long">Aangepast gemaskeerd adres maken</string>
 
     <!-- Rotate mask -->
     <string name="action_rotate_mask">Masker roteren</string>

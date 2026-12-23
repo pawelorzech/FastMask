@@ -31,4 +31,12 @@
     <string name="swipe_action_archive">Arşivle</string>
     <string name="swipe_action_none">Kapalı</string>
     <string name="swipe_label_pause">Duraklat</string>
+    <string name="settings_quick_access_custom_tile_title">Özel maske karosu</string>
+    <string name="settings_quick_access_custom_tile_description">Ön ek seçmek için Hızlı Ayarlar’a Özel maske ekleyin</string>
+    <string name="settings_quick_access_custom_tile_manual_summary">Hızlı Ayarlar düzenleme panelinden Özel maske ekleyin</string>
+    <string name="settings_quick_access_custom_tile_manual_instructions">Ekranın üstünden iki kez aşağı kaydırın, Hızlı Ayarlar’daki düzenle düğmesine dokunun ve Özel maske karosunu etkin karolarınıza sürükleyin.</string>
+    <string name="settings_quick_access_custom_shortcut_title">Özel maske kısayolu</string>
+    <string name="settings_quick_access_custom_shortcut_description">Özel maske kısayolunu doğrudan ana ekranınıza sabitleyin</string>
+    <string name="settings_quick_access_custom_shortcut_manual_summary">Özel maske kısayolunu ana ekrana sürüklemek için FastMask simgesine basılı tutun</string>
+    <string name="settings_quick_access_custom_shortcut_manual_instructions">Başlatıcınız tek dokunuşla sabitlemeyi desteklemiyor. FastMask uygulama simgesine basılı tutun, ardından Özel maske kısayolunu ana ekranınıza sürükleyin.</string>
 </resources>

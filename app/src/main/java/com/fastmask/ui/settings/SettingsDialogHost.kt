@@ -32,7 +32,9 @@ internal enum class SettingsDialog {
     LICENSES,
     MORE_APPS,
     TILE_MANUAL,
+    CUSTOM_TILE_MANUAL,
     SHORTCUT_MANUAL,
+    CUSTOM_SHORTCUT_MANUAL,
     WIDGET_MANUAL,
 }
 
@@ -143,12 +145,40 @@ internal fun SettingsDialogHost(
                 },
             )
         }
+        SettingsDialog.CUSTOM_TILE_MANUAL -> {
+            HingeAwareAlertDialog(
+                onDismissRequest = onDismissDialog,
+                icon = { Icon(Icons.Outlined.DashboardCustomize, contentDescription = null) },
+                title = { Text(stringResource(R.string.settings_quick_access_custom_tile_title)) },
+                text = { Text(stringResource(R.string.settings_quick_access_custom_tile_manual_instructions)) },
+                confirmButton = {
+                    DialogTextButton(
+                        text = stringResource(R.string.action_ok),
+                        onClick = onDismissDialog,
+                    )
+                },
+            )
+        }
         SettingsDialog.SHORTCUT_MANUAL -> {
             HingeAwareAlertDialog(
                 onDismissRequest = onDismissDialog,
                 icon = { Icon(Icons.AutoMirrored.Outlined.AddToHomeScreen, contentDescription = null) },
                 title = { Text(stringResource(R.string.settings_quick_access_shortcut_title)) },
                 text = { Text(stringResource(R.string.settings_quick_access_shortcut_manual_instructions)) },
+                confirmButton = {
+                    DialogTextButton(
+                        text = stringResource(R.string.action_ok),
+                        onClick = onDismissDialog,
+                    )
+                },
+            )
+        }
+        SettingsDialog.CUSTOM_SHORTCUT_MANUAL -> {
+            HingeAwareAlertDialog(
+                onDismissRequest = onDismissDialog,
+                icon = { Icon(Icons.AutoMirrored.Outlined.AddToHomeScreen, contentDescription = null) },
+                title = { Text(stringResource(R.string.settings_quick_access_custom_shortcut_title)) },
+                text = { Text(stringResource(R.string.settings_quick_access_custom_shortcut_manual_instructions)) },
                 confirmButton = {
                     DialogTextButton(
                         text = stringResource(R.string.action_ok),

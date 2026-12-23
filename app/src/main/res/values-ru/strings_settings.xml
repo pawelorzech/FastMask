@@ -31,4 +31,12 @@
     <string name="swipe_action_archive">Архивировать</string>
     <string name="swipe_action_none">Выкл.</string>
     <string name="swipe_label_pause">Приостановить</string>
+    <string name="settings_quick_access_custom_tile_title">Плитка «Своя маска»</string>
+    <string name="settings_quick_access_custom_tile_description">Добавьте «Свою маску» в Быстрые настройки для выбора префикса</string>
+    <string name="settings_quick_access_custom_tile_manual_summary">Добавьте «Свою маску» через панель редактирования Быстрых настроек</string>
+    <string name="settings_quick_access_custom_tile_manual_instructions">Дважды проведите вниз от верхнего края экрана, нажмите кнопку редактирования в Быстрых настройках и перетащите «Свою маску» в активные плитки.</string>
+    <string name="settings_quick_access_custom_shortcut_title">Ярлык «Своя маска»</string>
+    <string name="settings_quick_access_custom_shortcut_description">Закрепите ярлык «Своя маска» прямо на главном экране</string>
+    <string name="settings_quick_access_custom_shortcut_manual_summary">Удерживайте значок FastMask, чтобы перетащить «Свою маску» на главный экран</string>
+    <string name="settings_quick_access_custom_shortcut_manual_instructions">Ваш лаунчер не поддерживает закрепление в одно касание. Удерживайте значок приложения FastMask, затем перетащите «Свою маску» на главный экран.</string>
 </resources>

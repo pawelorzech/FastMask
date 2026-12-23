@@ -31,4 +31,12 @@
     <string name="swipe_action_archive">संग्रहीत करें</string>
     <string name="swipe_action_none">बंद</string>
     <string name="swipe_label_pause">रोकें</string>
+    <string name="settings_quick_access_custom_tile_title">कस्टम मास्क टाइल</string>
+    <string name="settings_quick_access_custom_tile_description">प्रिफ़िक्स चुनने के लिए क्विक सेटिंग्स में कस्टम मास्क जोड़ें</string>
+    <string name="settings_quick_access_custom_tile_manual_summary">क्विक सेटिंग्स संपादन पैनल से कस्टम मास्क जोड़ें</string>
+    <string name="settings_quick_access_custom_tile_manual_instructions">स्क्रीन के ऊपर से दो बार नीचे स्वाइप करें, क्विक सेटिंग्स में संपादन बटन पर टैप करें और कस्टम मास्क को अपनी सक्रिय टाइल्स में खींचें।</string>
+    <string name="settings_quick_access_custom_shortcut_title">कस्टम मास्क शॉर्टकट</string>
+    <string name="settings_quick_access_custom_shortcut_description">सीधे अपनी होम स्क्रीन पर कस्टम मास्क शॉर्टकट पिन करें</string>
+    <string name="settings_quick_access_custom_shortcut_manual_summary">होम स्क्रीन पर कस्टम मास्क खींचने के लिए FastMask आइकन दबाकर रखें</string>
+    <string name="settings_quick_access_custom_shortcut_manual_instructions">आपका लॉन्चर एक-टैप पिनिंग का समर्थन नहीं करता। FastMask ऐप आइकन को दबाकर रखें, फिर कस्टम मास्क को अपनी होम स्क्रीन पर खींचें।</string>
 </resources>

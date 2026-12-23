@@ -9,6 +9,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.fastmask.domain.model.Session
 import com.fastmask.quickmask.PendingQuickMask
 import com.fastmask.quickmask.QuickMaskNonceStore
+import com.fastmask.quickmask.createOpenCreateLaunchIntent
 import com.fastmask.quickmask.createOpenDetailLaunchIntent
 import com.fastmask.quickmask.createOpenSettingsLaunchIntent
 import com.fastmask.quickmask.createOpenSignInLaunchIntent
@@ -233,6 +234,95 @@ class RoutePendingQuickMaskTest {
     }
 
     @Test
+    fun `open-create handoff waits while locked and navigates once unlocked`() {
+        val store = QuickMaskNonceStore()
+        val nonce = store.issue()
+        val pending = PendingQuickMask(store)
+        pending.onCreate(createOpenCreateLaunchIntent(context, nonce), null)
+
+        var locked by mutableStateOf(true)
+        var createOpens = 0
+
+        composeRule.setContent {
+            RoutePendingQuickMask(
+                pending = pending,
+                session = Session.ACCOUNT,
+                locked = locked,
+                onResume = { error("Unexpected onResume($it)") },
+                onOpenCreate = { createOpens++ },
+                onOpenDetail = { error("Unexpected onOpenDetail($it)") },
+                onOpenSettings = { error("Unexpected onOpenSettings()") },
+                onOpenSignIn = { error("Unexpected onOpenSignIn()") },
+            )
+        }
+
+        composeRule.waitForIdle()
+        assertEquals(0, createOpens)
+        assertNotNull("Pending create request must remain held while locked", pending.requestFlow.value)
+
+        locked = false
+        composeRule.waitForIdle()
+
+        assertEquals(1, createOpens)
+        assertNull(pending.requestFlow.value)
+        assertFalse("Nonce must be consumed", store.contains(nonce))
+    }
+
+    @Test
+    fun `drops open-create handoff in signed-out session without opening create`() {
+        val store = QuickMaskNonceStore()
+        val nonce = store.issue()
+        val pending = PendingQuickMask(store)
+        pending.onCreate(createOpenCreateLaunchIntent(context, nonce), null)
+
+        var openedCreate = false
+        composeRule.setContent {
+            RoutePendingQuickMask(
+                pending = pending,
+                session = Session.SIGNED_OUT,
+                locked = false,
+                onResume = { error("Unexpected onResume($it)") },
+                onOpenCreate = { openedCreate = true },
+                onOpenDetail = { error("Unexpected onOpenDetail($it)") },
+                onOpenSettings = { error("Unexpected onOpenSettings()") },
+                onOpenSignIn = { error("Unexpected onOpenSignIn()") },
+            )
+        }
+
+        composeRule.waitForIdle()
+        assertFalse("Must not open create in SIGNED_OUT", openedCreate)
+        assertNull(pending.requestFlow.value)
+        assertFalse("Dropped nonce must be revoked in SIGNED_OUT", store.contains(nonce))
+    }
+
+    @Test
+    fun `drops open-create handoff in demo session without opening create`() {
+        val store = QuickMaskNonceStore()
+        val nonce = store.issue()
+        val pending = PendingQuickMask(store)
+        pending.onCreate(createOpenCreateLaunchIntent(context, nonce), null)
+
+        var openedCreate = false
+        composeRule.setContent {
+            RoutePendingQuickMask(
+                pending = pending,
+                session = Session.DEMO,
+                locked = false,
+                onResume = { error("Unexpected onResume($it)") },
+                onOpenCreate = { openedCreate = true },
+                onOpenDetail = { error("Unexpected onOpenDetail($it)") },
+                onOpenSettings = { error("Unexpected onOpenSettings()") },
+                onOpenSignIn = { error("Unexpected onOpenSignIn()") },
+            )
+        }
+
+        composeRule.waitForIdle()
+        assertFalse("Must not open create in DEMO", openedCreate)
+        assertNull(pending.requestFlow.value)
+        assertFalse("Dropped nonce must be revoked in DEMO", store.contains(nonce))
+    }
+
+    @Test
     fun `open-sign-in handoff waits while locked and navigates once unlocked`() {
         val store = QuickMaskNonceStore()
         val nonce = store.issue()
@@ -248,6 +338,7 @@ class RoutePendingQuickMaskTest {
                 session = Session.ACCOUNT,
                 locked = locked,
                 onResume = { error("Unexpected onResume($it)") },
+                onOpenCreate = { error("Unexpected onOpenCreate()") },
                 onOpenDetail = { error("Unexpected onOpenDetail($it)") },
                 onOpenSettings = { error("Unexpected onOpenSettings()") },
                 onOpenSignIn = { signInOpens++ },
@@ -281,6 +372,7 @@ class RoutePendingQuickMaskTest {
                 session = session,
                 locked = false,
                 onResume = { error("Unexpected onResume($it)") },
+                onOpenCreate = { error("Unexpected onOpenCreate()") },
                 onOpenDetail = { error("Unexpected onOpenDetail($it)") },
                 onOpenSettings = { error("Unexpected onOpenSettings()") },
                 onOpenSignIn = { signInOpens++ },

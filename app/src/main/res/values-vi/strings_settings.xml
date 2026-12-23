@@ -31,4 +31,12 @@
     <string name="swipe_action_archive">Lưu trữ</string>
     <string name="swipe_action_none">Tắt</string>
     <string name="swipe_label_pause">Tạm dừng</string>
+    <string name="settings_quick_access_custom_tile_title">Ô Mặt nạ tùy chỉnh</string>
+    <string name="settings_quick_access_custom_tile_description">Thêm Mặt nạ tùy chỉnh vào Cài đặt nhanh để chọn tiền tố</string>
+    <string name="settings_quick_access_custom_tile_manual_summary">Thêm Mặt nạ tùy chỉnh từ bảng chỉnh sửa Cài đặt nhanh</string>
+    <string name="settings_quick_access_custom_tile_manual_instructions">Vuốt xuống hai lần từ đầu màn hình, chạm vào nút chỉnh sửa trong Cài đặt nhanh rồi kéo Mặt nạ tùy chỉnh vào các ô đang hoạt động.</string>
+    <string name="settings_quick_access_custom_shortcut_title">Lối tắt Mặt nạ tùy chỉnh</string>
+    <string name="settings_quick_access_custom_shortcut_description">Ghim lối tắt Mặt nạ tùy chỉnh trực tiếp lên màn hình chính</string>
+    <string name="settings_quick_access_custom_shortcut_manual_summary">Chạm và giữ biểu tượng FastMask để kéo Mặt nạ tùy chỉnh ra màn hình chính</string>
+    <string name="settings_quick_access_custom_shortcut_manual_instructions">Trình khởi chạy của bạn không hỗ trợ ghim một chạm. Chạm và giữ biểu tượng ứng dụng FastMask, sau đó kéo Mặt nạ tùy chỉnh ra màn hình chính.</string>
 </resources>

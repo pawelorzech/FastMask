@@ -31,4 +31,12 @@
     <string name="swipe_action_archive">Archiveren</string>
     <string name="swipe_action_none">Uit</string>
     <string name="swipe_label_pause">Pauzeren</string>
+    <string name="settings_quick_access_custom_tile_title">Tegel Aangepast masker</string>
+    <string name="settings_quick_access_custom_tile_description">Voeg Aangepast masker toe aan Snelle instellingen om een voorvoegsel te kiezen</string>
+    <string name="settings_quick_access_custom_tile_manual_summary">Voeg Aangepast masker toe via het bewerkingspaneel van Snelle instellingen</string>
+    <string name="settings_quick_access_custom_tile_manual_instructions">Veeg tweemaal omlaag vanaf de bovenkant van het scherm, tik op Bewerken in Snelle instellingen en sleep Aangepast masker naar je actieve tegels.</string>
+    <string name="settings_quick_access_custom_shortcut_title">Snelkoppeling Aangepast masker</string>
+    <string name="settings_quick_access_custom_shortcut_description">Zet een snelkoppeling voor Aangepast masker direct op je startscherm</string>
+    <string name="settings_quick_access_custom_shortcut_manual_summary">Houd het FastMask-pictogram ingedrukt om Aangepast masker naar je startscherm te slepen</string>
+    <string name="settings_quick_access_custom_shortcut_manual_instructions">Je launcher ondersteunt vastzetten met één tik niet. Houd het FastMask-app-pictogram ingedrukt en sleep Aangepast masker naar je startscherm.</string>
 </resources>

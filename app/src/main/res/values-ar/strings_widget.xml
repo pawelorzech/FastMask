@@ -23,6 +23,7 @@
     <string name="settings_widget_addresses_app_lock">تبقى العناوين مخفية ما دام قفل التطبيق مفعّلًا</string>
     <string name="widget_hidden_title">العناوين مخفية</string>
     <string name="widget_hidden_subtitle">يمكنك تفعيل القائمة من إعدادات FastMask.</string>
+    <string name="widget_custom_mask_cd">قناع مخصص</string>
     <string name="widget_show_addresses_action">عرض العناوين</string>
     <string name="widget_updated_label">تم التحديث %1$s</string>
     <string name="widget_refreshing_cd">جارٍ تحديث العناوين المقنّعة</string>

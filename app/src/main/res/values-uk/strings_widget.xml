@@ -23,6 +23,7 @@
     <string name="settings_widget_addresses_app_lock">Поки ввімкнено блокування застосунку, адреси приховані</string>
     <string name="widget_hidden_title">Адреси приховані</string>
     <string name="widget_hidden_subtitle">Список можна ввімкнути в налаштуваннях FastMask.</string>
+    <string name="widget_custom_mask_cd">Власна маска</string>
     <string name="widget_show_addresses_action">Показати адреси</string>
     <string name="widget_updated_label">Оновлено %1$s</string>
     <string name="widget_refreshing_cd">Оновлення масок</string>

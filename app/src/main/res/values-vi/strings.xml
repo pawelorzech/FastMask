@@ -347,6 +347,9 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">Bao gồm mailto:</string>
     <string name="presentation_qr_code_cd">Mã QR cho %1$s</string>
+    <string name="custom_mask_tile_label">Mặt nạ tùy chỉnh</string>
+    <string name="shortcut_custom_mask_short">Tùy chỉnh</string>
+    <string name="shortcut_custom_mask_long">Tạo địa chỉ mặt nạ tùy chỉnh</string>
 
     <!-- Rotate mask -->
     <string name="action_rotate_mask">Đổi mặt nạ</string>

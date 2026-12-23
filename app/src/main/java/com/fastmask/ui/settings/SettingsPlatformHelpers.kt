@@ -36,9 +36,15 @@ internal fun dispatchSettingsAction(
         is SettingsAction.AddQuickSettingsTile -> handleQuickAccessTilePin(
             context, scope, snackbarHostState, action.onFallbackToManual,
         ) { onViewModelAction(SettingsAction.QuickAccessPinned(it)) }
+        is SettingsAction.AddCustomMaskTile -> handleCustomMaskTilePin(
+            context, scope, snackbarHostState, action.onFallbackToManual,
+        )
         is SettingsAction.PinShortcut -> handleQuickAccessShortcutPin(
             context, scope, snackbarHostState, action.onFallbackToManual,
         ) { onViewModelAction(SettingsAction.QuickAccessPinned(it)) }
+        is SettingsAction.PinCustomMaskShortcut -> handleCustomMaskShortcutPin(
+            context, scope, snackbarHostState, action.onFallbackToManual,
+        )
         is SettingsAction.PinWidget -> handleQuickAccessWidgetPin(
             context, scope, snackbarHostState, action.onFallbackToManual,
         ) { onViewModelAction(SettingsAction.QuickAccessPinned(it)) }
@@ -97,6 +103,33 @@ internal fun handleQuickAccessTilePin(
     }
 }
 
+internal fun handleCustomMaskTilePin(
+    context: Context,
+    scope: CoroutineScope,
+    snackbarHostState: SnackbarHostState,
+    onFallbackToManual: () -> Unit,
+) {
+    QuickAccessPinning.requestAddCustomMaskTile(context) { result ->
+        when (result) {
+            TileAddResult.ADDED -> {
+                scope.launch {
+                    snackbarHostState.showSnackbar(context.getString(R.string.settings_quick_access_tile_added))
+                }
+            }
+            TileAddResult.ALREADY_ADDED -> {
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        context.getString(R.string.settings_quick_access_tile_already_added),
+                    )
+                }
+            }
+            TileAddResult.CANCELLED -> Unit
+            TileAddResult.UNSUPPORTED,
+            TileAddResult.FAILED -> onFallbackToManual()
+        }
+    }
+}
+
 internal fun handleQuickAccessShortcutPin(
     context: Context,
     scope: CoroutineScope,
@@ -110,6 +143,22 @@ internal fun handleQuickAccessShortcutPin(
                 snackbarHostState.showSnackbar(context.getString(R.string.settings_quick_access_shortcut_requested))
             }
             onPinned(shouldShowNotificationRationale(context))
+        }
+        ShortcutPinResult.UNSUPPORTED -> onFallbackToManual()
+    }
+}
+
+internal fun handleCustomMaskShortcutPin(
+    context: Context,
+    scope: CoroutineScope,
+    snackbarHostState: SnackbarHostState,
+    onFallbackToManual: () -> Unit,
+) {
+    when (QuickAccessPinning.requestPinCustomMaskShortcut(context)) {
+        ShortcutPinResult.REQUESTED -> {
+            scope.launch {
+                snackbarHostState.showSnackbar(context.getString(R.string.settings_quick_access_shortcut_requested))
+            }
         }
         ShortcutPinResult.UNSUPPORTED -> onFallbackToManual()
     }

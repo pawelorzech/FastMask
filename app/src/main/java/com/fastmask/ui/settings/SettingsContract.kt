@@ -50,7 +50,9 @@ sealed interface SettingsAction {
     data object DismissExportConfirmation : SettingsAction
     data class SelectLanguage(val language: Language?) : SettingsAction
     data class AddQuickSettingsTile(val onFallbackToManual: () -> Unit) : SettingsAction
+    data class AddCustomMaskTile(val onFallbackToManual: () -> Unit) : SettingsAction
     data class PinShortcut(val onFallbackToManual: () -> Unit) : SettingsAction
+    data class PinCustomMaskShortcut(val onFallbackToManual: () -> Unit) : SettingsAction
     data class PinWidget(val onFallbackToManual: () -> Unit) : SettingsAction
     data class ToggleWidgetShowAddresses(val show: Boolean) : SettingsAction
     data class SelectSwipeStartToEnd(val action: SwipeAction) : SettingsAction

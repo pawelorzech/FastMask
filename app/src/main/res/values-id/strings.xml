@@ -347,6 +347,9 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">Sertakan mailto:</string>
     <string name="presentation_qr_code_cd">Kode QR untuk %1$s</string>
+    <string name="custom_mask_tile_label">Masker kustom</string>
+    <string name="shortcut_custom_mask_short">Masker kustom</string>
+    <string name="shortcut_custom_mask_long">Buat alamat bertopeng kustom</string>
 
     <!-- Rotate mask -->
     <string name="action_rotate_mask">Putar mask</string>

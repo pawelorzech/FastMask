@@ -358,6 +358,9 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">mailto: যুক্ত করুন</string>
     <string name="presentation_qr_code_cd">%1$s-এর QR কোড</string>
+    <string name="custom_mask_tile_label">কাস্টম মাস্ক</string>
+    <string name="shortcut_custom_mask_short">কাস্টম মাস্ক</string>
+    <string name="shortcut_custom_mask_long">একটি কাস্টম মাস্কড ঠিকানা তৈরি করুন</string>
 
     <!-- Rotate mask -->
     <string name="action_rotate_mask">মাস্ক পরিবর্তন করুন</string>

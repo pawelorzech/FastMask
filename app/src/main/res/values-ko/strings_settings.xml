@@ -31,4 +31,12 @@
     <string name="swipe_action_archive">보관</string>
     <string name="swipe_action_none">꺼짐</string>
     <string name="swipe_label_pause">일시 중지</string>
+    <string name="settings_quick_access_custom_tile_title">맞춤 마스크 타일</string>
+    <string name="settings_quick_access_custom_tile_description">접두사를 선택할 수 있도록 빠른 설정에 맞춤 마스크 추가</string>
+    <string name="settings_quick_access_custom_tile_manual_summary">빠른 설정 편집 패널에서 맞춤 마스크 추가</string>
+    <string name="settings_quick_access_custom_tile_manual_instructions">화면 상단에서 아래로 두 번 스와이프하고 빠른 설정의 편집 버튼을 탭한 뒤 맞춤 마스크를 활성 타일로 드래그하세요.</string>
+    <string name="settings_quick_access_custom_shortcut_title">맞춤 마스크 바로가기</string>
+    <string name="settings_quick_access_custom_shortcut_description">홈 화면에 맞춤 마스크 바로가기를 직접 고정</string>
+    <string name="settings_quick_access_custom_shortcut_manual_summary">FastMask 아이콘을 길게 눌러 맞춤 마스크를 홈 화면으로 드래그하세요</string>
+    <string name="settings_quick_access_custom_shortcut_manual_instructions">런처가 원탭 고정을 지원하지 않습니다. FastMask 앱 아이콘을 길게 누른 다음 맞춤 마스크를 홈 화면으로 드래그하세요.</string>
 </resources>

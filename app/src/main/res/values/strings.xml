@@ -285,8 +285,11 @@
     </plurals>
     <string name="list_offline_cached">Offline · updated %1$s</string>
     <string name="quick_mask_tile_label">New mask</string>
+    <string name="custom_mask_tile_label">Custom mask</string>
     <string name="shortcut_quick_mask_short">New mask</string>
     <string name="shortcut_quick_mask_long">Create a masked address</string>
+    <string name="shortcut_custom_mask_short">Custom mask</string>
+    <string name="shortcut_custom_mask_long">Create a custom masked address</string>
     <string name="quick_mask_channel_name">Quick mask</string>
     <string name="quick_mask_channel_description">Confirms a mask created from the tile or the shortcut.</string>
     <string name="quick_mask_creating_subtitle">Creating…</string>

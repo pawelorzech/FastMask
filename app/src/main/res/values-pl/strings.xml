@@ -382,6 +382,9 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">Dołącz mailto:</string>
     <string name="presentation_qr_code_cd">Kod QR dla %1$s</string>
+    <string name="custom_mask_tile_label">Własna maska</string>
+    <string name="shortcut_custom_mask_short">Własna maska</string>
+    <string name="shortcut_custom_mask_long">Utwórz własny zamaskowany adres</string>
 
     <!-- Rotate mask -->
     <string name="action_rotate_mask">Zamień maskę</string>

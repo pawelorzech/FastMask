@@ -280,8 +280,13 @@ fun FastMaskNavHost(
                     type = NavType.StringType
                     defaultValue = ""
                 },
+                navArgument(NavRoutes.ARG_EXPAND_CUSTOM) {
+                    type = NavType.BoolType
+                    defaultValue = false
+                },
             ),
-        ) {
+        ) { entry ->
+            val expandCustom = entry.arguments?.getBoolean(NavRoutes.ARG_EXPAND_CUSTOM) == true
             CreateMaskedEmailScreen(
                 onNavigateBack = {
                     navController.popBackStack()
@@ -297,6 +302,7 @@ fun FastMaskNavHost(
                     navController.resetTo(NavRoutes.login(modal = false))
                 },
                 onReauthenticate = onReauthenticate,
+                expandCustom = expandCustom,
             )
         }
 

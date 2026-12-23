@@ -31,4 +31,12 @@
     <string name="swipe_action_archive">Archivia</string>
     <string name="swipe_action_none">Disattivo</string>
     <string name="swipe_label_pause">Sospendi</string>
+    <string name="settings_quick_access_custom_tile_title">Riquadro Maschera personalizzata</string>
+    <string name="settings_quick_access_custom_tile_description">Aggiungi Maschera personalizzata alle Impostazioni rapide per scegliere un prefisso</string>
+    <string name="settings_quick_access_custom_tile_manual_summary">Aggiungi Maschera personalizzata dal pannello di modifica delle Impostazioni rapide</string>
+    <string name="settings_quick_access_custom_tile_manual_instructions">Scorri verso il basso due volte dalla parte superiore dello schermo, tocca il pulsante di modifica nelle Impostazioni rapide e trascina Maschera personalizzata nei riquadri attivi.</string>
+    <string name="settings_quick_access_custom_shortcut_title">Scorciatoia Maschera personalizzata</string>
+    <string name="settings_quick_access_custom_shortcut_description">Fissa una scorciatoia Maschera personalizzata sulla schermata Home</string>
+    <string name="settings_quick_access_custom_shortcut_manual_summary">Tieni premuta l’icona di FastMask per trascinare Maschera personalizzata sulla Home</string>
+    <string name="settings_quick_access_custom_shortcut_manual_instructions">Il launcher non supporta il fissaggio con un tocco. Tieni premuta l’icona dell’app FastMask, quindi trascina Maschera personalizzata sulla schermata Home.</string>
 </resources>

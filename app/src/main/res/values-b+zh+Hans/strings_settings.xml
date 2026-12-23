@@ -31,4 +31,12 @@
     <string name="swipe_action_archive">归档</string>
     <string name="swipe_action_none">关闭</string>
     <string name="swipe_label_pause">暂停</string>
+    <string name="settings_quick_access_custom_tile_title">自定义掩码磁贴</string>
+    <string name="settings_quick_access_custom_tile_description">将“自定义掩码”添加到快捷设置以便选择前缀</string>
+    <string name="settings_quick_access_custom_tile_manual_summary">从快捷设置编辑面板添加“自定义掩码”</string>
+    <string name="settings_quick_access_custom_tile_manual_instructions">从屏幕顶部向下滑动两次，点击快捷设置中的编辑按钮，然后将“自定义掩码”拖入常用磁贴。</string>
+    <string name="settings_quick_access_custom_shortcut_title">自定义掩码快捷方式</string>
+    <string name="settings_quick_access_custom_shortcut_description">将“自定义掩码”快捷方式直接固定到主屏幕</string>
+    <string name="settings_quick_access_custom_shortcut_manual_summary">长按 FastMask 图标并将“自定义掩码”拖到主屏幕</string>
+    <string name="settings_quick_access_custom_shortcut_manual_instructions">您的启动器不支持一键固定。请长按 FastMask 应用图标，然后将“自定义掩码”拖到主屏幕上。</string>
 </resources>

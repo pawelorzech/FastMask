@@ -23,6 +23,7 @@
     <string name="settings_widget_addresses_app_lock">অ্যাপ লক চালু থাকলে ঠিকানা লুকানো থাকে</string>
     <string name="widget_hidden_title">ঠিকানা লুকানো আছে</string>
     <string name="widget_hidden_subtitle">FastMask সেটিংস থেকে তালিকাটি চালু করতে পারেন।</string>
+    <string name="widget_custom_mask_cd">কাস্টম মাস্ক</string>
     <string name="widget_show_addresses_action">ঠিকানা দেখান</string>
     <string name="widget_updated_label">আপডেট %1$s</string>
     <string name="widget_refreshing_cd">মাস্ক রিফ্রেশ করা হচ্ছে</string>

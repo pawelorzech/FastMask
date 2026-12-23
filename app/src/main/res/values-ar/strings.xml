@@ -402,6 +402,9 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">تضمين mailto:</string>
     <string name="presentation_qr_code_cd">رمز QR للعنوان %1$s</string>
+    <string name="custom_mask_tile_label">قناع مخصص</string>
+    <string name="shortcut_custom_mask_short">قناع مخصص</string>
+    <string name="shortcut_custom_mask_long">إنشاء عنوان مقنّع مخصص</string>
 
     <!-- Rotate mask -->
     <string name="action_rotate_mask">تدوير القناع</string>

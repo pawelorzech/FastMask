@@ -23,6 +23,7 @@
     <string name="settings_widget_addresses_app_lock">アプリロックが有効な間はアドレスを表示しません</string>
     <string name="widget_hidden_title">アドレスは非表示です</string>
     <string name="widget_hidden_subtitle">FastMask の設定で一覧を有効にできます。</string>
+    <string name="widget_custom_mask_cd">カスタムマスク</string>
     <string name="widget_show_addresses_action">アドレスを表示</string>
     <string name="widget_updated_label">更新: %1$s</string>
     <string name="widget_refreshing_cd">マスクを更新中</string>

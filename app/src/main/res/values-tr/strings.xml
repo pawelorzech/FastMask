@@ -358,6 +358,9 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">mailto: ekle</string>
     <string name="presentation_qr_code_cd">%1$s için QR kodu</string>
+    <string name="custom_mask_tile_label">Özel maske</string>
+    <string name="shortcut_custom_mask_short">Özel maske</string>
+    <string name="shortcut_custom_mask_long">Özel maskeli adres oluştur</string>
 
     <!-- Rotate mask -->
     <string name="action_rotate_mask">Maskeyi yenile</string>

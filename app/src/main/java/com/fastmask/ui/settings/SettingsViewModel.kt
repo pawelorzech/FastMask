@@ -167,7 +167,9 @@ class SettingsViewModel @Inject constructor(
             SettingsAction.NotificationPermissionResult -> refreshQuickMaskNotifications()
             SettingsAction.NavigateBack,
             is SettingsAction.AddQuickSettingsTile,
+            is SettingsAction.AddCustomMaskTile,
             is SettingsAction.PinShortcut,
+            is SettingsAction.PinCustomMaskShortcut,
             is SettingsAction.PinWidget,
             -> Unit
         }

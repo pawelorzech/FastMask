@@ -121,6 +121,7 @@ fun CreateMaskedEmailScreen(
     onSignInFromBanner: () -> Unit,
     onReauthenticate: () -> Unit,
     showDemoBanner: Boolean = true,
+    expandCustom: Boolean = false,
     onCreatedWithId: ((id: String, email: String) -> Unit)? = null,
     onOpenExistingMask: (String) -> Unit = {},
     viewModel: CreateMaskedEmailViewModel = hiltViewModel(),
@@ -169,6 +170,7 @@ fun CreateMaskedEmailScreen(
         onStateChange = viewModel::onStateChange,
         onCreate = viewModel::create,
         onReauthenticate = onReauthenticate,
+        expandCustom = expandCustom,
         onCopyExistingMask = { email ->
             if (copyToClipboard(context, email)) {
                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -198,6 +200,7 @@ internal fun CreateMaskedEmailContent(
     onStateChange: (EmailState) -> Unit,
     onCreate: () -> Unit,
     onReauthenticate: () -> Unit,
+    expandCustom: Boolean = false,
     onCopyExistingMask: (String) -> Unit = {},
     onOpenExistingMask: (String) -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
@@ -246,17 +249,28 @@ internal fun CreateMaskedEmailContent(
             val urlFocus = remember { FocusRequester() }
             val focusManager = LocalFocusManager.current
 
-            LaunchedEffect(Unit) {
-                runCatching { domainFocus.requestFocus() }
-            }
-
             var moreOptionsExpanded by rememberSaveable {
                 mutableStateOf(
-                    uiState.prefixErrorRes != null ||
+                    expandCustom ||
+                        uiState.prefixErrorRes != null ||
                         uiState.emailPrefix.isNotEmpty() ||
                         uiState.url.isNotEmpty() ||
                         uiState.initialState != EmailState.ENABLED,
                 )
+            }
+            LaunchedEffect(Unit) {
+                runCatching {
+                    if (expandCustom) {
+                        prefixFocus.requestFocus()
+                    } else {
+                        domainFocus.requestFocus()
+                    }
+                }
+            }
+            LaunchedEffect(expandCustom) {
+                if (expandCustom) {
+                    moreOptionsExpanded = true
+                }
             }
             LaunchedEffect(uiState.prefixErrorRes) {
                 if (uiState.prefixErrorRes != null) {

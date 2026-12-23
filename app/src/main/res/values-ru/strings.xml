@@ -380,6 +380,9 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">Добавить mailto:</string>
     <string name="presentation_qr_code_cd">QR-код для %1$s</string>
+    <string name="custom_mask_tile_label">Своя маска</string>
+    <string name="shortcut_custom_mask_short">Своя маска</string>
+    <string name="shortcut_custom_mask_long">Создать свой маскированный адрес</string>
 
     <!-- Rotate mask -->
     <string name="action_rotate_mask">Заменить маску</string>

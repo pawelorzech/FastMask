@@ -23,6 +23,9 @@ internal const val ACTION_QUICK_MASK: String = "com.fastmask.action.QUICK_MASK"
 /** The failure notification's Retry: same as [ACTION_QUICK_MASK], and dismisses that notification. */
 internal const val ACTION_QUICK_MASK_RETRY: String = "com.fastmask.action.QUICK_MASK_RETRY"
 
+/** Launcher shortcut action to open the expanded custom mask creation form behind App Lock. */
+internal const val ACTION_CUSTOM_MASK: String = "com.fastmask.action.CUSTOM_MASK"
+
 /**
  * Slots are separate because `notify` replaces whatever already sits under an
  * id: a failed create must not wipe a "Mask created" notification (and its
@@ -76,8 +79,21 @@ internal sealed interface QuickMaskSlot {
         override val notificationId = 7_309
     }
 
+    /** The Custom mask tile's hand-off to the app; id reserved, never posted as a notification. */
+    data object CUSTOM_TILE_HAND_OFF : OpensApp {
+        override val notificationId = 7_311
+        override val openRequestCode = 7_312
+    }
+
     companion object {
-        val all: List<QuickMaskSlot> = listOf(TILE_HAND_OFF, FAILURE, UNDO_RESULT, CREATED_OPEN, CREATING)
+        val all: List<QuickMaskSlot> = listOf(
+            TILE_HAND_OFF,
+            FAILURE,
+            UNDO_RESULT,
+            CREATED_OPEN,
+            CREATING,
+            CUSTOM_TILE_HAND_OFF,
+        )
     }
 }
 
@@ -138,6 +154,7 @@ internal const val EXTRA_QUICK_MASK_NONCE: String = "com.fastmask.extra.QUICK_MA
  */
 internal enum class PendingQuickMaskAction(val wireValue: String) {
     CREATE_MASK("create_mask"),
+    OPEN_CREATE("open_create"),
     OPEN_DETAIL("open_detail"),
     REAUTHENTICATE("reauthenticate"),
     OPEN_SETTINGS("open_settings"),
@@ -153,6 +170,7 @@ internal sealed interface PendingQuickMaskPayload {
     val nonce: String
 
     data class CreateMask(override val nonce: String) : PendingQuickMaskPayload
+    data class OpenCreate(override val nonce: String) : PendingQuickMaskPayload
     data class OpenDetail(val maskId: String, override val nonce: String) : PendingQuickMaskPayload
     data class Reauthenticate(override val nonce: String) : PendingQuickMaskPayload
     data class OpenSettings(override val nonce: String) : PendingQuickMaskPayload
@@ -330,6 +348,7 @@ internal fun extractPendingQuickMaskPayload(intent: Intent?): PendingQuickMaskPa
     val nonce = intent.getStringExtra(EXTRA_QUICK_MASK_NONCE)?.takeIf { it.isNotBlank() } ?: return null
     return when (PendingQuickMaskAction.fromWireValue(intent.getStringExtra(EXTRA_PENDING_ACTION))) {
         PendingQuickMaskAction.CREATE_MASK -> PendingQuickMaskPayload.CreateMask(nonce = nonce)
+        PendingQuickMaskAction.OPEN_CREATE -> PendingQuickMaskPayload.OpenCreate(nonce = nonce)
         PendingQuickMaskAction.OPEN_DETAIL -> {
             val maskId = intent.getStringExtra(EXTRA_QUICK_MASK_ID)?.takeIf { it.isNotBlank() } ?: return null
             PendingQuickMaskPayload.OpenDetail(maskId = maskId, nonce = nonce)
@@ -395,6 +414,26 @@ internal fun createOpenDetailPendingIntent(
         createOpenDetailLaunchIntent(context, maskId, nonce),
         QUICK_MASK_PENDING_FLAGS,
     )
+
+/**
+ * Explicit [MainActivity] launch intent carrying a verified one-time nonce to
+ * open `NavRoutes.createEmail(expandCustom = true)` after
+ * [com.fastmask.ui.lock.AppLockGate] unlocks.
+ */
+internal fun createOpenCreateLaunchIntent(
+    context: Context,
+    nonce: String,
+): Intent =
+    createAppLaunchIntent(context)
+        .setData(
+            Uri.Builder()
+                .scheme("fastmask")
+                .authority("quickmask-create")
+                .appendPath(nonce)
+                .build()
+        )
+        .putExtra(EXTRA_PENDING_ACTION, PendingQuickMaskAction.OPEN_CREATE.wireValue)
+        .putExtra(EXTRA_QUICK_MASK_NONCE, nonce)
 
 /**
  * Explicit [MainActivity] launch intent carrying a verified one-time nonce to

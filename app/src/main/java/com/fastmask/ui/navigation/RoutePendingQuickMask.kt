@@ -19,6 +19,7 @@ fun RoutePendingQuickMask(
     session: Session,
     locked: Boolean,
     onResume: (String) -> Boolean,
+    onOpenCreate: () -> Unit = {},
     onOpenDetail: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenSignIn: () -> Unit = {},
@@ -33,6 +34,11 @@ fun RoutePendingQuickMask(
         )
         when (route) {
             is PendingQuickMaskRoute.Execute -> onResume(route.nonce)
+            is PendingQuickMaskRoute.OpenCreate -> {
+                if (pending.consumeNonce(route.nonce)) {
+                    onOpenCreate()
+                }
+            }
             is PendingQuickMaskRoute.OpenDetail -> {
                 if (pending.consumeNonce(route.nonce)) {
                     onOpenDetail(route.maskId)

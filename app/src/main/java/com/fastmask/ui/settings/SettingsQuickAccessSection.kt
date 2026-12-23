@@ -75,6 +75,32 @@ internal fun SettingsQuickAccessSection(
             SettingsRow(
                 index = index,
                 count = count,
+                label = stringResource(R.string.settings_quick_access_custom_tile_title),
+                supporting = if (pinningCapabilities.canRequestAddTile) {
+                    stringResource(R.string.settings_quick_access_custom_tile_description)
+                } else {
+                    stringResource(R.string.settings_quick_access_custom_tile_manual_summary)
+                },
+                leading = { Icon(Icons.Outlined.DashboardCustomize, contentDescription = null) },
+                trailing = { ChevronIcon() },
+                enabled = !isDemo,
+                onClick = {
+                    if (pinningCapabilities.canRequestAddTile) {
+                        onAction(
+                            SettingsAction.AddCustomMaskTile {
+                                onOpenDialog(SettingsDialog.CUSTOM_TILE_MANUAL)
+                            },
+                        )
+                    } else {
+                        onOpenDialog(SettingsDialog.CUSTOM_TILE_MANUAL)
+                    }
+                },
+            )
+        }
+        add { index, count ->
+            SettingsRow(
+                index = index,
+                count = count,
                 label = stringResource(R.string.settings_quick_access_shortcut_title),
                 supporting = if (pinningCapabilities.canPinShortcut) {
                     stringResource(R.string.settings_quick_access_shortcut_description)
@@ -93,6 +119,32 @@ internal fun SettingsQuickAccessSection(
                         )
                     } else {
                         onOpenDialog(SettingsDialog.SHORTCUT_MANUAL)
+                    }
+                },
+            )
+        }
+        add { index, count ->
+            SettingsRow(
+                index = index,
+                count = count,
+                label = stringResource(R.string.settings_quick_access_custom_shortcut_title),
+                supporting = if (pinningCapabilities.canPinShortcut) {
+                    stringResource(R.string.settings_quick_access_custom_shortcut_description)
+                } else {
+                    stringResource(R.string.settings_quick_access_custom_shortcut_manual_summary)
+                },
+                leading = { Icon(Icons.AutoMirrored.Outlined.AddToHomeScreen, contentDescription = null) },
+                trailing = { ChevronIcon() },
+                enabled = !isDemo,
+                onClick = {
+                    if (pinningCapabilities.canPinShortcut) {
+                        onAction(
+                            SettingsAction.PinCustomMaskShortcut {
+                                onOpenDialog(SettingsDialog.CUSTOM_SHORTCUT_MANUAL)
+                            },
+                        )
+                    } else {
+                        onOpenDialog(SettingsDialog.CUSTOM_SHORTCUT_MANUAL)
                     }
                 },
             )
