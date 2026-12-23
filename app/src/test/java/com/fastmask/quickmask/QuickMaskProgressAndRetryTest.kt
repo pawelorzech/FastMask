@@ -232,7 +232,8 @@ class QuickMaskProgressAndRetryTest {
         val app = ApplicationProvider.getApplicationContext<Application>()
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         val notificationManager = context.getSystemService(NotificationManager::class.java)
-        val notifier = QuickMaskNotifier(context = context, nonceStore = QuickMaskNonceStore())
+        val nonceStore = QuickMaskNonceStore()
+        val notifier = QuickMaskNotifier(context = context, nonceStore = nonceStore)
         val shadowNm = shadowOf(notificationManager)
 
         // Retryable failure -> Retry action wired to QuickMaskActivity + tappable body.
@@ -252,13 +253,19 @@ class QuickMaskProgressAndRetryTest {
         assertEquals(ACTION_QUICK_MASK_RETRY, retryActionPi.savedIntent.action)
         assertTrue(retryActionPi.flags and PendingIntent.FLAG_IMMUTABLE != 0)
 
-        // Auth failure -> Sign in action opening FastMask.
+        // Auth failure -> Sign in action and contentIntent carry a nonce-verified OPEN_SIGN_IN handoff.
         notifier.showFailure(R.string.error_auth, FailureRecovery.SIGN_IN)
         val authNotif = requireNotNull(shadowNm.getNotification(QuickMaskSlot.FAILURE.notificationId))
         assertEquals(NotificationCompat.VISIBILITY_SECRET, authNotif.visibility)
         assertEquals(1, authNotif.actions.size)
         assertEquals(context.getString(R.string.quick_mask_sign_in), authNotif.actions[0].title)
         assertEquals(authNotif.contentIntent, authNotif.actions[0].actionIntent)
+        val authPi = shadowOf(authNotif.contentIntent)
+        assertEquals(QuickMaskSlot.FAILURE.openRequestCode, authPi.requestCode)
+        assertTrue(authPi.flags and PendingIntent.FLAG_IMMUTABLE != 0)
+        val signInPayload = extractPendingQuickMaskPayload(authPi.savedIntent)
+        assertTrue("SIGN_IN notification must carry OpenSignIn payload", signInPayload is PendingQuickMaskPayload.OpenSignIn)
+        assertTrue(nonceStore.contains((signInPayload as PendingQuickMaskPayload.OpenSignIn).nonce))
 
         // Generic non-retryable failure -> Open action opening FastMask.
         notifier.showFailure(R.string.error_create_mask, FailureRecovery.OPEN_APP)
@@ -267,6 +274,7 @@ class QuickMaskProgressAndRetryTest {
         assertEquals(1, openNotif.actions.size)
         assertEquals(context.getString(R.string.quick_mask_open), openNotif.actions[0].title)
         assertEquals(openNotif.contentIntent, openNotif.actions[0].actionIntent)
+        assertNull(extractPendingQuickMaskPayload(shadowOf(openNotif.contentIntent).savedIntent))
     }
 
     // --- runner.retry() and unconfirmed creates -----------------------------

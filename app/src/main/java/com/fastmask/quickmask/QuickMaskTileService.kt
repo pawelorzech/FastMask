@@ -32,8 +32,8 @@ class QuickMaskTileService : TileService() {
         unlockAndRun {
             if (runner.isCreating.value) return@unlockAndRun
             updateTileState(creating = true)
-            runner.createFromTile { pendingQuickMaskNonce ->
-                openAppAndCollapse(pendingQuickMaskNonce)
+            runner.createFromTile { target ->
+                openAppAndCollapse(target)
                 true
             }
         }
@@ -79,11 +79,11 @@ class QuickMaskTileService : TileService() {
      * [PendingIntent], and on API 26–33 it falls back to the platform `Intent`
      * overload so MainActivity is not hidden under an expanded shade.
      */
-    private fun openAppAndCollapse(pendingQuickMaskNonce: String?) {
-        val intent = if (pendingQuickMaskNonce != null) {
-            createPendingQuickMaskLaunchIntent(this, pendingQuickMaskNonce)
-        } else {
-            createAppLaunchIntent(this)
+    private fun openAppAndCollapse(target: AppHandOffTarget) {
+        val intent = when (target) {
+            AppHandOffTarget.OpenApp -> createAppLaunchIntent(this)
+            is AppHandOffTarget.CreateMask -> createPendingQuickMaskLaunchIntent(this, target.nonce)
+            is AppHandOffTarget.OpenSignIn -> createOpenSignInLaunchIntent(this, target.nonce)
         }
         val wrapper = PendingIntentActivityWrapper(
             this,

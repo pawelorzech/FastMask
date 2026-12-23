@@ -131,6 +131,9 @@ private fun openAppAction() = actionStartActivity(WidgetOpenMaskActivity.intent(
 private fun openSettingsAction() = actionStartActivity(WidgetOpenMaskActivity.settingsIntent(LocalContext.current))
 
 @Composable
+private fun openSignInAction() = actionStartActivity(WidgetOpenMaskActivity.signInIntent(LocalContext.current))
+
+@Composable
 private fun CompactWidgetContent(state: FastMaskWidgetState) {
     val context = LocalContext.current
     Row(
@@ -173,12 +176,19 @@ private fun CompactWidgetContent(state: FastMaskWidgetState) {
                     modifier = GlanceModifier.defaultWeight(),
                 )
             }
-            FastMaskWidgetState.SignedOut,
-            FastMaskWidgetState.Demo -> {
+            FastMaskWidgetState.SignedOut -> {
                 CompactPrimaryPill(
                     label = context.getString(R.string.widget_sign_in_action),
                     iconRes = null,
                     action = openAppAction(),
+                    modifier = GlanceModifier.defaultWeight(),
+                )
+            }
+            FastMaskWidgetState.Demo -> {
+                CompactPrimaryPill(
+                    label = context.getString(R.string.widget_sign_in_action),
+                    iconRes = null,
+                    action = openSignInAction(),
                     modifier = GlanceModifier.defaultWeight(),
                 )
             }
@@ -250,12 +260,18 @@ private fun ExpandedWidgetContent(state: FastMaskWidgetState) {
                 subtitleRes = R.string.widget_locked_subtitle,
                 actionLabelRes = R.string.app_lock_prompt_title,
             )
-            FastMaskWidgetState.SignedOut,
+            FastMaskWidgetState.SignedOut -> ExpandedStatusCard(
+                iconRes = R.drawable.ic_quick_mask,
+                titleRes = R.string.widget_signed_out_title,
+                subtitleRes = R.string.widget_signed_out_subtitle,
+                actionLabelRes = R.string.widget_sign_in_action,
+            )
             FastMaskWidgetState.Demo -> ExpandedStatusCard(
                 iconRes = R.drawable.ic_quick_mask,
                 titleRes = R.string.widget_signed_out_title,
                 subtitleRes = R.string.widget_signed_out_subtitle,
                 actionLabelRes = R.string.widget_sign_in_action,
+                action = openSignInAction(),
             )
             FastMaskWidgetState.CreateOnly -> {
                 // No refresh here: there is no list to refresh.
@@ -664,12 +680,13 @@ private fun ExpandedStatusCard(
     @StringRes titleRes: Int,
     @StringRes subtitleRes: Int,
     @StringRes actionLabelRes: Int,
+    action: androidx.glance.action.Action = openAppAction(),
 ) {
     val context = LocalContext.current
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .clickable(openAppAction()),
+            .clickable(action),
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -712,7 +729,7 @@ private fun ExpandedStatusCard(
                 .height(36.dp)
                 .cornerRadius(18.dp)
                 .background(GlanceTheme.colors.primary)
-                .clickable(openAppAction())
+                .clickable(action)
                 .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
