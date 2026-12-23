@@ -13,10 +13,16 @@ import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeWidgetSetting
 import com.fastmask.testutil.mask
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -249,6 +255,148 @@ class FastMaskWidgetUpdaterTest {
         assertTrue(updater.currentRefreshStatus().isRefreshing)
         updater.finishRefreshSuccess()
         assertFalse(updater.currentRefreshStatus().isRefreshing)
+    }
+
+    @Test
+    fun `overlapping completion and new acquisition never clobbers new refreshing status`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val repo = FakeMaskedEmailRepository()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val lockStore = AppLockStore(FakePreferencesDataStore())
+        val cache = MaskedEmailCache(
+            filesDirProvider = { temp.root },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = passthroughCrypto,
+            legacyReader = noOpLegacyReader,
+        )
+        val widgetSetting = FakeWidgetSetting(show = true)
+        var completionRefreshStarted = CompletableDeferred<Unit>()
+        var completionRefreshGate = CompletableDeferred<Unit>()
+        var blockNextUpdate = false
+        val updater = FastMaskWidgetUpdater(
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            maskedEmailRepository = repo,
+            maskedEmailCache = cache,
+            sessionRepository = sessionRepo,
+            appLockStore = lockStore,
+            widgetSetting = widgetSetting,
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            updateWidgets = {
+                if (blockNextUpdate) {
+                    blockNextUpdate = false
+                    completionRefreshStarted.complete(Unit)
+                    completionRefreshGate.await()
+                }
+            },
+        )
+        val error = WidgetRefreshError(com.fastmask.R.string.error_network, WidgetRefreshErrorAction.RETRY)
+
+        val scenarios: List<Pair<String, suspend () -> Unit>> = listOf(
+            "failure" to { updater.finishRefreshFailure(error) },
+            "success" to { updater.finishRefreshSuccess() },
+            "cancelled" to { updater.finishRefreshCancelled() },
+        )
+
+        for ((label, completeRefresh) in scenarios) {
+            assertTrue("Expected initial acquisition for $label", updater.tryBeginRefresh())
+
+            completionRefreshStarted = CompletableDeferred()
+            completionRefreshGate = CompletableDeferred()
+            blockNextUpdate = true
+
+            val completionJob = launch { completeRefresh() }
+            runCurrent()
+            assertTrue("Expected completion refreshAll to start for $label", completionRefreshStarted.isCompleted)
+
+            // A new refresh acquires while the old completion is still suspended in refreshAll().
+            val nextAcquisition = async { updater.tryBeginRefresh() }
+            runCurrent()
+            assertTrue("Expected new acquisition to stay visibly refreshing ($label)", updater.currentRefreshStatus().isRefreshing)
+
+            // Let the old completion finish; it must not overwrite the new acquisition's isRefreshing = true.
+            completionRefreshGate.complete(Unit)
+            completionJob.join()
+            assertTrue("Expected new acquisition to succeed ($label)", nextAcquisition.await())
+            assertTrue("Expected old completion ($label) not to clobber isRefreshing", updater.currentRefreshStatus().isRefreshing)
+
+            // Clean up before the next scenario.
+            updater.finishRefreshSuccess()
+            assertFalse(updater.currentRefreshStatus().isRefreshing)
+        }
+    }
+
+    @Test
+    fun `concurrent completion and acquisition across threads preserves atomic ownership and status`() = runBlocking {
+        val pool = Executors.newFixedThreadPool(2)
+        val dispatcher = pool.asCoroutineDispatcher()
+        try {
+            val repo = FakeMaskedEmailRepository()
+            val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+            val lockStore = AppLockStore(FakePreferencesDataStore())
+            val cache = MaskedEmailCache(
+                filesDirProvider = { temp.root },
+                appScope = this,
+                ioDispatcher = dispatcher,
+                crypto = passthroughCrypto,
+                legacyReader = noOpLegacyReader,
+            )
+            val widgetSetting = FakeWidgetSetting(show = true)
+            val updater = FastMaskWidgetUpdater(
+                appScope = this,
+                ioDispatcher = dispatcher,
+                maskedEmailRepository = repo,
+                maskedEmailCache = cache,
+                sessionRepository = sessionRepo,
+                appLockStore = lockStore,
+                widgetSetting = widgetSetting,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
+                updateWidgets = {},
+            )
+            val error = WidgetRefreshError(com.fastmask.R.string.error_network, WidgetRefreshErrorAction.RETRY)
+
+            repeat(500) { iteration ->
+                assertTrue(updater.tryBeginRefresh())
+
+                val ready = CountDownLatch(2)
+                val go = CountDownLatch(1)
+
+                val completer = async(dispatcher) {
+                    ready.countDown()
+                    assertTrue(go.await(5, TimeUnit.SECONDS))
+                    when (iteration % 3) {
+                        0 -> updater.finishRefreshSuccess()
+                        1 -> updater.finishRefreshFailure(error)
+                        else -> updater.finishRefreshCancelled()
+                    }
+                }
+                val acquirer = async(dispatcher) {
+                    ready.countDown()
+                    assertTrue(go.await(5, TimeUnit.SECONDS))
+                    while (!updater.tryBeginRefresh()) {
+                        Thread.yield()
+                    }
+                }
+
+                assertTrue(ready.await(5, TimeUnit.SECONDS))
+                go.countDown()
+
+                acquirer.await()
+                completer.await()
+
+                // After the new caller acquired and the old completion returned, status must still show refreshing.
+                assertTrue(
+                    "Iteration $iteration (${iteration % 3}): old completion overwrote new acquisition's isRefreshing",
+                    updater.currentRefreshStatus().isRefreshing,
+                )
+                updater.finishRefreshSuccess()
+                assertFalse(updater.currentRefreshStatus().isRefreshing)
+            }
+        } finally {
+            dispatcher.close()
+            pool.shutdownNow()
+        }
     }
 
     @Test

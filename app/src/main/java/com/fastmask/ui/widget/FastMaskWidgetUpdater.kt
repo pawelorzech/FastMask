@@ -86,7 +86,6 @@ class FastMaskWidgetUpdater internal constructor(
     )
 
     private val observing = AtomicBoolean(false)
-    private val refreshInProgress = AtomicBoolean(false)
     private val pendingObserverRefresh = AtomicReference<Job?>(null)
     private val refreshMutex = Mutex()
 
@@ -99,8 +98,7 @@ class FastMaskWidgetUpdater internal constructor(
     internal fun currentRefreshStatus(): WidgetRefreshStatus = _refreshStatus.value
 
     internal suspend fun tryBeginRefresh(): Boolean {
-        if (!refreshInProgress.compareAndSet(false, true)) return false
-        _refreshStatus.update { it.copy(isRefreshing = true) }
+        if (!tryAcquireRefresh()) return false
         try {
             refreshAll()
             return true
@@ -113,20 +111,17 @@ class FastMaskWidgetUpdater internal constructor(
     }
 
     internal suspend fun finishRefreshSuccess() {
-        refreshInProgress.set(false)
         _refreshStatus.value = WidgetRefreshStatus(isRefreshing = false, error = null)
         refreshAll()
     }
 
     internal suspend fun finishRefreshFailure(error: WidgetRefreshError) {
-        refreshInProgress.set(false)
         _refreshStatus.value = WidgetRefreshStatus(isRefreshing = false, error = error)
         refreshAll()
     }
 
     internal suspend fun finishRefreshCancelled() {
-        if (refreshInProgress.compareAndSet(true, false)) {
-            _refreshStatus.update { it.copy(isRefreshing = false) }
+        if (releaseRefreshOnCancel()) {
             refreshAll()
         }
     }
@@ -134,6 +129,26 @@ class FastMaskWidgetUpdater internal constructor(
     internal fun clearError() {
         _refreshStatus.update { status ->
             if (status.error == null) status else status.copy(error = null)
+        }
+    }
+
+    private fun tryAcquireRefresh(): Boolean {
+        while (true) {
+            val current = _refreshStatus.value
+            if (current.isRefreshing) return false
+            if (_refreshStatus.compareAndSet(current, current.copy(isRefreshing = true))) {
+                return true
+            }
+        }
+    }
+
+    private fun releaseRefreshOnCancel(): Boolean {
+        while (true) {
+            val current = _refreshStatus.value
+            if (!current.isRefreshing) return false
+            if (_refreshStatus.compareAndSet(current, current.copy(isRefreshing = false))) {
+                return true
+            }
         }
     }
 
