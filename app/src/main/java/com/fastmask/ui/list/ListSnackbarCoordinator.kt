@@ -223,6 +223,7 @@ internal fun rememberListSnackbarCoordinator(
             }
         }
     }
+    val showAllAction = stringResource(R.string.email_list_show_all)
     // stringResource() is composable: resolve it here, not inside the LaunchedEffect.
     val createdMessage = pendingCreated?.let { email ->
         if (pendingCreatedCopied) {
@@ -231,35 +232,74 @@ internal fun rememberListSnackbarCoordinator(
             stringResource(R.string.create_email_created, email)
         }
     }
-    LaunchedEffect(pendingCreated) {
+    val pendingCreatedHiddenByFilter = remember(
+        pendingCreated,
+        uiState.sections,
+        uiState.emails,
+        uiState.selectedFilter,
+        uiState.appliedSearchQuery,
+    ) {
+        val target = pendingCreated ?: return@remember false
+        val hasActiveFilterOrSearch =
+            uiState.selectedFilter != EmailFilter.ALL ||
+                viewModel.searchQuery.value.isNotBlank() ||
+                uiState.appliedSearchQuery.isNotBlank()
+        hasActiveFilterOrSearch &&
+            findMaskListItemIndex(uiState.sections, target) == null &&
+            uiState.emails.any { it.email == target }
+    }
+    LaunchedEffect(pendingCreated, pendingCreatedHiddenByFilter) {
         val email = pendingCreated ?: return@LaunchedEffect
         val message = createdMessage ?: return@LaunchedEffect
         val copied = pendingCreatedCopied
+        val hiddenByFilter = pendingCreatedHiddenByFilter
+        val actionLabel = when {
+            !copied -> copyAction
+            hiddenByFilter -> showAllAction
+            else -> null
+        }
         val result = snackbarHostState.showSnackbar(
             message = message,
-            actionLabel = if (copied) null else copyAction,
-            duration = if (copied) SnackbarDuration.Short else SnackbarDuration.Long,
+            actionLabel = actionLabel,
+            duration = if (actionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short,
         )
-        if (!copied && result == SnackbarResult.ActionPerformed) {
-            if (copyToClipboard(context, email)) {
-                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+        if (result == SnackbarResult.ActionPerformed) {
+            if (!copied) {
+                if (copyToClipboard(context, email)) {
+                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                }
+            } else if (hiddenByFilter) {
+                val current = viewModel.uiState.value
+                if (viewModel.searchQuery.value.isNotEmpty()) {
+                    viewModel.onSearchQueryChange("")
+                }
+                if (current.selectedFilter != EmailFilter.ALL) {
+                    viewModel.onFilterChange(EmailFilter.ALL)
+                }
+                highlightEmail = email
             }
         }
         pendingCreated = null
         pendingCreatedCopied = false
     }
-    // Keyed on whether the target is in the list, not on the list: every emission of
-    // uiState.emails (each refetch) would otherwise restart the hold and scroll to the top again.
-    val highlightPresent = highlightEmail?.let { target -> uiState.emails.any { it.email == target } } == true
+    // Keyed on whether the target is rendered in uiState.sections, not on the list:
+    // every emission of uiState.emails (each refetch) would otherwise restart the hold
+    // and scroll again.
+    val highlightIndex = remember(highlightEmail, uiState.sections) {
+        highlightEmail?.let { target -> findMaskListItemIndex(uiState.sections, target) }
+    }
+    val currentHighlightIndex by rememberUpdatedState(highlightIndex)
+    val highlightPresent = highlightIndex != null
     LaunchedEffect(highlightEmail, highlightPresent) {
         if (highlightEmail == null || !highlightPresent) return@LaunchedEffect
-        listState.animateScrollToItem(0)
+        val targetIndex = currentHighlightIndex ?: return@LaunchedEffect
+        listState.animateScrollToItem(targetIndex)
         delay(HIGHLIGHT_HOLD_MS)
         highlightEmail = null
     }
 
-    LaunchedEffect(highlightEmail) {
-        if (highlightEmail == null) return@LaunchedEffect
+    LaunchedEffect(highlightEmail, pendingCreated == null) {
+        if (highlightEmail == null || pendingCreated != null) return@LaunchedEffect
         delay(HIGHLIGHT_GIVE_UP_MS)
         highlightEmail = null
     }

@@ -266,6 +266,8 @@
     <string name="share_requires_sign_in">ลงชื่อเข้าใช้ FastMask เพื่อสร้างมาสก์สำหรับลิงก์นี้</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">กำลังดำเนินการ…</string>
+    <string name="state_expanded">ขยายอยู่</string>
+    <string name="state_collapsed">ยุบอยู่</string>
     <string name="email_list_result_count">อีเมลซ่อน: %1$d/%2$d</string>
     <!-- In-app updates -->
     <string name="update_ready_title">อัปเดตพร้อมแล้ว</string>

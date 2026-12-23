@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -36,10 +35,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -82,7 +78,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.fastmask.R
 import com.fastmask.domain.model.MaskedEmail
-import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
 import kotlinx.coroutines.delay
@@ -206,7 +201,7 @@ fun MaskPresentationDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                PresentationCopyButton(
+                CopyEmailButton(
                     copied = copied,
                     onClick = {
                         if (onCopyEmail(email.email)) {
@@ -653,41 +648,6 @@ private fun TextSizeSliderCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun PresentationCopyButton(
-    copied: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val height = ButtonDefaults.MediumContainerHeight
-    Button(
-        onClick = onClick,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = height),
-        shape = CircleShape,
-        contentPadding = ButtonDefaults.contentPaddingFor(height),
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(ButtonDefaults.iconSpacingFor(height)),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = if (copied) Icons.Filled.Check else Icons.Filled.ContentCopy,
-                contentDescription = null,
-                modifier = Modifier.size(ButtonDefaults.iconSizeFor(height)),
-            )
-            Text(
-                text = stringResource(
-                    if (copied) R.string.email_detail_copied else R.string.email_detail_copy_email,
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.politeLiveRegion(),
-            )
         }
     }
 }
