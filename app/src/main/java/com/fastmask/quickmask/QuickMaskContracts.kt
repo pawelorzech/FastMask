@@ -157,7 +157,8 @@ internal enum class PendingQuickMaskAction(val wireValue: String) {
     OPEN_CREATE("open_create"),
     OPEN_DETAIL("open_detail"),
     REAUTHENTICATE("reauthenticate"),
-    OPEN_SETTINGS("open_settings");
+    OPEN_SETTINGS("open_settings"),
+    OPEN_SIGN_IN("open_sign_in");
 
     companion object {
         fun fromWireValue(value: String?): PendingQuickMaskAction? =
@@ -173,6 +174,7 @@ internal sealed interface PendingQuickMaskPayload {
     data class OpenDetail(val maskId: String, override val nonce: String) : PendingQuickMaskPayload
     data class Reauthenticate(override val nonce: String) : PendingQuickMaskPayload
     data class OpenSettings(override val nonce: String) : PendingQuickMaskPayload
+    data class OpenSignIn(override val nonce: String) : PendingQuickMaskPayload
 }
 
 /**
@@ -353,6 +355,7 @@ internal fun extractPendingQuickMaskPayload(intent: Intent?): PendingQuickMaskPa
         }
         PendingQuickMaskAction.REAUTHENTICATE -> PendingQuickMaskPayload.Reauthenticate(nonce = nonce)
         PendingQuickMaskAction.OPEN_SETTINGS -> PendingQuickMaskPayload.OpenSettings(nonce = nonce)
+        PendingQuickMaskAction.OPEN_SIGN_IN -> PendingQuickMaskPayload.OpenSignIn(nonce = nonce)
         null -> null
     }
 }
@@ -450,6 +453,45 @@ internal fun createOpenSettingsLaunchIntent(
         )
         .putExtra(EXTRA_PENDING_ACTION, PendingQuickMaskAction.OPEN_SETTINGS.wireValue)
         .putExtra(EXTRA_QUICK_MASK_NONCE, nonce)
+
+/**
+ * Explicit [MainActivity] launch intent carrying a verified one-time nonce to
+ * open `NavRoutes.login(modal = true)` after [com.fastmask.ui.lock.AppLockGate]
+ * unlocks.
+ */
+internal fun createOpenSignInLaunchIntent(
+    context: Context,
+    nonce: String,
+): Intent =
+    createAppLaunchIntent(context)
+        .setData(
+            Uri.Builder()
+                .scheme("fastmask")
+                .authority("quickmask-sign-in")
+                .appendPath(nonce)
+                .build()
+        )
+        .putExtra(EXTRA_PENDING_ACTION, PendingQuickMaskAction.OPEN_SIGN_IN.wireValue)
+        .putExtra(EXTRA_QUICK_MASK_NONCE, nonce)
+
+internal fun createOpenSignInPendingIntent(
+    context: Context,
+    requestCode: Int,
+    nonce: String,
+): PendingIntent =
+    PendingIntent.getActivity(
+        context,
+        requestCode,
+        createOpenSignInLaunchIntent(context, nonce),
+        QUICK_MASK_PENDING_FLAGS,
+    )
+
+internal fun createOpenSignInPendingIntent(
+    context: Context,
+    slot: QuickMaskSlot.OpensApp,
+    nonce: String,
+): PendingIntent =
+    createOpenSignInPendingIntent(context, slot.openRequestCode, nonce)
 
 /**
  * Explicit broadcast PendingIntent for inline notification labeling.

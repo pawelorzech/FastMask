@@ -103,6 +103,7 @@ import com.fastmask.ui.components.MaskDescriptionField
 import com.fastmask.ui.components.MaskDomainField
 import com.fastmask.ui.components.MaskField
 import com.fastmask.domain.model.EmailState
+import com.fastmask.ui.accessibility.expandableStateDescription
 import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.components.ButtonLoadingLabel
 import com.fastmask.ui.components.DemoBanner
@@ -329,6 +330,8 @@ internal fun CreateMaskedEmailContent(
                 animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
                 label = "moreOptionsChevron",
             )
+            val expandedLabel = stringResource(R.string.state_expanded)
+            val collapsedLabel = stringResource(R.string.state_collapsed)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -338,6 +341,11 @@ internal fun CreateMaskedEmailContent(
                     .clickable(role = Role.Button) {
                         moreOptionsExpanded = !moreOptionsExpanded
                     }
+                    .expandableStateDescription(
+                        expanded = moreOptionsExpanded,
+                        expandedLabel = expandedLabel,
+                        collapsedLabel = collapsedLabel,
+                    )
                     .padding(horizontal = 4.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,

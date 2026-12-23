@@ -12,7 +12,7 @@ import com.fastmask.quickmask.createAppLaunchIntent
 import com.fastmask.quickmask.createOpenCreateLaunchIntent
 import com.fastmask.quickmask.createOpenDetailLaunchIntent
 import com.fastmask.quickmask.createOpenSettingsLaunchIntent
-import com.fastmask.quickmask.createReauthenticateLaunchIntent
+import com.fastmask.quickmask.createOpenSignInLaunchIntent
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -36,9 +36,9 @@ class WidgetOpenMaskActivity : ComponentActivity() {
     }
 
     internal companion object {
-        private const val EXTRA_WIDGET_SIGN_IN = "widget_sign_in"
         private const val EXTRA_OPEN_SETTINGS = "open_settings"
         private const val EXTRA_OPEN_CREATE = "open_create"
+        private const val EXTRA_OPEN_SIGN_IN = "open_sign_in"
 
         internal fun resolveLaunchIntent(
             context: Context,
@@ -48,11 +48,11 @@ class WidgetOpenMaskActivity : ComponentActivity() {
             if (incoming?.getBooleanExtra(EXTRA_OPEN_CREATE, false) == true) {
                 return createOpenCreateLaunchIntent(context, nonceStore.issue())
             }
-            if (incoming?.getBooleanExtra(EXTRA_WIDGET_SIGN_IN, false) == true) {
-                return createReauthenticateLaunchIntent(context, nonceStore.issue())
-            }
             if (incoming?.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) == true) {
                 return createOpenSettingsLaunchIntent(context, nonceStore.issue())
+            }
+            if (incoming?.getBooleanExtra(EXTRA_OPEN_SIGN_IN, false) == true) {
+                return createOpenSignInLaunchIntent(context, nonceStore.issue())
             }
             val maskId = incoming?.getStringExtra(EXTRA_QUICK_MASK_ID)?.takeIf { it.isNotBlank() }
             return if (maskId == null) {
@@ -68,11 +68,6 @@ class WidgetOpenMaskActivity : ComponentActivity() {
                 .setData(Uri.Builder().scheme("fastmask").authority("widget-mask").appendPath(maskId.orEmpty()).build())
                 .putExtra(EXTRA_QUICK_MASK_ID, maskId)
 
-        fun signInIntent(context: Context): Intent =
-            Intent(context, WidgetOpenMaskActivity::class.java)
-                .setData(Uri.Builder().scheme("fastmask").authority("widget-sign-in").build())
-                .putExtra(EXTRA_WIDGET_SIGN_IN, true)
-
         /** Distinct hop intent that issues a one-time nonce to open FastMask Settings. */
         fun settingsIntent(context: Context): Intent =
             Intent(context, WidgetOpenMaskActivity::class.java)
@@ -84,5 +79,11 @@ class WidgetOpenMaskActivity : ComponentActivity() {
             Intent(context, WidgetOpenMaskActivity::class.java)
                 .setData(Uri.Builder().scheme("fastmask").authority("widget-create").build())
                 .putExtra(EXTRA_OPEN_CREATE, true)
+
+        /** Distinct hop intent that issues a one-time nonce to open modal sign-in. */
+        fun signInIntent(context: Context): Intent =
+            Intent(context, WidgetOpenMaskActivity::class.java)
+                .setData(Uri.Builder().scheme("fastmask").authority("widget-sign-in").build())
+                .putExtra(EXTRA_OPEN_SIGN_IN, true)
     }
 }

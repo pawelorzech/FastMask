@@ -39,6 +39,9 @@ internal sealed interface PendingQuickMaskRoute {
     /** Verified settings deep-link from the home screen widget. */
     data class OpenSettings(val nonce: String) : PendingQuickMaskRoute
 
+    /** Verified modal sign-in handoff from the widget, Quick Mask, or auth-failure notification. */
+    data class OpenSignIn(val nonce: String) : PendingQuickMaskRoute
+
     /** Held behind the biometric gate until [com.fastmask.ui.lock.AppLockGate] unlocks. */
     data object WaitForUnlock : PendingQuickMaskRoute
 
@@ -57,6 +60,8 @@ internal object QuickMaskPendingRouter {
     ): PendingQuickMaskRoute = when {
         request == null -> PendingQuickMaskRoute.Idle
         locked -> PendingQuickMaskRoute.WaitForUnlock
+        request.action == PendingQuickMaskAction.OPEN_SIGN_IN ->
+            PendingQuickMaskRoute.OpenSignIn(nonce = request.nonce)
         session != Session.ACCOUNT -> PendingQuickMaskRoute.Drop(request.nonce)
         request.action == PendingQuickMaskAction.OPEN_CREATE ->
             PendingQuickMaskRoute.OpenCreate(nonce = request.nonce)
@@ -81,6 +86,7 @@ internal object QuickMaskPendingRouter {
         is PendingQuickMaskRoute.OpenDetail -> true
         is PendingQuickMaskRoute.Reauthenticate -> true
         is PendingQuickMaskRoute.OpenSettings -> true
+        is PendingQuickMaskRoute.OpenSignIn -> true
         PendingQuickMaskRoute.WaitForUnlock -> false
         is PendingQuickMaskRoute.Drop -> true
         PendingQuickMaskRoute.Idle -> true
@@ -174,6 +180,7 @@ class PendingQuickMask internal constructor(
             PendingQuickMaskAction.REAUTHENTICATE ->
                 PendingQuickMaskPayload.Reauthenticate(nonce = nonce)
             PendingQuickMaskAction.OPEN_SETTINGS -> PendingQuickMaskPayload.OpenSettings(nonce = nonce)
+            PendingQuickMaskAction.OPEN_SIGN_IN -> PendingQuickMaskPayload.OpenSignIn(nonce = nonce)
         }
     }
 
@@ -212,6 +219,12 @@ class PendingQuickMask internal constructor(
                 nonce = payload.nonce,
                 deliveryId = nextDeliveryId.incrementAndGet(),
                 action = PendingQuickMaskAction.OPEN_SETTINGS,
+                maskId = null,
+            )
+            is PendingQuickMaskPayload.OpenSignIn -> PendingQuickMaskRequest(
+                nonce = payload.nonce,
+                deliveryId = nextDeliveryId.incrementAndGet(),
+                action = PendingQuickMaskAction.OPEN_SIGN_IN,
                 maskId = null,
             )
         }

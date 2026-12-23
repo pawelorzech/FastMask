@@ -266,6 +266,8 @@
     <string name="share_requires_sign_in">Đăng nhập vào FastMask để tạo địa chỉ ẩn danh cho liên kết này.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Đang xử lý…</string>
+    <string name="state_expanded">Đã mở rộng</string>
+    <string name="state_collapsed">Đã thu gọn</string>
     <string name="email_list_result_count">Email ẩn danh: %1$d/%2$d</string>
     <!-- In-app updates -->
     <string name="update_ready_title">Bản cập nhật đã sẵn sàng</string>

@@ -285,6 +285,9 @@
     <string name="share_requires_sign_in">Sign in to FastMask to create a mask for this link.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Working…</string>
+    <!-- Announced by a screen reader for expandable controls. -->
+    <string name="state_expanded">Expanded</string>
+    <string name="state_collapsed">Collapsed</string>
     <string name="email_list_result_count">Masks: %1$d/%2$d</string>
     <string name="email_list_result_count_in_filter">%1$d in %2$s</string>
     <string name="email_list_result_count_other_statuses">%1$d in %2$s · %3$d in All</string>
