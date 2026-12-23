@@ -1677,6 +1677,448 @@ class MaskedEmailListViewModelTest {
         assertTrue(pinnedRepo.pinnedIds.value.isEmpty())
     }
 
+    // --- per-row pending state, duplicate guards, and single-row undo ------
+
+    @Test
+    fun `toggleMaskState tracks pending ID ignores duplicates and emits MaskStateUpdated on success`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val m2 = mask("m2", state = EmailState.DISABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+        repo.beforeUpdate = {
+            if (repo.lastUpdateId == "m1") gate.await()
+        }
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collectJob = launch { viewModel.events.collect { events += it } }
+
+        viewModel.toggleMaskState(m1)
+        assertTrue("m1" in viewModel.uiState.value.pendingMutationIds)
+        runCurrent()
+        assertEquals(1, repo.updateCalls)
+
+        // Duplicate trigger for the same mask is ignored while in flight.
+        viewModel.toggleMaskState(m1)
+        runCurrent()
+        assertEquals("duplicate trigger must not send overlapping request", 1, repo.updateCalls)
+        assertTrue(events.isEmpty())
+
+        // A different mask can still toggle concurrently.
+        viewModel.toggleMaskState(m2)
+        runCurrent()
+        assertEquals(2, repo.updateCalls)
+        assertFalse("m2" in viewModel.uiState.value.pendingMutationIds)
+        assertTrue("m1" in viewModel.uiState.value.pendingMutationIds)
+        assertEquals(
+            listOf(
+                MaskedEmailListEvent.MaskStateUpdated(
+                    id = "m2",
+                    targetState = EmailState.ENABLED,
+                    previousState = EmailState.DISABLED,
+                ),
+            ),
+            events,
+        )
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+        assertEquals(
+            MaskedEmailListEvent.MaskStateUpdated(
+                id = "m1",
+                targetState = EmailState.DISABLED,
+                previousState = EmailState.ENABLED,
+            ),
+            events.last(),
+        )
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `toggleMaskState preserves PENDING previousState for undo`() = runTest {
+        val pendingMask = mask("m1", state = EmailState.PENDING)
+        val repo = FakeMaskedEmailRepository(emails = listOf(pendingMask))
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collectJob = launch { viewModel.events.collect { events += it } }
+
+        viewModel.toggleMaskState(pendingMask)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                MaskedEmailListEvent.MaskStateUpdated(
+                    id = "m1",
+                    targetState = EmailState.DISABLED,
+                    previousState = EmailState.PENDING,
+                ),
+            ),
+            events,
+        )
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `toggleMaskState clears pendingMutationIds on failure without emitting MaskStateUpdated`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1))
+        repo.beforeUpdate = { gate.await() }
+        repo.failure = IOException("offline")
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collectJob = launch { viewModel.events.collect { events += it } }
+
+        viewModel.toggleMaskState(m1)
+        assertTrue("m1" in viewModel.uiState.value.pendingMutationIds)
+        runCurrent()
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+        assertTrue(events.isEmpty())
+        assertEquals(R.string.error_network, viewModel.uiState.value.error?.message)
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `toggleMaskState clears pendingMutationIds when coroutine is cancelled`() = runTest {
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1))
+        repo.beforeUpdate = { throw kotlinx.coroutines.CancellationException("cancelled") }
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.toggleMaskState(m1)
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+    }
+
+    @Test
+    fun `restoreMask tracks pendingMutationIds guards duplicates and clears on completion or failure`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.DISABLED)))
+        repo.beforeUpdate = { gate.await() }
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.restoreMask("m1", restoreTo = EmailState.ENABLED)
+        assertTrue("m1" in viewModel.uiState.value.pendingMutationIds)
+        runCurrent()
+        assertEquals(1, repo.updateCalls)
+
+        // Duplicate restoreMask or toggleMaskState for the same mask is ignored while restore is in flight.
+        viewModel.restoreMask("m1", restoreTo = EmailState.ENABLED)
+        viewModel.toggleMaskState(mask("m1", state = EmailState.DISABLED))
+        runCurrent()
+        assertEquals(1, repo.updateCalls)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.emails.single().state)
+
+        // Failure also clears pendingMutationIds in finally and surfaces error.
+        repo.beforeUpdate = null
+        repo.failure = IOException("offline")
+        viewModel.restoreMask("m1", restoreTo = EmailState.DISABLED)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+        assertEquals(R.string.error_network, viewModel.uiState.value.error?.message)
+    }
+
+    @Test
+    fun `restoreMask tapped while a pending second toggle fails runs after failure and restores previous state`() = runTest {
+        val secondToggleGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val queuedRestoreGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1))
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collectJob = launch { viewModel.events.collect { events += it } }
+
+        // First toggle succeeds: ENABLED -> DISABLED, producing Undo to ENABLED.
+        viewModel.toggleMaskState(m1)
+        advanceUntilIdle()
+        assertEquals(EmailState.DISABLED, viewModel.uiState.value.emails.single().state)
+        assertEquals(1, events.size)
+
+        // Second toggle starts on the now-DISABLED mask, parks on secondToggleGate, and will fail.
+        val disabledM1 = viewModel.uiState.value.emails.single()
+        repo.beforeUpdate = {
+            when (repo.updateCalls) {
+                2 -> {
+                    secondToggleGate.await()
+                    repo.failure = IOException("second toggle failed")
+                }
+                3 -> {
+                    repo.failure = null
+                    queuedRestoreGate.await()
+                }
+            }
+        }
+        viewModel.toggleMaskState(disabledM1)
+        assertTrue("m1" in viewModel.uiState.value.pendingMutationIds)
+        runCurrent()
+        assertEquals(2, repo.updateCalls)
+
+        // User taps Undo from the first snackbar while the second toggle is still in flight.
+        viewModel.restoreMask("m1", restoreTo = EmailState.ENABLED)
+        runCurrent()
+        assertEquals("queued restore waits for in-flight toggle to finish", 2, repo.updateCalls)
+
+        // Second toggle fails: queued restore must take over without releasing pending state.
+        secondToggleGate.complete(Unit)
+        runCurrent()
+        assertEquals("queued restore executes after failed second toggle", 3, repo.updateCalls)
+        assertTrue("m1 stays pending while queued restore runs", "m1" in viewModel.uiState.value.pendingMutationIds)
+
+        // Queued restore succeeds: mask is restored to ENABLED with no stale error or extra event.
+        queuedRestoreGate.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.emails.single().state)
+        assertEquals(null, viewModel.uiState.value.error)
+        assertEquals(1, events.size)
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `restoreMask tapped while a pending second toggle succeeds avoids redundant write when states match and restores when they differ`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val pendingM1 = mask("m1", state = EmailState.PENDING)
+        val repo = FakeMaskedEmailRepository(emails = listOf(pendingM1))
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        // First toggle: PENDING -> DISABLED.
+        viewModel.toggleMaskState(pendingM1)
+        advanceUntilIdle()
+        assertEquals(EmailState.DISABLED, viewModel.uiState.value.emails.single().state)
+
+        // Second toggle: DISABLED -> ENABLED (succeeds), while Undo wants PENDING (differs from ENABLED).
+        val disabledM1 = viewModel.uiState.value.emails.single()
+        repo.beforeUpdate = {
+            if (repo.updateCalls == 2) gate.await()
+        }
+        viewModel.toggleMaskState(disabledM1)
+        runCurrent()
+        assertEquals(2, repo.updateCalls)
+
+        viewModel.restoreMask("m1", restoreTo = EmailState.PENDING)
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(3, repo.updateCalls)
+        assertEquals(EmailState.PENDING, viewModel.uiState.value.emails.single().state)
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+    }
+
+    @Test
+    fun `delayed toggle cannot race or overwrite a subsequent archive for the same mask`() = runTest {
+        val toggleGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val archiveGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1))
+        repo.beforeUpdate = { toggleGate.await() }
+        repo.beforeArchive = { archiveGate.await() }
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collectJob = launch { viewModel.events.collect { events += it } }
+
+        // Start a delayed toggle; archive for the same ID must be rejected while toggle is pending.
+        viewModel.toggleMaskState(m1)
+        assertTrue("m1" in viewModel.uiState.value.pendingMutationIds)
+        runCurrent()
+        assertEquals(1, repo.updateCalls)
+
+        viewModel.archiveMask(m1)
+        runCurrent()
+        assertEquals("archive must not start while toggle is pending", 0, repo.archiveCalls)
+        assertTrue(events.isEmpty())
+
+        // Delayed toggle finishes cleanly.
+        toggleGate.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+        assertEquals(EmailState.DISABLED, viewModel.uiState.value.emails.single().state)
+        assertEquals(
+            listOf(
+                MaskedEmailListEvent.MaskStateUpdated(
+                    id = "m1",
+                    targetState = EmailState.DISABLED,
+                    previousState = EmailState.ENABLED,
+                ),
+            ),
+            events,
+        )
+
+        // Now archive starts; toggle and duplicate archive for the same ID must be blocked while archive is pending.
+        val disabledM1 = viewModel.uiState.value.emails.single()
+        viewModel.archiveMask(disabledM1)
+        assertTrue("m1" in viewModel.uiState.value.pendingMutationIds)
+        runCurrent()
+        assertEquals(1, repo.archiveCalls)
+
+        viewModel.toggleMaskState(disabledM1)
+        viewModel.archiveMask(disabledM1)
+        runCurrent()
+        assertEquals("toggle must not race an in-flight archive", 1, repo.updateCalls)
+        assertEquals("duplicate archive must be ignored while pending", 1, repo.archiveCalls)
+
+        archiveGate.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+        assertEquals(EmailState.DELETED, viewModel.uiState.value.emails.single().state)
+        assertEquals(
+            MaskedEmailListEvent.MaskArchived(id = "m1", previousState = EmailState.DISABLED),
+            events.last(),
+        )
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `archiveMask clears pendingMutationIds on failure and cancellation`() = runTest {
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1))
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collectJob = launch { viewModel.events.collect { events += it } }
+
+        repo.failure = IOException("offline")
+        viewModel.archiveMask(m1)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+        assertTrue(events.isEmpty())
+        assertEquals(R.string.error_network, viewModel.uiState.value.error?.message)
+
+        repo.failure = null
+        repo.beforeArchive = { throw kotlinx.coroutines.CancellationException("cancelled") }
+        viewModel.archiveMask(m1)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+        assertTrue(events.isEmpty())
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `bulk mutations respect pendingMutationIds and lock target ids against single-row mutations`() = runTest {
+        val toggleGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val batchGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val m2 = mask("m2", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+        repo.beforeUpdate = { toggleGate.await() }
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        // While m1 has a pending single-row toggle, bulk actions targeting m1 are disabled and blocked.
+        viewModel.toggleMaskState(m1)
+        runCurrent()
+        assertTrue("m1" in viewModel.uiState.value.pendingMutationIds)
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.toggleSelection("m2")
+        assertFalse(viewModel.uiState.value.canBulkDisable)
+        assertFalse(viewModel.uiState.value.canBulkArchive)
+
+        viewModel.bulkDisableSelected()
+        viewModel.bulkArchiveSelected()
+        runCurrent()
+        assertEquals(0, repo.batchUpdateCalls)
+        assertEquals(0, repo.batchArchiveCalls)
+
+        toggleGate.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+        assertTrue(viewModel.uiState.value.canBulkArchive)
+
+        // Start a bulk archive on {m1, m2}, then exit selection mode while it is still in flight.
+        repo.beforeUpdate = null
+        repo.beforeBatchUpdate = { batchGate.await() }
+        viewModel.bulkArchiveSelected()
+        runCurrent()
+        assertEquals(1, repo.batchArchiveCalls)
+        assertEquals(setOf("m1", "m2"), viewModel.uiState.value.pendingMutationIds)
+
+        viewModel.exitSelectionMode()
+        assertFalse(viewModel.uiState.value.isSelectionMode)
+
+        // Single-row toggle and archive for masks locked by the in-flight bulk mutation are blocked.
+        viewModel.toggleMaskState(viewModel.uiState.value.emails.first { it.id == "m1" })
+        viewModel.archiveMask(viewModel.uiState.value.emails.first { it.id == "m2" })
+        runCurrent()
+        assertEquals("single-row toggle must not race in-flight bulk archive", 1, repo.updateCalls)
+        assertEquals("single-row archive must not race in-flight bulk archive", 0, repo.archiveCalls)
+
+        batchGate.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+    }
+
+    @Test
+    fun `restoreMasks acquires pending locks for idle ids and queues pending ids without overlapping`() = runTest {
+        val toggleGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val batchGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val m2 = mask("m2", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+        repo.beforeUpdate = {
+            if (repo.updateCalls == 1) toggleGate.await()
+        }
+        repo.beforeBatchUpdate = { batchGate.await() }
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        // m1 has an in-flight toggle (ENABLED -> DISABLED).
+        viewModel.toggleMaskState(m1)
+        runCurrent()
+        assertEquals(setOf("m1"), viewModel.uiState.value.pendingMutationIds)
+
+        // Bulk restore targets both m1 (pending) and m2 (idle).
+        viewModel.restoreMasks(mapOf("m1" to EmailState.ENABLED, "m2" to EmailState.DISABLED))
+        runCurrent()
+
+        assertEquals(1, repo.batchUpdateCalls)
+        assertEquals(
+            mapOf("m2" to UpdateMaskedEmailParams(state = EmailState.DISABLED)),
+            repo.lastBatchUpdates,
+        )
+        assertEquals(setOf("m1", "m2"), viewModel.uiState.value.pendingMutationIds)
+
+        // While bulk restore is in flight for m2, single-row archive on m2 is blocked.
+        viewModel.archiveMask(m2)
+        runCurrent()
+        assertEquals(0, repo.archiveCalls)
+
+        // Finishing the batch releases m2; finishing m1's toggle hands off to m1's queued restore.
+        batchGate.complete(Unit)
+        runCurrent()
+        assertEquals(setOf("m1"), viewModel.uiState.value.pendingMutationIds)
+
+        toggleGate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(2, repo.updateCalls)
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.emails.first { it.id == "m1" }.state)
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+    }
+
     // --- concurrent derivation handoff (monotonic version tokens) ----------
 
     @Test

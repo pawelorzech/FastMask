@@ -165,6 +165,8 @@
     <string name="error_auth">Fastmail menolak token. Masuk kembali.</string>
     <string name="list_copy_action">Salin alamat</string>
     <string name="list_archived_snackbar">Topeng telah diarsipkan</string>
+    <string name="list_disabled_snackbar">Topeng dijeda</string>
+    <string name="list_enabled_snackbar">Topeng diaktifkan</string>
     <string name="list_undo">Batalkan</string>
 
     <!-- FastMask Pro -->

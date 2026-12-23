@@ -165,6 +165,8 @@
     <string name="error_auth">Fastmail ने टोकन को अस्वीकार कर दिया। फिर से साइन इन करें।</string>
     <string name="list_copy_action">पता कॉपी करें</string>
     <string name="list_archived_snackbar">मास्क संग्रहीत किया गया</string>
+    <string name="list_disabled_snackbar">मास्क रोका गया</string>
+    <string name="list_enabled_snackbar">मास्क सक्रिय किया गया</string>
     <string name="list_undo">पूर्ववत् करें</string>
 
     <!-- FastMask Pro -->

@@ -132,6 +132,7 @@ class FakeMaskedEmailRepository(
     var beforeGet: (suspend () -> Unit)? = null
     var beforeCreate: (suspend () -> Unit)? = null
     var beforeUpdate: (suspend () -> Unit)? = null
+    var beforeArchive: (suspend () -> Unit)? = null
     var beforeBatchUpdate: (suspend () -> Unit)? = null
     var createFailure: Throwable? = null
     var updateFailure: Throwable? = null
@@ -225,6 +226,7 @@ class FakeMaskedEmailRepository(
 
     override suspend fun archiveMaskedEmail(id: String): Result<MaskedEmail?> {
         archiveCalls++
+        beforeArchive?.invoke()
         failure?.let { return Result.failure(it) }
         updateResult?.let { result ->
             result.onSuccess { archived ->
