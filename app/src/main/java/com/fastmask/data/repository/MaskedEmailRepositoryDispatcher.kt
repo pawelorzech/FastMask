@@ -22,6 +22,11 @@ class MaskedEmailRepositoryDispatcher @Inject constructor(
 
     override val changes: Flow<MaskedEmailChange> = merge(realRepo.changes, demoRepo.changes)
 
+    override val cachedSnapshotUpdates: Flow<Unit> = merge(
+        realRepo.cachedSnapshotUpdates,
+        demoRepo.cachedSnapshotUpdates,
+    )
+
     private suspend fun current(): MaskedEmailRepository =
         if (sessionRepository.current().isDemo) demoRepo else realRepo
 

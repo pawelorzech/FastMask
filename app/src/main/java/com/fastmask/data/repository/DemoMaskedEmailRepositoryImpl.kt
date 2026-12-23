@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.update
 import java.time.Instant
 import java.util.UUID
@@ -43,6 +44,8 @@ class DemoMaskedEmailRepositoryImpl @Inject constructor() : MaskedEmailRepositor
         onBufferOverflow = BufferOverflow.SUSPEND,
     )
     override val changes: Flow<MaskedEmailChange> = _changes.asSharedFlow()
+
+    override val cachedSnapshotUpdates: Flow<Unit> = emptyFlow()
 
     private suspend fun emitChange(change: MaskedEmailChange) {
         if (!_changes.tryEmit(change)) {
