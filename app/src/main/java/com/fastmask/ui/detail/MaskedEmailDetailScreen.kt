@@ -69,6 +69,7 @@ import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.ui.list.MiddleTruncatedText
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.common.readableWidth
+import com.fastmask.ui.components.CopyEmailButton
 import com.fastmask.ui.components.DemoBanner
 import com.fastmask.ui.components.DiscardChangesDialog
 import com.fastmask.ui.components.ErrorState
@@ -398,7 +399,7 @@ private fun DetailBody(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CopyButton(
+                CopyEmailButton(
                     copied = copied,
                     onClick = {
                         // Confirm only a copy that happened: a refusing clipboard must not look like success.
@@ -408,6 +409,7 @@ private fun DetailBody(
                         }
                     },
                     modifier = Modifier.weight(1f),
+                    fillMaxWidth = false,
                 )
                 if (email.state != EmailState.DELETED) {
                     PinButton(

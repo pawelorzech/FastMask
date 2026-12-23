@@ -128,8 +128,11 @@ class PendingQuickMaskTest {
             "pending quick mask intent must not filterEqual a plain launch intent",
             plain.filterEquals(pending),
         )
-        assertNull(extractPendingQuickMaskNonce(plain))
-        assertEquals("nonce-1", extractPendingQuickMaskNonce(pending))
+        assertNull(extractPendingQuickMaskPayload(plain))
+        assertEquals(
+            PendingQuickMaskPayload.CreateMask(nonce = "nonce-1"),
+            extractPendingQuickMaskPayload(pending),
+        )
 
         val wrapper = PendingIntentActivityWrapper(
             context,
@@ -139,7 +142,10 @@ class PendingQuickMaskTest {
             false,
         )
         assertFalse("PendingIntentActivityWrapper must be immutable", wrapper.isMutable)
-        assertEquals("nonce-1", extractPendingQuickMaskNonce(wrapper.intent))
+        assertEquals(
+            PendingQuickMaskPayload.CreateMask(nonce = "nonce-1"),
+            extractPendingQuickMaskPayload(wrapper.intent),
+        )
         assertEquals(QuickMaskSlot.TILE_HAND_OFF.openRequestCode, wrapper.requestCode)
 
         val pendingPi = requireNotNull(wrapper.pendingIntent)
@@ -152,7 +158,10 @@ class PendingQuickMaskTest {
             "PendingIntent must keep FLAG_UPDATE_CURRENT",
             shadowPi.flags and PendingIntent.FLAG_UPDATE_CURRENT != 0,
         )
-        assertEquals("nonce-1", extractPendingQuickMaskNonce(shadowPi.savedIntent))
+        assertEquals(
+            PendingQuickMaskPayload.CreateMask(nonce = "nonce-1"),
+            extractPendingQuickMaskPayload(shadowPi.savedIntent),
+        )
         assertFalse(
             "wrapper PendingIntent must not filterEqual a plain launch intent",
             plain.filterEquals(shadowPi.savedIntent),

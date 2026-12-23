@@ -1,0 +1,158 @@
+name: Secret Scanning
+
+# Catch secrets and forbidden signing/env files before (PR) and after (push) they land,
+# plus a weekly full-history sweep without triggering Android Gradle builds.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * 1" # Mondays 04:00 UTC — full-history scan
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  GITLEAKS_VERSION: "8.30.1"
+
+jobs:
+  gitleaks:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # full history so push/scheduled scans see every commit
+          persist-credentials: false
+
+      - name: Check forbidden secret filenames
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PUSH_AFTER_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          declare -A SEEN_FORBIDDEN=()
+          FORBIDDEN_MATCHES=()
+
+          check_forbidden_path() {
+            local file="$1"
+            [ -z "$file" ] && return 0
+            local base
+            base=$(basename -- "$file")
+            case "$base" in
+              keystore.properties|local.properties|*.jks|*.keystore|*.p12|*.pem|*.key|*.env|.env|.env.*)
+                if [ -z "${SEEN_FORBIDDEN[$file]+x}" ]; then
+                  SEEN_FORBIDDEN["$file"]=1
+                  FORBIDDEN_MATCHES+=("$file")
+                fi
+                ;;
+            esac
+          }
+
+          exec 3< <(git ls-files -z)
+          LS_PID=$!
+          while IFS= read -r -d '' file <&3; do
+            check_forbidden_path "$file"
+          done
+          exec 3<&-
+          wait "$LS_PID"
+
+          # Historical baseline: FastMask's initial commit (74dd7601294da7dc033b7cc6e22d31bdc10d359e)
+          # contained an Android Studio local.properties (sdk.dir only, removed in 2f9cdcbf).
+          # Full-history sweeps scan from that root commit forward when it is an ancestor of HEAD.
+          INITIAL_LOCAL_PROPS_COMMIT="74dd7601294da7dc033b7cc6e22d31bdc10d359e"
+
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_BASE_SHA" ] && [ -n "$PR_HEAD_SHA" ]; then
+            HISTORY_REF="${PR_BASE_SHA}..${PR_HEAD_SHA}"
+          elif [ "$EVENT_NAME" = "push" ] && [ -n "$PUSH_BEFORE_SHA" ] && [ "$PUSH_BEFORE_SHA" != "0000000000000000000000000000000000000000" ] && [ -n "$PUSH_AFTER_SHA" ] && git cat-file -e "${PUSH_BEFORE_SHA}^{commit}" 2>/dev/null; then
+            HISTORY_REF="${PUSH_BEFORE_SHA}..${PUSH_AFTER_SHA}"
+          elif git merge-base --is-ancestor "$INITIAL_LOCAL_PROPS_COMMIT" HEAD 2>/dev/null; then
+            HISTORY_REF="${INITIAL_LOCAL_PROPS_COMMIT}..HEAD"
+          else
+            HISTORY_REF="HEAD"
+          fi
+
+          exec 3< <(git log -m --format=tformat: --name-only --diff-filter=ACR -z "$HISTORY_REF")
+          LOG_PID=$!
+          while IFS= read -r -d '' file <&3; do
+            check_forbidden_path "$file"
+          done
+          exec 3<&-
+          wait "$LOG_PID"
+
+          if [ "${#FORBIDDEN_MATCHES[@]}" -gt 0 ]; then
+            echo "ERROR: Forbidden secret or local configuration file(s) found in tracked tree or commit history:" >&2
+            for f in "${FORBIDDEN_MATCHES[@]}"; do
+              echo "  - $f" >&2
+            done
+            exit 1
+          fi
+
+      - name: Cache gitleaks archive
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/gitleaks
+          key: ${{ runner.os }}-${{ runner.arch }}-gitleaks-archive-${{ env.GITLEAKS_VERSION }}
+
+      - name: Install gitleaks
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            x86_64|amd64)
+              ARCH="x64"
+              EXPECTED_SHA256="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+              ;;
+            aarch64|arm64)
+              ARCH="arm64"
+              EXPECTED_SHA256="e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080"
+              ;;
+            *)
+              echo "Unsupported architecture: $(uname -m)" >&2
+              exit 1
+              ;;
+          esac
+          TARBALL="gitleaks_${GITLEAKS_VERSION}_linux_${ARCH}.tar.gz"
+          CACHE_DIR="${HOME}/.cache/gitleaks"
+          CACHED_TARBALL="${CACHE_DIR}/${TARBALL}"
+          mkdir -p "$CACHE_DIR"
+          if [ -f "$CACHED_TARBALL" ]; then
+            echo "Verifying cached archive ${TARBALL}"
+            echo "${EXPECTED_SHA256}  ${CACHED_TARBALL}" | sha256sum -c -
+          else
+            URL="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${TARBALL}"
+            TMP_TARBALL="$(mktemp "${CACHE_DIR}/${TARBALL}.XXXXXX")"
+            trap 'rm -f "$TMP_TARBALL"' EXIT
+            curl -fsSL "$URL" -o "$TMP_TARBALL"
+            echo "${EXPECTED_SHA256}  ${TMP_TARBALL}" | sha256sum -c -
+            mv -f "$TMP_TARBALL" "$CACHED_TARBALL"
+          fi
+          INSTALL_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/gitleaks.XXXXXX")"
+          tar -xzf "$CACHED_TARBALL" -C "$INSTALL_DIR" gitleaks
+          chmod +x "${INSTALL_DIR}/gitleaks"
+          echo "GITLEAKS_BIN=${INSTALL_DIR}/gitleaks" >> "$GITHUB_ENV"
+
+      - name: Run gitleaks
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          "$GITLEAKS_BIN" version
+          if [ "$EVENT_NAME" = "pull_request" ] && [ -n "$PR_BASE_SHA" ] && [ -n "$PR_HEAD_SHA" ]; then
+            "$GITLEAKS_BIN" git --no-banner --redact --config .gitleaks.toml --log-opts "${PR_BASE_SHA}..${PR_HEAD_SHA}"
+          else
+            "$GITLEAKS_BIN" git --no-banner --redact --config .gitleaks.toml
+          fi
