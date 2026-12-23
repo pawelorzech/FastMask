@@ -152,6 +152,7 @@ internal fun ListSearchFilterHeader(
             counts = filterCounts,
             onSelect = queryActions.onFilterSelect,
             hasPinnedMasks = uiState.pinnedCount > 0,
+            hasWatchedMasks = uiState.watchedCount > 0,
             modifier = Modifier.onGloballyPositioned { coords ->
                 val full = coords.boundsInRoot()
                 chromeActions.onTutorialBounds(

@@ -42,6 +42,7 @@ import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeSwipeActionSetting
+import com.fastmask.testutil.FakeWatchedMasksRepository
 import com.fastmask.testutil.mask
 import com.fastmask.ui.theme.FastMaskTheme
 import java.time.Instant
@@ -409,6 +410,7 @@ class PinnedMasksUiTest {
             sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
             maskSortSetting = FakeMaskSortSetting(),
             pinnedMasksRepository = pinnedRepo,
+            watchedMasksRepository = FakeWatchedMasksRepository(),
             swipeActionSetting = FakeSwipeActionSetting(),
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = Dispatchers.Unconfined,
