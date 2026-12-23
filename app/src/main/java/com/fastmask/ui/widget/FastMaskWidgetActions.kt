@@ -63,7 +63,7 @@ class RefreshWidgetAction : ActionCallback {
         parameters: ActionParameters,
     ) {
         val entry = widgetEntryPoint(context)
-        val locked = runSuspendCatching { entry.appLockStore().lockAtLaunch() }.getOrElse { true }
+        val locked = runSuspendCatching { entry.appLockSetting().lockAtLaunch() }.getOrElse { true }
         val session = runSuspendCatching { entry.sessionRepository().current() }
             .getOrElse { Session.SIGNED_OUT }
         if (!locked && session == Session.ACCOUNT) {
