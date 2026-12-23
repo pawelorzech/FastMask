@@ -31,6 +31,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -75,22 +78,44 @@ internal suspend fun evaluateWidgetOptInGate(
     }
 }
 
+internal enum class WidgetOptInConfirmResult {
+    SAVED,
+    WRITE_FAILED,
+    LOCKED,
+    NOT_ACCOUNT,
+}
+
 /**
  * Re-checks the fail-closed gate before persisting opt-in so a stale sheet cannot
  * expose addresses if App Lock was armed or the user signed out in the meantime.
+ * Returns [WidgetOptInConfirmResult.WRITE_FAILED] if persisting the preference fails
+ * so the caller can keep the sheet open with an error and retry action.
  */
 internal suspend fun confirmWidgetOptIn(
     appLockStore: AppLockStore,
     sessionRepository: SessionRepository,
     widgetSetting: WidgetSetting,
     widgetUpdater: FastMaskWidgetUpdater,
-): WidgetOptInGateResult {
-    val gate = evaluateWidgetOptInGate(appLockStore, sessionRepository)
-    if (gate == WidgetOptInGateResult.SHOW_SHEET) {
-        runSuspendCatching { widgetSetting.setShowAddresses(true) }
+): WidgetOptInConfirmResult {
+    return when (evaluateWidgetOptInGate(appLockStore, sessionRepository)) {
+        WidgetOptInGateResult.LOCKED -> {
+            widgetUpdater.refreshAll()
+            WidgetOptInConfirmResult.LOCKED
+        }
+        WidgetOptInGateResult.NOT_ACCOUNT -> {
+            widgetUpdater.refreshAll()
+            WidgetOptInConfirmResult.NOT_ACCOUNT
+        }
+        WidgetOptInGateResult.SHOW_SHEET -> {
+            val persisted = runSuspendCatching { widgetSetting.setShowAddresses(true) }.isSuccess
+            if (!persisted) {
+                WidgetOptInConfirmResult.WRITE_FAILED
+            } else {
+                widgetUpdater.refreshAll()
+                WidgetOptInConfirmResult.SAVED
+            }
+        }
     }
-    widgetUpdater.refreshAll()
-    return gate
 }
 
 /**
@@ -144,27 +169,40 @@ class WidgetOptInActivity : ComponentActivity() {
                     setContent {
                         val accent by accentSetting.accent.collectAsStateWithLifecycle(initialValue = Accent.DEFAULT)
                         var confirming by remember { mutableStateOf(false) }
+                        var saveError by remember { mutableStateOf(false) }
 
                         FastMaskTheme(accent = accent) {
                             WidgetOptInSheet(
                                 confirming = confirming,
+                                saveError = saveError,
                                 onConfirm = {
                                     if (confirming) return@WidgetOptInSheet
                                     confirming = true
+                                    saveError = false
                                     lifecycleScope.launch {
-                                        val result = confirmWidgetOptIn(
-                                            appLockStore = appLockStore,
-                                            sessionRepository = sessionRepository,
-                                            widgetSetting = widgetSetting,
-                                            widgetUpdater = widgetUpdater,
-                                        )
-                                        if (result == WidgetOptInGateResult.LOCKED) {
-                                            openExternalIntent(
-                                                this@WidgetOptInActivity,
-                                                createAppLaunchIntent(this@WidgetOptInActivity),
+                                        when (
+                                            confirmWidgetOptIn(
+                                                appLockStore = appLockStore,
+                                                sessionRepository = sessionRepository,
+                                                widgetSetting = widgetSetting,
+                                                widgetUpdater = widgetUpdater,
                                             )
+                                        ) {
+                                            WidgetOptInConfirmResult.SAVED,
+                                            WidgetOptInConfirmResult.NOT_ACCOUNT,
+                                            -> finish()
+                                            WidgetOptInConfirmResult.LOCKED -> {
+                                                openExternalIntent(
+                                                    this@WidgetOptInActivity,
+                                                    createAppLaunchIntent(this@WidgetOptInActivity),
+                                                )
+                                                finish()
+                                            }
+                                            WidgetOptInConfirmResult.WRITE_FAILED -> {
+                                                confirming = false
+                                                saveError = true
+                                            }
                                         }
-                                        finish()
                                     }
                                 },
                                 onDismiss = { finish() },
@@ -187,6 +225,7 @@ class WidgetOptInActivity : ComponentActivity() {
 @Composable
 internal fun WidgetOptInSheet(
     confirming: Boolean,
+    saveError: Boolean = false,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -214,6 +253,15 @@ internal fun WidgetOptInSheet(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (saveError) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.email_detail_error_save),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
             Spacer(modifier = Modifier.height(24.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -231,7 +279,11 @@ internal fun WidgetOptInSheet(
                     enabled = !confirming,
                     modifier = Modifier.weight(1f),
                 ) {
-                    Text(text = stringResource(R.string.widget_show_addresses_action))
+                    Text(
+                        text = stringResource(
+                            if (saveError) R.string.error_retry else R.string.widget_show_addresses_action,
+                        ),
+                    )
                 }
             }
         }

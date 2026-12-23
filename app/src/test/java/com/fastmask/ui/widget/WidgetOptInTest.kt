@@ -6,6 +6,7 @@ import com.fastmask.data.local.AppLockStore
 import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.WidgetSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.FakePreferencesDataStore
@@ -121,9 +122,44 @@ class WidgetOptInTest {
 
         val result = confirmWidgetOptIn(appLockStore, sessionRepository, widgetSetting, updater)
 
-        assertEquals(WidgetOptInGateResult.SHOW_SHEET, result)
+        assertEquals(WidgetOptInConfirmResult.SAVED, result)
         assertTrue(widgetSetting.showAddresses.first())
         assertEquals(listOf(true), widgetSetting.setCalls)
+        assertEquals(1, refreshCount)
+    }
+
+    @Test
+    fun `confirmWidgetOptIn returns WRITE_FAILED and skips refresh when WidgetSetting throws`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val appLockStore = AppLockStore(FakePreferencesDataStore())
+        val sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT)
+        val delegate = FakeWidgetSetting(show = false)
+        var failWrite = true
+        val flakyWidgetSetting = object : WidgetSetting by delegate {
+            override suspend fun setShowAddresses(show: Boolean) {
+                if (failWrite) throw IOException("storage full")
+                delegate.setShowAddresses(show)
+            }
+        }
+        var refreshCount = 0
+        val updater = testUpdater(dispatcher, sessionRepository, appLockStore, delegate) {
+            refreshCount++
+        }
+
+        val failedResult = confirmWidgetOptIn(appLockStore, sessionRepository, flakyWidgetSetting, updater)
+
+        assertEquals(WidgetOptInConfirmResult.WRITE_FAILED, failedResult)
+        assertFalse(delegate.showAddresses.first())
+        assertTrue(delegate.setCalls.isEmpty())
+        assertEquals(0, refreshCount)
+
+        // Retrying once storage recovers persists the opt-in and refreshes widgets.
+        failWrite = false
+        val retryResult = confirmWidgetOptIn(appLockStore, sessionRepository, flakyWidgetSetting, updater)
+
+        assertEquals(WidgetOptInConfirmResult.SAVED, retryResult)
+        assertTrue(delegate.showAddresses.first())
+        assertEquals(listOf(true), delegate.setCalls)
         assertEquals(1, refreshCount)
     }
 
@@ -140,7 +176,7 @@ class WidgetOptInTest {
         }
 
         assertEquals(
-            WidgetOptInGateResult.LOCKED,
+            WidgetOptInConfirmResult.LOCKED,
             confirmWidgetOptIn(lockedStore, accountSession, lockedWidgetSetting, lockedUpdater),
         )
         assertFalse(lockedWidgetSetting.showAddresses.first())
@@ -156,7 +192,7 @@ class WidgetOptInTest {
         }
 
         assertEquals(
-            WidgetOptInGateResult.NOT_ACCOUNT,
+            WidgetOptInConfirmResult.NOT_ACCOUNT,
             confirmWidgetOptIn(unlockedStore, signedOutSession, signedOutWidgetSetting, signedOutUpdater),
         )
         assertFalse(signedOutWidgetSetting.showAddresses.first())
