@@ -272,6 +272,8 @@
     <string name="share_requires_sign_in">Connectez-vous à FastMask pour créer un masque pour ce lien.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Traitement…</string>
+    <string name="state_expanded">Développé</string>
+    <string name="state_collapsed">Réduit</string>
     <string name="email_list_result_count">Masques : %1$d/%2$d</string>
     <!-- In-app updates -->
     <string name="update_ready_title">Mise à jour prête</string>

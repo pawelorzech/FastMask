@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -52,6 +53,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -164,6 +166,11 @@ internal fun MaskRow(
     val workingLabel = stringResource(R.string.state_working)
     val effectivePinned = isPinned && email.state != EmailState.DELETED
     val pinnedStateLabel = stringResource(R.string.filter_pinned)
+    val maskStateDescription = when {
+        isPending -> workingLabel
+        effectivePinned -> "$pinnedStateLabel, $stateLabel"
+        else -> stateLabel
+    }
     val showOverflowMenu = email.state != EmailState.DELETED &&
         (onPresent != null || onTogglePin != null || onToggleState != null || onRequestArchive != null)
     val presentActionLabel = if (email.state != EmailState.DELETED && onPresent != null) {
@@ -233,12 +240,10 @@ internal fun MaskRow(
     SegmentedRow(
         index = index,
         count = count,
-        onClick = {
-            if (selectionMode) {
-                onToggleSelection?.invoke(email)
-            } else {
-                onOpen(email)
-            }
+        onClick = if (!selectionMode) {
+            { onOpen(email) }
+        } else {
+            null
         },
         onLongClick = if (!selectionMode && onLongClick != null) {
             {
@@ -249,6 +254,13 @@ internal fun MaskRow(
             null
         },
         onLongClickLabel = if (!selectionMode && onLongClick != null) selectLabel else null,
+        checked = isChecked,
+        onCheckedChange = if (selectionMode) {
+            { onToggleSelection?.invoke(email) }
+        } else {
+            null
+        },
+        toggleRole = Role.Checkbox,
         containerColor = containerColor,
         modifier = Modifier
             .then(
@@ -270,60 +282,63 @@ internal fun MaskRow(
                     )
                 }
             }
-            // The avatar's color is the only visual cue for the state; say it.
-            .semantics {
-                stateDescription = when {
-                    isPending -> workingLabel
-                    effectivePinned -> "$pinnedStateLabel, $stateLabel"
-                    else -> stateLabel
-                }
-                if (selectionMode) {
-                    semanticsSelected = isChecked
+            // The avatar's color is the only visual cue for the state; say it in normal mode.
+            // In selection mode, SegmentedRow's Role.Checkbox toggleable semantics announce checked state,
+            // while maskStateDescription is merged as accessible text in headline so pinned/state remain
+            // announced without forcing a non-null supporting slot (which changes minHeight).
+            .then(
+                if (!selectionMode) {
+                    Modifier.semantics {
+                        stateDescription = maskStateDescription
+                        if (selected) semanticsSelected = true
+                        val actions = buildList {
+                            if (presentActionLabel != null && onPresent != null) {
+                                add(
+                                    CustomAccessibilityAction(presentActionLabel) {
+                                        onPresent(email)
+                                        true
+                                    },
+                                )
+                            }
+                            if (pinActionLabel != null && onTogglePin != null) {
+                                add(
+                                    CustomAccessibilityAction(pinActionLabel) {
+                                        onTogglePin(email)
+                                        true
+                                    },
+                                )
+                            }
+                            if (!isPending && toggleActionLabel != null && onToggleState != null) {
+                                add(
+                                    CustomAccessibilityAction(toggleActionLabel) {
+                                        onToggleState(email)
+                                        true
+                                    },
+                                )
+                            }
+                            if (archiveActionLabel != null && onRequestArchive != null) {
+                                add(
+                                    CustomAccessibilityAction(archiveActionLabel) {
+                                        onRequestArchive(email)
+                                        true
+                                    },
+                                )
+                            }
+                        }
+                        if (actions.isNotEmpty()) {
+                            customActions = actions
+                        }
+                    }
                 } else {
-                    if (selected) semanticsSelected = true
-                    val actions = buildList {
-                        if (presentActionLabel != null && onPresent != null) {
-                            add(
-                                CustomAccessibilityAction(presentActionLabel) {
-                                    onPresent(email)
-                                    true
-                                },
-                            )
-                        }
-                        if (pinActionLabel != null && onTogglePin != null) {
-                            add(
-                                CustomAccessibilityAction(pinActionLabel) {
-                                    onTogglePin(email)
-                                    true
-                                },
-                            )
-                        }
-                        if (!isPending && toggleActionLabel != null && onToggleState != null) {
-                            add(
-                                CustomAccessibilityAction(toggleActionLabel) {
-                                    onToggleState(email)
-                                    true
-                                },
-                            )
-                        }
-                        if (archiveActionLabel != null && onRequestArchive != null) {
-                            add(
-                                CustomAccessibilityAction(archiveActionLabel) {
-                                    onRequestArchive(email)
-                                    true
-                                },
-                            )
-                        }
-                    }
-                    if (actions.isNotEmpty()) {
-                        customActions = actions
-                    }
-                }
-            },
+                    Modifier
+                },
+            ),
         leading = {
             if (selectionMode) {
                 Box(
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clearAndSetSemantics {},
                     contentAlignment = Alignment.Center,
                 ) {
                     if (isChecked) {
@@ -476,6 +491,13 @@ internal fun MaskRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+            if (selectionMode) {
+                Spacer(
+                    modifier = Modifier.semantics {
+                        text = AnnotatedString(maskStateDescription)
+                    },
+                )
             }
         },
     )

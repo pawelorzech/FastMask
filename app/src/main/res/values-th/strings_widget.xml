@@ -23,4 +23,8 @@
     <string name="settings_widget_addresses_app_lock">ที่อยู่จะถูกซ่อนขณะเปิดการล็อกแอป</string>
     <string name="widget_hidden_title">ที่อยู่ถูกซ่อนอยู่</string>
     <string name="widget_hidden_subtitle">คุณเปิดรายการได้ในการตั้งค่า FastMask</string>
+    <string name="widget_updated_label">อัปเดตเมื่อ %1$s</string>
+    <string name="widget_refreshing_cd">กำลังรีเฟรชมาสก์</string>
+    <string name="widget_mask_unavailable_toast">มาสก์นี้ไม่สามารถใช้งานได้อีกต่อไป</string>
+    <string name="widget_copy_failed_toast">ไม่สามารถคัดลอกที่อยู่ได้</string>
 </resources>

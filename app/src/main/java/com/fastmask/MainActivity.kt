@@ -378,6 +378,16 @@ class MainActivity : AppCompatActivity() {
                                             launchSingleTop = true
                                         }
                                     },
+                                    onOpenSignIn = {
+                                        navController.navigate(NavRoutes.login(modal = true)) {
+                                            launchSingleTop = true
+                                        }
+                                    },
+                                    onReauthenticate = {
+                                        navController.navigate(NavRoutes.login(modal = true)) {
+                                            launchSingleTop = true
+                                        }
+                                    },
                                 )
                                 FastMaskNavHost(
                                     navController = navController,

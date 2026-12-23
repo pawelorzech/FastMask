@@ -42,6 +42,7 @@ import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskSortDirectionGroup
 import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.SortDirection
+import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.components.expressive.AdaptiveToggleGroup
 import com.fastmask.ui.components.expressive.SegmentedGroup
 import com.fastmask.ui.components.expressive.SegmentedRow
@@ -128,7 +129,9 @@ internal fun SortMasksSheetContent(
             text = stringResource(R.string.list_sort_title),
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 4.dp),
+            modifier = Modifier
+                .padding(horizontal = 4.dp)
+                .screenHeading(),
         )
 
         Spacer(Modifier.height(16.dp))

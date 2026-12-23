@@ -278,6 +278,8 @@
     <string name="share_requires_sign_in">سجّل الدخول إلى FastMask لإنشاء قناع لهذا الرابط.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">جارٍ التنفيذ…</string>
+    <string name="state_expanded">موسّع</string>
+    <string name="state_collapsed">مطوي</string>
     <string name="email_list_result_count">الأقنعة: %1$d/%2$d</string>
     <!-- In-app updates -->
     <string name="update_ready_title">التحديث جاهز</string>

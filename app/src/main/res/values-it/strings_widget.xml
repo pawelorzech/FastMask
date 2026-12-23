@@ -23,4 +23,8 @@
     <string name="settings_widget_addresses_app_lock">Gli indirizzi restano nascosti con il blocco app attivo</string>
     <string name="widget_hidden_title">Gli indirizzi sono nascosti</string>
     <string name="widget_hidden_subtitle">Puoi attivare l\'elenco nelle impostazioni di FastMask.</string>
+    <string name="widget_updated_label">Aggiornato %1$s</string>
+    <string name="widget_refreshing_cd">Aggiornamento maschere</string>
+    <string name="widget_mask_unavailable_toast">La maschera non è più disponibile</string>
+    <string name="widget_copy_failed_toast">Impossibile copiare l\'indirizzo</string>
 </resources>

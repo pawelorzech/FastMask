@@ -44,36 +44,37 @@ class QuickMaskResumeAfterUnlockTest {
     )
 
     @Test
-    fun `LockRequired hands off with a valid one-time nonce while NotSignedIn and DemoMode do not`() = runTest {
+    fun `LockRequired hands off CreateMask, DemoMode hands off OpenSignIn, and NotSignedIn hands off OpenApp`() = runTest {
         val runner = runner()
 
         coEvery { creator.create() } returns QuickMaskResult.LockRequired
-        var lockNonce: String? = null
-        runner.createFromTile { nonce ->
-            lockNonce = nonce
+        var lockTarget: AppHandOffTarget? = null
+        runner.createFromTile { target ->
+            lockTarget = target
             true
         }
         advanceUntilIdle()
-        assertNotNull("LockRequired must attach a pending quick mask nonce", lockNonce)
-        assertTrue(nonceStore.contains(lockNonce))
+        assertTrue("LockRequired must hand off CreateMask", lockTarget is AppHandOffTarget.CreateMask)
+        assertTrue(nonceStore.contains((lockTarget as AppHandOffTarget.CreateMask).nonce))
 
         coEvery { creator.create() } returns QuickMaskResult.NotSignedIn
-        var signedOutNonce: String? = "sentinel"
-        runner.createFromTile { nonce ->
-            signedOutNonce = nonce
+        var signedOutTarget: AppHandOffTarget? = null
+        runner.createFromTile { target ->
+            signedOutTarget = target
             true
         }
         advanceUntilIdle()
-        assertNull("NotSignedIn must keep a plain app handoff", signedOutNonce)
+        assertEquals("NotSignedIn must keep a plain app handoff", AppHandOffTarget.OpenApp, signedOutTarget)
 
         coEvery { creator.create() } returns QuickMaskResult.DemoMode
-        var demoNonce: String? = "sentinel"
-        runner.createFromTile { nonce ->
-            demoNonce = nonce
+        var demoTarget: AppHandOffTarget? = null
+        runner.createFromTile { target ->
+            demoTarget = target
             true
         }
         advanceUntilIdle()
-        assertNull("DemoMode must keep a plain app handoff", demoNonce)
+        assertTrue("DemoMode must hand off OpenSignIn with a nonce", demoTarget is AppHandOffTarget.OpenSignIn)
+        assertTrue(nonceStore.contains((demoTarget as AppHandOffTarget.OpenSignIn).nonce))
     }
 
     @Test
@@ -82,8 +83,8 @@ class QuickMaskResumeAfterUnlockTest {
         val runner = runner()
 
         var issuedNonce: String? = null
-        runner.createFromTile { nonce ->
-            issuedNonce = nonce
+        runner.createFromTile { target ->
+            issuedNonce = target.nonce
             false
         }
         advanceUntilIdle()
@@ -91,6 +92,18 @@ class QuickMaskResumeAfterUnlockTest {
         assertNotNull(issuedNonce)
         assertFalse("unused nonce must be revoked when handoff fails", nonceStore.contains(issuedNonce))
         verify(exactly = 1) { notifier.showFailure(R.string.error_generic) }
+
+        coEvery { creator.create() } returns QuickMaskResult.DemoMode
+        var demoNonce: String? = null
+        runner.createFromTile { target ->
+            demoNonce = (target as AppHandOffTarget.OpenSignIn).nonce
+            false
+        }
+        advanceUntilIdle()
+
+        assertNotNull(demoNonce)
+        assertFalse("unused demo sign-in nonce must be revoked when handoff fails", nonceStore.contains(demoNonce))
+        verify(exactly = 2) { notifier.showFailure(R.string.error_generic) }
     }
 
     @Test
@@ -168,10 +181,11 @@ class QuickMaskResumeAfterUnlockTest {
             var resumedDuringHandoff = false
             var issuedNonce: String? = null
 
-            runner.createFromTile { nonce ->
+            runner.createFromTile { target ->
+                val nonce = (target as AppHandOffTarget.CreateMask).nonce
                 issuedNonce = nonce
                 // Simulate MainActivity resuming synchronously before launchCreate's finally clears createInFlight.
-                resumedDuringHandoff = runner.resumeAfterUnlock(requireNotNull(nonce))
+                resumedDuringHandoff = runner.resumeAfterUnlock(nonce)
                 true
             }
             advanceUntilIdle()

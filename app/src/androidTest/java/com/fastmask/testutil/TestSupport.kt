@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -59,6 +60,12 @@ val isPoliteLiveRegion: SemanticsMatcher =
 
 val isSelectableGroup: SemanticsMatcher =
     SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup)
+
+fun hasRole(role: Role): SemanticsMatcher =
+    SemanticsMatcher.expectValue(SemanticsProperties.Role, role)
+
+fun isPoliteBusyIndicator(description: String): SemanticsMatcher =
+    hasContentDescription(description) and isPoliteLiveRegion
 
 /** A mask with fixed, uninteresting fields around the ones a test cares about. */
 fun mask(email: String, note: String? = null, state: EmailState = EmailState.ENABLED): MaskedEmail {
