@@ -37,8 +37,10 @@ private const val DISABLE_PENDING_TIMEOUT_MS: Long = 30_000L
 internal fun watchNotificationId(maskId: String): Int =
     WATCH_NOTIFICATION_ID_BASE + (maskId.hashCode() and 0x3FFF_FFFF) % WATCH_ID_SPAN
 
-internal fun watchDisableRequestCode(maskId: String): Int =
-    WATCH_DISABLE_REQUEST_CODE_BASE + (maskId.hashCode() and 0x3FFF_FFFF) % WATCH_ID_SPAN
+internal fun watchDisableRequestCode(maskId: String, accountOwner: String? = null): Int {
+    val key = if (accountOwner.isNullOrBlank()) maskId else "$accountOwner:$maskId"
+    return WATCH_DISABLE_REQUEST_CODE_BASE + (key.hashCode() and 0x3FFF_FFFF) % WATCH_ID_SPAN
+}
 
 /**
  * Posts privacy-safe local activity alerts for watched masks on the dedicated
@@ -94,12 +96,12 @@ class WatchedMaskNotifier @Inject constructor(
             )
         }
 
-        manager.notify(watchNotificationId(mask.id), builder.build())
+        manager.notify(accountOwner, watchNotificationId(mask.id), builder.build())
         return true
     }
 
     @SuppressLint("MissingPermission") // guarded by canPost()
-    override fun showDisablePending(maskId: String) {
+    override fun showDisablePending(maskId: String, accountOwner: String?) {
         val manager = NotificationManagerCompat.from(context)
         if (!canPost(manager)) return
 
@@ -121,7 +123,7 @@ class WatchedMaskNotifier @Inject constructor(
             .setContentIntent(openIntent)
             .build()
 
-        manager.notify(watchNotificationId(maskId), notification)
+        manager.notify(accountOwner, watchNotificationId(maskId), notification)
     }
 
     @SuppressLint("MissingPermission") // guarded by canPost()
@@ -166,11 +168,11 @@ class WatchedMaskNotifier @Inject constructor(
             )
             .build()
 
-        manager.notify(watchNotificationId(maskId), notification)
+        manager.notify(accountOwner, watchNotificationId(maskId), notification)
     }
 
     @SuppressLint("MissingPermission") // guarded by canPost()
-    override fun showDisableRequiresUnlock(maskId: String) {
+    override fun showDisableRequiresUnlock(maskId: String, accountOwner: String?) {
         val manager = NotificationManagerCompat.from(context)
         if (!canPost(manager)) return
 
@@ -193,11 +195,11 @@ class WatchedMaskNotifier @Inject constructor(
             )
             .build()
 
-        manager.notify(watchNotificationId(maskId), notification)
+        manager.notify(accountOwner, watchNotificationId(maskId), notification)
     }
 
-    override fun cancelAlert(maskId: String) {
-        NotificationManagerCompat.from(context).cancel(watchNotificationId(maskId))
+    override fun cancelAlert(maskId: String, accountOwner: String?) {
+        NotificationManagerCompat.from(context).cancel(accountOwner, watchNotificationId(maskId))
     }
 
     override fun cancelAllAlerts() {
@@ -277,9 +279,16 @@ class WatchedMaskNotifier @Inject constructor(
         ): PendingIntent =
             PendingIntent.getBroadcast(
                 context,
-                watchDisableRequestCode(maskId),
+                watchDisableRequestCode(maskId, accountOwner),
                 Intent(context, WatchedMaskDisableReceiver::class.java)
-                    .setData(Uri.Builder().scheme("fastmask").authority("watch-disable").appendPath(maskId).build())
+                    .setData(
+                        Uri.Builder()
+                            .scheme("fastmask")
+                            .authority("watch-disable")
+                            .appendPath(accountOwner)
+                            .appendPath(maskId)
+                            .build(),
+                    )
                     .putExtra(EXTRA_WATCH_MASK_ID, maskId)
                     .putExtra(EXTRA_WATCH_OWNER, accountOwner)
                     .putExtra(EXTRA_WATCH_DISABLE_NONCE, nonce),

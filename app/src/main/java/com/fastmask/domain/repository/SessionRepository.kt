@@ -16,6 +16,24 @@ interface SessionRepository {
 
     suspend fun current(): Session
 
+    /**
+     * Runs [block] under the account-transition lock only if the active session is
+     * [Session.ACCOUNT] and its generation still equals [expectedGeneration].
+     *
+     * Because sign-in, demo entry, and sign-out acquire the same lock to swap credentials,
+     * advance [accountGeneration], and clear caches/alerts, [block] is serialized against
+     * account transitions. Keep [block] fast and non-network, and do not re-enter
+     * [SessionRepository] methods from inside [block].
+     */
+    suspend fun <T> runIfCurrentAccount(
+        expectedGeneration: Long,
+        block: suspend () -> T,
+    ): T? = if (current() == Session.ACCOUNT && accountGeneration == expectedGeneration) {
+        block()
+    } else {
+        null
+    }
+
     suspend fun signIn(token: String): Result<Unit>
 
     /** Starts the demo from its seed list. Throws if the mode could not be stored. */

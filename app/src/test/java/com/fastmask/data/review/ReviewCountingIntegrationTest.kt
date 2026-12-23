@@ -100,6 +100,7 @@ class ReviewCountingIntegrationTest {
             ioDispatcher = dispatcher,
             appScope = appScope,
             reviewTrigger = prompter,
+            sessionRepository = sessionRepo,
         )
         val demoRepo = DemoMaskedEmailRepositoryImpl()
         val repoDispatcher = MaskedEmailRepositoryDispatcher(

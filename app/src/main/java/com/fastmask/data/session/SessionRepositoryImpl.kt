@@ -58,6 +58,17 @@ class SessionRepositoryImpl @Inject constructor(
         _session.value
     }
 
+    override suspend fun <T> runIfCurrentAccount(
+        expectedGeneration: Long,
+        block: suspend () -> T,
+    ): T? = mutex.withLock {
+        if (!loaded) publish(withContext(ioDispatcher) { read() })
+        if (_session.value != Session.ACCOUNT || _accountGeneration.get() != expectedGeneration) {
+            return@withLock null
+        }
+        block()
+    }
+
     private suspend fun read(): Session = when {
         // Demo first: it needs no token, and asking for one opens
         // EncryptedSharedPreferences (Tink + Keystore), the slowest read at

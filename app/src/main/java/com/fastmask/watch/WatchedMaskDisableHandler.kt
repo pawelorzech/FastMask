@@ -1,6 +1,7 @@
 package com.fastmask.watch
 
 import com.fastmask.core.runSuspendCatching
+import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.AppLockSetting
@@ -26,9 +27,9 @@ enum class WatchDisableOutcome {
  * Authorizes and executes a notification "Disable mask" action.
  *
  * Re-checks account ownership, active watch membership, one-time token validity,
- * and App Lock state (fail-closed) at tap time before mutating the mask. Keeps
- * the notification in a pending state until server confirmation and surfaces an
- * explicit failure or unconfirmed/timed-out state with Retry + Open actions on error.
+ * and App Lock state (fail-closed) at tap time before mutating the mask. Binds
+ * the server mutation and all notification updates/cancellations to the authorized
+ * account owner and generation under the session account-transition boundary.
  */
 @Singleton
 class WatchedMaskDisableHandler internal constructor(
@@ -67,7 +68,7 @@ class WatchedMaskDisableHandler internal constructor(
         val snapshot = watchedMasksRepository.currentAccountSnapshot()
         if (snapshot == null || snapshot.owner != accountOwner || maskId !in snapshot.watermarks) {
             disableTokenStore.consume(nonce = nonce, maskId = maskId, owner = accountOwner)
-            alertNotifier.cancelAlert(maskId)
+            alertNotifier.cancelAlert(maskId = maskId, accountOwner = accountOwner)
             return WatchDisableOutcome.REJECTED_STALE
         }
 
@@ -79,21 +80,23 @@ class WatchedMaskDisableHandler internal constructor(
         val appLockEnabled = runSuspendCatching { appLockSetting.appLockEnabled.first() }
             .getOrDefault(true)
         if (appLockEnabled) {
-            alertNotifier.showDisableRequiresUnlock(maskId)
+            watchedMasksRepository.runIfCurrentAccount(snapshot.owner, snapshot.generation) {
+                alertNotifier.showDisableRequiresUnlock(maskId = maskId, accountOwner = accountOwner)
+            } ?: return WatchDisableOutcome.REJECTED_STALE
             return WatchDisableOutcome.REQUIRES_UNLOCK
         }
 
-        if (!watchedMasksRepository.isCurrentAccount(snapshot.owner, snapshot.generation)) {
-            return WatchDisableOutcome.REJECTED_STALE
-        }
-
-        alertNotifier.showDisablePending(maskId)
+        watchedMasksRepository.runIfCurrentAccount(snapshot.owner, snapshot.generation) {
+            alertNotifier.showDisablePending(maskId = maskId, accountOwner = accountOwner)
+        } ?: return WatchDisableOutcome.REJECTED_STALE
 
         val outcome = try {
             withTimeout(timeoutMs) {
-                val result = maskedEmailRepository.updateMaskedEmail(
+                val result = maskedEmailRepository.updateMaskedEmailForAccount(
                     id = maskId,
                     params = UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                    expectedOwner = snapshot.owner,
+                    expectedGeneration = snapshot.generation,
                 )
                 result.fold(
                     onSuccess = { updated ->
@@ -103,7 +106,13 @@ class WatchedMaskDisableHandler internal constructor(
                             WatchDisableOutcome.FAILED
                         }
                     },
-                    onFailure = { WatchDisableOutcome.FAILED },
+                    onFailure = { error ->
+                        if (error is StaleAccountException) {
+                            WatchDisableOutcome.REJECTED_STALE
+                        } else {
+                            WatchDisableOutcome.FAILED
+                        }
+                    },
                 )
             }
         } catch (_: TimeoutCancellationException) {
@@ -116,16 +125,22 @@ class WatchedMaskDisableHandler internal constructor(
 
         when (outcome) {
             WatchDisableOutcome.DISABLED -> {
-                alertNotifier.cancelAlert(maskId)
+                alertNotifier.cancelAlert(maskId = maskId, accountOwner = accountOwner)
+            }
+            WatchDisableOutcome.REJECTED_STALE -> {
+                alertNotifier.cancelAlert(maskId = maskId, accountOwner = accountOwner)
             }
             WatchDisableOutcome.FAILED,
             WatchDisableOutcome.UNCONFIRMED,
             -> {
-                if (watchedMasksRepository.isCurrentAccount(snapshot.owner, snapshot.generation)) {
-                    val lockedNow = runSuspendCatching { appLockSetting.appLockEnabled.first() }
-                        .getOrDefault(true)
+                val lockedNow = runSuspendCatching { appLockSetting.appLockEnabled.first() }
+                    .getOrDefault(true)
+                watchedMasksRepository.runIfCurrentAccount(snapshot.owner, snapshot.generation) {
                     if (lockedNow) {
-                        alertNotifier.showDisableRequiresUnlock(maskId)
+                        alertNotifier.showDisableRequiresUnlock(
+                            maskId = maskId,
+                            accountOwner = accountOwner,
+                        )
                     } else {
                         alertNotifier.showDisableFailure(
                             maskId = maskId,
@@ -135,9 +150,7 @@ class WatchedMaskDisableHandler internal constructor(
                     }
                 }
             }
-            WatchDisableOutcome.REQUIRES_UNLOCK,
-            WatchDisableOutcome.REJECTED_STALE,
-            -> Unit
+            WatchDisableOutcome.REQUIRES_UNLOCK -> Unit
         }
 
         return outcome

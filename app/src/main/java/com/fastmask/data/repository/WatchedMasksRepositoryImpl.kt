@@ -101,6 +101,16 @@ class WatchedMasksRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun <T> runIfCurrentAccount(
+        expectedOwner: String,
+        expectedGeneration: Long,
+        block: suspend () -> T,
+    ): T? = sessionRepository.runIfCurrentAccount(expectedGeneration) {
+        val current = withContext(ioDispatcher) { currentOwner() }
+        if (current != expectedOwner) return@runIfCurrentAccount null
+        block()
+    }
+
     override suspend fun setWatched(id: String, watched: Boolean, lastMessageAt: Instant?) {
         val watermark = lastMessageAt.toWatermark()
         when (sessionRepository.current()) {
@@ -168,32 +178,25 @@ class WatchedMasksRepositoryImpl @Inject constructor(
         expectedGeneration: Long,
         updatedWatermarks: Map<String, Long>,
         validIds: Set<String>,
-    ): WatchSyncClaimResult {
-        if (!isCurrentAccount(expectedOwner, expectedGeneration)) {
-            return WatchSyncClaimResult(applied = false, claimedIds = emptySet())
-        }
+    ): WatchSyncClaimResult = runIfCurrentAccount(expectedOwner, expectedGeneration) {
         val storeResult = withContext(ioDispatcher) {
-            if (!isCurrentAccount(expectedOwner, expectedGeneration)) {
-                return@withContext null
-            }
             store.updateWatermarksAndPruneWithClaim(
                 owner = expectedOwner,
                 updatedWatermarks = updatedWatermarks,
                 validNonArchivedIds = validIds,
             )
-        } ?: return WatchSyncClaimResult(applied = false, claimedIds = emptySet())
-
-        if (!storeResult.applied) {
-            return WatchSyncClaimResult(applied = false, claimedIds = emptySet())
         }
-        if (storeResult.remaining.isEmpty() && isCurrentAccount(expectedOwner, expectedGeneration)) {
+        if (!storeResult.applied) {
+            return@runIfCurrentAccount WatchSyncClaimResult(applied = false, claimedIds = emptySet())
+        }
+        if (storeResult.remaining.isEmpty()) {
             syncScheduler.cancel()
         }
-        return WatchSyncClaimResult(
+        WatchSyncClaimResult(
             applied = true,
             claimedIds = storeResult.claimedIds,
         )
-    }
+    } ?: WatchSyncClaimResult(applied = false, claimedIds = emptySet())
 
     override suspend fun prune(validIds: Set<String>) {
         updateWatermarksAndPrune(updatedWatermarks = emptyMap(), validIds = validIds)

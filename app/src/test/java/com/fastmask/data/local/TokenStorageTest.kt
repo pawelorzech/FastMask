@@ -489,6 +489,7 @@ class TokenStorageTest {
             reviewTrigger = object : com.fastmask.domain.review.ReviewTrigger {
                 override suspend fun onMaskCreated() = Unit
             },
+            sessionRepository = sessionRepo,
         )
 
         assertEquals(Session.ACCOUNT, sessionRepo.current())

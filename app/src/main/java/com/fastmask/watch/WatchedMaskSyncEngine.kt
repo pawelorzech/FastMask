@@ -42,7 +42,7 @@ class WatchedMaskSyncEngine @Inject constructor(
             ?: return WatchSyncOutcome.SUCCESS
 
         if (snapshot.watermarks.isEmpty()) {
-            if (watchedMasksRepository.isCurrentAccount(snapshot.owner, snapshot.generation)) {
+            watchedMasksRepository.runIfCurrentAccount(snapshot.owner, snapshot.generation) {
                 syncScheduler.cancel()
             }
             return WatchSyncOutcome.SUCCESS
@@ -107,14 +107,13 @@ class WatchedMaskSyncEngine @Inject constructor(
 
         for (mask in alertsToPost) {
             if (mask.id !in claimResult.claimedIds) continue
-            if (!watchedMasksRepository.isCurrentAccount(snapshot.owner, snapshot.generation)) {
-                return WatchSyncOutcome.SUCCESS
-            }
-            alertNotifier.showActivityAlert(
-                mask = mask,
-                appLockEnabled = appLockEnabled,
-                accountOwner = snapshot.owner,
-            )
+            watchedMasksRepository.runIfCurrentAccount(snapshot.owner, snapshot.generation) {
+                alertNotifier.showActivityAlert(
+                    mask = mask,
+                    appLockEnabled = appLockEnabled,
+                    accountOwner = snapshot.owner,
+                )
+            } ?: return WatchSyncOutcome.SUCCESS
         }
 
         return WatchSyncOutcome.SUCCESS

@@ -1,26 +1,58 @@
 package com.fastmask.watch
 
+import android.content.Context
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.fastmask.data.api.JmapApi
+import com.fastmask.data.local.ExportCache
+import com.fastmask.data.local.MaskedEmailCache
+import com.fastmask.data.local.PinnedMasksStore
+import com.fastmask.data.local.TokenStorage
+import com.fastmask.data.local.WatchedMasksStore
+import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
+import com.fastmask.data.repository.WatchedMasksRepositoryImpl
+import com.fastmask.data.session.SessionRepositoryImpl
+import com.fastmask.data.session.SessionStore
 import com.fastmask.domain.error.AuthRejectedException
 import com.fastmask.domain.error.RateLimitedException
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.AppLockSetting
+import com.fastmask.domain.repository.WatchedMaskAlertNotifier
 import com.fastmask.testutil.FakeAppLockSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakeSessionRepository
+import com.fastmask.testutil.FakeWatchSettings
 import com.fastmask.testutil.FakeWatchedMaskAlertNotifier
 import com.fastmask.testutil.FakeWatchedMaskSyncScheduler
 import com.fastmask.testutil.FakeWatchedMasksRepository
+import com.fastmask.testutil.FakeWidgetSetting
 import com.fastmask.testutil.mask
+import io.mockk.coEvery
+import io.mockk.coJustRun
+import io.mockk.every
+import io.mockk.justRun
+import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.io.IOException
 import java.time.Instant
 
 class WatchedMaskSyncEngineTest {
+
+    @get:Rule
+    val temp = TemporaryFolder()
 
     private val t1 = Instant.parse("2026-06-01T10:00:00Z")
     private val t2 = Instant.parse("2026-06-01T11:00:00Z")
@@ -224,5 +256,119 @@ class WatchedMaskSyncEngineTest {
         )
         assertTrue("No alert from stale account A may be posted", notifier.posted.isEmpty())
         assertEquals("Stale A sync must not cancel B's schedule", 0, scheduler.cancelCalls)
+    }
+
+    @Test
+    fun `account switch completing before alert publication mutex prevents stale A alert after cancelAllAlerts`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        var storedToken: String? = null
+        val tokenStorage = mockk<TokenStorage> {
+            every { hasToken() } answers { storedToken != null }
+            every { getToken() } answers { storedToken }
+            every { saveToken(any()) } answers { storedToken = firstArg() }
+            every { clearToken() } answers { storedToken = null }
+        }
+        val jmapApi = mockk<JmapApi> {
+            justRun { clearSession() }
+            coEvery { getSession(any()) } returns Result.success(mockk(relaxed = true))
+        }
+        var storedDemo = false
+        val sessionStore = mockk<SessionStore> {
+            coEvery { isDemo() } answers { storedDemo }
+            coEvery { startDemo() } answers { storedDemo = true }
+            coEvery { endDemo() } answers { storedDemo = false }
+            every { tutorialCompleted } returns flowOf(false)
+            coJustRun { completeTutorial() }
+        }
+        val watchedDataStore = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { File(temp.newFolder("ds-sync"), "watched.preferences_pb") },
+        )
+        val watchedStore = WatchedMasksStore(watchedDataStore)
+        val scheduler = FakeWatchedMaskSyncScheduler()
+        val events = mutableListOf<String>()
+        val recordingNotifier = object : WatchedMaskAlertNotifier {
+            override fun showActivityAlert(
+                mask: MaskedEmail,
+                appLockEnabled: Boolean,
+                accountOwner: String?,
+            ): Boolean {
+                events += "showActivityAlert:${mask.id}"
+                return true
+            }
+
+            override fun showDisablePending(maskId: String, accountOwner: String?) = Unit
+            override fun showDisableFailure(maskId: String, accountOwner: String, unconfirmed: Boolean) = Unit
+            override fun showDisableRequiresUnlock(maskId: String, accountOwner: String?) = Unit
+            override fun cancelAlert(maskId: String, accountOwner: String?) = Unit
+            override fun cancelAllAlerts() {
+                events += "cancelAllAlerts"
+            }
+        }
+        val cacheDir = temp.newFolder("export-cache")
+        val mockContext = mockk<Context> { every { this@mockk.cacheDir } returns cacheDir }
+        val sessionRepo = SessionRepositoryImpl(
+            tokenStorage = tokenStorage,
+            jmapApi = jmapApi,
+            store = sessionStore,
+            demoRepository = DemoMaskedEmailRepositoryImpl(),
+            exportCache = ExportCache(mockContext, dispatcher),
+            maskCache = mockk<MaskedEmailCache>(relaxed = true),
+            pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true),
+            watchedMasksStore = watchedStore,
+            watchedMaskSyncScheduler = scheduler,
+            watchedMaskAlertNotifier = recordingNotifier,
+            widgetSetting = FakeWidgetSetting(),
+            ioDispatcher = dispatcher,
+        )
+        val watchedRepo = WatchedMasksRepositoryImpl(
+            store = watchedStore,
+            tokenStorage = tokenStorage,
+            sessionRepository = sessionRepo,
+            watchSettings = FakeWatchSettings(),
+            syncScheduler = scheduler,
+            ioDispatcher = dispatcher,
+        )
+
+        assertTrue(sessionRepo.signIn("token-a").isSuccess)
+        events.clear()
+        watchedRepo.setWatched("mask-a", true, lastMessageAt = t1)
+
+        val appLockReadStarted = CompletableDeferred<Unit>()
+        val releaseAppLockRead = CompletableDeferred<Unit>()
+        val gatedAppLock = object : AppLockSetting by FakeAppLockSetting(enabled = false) {
+            override val appLockEnabled: Flow<Boolean> = flow {
+                appLockReadStarted.complete(Unit)
+                releaseAppLockRead.await()
+                emit(false)
+            }
+        }
+        val engine = WatchedMaskSyncEngine(
+            sessionRepository = sessionRepo,
+            watchedMasksRepository = watchedRepo,
+            maskedEmailRepository = FakeMaskedEmailRepository(
+                emails = listOf(mask("mask-a", forDomain = "a-secret.example", lastMessageAt = t2)),
+            ),
+            appLockSetting = gatedAppLock,
+            syncScheduler = scheduler,
+            alertNotifier = recordingNotifier,
+        )
+
+        val syncJob = launch {
+            assertEquals(WatchSyncOutcome.SUCCESS, engine.run())
+        }
+        appLockReadStarted.await()
+
+        // Account A has already fetched and claimed the watermark; now B signs in and
+        // cancels all alerts before A's publication enters runIfCurrentAccount.
+        assertTrue(sessionRepo.signIn("token-b").isSuccess)
+        releaseAppLockRead.complete(Unit)
+        syncJob.join()
+
+        assertEquals(
+            "No stale A alert may be posted after cancelAllAlerts",
+            listOf("cancelAllAlerts"),
+            events,
+        )
     }
 }

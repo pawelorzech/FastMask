@@ -187,9 +187,11 @@ class FakeWatchedMaskAlertNotifier : WatchedMaskAlertNotifier {
 
     val posted = mutableListOf<PostedAlert>()
     val pendingIds = mutableListOf<String>()
+    val pendingOwners = mutableListOf<String?>()
     val failureAlerts = mutableListOf<FailureAlert>()
     val unlockRequiredIds = mutableListOf<String>()
     val cancelledIds = mutableListOf<String>()
+    val cancelledOwners = mutableListOf<String?>()
     var cancelAllCalls = 0
 
     override fun showActivityAlert(
@@ -201,8 +203,9 @@ class FakeWatchedMaskAlertNotifier : WatchedMaskAlertNotifier {
         return true
     }
 
-    override fun showDisablePending(maskId: String) {
+    override fun showDisablePending(maskId: String, accountOwner: String?) {
         pendingIds += maskId
+        pendingOwners += accountOwner
     }
 
     override fun showDisableFailure(
@@ -213,12 +216,13 @@ class FakeWatchedMaskAlertNotifier : WatchedMaskAlertNotifier {
         failureAlerts += FailureAlert(maskId, accountOwner, unconfirmed)
     }
 
-    override fun showDisableRequiresUnlock(maskId: String) {
+    override fun showDisableRequiresUnlock(maskId: String, accountOwner: String?) {
         unlockRequiredIds += maskId
     }
 
-    override fun cancelAlert(maskId: String) {
+    override fun cancelAlert(maskId: String, accountOwner: String?) {
         cancelledIds += maskId
+        cancelledOwners += accountOwner
     }
 
     override fun cancelAllAlerts() {

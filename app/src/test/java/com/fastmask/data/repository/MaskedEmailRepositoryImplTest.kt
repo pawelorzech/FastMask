@@ -66,8 +66,11 @@ class MaskedEmailRepositoryImplTest {
     private val tokenStorage = mockk<TokenStorage>()
     private val cache = mockk<MaskedEmailCache>(relaxed = true)
     private val reviewTrigger = mockk<ReviewTrigger>(relaxed = true)
+    private val sessionRepository = com.fastmask.testutil.FakeSessionRepository(
+        initial = com.fastmask.domain.model.Session.ACCOUNT,
+    )
     private val appScope = CoroutineScope(SupervisorJob() + UnconfinedTestDispatcher())
-    private val repo = MaskedEmailRepositoryImpl(jmapApi, tokenStorage, cache, UnconfinedTestDispatcher(), appScope, reviewTrigger)
+    private val repo = MaskedEmailRepositoryImpl(jmapApi, tokenStorage, cache, UnconfinedTestDispatcher(), appScope, reviewTrigger, sessionRepository)
 
     private var cachedSnapshot: CachedSnapshotState? = null
     private var lastSynced: SyncedMasks? = null
@@ -637,6 +640,7 @@ class MaskedEmailRepositoryImplTest {
                 ioDispatcher = dispatcher,
                 appScope = testScope,
                 reviewTrigger = reviewTrigger,
+                sessionRepository = sessionRepository,
             )
             val uiState = MutableStateFlow(MaskedEmailListUiState())
             val coordinator = ListSyncCoordinator(
@@ -987,6 +991,7 @@ class MaskedEmailRepositoryImplTest {
             UnconfinedTestDispatcher(),
             appScope,
             reviewTrigger,
+            sessionRepository,
         )
 
         // 1. Initial full refresh succeeds and caches state "s1".
@@ -1053,6 +1058,7 @@ class MaskedEmailRepositoryImplTest {
             UnconfinedTestDispatcher(),
             appScope,
             throwingTrigger,
+            sessionRepository,
         )
         assertTrue(throwingRepo.createMaskedEmail(CreateMaskedEmailParams()).isSuccess)
 
@@ -1069,6 +1075,7 @@ class MaskedEmailRepositoryImplTest {
             UnconfinedTestDispatcher(),
             appScope,
             slowTrigger,
+            sessionRepository,
         )
         // Must return immediately even while slowTrigger is still suspended.
         assertTrue(slowRepo.createMaskedEmail(CreateMaskedEmailParams()).isSuccess)

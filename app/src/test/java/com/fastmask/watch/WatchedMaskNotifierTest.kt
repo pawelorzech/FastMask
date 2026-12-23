@@ -125,7 +125,11 @@ class WatchedMaskNotifierTest {
         val disabled = mask("mask-disabled", state = EmailState.DISABLED, forDomain = "b.example")
         assertTrue(notifier.showActivityAlert(disabled, appLockEnabled = false, accountOwner = "owner-a"))
 
-        val disabledNotif = shadowOf(notificationManager).allNotifications.last()
+        val disabledNotif = shadowOf(notificationManager).getNotification(
+            "owner-a",
+            watchNotificationId("mask-disabled"),
+        )
+        assertNotNull(disabledNotif)
         val disabledActionTitles = disabledNotif.actions.map { it.title.toString() }
         assertTrue(disabledActionTitles.contains(app.getString(R.string.quick_mask_open)))
         assertFalse(disabledActionTitles.contains(app.getString(R.string.watch_alert_action_disable)))
@@ -159,5 +163,22 @@ class WatchedMaskNotifierTest {
         val actionTitles = notif.actions.map { it.title.toString() }
         assertTrue(actionTitles.contains(app.getString(R.string.error_retry)))
         assertTrue(actionTitles.contains(app.getString(R.string.quick_mask_open)))
+    }
+
+    @Test
+    fun `cancelling alert for account A leaves account B alert with same maskId intact`() {
+        val sharedMaskA = mask("shared-1", state = EmailState.ENABLED, forDomain = "a.example")
+        val sharedMaskB = mask("shared-1", state = EmailState.ENABLED, forDomain = "b.example")
+
+        assertTrue(notifier.showActivityAlert(sharedMaskA, appLockEnabled = false, accountOwner = "owner-a"))
+        assertTrue(notifier.showActivityAlert(sharedMaskB, appLockEnabled = false, accountOwner = "owner-b"))
+        assertEquals(2, shadowOf(notificationManager).allNotifications.size)
+
+        notifier.cancelAlert(maskId = "shared-1", accountOwner = "owner-a")
+
+        val remaining = shadowOf(notificationManager).allNotifications
+        assertEquals(1, remaining.size)
+        val remainingText = remaining.single().extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        assertTrue("Account B's notification must remain intact", remainingText.contains("b.example"))
     }
 }

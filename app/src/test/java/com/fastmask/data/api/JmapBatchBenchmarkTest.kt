@@ -296,11 +296,11 @@ class JmapBatchBenchmarkTest {
             val reviewTrigger = object : com.fastmask.domain.review.ReviewTrigger {
                 override suspend fun onMaskCreated() = Unit
             }
-            val repo = MaskedEmailRepositoryImpl(api, tokenStorage, cache, Dispatchers.IO, appScope, reviewTrigger)
+            val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+            val repo = MaskedEmailRepositoryImpl(api, tokenStorage, cache, Dispatchers.IO, appScope, reviewTrigger, sessionRepo)
 
             val pinnedRepo = FakePinnedMasksRepository()
             val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository()
-            val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
             val listVm = MaskedEmailListViewModel(
                 maskedEmailRepository = repo,
                 sessionRepository = sessionRepo,

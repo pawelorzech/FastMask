@@ -11,3 +11,7 @@ class RateLimitedException(message: String = "Rate limited", cause: Throwable? =
 /** Fastmail failed on its side (HTTP 5xx); repeating the request may succeed. */
 class ServerErrorException(cause: Throwable? = null) :
     Exception("Server error", cause)
+
+/** The active account changed or signed out before an account-bound operation could execute. */
+class StaleAccountException :
+    Exception("Account switched or signed out before operation could execute")

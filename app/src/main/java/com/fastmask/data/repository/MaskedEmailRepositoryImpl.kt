@@ -11,6 +11,7 @@ import com.fastmask.core.IoDispatcher
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.core.sha256Hex
 import com.fastmask.data.local.TokenStorage
+import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
@@ -20,6 +21,7 @@ import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.model.normalized
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
+import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.review.ReviewTrigger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -53,6 +55,7 @@ class MaskedEmailRepositoryImpl @Inject constructor(
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     @ApplicationScope private val appScope: CoroutineScope,
     private val reviewTrigger: ReviewTrigger,
+    private val sessionRepository: SessionRepository,
 ) : MaskedEmailRepository {
 
     private val _changes = MutableSharedFlow<MaskedEmailChange>(
@@ -224,6 +227,31 @@ class MaskedEmailRepositoryImpl @Inject constructor(
                 }
         }
     }
+
+    override suspend fun updateMaskedEmailForAccount(
+        id: String,
+        params: UpdateMaskedEmailParams,
+        expectedOwner: String,
+        expectedGeneration: Long,
+    ): Result<MaskedEmail?> = appScope.async(ioDispatcher) {
+        val normalized = params.normalized().getOrElse { return@async Result.failure(it) }
+        val token = sessionRepository.runIfCurrentAccount(expectedGeneration) {
+            tokenStorage.getToken()?.takeIf { cacheOwner(it) == expectedOwner }
+        } ?: return@async Result.failure(StaleAccountException())
+
+        jmapApi.updateMaskedEmail(token, id, normalized)
+            .map { it?.toDomain() }
+            .onSuccess { updated ->
+                sessionRepository.runIfCurrentAccount(expectedGeneration) {
+                    if (tokenStorage.getToken()?.let(::cacheOwner) == expectedOwner) {
+                        if (updated != null) {
+                            cache.upsert(expectedOwner, updated)
+                        }
+                        emitChange(updateChange(updated))
+                    }
+                }
+            }
+    }.await()
 
     override suspend fun updateMaskedEmails(
         updates: Map<String, UpdateMaskedEmailParams>,

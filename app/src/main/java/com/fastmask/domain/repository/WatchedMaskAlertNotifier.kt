@@ -9,7 +9,7 @@ interface WatchedMaskAlertNotifier {
         accountOwner: String? = null,
     ): Boolean
 
-    fun showDisablePending(maskId: String)
+    fun showDisablePending(maskId: String, accountOwner: String? = null)
 
     fun showDisableFailure(
         maskId: String,
@@ -17,9 +17,9 @@ interface WatchedMaskAlertNotifier {
         unconfirmed: Boolean,
     )
 
-    fun showDisableRequiresUnlock(maskId: String)
+    fun showDisableRequiresUnlock(maskId: String, accountOwner: String? = null)
 
-    fun cancelAlert(maskId: String)
+    fun cancelAlert(maskId: String, accountOwner: String? = null)
 
     fun cancelAllAlerts()
 }
