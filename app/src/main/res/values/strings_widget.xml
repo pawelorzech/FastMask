@@ -24,4 +24,8 @@
     <string name="settings_widget_addresses_app_lock">Addresses stay hidden while app lock is on</string>
     <string name="widget_hidden_title">Addresses are hidden</string>
     <string name="widget_hidden_subtitle">You can turn the list on in FastMask settings.</string>
+    <string name="widget_updated_label">Updated %1$s</string>
+    <string name="widget_refreshing_cd">Refreshing masks</string>
+    <string name="widget_mask_unavailable_toast">Mask is no longer available</string>
+    <string name="widget_copy_failed_toast">Could not copy address</string>
 </resources>

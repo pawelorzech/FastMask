@@ -3,7 +3,11 @@ package com.fastmask.ui.widget
 import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.fastmask.R
 import com.fastmask.data.local.AppLockStore
+import com.fastmask.domain.error.AuthRejectedException
+import com.fastmask.domain.error.RateLimitedException
+import com.fastmask.domain.error.ServerErrorException
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
@@ -64,11 +68,11 @@ class FastMaskWidgetStateTest {
             mask(id = "deleted", state = EmailState.DELETED),
         )
         assertEquals(
-            FastMaskWidgetState.Empty,
+            FastMaskWidgetState.Empty(),
             mapToWidgetState(locked = false, session = Session.ACCOUNT, optedIn = true, cachedMasks = null),
         )
         assertEquals(
-            FastMaskWidgetState.Empty,
+            FastMaskWidgetState.Empty(),
             mapToWidgetState(locked = false, session = Session.ACCOUNT, optedIn = true, cachedMasks = inactive),
         )
     }
@@ -241,14 +245,15 @@ class FastMaskWidgetStateTest {
 
     @Test
     fun `a stale row copies nothing once the list is no longer shown`() {
-        val shown = mapToWidgetState(false, Session.ACCOUNT, true, listOf(mask(id = "1")))
-        assertEquals("1", shown.shownMask("1")?.id)
+        val masks = listOf(mask(id = "1"))
+        assertEquals(
+            "1",
+            findShownWidgetMask(false, Session.ACCOUNT, true, masks, "1")?.id,
+        )
 
-        listOf(
-            mapToWidgetState(true, Session.ACCOUNT, true, listOf(mask(id = "1"))),
-            mapToWidgetState(false, Session.ACCOUNT, false, listOf(mask(id = "1"))),
-            mapToWidgetState(false, Session.SIGNED_OUT, true, listOf(mask(id = "1"))),
-        ).forEach { assertNull(it.shownMask("1")) }
+        assertNull(findShownWidgetMask(true, Session.ACCOUNT, true, masks, "1"))
+        assertNull(findShownWidgetMask(false, Session.ACCOUNT, false, masks, "1"))
+        assertNull(findShownWidgetMask(false, Session.SIGNED_OUT, true, masks, "1"))
     }
 
     @Test
@@ -256,6 +261,38 @@ class FastMaskWidgetStateTest {
         assertEquals(1, widgetRowCount(140.dp))
         assertEquals(3, widgetRowCount(250.dp))
         assertEquals(5, widgetRowCount(900.dp))
+    }
+
+    @Test
+    fun `row count reduces visible rows when an inline error strip is shown`() {
+        assertEquals(1, widgetRowCount(140.dp, hasErrorBanner = true))
+        assertEquals(2, widgetRowCount(250.dp, hasErrorBanner = true))
+        assertEquals(3, widgetRowCount(310.dp, hasErrorBanner = true))
+        assertEquals(5, widgetRowCount(900.dp, hasErrorBanner = true))
+    }
+
+    @Test
+    fun `classifyWidgetRefreshError maps transport, rate-limit, server, auth, and fallback failures`() {
+        assertEquals(
+            WidgetRefreshError(R.string.error_network, WidgetRefreshErrorAction.RETRY),
+            classifyWidgetRefreshError(IOException("offline")),
+        )
+        assertEquals(
+            WidgetRefreshError(R.string.error_rate_limit, WidgetRefreshErrorAction.RETRY),
+            classifyWidgetRefreshError(RateLimitedException()),
+        )
+        assertEquals(
+            WidgetRefreshError(R.string.error_server, WidgetRefreshErrorAction.RETRY),
+            classifyWidgetRefreshError(ServerErrorException()),
+        )
+        assertEquals(
+            WidgetRefreshError(R.string.error_auth, WidgetRefreshErrorAction.SIGN_IN),
+            classifyWidgetRefreshError(AuthRejectedException()),
+        )
+        assertEquals(
+            WidgetRefreshError(R.string.error_load_emails, WidgetRefreshErrorAction.RETRY),
+            classifyWidgetRefreshError(IllegalStateException("unexpected")),
+        )
     }
 
     @Test
@@ -375,13 +412,55 @@ class FastMaskWidgetStateTest {
 
         // Non-positive maxItems yields Empty cleanly without throwing.
         assertEquals(
-            FastMaskWidgetState.Empty,
+            FastMaskWidgetState.Empty(),
             mapToWidgetState(false, Session.ACCOUNT, true, masks, maxItems = 0),
         )
         assertEquals(
-            FastMaskWidgetState.Empty,
+            FastMaskWidgetState.Empty(),
             mapToWidgetState(false, Session.ACCOUNT, true, masks, maxItems = -3),
         )
+    }
+
+    @Test
+    fun `state loader preserves cachedAt and refreshStatus only when addresses may be shown`() = runTest {
+        val cachedAt = Instant.parse("2026-10-01T12:34:56Z")
+        val status = WidgetRefreshStatus(
+            isRefreshing = false,
+            error = WidgetRefreshError(R.string.error_network, WidgetRefreshErrorAction.RETRY),
+        )
+        val repo = FakeMaskedEmailRepository(
+            cached = CachedMasks(
+                masks = listOf(mask(id = "1", forDomain = "figma.com")),
+                cachedAt = cachedAt,
+            ),
+        )
+        val lockStore = AppLockStore(FakePreferencesDataStore())
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val setting = FakeWidgetSetting(show = true)
+        val loader = FastMaskWidgetStateLoader(
+            appLockSetting = lockStore,
+            sessionRepository = sessionRepo,
+            maskedEmailRepository = repo,
+            widgetSetting = setting,
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            refreshStatusProvider = { status },
+        )
+
+        val populated = loader.loadState() as FastMaskWidgetState.Populated
+        assertEquals(cachedAt, populated.cachedAt)
+        assertEquals(status, populated.refreshStatus)
+
+        // Fail closed: locked, opted out, and signed out never expose cachedAt or refreshStatus.
+        lockStore.setAppLockEnabled(true)
+        assertEquals(FastMaskWidgetState.Locked, loader.loadState())
+
+        lockStore.setAppLockEnabled(false)
+        setting.setShowAddresses(false)
+        assertEquals(FastMaskWidgetState.CreateOnly, loader.loadState())
+
+        setting.setShowAddresses(true)
+        sessionRepo.signOut()
+        assertEquals(FastMaskWidgetState.SignedOut, loader.loadState())
     }
 
     @Test

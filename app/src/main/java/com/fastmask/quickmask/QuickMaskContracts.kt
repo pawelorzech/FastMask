@@ -156,6 +156,7 @@ internal enum class PendingQuickMaskAction(val wireValue: String) {
     CREATE_MASK("create_mask"),
     OPEN_CREATE("open_create"),
     OPEN_DETAIL("open_detail"),
+    REAUTHENTICATE("reauthenticate"),
     OPEN_SETTINGS("open_settings");
 
     companion object {
@@ -170,6 +171,7 @@ internal sealed interface PendingQuickMaskPayload {
     data class CreateMask(override val nonce: String) : PendingQuickMaskPayload
     data class OpenCreate(override val nonce: String) : PendingQuickMaskPayload
     data class OpenDetail(val maskId: String, override val nonce: String) : PendingQuickMaskPayload
+    data class Reauthenticate(override val nonce: String) : PendingQuickMaskPayload
     data class OpenSettings(override val nonce: String) : PendingQuickMaskPayload
 }
 
@@ -349,13 +351,11 @@ internal fun extractPendingQuickMaskPayload(intent: Intent?): PendingQuickMaskPa
             val maskId = intent.getStringExtra(EXTRA_QUICK_MASK_ID)?.takeIf { it.isNotBlank() } ?: return null
             PendingQuickMaskPayload.OpenDetail(maskId = maskId, nonce = nonce)
         }
+        PendingQuickMaskAction.REAUTHENTICATE -> PendingQuickMaskPayload.Reauthenticate(nonce = nonce)
         PendingQuickMaskAction.OPEN_SETTINGS -> PendingQuickMaskPayload.OpenSettings(nonce = nonce)
         null -> null
     }
 }
-
-internal fun extractPendingQuickMaskNonce(intent: Intent?): String? =
-    (extractPendingQuickMaskPayload(intent) as? PendingQuickMaskPayload.CreateMask)?.nonce
 
 /**
  * Explicit [MainActivity] launch intent carrying a verified one-time nonce to
@@ -379,6 +379,25 @@ internal fun createOpenDetailLaunchIntent(
         )
         .putExtra(EXTRA_PENDING_ACTION, PendingQuickMaskAction.OPEN_DETAIL.wireValue)
         .putExtra(EXTRA_QUICK_MASK_ID, maskId)
+        .putExtra(EXTRA_QUICK_MASK_NONCE, nonce)
+
+/**
+ * Explicit [MainActivity] launch intent carrying a verified one-time nonce to
+ * open the sign-in flow after [com.fastmask.ui.lock.AppLockGate] unlocks.
+ */
+internal fun createReauthenticateLaunchIntent(
+    context: Context,
+    nonce: String,
+): Intent =
+    createAppLaunchIntent(context)
+        .setData(
+            Uri.Builder()
+                .scheme("fastmask")
+                .authority("quickmask-reauth")
+                .appendPath(nonce)
+                .build()
+        )
+        .putExtra(EXTRA_PENDING_ACTION, PendingQuickMaskAction.REAUTHENTICATE.wireValue)
         .putExtra(EXTRA_QUICK_MASK_NONCE, nonce)
 
 internal fun createOpenDetailPendingIntent(

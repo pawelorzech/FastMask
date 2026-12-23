@@ -24,4 +24,8 @@
     <string name="widget_hidden_title">Địa chỉ đang được ẩn</string>
     <string name="widget_hidden_subtitle">Bạn có thể bật danh sách trong phần cài đặt của FastMask.</string>
     <string name="widget_custom_mask_cd">Mặt nạ tùy chỉnh</string>
+    <string name="widget_updated_label">Cập nhật %1$s</string>
+    <string name="widget_refreshing_cd">Đang làm mới mặt nạ</string>
+    <string name="widget_mask_unavailable_toast">Mặt nạ không còn khả dụng</string>
+    <string name="widget_copy_failed_toast">Không thể sao chép địa chỉ</string>
 </resources>
