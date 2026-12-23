@@ -3,4 +3,10 @@
     <string name="email_detail_edit_action">Ayrıntıları düzenle</string>
     <string name="email_detail_edit_stop">Düzenlemeyi bırak</string>
     <string name="email_detail_no_domain">Alan adı yok</string>
+    <string name="email_detail_open_site">Siteyi aç</string>
+    <string name="email_detail_open_site_cd">%1$s sitesini aç</string>
+    <string name="email_detail_open_domain">Alan adını aç</string>
+    <string name="email_detail_open_url">URL\'yi aç</string>
+    <string name="action_share">Paylaş</string>
+    <string name="email_detail_share_chooser_title">Maskeli e-postayı paylaş</string>
 </resources>

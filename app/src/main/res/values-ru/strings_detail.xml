@@ -3,4 +3,10 @@
     <string name="email_detail_edit_action">Изменить сведения</string>
     <string name="email_detail_edit_stop">Закончить редактирование</string>
     <string name="email_detail_no_domain">Нет домена</string>
+    <string name="email_detail_open_site">Открыть сайт</string>
+    <string name="email_detail_open_site_cd">Открыть %1$s</string>
+    <string name="email_detail_open_domain">Открыть домен</string>
+    <string name="email_detail_open_url">Открыть URL</string>
+    <string name="action_share">Поделиться</string>
+    <string name="email_detail_share_chooser_title">Поделиться маской</string>
 </resources>
