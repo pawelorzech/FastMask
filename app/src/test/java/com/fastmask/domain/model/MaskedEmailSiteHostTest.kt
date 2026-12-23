@@ -3,6 +3,7 @@ package com.fastmask.domain.model
 import com.fastmask.ui.components.expressive.maskAvatarInitial
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 /**
@@ -40,5 +41,25 @@ class MaskedEmailSiteHostTest {
         assertEquals("A", maskAvatarInitial(mask("https://www.allegro.pl").avatarSeed))
         assertEquals("S", maskAvatarInitial(mask("https://stripe.com").avatarSeed))
         assertEquals("W", maskAvatarInitial(mask(null).avatarSeed))
+    }
+
+    @Test
+    fun `siteHost is cached and does not change data class equality hashCode toString or copy`() {
+        val first = mask("https://www.allegro.pl/orders")
+        val second = mask("https://www.allegro.pl/orders")
+
+        val host1 = first.siteHost
+        val host2 = first.siteHost
+        assertEquals("allegro.pl", host1)
+        assertSame(host1, host2)
+
+        // Accessing siteHost on first must not alter equals/hashCode/toString relative to unaccessed second.
+        assertEquals(first, second)
+        assertEquals(first.hashCode(), second.hashCode())
+        assertEquals(first.toString(), second.toString())
+
+        // Copying with a new domain computes the new host cleanly.
+        val copied = first.copy(forDomain = "https://www.stripe.com")
+        assertEquals("stripe.com", copied.siteHost)
     }
 }
