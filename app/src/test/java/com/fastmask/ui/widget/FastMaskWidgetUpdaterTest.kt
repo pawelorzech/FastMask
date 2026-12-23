@@ -1,18 +1,13 @@
 package com.fastmask.ui.widget
 
-import com.fastmask.data.local.AesGcmCrypto
-import com.fastmask.data.local.AppLockStore
-import com.fastmask.data.local.LegacyCacheReader
-import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.MaskedEmailChange
+import com.fastmask.testutil.FakeAppLockSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePinnedMasksRepository
-import com.fastmask.testutil.FakePreferencesDataStore
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeWidgetSetting
 import com.fastmask.testutil.mask
-import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -30,43 +25,17 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FastMaskWidgetUpdaterTest {
-
-    @get:Rule
-    val temp = TemporaryFolder()
-
-    private val passthroughCrypto = object : AesGcmCrypto {
-        private val header = byteArrayOf(0x46, 0x4D, 0x01)
-        override fun hasEnvelopeHeader(bytes: ByteArray): Boolean =
-            bytes.size >= header.size && bytes.copyOf(header.size).contentEquals(header)
-        override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray = header + plaintext
-        override fun decrypt(envelope: ByteArray, associatedData: ByteArray): ByteArray =
-            envelope.copyOfRange(header.size, envelope.size)
-    }
-
-    private val noOpLegacyReader = object : LegacyCacheReader {
-        override fun readBytes(file: File): ByteArray = error("unused")
-    }
 
     @Test
     fun `refreshes widgets on repository changes, cache updates, sign out, app lock and the list switch`() = runTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val repo = FakeMaskedEmailRepository()
         val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
-        val lockStore = AppLockStore(FakePreferencesDataStore())
-        val cache = MaskedEmailCache(
-            filesDirProvider = { temp.root },
-            appScope = backgroundScope,
-            ioDispatcher = dispatcher,
-            crypto = passthroughCrypto,
-            legacyReader = noOpLegacyReader,
-        )
-
+        val appLockSetting = FakeAppLockSetting()
         val widgetSetting = FakeWidgetSetting(show = true)
         val pinnedRepo = FakePinnedMasksRepository()
         var updateCount = 0
@@ -74,9 +43,8 @@ class FastMaskWidgetUpdaterTest {
             appScope = backgroundScope,
             ioDispatcher = dispatcher,
             maskedEmailRepository = repo,
-            maskedEmailCache = cache,
             sessionRepository = sessionRepo,
-            appLockStore = lockStore,
+            appLockSetting = appLockSetting,
             widgetSetting = widgetSetting,
             pinnedMasksRepository = pinnedRepo,
             updateWidgets = { updateCount++ },
@@ -98,12 +66,12 @@ class FastMaskWidgetUpdaterTest {
         assertEquals(2, updateCount)
 
         // 2. Cache refresh / snapshot update
-        cache.refresh(owner = "owner-1") { Result.success(listOf(mask(id = "1"))) }
+        repo.emitCachedSnapshotUpdate()
         settleDebounce()
         assertEquals(3, updateCount)
 
         // 3. App Lock armed
-        lockStore.setAppLockEnabled(true)
+        appLockSetting.setAppLockEnabled(true)
         settleDebounce()
         assertEquals(4, updateCount)
 
@@ -113,7 +81,7 @@ class FastMaskWidgetUpdaterTest {
         assertEquals(5, updateCount)
 
         // 5. Cache clear (sign-out cleanup)
-        cache.clear()
+        repo.emitCachedSnapshotUpdate()
         settleDebounce()
         assertEquals(6, updateCount)
 
@@ -146,23 +114,15 @@ class FastMaskWidgetUpdaterTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val repo = FakeMaskedEmailRepository()
         val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
-        val lockStore = AppLockStore(FakePreferencesDataStore())
-        val cache = MaskedEmailCache(
-            filesDirProvider = { temp.root },
-            appScope = backgroundScope,
-            ioDispatcher = dispatcher,
-            crypto = passthroughCrypto,
-            legacyReader = noOpLegacyReader,
-        )
+        val appLockSetting = FakeAppLockSetting()
         val widgetSetting = FakeWidgetSetting(show = true)
         var updateCount = 0
         val updater = FastMaskWidgetUpdater(
             appScope = backgroundScope,
             ioDispatcher = dispatcher,
             maskedEmailRepository = repo,
-            maskedEmailCache = cache,
             sessionRepository = sessionRepo,
-            appLockStore = lockStore,
+            appLockSetting = appLockSetting,
             widgetSetting = widgetSetting,
             pinnedMasksRepository = FakePinnedMasksRepository(),
             updateWidgets = { updateCount++ },
@@ -172,9 +132,9 @@ class FastMaskWidgetUpdaterTest {
         val error = WidgetRefreshError(com.fastmask.R.string.error_network, WidgetRefreshErrorAction.RETRY)
 
         // Begin refresh prevents overlapping starts until finished.
-        org.junit.Assert.assertTrue(updater.tryBeginRefresh())
-        org.junit.Assert.assertFalse(updater.tryBeginRefresh())
-        org.junit.Assert.assertTrue(updater.currentRefreshStatus().isRefreshing)
+        assertTrue(updater.tryBeginRefresh())
+        assertFalse(updater.tryBeginRefresh())
+        assertTrue(updater.currentRefreshStatus().isRefreshing)
 
         updater.finishRefreshFailure(error)
         assertEquals(WidgetRefreshStatus(isRefreshing = false, error = error), updater.currentRefreshStatus())
@@ -185,12 +145,12 @@ class FastMaskWidgetUpdaterTest {
 
         // Cache update clears error automatically.
         updater.finishRefreshFailure(error)
-        cache.refresh(owner = "owner-1") { Result.success(listOf(mask(id = "1"))) }
+        repo.emitCachedSnapshotUpdate()
         assertEquals(WidgetRefreshStatus(isRefreshing = false, error = null), updater.currentRefreshStatus())
 
         // App Lock activation clears error automatically.
         updater.finishRefreshFailure(error)
-        lockStore.setAppLockEnabled(true)
+        appLockSetting.setAppLockEnabled(true)
         assertEquals(WidgetRefreshStatus(isRefreshing = false, error = null), updater.currentRefreshStatus())
 
         // Sign-out clears error automatically.
@@ -204,14 +164,7 @@ class FastMaskWidgetUpdaterTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val repo = FakeMaskedEmailRepository()
         val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
-        val lockStore = AppLockStore(FakePreferencesDataStore())
-        val cache = MaskedEmailCache(
-            filesDirProvider = { temp.root },
-            appScope = backgroundScope,
-            ioDispatcher = dispatcher,
-            crypto = passthroughCrypto,
-            legacyReader = noOpLegacyReader,
-        )
+        val appLockSetting = FakeAppLockSetting()
         val widgetSetting = FakeWidgetSetting(show = true)
         val firstRefreshStarted = CompletableDeferred<Unit>()
         val firstRefreshGate = CompletableDeferred<Unit>()
@@ -221,9 +174,8 @@ class FastMaskWidgetUpdaterTest {
             appScope = backgroundScope,
             ioDispatcher = dispatcher,
             maskedEmailRepository = repo,
-            maskedEmailCache = cache,
             sessionRepository = sessionRepo,
-            appLockStore = lockStore,
+            appLockSetting = appLockSetting,
             widgetSetting = widgetSetting,
             pinnedMasksRepository = FakePinnedMasksRepository(),
             updateWidgets = {
@@ -262,14 +214,7 @@ class FastMaskWidgetUpdaterTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val repo = FakeMaskedEmailRepository()
         val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
-        val lockStore = AppLockStore(FakePreferencesDataStore())
-        val cache = MaskedEmailCache(
-            filesDirProvider = { temp.root },
-            appScope = backgroundScope,
-            ioDispatcher = dispatcher,
-            crypto = passthroughCrypto,
-            legacyReader = noOpLegacyReader,
-        )
+        val appLockSetting = FakeAppLockSetting()
         val widgetSetting = FakeWidgetSetting(show = true)
         var completionRefreshStarted = CompletableDeferred<Unit>()
         var completionRefreshGate = CompletableDeferred<Unit>()
@@ -278,9 +223,8 @@ class FastMaskWidgetUpdaterTest {
             appScope = backgroundScope,
             ioDispatcher = dispatcher,
             maskedEmailRepository = repo,
-            maskedEmailCache = cache,
             sessionRepository = sessionRepo,
-            appLockStore = lockStore,
+            appLockSetting = appLockSetting,
             widgetSetting = widgetSetting,
             pinnedMasksRepository = FakePinnedMasksRepository(),
             updateWidgets = {
@@ -334,22 +278,14 @@ class FastMaskWidgetUpdaterTest {
         try {
             val repo = FakeMaskedEmailRepository()
             val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
-            val lockStore = AppLockStore(FakePreferencesDataStore())
-            val cache = MaskedEmailCache(
-                filesDirProvider = { temp.root },
-                appScope = this,
-                ioDispatcher = dispatcher,
-                crypto = passthroughCrypto,
-                legacyReader = noOpLegacyReader,
-            )
+            val appLockSetting = FakeAppLockSetting()
             val widgetSetting = FakeWidgetSetting(show = true)
             val updater = FastMaskWidgetUpdater(
                 appScope = this,
                 ioDispatcher = dispatcher,
                 maskedEmailRepository = repo,
-                maskedEmailCache = cache,
                 sessionRepository = sessionRepo,
-                appLockStore = lockStore,
+                appLockSetting = appLockSetting,
                 widgetSetting = widgetSetting,
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 updateWidgets = {},
@@ -404,23 +340,15 @@ class FastMaskWidgetUpdaterTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val repo = FakeMaskedEmailRepository()
         val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
-        val lockStore = AppLockStore(FakePreferencesDataStore())
-        val cache = MaskedEmailCache(
-            filesDirProvider = { temp.root },
-            appScope = backgroundScope,
-            ioDispatcher = dispatcher,
-            crypto = passthroughCrypto,
-            legacyReader = noOpLegacyReader,
-        )
+        val appLockSetting = FakeAppLockSetting()
         val widgetSetting = FakeWidgetSetting(show = true)
         var updateCount = 0
         val updater = FastMaskWidgetUpdater(
             appScope = backgroundScope,
             ioDispatcher = dispatcher,
             maskedEmailRepository = repo,
-            maskedEmailCache = cache,
             sessionRepository = sessionRepo,
-            appLockStore = lockStore,
+            appLockSetting = appLockSetting,
             widgetSetting = widgetSetting,
             pinnedMasksRepository = FakePinnedMasksRepository(),
             updateWidgets = { updateCount++ },
@@ -432,14 +360,14 @@ class FastMaskWidgetUpdaterTest {
         assertEquals(1, updateCount)
 
         // Seed cache snapshot first, then settle.
-        cache.refresh(owner = "owner-1") { Result.success(listOf(mask(id = "1"))) }
+        repo.emitCachedSnapshotUpdate()
         advanceTimeBy(FastMaskWidgetUpdater.DEFAULT_DEBOUNCE_WINDOW_MS)
         runCurrent()
         assertEquals(2, updateCount)
 
-        // Single-mask mutation emits both snapshotUpdates (via cache.upsert) and repository changes.
+        // Single-mask mutation emits both cachedSnapshotUpdates and repository changes.
         val updated = mask(id = "2", forDomain = "stripe.com")
-        cache.upsert(owner = "owner-1", mask = updated)
+        repo.emitCachedSnapshotUpdate()
         advanceTimeBy(10L)
         repo.emitChange(MaskedEmailChange.Upserted(updated))
 
@@ -456,23 +384,15 @@ class FastMaskWidgetUpdaterTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val repo = FakeMaskedEmailRepository()
         val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
-        val lockStore = AppLockStore(FakePreferencesDataStore())
-        val cache = MaskedEmailCache(
-            filesDirProvider = { temp.root },
-            appScope = backgroundScope,
-            ioDispatcher = dispatcher,
-            crypto = passthroughCrypto,
-            legacyReader = noOpLegacyReader,
-        )
+        val appLockSetting = FakeAppLockSetting()
         val widgetSetting = FakeWidgetSetting(show = true)
         var updateCount = 0
         val updater = FastMaskWidgetUpdater(
             appScope = backgroundScope,
             ioDispatcher = dispatcher,
             maskedEmailRepository = repo,
-            maskedEmailCache = cache,
             sessionRepository = sessionRepo,
-            appLockStore = lockStore,
+            appLockSetting = appLockSetting,
             widgetSetting = widgetSetting,
             pinnedMasksRepository = FakePinnedMasksRepository(),
             updateWidgets = { updateCount++ },
@@ -483,9 +403,9 @@ class FastMaskWidgetUpdaterTest {
         runCurrent()
         assertEquals(1, updateCount)
 
-        // Simulates RefreshWidgetAction: getMaskedEmails() updates cache (emitting snapshotUpdates),
+        // Simulates RefreshWidgetAction: getMaskedEmails() updates cache (emitting cachedSnapshotUpdates),
         // followed immediately by updater.refreshAll().
-        cache.refresh(owner = "owner-1") { Result.success(listOf(mask(id = "1"))) }
+        repo.emitCachedSnapshotUpdate()
         updater.refreshAll()
         assertEquals(2, updateCount)
 
@@ -510,23 +430,15 @@ class FastMaskWidgetUpdaterTest {
         val dispatcher = UnconfinedTestDispatcher(testScheduler)
         val repo = FakeMaskedEmailRepository()
         val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
-        val lockStore = AppLockStore(FakePreferencesDataStore())
-        val cache = MaskedEmailCache(
-            filesDirProvider = { temp.root },
-            appScope = backgroundScope,
-            ioDispatcher = dispatcher,
-            crypto = passthroughCrypto,
-            legacyReader = noOpLegacyReader,
-        )
+        val appLockSetting = FakeAppLockSetting()
         val widgetSetting = FakeWidgetSetting(show = true)
         var updateCount = 0
         val updater = FastMaskWidgetUpdater(
             appScope = backgroundScope,
             ioDispatcher = dispatcher,
             maskedEmailRepository = repo,
-            maskedEmailCache = cache,
             sessionRepository = sessionRepo,
-            appLockStore = lockStore,
+            appLockSetting = appLockSetting,
             widgetSetting = widgetSetting,
             pinnedMasksRepository = FakePinnedMasksRepository(),
             updateWidgets = { updateCount++ },
@@ -538,7 +450,7 @@ class FastMaskWidgetUpdaterTest {
         assertEquals(1, updateCount)
 
         // Mirrors SessionRepositoryImpl.signOut(): clearAccountCaches() + widgetSetting reset + session update.
-        cache.clear()
+        repo.emitCachedSnapshotUpdate()
         widgetSetting.setShowAddresses(false)
         sessionRepo.signOut()
 

@@ -245,14 +245,15 @@ class FastMaskWidgetStateTest {
 
     @Test
     fun `a stale row copies nothing once the list is no longer shown`() {
-        val shown = mapToWidgetState(false, Session.ACCOUNT, true, listOf(mask(id = "1")))
-        assertEquals("1", shown.shownMask("1")?.id)
+        val masks = listOf(mask(id = "1"))
+        assertEquals(
+            "1",
+            findShownWidgetMask(false, Session.ACCOUNT, true, masks, "1")?.id,
+        )
 
-        listOf(
-            mapToWidgetState(true, Session.ACCOUNT, true, listOf(mask(id = "1"))),
-            mapToWidgetState(false, Session.ACCOUNT, false, listOf(mask(id = "1"))),
-            mapToWidgetState(false, Session.SIGNED_OUT, true, listOf(mask(id = "1"))),
-        ).forEach { assertNull(it.shownMask("1")) }
+        assertNull(findShownWidgetMask(true, Session.ACCOUNT, true, masks, "1"))
+        assertNull(findShownWidgetMask(false, Session.ACCOUNT, false, masks, "1"))
+        assertNull(findShownWidgetMask(false, Session.SIGNED_OUT, true, masks, "1"))
     }
 
     @Test
@@ -437,7 +438,7 @@ class FastMaskWidgetStateTest {
         val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
         val setting = FakeWidgetSetting(show = true)
         val loader = FastMaskWidgetStateLoader(
-            appLockStore = lockStore,
+            appLockSetting = lockStore,
             sessionRepository = sessionRepo,
             maskedEmailRepository = repo,
             widgetSetting = setting,

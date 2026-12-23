@@ -338,9 +338,6 @@ internal fun extractPendingQuickMaskPayload(intent: Intent?): PendingQuickMaskPa
     }
 }
 
-internal fun extractPendingQuickMaskNonce(intent: Intent?): String? =
-    (extractPendingQuickMaskPayload(intent) as? PendingQuickMaskPayload.CreateMask)?.nonce
-
 /**
  * Explicit [MainActivity] launch intent carrying a verified one-time nonce to
  * open `NavRoutes.emailDetail` for [maskId] after [com.fastmask.ui.lock.AppLockGate]

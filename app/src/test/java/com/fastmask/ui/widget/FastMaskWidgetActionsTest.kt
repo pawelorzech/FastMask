@@ -28,7 +28,7 @@ class FastMaskWidgetActionsTest {
 
         performCopyMaskAction(
             maskId = "m1",
-            loadShownMask = { state.shownMask(it) },
+            loadShownMask = { id -> state.masks.firstOrNull { it.id == id } },
             refreshAll = { refreshCount++ },
             copyAddress = { email ->
                 copiedEmail = email
@@ -74,7 +74,7 @@ class FastMaskWidgetActionsTest {
 
         performCopyMaskAction(
             maskId = "m1",
-            loadShownMask = { state.shownMask(it) },
+            loadShownMask = { id -> state.masks.firstOrNull { it.id == id } },
             refreshAll = { refreshCount++ },
             copyAddress = { false },
             showToast = { toasts += it },

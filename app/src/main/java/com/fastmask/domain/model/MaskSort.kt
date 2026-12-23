@@ -67,7 +67,7 @@ data class MaskSort(
         }
         if (primary != 0) return@Comparator primary
 
-        val byEmail = a.email.lowercase(Locale.ROOT).compareTo(b.email.lowercase(Locale.ROOT))
+        val byEmail = compareIgnoreCaseRoot(a.email, b.email)
         if (byEmail != 0) return@Comparator byEmail
 
         a.id.compareTo(b.id)
@@ -105,25 +105,41 @@ private fun compareNullableInstants(a: Instant?, b: Instant?, direction: SortDir
     }
 
 private fun compareSiteHosts(a: String?, b: String?, direction: SortDirection): Int {
-    val hostA = a?.takeIf { it.isNotBlank() }?.lowercase(Locale.ROOT)
-    val hostB = b?.takeIf { it.isNotBlank() }?.lowercase(Locale.ROOT)
+    val hostA = a?.takeIf { it.isNotBlank() }
+    val hostB = b?.takeIf { it.isNotBlank() }
     return when {
         hostA == null && hostB == null -> 0
         // Blank or missing domains always sort last.
         hostA == null -> 1
         hostB == null -> -1
-        direction == SortDirection.ASCENDING -> hostA.compareTo(hostB)
-        else -> hostB.compareTo(hostA)
+        direction == SortDirection.ASCENDING -> compareIgnoreCaseRoot(hostA, hostB)
+        else -> compareIgnoreCaseRoot(hostB, hostA)
     }
 }
 
-private fun compareCaseInsensitive(a: String, b: String, direction: SortDirection): Int {
-    val left = a.lowercase(Locale.ROOT)
-    val right = b.lowercase(Locale.ROOT)
-    return when (direction) {
-        SortDirection.ASCENDING -> left.compareTo(right)
-        SortDirection.DESCENDING -> right.compareTo(left)
+private fun compareCaseInsensitive(a: String, b: String, direction: SortDirection): Int =
+    when (direction) {
+        SortDirection.ASCENDING -> compareIgnoreCaseRoot(a, b)
+        SortDirection.DESCENDING -> compareIgnoreCaseRoot(b, a)
     }
+
+internal fun compareIgnoreCaseRoot(a: String, b: String): Int {
+    if (a === b) return 0
+    val lenA = a.length
+    val lenB = b.length
+    val minLen = minOf(lenA, lenB)
+    for (i in 0 until minLen) {
+        val ca = a[i]
+        val cb = b[i]
+        if (ca.code >= 0x80 || cb.code >= 0x80) {
+            return a.lowercase(Locale.ROOT).compareTo(b.lowercase(Locale.ROOT))
+        }
+        if (ca == cb) continue
+        val la = if (ca in 'A'..'Z') ca.code + 32 else ca.code
+        val lb = if (cb in 'A'..'Z') cb.code + 32 else cb.code
+        if (la != lb) return la - lb
+    }
+    return lenA - lenB
 }
 
 private fun compareStatus(a: EmailState, b: EmailState, direction: SortDirection): Int {

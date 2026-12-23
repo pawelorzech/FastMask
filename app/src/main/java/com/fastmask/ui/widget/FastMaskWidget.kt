@@ -62,7 +62,8 @@ import com.fastmask.ui.util.RelativeTime
  *
  * Plaintext masked addresses are never persisted in Glance preferences; every
  * composition loads fresh state from [FastMaskWidgetStateLoader] (gated on
- * [com.fastmask.data.local.AppLockStore] and the encrypted offline cache).
+ * [com.fastmask.domain.repository.AppLockSetting] and cached masks from
+ * [com.fastmask.domain.repository.MaskedEmailRepository]).
  */
 class FastMaskWidget : GlanceAppWidget() {
 

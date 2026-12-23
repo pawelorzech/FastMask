@@ -91,7 +91,7 @@ class RefreshWidgetAction : ActionCallback {
         val updater = entry.widgetUpdater()
         performRefreshWidgetAction(
             mayRefresh = {
-                val locked = runSuspendCatching { entry.appLockStore().lockAtLaunch() }.getOrElse { true }
+                val locked = runSuspendCatching { entry.appLockSetting().lockAtLaunch() }.getOrElse { true }
                 val session = runSuspendCatching { entry.sessionRepository().current() }
                     .getOrElse { Session.SIGNED_OUT }
                 val optedIn = runSuspendCatching { entry.widgetSetting().showAddresses.first() }

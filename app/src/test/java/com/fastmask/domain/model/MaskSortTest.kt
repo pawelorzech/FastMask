@@ -2,6 +2,8 @@ package com.fastmask.domain.model
 
 import com.fastmask.testutil.mask
 import java.time.Instant
+import java.util.Locale
+import kotlin.math.sign
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -144,5 +146,77 @@ class MaskSortTest {
         assertEquals(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.DESCENDING), valid)
         assertFalse(valid.isDefault)
         assertTrue(MaskSort.DEFAULT.isDefault)
+    }
+
+    @Test
+    fun `compareIgnoreCaseRoot matches Locale ROOT lowercase comparison`() {
+        val samples = listOf(
+            "",
+            "a",
+            "A",
+            "alpha",
+            "ALPHA",
+            "Alpha.com",
+            "alpha_1.com",
+            "alpha-1.com",
+            "alpha[1]",
+            "beta@fastmail.com",
+            "BETA@FASTMAIL.COM",
+            "zebra",
+            "Zebra",
+            "ümlaut.de",
+            "ÜMLAUT.DE",
+            "allegro.pl",
+            "ALLEGRO.PL",
+            // Turkish dotted I (U+0130 -> "i\u0307" under Locale.ROOT)
+            "\u0130zmir.com",
+            "izmir.com",
+            "i\u0307zmir.com",
+            "Izmir.com",
+            "IZMIR.COM",
+            // Greek final sigma (U+03A3 -> U+03C2 at word end vs U+03C3 mid-word)
+            "\u0391\u03A3",
+            "\u0391\u03A3\u0391",
+            "\u0391\u03C3",
+            "\u0391\u03C2",
+            "\u0391\u03A3~",
+            "\u0391\u03A3a",
+            "\u039F\u0394\u03A5\u03A3\u03A3\u0395\u03A5\u03A3.gr",
+            "\u03BF\u03B4\u03C5\u03C3\u03C3\u03B5\u03C5\u03C2.gr",
+            "\u03BF\u03B4\u03C5\u03C3\u03C3\u03B5\u03C5\u03C3.gr",
+            // Supplementary-plane case pairs (Deseret Long I U+10400/U+10428 and Long E U+10401/U+10429)
+            "\uD801\uDC00",
+            "\uD801\uDC28",
+            "\uD801\uDC01",
+            "\uD801\uDC29",
+            "a\uD801\uDC00.com",
+            "A\uD801\uDC28.com",
+        )
+        for (a in samples) {
+            for (b in samples) {
+                val expected = a.lowercase(Locale.ROOT).compareTo(b.lowercase(Locale.ROOT)).sign
+                val actual = compareIgnoreCaseRoot(a, b).sign
+                assertEquals("Mismatch comparing '$a' vs '$b'", expected, actual)
+            }
+        }
+    }
+
+    @Test
+    fun `site domain sort matches Locale ROOT ordering for internationalized hosts`() {
+        val items = listOf(
+            mask("dottedI", email = "a@fastmail.com", forDomain = "\u0130zmir.com"),
+            mask("plainI", email = "b@fastmail.com", forDomain = "izmir.com"),
+            mask("sigmaFinal", email = "c@fastmail.com", forDomain = "\u0391\u03A3~.gr"),
+            mask("sigmaMedial", email = "d@fastmail.com", forDomain = "\u0391\u03A3a.gr"),
+            mask("deseretUpper", email = "e@fastmail.com", forDomain = "\uD801\uDC00.example"),
+            mask("deseretLower", email = "f@fastmail.com", forDomain = "\uD801\uDC28.example"),
+        )
+        val expectedAsc = items.sortedWith(
+            compareBy<MaskedEmail> { it.siteHost!!.lowercase(Locale.ROOT) }
+                .thenBy { it.email.lowercase(Locale.ROOT) }
+                .thenBy { it.id },
+        )
+        val actualAsc = items.sortedWith(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING).comparator())
+        assertEquals(expectedAsc.map { it.id }, actualAsc.map { it.id })
     }
 }
