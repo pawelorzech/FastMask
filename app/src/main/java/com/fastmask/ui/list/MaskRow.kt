@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -159,6 +160,7 @@ internal fun MaskRow(
     val stateLabel = stringResource(email.state.labelRes)
     val effectivePinned = isPinned && email.state != EmailState.DELETED
     val pinnedStateLabel = stringResource(R.string.filter_pinned)
+    val maskStateDescription = if (effectivePinned) "$pinnedStateLabel, $stateLabel" else stateLabel
     val showOverflowMenu = email.state != EmailState.DELETED &&
         (onPresent != null || onTogglePin != null || onToggleState != null || onRequestArchive != null)
     val presentActionLabel = if (email.state != EmailState.DELETED && onPresent != null) {
@@ -271,11 +273,12 @@ internal fun MaskRow(
                 }
             }
             // The avatar's color is the only visual cue for the state; say it in normal mode.
-            // In selection mode, SegmentedRow's Role.Checkbox toggleable semantics announce checked state.
+            // In selection mode, SegmentedRow's Role.Checkbox toggleable semantics announce checked state,
+            // while maskStateDescription is merged as accessible text in supporting so pinned/state remain announced.
             .then(
                 if (!selectionMode) {
                     Modifier.semantics {
-                        stateDescription = if (effectivePinned) "$pinnedStateLabel, $stateLabel" else stateLabel
+                        stateDescription = maskStateDescription
                         if (selected) semanticsSelected = true
                         val actions = buildList {
                             if (presentActionLabel != null && onPresent != null) {
@@ -356,13 +359,22 @@ internal fun MaskRow(
                 )
             }
         },
-        supporting = if (supporting.isNotEmpty()) {
+        supporting = if (supporting.isNotEmpty() || selectionMode) {
             {
-                Text(
-                    text = supporting,
-                    maxLines = if (largeFont) 3 else 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (supporting.isNotEmpty()) {
+                    Text(
+                        text = supporting,
+                        maxLines = if (largeFont) 3 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (selectionMode) {
+                    Spacer(
+                        modifier = Modifier.semantics {
+                            text = AnnotatedString(maskStateDescription)
+                        },
+                    )
+                }
             }
         } else {
             null

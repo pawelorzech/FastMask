@@ -189,24 +189,28 @@ class ScreenAccessibilityUnitTest {
 
     @Test
     fun maskRowSelectionModeExposesCheckboxRoleAndToggleableStateWithoutDuplicates() {
-        val checkedMask = mask("m1")
+        val checkedPinnedMask = mask("m1")
         val uncheckedMask = mask("m2")
         composeRule.setContent {
             FastMaskTheme {
                 MaskedEmailListContent(
                     uiState = MaskedEmailListUiState(
-                        emails = listOf(checkedMask, uncheckedMask),
+                        emails = listOf(checkedPinnedMask, uncheckedMask),
                         isSelectionMode = true,
                         selectedIds = setOf("m1"),
+                        pinnedIds = setOf("m1"),
                     ),
                 )
             }
         }
 
-        composeRule.onNodeWithText(checkedMask.email)
-            .assert(hasRole(Role.Checkbox) and isOn())
+        val pinnedActiveText = "${string(R.string.filter_pinned)}, ${string(R.string.state_enabled)}"
+        val activeText = string(R.string.state_enabled)
+
+        composeRule.onNodeWithText(checkedPinnedMask.email)
+            .assert(hasRole(Role.Checkbox) and isOn() and hasText(pinnedActiveText))
         composeRule.onNodeWithText(uncheckedMask.email)
-            .assert(hasRole(Role.Checkbox) and isOff())
+            .assert(hasRole(Role.Checkbox) and isOff() and hasText(activeText))
         composeRule.onAllNodes(hasRole(Role.Checkbox), useUnmergedTree = true)
             .assertCountEquals(2)
     }
