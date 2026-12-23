@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavController
@@ -18,7 +19,6 @@ import com.fastmask.domain.share.ShareRequest
 import com.fastmask.domain.share.ShareRoute
 import com.fastmask.domain.share.ShareRouter
 import com.fastmask.domain.share.SharedLinkParser
-import com.fastmask.ui.routes.NavRoutes
 
 /**
  * Text shared into the app (ACTION_SEND) that has not been routed yet. A rotation
@@ -83,9 +83,11 @@ fun RoutePendingShare(
     signedIn: Boolean,
     locked: Boolean,
     navController: NavController,
+    useWorkspace: Boolean = false,
     loadCachedMasks: suspend () -> List<MaskedEmail> = { emptyList() },
 ) {
     val context = LocalContext.current
+    val currentUseWorkspace by rememberUpdatedState(useWorkspace)
     LaunchedEffect(pending.request, signedIn, locked) {
         val request = pending.request
         val cachedMasks = if (request != null && signedIn && !locked) {
@@ -101,9 +103,15 @@ fun RoutePendingShare(
         )
         when (route) {
             is ShareRoute.OpenCreate ->
-                navController.navigate(NavRoutes.createEmail(route.prefill)) { launchSingleTop = true }
+                navController.openMaskCreate(
+                    prefill = route.prefill,
+                    useWorkspace = currentUseWorkspace,
+                )
             is ShareRoute.OpenDetail ->
-                navController.navigate(NavRoutes.emailDetail(route.emailId)) { launchSingleTop = true }
+                navController.openMaskDetail(
+                    maskId = route.emailId,
+                    useWorkspace = currentUseWorkspace,
+                )
             // Dropped, but never in silence: replaying the text after an external
             // sign-in round trip would be a surprise nobody can connect to anything
             // they did. A Toast because there is no SnackbarHost above the NavHost.

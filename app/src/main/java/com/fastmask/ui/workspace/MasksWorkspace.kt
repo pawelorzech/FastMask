@@ -2,6 +2,12 @@
 
 package com.fastmask.ui.workspace
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -84,6 +90,8 @@ fun MasksWorkspace(
     onExternalResultConsumed: (ListResult) -> Unit = {},
     externalPendingDetailId: String? = null,
     onExternalDetailConsumed: (String) -> Unit = {},
+    externalPendingCreateDomain: String? = null,
+    onExternalCreateConsumed: (String) -> Unit = {},
     quickMaskPostUnlockState: QuickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
     onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit = {},
     workspaceViewModel: WorkspaceViewModel = hiltViewModel(),
@@ -196,6 +204,13 @@ fun MasksWorkspace(
         if (externalPendingDetailId != null) {
             selectEmail(externalPendingDetailId)
             onExternalDetailConsumed(externalPendingDetailId)
+        }
+    }
+
+    LaunchedEffect(externalPendingCreateDomain) {
+        if (externalPendingCreateDomain != null) {
+            openCreate(externalPendingCreateDomain)
+            onExternalCreateConsumed(externalPendingCreateDomain)
         }
     }
 
@@ -332,45 +347,64 @@ fun MasksWorkspace(
         },
         detailPane = {
             AnimatedPane(Modifier.focusGroup().testTag("pane_masks_detail")) {
-                when (val pane = detailPane) {
-                    WorkspaceDetailPane.None -> MaskDetailEmptyPlaceholder()
-                    is WorkspaceDetailPane.Detail -> {
-                        // Hand the selection to the detail ViewModel once per change, in composition,
-                        // so frame 0 reads from the RAM cache synchronously without bouncing.
-                        remember(detailVm) { DetailSelection() }.follow(detailVm, pane.emailId)
-                        MaskedEmailDetailScreen(
-                            onNavigateBack = closeDetail,
-                            onArchived = { id, previousState ->
-                                workspaceViewModel.onMaskArchived(id, previousState)
-                            },
-                            onRotated = workspaceViewModel::onMaskRotated,
-                            pendingRotationNotice = workspacePendingRotationNotice,
-                            onRotationNoticeConsumed = workspaceViewModel::consumeRotationNotice,
-                            onSignInFromBanner = onSignInFromBanner,
-                            onReauthenticate = onReauthenticate,
-                            onNavigateToSettings = onNavigateToSettings,
-                            showBackButton = detailStandsAlone,
-                            showDemoBanner = detailStandsAlone,
-                            viewModel = detailVm,
+                val motion = MaterialTheme.motionScheme
+                val detailSelection = remember(detailVm) { DetailSelection() }
+                (detailPane as? WorkspaceDetailPane.Detail)?.let { detail ->
+                    // Hand the selection to the detail ViewModel once per change, in composition,
+                    // so frame 0 reads from the RAM cache synchronously without bouncing.
+                    detailSelection.follow(detailVm, detail.emailId)
+                }
+                AnimatedContent(
+                    targetState = detailPane,
+                    transitionSpec = {
+                        ContentTransform(
+                            targetContentEnter = fadeIn(motion.defaultEffectsSpec()) +
+                                scaleIn(motion.defaultSpatialSpec(), initialScale = 0.96f),
+                            initialContentExit = fadeOut(motion.fastEffectsSpec()) +
+                                scaleOut(motion.fastSpatialSpec(), targetScale = 0.96f),
+                            sizeTransform = null,
                         )
-                    }
-                    is WorkspaceDetailPane.Create -> {
-                        CreateMaskedEmailScreen(
-                            onNavigateBack = closeDetail,
-                            onCreated = { email ->
-                                createVm.resetForm()
-                                workspaceViewModel.onMaskCreated(id = "", email = email)
-                            },
-                            onCreatedWithId = { id, email ->
-                                createVm.resetForm()
-                                workspaceViewModel.onMaskCreated(id = id, email = email)
-                            },
-                            onOpenExistingMask = selectEmail,
-                            onSignInFromBanner = onSignInFromBanner,
-                            onReauthenticate = onReauthenticate,
-                            showDemoBanner = detailStandsAlone,
-                            viewModel = createVm,
-                        )
+                    },
+                    label = "workspaceDetailPane",
+                    modifier = Modifier.fillMaxSize(),
+                ) { pane ->
+                    when (pane) {
+                        WorkspaceDetailPane.None -> MaskDetailEmptyPlaceholder()
+                        is WorkspaceDetailPane.Detail -> {
+                            MaskedEmailDetailScreen(
+                                onNavigateBack = closeDetail,
+                                onArchived = { id, previousState ->
+                                    workspaceViewModel.onMaskArchived(id, previousState)
+                                },
+                                onRotated = workspaceViewModel::onMaskRotated,
+                                pendingRotationNotice = workspacePendingRotationNotice,
+                                onRotationNoticeConsumed = workspaceViewModel::consumeRotationNotice,
+                                onSignInFromBanner = onSignInFromBanner,
+                                onReauthenticate = onReauthenticate,
+                                onNavigateToSettings = onNavigateToSettings,
+                                showBackButton = detailStandsAlone,
+                                showDemoBanner = detailStandsAlone,
+                                viewModel = detailVm,
+                            )
+                        }
+                        is WorkspaceDetailPane.Create -> {
+                            CreateMaskedEmailScreen(
+                                onNavigateBack = closeDetail,
+                                onCreated = { email ->
+                                    createVm.resetForm()
+                                    workspaceViewModel.onMaskCreated(id = "", email = email)
+                                },
+                                onCreatedWithId = { id, email ->
+                                    createVm.resetForm()
+                                    workspaceViewModel.onMaskCreated(id = id, email = email)
+                                },
+                                onOpenExistingMask = selectEmail,
+                                onSignInFromBanner = onSignInFromBanner,
+                                onReauthenticate = onReauthenticate,
+                                showDemoBanner = detailStandsAlone,
+                                viewModel = createVm,
+                            )
+                        }
                     }
                 }
             }
