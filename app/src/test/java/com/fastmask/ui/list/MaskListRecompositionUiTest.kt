@@ -20,8 +20,11 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskSort
+import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.model.SortDirection
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePinnedMasksRepository
@@ -36,6 +39,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -98,6 +102,7 @@ class MaskListRecompositionUiTest {
 
     private fun createViewModel(
         emails: List<MaskedEmail>,
+        initialSort: MaskSort = MaskSort.DEFAULT,
         nowMs: () -> Long,
     ): MaskedEmailListViewModel {
         val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
@@ -105,7 +110,7 @@ class MaskListRecompositionUiTest {
         val viewModel = MaskedEmailListViewModel(
             maskedEmailRepository = FakeMaskedEmailRepository(emails = emails),
             sessionRepository = sessionRepo,
-            maskSortSetting = FakeMaskSortSetting(),
+            maskSortSetting = FakeMaskSortSetting(initialSort),
             pinnedMasksRepository = FakePinnedMasksRepository(),
             swipeActionSetting = FakeSwipeActionSetting(),
             savedStateHandle = SavedStateHandle(),
@@ -281,7 +286,7 @@ class MaskListRecompositionUiTest {
         composeRule.waitForIdle()
 
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val initialNowSec = viewModel.uiState.value.nowSec
+        val initialNowSec = viewModel.nowSec.value
         assertEquals(base.epochSecond, initialNowSec)
         val justNowLabel = RelativeTime.format(context, RelativeTimeBucket(RelativeTimeUnit.JUST_NOW, 0))
         composeRule.onNodeWithText(justNowLabel, substring = true).assertIsDisplayed()
@@ -292,9 +297,65 @@ class MaskListRecompositionUiTest {
         mainDispatcherRule.dispatcher.scheduler.runCurrent()
         composeRule.waitForIdle()
 
-        assertEquals(base.epochSecond + 60L, viewModel.uiState.value.nowSec)
+        assertEquals(base.epochSecond + 60L, viewModel.nowSec.value)
         val oneMinAgoLabel = RelativeTime.format(context, RelativeTimeBucket(RelativeTimeUnit.MINUTES, 1))
         composeRule.onNodeWithText(oneMinAgoLabel, substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun minuteBoundaryTickUpdatesRelativeTimeLabelForNonDateSortWithoutRegrouping() {
+        val base = Instant.parse("2026-06-15T12:00:00Z")
+        var nowMs = base.toEpochMilli()
+        val recentMask = mask("m1", "alpha.recent@fastmail.com", "example.com", base.minusSeconds(30))
+        val olderMask = mask("m2", "bravo.older@fastmail.com", "archive.example", base.minusSeconds(3 * 86_400L))
+        val viewModel = createViewModel(
+            emails = listOf(recentMask, olderMask),
+            initialSort = MaskSort(MaskSortField.EMAIL_ADDRESS, SortDirection.ASCENDING),
+        ) { nowMs }
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListScreen(
+                    onNavigateToCreate = {},
+                    onNavigateToDetail = {},
+                    onNavigateToSettings = {},
+                    onSignInFromBanner = {},
+                    onReauthenticate = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+        mainDispatcherRule.dispatcher.scheduler.runCurrent()
+        composeRule.waitForIdle()
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        assertEquals(MaskSortField.EMAIL_ADDRESS, viewModel.uiState.value.sort.field)
+        assertEquals(base.epochSecond, viewModel.nowSec.value)
+        val justNowLabel = RelativeTime.format(context, RelativeTimeBucket(RelativeTimeUnit.JUST_NOW, 0))
+        composeRule.onNodeWithText(justNowLabel, substring = true).assertIsDisplayed()
+
+        val uiStateBeforeTick = viewModel.uiState.value
+        val sectionsBeforeTick = uiStateBeforeTick.sections
+
+        // Advance clock by 60 seconds and trigger the minute-aligned pipeline tick.
+        nowMs = base.plusSeconds(60L).toEpochMilli()
+        mainDispatcherRule.dispatcher.scheduler.advanceTimeBy(MaskedEmailListViewModel.MINUTE_MS)
+        mainDispatcherRule.dispatcher.scheduler.runCurrent()
+        composeRule.waitForIdle()
+
+        assertEquals(base.epochSecond + 60L, viewModel.nowSec.value)
+        val oneMinAgoLabel = RelativeTime.format(context, RelativeTimeBucket(RelativeTimeUnit.MINUTES, 1))
+        composeRule.onNodeWithText(oneMinAgoLabel, substring = true).assertIsDisplayed()
+        assertSame(
+            "Minute tick under non-date sort must not re-emit uiState",
+            uiStateBeforeTick,
+            viewModel.uiState.value,
+        )
+        assertSame(
+            "Minute tick under non-date sort must not regroup sections",
+            sectionsBeforeTick,
+            viewModel.uiState.value.sections,
+        )
     }
 
     @Test

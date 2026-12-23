@@ -218,7 +218,7 @@ class ListDerivationPipelineTest {
             advanceTimeBy(MaskedEmailListViewModel.MINUTE_MS)
             runCurrent()
             assertEquals(MaskTimeSection.THIS_WEEK.titleRes, uiState.value.sections.first().titleRes)
-            assertEquals(ListDerivationPipeline.minuteFloorSec(nowMs), uiState.value.nowSec)
+            assertEquals(ListDerivationPipeline.minuteFloorSec(nowMs), pipeline.minuteEpochFlow.value)
 
             collector.cancel()
         }
@@ -278,6 +278,11 @@ class ListDerivationPipelineTest {
 
                 assertEquals("Expected zero background dispatches on minute ticks for $nonTimeField", 0, dispatches.get())
                 assertEquals("Expected zero uiState emissions on minute ticks for $nonTimeField", 0, uiEmissions)
+                assertEquals(
+                    "Expected minuteEpochFlow to advance for row relative-time labels under $nonTimeField",
+                    ListDerivationPipeline.minuteFloorSec(nowMs),
+                    pipeline.minuteEpochFlow.value,
+                )
             }
 
             // Switching back to a DATE sort resumes minute-tick updates.

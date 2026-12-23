@@ -50,6 +50,7 @@ import com.fastmask.ui.components.MaskPresentationDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.time.Instant
 
 @Composable
 fun MaskedEmailListScreen(
@@ -180,6 +181,7 @@ fun MaskedEmailListScreen(
         MaskedEmailListContent(
             uiState = uiState,
             searchQueryFlow = viewModel.searchQuery,
+            nowSecFlow = viewModel.nowSec,
             snackbarHostState = snackbarHostState,
             listState = listState,
             displayOptions = ListDisplayOptions(
@@ -251,6 +253,7 @@ internal fun MaskedEmailListContent(
     uiState: MaskedEmailListUiState,
     modifier: Modifier = Modifier,
     searchQueryFlow: StateFlow<String> = remember(uiState.appliedSearchQuery) { MutableStateFlow(uiState.appliedSearchQuery) },
+    nowSecFlow: StateFlow<Long> = remember { MutableStateFlow(Instant.now().epochSecond) },
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     listState: LazyListState = rememberLazyListState(),
     displayOptions: ListDisplayOptions = ListDisplayOptions(),
@@ -337,6 +340,7 @@ internal fun MaskedEmailListContent(
                     ListContentSwitcher(
                         uiState = uiState,
                         searchQueryFlow = searchQueryFlow,
+                        nowSecFlow = nowSecFlow,
                         listState = listState,
                         displayOptions = displayOptions,
                         queryActions = queryActions,

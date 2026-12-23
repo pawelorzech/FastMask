@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
 internal fun ListContentSwitcher(
     uiState: MaskedEmailListUiState,
     searchQueryFlow: StateFlow<String>,
+    nowSecFlow: StateFlow<Long>,
     listState: LazyListState,
     displayOptions: ListDisplayOptions,
     queryActions: ListQueryActions,
@@ -124,6 +125,7 @@ internal fun ListContentSwitcher(
             }
 
             ListContentMode.LIST -> {
+                val nowSec by nowSecFlow.collectAsStateWithLifecycle()
                 val maskListState = remember(
                     uiState.isLoading,
                     uiState.sections,
@@ -133,7 +135,7 @@ internal fun ListContentSwitcher(
                     uiState.swipeStartToEnd,
                     uiState.swipeEndToStart,
                     uiState.appliedSearchQuery,
-                    uiState.nowSec,
+                    nowSec,
                 ) {
                     MaskListState(
                         isLoading = uiState.isLoading,
@@ -145,7 +147,7 @@ internal fun ListContentSwitcher(
                         swipeEndToStart = uiState.swipeEndToStart,
                         appliedSearchQuery = uiState.appliedSearchQuery,
                         isSearching = uiState.appliedSearchQuery.isNotBlank(),
-                        nowSec = uiState.nowSec,
+                        nowSec = nowSec,
                     )
                 }
                 MaskList(

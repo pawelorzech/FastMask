@@ -93,6 +93,8 @@ class MaskedEmailListViewModel @Inject constructor(
 
     val searchQuery: StateFlow<String> = derivationPipeline.searchQueryFlow
 
+    val nowSec: StateFlow<Long> = derivationPipeline.minuteEpochFlow
+
     private val selectionBulkCoordinator = ListSelectionBulkCoordinator(
         scope = viewModelScope,
         maskedEmailRepository = maskedEmailRepository,
@@ -266,11 +268,10 @@ data class MaskedEmailListUiState(
     val appliedSearchQuery: String = "",
     val filteredEmails: List<MaskedEmail> = filterMasks(emails, appliedSearchQuery, selectedFilter, pinnedIds)
         .sortedWith(sort.comparator()),
-    val nowSec: Long = Instant.now().epochSecond,
     val sections: List<MaskListSection> = groupMasksForSort(
         emails = filteredEmails,
         sort = sort,
-        nowSec = nowSec,
+        nowSec = Instant.now().epochSecond,
         pinnedIds = pinnedIds,
         selectedFilter = selectedFilter,
     ),
