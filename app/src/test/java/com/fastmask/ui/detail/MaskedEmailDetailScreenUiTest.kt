@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
+import com.fastmask.domain.error.RateLimitedException
 import com.fastmask.domain.model.EmailState
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePinnedMasksRepository
@@ -53,6 +56,10 @@ class MaskedEmailDetailScreenUiTest {
     private fun setDetailScreen(
         viewModel: MaskedEmailDetailViewModel,
         onArchived: (String, EmailState) -> Unit = { _, _ -> },
+        onRotated: (RotationNotice) -> Unit = {},
+        pendingRotationNotice: RotationNotice? = null,
+        onRotationNoticeConsumed: (RotationNotice) -> Unit = {},
+        onCopyEmail: ((String) -> Boolean)? = null,
     ) {
         composeRule.setContent {
             FastMaskTheme {
@@ -62,6 +69,10 @@ class MaskedEmailDetailScreenUiTest {
                     onSignInFromBanner = {},
                     onReauthenticate = {},
                     showDemoBanner = false,
+                    onRotated = onRotated,
+                    pendingRotationNotice = pendingRotationNotice,
+                    onRotationNoticeConsumed = onRotationNoticeConsumed,
+                    onCopyEmail = onCopyEmail,
                     viewModel = viewModel,
                 )
             }
@@ -246,5 +257,220 @@ class MaskedEmailDetailScreenUiTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(string(R.string.presentation_mode_large)).assertIsDisplayed()
+    }
+
+    @Test
+    fun rotateButtonShownForNonDeletedMaskAndHiddenForDeletedMask() {
+        val activeRepo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val activeVm = createViewModel(activeRepo)
+        setDetailScreen(activeVm)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun rotateButtonHiddenForDeletedMask() {
+        val deletedRepo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.DELETED)))
+        val deletedVm = createViewModel(deletedRepo)
+        setDetailScreen(deletedVm)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).assertDoesNotExist()
+    }
+
+    @Test
+    fun rotateWithDirtyEditsPromptsDiscardBeforeOpeningSheet() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask(
+                    id = "m1",
+                    forDomain = "https://example.com",
+                    description = "Original",
+                    url = "https://example.com/login",
+                    emailPrefix = "ex_prefix",
+                ),
+            ),
+        )
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            viewModel.startEditing()
+            viewModel.onDescriptionChange("Unsaved draft")
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.discard_changes_title)).assertIsDisplayed()
+        assertFalse(viewModel.uiState.value.rotation.isOpen)
+
+        composeRule.onNodeWithText(string(R.string.discard_changes_confirm)).performClick()
+        composeRule.waitForIdle()
+
+        assertTrue(viewModel.uiState.value.rotation.isOpen)
+        composeRule.onNodeWithText("ex_prefix").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.email_detail_rotate_pause_now_title)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.email_detail_rotate_keep_active_title)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun rotateBottomSheetConfirmsAndReportsClipboardFailureWithoutMarkingCopied() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask(
+                    id = "m1",
+                    email = "old.1@fastmail.com",
+                    forDomain = "https://news.example",
+                    description = "Newsletter",
+                    url = "https://news.example/sub",
+                    emailPrefix = "news",
+                ),
+            ),
+        )
+        val viewModel = createViewModel(repo)
+        var capturedNotice: RotationNotice? = null
+        setDetailScreen(
+            viewModel = viewModel,
+            onRotated = { capturedNotice = it },
+            onCopyEmail = { false },
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.email_detail_rotate_pause_now_title)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.email_detail_rotate_keep_active_title)).performScrollTo().assertIsDisplayed()
+
+        // Confirm button in sheet is the last "Rotate mask" node (after title and detail action button).
+        composeRule.onAllNodesWithText(string(R.string.email_detail_rotate_confirm)).let { nodes ->
+            nodes[nodes.fetchSemanticsNodes().lastIndex].performScrollTo().performClick()
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(1, repo.createCalls)
+        assertEquals(1, repo.updateCalls)
+        assertEquals("created", capturedNotice?.newEmailId)
+        assertEquals(false, capturedNotice?.copied)
+    }
+
+    @Test
+    fun postRotationSnackbarShowsUndoAndRestoresOldMask() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m_old", state = EmailState.DISABLED),
+                mask("m_new", state = EmailState.ENABLED),
+            ),
+        )
+        val viewModel = createViewModel(repo, emailId = "m_new")
+        val notice = RotationNotice(
+            newEmailId = "m_new",
+            newEmailAddress = "m_new@fastmail.com",
+            oldEmailId = "m_old",
+            oldPreviousState = EmailState.PENDING,
+            oldMaskPaused = true,
+            oldMaskPauseFailed = false,
+            copied = true,
+        )
+        var consumed = false
+        setDetailScreen(
+            viewModel = viewModel,
+            pendingRotationNotice = notice,
+            onRotationNoticeConsumed = { consumed = true },
+        )
+        composeRule.waitForIdle()
+
+        assertTrue(consumed)
+        composeRule.onNodeWithText(string(R.string.email_detail_rotate_paused_copied)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.list_undo)).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(1, repo.updateCalls)
+        assertEquals("m_old", repo.lastUpdateId)
+        assertEquals(EmailState.PENDING, repo.lastUpdateParams?.state)
+    }
+
+    @Test
+    fun postRotationSnackbarDoesNotClaimCopiedWhenClipboardFailed() {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m_new", state = EmailState.ENABLED)))
+        val viewModel = createViewModel(repo, emailId = "m_new")
+        val notice = RotationNotice(
+            newEmailId = "m_new",
+            newEmailAddress = "m_new@fastmail.com",
+            oldEmailId = "m_old",
+            oldPreviousState = EmailState.ENABLED,
+            oldMaskPaused = false,
+            oldMaskPauseFailed = false,
+            copied = false,
+        )
+        setDetailScreen(viewModel = viewModel, pendingRotationNotice = notice)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.email_detail_rotate_kept)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.email_detail_rotate_kept_copied)).assertDoesNotExist()
+    }
+
+    @Test
+    fun rotateSheetSurfacesUnknownOutcomeAndDisablesRetryOnAmbiguousCreateFailure() {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED))).apply {
+            createFailure = IOException("timeout after commit")
+        }
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onAllNodesWithText(string(R.string.email_detail_rotate_confirm)).let { nodes ->
+            nodes[nodes.fetchSemanticsNodes().lastIndex].performScrollTo().performClick()
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(1, repo.createCalls)
+        composeRule.onNodeWithText(string(R.string.email_detail_rotate_error_unknown_outcome))
+            .assertExists()
+        composeRule.onNodeWithText(string(R.string.error_retry)).assertDoesNotExist()
+        composeRule.onAllNodesWithText(string(R.string.email_detail_rotate_confirm)).let { nodes ->
+            nodes[nodes.fetchSemanticsNodes().lastIndex].assertIsNotEnabled()
+        }
+        composeRule.onNodeWithText(string(R.string.action_close)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        assertFalse(viewModel.uiState.value.rotation.isOpen)
+        assertEquals(1, repo.createCalls)
+    }
+
+    @Test
+    fun rotateSheetAllowsRetryOnDefinitiveRejection() {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED))).apply {
+            createFailure = RateLimitedException("rateLimit")
+        }
+        val viewModel = createViewModel(repo)
+        var capturedNotice: RotationNotice? = null
+        setDetailScreen(viewModel, onRotated = { capturedNotice = it }, onCopyEmail = { true })
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onAllNodesWithText(string(R.string.email_detail_rotate_confirm)).let { nodes ->
+            nodes[nodes.fetchSemanticsNodes().lastIndex].performScrollTo().performClick()
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(1, repo.createCalls)
+        composeRule.onNodeWithText(string(R.string.error_rate_limit)).assertExists()
+
+        repo.createFailure = null
+        composeRule.onNodeWithText(string(R.string.error_retry)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(2, repo.createCalls)
+        assertEquals("created", capturedNotice?.newEmailId)
     }
 }
