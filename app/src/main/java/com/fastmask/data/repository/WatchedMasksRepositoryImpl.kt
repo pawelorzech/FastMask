@@ -111,22 +111,45 @@ class WatchedMasksRepositoryImpl @Inject constructor(
         block()
     }
 
-    override suspend fun setWatched(id: String, watched: Boolean, lastMessageAt: Instant?) {
+    override suspend fun <T> runIfCurrentAccountEmpty(
+        expectedOwner: String,
+        expectedGeneration: Long,
+        block: suspend () -> T,
+    ): T? = runIfCurrentAccount(expectedOwner, expectedGeneration) {
+        val current = withContext(ioDispatcher) { store.readWatchedMasks(expectedOwner) }
+        if (current.isEmpty()) block() else null
+    }
+
+    override suspend fun setWatched(
+        id: String,
+        watched: Boolean,
+        lastMessageAt: Instant?,
+        expectedGeneration: Long?,
+    ) {
         val watermark = lastMessageAt.toWatermark()
         when (sessionRepository.current()) {
             Session.DEMO -> demoWatched.update { current ->
                 if (watched) current + (id to (current[id] ?: watermark)) else current - id
             }
-            Session.ACCOUNT -> withContext(ioDispatcher) {
-                val owner = currentOwner() ?: return@withContext
-                val updated = store.setWatched(owner, id, watched, watermark)
-                reconcileSchedule(updated.isNotEmpty())
+            Session.ACCOUNT -> {
+                val generation = expectedGeneration ?: sessionRepository.accountGeneration
+                val owner = withContext(ioDispatcher) { currentOwner() } ?: return
+                runIfCurrentAccount(owner, generation) {
+                    val updated = withContext(ioDispatcher) {
+                        store.setWatched(owner, id, watched, watermark)
+                    }
+                    reconcileSchedule(updated.isNotEmpty())
+                }
             }
             Session.SIGNED_OUT -> Unit
         }
     }
 
-    override suspend fun toggleWatched(id: String, lastMessageAt: Instant?): Boolean {
+    override suspend fun toggleWatched(
+        id: String,
+        lastMessageAt: Instant?,
+        expectedGeneration: Long?,
+    ): Boolean {
         val watermark = lastMessageAt.toWatermark()
         return when (sessionRepository.current()) {
             Session.DEMO -> {
@@ -137,11 +160,16 @@ class WatchedMasksRepositoryImpl @Inject constructor(
                 }
                 nowWatched
             }
-            Session.ACCOUNT -> withContext(ioDispatcher) {
-                val owner = currentOwner() ?: return@withContext false
-                val (nowWatched, updated) = store.toggleWatched(owner, id, watermark)
-                reconcileSchedule(updated.isNotEmpty())
-                nowWatched
+            Session.ACCOUNT -> {
+                val generation = expectedGeneration ?: sessionRepository.accountGeneration
+                val owner = withContext(ioDispatcher) { currentOwner() } ?: return false
+                runIfCurrentAccount(owner, generation) {
+                    val (nowWatched, updated) = withContext(ioDispatcher) {
+                        store.toggleWatched(owner, id, watermark)
+                    }
+                    reconcileSchedule(updated.isNotEmpty())
+                    nowWatched
+                } ?: false
             }
             Session.SIGNED_OUT -> false
         }
@@ -162,14 +190,28 @@ class WatchedMasksRepositoryImpl @Inject constructor(
                 }
                 next
             }
-            Session.ACCOUNT -> withContext(ioDispatcher) {
-                val owner = currentOwner() ?: return@withContext
-                val remaining = store.updateWatermarksAndPrune(owner, updatedWatermarks, validIds)
-                if (remaining.isEmpty()) {
+            Session.ACCOUNT -> {
+                val generation = sessionRepository.accountGeneration
+                val owner = withContext(ioDispatcher) { currentOwner() } ?: return
+                runIfCurrentAccount(owner, generation) {
+                    val storeResult = withContext(ioDispatcher) {
+                        store.updateWatermarksAndPruneWithClaim(
+                            owner = owner,
+                            updatedWatermarks = updatedWatermarks,
+                            validNonArchivedIds = validIds,
+                        )
+                    }
+                    if (storeResult.applied && storeResult.remaining.isEmpty()) {
+                        syncScheduler.cancel()
+                    }
+                }
+            }
+            Session.SIGNED_OUT -> {
+                val generation = sessionRepository.accountGeneration
+                sessionRepository.runIfNotAccount(generation) {
                     syncScheduler.cancel()
                 }
             }
-            Session.SIGNED_OUT -> syncScheduler.cancel()
         }
     }
 

@@ -19,7 +19,9 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.WatchAccountSnapshot
 import com.fastmask.domain.repository.WatchedMaskAlertNotifier
+import com.fastmask.domain.repository.WatchedMasksRepository
 import com.fastmask.testutil.FakeAppLockSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakeSessionRepository
@@ -474,6 +476,110 @@ class WatchedMaskSyncEngineTest {
             scheduler.cancelCalls,
         )
         assertEquals(1, scheduler.scheduledIntervals.size)
+        assertEquals(0, emailRepo.getCalls)
+    }
+
+    @Test
+    fun `empty-snapshot worker gated while same account adds first watch preserves newly scheduled work`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        var storedToken: String? = null
+        val tokenStorage = mockk<TokenStorage> {
+            every { hasToken() } answers { storedToken != null }
+            every { getToken() } answers { storedToken }
+            every { saveToken(any()) } answers { storedToken = firstArg() }
+            every { clearToken() } answers { storedToken = null }
+        }
+        val jmapApi = mockk<JmapApi> {
+            justRun { clearSession() }
+            coEvery { getSession(any()) } returns Result.success(mockk(relaxed = true))
+        }
+        var storedDemo = false
+        val sessionStore = mockk<SessionStore> {
+            coEvery { isDemo() } answers { storedDemo }
+            coEvery { startDemo() } answers { storedDemo = true }
+            coEvery { endDemo() } answers { storedDemo = false }
+            every { tutorialCompleted } returns flowOf(false)
+            coJustRun { completeTutorial() }
+        }
+        val watchedDataStore = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { File(temp.newFolder("ds-empty-race"), "watched.preferences_pb") },
+        )
+        val watchedStore = WatchedMasksStore(watchedDataStore)
+        val scheduler = FakeWatchedMaskSyncScheduler()
+        val notifier = FakeWatchedMaskAlertNotifier()
+        val cacheDir = temp.newFolder("export-cache-empty-race")
+        val mockContext = mockk<Context> { every { this@mockk.cacheDir } returns cacheDir }
+        val sessionRepo = SessionRepositoryImpl(
+            tokenStorage = tokenStorage,
+            jmapApi = jmapApi,
+            store = sessionStore,
+            demoRepository = DemoMaskedEmailRepositoryImpl(),
+            exportCache = ExportCache(mockContext, dispatcher),
+            maskCache = mockk<MaskedEmailCache>(relaxed = true),
+            pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true),
+            watchedMasksStore = watchedStore,
+            watchedMaskSyncScheduler = scheduler,
+            watchedMaskAlertNotifier = notifier,
+            widgetSetting = FakeWidgetSetting(),
+            ioDispatcher = dispatcher,
+        )
+        val watchedRepo = WatchedMasksRepositoryImpl(
+            store = watchedStore,
+            tokenStorage = tokenStorage,
+            sessionRepository = sessionRepo,
+            watchSettings = FakeWatchSettings(),
+            syncScheduler = scheduler,
+            ioDispatcher = dispatcher,
+        )
+
+        assertTrue(sessionRepo.signIn("token-a").isSuccess)
+
+        val emptySnapshotCaptured = CompletableDeferred<Unit>()
+        val releaseEmptyWorker = CompletableDeferred<Unit>()
+        val gatedWatchedRepo = object : WatchedMasksRepository by watchedRepo {
+            override suspend fun currentAccountSnapshot(): WatchAccountSnapshot? {
+                val snapshot = watchedRepo.currentAccountSnapshot()
+                if (snapshot != null && snapshot.watermarks.isEmpty()) {
+                    emptySnapshotCaptured.complete(Unit)
+                    releaseEmptyWorker.await()
+                }
+                return snapshot
+            }
+        }
+        val emailRepo = FakeMaskedEmailRepository()
+        val engine = WatchedMaskSyncEngine(
+            sessionRepository = sessionRepo,
+            watchedMasksRepository = gatedWatchedRepo,
+            maskedEmailRepository = emailRepo,
+            appLockSetting = FakeAppLockSetting(enabled = false),
+            syncScheduler = scheduler,
+            alertNotifier = notifier,
+        )
+
+        val syncJob = launch {
+            assertEquals(WatchSyncOutcome.SUCCESS, engine.run())
+        }
+        emptySnapshotCaptured.await()
+
+        // Same account (same owner + generation) adds its first watched mask while the
+        // worker is paused after capturing an empty snapshot.
+        watchedRepo.setWatched("mask-a", true, lastMessageAt = t1)
+        assertEquals(1, scheduler.scheduledIntervals.size)
+        val cancelsBeforeRelease = scheduler.cancelCalls
+
+        releaseEmptyWorker.complete(Unit)
+        syncJob.join()
+
+        assertEquals(
+            "Stale empty-snapshot worker must not cancel newly scheduled work for the same account",
+            cancelsBeforeRelease,
+            scheduler.cancelCalls,
+        )
+        assertEquals(
+            mapOf("mask-a" to t1.toEpochMilli()),
+            watchedRepo.currentWatermarks(),
+        )
         assertEquals(0, emailRepo.getCalls)
     }
 }

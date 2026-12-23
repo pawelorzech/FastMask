@@ -17,7 +17,7 @@ import java.time.Instant
 class FakeWatchedMasksRepository(
     initial: Map<String, Long> = emptyMap(),
     var currentOwner: String? = "owner-a",
-    var currentGeneration: Long = 1L,
+    var currentGeneration: Long = 0L,
 ) : WatchedMasksRepository {
 
     private val state = MutableStateFlow(initial)
@@ -57,7 +57,13 @@ class FakeWatchedMasksRepository(
     override suspend fun isCurrentAccount(owner: String, generation: Long): Boolean =
         currentOwner == owner && currentGeneration == generation
 
-    override suspend fun setWatched(id: String, watched: Boolean, lastMessageAt: Instant?) {
+    override suspend fun setWatched(
+        id: String,
+        watched: Boolean,
+        lastMessageAt: Instant?,
+        expectedGeneration: Long?,
+    ) {
+        if (expectedGeneration != null && expectedGeneration != currentGeneration) return
         setCalls++
         state.update { current ->
             if (watched) current + (id to (lastMessageAt?.toEpochMilli() ?: -1L))
@@ -65,7 +71,12 @@ class FakeWatchedMasksRepository(
         }
     }
 
-    override suspend fun toggleWatched(id: String, lastMessageAt: Instant?): Boolean {
+    override suspend fun toggleWatched(
+        id: String,
+        lastMessageAt: Instant?,
+        expectedGeneration: Long?,
+    ): Boolean {
+        if (expectedGeneration != null && expectedGeneration != currentGeneration) return false
         toggleCalls++
         var nowWatched = false
         state.update { current ->

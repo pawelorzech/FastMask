@@ -437,10 +437,12 @@ class MaskedEmailDetailViewModel @Inject constructor(
         val targetId = currentEmailId
         val email = _uiState.value.email ?: return
         if (targetId.isEmpty() || email.state == EmailState.DELETED) return
+        val accountGeneration = sessionRepository.accountGeneration
         viewModelScope.launch(QuietWriteFailure) {
             val nowWatched = watchedMasksRepository.toggleWatched(
                 id = targetId,
                 lastMessageAt = email.lastMessageAt,
+                expectedGeneration = accountGeneration,
             )
             if (nowWatched) {
                 maybeOfferNotificationRationale(shouldShowRationale)
@@ -612,6 +614,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
         val state = _uiState.value
         if (targetId.isEmpty() || state.isDeleting || state.isUpdating || state.isRotating) return
         val requestGeneration = generation
+        val accountGeneration = sessionRepository.accountGeneration
         // Sampled before the call: a reload landing while the request is in flight must not
         // turn "was DISABLED" into whatever the screen shows afterwards.
         val previousState = _uiState.value.email?.state ?: EmailState.ENABLED
@@ -623,7 +626,11 @@ class MaskedEmailDetailViewModel @Inject constructor(
                     if (targetId != currentEmailId || requestGeneration != generation) return@fold
                     lastFailedOperation = null
                     viewModelScope.launch(QuietWriteFailure) {
-                        watchedMasksRepository.setWatched(targetId, watched = false)
+                        watchedMasksRepository.setWatched(
+                            id = targetId,
+                            watched = false,
+                            expectedGeneration = accountGeneration,
+                        )
                     }
                     // Carry the pre-archive state so Undo restores it exactly: a DISABLED
                     // mask must not come back accepting mail.

@@ -1,16 +1,31 @@
 package com.fastmask.data.local
 
+import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.fastmask.data.api.JmapApi
+import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.data.repository.WatchedMasksRepositoryImpl
+import com.fastmask.data.session.SessionRepositoryImpl
+import com.fastmask.data.session.SessionStore
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.WatchInterval
+import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeWatchSettings
+import com.fastmask.testutil.FakeWatchedMaskAlertNotifier
 import com.fastmask.testutil.FakeWatchedMaskSyncScheduler
+import com.fastmask.testutil.FakeWidgetSetting
+import io.mockk.coEvery
+import io.mockk.coJustRun
 import io.mockk.every
+import io.mockk.justRun
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -200,5 +215,121 @@ class WatchedMasksStoreTest {
         assertEquals(setOf("m1"), first.claimedIds)
         assertTrue(second.applied)
         assertTrue("Second identical watermark update must not re-claim alert", second.claimedIds.isEmpty())
+    }
+
+    @Test
+    fun `gated account A setWatched and toggleWatched delayed across B sign-in preserve B store and schedule`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        var storedToken: String? = null
+        val tokenStorage = mockk<TokenStorage> {
+            every { hasToken() } answers { storedToken != null }
+            every { getToken() } answers { storedToken }
+            every { saveToken(any()) } answers { storedToken = firstArg() }
+            every { clearToken() } answers { storedToken = null }
+        }
+        val jmapApi = mockk<JmapApi> {
+            justRun { clearSession() }
+            coEvery { getSession(any()) } returns Result.success(mockk(relaxed = true))
+        }
+        var storedDemo = false
+        val sessionStore = mockk<SessionStore> {
+            coEvery { isDemo() } answers { storedDemo }
+            coEvery { startDemo() } answers { storedDemo = true }
+            coEvery { endDemo() } answers { storedDemo = false }
+            every { tutorialCompleted } returns flowOf(false)
+            coJustRun { completeTutorial() }
+        }
+        val dataStore = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { File(temp.newFolder("ds-gated-write"), "watched.preferences_pb") },
+        )
+        val store = WatchedMasksStore(dataStore)
+        val scheduler = FakeWatchedMaskSyncScheduler()
+        val notifier = FakeWatchedMaskAlertNotifier()
+        val cacheDir = temp.newFolder("export-cache-gated-write")
+        val mockContext = mockk<Context> { every { this@mockk.cacheDir } returns cacheDir }
+        val sessionRepo = SessionRepositoryImpl(
+            tokenStorage = tokenStorage,
+            jmapApi = jmapApi,
+            store = sessionStore,
+            demoRepository = DemoMaskedEmailRepositoryImpl(),
+            exportCache = ExportCache(mockContext, dispatcher),
+            maskCache = mockk<MaskedEmailCache>(relaxed = true),
+            pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true),
+            watchedMasksStore = store,
+            watchedMaskSyncScheduler = scheduler,
+            watchedMaskAlertNotifier = notifier,
+            widgetSetting = FakeWidgetSetting(),
+            ioDispatcher = dispatcher,
+        )
+
+        assertTrue(sessionRepo.signIn("token-a").isSuccess)
+        val generationA = sessionRepo.accountGeneration
+
+        val aSetPaused = CompletableDeferred<Unit>()
+        val aTogglePaused = CompletableDeferred<Unit>()
+        val releaseA = CompletableDeferred<Unit>()
+        var aLockAttempts = 0
+        val gatedSessionRepo = object : SessionRepository by sessionRepo {
+            override suspend fun <T> runIfCurrentAccount(
+                expectedGeneration: Long,
+                block: suspend () -> T,
+            ): T? {
+                if (expectedGeneration == generationA) {
+                    val attempt = ++aLockAttempts
+                    if (attempt == 1) aSetPaused.complete(Unit) else aTogglePaused.complete(Unit)
+                    releaseA.await()
+                }
+                return sessionRepo.runIfCurrentAccount(expectedGeneration, block)
+            }
+        }
+        val repo = WatchedMasksRepositoryImpl(
+            store = store,
+            tokenStorage = tokenStorage,
+            sessionRepository = gatedSessionRepo,
+            watchSettings = FakeWatchSettings(WatchInterval.THIRTY_MINUTES),
+            syncScheduler = scheduler,
+            ioDispatcher = dispatcher,
+        )
+
+        val setAJob = launch {
+            repo.setWatched("mask-a-1", true, Instant.ofEpochMilli(100L))
+        }
+        aSetPaused.await()
+
+        var toggleAResult = true
+        val toggleAJob = launch {
+            toggleAResult = repo.toggleWatched("mask-a-2", Instant.ofEpochMilli(150L))
+        }
+        aTogglePaused.await()
+
+        // While A's writes are paused after capturing ownerA + generationA, account B signs in
+        // and adds a watched mask (creating B's store entry and scheduling B's periodic sync).
+        assertTrue(sessionRepo.signIn("token-b").isSuccess)
+        repo.setWatched("mask-b", true, Instant.ofEpochMilli(200L))
+        val cancelsBeforeRelease = scheduler.cancelCalls
+        val schedulesBeforeRelease = scheduler.scheduledIntervals.size
+        assertEquals(1, schedulesBeforeRelease)
+
+        releaseA.complete(Unit)
+        setAJob.join()
+        toggleAJob.join()
+
+        assertFalse("Stale A toggleWatched must be refused", toggleAResult)
+        assertEquals(
+            "Account B's watched masks must not be overwritten by delayed A writes",
+            mapOf("mask-b" to 200L),
+            repo.currentWatermarks(),
+        )
+        assertEquals(
+            "Delayed A writes must not cancel B's schedule",
+            cancelsBeforeRelease,
+            scheduler.cancelCalls,
+        )
+        assertEquals(
+            "Delayed A writes must not reschedule work",
+            schedulesBeforeRelease,
+            scheduler.scheduledIntervals.size,
+        )
     }
 }

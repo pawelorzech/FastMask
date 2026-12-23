@@ -36,8 +36,24 @@ interface WatchedMasksRepository {
         expectedGeneration: Long,
         block: suspend () -> T,
     ): T? = if (isCurrentAccount(expectedOwner, expectedGeneration)) block() else null
-    suspend fun setWatched(id: String, watched: Boolean, lastMessageAt: Instant? = null)
-    suspend fun toggleWatched(id: String, lastMessageAt: Instant? = null): Boolean
+    suspend fun <T> runIfCurrentAccountEmpty(
+        expectedOwner: String,
+        expectedGeneration: Long,
+        block: suspend () -> T,
+    ): T? = runIfCurrentAccount(expectedOwner, expectedGeneration) {
+        if (currentWatermarks().isEmpty()) block() else null
+    }
+    suspend fun setWatched(
+        id: String,
+        watched: Boolean,
+        lastMessageAt: Instant? = null,
+        expectedGeneration: Long? = null,
+    )
+    suspend fun toggleWatched(
+        id: String,
+        lastMessageAt: Instant? = null,
+        expectedGeneration: Long? = null,
+    ): Boolean
     suspend fun updateWatermarksAndPrune(updatedWatermarks: Map<String, Long>, validIds: Set<String>)
     suspend fun updateWatermarksAndPruneForAccount(
         expectedOwner: String,

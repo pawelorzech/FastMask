@@ -84,9 +84,14 @@ class MaskedEmailListViewModel @Inject constructor(
             runSuspendCatching { watchedMasksRepository.prune(nonArchivedIds) }
         },
         onDestroyed = { id ->
+            val generation = sessionRepository.accountGeneration
             viewModelScope.launch(QuietWriteFailure) {
                 pinnedMasksRepository.setPinned(id, pinned = false)
-                watchedMasksRepository.setWatched(id, watched = false)
+                watchedMasksRepository.setWatched(
+                    id = id,
+                    watched = false,
+                    expectedGeneration = generation,
+                )
             }
         },
     )
@@ -203,12 +208,17 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun archiveMask(email: MaskedEmail) {
         if (email.state == EmailState.DELETED) return
+        val generation = sessionRepository.accountGeneration
         clearMutationError()
         viewModelScope.launch {
             maskedEmailRepository.archiveMaskedEmail(email.id).fold(
                 onSuccess = {
                     viewModelScope.launch(QuietWriteFailure) {
-                        watchedMasksRepository.setWatched(email.id, watched = false)
+                        watchedMasksRepository.setWatched(
+                            id = email.id,
+                            watched = false,
+                            expectedGeneration = generation,
+                        )
                     }
                     _events.send(MaskedEmailListEvent.MaskArchived(id = email.id, previousState = email.state))
                 },

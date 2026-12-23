@@ -44,7 +44,7 @@ class WatchedMaskSyncEngine @Inject constructor(
             ?: return WatchSyncOutcome.SUCCESS
 
         if (snapshot.watermarks.isEmpty()) {
-            watchedMasksRepository.runIfCurrentAccount(snapshot.owner, snapshot.generation) {
+            watchedMasksRepository.runIfCurrentAccountEmpty(snapshot.owner, snapshot.generation) {
                 syncScheduler.cancel()
             }
             return WatchSyncOutcome.SUCCESS
