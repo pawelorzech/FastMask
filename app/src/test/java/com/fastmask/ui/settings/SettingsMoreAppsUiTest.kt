@@ -33,7 +33,7 @@ class SettingsMoreAppsUiTest {
                     state = SettingsUiState(),
                     snackbarHostState = remember { SnackbarHostState() },
                     onAction = {},
-                    versionName = "1.20.0",
+                    versionName = "1.21.0",
                 )
             }
         }
@@ -45,7 +45,7 @@ class SettingsMoreAppsUiTest {
 
         val moreAppsTitle = composeRule.activity.getString(R.string.more_apps_title)
         val expectedSummary = composeRule.activity.getString(R.string.more_apps_summary, 13)
-        val footer = composeRule.activity.getString(R.string.settings_footer, "1.20.0")
+        val footer = composeRule.activity.getString(R.string.settings_footer, "1.21.0")
 
         composeRule.onNodeWithText(moreAppsTitle).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(expectedSummary).assertIsDisplayed()
@@ -96,7 +96,7 @@ class SettingsMoreAppsUiTest {
                     state = SettingsUiState(),
                     snackbarHostState = remember { SnackbarHostState() },
                     onAction = {},
-                    versionName = "1.20.0",
+                    versionName = "1.21.0",
                 )
             }
         }

@@ -7,8 +7,8 @@ permalink: /privacy.html
 
 # Privacy Policy
 
-**Last updated: 2026-12-21**
-**Effective date: 2026-12-21**
+**Last updated: 2026-12-23**
+**Effective date: 2026-12-23**
 
 This Privacy Policy explains how the FastMask Android application ("FastMask", "the app", "we", "our") handles your personal information. FastMask is an unofficial, open‑source client for [Fastmail](https://www.fastmail.com) masked email addresses. It is not affiliated with or endorsed by Fastmail Pty Ltd.
 
@@ -31,6 +31,7 @@ FastMask processes only the minimum data needed to function as a Fastmail masked
 | **Fastmail API token** | Locally on your device, encrypted via Android `EncryptedSharedPreferences` (AES‑256‑GCM for values, AES‑256‑SIV for keys) | To authenticate JMAP API calls to `api.fastmail.com` on your behalf |
 | **Masked email addresses, descriptions, domain/URL associations, activity timestamps** | On Fastmail's servers, which remain the source of truth, plus a snapshot on your device — encrypted with a Keystore‑backed key, the same protection the API token gets — so your list is readable without a network connection. The snapshot answers only to the account that wrote it and is deleted when you log out (see § 6). A CSV export, if you make one, is described below | To display, create, edit, and search your masked emails, and to show them offline |
 | **Addresses shown on the home screen widget** (only if you switch on **Settings → Show addresses in widget**, off by default) | Up to five recent active masked addresses with their labels, drawn by your launcher (the home screen app). Once drawn, that text is held by Android's widget service and the launcher, outside FastMask's encrypted storage | To show and copy recent masks from the home screen. Without the switch the widget only creates new masks and shows no address. Nothing is shown while app lock is on or after you log out |
+| **Pinned and watched masks** (only if you pin or watch a mask) | Locally on your device via Android `DataStore`: the identifiers of those masks and, for watched masks, the time of the last message already seen | To keep pinned masks at the top and to notify you about new mail on watched masks. While you watch at least one mask, the app checks `api.fastmail.com` in the background, every 15 minutes to 3 hours depending on your setting. Nothing is sent to the developer |
 | **Selected language** | Locally on your device via Android `DataStore` | To remember your language preference between sessions |
 | **App preferences (accent theme, app-lock on/off)** | Locally on your device via Android `DataStore` | To remember your personalization choices |
 | **FastMask Pro entitlement** | Locally on your device via Android `DataStore` — a status flag plus a SHA‑256 digest of the Google Play purchase token (never the token itself, never payment data) | To keep Pro features working offline; Google Play remains the source of truth and is re-checked at every app start |
@@ -129,6 +130,8 @@ We may update this policy from time to time. Material changes will be announced 
 **Change on 2026-12-21:** crash reports are now also sent to a self‑hosted error tracker (GlitchTip) run by the developer at `errors.orzech.me` in Germany (EU), only to find and fix bugs: stack trace, device model, Android and app version and build identifier, no user or installation identifier, no IP address stored, deleted after 30 days. The same Settings switch turns it off. It applies from the FastMask version that ships this change.
 
 **Change on 2026-12-21 (widget):** FastMask gained a home screen widget that creates new masks. An optional list of recent addresses on it is off until you switch it on. No new data leaves your device to the developer or any server. It applies from the FastMask version that ships the widget.
+
+**Change on 2026-12-23 (watched masks):** you can now watch a mask and get a notification when it receives mail. While you watch at least one mask, the app asks `api.fastmail.com` in the background, every 15 minutes to 3 hours, whether new mail arrived. The lists of pinned and watched masks stay on your device. No new data goes to the developer. It applies from FastMask 1.21.0.
 
 ## 11. Open Source
 

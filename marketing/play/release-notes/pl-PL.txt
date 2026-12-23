@@ -1,9 +1,8 @@
-Nowości w 1.20.0
+Nowości w 1.21.0
 
-• Przycisk + od razu otwiera formularz maski
-• Po wylogowaniu zaczynasz od ekranu logowania
-• Archiwizacja nie pyta już dwa razy
-• Odblokowanie pokazuje postęp
-• Powiadomienia szybkiej maski działają po restarcie aplikacji
-• Szybsza lista
-• Raporty o awariach (jeśli włączone) trafiają teraz też do mojego własnego systemu w UE. Bez danych osobowych, kasowane po 30 dniach.
+• Widżet: tworzysz nową maskę z ekranu głównego, bez otwierania apki
+• Obserwuj maskę, a dostaniesz powiadomienie, gdy przyjdzie na nią poczta (zwykle raz dziennie). Spam? Wyłączysz ją od razu
+• Zamień maskę: nowy adres z tymi samymi danymi, a stary możesz wstrzymać
+• Adres na pełnym ekranie: łatwo go przeliterować albo dać do zeskanowania jako kod QR
+• Przypnij najczęściej używane maski na górze listy
+• Porządek masek: znajdziesz nieużywane i zdublowane, żeby je usunąć

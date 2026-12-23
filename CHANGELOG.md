@@ -6,8 +6,25 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.21.0] — 2026-12-23
+
 ### Added
-- Home screen widget that creates a new mask. Listing and copying recent addresses on it is opt-in (Settings, off by default) and never happens while app lock is on.
+- **Home screen widget.** Tap "New mask" to create an address without opening the app; it lands on your clipboard. Turn on "Show addresses in widget" in Settings and make the widget bigger to see recent masks and copy them. Addresses are hidden by default, and always while app lock is on.
+- **Watched masks.** Tap "Watch" on a mask and FastMask notifies you when mail arrives on it, so you notice when a shop starts spamming or leaks your address. You can turn the mask off from the notification. FastMask checks every 15 minutes to 3 hours; you choose in Settings. Fastmail seems to record only the first message of the day for each mask, so expect about one alert a day per mask, not one per email.
+- **Rotate a mask.** When an address starts getting spam, replace it with a new one that keeps the same site and note. The old one can be paused right away or kept working while you change your address on the site.
+- **Full-screen address.** Show a mask in large text, spelled out letter by letter for reading over the phone, or as a QR code someone can scan. Works offline.
+- **Pinned masks.** Keep the masks you use most at the top of the list, with a filter that shows only them.
+- **Mask hygiene.** Finds masks that never got mail, have no note or site, share a site with another mask, or have been quiet for over 180 days, so you can clean them up together.
+- **Swipe actions.** Swipe a mask right to turn it on or off and left to archive it. You can change both in Settings.
+- **Custom mask shortcut.** A Quick Settings tile and a home screen shortcut open the create form, so you can choose a prefix first.
+
+### Changed
+- Edit a mask's note, site and URL directly on its screen, without a separate edit mode.
+- After you turn a mask off or archive it, "Undo" appears once Fastmail has confirmed the change.
+- Clearer descriptions for screen readers.
+
+### Build
+- `versionCode` 47 → 48, `versionName` "1.20.0" → "1.21.0".
 
 ## [1.19.0] — 2026-12-20
 

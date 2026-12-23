@@ -1,9 +1,8 @@
-What's new in 1.20.0
+What's new in 1.21.0
 
-• The + button opens the create form right away
-• Signed out, you start on the sign-in screen
-• Archiving no longer asks twice
-• Unlocking shows progress
-• Quick Mask notifications survive an app restart
-• Faster list
-• Crash reports (if on) now also go to my own error tracker in the EU. No personal data, deleted after 30 days.
+• Widget: create a mask from your home screen without opening the app
+• Watch a mask to get notified when mail arrives (about once a day). If it's spam, turn the mask off right there
+• Rotate a mask: get a fresh address with the same details and pause the old one
+• Show an address full screen: spell it out letter by letter or let someone scan a QR code
+• Pin the masks you use most to the top
+• Mask hygiene finds unused and duplicate masks so you can clean them up
