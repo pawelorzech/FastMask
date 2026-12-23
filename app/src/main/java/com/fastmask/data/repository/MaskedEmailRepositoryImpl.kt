@@ -61,6 +61,8 @@ class MaskedEmailRepositoryImpl @Inject constructor(
     )
     override val changes: Flow<MaskedEmailChange> = _changes.asSharedFlow()
 
+    override val cachedSnapshotUpdates: Flow<Unit> = cache.snapshotUpdates
+
     private fun emitChange(change: MaskedEmailChange) {
         if (!_changes.tryEmit(change)) {
             // Buffer is full under a slow collector: deliver FullRefresh once space opens

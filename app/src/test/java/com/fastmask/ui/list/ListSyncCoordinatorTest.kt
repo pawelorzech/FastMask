@@ -76,7 +76,7 @@ class ListSyncCoordinatorTest {
             coordinator.start()
             advanceUntilIdle()
 
-            assertEquals(listOf("new", "mid", "old"), coordinator.emailsFlow.value.map { it.id })
+            assertEquals(listOf("new", "mid", "old"), coordinator.emailsFlow.value.emails.map { it.id })
             assertFalse(uiState.value.isLoading)
             assertNull(uiState.value.error)
             assertEquals(1, epochRefreshes)
@@ -141,7 +141,7 @@ class ListSyncCoordinatorTest {
             gate.complete(Unit)
             advanceUntilIdle()
 
-            assertEquals(listOf("m3", "m2"), coordinator.emailsFlow.value.map { it.id })
+            assertEquals(listOf("m3", "m2"), coordinator.emailsFlow.value.emails.map { it.id })
         }
     }
 
@@ -167,7 +167,7 @@ class ListSyncCoordinatorTest {
             advanceUntilIdle()
 
             assertEquals(2, repo.getCalls)
-            assertEquals(setOf("m1", "m2"), coordinator.emailsFlow.value.map { it.id }.toSet())
+            assertEquals(setOf("m1", "m2"), coordinator.emailsFlow.value.emails.map { it.id }.toSet())
         }
     }
 
@@ -191,7 +191,7 @@ class ListSyncCoordinatorTest {
             coordinator.start()
             advanceUntilIdle()
 
-            assertEquals(listOf("cached-1"), coordinator.emailsFlow.value.map { it.id })
+            assertEquals(listOf("cached-1"), coordinator.emailsFlow.value.emails.map { it.id })
             assertEquals(cachedTime, uiState.value.cachedAt)
             assertNull(uiState.value.error)
 
@@ -225,7 +225,7 @@ class ListSyncCoordinatorTest {
             coordinator.start()
             advanceUntilIdle()
 
-            assertEquals(listOf("cached-1"), coordinator.emailsFlow.value.map { it.id })
+            assertEquals(listOf("cached-1"), coordinator.emailsFlow.value.emails.map { it.id })
             assertEquals(cachedTime, uiState.value.cachedAt)
             assertNotNull(uiState.value.error)
             assertEquals(UiErrorAction.RETRY, uiState.value.error?.action)
@@ -293,7 +293,7 @@ class ListSyncCoordinatorTest {
             coordinator.start()
             advanceUntilIdle()
             assertEquals(1, repo.getCalls)
-            assertEquals(listOf("m1", "m2", "m3"), coordinator.emailsFlow.value.map { it.id })
+            assertEquals(listOf("m1", "m2", "m3"), coordinator.emailsFlow.value.emails.map { it.id })
 
             repo.emitChange(
                 MaskedEmailChange.BatchUpserted(
@@ -306,10 +306,10 @@ class ListSyncCoordinatorTest {
             advanceUntilIdle()
 
             assertEquals(1, repo.getCalls)
-            assertEquals(listOf("m1", "m2", "m3"), coordinator.emailsFlow.value.map { it.id })
-            assertEquals(EmailState.DISABLED, coordinator.emailsFlow.value[0].state)
-            assertEquals(EmailState.ENABLED, coordinator.emailsFlow.value[1].state)
-            assertEquals(EmailState.DELETED, coordinator.emailsFlow.value[2].state)
+            assertEquals(listOf("m1", "m2", "m3"), coordinator.emailsFlow.value.emails.map { it.id })
+            assertEquals(EmailState.DISABLED, coordinator.emailsFlow.value.emails[0].state)
+            assertEquals(EmailState.ENABLED, coordinator.emailsFlow.value.emails[1].state)
+            assertEquals(EmailState.DELETED, coordinator.emailsFlow.value.emails[2].state)
         }
     }
 
@@ -330,7 +330,7 @@ class ListSyncCoordinatorTest {
 
             coordinator.start()
             advanceUntilIdle()
-            assertEquals(listOf("m2", "m1"), coordinator.emailsFlow.value.map { it.id })
+            assertEquals(listOf("m2", "m1"), coordinator.emailsFlow.value.emails.map { it.id })
 
             val m1Bumped = m1.copy(state = EmailState.DISABLED, lastMessageAt = t3)
             val m3New = mask("m3", state = EmailState.ENABLED, createdAt = t2, lastMessageAt = t2.plusSeconds(10))
@@ -338,7 +338,7 @@ class ListSyncCoordinatorTest {
             advanceUntilIdle()
 
             assertEquals(1, repo.getCalls)
-            assertEquals(listOf("m1", "m3", "m2"), coordinator.emailsFlow.value.map { it.id })
+            assertEquals(listOf("m1", "m3", "m2"), coordinator.emailsFlow.value.emails.map { it.id })
         }
     }
 
@@ -375,9 +375,9 @@ class ListSyncCoordinatorTest {
             gate.complete(Unit)
             advanceUntilIdle()
 
-            assertEquals(listOf("m2", "m1"), coordinator.emailsFlow.value.map { it.id })
-            assertEquals(EmailState.DISABLED, coordinator.emailsFlow.value[0].state)
-            assertEquals(EmailState.DELETED, coordinator.emailsFlow.value[1].state)
+            assertEquals(listOf("m2", "m1"), coordinator.emailsFlow.value.emails.map { it.id })
+            assertEquals(EmailState.DISABLED, coordinator.emailsFlow.value.emails[0].state)
+            assertEquals(EmailState.DELETED, coordinator.emailsFlow.value.emails[1].state)
         }
     }
 
@@ -394,6 +394,95 @@ class ListSyncCoordinatorTest {
         assertEquals(listOf("m3", "m1", "m2"), result.map { it.id })
         assertEquals(EmailState.DISABLED, result[1].state)
         assertEquals(EmailState.ENABLED, initial.first().state)
+    }
+
+    @Test
+    fun `emailsFlow version increments monotonically on fetch and delta changes`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1", state = EmailState.ENABLED, createdAt = t1, lastMessageAt = t1)
+            val m2 = mask("m2", state = EmailState.ENABLED, createdAt = t2, lastMessageAt = t2)
+            val m3 = mask("m3", state = EmailState.ENABLED, createdAt = t3, lastMessageAt = t3)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+            )
+
+            assertEquals(0L, coordinator.emailsFlow.value.version)
+
+            coordinator.start()
+            advanceUntilIdle()
+            assertEquals(1L, coordinator.emailsFlow.value.version)
+
+            repo.emitChange(MaskedEmailChange.Upserted(m3))
+            advanceUntilIdle()
+            assertEquals(2L, coordinator.emailsFlow.value.version)
+
+            repo.emitChange(MaskedEmailChange.BatchUpserted(listOf(m1.copy(state = EmailState.DISABLED))))
+            advanceUntilIdle()
+            assertEquals(3L, coordinator.emailsFlow.value.version)
+
+            repo.emitChange(MaskedEmailChange.Destroyed("m2"))
+            advanceUntilIdle()
+            assertEquals(4L, coordinator.emailsFlow.value.version)
+
+            // Destroying an absent id leaves the list and version unchanged.
+            repo.emitChange(MaskedEmailChange.Destroyed("missing"))
+            advanceUntilIdle()
+            assertEquals(4L, coordinator.emailsFlow.value.version)
+
+            repo.emails = listOf(m1, m3, mask("m4", createdAt = t3, lastMessageAt = t3))
+            coordinator.refreshMaskedEmails()
+            advanceUntilIdle()
+            assertEquals(5L, coordinator.emailsFlow.value.version)
+        }
+    }
+
+    @Test
+    fun `applyFetchedEmails awaits current version even when reconciled matches current emailsFlow content`() = runTest {
+        withScope { scope ->
+            val fetchGate = CompletableDeferred<Unit>()
+            val awaitGate = CompletableDeferred<Unit>()
+            val awaitedVersions = mutableListOf<Long>()
+            val m1 = mask("m1", state = EmailState.ENABLED, createdAt = t1, lastMessageAt = t1)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1))
+            repo.beforeGet = { fetchGate.await() }
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+                awaitEmailsApplied = { targetVersion ->
+                    awaitedVersions.add(targetVersion)
+                    awaitGate.await()
+                },
+            )
+
+            coordinator.start()
+            runCurrent()
+            assertTrue(uiState.value.isLoading)
+
+            // Delta arrives during fetch and sets _emailsFlow to the exact same content the fetch will reconcile to.
+            repo.emitChange(MaskedEmailChange.Upserted(m1))
+            runCurrent()
+            assertEquals(1L, coordinator.emailsFlow.value.version)
+
+            // Complete fetch: reconciled equals current _emailsFlow.value.emails, yet isLoading must wait for version 1.
+            fetchGate.complete(Unit)
+            runCurrent()
+            assertEquals(listOf(1L), awaitedVersions)
+            assertTrue(uiState.value.isLoading)
+
+            awaitGate.complete(Unit)
+            advanceUntilIdle()
+            assertFalse(uiState.value.isLoading)
+        }
     }
 
     @Test
@@ -460,7 +549,7 @@ class ListSyncCoordinatorTest {
             gate.complete(Unit)
             advanceUntilIdle()
             assertTrue("Expected pendingDeltas reconciliation to run on defaultDispatcher", bgDispatches.get() >= 1)
-            assertEquals(listOf("m3", "m2", "m1"), coordinator.emailsFlow.value.map { it.id })
+            assertEquals(listOf("m3", "m2", "m1"), coordinator.emailsFlow.value.emails.map { it.id })
 
             // Emit BatchUpserted and verify it runs on defaultDispatcher.
             bgDispatches.set(0)
@@ -468,7 +557,7 @@ class ListSyncCoordinatorTest {
             repo.emitChange(MaskedEmailChange.BatchUpserted(listOf(m1Bumped)))
             advanceUntilIdle()
             assertTrue("Expected BatchUpserted to run on defaultDispatcher", bgDispatches.get() >= 1)
-            assertEquals(listOf("m1", "m3", "m2"), coordinator.emailsFlow.value.map { it.id })
+            assertEquals(listOf("m1", "m3", "m2"), coordinator.emailsFlow.value.emails.map { it.id })
         }
     }
 
@@ -502,7 +591,7 @@ class ListSyncCoordinatorTest {
             // Initial load populates existing displayed data.
             coordinator.start()
             advanceUntilIdle()
-            assertEquals(listOf("m2", "m1"), coordinator.emailsFlow.value.map { it.id })
+            assertEquals(listOf("m2", "m1"), coordinator.emailsFlow.value.emails.map { it.id })
             assertEquals(listOf("m2", "m1"), uiState.value.emails.map { it.id })
 
             // Start a gated refresh that will fail on the no-cache/error path.
@@ -535,9 +624,9 @@ class ListSyncCoordinatorTest {
             heldTasks.clear()
             advanceUntilIdle()
 
-            assertEquals(listOf("m2", "m1"), coordinator.emailsFlow.value.map { it.id })
-            assertEquals(EmailState.DELETED, coordinator.emailsFlow.value[0].state)
-            assertEquals(EmailState.DISABLED, coordinator.emailsFlow.value[1].state)
+            assertEquals(listOf("m2", "m1"), coordinator.emailsFlow.value.emails.map { it.id })
+            assertEquals(EmailState.DELETED, coordinator.emailsFlow.value.emails[0].state)
+            assertEquals(EmailState.DISABLED, coordinator.emailsFlow.value.emails[1].state)
         }
     }
 }

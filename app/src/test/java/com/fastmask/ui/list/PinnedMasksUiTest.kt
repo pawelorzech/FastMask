@@ -361,25 +361,25 @@ class PinnedMasksUiTest {
         val u1 = mask("u1", state = EmailState.ENABLED, createdAt = now, lastMessageAt = now)
         val u2 = mask("u2", state = EmailState.ENABLED, createdAt = now, lastMessageAt = now)
 
-        assertNull(findMaskItemIndex(emptyList(), "u1@fastmail.com"))
+        assertNull(findMaskListItemIndex(emptyList(), "u1@fastmail.com"))
 
         // With titled sections: [demo-banner(0), Pinned header(1), p1(2), p2(3), Today header(4), u1(5), u2(6)]
         val titledSections = listOf(
             MaskListSection(key = "pinned", titleRes = R.string.list_section_pinned, items = listOf(p1, p2)),
             MaskListSection(key = "time-TODAY", titleRes = R.string.list_section_today, items = listOf(u1, u2)),
         )
-        assertEquals(2, findMaskItemIndex(titledSections, "p1@fastmail.com"))
-        assertEquals(3, findMaskItemIndex(titledSections, "p2@fastmail.com"))
-        assertEquals(5, findMaskItemIndex(titledSections, "u1@fastmail.com"))
-        assertEquals(6, findMaskItemIndex(titledSections, "u2@fastmail.com"))
-        assertNull(findMaskItemIndex(titledSections, "missing@fastmail.com"))
+        assertEquals(2, findMaskListItemIndex(titledSections, "p1@fastmail.com"))
+        assertEquals(3, findMaskListItemIndex(titledSections, "p2@fastmail.com"))
+        assertEquals(5, findMaskListItemIndex(titledSections, "u1@fastmail.com"))
+        assertEquals(6, findMaskListItemIndex(titledSections, "u2@fastmail.com"))
+        assertNull(findMaskListItemIndex(titledSections, "missing@fastmail.com"))
 
         // With flat section (titleRes == null): [demo-banner(0), u1(1), u2(2)]
         val flatSections = listOf(
             MaskListSection(key = "flat", titleRes = null, items = listOf(u1, u2)),
         )
-        assertEquals(1, findMaskItemIndex(flatSections, "u1@fastmail.com"))
-        assertEquals(2, findMaskItemIndex(flatSections, "u2@fastmail.com"))
+        assertEquals(1, findMaskListItemIndex(flatSections, "u1@fastmail.com"))
+        assertEquals(2, findMaskListItemIndex(flatSections, "u2@fastmail.com"))
     }
 
     @Test
