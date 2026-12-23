@@ -94,7 +94,9 @@ class FakeWatchedMasksRepository(
     override suspend fun updateWatermarksAndPrune(
         updatedWatermarks: Map<String, Long>,
         validIds: Set<String>,
+        expectedGeneration: Long?,
     ) {
+        if (expectedGeneration != null && expectedGeneration != currentGeneration) return
         updateWatermarksAndPruneCalls++
         lastUpdatedWatermarks = updatedWatermarks
         lastPrunedValidIds = validIds
@@ -138,7 +140,8 @@ class FakeWatchedMasksRepository(
         return WatchSyncClaimResult(applied = true, claimedIds = claimed)
     }
 
-    override suspend fun prune(validIds: Set<String>) {
+    override suspend fun prune(validIds: Set<String>, expectedGeneration: Long?) {
+        if (expectedGeneration != null && expectedGeneration != currentGeneration) return
         pruneCalls++
         lastPrunedValidIds = validIds
         state.update { current -> current.filterKeys { it in validIds } }

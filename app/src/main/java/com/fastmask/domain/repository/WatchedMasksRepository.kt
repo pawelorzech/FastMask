@@ -54,13 +54,20 @@ interface WatchedMasksRepository {
         lastMessageAt: Instant? = null,
         expectedGeneration: Long? = null,
     ): Boolean
-    suspend fun updateWatermarksAndPrune(updatedWatermarks: Map<String, Long>, validIds: Set<String>)
+    suspend fun updateWatermarksAndPrune(
+        updatedWatermarks: Map<String, Long>,
+        validIds: Set<String>,
+        expectedGeneration: Long? = null,
+    )
     suspend fun updateWatermarksAndPruneForAccount(
         expectedOwner: String,
         expectedGeneration: Long,
         updatedWatermarks: Map<String, Long>,
         validIds: Set<String>,
     ): WatchSyncClaimResult
-    suspend fun prune(validIds: Set<String>)
+    suspend fun prune(
+        validIds: Set<String>,
+        expectedGeneration: Long? = null,
+    )
     suspend fun clear()
 }

@@ -4,9 +4,36 @@ package com.fastmask.ui.list
 
 import androidx.lifecycle.SavedStateHandle
 import com.fastmask.R
+import android.content.Context
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.fastmask.data.api.JmapApi
+import com.fastmask.data.local.ExportCache
+import com.fastmask.data.local.MaskedEmailCache
+import com.fastmask.data.local.PinnedMasksStore
+import com.fastmask.data.local.TokenStorage
+import com.fastmask.data.local.WatchedMasksStore
+import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
+import com.fastmask.data.repository.WatchedMasksRepositoryImpl
+import com.fastmask.data.session.SessionRepositoryImpl
+import com.fastmask.data.session.SessionStore
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.model.WatchInterval
+import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeSwipeActionSetting
+import com.fastmask.testutil.FakeWatchSettings
+import com.fastmask.testutil.FakeWatchedMaskAlertNotifier
+import com.fastmask.testutil.FakeWatchedMaskSyncScheduler
+import com.fastmask.testutil.FakeWidgetSetting
+import io.mockk.coEvery
+import io.mockk.coJustRun
+import io.mockk.every
+import io.mockk.justRun
+import io.mockk.mockk
+import java.io.File
+import java.nio.file.Files
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.flowOf
 import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.CachedMasks
@@ -2273,5 +2300,123 @@ class MaskedEmailListViewModelTest {
         collector.cancel()
 
         assertEquals(listOf(ListContentMode.LOADING, ListContentMode.EMPTY), observedModes)
+    }
+
+    @Test
+    fun `fresh list prune delayed across account switch preserves B watch and schedule`() = runTest {
+        val tempDir = Files.createTempDirectory("list-vm-gated-prune").toFile()
+        try {
+            val dispatcher = mainDispatcherRule.dispatcher
+            var storedToken: String? = null
+            val tokenStorage = mockk<TokenStorage> {
+                every { hasToken() } answers { storedToken != null }
+                every { getToken() } answers { storedToken }
+                every { saveToken(any()) } answers { storedToken = firstArg() }
+                every { clearToken() } answers { storedToken = null }
+            }
+            val jmapApi = mockk<JmapApi> {
+                justRun { clearSession() }
+                coEvery { getSession(any()) } returns Result.success(mockk(relaxed = true))
+            }
+            var storedDemo = false
+            val sessionStore = mockk<SessionStore> {
+                coEvery { isDemo() } answers { storedDemo }
+                coEvery { startDemo() } answers { storedDemo = true }
+                coEvery { endDemo() } answers { storedDemo = false }
+                every { tutorialCompleted } returns flowOf(false)
+                coJustRun { completeTutorial() }
+            }
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = backgroundScope,
+                produceFile = { File(tempDir, "watched.preferences_pb") },
+            )
+            val store = WatchedMasksStore(dataStore)
+            val scheduler = FakeWatchedMaskSyncScheduler()
+            val notifier = FakeWatchedMaskAlertNotifier()
+            val cacheDir = File(tempDir, "export-cache").apply { mkdirs() }
+            val mockContext = mockk<Context> { every { this@mockk.cacheDir } returns cacheDir }
+            val sessionRepo = SessionRepositoryImpl(
+                tokenStorage = tokenStorage,
+                jmapApi = jmapApi,
+                store = sessionStore,
+                demoRepository = DemoMaskedEmailRepositoryImpl(),
+                exportCache = ExportCache(mockContext, dispatcher),
+                maskCache = mockk<MaskedEmailCache>(relaxed = true),
+                pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true),
+                watchedMasksStore = store,
+                watchedMaskSyncScheduler = scheduler,
+                watchedMaskAlertNotifier = notifier,
+                widgetSetting = FakeWidgetSetting(),
+                ioDispatcher = dispatcher,
+            )
+            val watchedRepo = WatchedMasksRepositoryImpl(
+                store = store,
+                tokenStorage = tokenStorage,
+                sessionRepository = sessionRepo,
+                watchSettings = FakeWatchSettings(WatchInterval.THIRTY_MINUTES),
+                syncScheduler = scheduler,
+                ioDispatcher = dispatcher,
+            )
+
+            assertTrue(sessionRepo.signIn("token-a").isSuccess)
+            watchedRepo.setWatched("mask-a", true, t1)
+
+            val pinnedPrunePaused = CompletableDeferred<Unit>()
+            val releasePinnedPrune = CompletableDeferred<Unit>()
+            val delegatePinned = FakePinnedMasksRepository()
+            val gatedPinnedRepo = object : PinnedMasksRepository by delegatePinned {
+                override suspend fun prune(validIds: Set<String>) {
+                    pinnedPrunePaused.complete(Unit)
+                    releasePinnedPrune.await()
+                    delegatePinned.prune(validIds)
+                }
+            }
+
+            val repo = FakeMaskedEmailRepository(emails = listOf(mask("mask-a", createdAt = t1)))
+            val viewModel = MaskedEmailListViewModel(
+                maskedEmailRepository = repo,
+                sessionRepository = sessionRepo,
+                maskSortSetting = FakeMaskSortSetting(),
+                pinnedMasksRepository = gatedPinnedRepo,
+                watchedMasksRepository = watchedRepo,
+                swipeActionSetting = FakeSwipeActionSetting(),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = dispatcher,
+            )
+
+            // Wait until account A's onFreshFetch is suspended inside pinnedMasksRepository.prune,
+            // right before watchedMasksRepository.prune runs with A's nonArchivedIds.
+            runCurrent()
+            pinnedPrunePaused.await()
+
+            // Account B signs in and adds its own watch while A's onFreshFetch is paused.
+            assertTrue(sessionRepo.signIn("token-b").isSuccess)
+            watchedRepo.setWatched("mask-b", true, t2)
+            val cancelsBeforeRelease = scheduler.cancelCalls
+            val schedulesBeforeRelease = scheduler.scheduledIntervals.size
+            assertEquals(mapOf("mask-b" to t2.toEpochMilli()), watchedRepo.currentWatermarks())
+
+            // Release A's stale onFreshFetch; its generation-bound watch prune must be rejected.
+            releasePinnedPrune.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(
+                "Account B's watched mask must survive delayed account A fresh-fetch prune",
+                mapOf("mask-b" to t2.toEpochMilli()),
+                watchedRepo.currentWatermarks(),
+            )
+            assertEquals(
+                "Delayed account A fresh-fetch prune must not cancel account B's schedule",
+                cancelsBeforeRelease,
+                scheduler.cancelCalls,
+            )
+            assertEquals(
+                schedulesBeforeRelease,
+                scheduler.scheduledIntervals.size,
+            )
+            assertFalse(viewModel.uiState.value.isLoading)
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 }

@@ -178,20 +178,26 @@ class WatchedMasksRepositoryImpl @Inject constructor(
     override suspend fun updateWatermarksAndPrune(
         updatedWatermarks: Map<String, Long>,
         validIds: Set<String>,
+        expectedGeneration: Long?,
     ) {
         when (sessionRepository.current()) {
-            Session.DEMO -> demoWatched.update { current ->
-                if (current.isEmpty()) return@update current
-                val next = LinkedHashMap<String, Long>(current.size)
-                for ((id, existing) in current) {
-                    if (id !in validIds) continue
-                    val proposed = updatedWatermarks[id]
-                    next[id] = if (proposed != null) maxOf(existing, proposed) else existing
+            Session.DEMO -> {
+                if (expectedGeneration != null && sessionRepository.accountGeneration != expectedGeneration) {
+                    return
                 }
-                next
+                demoWatched.update { current ->
+                    if (current.isEmpty()) return@update current
+                    val next = LinkedHashMap<String, Long>(current.size)
+                    for ((id, existing) in current) {
+                        if (id !in validIds) continue
+                        val proposed = updatedWatermarks[id]
+                        next[id] = if (proposed != null) maxOf(existing, proposed) else existing
+                    }
+                    next
+                }
             }
             Session.ACCOUNT -> {
-                val generation = sessionRepository.accountGeneration
+                val generation = expectedGeneration ?: sessionRepository.accountGeneration
                 val owner = withContext(ioDispatcher) { currentOwner() } ?: return
                 runIfCurrentAccount(owner, generation) {
                     val storeResult = withContext(ioDispatcher) {
@@ -207,7 +213,7 @@ class WatchedMasksRepositoryImpl @Inject constructor(
                 }
             }
             Session.SIGNED_OUT -> {
-                val generation = sessionRepository.accountGeneration
+                val generation = expectedGeneration ?: sessionRepository.accountGeneration
                 sessionRepository.runIfNotAccount(generation) {
                     syncScheduler.cancel()
                 }
@@ -240,8 +246,12 @@ class WatchedMasksRepositoryImpl @Inject constructor(
         )
     } ?: WatchSyncClaimResult(applied = false, claimedIds = emptySet())
 
-    override suspend fun prune(validIds: Set<String>) {
-        updateWatermarksAndPrune(updatedWatermarks = emptyMap(), validIds = validIds)
+    override suspend fun prune(validIds: Set<String>, expectedGeneration: Long?) {
+        updateWatermarksAndPrune(
+            updatedWatermarks = emptyMap(),
+            validIds = validIds,
+            expectedGeneration = expectedGeneration,
+        )
     }
 
     override suspend fun clear() {

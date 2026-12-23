@@ -33,7 +33,8 @@ internal class ListSyncCoordinator(
     private val clockMillis: () -> Long,
     private val onRefreshMinuteEpoch: () -> Unit = {},
     private val awaitEmailsApplied: (suspend (Long) -> Unit)? = null,
-    private val onFreshFetch: suspend (List<MaskedEmail>) -> Unit = {},
+    private val currentAccountGeneration: () -> Long = { 0L },
+    private val onFreshFetch: suspend (List<MaskedEmail>, Long) -> Unit = { _, _ -> },
     private val onDestroyed: (String) -> Unit = {},
 ) {
     private val _emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = emptyList()))
@@ -145,6 +146,7 @@ internal class ListSyncCoordinator(
         cachedAt: Instant?,
         userInitiated: Boolean,
         error: UiError? = null,
+        fetchGeneration: Long = currentAccountGeneration(),
     ) {
         val reconciledDeltas = mutableListOf<PendingDelta>()
         val initialDeltas = if (pendingDeltas.isEmpty()) {
@@ -172,7 +174,7 @@ internal class ListSyncCoordinator(
             }
         }
         fetchInFlight = false
-        if (cachedAt == null) onFreshFetch(reconciled)
+        if (cachedAt == null) onFreshFetch(reconciled, fetchGeneration)
         onRefreshMinuteEpoch()
         reconciledDeltas.forEach { it.reconciled = true }
         val targetVersion = _emailsFlow.updateAndGet { current ->
@@ -203,9 +205,15 @@ internal class ListSyncCoordinator(
 
     private suspend fun fetchOnce(userInitiated: Boolean) {
         try {
+            val fetchGeneration = currentAccountGeneration()
             maskedEmailRepository.getMaskedEmails().fold(
                 onSuccess = { emails ->
-                    applyFetchedEmails(emails, cachedAt = null, userInitiated = userInitiated)
+                    applyFetchedEmails(
+                        emails,
+                        cachedAt = null,
+                        userInitiated = userInitiated,
+                        fetchGeneration = fetchGeneration,
+                    )
                 },
                 onFailure = { error ->
                     lastFetchStartedAt = null

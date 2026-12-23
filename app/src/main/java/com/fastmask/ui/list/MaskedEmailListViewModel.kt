@@ -76,12 +76,18 @@ class MaskedEmailListViewModel @Inject constructor(
         awaitEmailsApplied = { targetVersion ->
             derivationPipeline.appliedEmailsVersion.first { it >= targetVersion }
         },
-        onFreshFetch = { emails ->
+        currentAccountGeneration = { sessionRepository.accountGeneration },
+        onFreshFetch = { emails, fetchGeneration ->
             val validIds = emails.mapTo(HashSet(emails.size)) { it.id }
             val nonArchivedIds = emails.filter { it.state != EmailState.DELETED }
                 .mapTo(HashSet(emails.size)) { it.id }
             runSuspendCatching { pinnedMasksRepository.prune(validIds) }
-            runSuspendCatching { watchedMasksRepository.prune(nonArchivedIds) }
+            runSuspendCatching {
+                watchedMasksRepository.prune(
+                    validIds = nonArchivedIds,
+                    expectedGeneration = fetchGeneration,
+                )
+            }
         },
         onDestroyed = { id ->
             val generation = sessionRepository.accountGeneration
