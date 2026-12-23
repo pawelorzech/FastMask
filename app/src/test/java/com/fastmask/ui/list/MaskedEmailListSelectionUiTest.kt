@@ -15,7 +15,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.isPopup
@@ -112,7 +112,7 @@ class MaskedEmailListSelectionUiTest {
         composeRule.onNodeWithTag("selection_top_bar").assertIsDisplayed()
         composeRule.onNodeWithTag("bulk_action_bar").assertIsDisplayed()
         composeRule.onNodeWithText("1 selected").assertIsDisplayed()
-        composeRule.onNodeWithText("m1@fastmail.com").assertIsSelected()
+        composeRule.onNodeWithText("m1@fastmail.com").assertIsOn()
 
         // Tap second row toggles selection instead of opening detail.
         composeRule.onNodeWithText("m2@fastmail.com").assertIsDisplayed().performClick()

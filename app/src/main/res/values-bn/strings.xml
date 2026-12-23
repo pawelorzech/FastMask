@@ -268,6 +268,8 @@
     <string name="share_requires_sign_in">এই লিঙ্কের জন্য মাস্ক তৈরি করতে FastMask-এ সাইন ইন করুন।</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">চলছে…</string>
+    <string name="state_expanded">প্রসারিত</string>
+    <string name="state_collapsed">সঙ্কুচিত</string>
     <string name="email_list_result_count">মাস্ক: %1$d/%2$d</string>
     <!-- In-app updates -->
     <string name="update_ready_title">আপডেট প্রস্তুত</string>

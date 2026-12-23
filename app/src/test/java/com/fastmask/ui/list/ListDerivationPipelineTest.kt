@@ -381,6 +381,62 @@ class ListDerivationPipelineTest {
     }
 
     @Test
+    fun `computes hygieneReport on defaultDispatcher and updates reactively after mutations`() = runTest {
+        withScope { scope ->
+            val now = Instant.parse("2026-06-15T12:00:00Z")
+            val emailsFlow = MutableStateFlow(
+                VersionedEmails(
+                    version = 0L,
+                    emails = listOf(
+                        mask("p1", state = EmailState.PENDING, forDomain = "a.com", createdAt = now.minusSeconds(86_400L)),
+                        mask("u1", state = EmailState.ENABLED, forDomain = null, description = null, createdAt = now.minusSeconds(60)),
+                        mask("d1", state = EmailState.ENABLED, forDomain = "https://dup.com", createdAt = now.minusSeconds(200 * 86_400L)),
+                        mask("d2", state = EmailState.ENABLED, forDomain = "http://www.dup.com", createdAt = now.minusSeconds(10 * 86_400L)),
+                    ),
+                ),
+            )
+            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(SavedStateHandle()))
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                clockMillis = { now.toEpochMilli() },
+            )
+
+            pipeline.start()
+            advanceUntilIdle()
+
+            val initialSummary = uiState.value.hygieneSummary
+            assertEquals(1, initialSummary.pendingCount)
+            assertEquals(1, initialSummary.unlabeledCount)
+            assertEquals(1, initialSummary.duplicateDomainCount)
+            assertEquals(2, initialSummary.duplicateMaskCount)
+            assertEquals(1, initialSummary.dormantCount)
+
+            // Simulate mutating p1 to DISABLED and labeling u1.
+            emailsFlow.value = VersionedEmails(
+                version = 1L,
+                emails = listOf(
+                    mask("p1", state = EmailState.DISABLED, forDomain = "a.com", createdAt = now.minusSeconds(86_400L)),
+                    mask("u1", state = EmailState.ENABLED, forDomain = "labeled.com", description = "Note", createdAt = now.minusSeconds(60)),
+                    mask("d1", state = EmailState.DELETED, forDomain = "https://dup.com", createdAt = now.minusSeconds(200 * 86_400L)),
+                    mask("d2", state = EmailState.ENABLED, forDomain = "http://www.dup.com", createdAt = now.minusSeconds(10 * 86_400L)),
+                ),
+            )
+            advanceUntilIdle()
+
+            val updatedSummary = uiState.value.hygieneSummary
+            assertEquals(0, updatedSummary.pendingCount)
+            assertEquals(0, updatedSummary.unlabeledCount)
+            assertEquals(0, updatedSummary.duplicateDomainCount)
+            assertEquals(0, updatedSummary.dormantCount)
+        }
+    }
+
+    @Test
     fun `minute ticks emit zero updates and zero dispatches for non-time sorts`() = runTest {
         withScope { scope ->
             val base = Instant.parse("2026-06-15T12:00:00Z")
@@ -448,6 +504,223 @@ class ListDerivationPipelineTest {
             advanceTimeBy(MaskedEmailListViewModel.MINUTE_MS)
             runCurrent()
             assertEquals(MaskTimeSection.THIS_WEEK.titleRes, uiState.value.sections.first().titleRes)
+
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun `enabled mask just under 180 days becomes dormant across cutoff without email emission on non-date and date sorts`() = runTest {
+        for (sortField in listOf(MaskSortField.SITE_DOMAIN, MaskSortField.LAST_ACTIVITY)) {
+            withScope { scope ->
+                val base = Instant.parse("2026-06-15T12:00:00Z")
+                val startTime = testScheduler.currentTime
+                val clockMillis = { base.toEpochMilli() + (testScheduler.currentTime - startTime) }
+                val thresholdSeconds = com.fastmask.domain.hygiene.MaskHygieneAnalyzer.DORMANT_THRESHOLD_DAYS * 86_400L
+                val nearDormant = mask(
+                    id = "near-dormant",
+                    state = EmailState.ENABLED,
+                    forDomain = "example.com",
+                    createdAt = base.minusSeconds(thresholdSeconds - 30L),
+                    lastMessageAt = null,
+                )
+                val emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = listOf(nearDormant)))
+                val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(SavedStateHandle()))
+                val pipeline = ListDerivationPipeline(
+                    scope = scope,
+                    emailsFlow = emailsFlow,
+                    uiState = uiState,
+                    maskSortSetting = FakeMaskSortSetting(MaskSort(sortField, sortField.defaultDirection)),
+                    savedStateHandle = SavedStateHandle(),
+                    defaultDispatcher = mainDispatcherRule.dispatcher,
+                    clockMillis = clockMillis,
+                )
+
+                pipeline.start()
+                val collector = scope.launch { uiState.collect {} }
+                runCurrent()
+
+                assertEquals("Expected non-dormant initially for $sortField", 0, uiState.value.hygieneSummary.dormantCount)
+
+                // Advance virtual clock just before the 30s cutoff: still non-dormant.
+                advanceTimeBy(30_000L)
+                runCurrent()
+                assertEquals("Expected non-dormant at exact 180d boundary for $sortField", 0, uiState.value.hygieneSummary.dormantCount)
+
+                // Advance 1ms past the strict 180-day cutoff without any emailsFlow emission.
+                advanceTimeBy(1L)
+                runCurrent()
+                assertEquals(
+                    "Expected dormant transition without email emission for $sortField",
+                    listOf("near-dormant"),
+                    uiState.value.hygieneReport.dormant.map { it.id },
+                )
+                assertEquals(1, uiState.value.hygieneSummary.dormantCount)
+
+                collector.cancel()
+            }
+        }
+    }
+
+    @Test
+    fun `refreshHygieneIfDue recomputes after wall-clock jump across cutoff and does zero work before deadline`() = runTest {
+        withScope { scope ->
+            val base = Instant.parse("2026-06-15T12:00:00Z")
+            var nowMs = base.toEpochMilli()
+            val dispatches = AtomicInteger(0)
+            val countingDispatcher = object : CoroutineDispatcher() {
+                private val delegate = StandardTestDispatcher(testScheduler)
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    dispatches.incrementAndGet()
+                    delegate.dispatch(context, block)
+                }
+            }
+            val thresholdSeconds = com.fastmask.domain.hygiene.MaskHygieneAnalyzer.DORMANT_THRESHOLD_DAYS * 86_400L
+            val nearDormant = mask(
+                id = "near-dormant",
+                state = EmailState.ENABLED,
+                forDomain = "example.com",
+                createdAt = base.minusSeconds(thresholdSeconds - 86_400L),
+                lastMessageAt = null,
+            )
+            val emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = listOf(nearDormant)))
+            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(SavedStateHandle()))
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING)),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = countingDispatcher,
+                clockMillis = { nowMs },
+            )
+
+            pipeline.start()
+            runCurrent()
+            assertEquals(0, uiState.value.hygieneSummary.dormantCount)
+
+            // Before the deadline, refreshHygieneIfDue must be a zero-dispatch no-op.
+            dispatches.set(0)
+            nowMs = base.plusSeconds(3_600L).toEpochMilli()
+            pipeline.refreshHygieneIfDue()
+            runCurrent()
+            assertEquals(0, dispatches.get())
+            assertEquals(0, uiState.value.hygieneSummary.dormantCount)
+
+            // Simulate wall clock jumping past 180 days (e.g. device sleep + resume / sheet open) without email emission.
+            nowMs = base.plusSeconds(2 * 86_400L).toEpochMilli()
+            pipeline.refreshHygieneIfDue()
+            runCurrent()
+            assertEquals(listOf("near-dormant"), uiState.value.hygieneReport.dormant.map { it.id })
+            assertEquals(1, uiState.value.hygieneSummary.dormantCount)
+        }
+    }
+
+    @Test
+    fun `dormancy deadline timer stays armed after backward wall-clock jump while continuously subscribed`() = runTest {
+        withScope { scope ->
+            val base = Instant.parse("2026-06-15T12:00:00Z")
+            val startTime = testScheduler.currentTime
+            var wallClockOffsetMs = 0L
+            val clockMillis = { base.toEpochMilli() + (testScheduler.currentTime - startTime) + wallClockOffsetMs }
+            val thresholdSeconds = com.fastmask.domain.hygiene.MaskHygieneAnalyzer.DORMANT_THRESHOLD_DAYS * 86_400L
+            val nearDormant = mask(
+                id = "near-dormant",
+                state = EmailState.ENABLED,
+                forDomain = "example.com",
+                createdAt = base.minusSeconds(thresholdSeconds - 30L),
+                lastMessageAt = null,
+            )
+            val emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = listOf(nearDormant)))
+            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(SavedStateHandle()))
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING)),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                clockMillis = clockMillis,
+            )
+
+            pipeline.start()
+            val collector = scope.launch { uiState.collect {} }
+            runCurrent()
+            assertEquals(0, uiState.value.hygieneSummary.dormantCount)
+
+            // 10s into the 30s+1ms delay, device wall clock steps backward by 60s while continuously subscribed.
+            advanceTimeBy(10_000L)
+            runCurrent()
+            wallClockOffsetMs -= 60_000L
+
+            // Original delay finishes at monotonic +30_001ms, when wall time is 29_999ms before the initial start.
+            advanceTimeBy(20_001L)
+            runCurrent()
+            assertEquals(0, uiState.value.hygieneSummary.dormantCount)
+
+            // Advance to exact 180-day boundary under the adjusted clock (59_999ms later): still non-dormant.
+            advanceTimeBy(59_999L)
+            runCurrent()
+            assertEquals(0, uiState.value.hygieneSummary.dormantCount)
+
+            // Advance 1ms past the rescheduled cutoff with no email emissions, no minute ticks, and no resubscribe.
+            advanceTimeBy(1L)
+            runCurrent()
+            assertEquals(listOf("near-dormant"), uiState.value.hygieneReport.dormant.map { it.id })
+            assertEquals(1, uiState.value.hygieneSummary.dormantCount)
+
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun `dormancy deadline timer avoids busy loop on frozen clock and fires once clock resumes`() = runTest {
+        withScope { scope ->
+            val base = Instant.parse("2026-06-15T12:00:00Z")
+            var nowMs = base.toEpochMilli()
+            var clockCalls = 0
+            val thresholdSeconds = com.fastmask.domain.hygiene.MaskHygieneAnalyzer.DORMANT_THRESHOLD_DAYS * 86_400L
+            val nearDormant = mask(
+                id = "near-dormant",
+                state = EmailState.ENABLED,
+                forDomain = "example.com",
+                createdAt = base.minusSeconds(thresholdSeconds),
+                lastMessageAt = null,
+            )
+            val emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = listOf(nearDormant)))
+            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(SavedStateHandle()))
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING)),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                clockMillis = {
+                    clockCalls++
+                    nowMs
+                },
+            )
+
+            pipeline.start()
+            val collector = scope.launch { uiState.collect {} }
+            runCurrent()
+            assertEquals(0, uiState.value.hygieneSummary.dormantCount)
+
+            // Clock is frozen 1ms before the strict cutoff; advancing 5s should retry at bounded intervals, not every 1ms.
+            val callsBeforeFreeze = clockCalls
+            advanceTimeBy(5_000L)
+            runCurrent()
+            val callsDuringFreeze = clockCalls - callsBeforeFreeze
+            assertEquals(0, uiState.value.hygieneSummary.dormantCount)
+            assert(callsDuringFreeze <= 15) { "Expected bounded retries on frozen clock, got $callsDuringFreeze clock calls" }
+
+            // Once wall clock advances 1ms past the cutoff, the still-armed timer triggers the dormancy transition.
+            nowMs = base.toEpochMilli() + 1L
+            advanceTimeBy(1_000L)
+            runCurrent()
+            assertEquals(listOf("near-dormant"), uiState.value.hygieneReport.dormant.map { it.id })
+            assertEquals(1, uiState.value.hygieneSummary.dormantCount)
 
             collector.cancel()
         }

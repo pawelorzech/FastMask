@@ -26,4 +26,22 @@
     <string name="list_section_pinned">已置顶</string>
     <string name="action_pin">置顶</string>
     <string name="action_unpin">取消置顶</string>
+    <string name="list_hygiene_title">掩码整理</string>
+    <string name="list_hygiene_action_description">掩码健康检查</string>
+    <string name="list_hygiene_action_state_findings">%1$d 项待处理</string>
+    <string name="list_hygiene_action_state_clean">未发现问题</string>
+    <string name="list_hygiene_bucket_pending">待激活</string>
+    <string name="list_hygiene_bucket_unlabeled">未标记</string>
+    <string name="list_hygiene_bucket_duplicates">重复域名</string>
+    <string name="list_hygiene_bucket_dormant">长期闲置</string>
+    <string name="list_hygiene_bucket_chip_label">%1$s (%2$d)</string>
+    <string name="list_hygiene_bucket_pending_desc">从未收到邮件，按最早创建排序。</string>
+    <string name="list_hygiene_bucket_unlabeled_desc">缺少域名和备注的掩码。</string>
+    <string name="list_hygiene_bucket_duplicates_desc">多个掩码共用同一个域名。</string>
+    <string name="list_hygiene_bucket_dormant_desc">超过 180 天无活动的启用掩码。</string>
+    <string name="list_hygiene_empty_bucket">这里没有需要清理的掩码。</string>
+    <string name="list_hygiene_select_mask_cd">选择 %1$s</string>
+    <string name="list_hygiene_open_mask_cd">打开 %1$s</string>
+    <string name="list_hygiene_selected_state">已选择</string>
+    <string name="list_hygiene_not_selected_state">未选择</string>
 </resources>
