@@ -53,6 +53,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +62,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -116,23 +118,32 @@ fun MaskedEmailDetailScreen(
     onNavigateToSettings: () -> Unit = {},
     showBackButton: Boolean = true,
     showDemoBanner: Boolean = true,
+    onRotated: (RotationNotice) -> Unit = {},
+    pendingRotationNotice: RotationNotice? = null,
+    onRotationNoticeConsumed: (RotationNotice) -> Unit = {},
+    onCopyEmail: ((String) -> Boolean)? = null,
     viewModel: MaskedEmailDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val shownEmailId = viewModel.emailId
     val snackbarHostState = remember { SnackbarHostState() }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { }
+    val coroutineScope = rememberCoroutineScope()
+    val copyEmail: (String) -> Boolean = onCopyEmail ?: { addr -> copyToClipboard(context, addr) }
 
     val isDirty = uiState.hasChanges
     val onBack = rememberDiscardChangesGuard(isDirty, onLeave = onNavigateBack)
     // The X next to the edit fields: closing edit mode drops the draft, so confirm like Back does.
     // Tied to the mask it was opened for, since this screen outlives selection changes.
     var discardEditsForId by rememberSaveable { mutableStateOf<String?>(null) }
+    var discardForRotateId by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(shownEmailId, isDirty) {
         if (discardEditsForId != null && (discardEditsForId != shownEmailId || !isDirty)) discardEditsForId = null
+        if (discardForRotateId != null && (discardForRotateId != shownEmailId || !isDirty)) discardForRotateId = null
     }
     if (discardEditsForId != null && discardEditsForId == shownEmailId && isDirty) {
         DiscardChangesDialog(
@@ -141,6 +152,16 @@ fun MaskedEmailDetailScreen(
                 viewModel.discardEdits()
             },
             onDismiss = { discardEditsForId = null },
+        )
+    }
+    if (discardForRotateId != null && discardForRotateId == shownEmailId && isDirty) {
+        DiscardChangesDialog(
+            onConfirm = {
+                discardForRotateId = null
+                viewModel.discardEdits()
+                viewModel.openRotateSheet()
+            },
+            onDismiss = { discardForRotateId = null },
         )
     }
 
@@ -160,7 +181,60 @@ fun MaskedEmailDetailScreen(
 
     val updatedMessage = stringResource(R.string.email_detail_updated)
     val noAppForLinkMessage = stringResource(R.string.error_no_app_for_link)
+    val undoLabel = stringResource(R.string.list_undo)
+    val pauseOldLabel = stringResource(R.string.email_detail_rotate_pause_old_action)
+    val rotatePausedCopiedMsg = stringResource(R.string.email_detail_rotate_paused_copied)
+    val rotatePausedMsg = stringResource(R.string.email_detail_rotate_paused)
+    val rotateKeptCopiedMsg = stringResource(R.string.email_detail_rotate_kept_copied)
+    val rotateKeptMsg = stringResource(R.string.email_detail_rotate_kept)
+    val rotatePartialCopiedMsg = stringResource(R.string.email_detail_rotate_partial_copied)
+    val rotatePartialMsg = stringResource(R.string.email_detail_rotate_partial)
+    val oldMaskPausedMsg = stringResource(R.string.email_detail_rotate_old_paused)
+    val oldMaskRestoredMsg = stringResource(R.string.email_detail_rotate_old_restored)
+    val oldMaskRestoreFailedMsg = stringResource(R.string.email_detail_rotate_error_restore)
+    val oldMaskPauseFailedMsg = stringResource(R.string.email_detail_rotate_error_pause_old)
     val currentOnArchived by rememberUpdatedState(onArchived)
+    val currentOnRotated by rememberUpdatedState(onRotated)
+    val currentCopyEmail by rememberUpdatedState(copyEmail)
+    val currentOnRotationNoticeConsumed by rememberUpdatedState(onRotationNoticeConsumed)
+
+    LaunchedEffect(pendingRotationNotice, shownEmailId) {
+        val notice = pendingRotationNotice ?: return@LaunchedEffect
+        if (notice.newEmailId != shownEmailId) return@LaunchedEffect
+        currentOnRotationNoticeConsumed(notice)
+        coroutineScope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            when {
+                notice.oldMaskPauseFailed -> {
+                    val result = snackbarHostState.showSnackbar(
+                        message = if (notice.copied) rotatePartialCopiedMsg else rotatePartialMsg,
+                        actionLabel = pauseOldLabel,
+                        duration = SnackbarDuration.Long,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        viewModel.retryPauseOldMask(notice.oldEmailId, notice.oldPreviousState)
+                    }
+                }
+                notice.oldMaskPaused -> {
+                    val canUndo = notice.oldPreviousState != EmailState.DISABLED
+                    val result = snackbarHostState.showSnackbar(
+                        message = if (notice.copied) rotatePausedCopiedMsg else rotatePausedMsg,
+                        actionLabel = if (canUndo) undoLabel else null,
+                        duration = if (canUndo) SnackbarDuration.Long else SnackbarDuration.Short,
+                    )
+                    if (canUndo && result == SnackbarResult.ActionPerformed) {
+                        viewModel.undoRotatePause(notice.oldEmailId, notice.oldPreviousState)
+                    }
+                }
+                else -> {
+                    snackbarHostState.showSnackbar(
+                        message = if (notice.copied) rotateKeptCopiedMsg else rotateKeptMsg,
+                        duration = SnackbarDuration.Short,
+                    )
+                }
+            }
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -186,6 +260,62 @@ fun MaskedEmailDetailScreen(
                 is MaskedEmailDetailEvent.OpenNotificationSettings -> {
                     if (!openDetailNotificationSettings(context)) {
                         launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
+                    }
+                }
+                is MaskedEmailDetailEvent.Rotated -> {
+                    val copied = currentCopyEmail(event.newEmailAddress)
+                    if (copied) {
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    }
+                    currentOnRotated(
+                        RotationNotice(
+                            newEmailId = event.newEmailId,
+                            newEmailAddress = event.newEmailAddress,
+                            oldEmailId = event.oldEmailId,
+                            oldPreviousState = event.oldPreviousState,
+                            oldMaskPaused = event.oldMaskPaused,
+                            oldMaskPauseFailed = event.oldMaskPauseFailed,
+                            copied = copied,
+                        ),
+                    )
+                }
+                is MaskedEmailDetailEvent.OldMaskRestored -> {
+                    coroutineScope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(oldMaskRestoredMsg, duration = SnackbarDuration.Short)
+                    }
+                }
+                is MaskedEmailDetailEvent.OldMaskRestoreFailed -> {
+                    coroutineScope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        snackbarHostState.showSnackbar(oldMaskRestoreFailedMsg, duration = SnackbarDuration.Short)
+                    }
+                }
+                is MaskedEmailDetailEvent.OldMaskPaused -> {
+                    coroutineScope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        val canUndo = event.previousState != EmailState.DISABLED
+                        val result = snackbarHostState.showSnackbar(
+                            message = oldMaskPausedMsg,
+                            actionLabel = if (canUndo) undoLabel else null,
+                            duration = if (canUndo) SnackbarDuration.Long else SnackbarDuration.Short,
+                        )
+                        if (canUndo && result == SnackbarResult.ActionPerformed) {
+                            viewModel.undoRotatePause(event.oldEmailId, event.previousState)
+                        }
+                    }
+                }
+                is MaskedEmailDetailEvent.OldMaskPauseFailed -> {
+                    coroutineScope.launch {
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        val result = snackbarHostState.showSnackbar(
+                            message = oldMaskPauseFailedMsg,
+                            actionLabel = pauseOldLabel,
+                            duration = SnackbarDuration.Long,
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            viewModel.retryPauseOldMask(event.oldEmailId, event.previousState)
+                        }
                     }
                 }
             }
@@ -218,7 +348,14 @@ fun MaskedEmailDetailScreen(
         onCloseEditing = {
             if (isDirty) discardEditsForId = viewModel.emailId else viewModel.discardEdits()
         },
-        onCopyEmail = { addr -> copyToClipboard(context, addr) },
+        onCopyEmail = copyEmail,
+        onRotateClick = {
+            if (isDirty) discardForRotateId = viewModel.emailId else viewModel.openRotateSheet()
+        },
+        onSelectRotateMode = viewModel::selectRotateMode,
+        onConfirmRotate = viewModel::confirmRotate,
+        onDismissRotate = viewModel::dismissRotateSheet,
+        onDismissRotateError = viewModel::dismissRotateError,
         onArchiveClick = viewModel::delete,
     )
 }
@@ -246,6 +383,11 @@ internal fun MaskedEmailDetailContent(
     onTogglePin: () -> Unit = {},
     onToggleWatch: () -> Unit = {},
     onOpenWatchSettings: () -> Unit = {},
+    onRotateClick: () -> Unit = {},
+    onSelectRotateMode: (RotateOldMaskMode) -> Unit = {},
+    onConfirmRotate: () -> Unit = {},
+    onDismissRotate: () -> Unit = {},
+    onDismissRotateError: () -> Unit = {},
 ) {
     val scrollState = rememberScrollState()
     val revealPx = with(LocalDensity.current) { TITLE_REVEAL_SCROLL_DP.dp.toPx() }
@@ -277,6 +419,18 @@ internal fun MaskedEmailDetailContent(
             email = email,
             onCopyEmail = onCopyEmail,
             onDismiss = { presentedEmailId = null },
+        )
+    }
+
+    if (uiState.rotation.isOpen && email != null) {
+        RotateMaskBottomSheet(
+            email = email,
+            rotationState = uiState.rotation,
+            onSelectMode = onSelectRotateMode,
+            onConfirm = onConfirmRotate,
+            onDismiss = onDismissRotate,
+            onDismissError = onDismissRotateError,
+            onReauthenticate = onReauthenticate,
         )
     }
 
@@ -385,6 +539,7 @@ internal fun MaskedEmailDetailContent(
                             onCloseEditing = onCloseEditing,
                             onCopyEmail = onCopyEmail,
                             onPresent = { presentedEmailId = readyEmail.id },
+                            onRotateClick = onRotateClick,
                             onArchiveClick = onArchiveClick,
                         )
                     }
@@ -415,13 +570,14 @@ private fun DetailBody(
     onCloseEditing: () -> Unit,
     onCopyEmail: (String) -> Boolean,
     onPresent: () -> Unit,
+    onRotateClick: () -> Unit,
     onArchiveClick: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
     val motion = rememberMotion()
     val editing = uiState.isEditing
     val saving = uiState.updateOperation == MaskedEmailDetailUpdate.SAVE_CHANGES
-    val busy = uiState.isUpdating || uiState.isDeleting
+    val busy = uiState.isUpdating || uiState.isDeleting || uiState.isRotating
 
     // Keyed by mask: the pane keeps this composable alive across selection changes, and "Copied"
     // (and its timer) must not carry over to the next mask.
@@ -465,19 +621,23 @@ private fun DetailBody(
             StatusControl(
                 state = email.state,
                 toggling = uiState.updateOperation == MaskedEmailDetailUpdate.TOGGLE_STATE,
-                busy = uiState.isUpdating || uiState.isDeleting,
+                busy = busy,
                 onEnable = onEnable,
                 onDisable = onDisable,
             )
             PresentButton(onClick = onPresent)
             if (email.state != EmailState.DELETED) {
+                RotateButton(
+                    enabled = !busy,
+                    onClick = onRotateClick,
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     PinButton(
                         pinned = uiState.isPinned,
-                        enabled = !uiState.isDeleting,
+                        enabled = !uiState.isDeleting && !uiState.isRotating,
                         onClick = {
                             haptic.performHapticFeedback(
                                 if (uiState.isPinned) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
@@ -488,7 +648,7 @@ private fun DetailBody(
                     )
                     WatchButton(
                         watching = uiState.isWatched,
-                        enabled = !uiState.isDeleting,
+                        enabled = !uiState.isDeleting && !uiState.isRotating,
                         onClick = {
                             haptic.performHapticFeedback(
                                 if (uiState.isWatched) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
@@ -541,7 +701,7 @@ private fun DetailBody(
                     onClick = {
                         if (editing) onCloseEditing() else onStartEditing()
                     },
-                    enabled = !uiState.isUpdating && !uiState.isDeleting,
+                    enabled = !busy,
                     shapes = IconButtonDefaults.shapes(),
                 ) {
                     AnimatedContent(
@@ -629,7 +789,7 @@ private fun DetailBody(
         ) {
             EditActions(
                 saving = saving,
-                busy = uiState.isUpdating || uiState.isDeleting,
+                busy = busy,
                 canSave = uiState.hasChanges,
                 onCancel = onCloseEditing,
                 onSave = onSaveChanges,
@@ -644,7 +804,7 @@ private fun DetailBody(
         ) {
             ArchiveButton(
                 deleting = uiState.isDeleting,
-                enabled = !uiState.isUpdating && !uiState.isDeleting,
+                enabled = !busy,
                 onClick = onArchiveClick,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp),
             )

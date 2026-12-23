@@ -1,0 +1,308 @@
+package com.fastmask.ui.list
+
+import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.core.app.ApplicationProvider
+import com.fastmask.R
+import com.fastmask.domain.hygiene.MaskHygieneAnalyzer
+import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.UpdateMaskedEmailParams
+import com.fastmask.testutil.FakeMaskSortSetting
+import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakePinnedMasksRepository
+import com.fastmask.testutil.FakeSessionRepository
+import com.fastmask.testutil.FakeSwipeActionSetting
+import com.fastmask.testutil.FakeWatchedMasksRepository
+import com.fastmask.testutil.mask
+import com.fastmask.ui.theme.FastMaskTheme
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.Instant
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp")
+class MaskHygieneBottomSheetUiTest {
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private fun string(@StringRes id: Int, vararg args: Any): String =
+        ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
+
+    @Test
+    fun hygieneSheetShowsCountsGroupsDuplicatesNavigatesToDetailAndExposesSemantics() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val masks = listOf(
+            mask("p1", email = "pending@fastmail.com", state = EmailState.PENDING, forDomain = "pending.com", createdAt = now.minusSeconds(20 * 86_400L)),
+            mask("u1", email = "blank@fastmail.com", state = EmailState.ENABLED, forDomain = null, description = null, createdAt = now.minusSeconds(60)),
+            mask("dup1", email = "shop1@fastmail.com", state = EmailState.ENABLED, forDomain = "https://www.shop.com", createdAt = now.minusSeconds(5 * 86_400L)),
+            mask("dup2", email = "shop2@fastmail.com", state = EmailState.ENABLED, forDomain = "http://shop.com", createdAt = now.minusSeconds(6 * 86_400L)),
+            mask("dorm1", email = "old@fastmail.com", state = EmailState.ENABLED, forDomain = "old.com", createdAt = now.minusSeconds(200 * 86_400L)),
+        )
+        val report = MaskHygieneAnalyzer.analyze(masks, now)
+        var openedId: String? = null
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskHygieneSheetContent(
+                    report = report,
+                    isBulkUpdating = false,
+                    isOffline = false,
+                    onOpenMask = { openedId = it.id },
+                    onBulkDisable = {},
+                    onBulkArchive = {},
+                    onClose = {},
+                )
+            }
+        }
+
+        // Bucket chips display accurate counts and TalkBack stateDescription.
+        composeRule.onNodeWithTag("hygiene_bucket_pending")
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, string(R.string.list_hygiene_selected_state)))
+        composeRule.onNodeWithText("Pending (1)").assertIsDisplayed()
+        composeRule.onNodeWithText("Unlabeled (1)").assertIsDisplayed()
+        composeRule.onNodeWithText("Duplicates (2)").assertIsDisplayed()
+        composeRule.onNodeWithText("Dormant (1)").assertIsDisplayed()
+
+        // Switch to Duplicates bucket and verify canonical host header + grouped rows.
+        composeRule.onNodeWithTag("hygiene_bucket_duplicate_domains").performClick()
+        composeRule.onNodeWithTag("hygiene_duplicate_host_shop.com").assertIsDisplayed()
+        composeRule.onNodeWithText("shop.com (2)").assertIsDisplayed()
+        composeRule.onNodeWithTag("hygiene_row_dup1").assertIsDisplayed()
+        composeRule.onNodeWithTag("hygiene_row_dup2").assertIsDisplayed()
+
+        // Tap a mask to navigate to its detail screen.
+        composeRule.onNodeWithTag("hygiene_row_dup1").performClick()
+        assertEquals("dup1", openedId)
+    }
+
+    @Test
+    fun offlineAuditSheetShowsHintAndDisablesBulkButtons() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val masks = listOf(
+            mask("p1", email = "pending@fastmail.com", state = EmailState.PENDING, forDomain = "pending.com", createdAt = now.minusSeconds(86_400L)),
+        )
+        val report = MaskHygieneAnalyzer.analyze(masks, now)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskHygieneSheetContent(
+                    report = report,
+                    isBulkUpdating = false,
+                    isOffline = true,
+                    onOpenMask = {},
+                    onBulkDisable = {},
+                    onBulkArchive = {},
+                    onClose = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("hygiene_checkbox_p1").performClick()
+        composeRule.onNodeWithTag("hygiene_offline_hint").assertIsDisplayed()
+        composeRule.onNodeWithTag("hygiene_bulk_disable").assertIsNotEnabled()
+        composeRule.onNodeWithTag("hygiene_bulk_archive").assertIsNotEnabled()
+    }
+
+    @Test
+    fun topBarOpensAuditSheetRunsBulkDisableAndUndoRestoresPreviousState() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("p1", email = "pending1@fastmail.com", state = EmailState.PENDING, forDomain = "one.com", createdAt = now.minusSeconds(10 * 86_400L)),
+                mask("p2", email = "pending2@fastmail.com", state = EmailState.PENDING, forDomain = "two.com", createdAt = now.minusSeconds(5 * 86_400L)),
+            ),
+        )
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = FakeSessionRepository(),
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = Dispatchers.Unconfined,
+        ).apply {
+            clockMillis = { now.toEpochMilli() }
+        }
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListScreen(
+                    onNavigateToCreate = {},
+                    onNavigateToDetail = {},
+                    onNavigateToSettings = {},
+                    onSignInFromBanner = {},
+                    onReauthenticate = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Hygiene action exposes contentDescription, stateDescription, and badge dot.
+        composeRule.onNodeWithContentDescription(string(R.string.list_hygiene_action_description))
+            .assertIsDisplayed()
+            .assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.StateDescription,
+                    string(R.string.list_hygiene_action_state_findings, 2),
+                ),
+            )
+        composeRule.onNodeWithTag("hygiene_audit_badge", useUnmergedTree = true).assertIsDisplayed()
+
+        // Open sheet, select all pending masks, and tap Turn off.
+        composeRule.onNodeWithTag("hygiene_audit_action").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_audit_sheet").assertIsDisplayed()
+        composeRule.onNodeWithTag("hygiene_select_all").performClick()
+        composeRule.onNodeWithTag("hygiene_bulk_disable").performClick()
+        composeRule.waitForIdle()
+
+        // Both masks were sent to repository as DISABLED and the existing Undo snackbar is visible.
+        assertEquals(
+            mapOf(
+                "p1" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                "p2" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+            ),
+            repo.lastBatchUpdates,
+        )
+        composeRule.onNodeWithText("2 masks disabled").assertIsDisplayed()
+
+        // Tapping Undo restores both masks to their prior PENDING state.
+        composeRule.onNodeWithText(string(R.string.list_undo)).performClick()
+        composeRule.waitForIdle()
+        assertEquals(
+            mapOf(
+                "p1" to UpdateMaskedEmailParams(state = EmailState.PENDING),
+                "p2" to UpdateMaskedEmailParams(state = EmailState.PENDING),
+            ),
+            repo.lastBatchUpdates,
+        )
+    }
+
+    @Test
+    fun auditSheetBulkArchiveConfirmsEmitsUndoSnackbarAndRestoresState() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("d1", email = "dormant@fastmail.com", state = EmailState.ENABLED, forDomain = "old.com", createdAt = now.minusSeconds(200 * 86_400L)),
+            ),
+        )
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = FakeSessionRepository(),
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = Dispatchers.Unconfined,
+        ).apply {
+            clockMillis = { now.toEpochMilli() }
+        }
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListScreen(
+                    onNavigateToCreate = {},
+                    onNavigateToDetail = {},
+                    onNavigateToSettings = {},
+                    onSignInFromBanner = {},
+                    onReauthenticate = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Open sheet (lands directly on Dormant bucket since it's the first non-empty bucket).
+        composeRule.onNodeWithTag("hygiene_audit_action").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_checkbox_d1").performClick()
+        composeRule.onNodeWithTag("hygiene_bulk_archive").performClick()
+        composeRule.waitForIdle()
+
+        // Confirm dialog appears; confirm archive.
+        composeRule.onNodeWithText("Archive 1 mask?").assertIsDisplayed()
+        composeRule.onNode(
+            hasText(string(R.string.email_detail_delete_confirm)) and !hasTestTag("hygiene_bulk_archive"),
+        ).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(listOf("d1"), repo.lastBatchArchiveIds)
+        composeRule.onNodeWithText("1 mask archived").assertIsDisplayed()
+
+        // Tap Undo to restore ENABLED state.
+        composeRule.onNodeWithText(string(R.string.list_undo)).performClick()
+        composeRule.waitForIdle()
+        assertEquals(
+            mapOf("d1" to UpdateMaskedEmailParams(state = EmailState.ENABLED)),
+            repo.lastBatchUpdates,
+        )
+    }
+
+    @Test
+    fun enteringSelectionModeClosesHygieneAuditSheet() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("p1", email = "pending1@fastmail.com", state = EmailState.PENDING, forDomain = "one.com", createdAt = now.minusSeconds(86_400L)),
+            ),
+        )
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = FakeSessionRepository(),
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = Dispatchers.Unconfined,
+        ).apply {
+            clockMillis = { now.toEpochMilli() }
+        }
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListScreen(
+                    onNavigateToCreate = {},
+                    onNavigateToDetail = {},
+                    onNavigateToSettings = {},
+                    onSignInFromBanner = {},
+                    onReauthenticate = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("hygiene_audit_action").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_audit_sheet").assertIsDisplayed()
+
+        composeRule.runOnIdle { viewModel.enterSelectionMode("p1") }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_audit_sheet").assertDoesNotExist()
+    }
+}

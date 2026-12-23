@@ -204,7 +204,7 @@ class CreatedMaskScrollAndRevealUiTest {
 
         composeRule.waitForIdle()
         assertEquals(EmailFilter.ALL, viewModel.uiState.value.selectedFilter)
-        assertEquals("", viewModel.uiState.value.searchQuery)
+        assertEquals("", viewModel.searchQuery.value)
         composeRule.onNodeWithText(newMask.email).assertIsDisplayed()
     }
 
@@ -260,14 +260,14 @@ class CreatedMaskScrollAndRevealUiTest {
         composeRule.waitForIdle()
 
         // Search query is preserved and new mask is hidden until Show all is tapped.
-        assertEquals("alpha", viewModel.uiState.value.searchQuery)
+        assertEquals("alpha", viewModel.searchQuery.value)
         composeRule.onNodeWithText(newMask.email).assertDoesNotExist()
 
         val showAllLabel = appContext.getString(R.string.email_list_show_all)
         composeRule.onNodeWithText(showAllLabel).assertIsDisplayed().performClick()
 
         composeRule.waitForIdle()
-        assertEquals("", viewModel.uiState.value.searchQuery)
+        assertEquals("", viewModel.searchQuery.value)
         assertEquals(EmailFilter.ALL, viewModel.uiState.value.selectedFilter)
         composeRule.onNodeWithText(newMask.email).assertIsDisplayed()
     }

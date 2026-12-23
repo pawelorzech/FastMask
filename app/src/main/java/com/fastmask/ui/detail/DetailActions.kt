@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PushPin
@@ -81,6 +82,22 @@ internal fun WatchButton(
         style = if (watching) MediumActionButtonStyle.Tonal else MediumActionButtonStyle.Outlined,
         enabled = enabled,
         labelModifier = Modifier.politeLiveRegion(),
+    )
+}
+
+@Composable
+internal fun RotateButton(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    MediumActionButton(
+        text = stringResource(R.string.action_rotate_mask),
+        icon = Icons.Filled.Autorenew,
+        onClick = onClick,
+        modifier = modifier,
+        style = MediumActionButtonStyle.Outlined,
+        enabled = enabled,
     )
 }
 
