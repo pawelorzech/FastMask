@@ -31,14 +31,14 @@ class SettingsQuickMaskNotificationsUiTest {
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
-                    state = SettingsViewState(
+                    state = SettingsUiState(
                         isPro = false,
                         quickMaskNotificationsEnabled = false,
                     ),
                     snackbarHostState = remember { SnackbarHostState() },
-                    callbacks = SettingsCallbacks(
-                        onQuickMaskNotificationsClick = { clicks++ },
-                    ),
+                    onAction = { action ->
+                        if (action is SettingsAction.QuickMaskNotificationsClicked) clicks++
+                    },
                 )
             }
         }
@@ -58,12 +58,12 @@ class SettingsQuickMaskNotificationsUiTest {
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
-                    state = SettingsViewState(
+                    state = SettingsUiState(
                         isPro = false,
                         quickMaskNotificationsEnabled = true,
                     ),
                     snackbarHostState = remember { SnackbarHostState() },
-                    callbacks = SettingsCallbacks(),
+                    onAction = {},
                 )
             }
         }
@@ -83,17 +83,21 @@ class SettingsQuickMaskNotificationsUiTest {
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
-                    state = SettingsViewState(
+                    state = SettingsUiState(),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    pinningCapabilities = QuickAccessPinningCapabilities(
                         canRequestAddTile = true,
                         canPinShortcut = true,
                         canPinWidget = true,
                     ),
-                    snackbarHostState = remember { SnackbarHostState() },
-                    callbacks = SettingsCallbacks(
-                        onAddQuickSettingsTileClick = { tileClicks++ },
-                        onPinShortcutClick = { shortcutClicks++ },
-                        onPinWidgetClick = { widgetClicks++ },
-                    ),
+                    onAction = { action ->
+                        when (action) {
+                            is SettingsAction.AddQuickSettingsTile -> tileClicks++
+                            is SettingsAction.PinShortcut -> shortcutClicks++
+                            is SettingsAction.PinWidget -> widgetClicks++
+                            else -> Unit
+                        }
+                    },
                 )
             }
         }
@@ -123,9 +127,11 @@ class SettingsQuickMaskNotificationsUiTest {
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
-                    state = SettingsViewState(),
+                    state = SettingsUiState(widgetShowAddresses = false),
                     snackbarHostState = remember { SnackbarHostState() },
-                    callbacks = SettingsCallbacks(onWidgetShowAddressesToggled = { choices += it }),
+                    onAction = { action ->
+                        if (action is SettingsAction.ToggleWidgetShowAddresses) choices += action.show
+                    },
                 )
             }
         }
@@ -141,13 +147,14 @@ class SettingsQuickMaskNotificationsUiTest {
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
-                    state = SettingsViewState(
+                    state = SettingsUiState(),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    pinningCapabilities = QuickAccessPinningCapabilities(
                         canRequestAddTile = false,
                         canPinShortcut = false,
                         canPinWidget = false,
                     ),
-                    snackbarHostState = remember { SnackbarHostState() },
-                    callbacks = SettingsCallbacks(),
+                    onAction = {},
                 )
             }
         }
@@ -180,12 +187,17 @@ class SettingsQuickMaskNotificationsUiTest {
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
-                    state = SettingsViewState(showNotificationRationale = true),
-                    snackbarHostState = remember { SnackbarHostState() },
-                    callbacks = SettingsCallbacks(
-                        onNotificationRationaleConfirmed = { confirmed++ },
-                        onNotificationRationaleDismissed = { dismissed++ },
+                    state = SettingsUiState(
+                        pendingNotificationRationale = NotificationRationaleAction.REQUEST_PERMISSION,
                     ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onAction = { action ->
+                        when (action) {
+                            SettingsAction.ConfirmNotificationRationale -> confirmed++
+                            SettingsAction.DismissNotificationRationale -> dismissed++
+                            else -> Unit
+                        }
+                    },
                 )
             }
         }
@@ -213,19 +225,22 @@ class SettingsQuickMaskNotificationsUiTest {
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
-                    state = SettingsViewState(
-                        isDemo = true,
+                    state = SettingsUiState(isDemo = true),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    pinningCapabilities = QuickAccessPinningCapabilities(
                         canRequestAddTile = true,
                         canPinShortcut = true,
                         canPinWidget = true,
                     ),
-                    snackbarHostState = remember { SnackbarHostState() },
-                    callbacks = SettingsCallbacks(
-                        onAddQuickSettingsTileClick = { tileClicks++ },
-                        onPinShortcutClick = { shortcutClicks++ },
-                        onPinWidgetClick = { widgetClicks++ },
-                        onQuickMaskNotificationsClick = { notificationClicks++ },
-                    ),
+                    onAction = { action ->
+                        when (action) {
+                            is SettingsAction.AddQuickSettingsTile -> tileClicks++
+                            is SettingsAction.PinShortcut -> shortcutClicks++
+                            is SettingsAction.PinWidget -> widgetClicks++
+                            is SettingsAction.QuickMaskNotificationsClicked -> notificationClicks++
+                            else -> Unit
+                        }
+                    },
                 )
             }
         }

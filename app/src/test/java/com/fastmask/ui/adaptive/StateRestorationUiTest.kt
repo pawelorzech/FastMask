@@ -28,9 +28,8 @@ import com.fastmask.ui.create.CreateMaskedEmailContent
 import com.fastmask.ui.create.CreateMaskedEmailViewModel
 import com.fastmask.ui.list.EmailFilter
 import com.fastmask.ui.list.MaskedEmailListViewModel
-import com.fastmask.ui.settings.SettingsCallbacks
 import com.fastmask.ui.settings.SettingsContent
-import com.fastmask.ui.settings.SettingsViewState
+import com.fastmask.ui.settings.SettingsUiState
 import com.fastmask.ui.theme.FastMaskTheme
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
@@ -55,9 +54,9 @@ class StateRestorationUiTest {
             FastMaskTheme {
                 ProvideFastMaskAdaptiveInfo {
                     SettingsContent(
-                        state = SettingsViewState(),
+                        state = SettingsUiState(),
                         snackbarHostState = remember { SnackbarHostState() },
-                        callbacks = SettingsCallbacks(),
+                        onAction = {},
                     )
                 }
             }
@@ -130,7 +129,7 @@ class StateRestorationUiTest {
         first.onFilterChange(EmailFilter.ENABLED)
 
         val restored = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, swipeSetting, handle, Dispatchers.Unconfined)
-        assertEquals("github", restored.uiState.value.searchQuery)
+        assertEquals("github", restored.searchQuery.value)
         assertEquals(EmailFilter.ENABLED, restored.uiState.value.selectedFilter)
     }
 }

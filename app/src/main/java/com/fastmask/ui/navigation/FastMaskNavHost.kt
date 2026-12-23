@@ -21,6 +21,9 @@ import com.fastmask.ui.adaptive.currentFastMaskAdaptiveInfo
 import com.fastmask.ui.auth.LoginScreen
 import com.fastmask.ui.create.CreateMaskedEmailScreen
 import com.fastmask.ui.detail.MaskedEmailDetailScreen
+import com.fastmask.ui.detail.consumeRotationNotice
+import com.fastmask.ui.detail.pendingRotationNotice
+import com.fastmask.ui.detail.postRotationNotice
 import com.fastmask.ui.list.ListResult
 import com.fastmask.ui.list.MaskedEmailListScreen
 import com.fastmask.ui.list.consumeListResult
@@ -309,7 +312,8 @@ fun FastMaskNavHost(
             arguments = listOf(
                 navArgument(NavRoutes.ARG_EMAIL_ID) { type = NavType.StringType },
             ),
-        ) {
+        ) { entry ->
+            val pendingRotationNotice by entry.savedStateHandle.pendingRotationNotice().collectAsStateWithLifecycle()
             MaskedEmailDetailScreen(
                 onNavigateBack = {
                     navController.popBackStack()
@@ -318,6 +322,15 @@ fun FastMaskNavHost(
                     navController.postToList(ListResult.Archived(id, previousState))
                     navController.popBackStack()
                 },
+                onRotated = { notice ->
+                    navController.navigate(NavRoutes.emailDetail(notice.newEmailId)) {
+                        popUpTo(NavRoutes.EMAIL_DETAIL) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                    navController.currentBackStackEntry?.savedStateHandle?.postRotationNotice(notice)
+                },
+                pendingRotationNotice = pendingRotationNotice,
+                onRotationNoticeConsumed = { entry.savedStateHandle.consumeRotationNotice(it) },
                 onSignInFromBanner = {
                     navController.resetTo(NavRoutes.login(modal = false))
                 },

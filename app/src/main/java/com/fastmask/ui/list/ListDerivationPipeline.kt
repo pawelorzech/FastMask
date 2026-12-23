@@ -41,18 +41,19 @@ internal class ListDerivationPipeline(
     private val clockMillis: () -> Long,
     private val pinnedIdsFlow: Flow<Set<String>> = flowOf(emptySet()),
 ) {
-    private val searchQueryFlow = MutableStateFlow(readInitialSearchQuery(savedStateHandle))
+    private val _searchQueryFlow = MutableStateFlow(readInitialSearchQuery(savedStateHandle))
+    val searchQueryFlow: StateFlow<String> = _searchQueryFlow.asStateFlow()
     private val selectedFilterFlow = MutableStateFlow(readInitialSelectedFilter(savedStateHandle))
     private val sortFlow = MutableStateFlow(MaskSort.DEFAULT)
-    private val minuteEpochFlow = MutableStateFlow(currentMinuteSec())
+    private val _minuteEpochFlow = MutableStateFlow(currentMinuteSec())
+    val minuteEpochFlow: StateFlow<Long> = _minuteEpochFlow.asStateFlow()
     private val hygieneRefreshTrigger = MutableStateFlow(0L)
     private val nextDormancyDeadlineFlow = MutableStateFlow<Long?>(null)
 
     private val _appliedEmailsVersion = MutableStateFlow(-1L)
     val appliedEmailsVersion: StateFlow<Long> = _appliedEmailsVersion.asStateFlow()
 
-    private fun currentMinuteSec(): Long =
-        (clockMillis() / MaskedEmailListViewModel.MINUTE_MS) * 60L
+    private fun currentMinuteSec(): Long = minuteFloorSec(clockMillis())
 
     fun start() {
         observeDerivedState()
@@ -62,7 +63,7 @@ internal class ListDerivationPipeline(
     }
 
     fun refreshMinuteEpoch() {
-        minuteEpochFlow.value = currentMinuteSec()
+        _minuteEpochFlow.value = currentMinuteSec()
         refreshHygieneIfDue()
     }
 
@@ -78,8 +79,7 @@ internal class ListDerivationPipeline(
         // comparing an unbounded document on every keystroke makes typing lag.
         val boundedQuery = query.take(MaskedEmailListViewModel.MAX_SEARCH_QUERY_LENGTH)
         savedStateHandle[KEY_SEARCH_QUERY] = boundedQuery
-        uiState.update { it.copy(searchQuery = boundedQuery) }
-        searchQueryFlow.value = boundedQuery
+        _searchQueryFlow.value = boundedQuery
     }
 
     fun onFilterChange(filter: EmailFilter) {
@@ -184,7 +184,7 @@ internal class ListDerivationPipeline(
 
         val derivedFlow = filteredFlow.flatMapLatest { filtered ->
             if (filtered.sort.field.directionGroup == MaskSortDirectionGroup.DATE) {
-                minuteEpochFlow.map { nowSec ->
+                _minuteEpochFlow.map { nowSec ->
                     withContext(defaultDispatcher) {
                         deriveListData(filtered, nowSec)
                     }
@@ -299,19 +299,13 @@ internal class ListDerivationPipeline(
 
     private fun observeMinuteTick() {
         scope.launch {
-            combine(
-                uiState.subscriptionCount
-                    .map { it > 0 }
-                    .distinctUntilChanged(),
-                sortFlow
-                    .map { it.field.directionGroup == MaskSortDirectionGroup.DATE }
-                    .distinctUntilChanged(),
-            ) { hasSubscribers, isDateSort -> hasSubscribers && isDateSort }
+            uiState.subscriptionCount
+                .map { it > 0 }
                 .distinctUntilChanged()
-                .collectLatest { shouldTick ->
-                    if (shouldTick) {
+                .collectLatest { hasSubscribers ->
+                    if (hasSubscribers) {
                         while (true) {
-                            minuteEpochFlow.value = currentMinuteSec()
+                            _minuteEpochFlow.value = currentMinuteSec()
                             refreshHygieneIfDue()
                             val nowMs = clockMillis()
                             val delayMs = (MaskedEmailListViewModel.MINUTE_MS -
@@ -360,6 +354,9 @@ internal class ListDerivationPipeline(
         private const val MIN_CLOCK_RETRY_DELAY_MS = 1_000L
         private val EMPTY_FILTER_COUNTS: Map<EmailFilter, Int> = EmailFilter.countsOf(emptyList())
 
+        internal fun minuteFloorSec(epochMillis: Long): Long =
+            (epochMillis / MaskedEmailListViewModel.MINUTE_MS) * 60L
+
         internal fun readInitialSearchQuery(savedStateHandle: SavedStateHandle): String =
             savedStateHandle.get<String>(KEY_SEARCH_QUERY)
                 ?.take(MaskedEmailListViewModel.MAX_SEARCH_QUERY_LENGTH)
@@ -374,7 +371,6 @@ internal class ListDerivationPipeline(
             val initialQuery = readInitialSearchQuery(savedStateHandle)
             val initialFilter = readInitialSelectedFilter(savedStateHandle)
             return MaskedEmailListUiState(
-                searchQuery = initialQuery,
                 selectedFilter = initialFilter,
                 appliedSearchQuery = initialQuery,
                 filteredEmails = emptyList(),

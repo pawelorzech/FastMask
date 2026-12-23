@@ -158,7 +158,7 @@ class EmptyStateActionsUiTest {
                 MaskedEmailListContent(
                     uiState = MaskedEmailListUiState(
                         emails = listOf(mask("m-1", forDomain = "https://github.com")),
-                        searchQuery = "nonexistent-site.example",
+                        appliedSearchQuery = "nonexistent-site.example",
                         isLoading = false,
                     ),
                 )
@@ -192,7 +192,7 @@ class EmptyStateActionsUiTest {
             ListContentMode.NO_MATCHES,
             MaskedEmailListUiState(
                 emails = listOf(mask("m-1", forDomain = "https://github.com")),
-                searchQuery = "zzz",
+                appliedSearchQuery = "zzz",
             ).contentMode(),
         )
         assertEquals(

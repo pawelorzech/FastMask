@@ -363,4 +363,31 @@
     <string name="custom_mask_tile_label">Własna maska</string>
     <string name="shortcut_custom_mask_short">Własna maska</string>
     <string name="shortcut_custom_mask_long">Utwórz własny zamaskowany adres</string>
+
+    <!-- Rotate mask -->
+    <string name="action_rotate_mask">Zamień maskę</string>
+    <string name="email_detail_rotate_title">Zamień maskę</string>
+    <string name="email_detail_rotate_subtitle">Utwórz nowy adres z tymi samymi szczegółami.</string>
+    <string name="email_detail_rotate_old_address_label">Zastępowany adres</string>
+    <string name="email_detail_rotate_metadata_section">Skopiowane szczegóły</string>
+    <string name="email_detail_rotate_prefix_label">Prefiks</string>
+    <string name="email_detail_rotate_old_mask_section">Stara maska</string>
+    <string name="email_detail_rotate_pause_now_title">Wstrzymaj starą teraz</string>
+    <string name="email_detail_rotate_pause_now_body">Natychmiast zatrzymaj pocztę na stary adres. Możesz cofnąć.</string>
+    <string name="email_detail_rotate_keep_active_title">Zostaw starą aktywną do weryfikacji</string>
+    <string name="email_detail_rotate_keep_active_body">Odbieraj linki potwierdzające podczas zmiany adresu.</string>
+    <string name="email_detail_rotate_confirm">Zamień maskę</string>
+    <string name="email_detail_rotate_error_create">Nie udało się utworzyć nowej maski</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Nie udało się potwierdzić, czy nowa maska została utworzona. Odśwież listę masek przed kolejną próbą.</string>
+    <string name="email_detail_rotate_paused_copied">Nowa maska skopiowana · stara wstrzymana</string>
+    <string name="email_detail_rotate_paused">Nowa maska utworzona · stara wstrzymana</string>
+    <string name="email_detail_rotate_kept_copied">Nowa maska skopiowana · stara nadal aktywna</string>
+    <string name="email_detail_rotate_kept">Nowa maska utworzona · stara nadal aktywna</string>
+    <string name="email_detail_rotate_partial_copied">Nowa maska skopiowana, ale stara nadal jest aktywna</string>
+    <string name="email_detail_rotate_partial">Nowa maska utworzona, ale stara nadal jest aktywna</string>
+    <string name="email_detail_rotate_pause_old_action">Wstrzymaj starą</string>
+    <string name="email_detail_rotate_old_paused">Stara maska wstrzymana</string>
+    <string name="email_detail_rotate_old_restored">Stara maska przywrócona</string>
+    <string name="email_detail_rotate_error_restore">Nie udało się przywrócić starej maski</string>
+    <string name="email_detail_rotate_error_pause_old">Nie udało się wstrzymać starej maski</string>
 </resources>

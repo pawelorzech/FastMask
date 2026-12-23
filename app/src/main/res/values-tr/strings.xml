@@ -345,4 +345,31 @@
     <string name="custom_mask_tile_label">Özel maske</string>
     <string name="shortcut_custom_mask_short">Özel maske</string>
     <string name="shortcut_custom_mask_long">Özel maskeli adres oluştur</string>
+
+    <!-- Rotate mask -->
+    <string name="action_rotate_mask">Maskeyi yenile</string>
+    <string name="email_detail_rotate_title">Maskeyi yenile</string>
+    <string name="email_detail_rotate_subtitle">Aynı bilgilerle yeni bir adres oluşturun.</string>
+    <string name="email_detail_rotate_old_address_label">Değiştirilen</string>
+    <string name="email_detail_rotate_metadata_section">Kopyalanan bilgiler</string>
+    <string name="email_detail_rotate_prefix_label">Ön ek</string>
+    <string name="email_detail_rotate_old_mask_section">Eski maske</string>
+    <string name="email_detail_rotate_pause_now_title">Eskiyi şimdi duraklat</string>
+    <string name="email_detail_rotate_pause_now_body">Eski adrese gelen postaları hemen durdur. Geri alabilirsin.</string>
+    <string name="email_detail_rotate_keep_active_title">Doğrulama için eskiyi etkin tut</string>
+    <string name="email_detail_rotate_keep_active_body">Geçiş sırasında onay bağlantılarını almaya devam et.</string>
+    <string name="email_detail_rotate_confirm">Maskeyi yenile</string>
+    <string name="email_detail_rotate_error_create">Yeni maske oluşturulamadı</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Yeni maskenin oluşturulup oluşturulmadığı doğrulanamadı. Tekrar denemeden önce maskelerinizi yenileyin.</string>
+    <string name="email_detail_rotate_paused_copied">Yeni maske kopyalandı · eski duraklatıldı</string>
+    <string name="email_detail_rotate_paused">Yeni maske oluşturuldu · eski duraklatıldı</string>
+    <string name="email_detail_rotate_kept_copied">Yeni maske kopyalandı · eski etkin bırakıldı</string>
+    <string name="email_detail_rotate_kept">Yeni maske oluşturuldu · eski etkin bırakıldı</string>
+    <string name="email_detail_rotate_partial_copied">Yeni maske kopyalandı ancak eski maske hâlâ etkin</string>
+    <string name="email_detail_rotate_partial">Yeni maske oluşturuldu ancak eski maske hâlâ etkin</string>
+    <string name="email_detail_rotate_pause_old_action">Eskiyi duraklat</string>
+    <string name="email_detail_rotate_old_paused">Eski maske duraklatıldı</string>
+    <string name="email_detail_rotate_old_restored">Eski maske geri yüklendi</string>
+    <string name="email_detail_rotate_error_restore">Eski maske geri yüklenemedi</string>
+    <string name="email_detail_rotate_error_pause_old">Eski maske duraklatılamadı</string>
 </resources>

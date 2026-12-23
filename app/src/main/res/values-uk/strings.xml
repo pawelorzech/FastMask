@@ -361,4 +361,31 @@
     <string name="custom_mask_tile_label">Власна маска</string>
     <string name="shortcut_custom_mask_short">Власна маска</string>
     <string name="shortcut_custom_mask_long">Створити власну масковану адресу</string>
+
+    <!-- Rotate mask -->
+    <string name="action_rotate_mask">Замінити маску</string>
+    <string name="email_detail_rotate_title">Замінити маску</string>
+    <string name="email_detail_rotate_subtitle">Створити нову адресу з тими самими даними.</string>
+    <string name="email_detail_rotate_old_address_label">Замінюється</string>
+    <string name="email_detail_rotate_metadata_section">Скопійовані дані</string>
+    <string name="email_detail_rotate_prefix_label">Префікс</string>
+    <string name="email_detail_rotate_old_mask_section">Стара маска</string>
+    <string name="email_detail_rotate_pause_now_title">Призупинити стару зараз</string>
+    <string name="email_detail_rotate_pause_now_body">Негайно зупинити пошту на стару адресу. Можна скасувати.</string>
+    <string name="email_detail_rotate_keep_active_title">Залишити стару активною для перевірки</string>
+    <string name="email_detail_rotate_keep_active_body">Продовжуйте отримувати посилання підтвердження під час переходу.</string>
+    <string name="email_detail_rotate_confirm">Замінити маску</string>
+    <string name="email_detail_rotate_error_create">Не вдалося створити нову маску</string>
+    <string name="email_detail_rotate_error_unknown_outcome">Не вдалося підтвердити, чи було створено нову маску. Оновіть список масок перед повторною спробою.</string>
+    <string name="email_detail_rotate_paused_copied">Нову маску скопійовано · стару призупинено</string>
+    <string name="email_detail_rotate_paused">Нову маску створено · стару призупинено</string>
+    <string name="email_detail_rotate_kept_copied">Нову маску скопійовано · стара залишається активною</string>
+    <string name="email_detail_rotate_kept">Нову маску створено · стара залишається активною</string>
+    <string name="email_detail_rotate_partial_copied">Нову маску скопійовано, але стара все ще активна</string>
+    <string name="email_detail_rotate_partial">Нову маску створено, але стара все ще активна</string>
+    <string name="email_detail_rotate_pause_old_action">Призупинити</string>
+    <string name="email_detail_rotate_old_paused">Стару маску призупинено</string>
+    <string name="email_detail_rotate_old_restored">Стару маску відновлено</string>
+    <string name="email_detail_rotate_error_restore">Не вдалося відновити стару маску</string>
+    <string name="email_detail_rotate_error_pause_old">Не вдалося призупинити стару маску</string>
 </resources>

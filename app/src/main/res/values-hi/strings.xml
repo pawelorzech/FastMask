@@ -345,4 +345,31 @@
     <string name="custom_mask_tile_label">कस्टम मास्क</string>
     <string name="shortcut_custom_mask_short">कस्टम मास्क</string>
     <string name="shortcut_custom_mask_long">कस्टम मास्क्ड पता बनाएं</string>
+
+    <!-- Rotate mask -->
+    <string name="action_rotate_mask">मास्क बदलें</string>
+    <string name="email_detail_rotate_title">मास्क बदलें</string>
+    <string name="email_detail_rotate_subtitle">उन्हीं विवरणों के साथ एक नया पता बनाएं।</string>
+    <string name="email_detail_rotate_old_address_label">बदला जा रहा है</string>
+    <string name="email_detail_rotate_metadata_section">क्लोन किए गए विवरण</string>
+    <string name="email_detail_rotate_prefix_label">प्रीफ़िक्स</string>
+    <string name="email_detail_rotate_old_mask_section">पुराना मास्क</string>
+    <string name="email_detail_rotate_pause_now_title">पुराना अभी रोकें</string>
+    <string name="email_detail_rotate_pause_now_body">पुराने पते पर मेल तुरंत बंद करें। आप पूर्ववत कर सकते हैं।</string>
+    <string name="email_detail_rotate_keep_active_title">सत्यापन के लिए पुराना सक्रिय रखें</string>
+    <string name="email_detail_rotate_keep_active_body">बदलते समय पुष्टि लिंक प्राप्त करते रहें।</string>
+    <string name="email_detail_rotate_confirm">मास्क बदलें</string>
+    <string name="email_detail_rotate_error_create">नया मास्क नहीं बनाया जा सका</string>
+    <string name="email_detail_rotate_error_unknown_outcome">यह पुष्टि नहीं हो सकी कि नया मास्क बना है या नहीं। फिर से कोशिश करने से पहले अपने मास्क रिफ़्रेश करें।</string>
+    <string name="email_detail_rotate_paused_copied">नया मास्क कॉपी हुआ · पुराना रोका गया</string>
+    <string name="email_detail_rotate_paused">नया मास्क बना · पुराना रोका गया</string>
+    <string name="email_detail_rotate_kept_copied">नया मास्क कॉपी हुआ · पुराना सक्रिय है</string>
+    <string name="email_detail_rotate_kept">नया मास्क बना · पुराना सक्रिय है</string>
+    <string name="email_detail_rotate_partial_copied">नया मास्क कॉपी हुआ, लेकिन पुराना अभी भी सक्रिय है</string>
+    <string name="email_detail_rotate_partial">नया मास्क बना, लेकिन पुराना अभी भी सक्रिय है</string>
+    <string name="email_detail_rotate_pause_old_action">पुराना रोकें</string>
+    <string name="email_detail_rotate_old_paused">पुराना मास्क रोका गया</string>
+    <string name="email_detail_rotate_old_restored">पुराना मास्क बहाल हुआ</string>
+    <string name="email_detail_rotate_error_restore">पुराना मास्क बहाल नहीं किया जा सका</string>
+    <string name="email_detail_rotate_error_pause_old">पुराना मास्क रोका नहीं जा सका</string>
 </resources>

@@ -1,0 +1,77 @@
+package com.fastmask.ui.settings
+
+import androidx.annotation.StringRes
+import com.fastmask.domain.model.Accent
+import com.fastmask.domain.model.Language
+import com.fastmask.domain.model.SwipeAction
+import java.io.File
+
+enum class NotificationRationaleAction {
+    REQUEST_PERMISSION,
+    OPEN_SETTINGS,
+}
+
+data class SettingsUiState(
+    val isDemo: Boolean = false,
+    val isPro: Boolean = false,
+    val accent: Accent = Accent.DEFAULT,
+    val appLockEnabled: Boolean? = null,
+    val widgetShowAddresses: Boolean? = null,
+    val swipeStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
+    val swipeEndToStart: SwipeAction = SwipeAction.DEFAULT_END_TO_START,
+    val crashReportingEnabled: Boolean? = null,
+    val quickMaskNotificationsEnabled: Boolean = true,
+    val selectedLanguage: Language? = null,
+    val showExportConfirmation: Boolean = false,
+    val exportInFlight: Boolean = false,
+    val pendingNotificationRationale: NotificationRationaleAction? = null,
+) {
+    val showNotificationRationale: Boolean
+        get() = pendingNotificationRationale != null
+}
+
+internal data class QuickAccessPinningCapabilities(
+    val canRequestAddTile: Boolean = true,
+    val canPinShortcut: Boolean = true,
+    val canPinWidget: Boolean = true,
+)
+
+sealed interface SettingsAction {
+    data object NavigateBack : SettingsAction
+    data object ExitDemoMode : SettingsAction
+    data object SignOut : SettingsAction
+    data object OpenPro : SettingsAction
+    data class SelectAccent(val accent: Accent) : SettingsAction
+    data object UnlockColors : SettingsAction
+    data class ToggleAppLock(val enabled: Boolean) : SettingsAction
+    data class ToggleCrashReporting(val enabled: Boolean) : SettingsAction
+    data object RequestExport : SettingsAction
+    data object ConfirmExport : SettingsAction
+    data object DismissExportConfirmation : SettingsAction
+    data class SelectLanguage(val language: Language?) : SettingsAction
+    data class AddQuickSettingsTile(val onFallbackToManual: () -> Unit) : SettingsAction
+    data class AddCustomMaskTile(val onFallbackToManual: () -> Unit) : SettingsAction
+    data class PinShortcut(val onFallbackToManual: () -> Unit) : SettingsAction
+    data class PinCustomMaskShortcut(val onFallbackToManual: () -> Unit) : SettingsAction
+    data class PinWidget(val onFallbackToManual: () -> Unit) : SettingsAction
+    data class ToggleWidgetShowAddresses(val show: Boolean) : SettingsAction
+    data class SelectSwipeStartToEnd(val action: SwipeAction) : SettingsAction
+    data class SelectSwipeEndToStart(val action: SwipeAction) : SettingsAction
+    data class QuickMaskNotificationsClicked(val shouldShowRationale: Boolean = false) : SettingsAction
+    data class QuickAccessPinned(val shouldShowRationale: Boolean = false) : SettingsAction
+    data object ConfirmNotificationRationale : SettingsAction
+    data object DismissNotificationRationale : SettingsAction
+    data object RefreshQuickMaskNotifications : SettingsAction
+    data object NotificationPermissionLaunched : SettingsAction
+    data object NotificationPermissionResult : SettingsAction
+}
+
+sealed class SettingsEvent {
+    data object LoggedOut : SettingsEvent()
+    data object GoToSignIn : SettingsEvent()
+    data class OpenPro(val source: String) : SettingsEvent()
+    data class ShareCsv(val file: File) : SettingsEvent()
+    data class ExportFailed(@StringRes val messageRes: Int) : SettingsEvent()
+    data object RequestNotificationPermission : SettingsEvent()
+    data object OpenNotificationSettings : SettingsEvent()
+}
