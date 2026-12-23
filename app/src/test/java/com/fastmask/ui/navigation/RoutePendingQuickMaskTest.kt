@@ -13,6 +13,7 @@ import com.fastmask.quickmask.createOpenDetailLaunchIntent
 import com.fastmask.quickmask.createOpenSettingsLaunchIntent
 import com.fastmask.quickmask.createOpenSignInLaunchIntent
 import com.fastmask.quickmask.createPendingQuickMaskLaunchIntent
+import com.fastmask.quickmask.createReauthenticateLaunchIntent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -298,5 +299,38 @@ class RoutePendingQuickMaskTest {
         assertEquals(2, signInOpens)
         assertNull(pending.requestFlow.value)
         assertFalse("Signed-out sign-in nonce must be consumed", store.contains(signedOutNonce))
+    }
+
+    @Test
+    fun `reauthenticate handoff waits while locked, consumes nonce once, and invokes onReauthenticate`() {
+        val store = QuickMaskNonceStore()
+        val nonce = store.issue()
+        val pending = PendingQuickMask(store)
+        pending.onCreate(createReauthenticateLaunchIntent(context, nonce), null)
+
+        var locked by mutableStateOf(true)
+        var reauthCalls = 0
+
+        composeRule.setContent {
+            RoutePendingQuickMask(
+                pending = pending,
+                session = Session.ACCOUNT,
+                locked = locked,
+                onResume = { error("Unexpected onResume($it)") },
+                onOpenDetail = { error("Unexpected onOpenDetail($it)") },
+                onOpenSettings = { error("Unexpected onOpenSettings()") },
+                onReauthenticate = { reauthCalls++ },
+            )
+        }
+
+        composeRule.waitForIdle()
+        assertEquals(0, reauthCalls)
+        assertNotNull(pending.requestFlow.value)
+
+        locked = false
+        composeRule.waitForIdle()
+        assertEquals(1, reauthCalls)
+        assertNull(pending.requestFlow.value)
+        assertFalse("Nonce must be consumed", store.contains(nonce))
     }
 }

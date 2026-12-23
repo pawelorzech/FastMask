@@ -26,6 +26,7 @@ import androidx.glance.LocalContext
 import androidx.glance.LocalSize
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
+import androidx.glance.appwidget.CircularProgressIndicator
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
@@ -45,12 +46,15 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.fastmask.R
 import com.fastmask.quickmask.ACTION_QUICK_MASK
 import com.fastmask.quickmask.QuickMaskActivity
+import com.fastmask.ui.util.RelativeTime
 
 /**
  * Single adaptive Jetpack Glance widget scaling from a `2x1` quick-create pill
@@ -58,7 +62,8 @@ import com.fastmask.quickmask.QuickMaskActivity
  *
  * Plaintext masked addresses are never persisted in Glance preferences; every
  * composition loads fresh state from [FastMaskWidgetStateLoader] (gated on
- * [com.fastmask.data.local.AppLockStore] and the encrypted offline cache).
+ * [com.fastmask.domain.repository.AppLockSetting] and cached masks from
+ * [com.fastmask.domain.repository.MaskedEmailRepository]).
  */
 class FastMaskWidget : GlanceAppWidget() {
 
@@ -103,9 +108,14 @@ class FastMaskWidget : GlanceAppWidget() {
     }
 }
 
-/** Header and padding, then one row per ~57dp; the list does not scroll. */
-internal fun widgetRowCount(height: Dp): Int =
-    ((height.value - 78f) / 57f).toInt().coerceIn(1, MAX_WIDGET_MASKS)
+private const val BASE_HEADER_RESERVED_DP: Float = 78f
+private const val ERROR_BANNER_RESERVED_DP: Float = 56f
+
+/** Header and padding (plus inline error strip when shown), then one row per ~57dp; the list does not scroll. */
+internal fun widgetRowCount(height: Dp, hasErrorBanner: Boolean = false): Int {
+    val reserved = if (hasErrorBanner) BASE_HEADER_RESERVED_DP + ERROR_BANNER_RESERVED_DP else BASE_HEADER_RESERVED_DP
+    return ((height.value - reserved) / 57f).toInt().coerceIn(1, MAX_WIDGET_MASKS)
+}
 
 /** The same activity and action as the launcher shortcut: sign-in and App Lock rules included. */
 private fun createMaskAction(context: Context) = actionStartActivity(
@@ -183,7 +193,7 @@ private fun CompactWidgetContent(state: FastMaskWidgetState) {
                 )
             }
             FastMaskWidgetState.CreateOnly,
-            FastMaskWidgetState.Empty,
+            is FastMaskWidgetState.Empty,
             is FastMaskWidgetState.Populated -> {
                 CompactPrimaryPill(
                     label = context.getString(R.string.widget_new_mask),
@@ -273,16 +283,47 @@ private fun ExpandedWidgetContent(state: FastMaskWidgetState) {
                     action = openSettingsAction(),
                 )
             }
-            FastMaskWidgetState.Empty -> ExpandedMessageState(
-                titleRes = R.string.widget_empty_title,
-                subtitleRes = R.string.widget_empty_subtitle,
-            )
+            is FastMaskWidgetState.Empty -> {
+                val context = LocalContext.current
+                val updatedLabel = state.cachedAt?.let {
+                    context.getString(R.string.widget_updated_label, RelativeTime.format(context, it))
+                }
+                ExpandedMessageState(
+                    titleRes = R.string.widget_empty_title,
+                    subtitleRes = R.string.widget_empty_subtitle,
+                    isRefreshing = state.refreshStatus.isRefreshing,
+                    updatedLabel = updatedLabel,
+                    refreshError = state.refreshStatus.error,
+                )
+            }
             is FastMaskWidgetState.Populated -> {
-                ExpandedWidgetHeader()
-                Spacer(modifier = GlanceModifier.height(10.dp))
+                val context = LocalContext.current
+                val updatedLabel = state.cachedAt?.let {
+                    context.getString(R.string.widget_updated_label, RelativeTime.format(context, it))
+                }
+                ExpandedWidgetHeader(
+                    isRefreshing = state.refreshStatus.isRefreshing,
+                    updatedLabel = updatedLabel,
+                )
+                val error = state.refreshStatus.error
+                if (error != null) {
+                    Spacer(modifier = GlanceModifier.height(8.dp))
+                    InlineRefreshErrorStrip(
+                        error = error,
+                        isRefreshing = state.refreshStatus.isRefreshing,
+                    )
+                    Spacer(modifier = GlanceModifier.height(8.dp))
+                } else {
+                    Spacer(modifier = GlanceModifier.height(10.dp))
+                }
                 // A plain Column, not a LazyColumn: Glance backs collection rows with a mutable,
                 // empty-intent PendingIntent template that the widget host could fill in.
-                val rows = state.masks.take(widgetRowCount(LocalSize.current.height))
+                val rows = state.masks.take(
+                    widgetRowCount(
+                        height = LocalSize.current.height,
+                        hasErrorBanner = error != null,
+                    ),
+                )
                 Column(modifier = GlanceModifier.fillMaxWidth()) {
                     rows.forEachIndexed { index, item ->
                         Column(modifier = GlanceModifier.fillMaxWidth()) {
@@ -304,7 +345,11 @@ private fun ExpandedWidgetContent(state: FastMaskWidgetState) {
 }
 
 @Composable
-private fun ExpandedWidgetHeader(showRefresh: Boolean = true) {
+private fun ExpandedWidgetHeader(
+    showRefresh: Boolean = true,
+    isRefreshing: Boolean = false,
+    updatedLabel: String? = null,
+) {
     val context = LocalContext.current
     Row(
         modifier = GlanceModifier.fillMaxWidth(),
@@ -331,32 +376,60 @@ private fun ExpandedWidgetHeader(showRefresh: Boolean = true) {
                 )
             }
             Spacer(modifier = GlanceModifier.width(10.dp))
-            Text(
-                text = context.getString(R.string.app_name),
-                style = TextStyle(
-                    color = GlanceTheme.colors.onSurface,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                ),
-                maxLines = 1,
-            )
+            Column(modifier = GlanceModifier.defaultWeight()) {
+                Text(
+                    text = context.getString(R.string.app_name),
+                    style = TextStyle(
+                        color = GlanceTheme.colors.onSurface,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    maxLines = 1,
+                )
+                if (updatedLabel != null) {
+                    Text(
+                        text = updatedLabel,
+                        style = TextStyle(
+                            color = GlanceTheme.colors.onSurfaceVariant,
+                            fontSize = 11.sp,
+                        ),
+                        maxLines = 1,
+                    )
+                }
+            }
         }
 
         if (showRefresh) {
+            val refreshModifier = GlanceModifier
+                .size(36.dp)
+                .cornerRadius(18.dp)
+                .background(GlanceTheme.colors.surfaceVariant)
+                .let { base ->
+                    if (isRefreshing) {
+                        base.semantics {
+                            contentDescription = context.getString(R.string.widget_refreshing_cd)
+                        }
+                    } else {
+                        base.clickable(actionRunCallback<RefreshWidgetAction>())
+                    }
+                }
             Box(
-                modifier = GlanceModifier
-                    .size(36.dp)
-                    .cornerRadius(18.dp)
-                    .background(GlanceTheme.colors.surfaceVariant)
-                    .clickable(actionRunCallback<RefreshWidgetAction>()),
+                modifier = refreshModifier,
                 contentAlignment = Alignment.Center,
             ) {
-                Image(
-                    provider = ImageProvider(R.drawable.ic_widget_refresh),
-                    contentDescription = context.getString(R.string.widget_refresh_cd),
-                    colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
-                    modifier = GlanceModifier.size(18.dp),
-                )
+                if (isRefreshing) {
+                    CircularProgressIndicator(
+                        modifier = GlanceModifier.size(18.dp),
+                        color = GlanceTheme.colors.primary,
+                    )
+                } else {
+                    Image(
+                        provider = ImageProvider(R.drawable.ic_widget_refresh),
+                        contentDescription = context.getString(R.string.widget_refresh_cd),
+                        colorFilter = ColorFilter.tint(GlanceTheme.colors.onSurfaceVariant),
+                        modifier = GlanceModifier.size(18.dp),
+                    )
+                }
             }
 
             Spacer(modifier = GlanceModifier.width(8.dp))
@@ -383,6 +456,65 @@ private fun ExpandedWidgetHeader(showRefresh: Boolean = true) {
                 style = TextStyle(
                     color = GlanceTheme.colors.onPrimary,
                     fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun InlineRefreshErrorStrip(
+    error: WidgetRefreshError,
+    isRefreshing: Boolean,
+) {
+    val context = LocalContext.current
+    val actionLabel = when (error.action) {
+        WidgetRefreshErrorAction.RETRY -> context.getString(R.string.error_retry)
+        WidgetRefreshErrorAction.SIGN_IN -> context.getString(R.string.widget_sign_in_action)
+    }
+    val actionModifier = GlanceModifier
+        .height(30.dp)
+        .cornerRadius(15.dp)
+        .background(GlanceTheme.colors.error)
+        .let { base ->
+            when (error.action) {
+                WidgetRefreshErrorAction.RETRY ->
+                    if (isRefreshing) base else base.clickable(actionRunCallback<RefreshWidgetAction>())
+                WidgetRefreshErrorAction.SIGN_IN ->
+                    base.clickable(actionStartActivity(WidgetOpenMaskActivity.signInIntent(context)))
+            }
+        }
+        .padding(horizontal = 10.dp)
+
+    Row(
+        modifier = GlanceModifier
+            .fillMaxWidth()
+            .cornerRadius(12.dp)
+            .background(GlanceTheme.colors.errorContainer)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = context.getString(error.messageRes),
+            style = TextStyle(
+                color = GlanceTheme.colors.onErrorContainer,
+                fontSize = 12.sp,
+            ),
+            maxLines = 2,
+            modifier = GlanceModifier.defaultWeight(),
+        )
+        Spacer(modifier = GlanceModifier.width(8.dp))
+        Box(
+            modifier = actionModifier,
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = actionLabel,
+                style = TextStyle(
+                    color = GlanceTheme.colors.onError,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                 ),
                 maxLines = 1,
@@ -468,12 +600,26 @@ private fun ColumnScope.ExpandedMessageState(
     @StringRes titleRes: Int,
     @StringRes subtitleRes: Int,
     showRefresh: Boolean = true,
+    isRefreshing: Boolean = false,
+    updatedLabel: String? = null,
+    refreshError: WidgetRefreshError? = null,
     @StringRes actionLabelRes: Int? = null,
     action: androidx.glance.action.Action? = null,
 ) {
     val context = LocalContext.current
     val hasAction = actionLabelRes != null && action != null
-    ExpandedWidgetHeader(showRefresh = showRefresh)
+    ExpandedWidgetHeader(
+        showRefresh = showRefresh,
+        isRefreshing = isRefreshing,
+        updatedLabel = updatedLabel,
+    )
+    if (refreshError != null) {
+        Spacer(modifier = GlanceModifier.height(8.dp))
+        InlineRefreshErrorStrip(
+            error = refreshError,
+            isRefreshing = isRefreshing,
+        )
+    }
     Spacer(modifier = GlanceModifier.height(if (hasAction) 8.dp else 12.dp))
     val bodyModifier = GlanceModifier
         .fillMaxWidth()

@@ -14,10 +14,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.time.Instant
+
+internal data class VersionedEmails(
+    val version: Long,
+    val emails: List<MaskedEmail>,
+)
 
 internal class ListSyncCoordinator(
     private val scope: CoroutineScope,
@@ -26,18 +32,21 @@ internal class ListSyncCoordinator(
     private val uiState: MutableStateFlow<MaskedEmailListUiState>,
     private val clockMillis: () -> Long,
     private val onRefreshMinuteEpoch: () -> Unit = {},
-    private val awaitEmailsApplied: suspend (List<MaskedEmail>) -> Unit = { emails ->
-        uiState.update { it.copy(emails = emails) }
-    },
+    private val awaitEmailsApplied: (suspend (Long) -> Unit)? = null,
     private val onFreshFetch: suspend (List<MaskedEmail>) -> Unit = {},
     private val onDestroyed: (String) -> Unit = {},
 ) {
-    private val _emailsFlow = MutableStateFlow<List<MaskedEmail>>(emptyList())
-    val emailsFlow: StateFlow<List<MaskedEmail>> = _emailsFlow.asStateFlow()
+    private val _emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = emptyList()))
+    val emailsFlow: StateFlow<VersionedEmails> = _emailsFlow.asStateFlow()
+
+    private class PendingDelta(
+        val change: MaskedEmailChange,
+        var reconciled: Boolean = false,
+    )
 
     private var lastFetchStartedAt: Long? = null
     private var fetchInFlight = false
-    private val pendingDeltas = mutableListOf<MaskedEmailChange>()
+    private val pendingDeltas = mutableListOf<PendingDelta>()
 
     private val fetchFlight = SingleFlight<Boolean>(
         scope = scope,
@@ -81,25 +90,49 @@ internal class ListSyncCoordinator(
         }
     }
 
-    private fun applyChange(change: MaskedEmailChange) {
+    private suspend fun applyChange(change: MaskedEmailChange) {
         when (change) {
             is MaskedEmailChange.Upserted -> {
-                if (fetchInFlight) pendingDeltas.add(change)
-                _emailsFlow.update { emails ->
-                    emails.applyDelta(change).mostRecentFirst()
+                if (fetchInFlight) pendingDeltas.add(PendingDelta(change))
+                _emailsFlow.update { current ->
+                    VersionedEmails(
+                        version = current.version + 1L,
+                        emails = current.emails.upsertMostRecentFirst(change.mask),
+                    )
                 }
             }
             is MaskedEmailChange.BatchUpserted -> {
                 if (change.masks.isEmpty()) return
-                if (fetchInFlight) pendingDeltas.add(change)
-                _emailsFlow.update { emails ->
-                    emails.applyBatchUpsert(change.masks)
+                val pending = if (fetchInFlight) {
+                    PendingDelta(change).also { pendingDeltas.add(it) }
+                } else {
+                    null
+                }
+                while (true) {
+                    val snapshot = _emailsFlow.value
+                    val updatedEmails = withContext(defaultDispatcher) {
+                        snapshot.emails.applyBatchUpsert(change.masks)
+                    }
+                    if (pending?.reconciled == true) break
+                    val updated = VersionedEmails(
+                        version = snapshot.version + 1L,
+                        emails = updatedEmails,
+                    )
+                    if (_emailsFlow.compareAndSet(snapshot, updated)) break
                 }
             }
             is MaskedEmailChange.Destroyed -> {
-                if (fetchInFlight) pendingDeltas.add(change)
-                _emailsFlow.update { emails ->
-                    emails.applyDelta(change)
+                if (fetchInFlight) pendingDeltas.add(PendingDelta(change))
+                _emailsFlow.update { current ->
+                    val updated = current.emails.applyDelta(change)
+                    if (updated === current.emails) {
+                        current
+                    } else {
+                        VersionedEmails(
+                            version = current.version + 1L,
+                            emails = updated,
+                        )
+                    }
                 }
                 onDestroyed(change.id)
             }
@@ -113,19 +146,47 @@ internal class ListSyncCoordinator(
         userInitiated: Boolean,
         error: UiError? = null,
     ) {
-        val sorted = withContext(defaultDispatcher) { rawEmails.mostRecentFirst() }
-        val reconciled = if (pendingDeltas.isEmpty()) {
-            sorted
+        val reconciledDeltas = mutableListOf<PendingDelta>()
+        val initialDeltas = if (pendingDeltas.isEmpty()) {
+            emptyList()
         } else {
-            pendingDeltas.fold(sorted) { list, delta -> list.applyDelta(delta) }.mostRecentFirst()
+            pendingDeltas.toList().also {
+                reconciledDeltas.addAll(it)
+                pendingDeltas.clear()
+            }
+        }
+        var reconciled = withContext(defaultDispatcher) {
+            val withDeltas = if (initialDeltas.isEmpty()) {
+                rawEmails
+            } else {
+                initialDeltas.fold(rawEmails) { list, delta -> list.applyDelta(delta.change) }
+            }
+            withDeltas.mostRecentFirst()
+        }
+        while (pendingDeltas.isNotEmpty()) {
+            val extraDeltas = pendingDeltas.toList()
+            reconciledDeltas.addAll(extraDeltas)
+            pendingDeltas.clear()
+            reconciled = withContext(defaultDispatcher) {
+                extraDeltas.fold(reconciled) { list, delta -> list.applyDelta(delta.change) }.mostRecentFirst()
+            }
         }
         fetchInFlight = false
-        pendingDeltas.clear()
         if (cachedAt == null) onFreshFetch(reconciled)
         onRefreshMinuteEpoch()
-        if (reconciled != _emailsFlow.value) {
-            _emailsFlow.value = reconciled
-            awaitEmailsApplied(_emailsFlow.value)
+        reconciledDeltas.forEach { it.reconciled = true }
+        val targetVersion = _emailsFlow.updateAndGet { current ->
+            if (reconciled != current.emails) {
+                VersionedEmails(version = current.version + 1L, emails = reconciled)
+            } else {
+                current
+            }
+        }.version
+        val awaiter = awaitEmailsApplied
+        if (awaiter != null) {
+            awaiter(targetVersion)
+        } else {
+            uiState.update { it.copy(emails = _emailsFlow.value.emails) }
         }
         uiState.update {
             it.copy(
@@ -150,13 +211,13 @@ internal class ListSyncCoordinator(
                     lastFetchStartedAt = null
                     // The most common reason to open the app is reading back an address
                     // already created, which must not require a connection.
-                    val cached = if (_emailsFlow.value.isEmpty() && uiState.value.emails.isEmpty()) {
+                    val cached = if (_emailsFlow.value.emails.isEmpty() && uiState.value.emails.isEmpty()) {
                         maskedEmailRepository.cachedMaskedEmails()
                     } else {
                         null
                     }
                     val reconciledCached = cached?.let {
-                        pendingDeltas.fold(it.masks) { list, delta -> list.applyDelta(delta) }
+                        pendingDeltas.fold(it.masks) { list, delta -> list.applyDelta(delta.change) }
                     }
                     val current = uiState.value
                     when {
@@ -281,6 +342,28 @@ internal fun List<MaskedEmail>.applyBatchUpsert(masks: List<MaskedEmail>): List<
         }
     }
     return if (needsResort) updated.mostRecentFirst() else updated
+}
+
+internal fun List<MaskedEmail>.upsertMostRecentFirst(mask: MaskedEmail): List<MaskedEmail> {
+    val existingIndex = indexOfFirst { it.id == mask.id }
+    if (existingIndex >= 0 && this[existingIndex].lastActivityAt == mask.lastActivityAt) {
+        return toMutableList().apply { set(existingIndex, mask) }
+    }
+    val result = ArrayList<MaskedEmail>(if (existingIndex >= 0) size else size + 1)
+    var inserted = false
+    for (i in indices) {
+        if (i == existingIndex) continue
+        val current = this[i]
+        if (!inserted && compareValues(mask.lastActivityAt, current.lastActivityAt) >= 0) {
+            result.add(mask)
+            inserted = true
+        }
+        result.add(current)
+    }
+    if (!inserted) {
+        result.add(mask)
+    }
+    return result
 }
 
 internal fun List<MaskedEmail>.mostRecentFirst(): List<MaskedEmail> =

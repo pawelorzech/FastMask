@@ -23,4 +23,8 @@
     <string name="settings_widget_addresses_app_lock">应用锁开启时地址保持隐藏</string>
     <string name="widget_hidden_title">地址已隐藏</string>
     <string name="widget_hidden_subtitle">可在 FastMask 设置中开启列表。</string>
+    <string name="widget_updated_label">更新于 %1$s</string>
+    <string name="widget_refreshing_cd">正在刷新掩码邮箱</string>
+    <string name="widget_mask_unavailable_toast">该掩码邮箱已不可用</string>
+    <string name="widget_copy_failed_toast">无法复制地址</string>
 </resources>

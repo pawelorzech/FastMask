@@ -16,10 +16,10 @@ import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 /**
- * Invisible, unexported hop from the widget into the app, Settings, or a row's detail screen. The
- * one-time nonce is issued at tap time from the store [com.fastmask.MainActivity] validates
- * against, and an activity started by the tap may start the next one (a broadcast callback may not
- * reliably).
+ * Invisible, unexported hop from the widget into the app, Settings, sign-in, or a row's detail
+ * screen. The one-time nonce is issued at tap time from the store [com.fastmask.MainActivity]
+ * validates against, and an activity started by the tap may start the next one (a broadcast
+ * callback may not reliably).
  */
 @AndroidEntryPoint
 class WidgetOpenMaskActivity : ComponentActivity() {

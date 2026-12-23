@@ -1,24 +1,28 @@
 package com.fastmask.ui.list
 
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.Flow
 import androidx.lifecycle.SavedStateHandle
 import com.fastmask.core.QuietWriteFailure
 import com.fastmask.domain.model.MaskSort
+import com.fastmask.domain.model.MaskSortDirectionGroup
 import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.SortDirection
 import com.fastmask.domain.repository.MaskSortSetting
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -26,7 +30,7 @@ import kotlinx.coroutines.withContext
 
 internal class ListDerivationPipeline(
     private val scope: CoroutineScope,
-    private val emailsFlow: StateFlow<List<MaskedEmail>>,
+    private val emailsFlow: StateFlow<VersionedEmails>,
     private val uiState: MutableStateFlow<MaskedEmailListUiState>,
     private val maskSortSetting: MaskSortSetting,
     private val savedStateHandle: SavedStateHandle,
@@ -38,6 +42,9 @@ internal class ListDerivationPipeline(
     private val selectedFilterFlow = MutableStateFlow(readInitialSelectedFilter(savedStateHandle))
     private val sortFlow = MutableStateFlow(MaskSort.DEFAULT)
     private val minuteEpochFlow = MutableStateFlow(currentMinuteSec())
+
+    private val _appliedEmailsVersion = MutableStateFlow(-1L)
+    val appliedEmailsVersion: StateFlow<Long> = _appliedEmailsVersion.asStateFlow()
 
     private fun currentMinuteSec(): Long =
         (clockMillis() / MaskedEmailListViewModel.MINUTE_MS) * 60L
@@ -93,7 +100,7 @@ internal class ListDerivationPipeline(
         }
     }
 
-    @OptIn(FlowPreview::class)
+    @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     private fun observeDerivedState() {
         var isFirstQuery = true
         val debouncedQueryFlow = searchQueryFlow
@@ -110,10 +117,12 @@ internal class ListDerivationPipeline(
         val emailsWithCountsFlow = combine(
             emailsFlow,
             pinnedIdsFlow,
-        ) { emails, pinnedIds ->
+        ) { versionedEmails, pinnedIds ->
             withContext(defaultDispatcher) {
+                val emails = versionedEmails.emails
                 val accountCounts = EmailFilter.countsOf(emails, pinnedIds = pinnedIds)
                 EmailsWithCounts(
+                    version = versionedEmails.version,
                     emails = emails,
                     pinnedIds = pinnedIds,
                     accountFilterCounts = accountCounts,
@@ -129,12 +138,24 @@ internal class ListDerivationPipeline(
             sortFlow,
         ) { emailsWithCounts, query, filter, sort ->
             withContext(defaultDispatcher) {
-                val filterCounts = if (query.isBlank()) {
-                    emailsWithCounts.accountFilterCounts
+                val (filterCounts, matchingEmails) = if (query.isBlank()) {
+                    emailsWithCounts.accountFilterCounts to filterMasks(
+                        emailsWithCounts.emails,
+                        query,
+                        filter,
+                        emailsWithCounts.pinnedIds,
+                    )
                 } else {
-                    EmailFilter.countsOf(emailsWithCounts.emails, query, emailsWithCounts.pinnedIds)
+                    val result = filterAndCountMasks(
+                        emails = emailsWithCounts.emails,
+                        query = query,
+                        filter = filter,
+                        pinnedIds = emailsWithCounts.pinnedIds,
+                    )
+                    result.filterCounts to result.filteredEmails
                 }
                 FilteredWithCounts(
+                    version = emailsWithCounts.version,
                     emails = emailsWithCounts.emails,
                     pinnedIds = emailsWithCounts.pinnedIds,
                     filterCounts = filterCounts,
@@ -142,31 +163,23 @@ internal class ListDerivationPipeline(
                     appliedQuery = query,
                     selectedFilter = filter,
                     sort = sort,
-                    filteredEmails = filterMasks(emailsWithCounts.emails, query, filter, emailsWithCounts.pinnedIds)
-                        .sortedWith(sort.comparator()),
+                    filteredEmails = matchingEmails.sortedWith(sort.comparator()),
                 )
             }
         }
 
-        val derivedFlow = combine(
-            filteredFlow,
-            minuteEpochFlow,
-        ) { filtered, nowSec ->
-            withContext(defaultDispatcher) {
-                DerivedListData(
-                    emails = filtered.emails,
-                    pinnedIds = filtered.pinnedIds,
-                    appliedQuery = filtered.appliedQuery,
-                    filteredEmails = filtered.filteredEmails,
-                    sections = groupMasksForSort(
-                        emails = filtered.filteredEmails,
-                        sort = filtered.sort,
-                        nowSec = nowSec,
-                        pinnedIds = filtered.pinnedIds,
-                        selectedFilter = filtered.selectedFilter,
-                    ),
-                    filterCounts = filtered.filterCounts,
-                    activeCount = filtered.activeCount,
+        val derivedFlow = filteredFlow.flatMapLatest { filtered ->
+            if (filtered.sort.field.directionGroup == MaskSortDirectionGroup.DATE) {
+                minuteEpochFlow.map { nowSec ->
+                    withContext(defaultDispatcher) {
+                        deriveListData(filtered, nowSec)
+                    }
+                }
+            } else {
+                flowOf(
+                    withContext(defaultDispatcher) {
+                        deriveListData(filtered, nowSec = 0L)
+                    },
                 )
             }
         }
@@ -191,17 +204,42 @@ internal class ListDerivationPipeline(
                         activeCount = derived.activeCount,
                     )
                 }
+                _appliedEmailsVersion.value = derived.version
             }
         }
     }
 
+    private fun deriveListData(filtered: FilteredWithCounts, nowSec: Long): DerivedListData =
+        DerivedListData(
+            version = filtered.version,
+            emails = filtered.emails,
+            pinnedIds = filtered.pinnedIds,
+            appliedQuery = filtered.appliedQuery,
+            filteredEmails = filtered.filteredEmails,
+            sections = groupMasksForSort(
+                emails = filtered.filteredEmails,
+                sort = filtered.sort,
+                nowSec = nowSec,
+                pinnedIds = filtered.pinnedIds,
+                selectedFilter = filtered.selectedFilter,
+            ),
+            filterCounts = filtered.filterCounts,
+            activeCount = filtered.activeCount,
+        )
+
     private fun observeMinuteTick() {
         scope.launch {
-            uiState.subscriptionCount
-                .map { it > 0 }
+            combine(
+                uiState.subscriptionCount
+                    .map { it > 0 }
+                    .distinctUntilChanged(),
+                sortFlow
+                    .map { it.field.directionGroup == MaskSortDirectionGroup.DATE }
+                    .distinctUntilChanged(),
+            ) { hasSubscribers, isDateSort -> hasSubscribers && isDateSort }
                 .distinctUntilChanged()
-                .collectLatest { hasSubscribers ->
-                    if (hasSubscribers) {
+                .collectLatest { shouldTick ->
+                    if (shouldTick) {
                         while (true) {
                             minuteEpochFlow.value = currentMinuteSec()
                             val nowMs = clockMillis()
@@ -215,6 +253,7 @@ internal class ListDerivationPipeline(
     }
 
     private data class EmailsWithCounts(
+        val version: Long,
         val emails: List<MaskedEmail>,
         val pinnedIds: Set<String>,
         val accountFilterCounts: Map<EmailFilter, Int>,
@@ -222,6 +261,7 @@ internal class ListDerivationPipeline(
     )
 
     private data class FilteredWithCounts(
+        val version: Long,
         val emails: List<MaskedEmail>,
         val pinnedIds: Set<String>,
         val filterCounts: Map<EmailFilter, Int>,
@@ -233,6 +273,7 @@ internal class ListDerivationPipeline(
     )
 
     private data class DerivedListData(
+        val version: Long,
         val emails: List<MaskedEmail>,
         val pinnedIds: Set<String>,
         val appliedQuery: String,
