@@ -1,14 +1,54 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if ! command -v gitleaks >/dev/null 2>&1; then
-  cat >&2 <<'EOF'
-ERROR: gitleaks is required by .githooks/pre-commit but was not found in PATH.
-Install gitleaks (https://github.com/gitleaks/gitleaks#installing), e.g.:
-  macOS: brew install gitleaks
-  Linux: https://github.com/gitleaks/gitleaks/releases
-EOF
-  exit 1
+# ---------------------------------------------------------------------------
+# FastMask pre-commit hook
+# Activate once per clone: git config core.hooksPath .githooks
+# ---------------------------------------------------------------------------
+
+STAGED_FILES=()
+while IFS= read -r -d '' file; do
+    STAGED_FILES+=("$file")
+done < <(git diff --cached --name-only -z --diff-filter=ACMR)
+
+if [ "${#STAGED_FILES[@]}" -eq 0 ]; then
+    exit 0
 fi
 
-exec gitleaks protect --staged --redact --verbose --no-banner
+# 1. Block forbidden secret / signing / local-environment filenames
+FORBIDDEN_MATCHES=()
+for file in "${STAGED_FILES[@]}"; do
+    base=$(basename -- "$file")
+    case "$base" in
+        keystore.properties|local.properties|*.jks|*.keystore|*.p12|*.pem|*.key|*.env|.env|.env.*)
+            FORBIDDEN_MATCHES+=("$file")
+            ;;
+    esac
+done
+
+if [ "${#FORBIDDEN_MATCHES[@]}" -gt 0 ]; then
+    echo "ERROR: Forbidden secret or local configuration file(s) staged for commit:" >&2
+    for f in "${FORBIDDEN_MATCHES[@]}"; do
+        echo "  - $f" >&2
+    done
+    echo "" >&2
+    echo "Unstage with: git reset HEAD <file>" >&2
+    echo "Never commit signing keys, keystore.properties, local.properties, or *.env files." >&2
+    exit 1
+fi
+
+# 2. Scan staged changes with gitleaks
+if ! command -v gitleaks >/dev/null 2>&1; then
+    echo "ERROR: 'gitleaks' is required by .githooks/pre-commit but was not found on PATH." >&2
+    echo "Install it (e.g. 'brew install gitleaks' or from https://github.com/gitleaks/gitleaks/releases)." >&2
+    exit 1
+fi
+
+if ! gitleaks git --staged --redact --no-banner --config .gitleaks.toml; then
+    echo "" >&2
+    echo "ERROR: gitleaks detected potential secret(s) in staged changes." >&2
+    echo "Remove the secret(s) and re-stage before committing." >&2
+    exit 1
+fi
+
+exit 0

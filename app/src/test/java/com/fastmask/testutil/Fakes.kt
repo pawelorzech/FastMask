@@ -29,6 +29,7 @@ import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SessionSnapshot
 import com.fastmask.domain.repository.SwipeActionSetting
 import com.fastmask.domain.repository.WidgetSetting
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,6 +85,16 @@ class FakeMaskedEmailRepository(
 
     fun emitChange(change: MaskedEmailChange) {
         _changes.tryEmit(change)
+    }
+
+    private val _cachedSnapshotUpdates = MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+    override val cachedSnapshotUpdates: Flow<Unit> = _cachedSnapshotUpdates.asSharedFlow()
+
+    fun emitCachedSnapshotUpdate() {
+        _cachedSnapshotUpdates.tryEmit(Unit)
     }
 
     override suspend fun cachedMaskedEmails(): CachedMasks? = cached
@@ -331,6 +342,8 @@ class FakeAppLockSetting(enabled: Boolean = false) : AppLockSetting {
     override val appLockEnabled: Flow<Boolean> = state
 
     override suspend fun isAppLockEnabled(): Boolean = state.value
+
+    override suspend fun lockAtLaunch(): Boolean = state.value
 
     override suspend fun setAppLockEnabled(enabled: Boolean) {
         setCalls += enabled

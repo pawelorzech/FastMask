@@ -24,4 +24,8 @@
     <string name="widget_hidden_title">Adresy są ukryte</string>
     <string name="widget_hidden_subtitle">Listę włączysz w ustawieniach FastMask.</string>
     <string name="widget_show_addresses_action">Pokaż adresy</string>
+    <string name="widget_updated_label">Zaktualizowano %1$s</string>
+    <string name="widget_refreshing_cd">Odświeżanie masek</string>
+    <string name="widget_mask_unavailable_toast">Maska nie jest już dostępna</string>
+    <string name="widget_copy_failed_toast">Nie udało się skopiować adresu</string>
 </resources>

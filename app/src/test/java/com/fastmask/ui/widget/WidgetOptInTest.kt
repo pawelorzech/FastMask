@@ -14,6 +14,7 @@ import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.data.session.SessionRepositoryImpl
 import com.fastmask.data.session.SessionStore
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SessionSnapshot
 import com.fastmask.domain.repository.WidgetSetting
@@ -58,19 +59,17 @@ class WidgetOptInTest {
     private fun testUpdater(
         dispatcher: kotlinx.coroutines.CoroutineDispatcher,
         sessionRepository: SessionRepository,
-        appLockStore: AppLockStore,
+        appLockSetting: AppLockSetting,
         widgetSetting: FakeWidgetSetting,
         onUpdate: () -> Unit,
     ): FastMaskWidgetUpdater {
-        val context = ApplicationProvider.getApplicationContext<Context>()
         val scope = CoroutineScope(SupervisorJob() + dispatcher)
         return FastMaskWidgetUpdater(
             appScope = scope,
             ioDispatcher = dispatcher,
             maskedEmailRepository = FakeMaskedEmailRepository(),
-            maskedEmailCache = MaskedEmailCache(context, scope, dispatcher),
             sessionRepository = sessionRepository,
-            appLockStore = appLockStore,
+            appLockSetting = appLockSetting,
             widgetSetting = widgetSetting,
             pinnedMasksRepository = FakePinnedMasksRepository(),
             updateWidgets = { onUpdate() },
@@ -182,7 +181,7 @@ class WidgetOptInTest {
         val gate = evaluateWidgetOptInGate(appLockStore, sessionRepository) as WidgetOptInGateResult.ShowSheet
 
         val result = confirmWidgetOptIn(
-            appLockStore = appLockStore,
+            appLockSetting = appLockStore,
             sessionRepository = sessionRepository,
             widgetSetting = widgetSetting,
             widgetUpdater = updater,
@@ -215,7 +214,7 @@ class WidgetOptInTest {
         val gate = evaluateWidgetOptInGate(appLockStore, sessionRepository) as WidgetOptInGateResult.ShowSheet
 
         val failedResult = confirmWidgetOptIn(
-            appLockStore = appLockStore,
+            appLockSetting = appLockStore,
             sessionRepository = sessionRepository,
             widgetSetting = flakyWidgetSetting,
             widgetUpdater = updater,
@@ -230,7 +229,7 @@ class WidgetOptInTest {
         // Retrying once storage recovers persists the opt-in and refreshes widgets.
         failWrite = false
         val retryResult = confirmWidgetOptIn(
-            appLockStore = appLockStore,
+            appLockSetting = appLockStore,
             sessionRepository = sessionRepository,
             widgetSetting = flakyWidgetSetting,
             widgetUpdater = updater,
@@ -308,7 +307,7 @@ class WidgetOptInTest {
 
         val confirmDeferred = async(dispatcher) {
             confirmWidgetOptIn(
-                appLockStore = pausingAppLockStore,
+                appLockSetting = pausingAppLockStore,
                 sessionRepository = sessionRepository,
                 widgetSetting = widgetSetting,
                 widgetUpdater = updater,
@@ -353,7 +352,7 @@ class WidgetOptInTest {
 
         val confirmDeferred = async(dispatcher) {
             confirmWidgetOptIn(
-                appLockStore = appLockStore,
+                appLockSetting = appLockStore,
                 sessionRepository = sessionRepository,
                 widgetSetting = pausingWidgetSetting,
                 widgetUpdater = updater,

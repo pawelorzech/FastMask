@@ -123,8 +123,8 @@ internal fun MaskList(
                 ) { demoBanner() }
             }
             sections.forEachIndexed { sectionIndex, section ->
-                val titleRes = section.titleRes
-                if (titleRes != null) {
+                if (section.hasHeader()) {
+                    val titleRes = requireNotNull(section.titleRes)
                     item(key = "section-${section.key}", contentType = "section-header") {
                         SectionHeader(
                             text = stringResource(titleRes),
@@ -195,6 +195,33 @@ internal fun MaskList(
     }
     }
     }
+}
+
+internal const val MASK_LIST_LEADING_ITEM_COUNT = 1
+
+internal fun MaskListSection.hasHeader(): Boolean = titleRes != null
+
+/**
+ * Maps [targetEmail] to its rendered item index in [MaskList]'s `LazyColumn`,
+ * accounting for the leading demo-banner slot and any section headers.
+ * Returns `null` when [targetEmail] is not present in [sections].
+ */
+internal fun findMaskListItemIndex(
+    sections: List<MaskListSection>,
+    targetEmail: String,
+): Int? {
+    var index = MASK_LIST_LEADING_ITEM_COUNT
+    for (section in sections) {
+        if (section.hasHeader()) {
+            index += 1
+        }
+        val rowIndex = section.items.indexOfFirst { it.email == targetEmail }
+        if (rowIndex >= 0) {
+            return index + rowIndex
+        }
+        index += section.items.size
+    }
+    return null
 }
 
 private const val RELATIVE_TIME_REFRESH_MS = 60_000L

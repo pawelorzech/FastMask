@@ -24,4 +24,8 @@
     <string name="widget_hidden_title">العناوين مخفية</string>
     <string name="widget_hidden_subtitle">يمكنك تفعيل القائمة من إعدادات FastMask.</string>
     <string name="widget_show_addresses_action">عرض العناوين</string>
+    <string name="widget_updated_label">تم التحديث %1$s</string>
+    <string name="widget_refreshing_cd">جارٍ تحديث العناوين المقنّعة</string>
+    <string name="widget_mask_unavailable_toast">لم يعد العنوان المقنّع متاحًا</string>
+    <string name="widget_copy_failed_toast">تعذّر نسخ العنوان</string>
 </resources>

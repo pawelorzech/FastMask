@@ -24,4 +24,8 @@
     <string name="widget_hidden_title">Адреси приховані</string>
     <string name="widget_hidden_subtitle">Список можна ввімкнути в налаштуваннях FastMask.</string>
     <string name="widget_show_addresses_action">Показати адреси</string>
+    <string name="widget_updated_label">Оновлено %1$s</string>
+    <string name="widget_refreshing_cd">Оновлення масок</string>
+    <string name="widget_mask_unavailable_toast">Маска більше недоступна</string>
+    <string name="widget_copy_failed_toast">Не вдалося скопіювати адресу</string>
 </resources>

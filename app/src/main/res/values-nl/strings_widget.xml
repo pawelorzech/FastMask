@@ -24,4 +24,8 @@
     <string name="widget_hidden_title">Adressen zijn verborgen</string>
     <string name="widget_hidden_subtitle">Je kunt de lijst aanzetten in de instellingen van FastMask.</string>
     <string name="widget_show_addresses_action">Adressen tonen</string>
+    <string name="widget_updated_label">Bijgewerkt %1$s</string>
+    <string name="widget_refreshing_cd">Maskers worden vernieuwd</string>
+    <string name="widget_mask_unavailable_toast">Masker is niet meer beschikbaar</string>
+    <string name="widget_copy_failed_toast">Kan adres niet kopiëren</string>
 </resources>

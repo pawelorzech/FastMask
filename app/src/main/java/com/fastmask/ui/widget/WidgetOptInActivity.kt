@@ -41,10 +41,10 @@ import com.fastmask.BuildConfig
 import com.fastmask.R
 import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.core.runSuspendCatching
-import com.fastmask.data.local.AppLockStore
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.AccentSetting
+import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.WidgetSetting
 import com.fastmask.quickmask.createAppLaunchIntent
@@ -64,10 +64,10 @@ internal sealed interface WidgetOptInGateResult {
  * treats the app as locked, and any error reading session treats the user as signed out.
  */
 internal suspend fun evaluateWidgetOptInGate(
-    appLockStore: AppLockStore,
+    appLockSetting: AppLockSetting,
     sessionRepository: SessionRepository,
 ): WidgetOptInGateResult {
-    val locked = runSuspendCatching { appLockStore.lockAtLaunch() }.getOrElse { true }
+    val locked = runSuspendCatching { appLockSetting.lockAtLaunch() }.getOrElse { true }
     if (locked) return WidgetOptInGateResult.Locked
 
     val snapshot = runSuspendCatching { sessionRepository.currentSnapshot() }
@@ -94,13 +94,13 @@ internal enum class WidgetOptInConfirmResult {
  * so the caller can keep the sheet open with an error and retry action.
  */
 internal suspend fun confirmWidgetOptIn(
-    appLockStore: AppLockStore,
+    appLockSetting: AppLockSetting,
     sessionRepository: SessionRepository,
     widgetSetting: WidgetSetting,
     widgetUpdater: FastMaskWidgetUpdater,
     expectedAccountGeneration: Long,
 ): WidgetOptInConfirmResult {
-    val locked = runSuspendCatching { appLockStore.lockAtLaunch() }.getOrElse { true }
+    val locked = runSuspendCatching { appLockSetting.lockAtLaunch() }.getOrElse { true }
     if (locked) {
         widgetUpdater.refreshAll()
         return WidgetOptInConfirmResult.LOCKED
@@ -133,7 +133,7 @@ internal suspend fun confirmWidgetOptIn(
 class WidgetOptInActivity : ComponentActivity() {
 
     @Inject
-    lateinit var appLockStore: AppLockStore
+    lateinit var appLockSetting: AppLockSetting
 
     @Inject
     lateinit var sessionRepository: SessionRepository
@@ -161,7 +161,7 @@ class WidgetOptInActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         lifecycleScope.launch {
-            when (val gate = evaluateWidgetOptInGate(appLockStore, sessionRepository)) {
+            when (val gate = evaluateWidgetOptInGate(appLockSetting, sessionRepository)) {
                 WidgetOptInGateResult.Locked -> {
                     widgetUpdater.refreshAll()
                     openExternalIntent(this@WidgetOptInActivity, createAppLaunchIntent(this@WidgetOptInActivity))
@@ -189,7 +189,7 @@ class WidgetOptInActivity : ComponentActivity() {
                                     lifecycleScope.launch {
                                         when (
                                             confirmWidgetOptIn(
-                                                appLockStore = appLockStore,
+                                                appLockSetting = appLockSetting,
                                                 sessionRepository = sessionRepository,
                                                 widgetSetting = widgetSetting,
                                                 widgetUpdater = widgetUpdater,
