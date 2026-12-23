@@ -103,7 +103,7 @@ private fun ListEmptyDarkPreview() = PreviewList(MaskedEmailListUiState())
 @Preview(name = "List no matches", showBackground = true, heightDp = 800)
 @Composable
 private fun ListNoMatchesPreview() = PreviewList(
-    MaskedEmailListUiState(emails = previewMasks, searchQuery = "zzz"),
+    MaskedEmailListUiState(emails = previewMasks, appliedSearchQuery = "zzz"),
 )
 
 @Preview(name = "List error", showBackground = true, heightDp = 800)

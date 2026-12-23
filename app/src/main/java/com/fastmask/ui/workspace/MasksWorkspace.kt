@@ -263,7 +263,7 @@ fun MasksWorkspace(
                             listViewModel.exitSelectionMode()
                             true
                         }
-                        listUiState.searchQuery.isNotEmpty() -> {
+                        listViewModel.searchQuery.value.isNotEmpty() -> {
                             listViewModel.onSearchQueryChange("")
                             focusManager.clearFocus()
                             true

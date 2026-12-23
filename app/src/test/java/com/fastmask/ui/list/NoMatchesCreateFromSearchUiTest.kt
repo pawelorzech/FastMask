@@ -69,7 +69,7 @@ class NoMatchesCreateFromSearchUiTest {
         var navigatedQuery: String? = null
         val uiState = MaskedEmailListUiState(
             emails = listOf(mask("m-1", forDomain = "https://github.com")),
-            searchQuery = "notion.so",
+            appliedSearchQuery = "notion.so",
             isLoading = false,
         )
 
@@ -99,7 +99,7 @@ class NoMatchesCreateFromSearchUiTest {
         )
         val uiState = MaskedEmailListUiState(
             emails = listOf(mask("m-1", forDomain = "https://github.com")),
-            searchQuery = "linear.app",
+            appliedSearchQuery = "linear.app",
             isLoading = false,
         )
 

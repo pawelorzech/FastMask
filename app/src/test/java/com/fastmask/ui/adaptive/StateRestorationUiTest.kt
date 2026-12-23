@@ -130,7 +130,7 @@ class StateRestorationUiTest {
         first.onFilterChange(EmailFilter.ENABLED)
 
         val restored = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, swipeSetting, handle, Dispatchers.Unconfined)
-        assertEquals("github", restored.uiState.value.searchQuery)
+        assertEquals("github", restored.searchQuery.value)
         assertEquals(EmailFilter.ENABLED, restored.uiState.value.selectedFilter)
     }
 }
