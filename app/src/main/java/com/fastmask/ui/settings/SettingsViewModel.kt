@@ -9,6 +9,7 @@ import com.fastmask.domain.analytics.MonetizationAnalytics
 import com.fastmask.domain.analytics.MonetizationEvent
 import com.fastmask.domain.crash.CrashReportingSetting
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.ProFeature
 import com.fastmask.domain.model.Session
@@ -114,6 +115,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     private data class InteractionsSnapshot(
+        val appLockTimeout: AppLockTimeout,
         val swipeStartToEnd: SwipeAction,
         val swipeEndToStart: SwipeAction,
         val watchInterval: WatchInterval,
@@ -121,12 +123,14 @@ class SettingsViewModel @Inject constructor(
     )
 
     private val interactionsFlow: Flow<InteractionsSnapshot> = combine(
+        appLockSetting.appLockTimeout.onStart { emit(AppLockTimeout.DEFAULT) },
         swipeActionSetting.swipeStartToEnd.onStart { emit(SwipeAction.DEFAULT_START_TO_END) },
         swipeActionSetting.swipeEndToStart.onStart { emit(SwipeAction.DEFAULT_END_TO_START) },
         watchSettings.checkInterval.onStart { emit(WatchInterval.DEFAULT) },
         watchedMasksRepository.watchedIds.map { it.size }.onStart { emit(0) },
-    ) { startToEnd, endToStart, watchInterval, watchedCount ->
+    ) { appLockTimeout, startToEnd, endToStart, watchInterval, watchedCount ->
         InteractionsSnapshot(
+            appLockTimeout = appLockTimeout,
             swipeStartToEnd = startToEnd,
             swipeEndToStart = endToStart,
             watchInterval = watchInterval,
@@ -146,6 +150,7 @@ class SettingsViewModel @Inject constructor(
             isPro = proStatus.isPro,
             accent = prefs.accent.shownFor(proStatus),
             appLockEnabled = prefs.appLockEnabled,
+            appLockTimeout = interactions.appLockTimeout,
             widgetShowAddresses = prefs.widgetShowAddresses,
             swipeStartToEnd = interactions.swipeStartToEnd,
             swipeEndToStart = interactions.swipeEndToStart,
@@ -176,6 +181,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsAction.SelectAccent -> onAccentSelected(action.accent)
             SettingsAction.UnlockColors -> hasPro(ProFeature.ACCENT)
             is SettingsAction.ToggleAppLock -> onAppLockToggled(action.enabled)
+            is SettingsAction.SelectAppLockTimeout -> writeSetting { appLockSetting.setAppLockTimeout(action.timeout) }
             is SettingsAction.ToggleCrashReporting -> writeSetting { crashReportingSetting.setEnabled(action.enabled) }
             SettingsAction.RequestExport -> onExportClick()
             SettingsAction.ConfirmExport -> onExportConfirmed()

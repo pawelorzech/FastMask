@@ -78,6 +78,7 @@ fun MaskedEmailListScreen(
     val tutorialCompleted by viewModel.tutorialCompleted.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val hygieneSnackbarHostState = remember { SnackbarHostState() }
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
     val localSearchFocus = remember { FocusRequester() }
@@ -87,6 +88,8 @@ fun MaskedEmailListScreen(
         viewModel = viewModel,
         uiState = uiState,
         snackbarHostState = snackbarHostState,
+        hygieneSnackbarHostState = hygieneSnackbarHostState,
+        hygieneSheetVisible = uiState.hygieneSheetVisible,
         listState = listState,
         pendingResult = pendingResult,
         onResultConsumed = onResultConsumed,
@@ -115,7 +118,7 @@ fun MaskedEmailListScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            viewModel.refreshHygieneIfDue()
+            viewModel.onScreenResumed()
             delay(RESUME_REFRESH_DELAY_MS)
             viewModel.refreshIfStale()
         }
@@ -166,7 +169,16 @@ fun MaskedEmailListScreen(
     val onRefresh = remember(viewModel) { viewModel::loadMaskedEmails }
     val onDismissError = remember(viewModel) { viewModel::dismissError }
     val onRandomMask = remember(viewModel) { viewModel::createRandomMask }
-    val onOpenHygieneSheet = remember(viewModel) { viewModel::refreshHygieneIfDue }
+    val onOpenHygieneSheet = remember(viewModel) { viewModel::openHygieneSheet }
+    val onDismissHygieneSheet = remember(viewModel) { viewModel::dismissHygieneSheet }
+    val onSelectHygieneBucket = remember(viewModel) { viewModel::selectHygieneBucket }
+    val currentInPane by rememberUpdatedState(inPane)
+    val onOpenHygieneMask = remember(viewModel) {
+        { email: MaskedEmail ->
+            viewModel.openMaskFromHygiene(inPane = currentInPane)
+            onRowOpen(email)
+        }
+    }
     val onTutorialBounds = remember(dialogsAndTutorial) { dialogsAndTutorial::recordTutorialBounds }
     val isDemo = session.isDemo
     val demoBanner: @Composable () -> Unit = remember(isDemo, onSignInFromBanner) {
@@ -199,6 +211,7 @@ fun MaskedEmailListScreen(
             searchQueryFlow = viewModel.searchQuery,
             nowSecFlow = viewModel.nowSec,
             snackbarHostState = snackbarHostState,
+            hygieneSnackbarHostState = hygieneSnackbarHostState,
             listState = listState,
             displayOptions = ListDisplayOptions(
                 highlightEmail = snackbarCoordinator.highlightEmail,
@@ -243,6 +256,9 @@ fun MaskedEmailListScreen(
                 onNavigateToCreateForQuery = onNavigateToCreateForQuery,
                 onRandomMask = onRandomMask,
                 onOpenHygieneSheet = onOpenHygieneSheet,
+                onDismissHygieneSheet = onDismissHygieneSheet,
+                onSelectHygieneBucket = onSelectHygieneBucket,
+                onOpenHygieneMask = onOpenHygieneMask,
                 onNavigateToSettings = onNavigateToSettings,
                 onTutorialBounds = onTutorialBounds,
             ),
@@ -276,6 +292,7 @@ internal fun MaskedEmailListContent(
     searchQueryFlow: StateFlow<String> = remember(uiState.appliedSearchQuery) { MutableStateFlow(uiState.appliedSearchQuery) },
     nowSecFlow: StateFlow<Long> = remember { MutableStateFlow(Instant.now().epochSecond) },
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    hygieneSnackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     listState: LazyListState = rememberLazyListState(),
     displayOptions: ListDisplayOptions = ListDisplayOptions(),
     queryActions: ListQueryActions = ListQueryActions(),
@@ -296,11 +313,12 @@ internal fun MaskedEmailListContent(
     val headerState = remember { CollapsingHeaderState() }
 
     var sortSheetVisible by rememberSaveable { mutableStateOf(false) }
-    var hygieneSheetVisible by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(uiState.isSelectionMode) {
         if (uiState.isSelectionMode) {
             sortSheetVisible = false
-            hygieneSheetVisible = false
+            if (uiState.hygieneSheetVisible) {
+                chromeActions.onDismissHygieneSheet()
+            }
         }
     }
     BackHandler(enabled = uiState.isSelectionMode) {
@@ -333,10 +351,7 @@ internal fun MaskedEmailListContent(
                     scrollBehavior = scrollBehavior,
                     selectionActions = selectionActions,
                     onRandomMask = chromeActions.onRandomMask,
-                    onOpenHygieneSheet = {
-                        chromeActions.onOpenHygieneSheet()
-                        hygieneSheetVisible = true
-                    },
+                    onOpenHygieneSheet = chromeActions.onOpenHygieneSheet,
                     onOpenSortSheet = { sortSheetVisible = true },
                     onNavigateToSettings = chromeActions.onNavigateToSettings,
                 )
@@ -392,8 +407,9 @@ internal fun MaskedEmailListContent(
             fabExtended = fabExtended,
             sortSheetVisible = sortSheetVisible,
             onDismissSortSheet = { sortSheetVisible = false },
-            hygieneSheetVisible = hygieneSheetVisible,
-            onDismissHygieneSheet = { hygieneSheetVisible = false },
+            hygieneSheetVisible = uiState.hygieneSheetVisible,
+            onDismissHygieneSheet = chromeActions.onDismissHygieneSheet,
+            hygieneSnackbarHostState = hygieneSnackbarHostState,
             queryActions = queryActions,
             rowActions = rowActions,
             selectionActions = selectionActions,

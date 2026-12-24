@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.outlined.AddToHomeScreen
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
+import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.ProFeature
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.WatchInterval
@@ -53,6 +55,7 @@ internal enum class SettingsDialog {
     SWIPE_START_TO_END,
     SWIPE_END_TO_START,
     WATCH_INTERVAL,
+    APP_LOCK_TIMEOUT,
     LOCK_UNAVAILABLE,
     LOGOUT,
     LICENSES,
@@ -127,6 +130,20 @@ internal fun SettingsDialogHost(
                 labelOf = { stringResource(it.labelRes) },
                 onSelect = {
                     onAction(SettingsAction.SelectWatchInterval(it))
+                    onDismissDialog()
+                },
+                onDismiss = onDismissDialog,
+            )
+        }
+        SettingsDialog.APP_LOCK_TIMEOUT -> {
+            SettingsRadioPickerDialog(
+                title = stringResource(R.string.settings_app_lock_timeout),
+                icon = Icons.Outlined.Timer,
+                options = AppLockTimeout.entries,
+                selected = state.appLockTimeout,
+                labelOf = { stringResource(it.labelRes) },
+                onSelect = {
+                    onAction(SettingsAction.SelectAppLockTimeout(it))
                     onDismissDialog()
                 },
                 onDismiss = onDismissDialog,
