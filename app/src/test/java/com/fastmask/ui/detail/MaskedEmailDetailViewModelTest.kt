@@ -1810,6 +1810,117 @@ class MaskedEmailDetailViewModelTest {
         assertEquals(false, viewModel.uiState.value.watchChannelMuted)
         job.cancel()
     }
+
+    @Test
+    fun `switching masks mid-rotation suppresses Rotated event while preserving pin transfer and old-mask pause`() = runTest {
+        val releaseCreate = CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED, description = "First"),
+                mask("m2", state = EmailState.ENABLED, description = "Second"),
+            ),
+        ).apply {
+            beforeCreate = { releaseCreate.await() }
+        }
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1"))
+        val viewModel = vm(repo, "m1", pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailDetailEvent>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect(events::add) }
+
+        viewModel.openRotateSheet()
+        viewModel.confirmRotate()
+        runCurrent()
+        assertTrue(viewModel.uiState.value.isRotating)
+
+        // User switches to another mask while rotation is still in flight.
+        viewModel.openEmail("m2")
+        runCurrent()
+        assertEquals("m2", viewModel.uiState.value.email?.id)
+
+        // Rotation finishes on the server.
+        releaseCreate.complete(Unit)
+        advanceUntilIdle()
+        job.cancel()
+
+        // Server-side side effects complete cleanly: replacement created, pin transferred, old mask paused.
+        assertEquals(1, repo.createCalls)
+        assertEquals(1, repo.updateCalls)
+        assertEquals("m1", repo.lastUpdateId)
+        assertEquals(EmailState.DISABLED, repo.lastUpdateParams?.state)
+        assertEquals(setOf("created"), pinnedRepo.pinnedIds.value)
+
+        // Stale Rotated event is suppressed so m2 stays active and clipboard is not hijacked.
+        assertTrue(events.filterIsInstance<MaskedEmailDetailEvent.Rotated>().isEmpty())
+        assertEquals("m2", viewModel.uiState.value.email?.id)
+    }
+
+    @Test
+    fun `switching away and back mid-rotation suppresses stale Rotated event`() = runTest {
+        val releaseCreate = CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.ENABLED),
+            ),
+        ).apply {
+            beforeCreate = { releaseCreate.await() }
+        }
+        val viewModel = vm(repo, "m1")
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailDetailEvent>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect(events::add) }
+
+        viewModel.openRotateSheet()
+        viewModel.confirmRotate()
+        runCurrent()
+
+        viewModel.openEmail("m2")
+        viewModel.openEmail("m1")
+        runCurrent()
+
+        releaseCreate.complete(Unit)
+        advanceUntilIdle()
+        job.cancel()
+
+        assertEquals(1, repo.createCalls)
+        assertTrue(events.filterIsInstance<MaskedEmailDetailEvent.Rotated>().isEmpty())
+    }
+
+    @Test
+    fun `completing parked rotation while mask stays active still emits Rotated event`() = runTest {
+        val releaseCreate = CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.ENABLED)),
+        ).apply {
+            beforeCreate = { releaseCreate.await() }
+        }
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1"))
+        val viewModel = vm(repo, "m1", pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailDetailEvent>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect(events::add) }
+
+        viewModel.openRotateSheet()
+        viewModel.confirmRotate()
+        runCurrent()
+        assertTrue(viewModel.uiState.value.isRotating)
+
+        releaseCreate.complete(Unit)
+        advanceUntilIdle()
+        job.cancel()
+
+        assertEquals(false, viewModel.uiState.value.isRotating)
+        assertEquals(false, viewModel.uiState.value.rotation.isOpen)
+        assertEquals(setOf("created"), pinnedRepo.pinnedIds.value)
+        val rotated = events.single() as MaskedEmailDetailEvent.Rotated
+        assertEquals("created", rotated.newEmailId)
+        assertEquals("m1", rotated.oldEmailId)
+        assertTrue(rotated.oldMaskPaused)
+    }
 }
 
 private class ArchiveHookRepository(
