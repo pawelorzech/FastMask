@@ -130,10 +130,14 @@ class MaskedEmailRepositoryImpl @Inject constructor(
         val initialState = current?.jmapState?.takeIf { it.isNotBlank() }
             ?: return fetchFull(token)
 
-        val byId = LinkedHashMap<String, MaskedEmail>(current.masks.masks.size)
-        for (mask in current.masks.masks) {
-            byId[mask.id] = mask
-        }
+        var byId: LinkedHashMap<String, MaskedEmail>? = null
+        fun ensureById(): LinkedHashMap<String, MaskedEmail> =
+            byId ?: LinkedHashMap<String, MaskedEmail>(current.masks.masks.size).also { map ->
+                for (mask in current.masks.masks) {
+                    map[mask.id] = mask
+                }
+                byId = map
+            }
 
         var state = initialState
         var pages = 0
@@ -147,23 +151,43 @@ class MaskedEmailRepositoryImpl @Inject constructor(
                 MaskedEmailChangesResult.Unsupported,
                 -> return fetchFull(token)
                 is MaskedEmailChangesResult.Delta -> {
-                    for (dto in deltaResult.created) {
-                        byId[dto.id] = dto.toDomain()
-                    }
-                    for (dto in deltaResult.updated) {
-                        byId[dto.id] = dto.toDomain()
-                    }
-                    for (id in deltaResult.changes.destroyed) {
-                        byId.remove(id)
+                    if (
+                        deltaResult.created.isNotEmpty() ||
+                        deltaResult.updated.isNotEmpty() ||
+                        deltaResult.changes.destroyed.isNotEmpty()
+                    ) {
+                        val map = ensureById()
+                        for (dto in deltaResult.created) {
+                            map[dto.id] = dto.toDomain()
+                        }
+                        for (dto in deltaResult.updated) {
+                            map[dto.id] = dto.toDomain()
+                        }
+                        for (id in deltaResult.changes.destroyed) {
+                            map.remove(id)
+                        }
                     }
                     state = deltaResult.changes.newState
                     if (!deltaResult.changes.hasMoreChanges) {
-                        return Result.success(
-                            SyncedMasks(
-                                masks = byId.values.toList(),
-                                jmapState = state.ifBlank { null },
-                            ),
-                        )
+                        val nextState = state.ifBlank { null }
+                        val updatedMap = byId
+                        return if (updatedMap == null) {
+                            Result.success(
+                                SyncedMasks(
+                                    masks = current.masks.masks,
+                                    jmapState = nextState,
+                                    unchanged = nextState == initialState,
+                                ),
+                            )
+                        } else {
+                            Result.success(
+                                SyncedMasks(
+                                    masks = updatedMap.values.toList(),
+                                    jmapState = nextState,
+                                    unchanged = false,
+                                ),
+                            )
+                        }
                     }
                 }
             }

@@ -11,8 +11,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -1213,6 +1215,179 @@ class MaskedEmailCacheUnitTest {
         assertEquals("state-2", restored?.jmapState)
         assertEquals(listOf("m1", "m2"), restored?.masks?.masks?.map { it.id })
         assertEquals("m2", coldReader.peekMemory("m2")?.id)
+    }
+
+    @Test
+    fun `refreshWithState skips encrypt, disk write, and snapshotUpdates when unchanged on existing snapshot`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val encryptCount = AtomicInteger(0)
+        val baseCrypto = defaultTestCrypto()
+        val crypto = testCrypto(
+            delegate = baseCrypto,
+            onEncrypt = { plaintext, aad ->
+                encryptCount.incrementAndGet()
+                baseCrypto.encrypt(plaintext, aad)
+            },
+        )
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
+        val m1 = mask("m1")
+        val m2 = mask("m2", EmailState.DISABLED)
+
+        cache.refreshWithState(owner, takenAt) {
+            Result.success(SyncedMasks(masks = listOf(m1, m2), jmapState = "state-1"))
+        }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertEquals(1, encryptCount.get())
+
+        val emissions = AtomicInteger(0)
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            cache.snapshotUpdates.collect { emissions.incrementAndGet() }
+        }
+        try {
+            val result = cache.refreshWithState(owner, takenAt.plusSeconds(900)) { current ->
+                assertEquals("state-1", current?.jmapState)
+                Result.success(
+                    SyncedMasks(
+                        masks = current!!.masks.masks,
+                        jmapState = current.jmapState,
+                        unchanged = true,
+                    ),
+                )
+            }
+            testScheduler.advanceUntilIdle()
+            cache.awaitPendingWrites()
+
+            assertEquals(listOf(m1, m2), result.getOrThrow())
+            assertEquals("unchanged sync must not encrypt or write to disk", 1, encryptCount.get())
+            assertEquals("unchanged sync must not emit snapshotUpdates", 0, emissions.get())
+            assertEquals("cachedAt must remain at last snapshot change time", takenAt, cache.read(owner)?.cachedAt)
+            assertEquals("state-1", cache.readWithState(owner)?.jmapState)
+        } finally {
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun `refreshWithState persists and emits snapshotUpdates when jmapState changes or cache is empty`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val encryptCount = AtomicInteger(0)
+        val baseCrypto = defaultTestCrypto()
+        val crypto = testCrypto(
+            delegate = baseCrypto,
+            onEncrypt = { plaintext, aad ->
+                encryptCount.incrementAndGet()
+                baseCrypto.encrypt(plaintext, aad)
+            },
+        )
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
+        val emissions = AtomicInteger(0)
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            cache.snapshotUpdates.collect { emissions.incrementAndGet() }
+        }
+        try {
+            val m1 = mask("m1")
+
+            // Even if caller marks unchanged=true, an absent cache snapshot must still be persisted.
+            cache.refreshWithState(owner, takenAt) { current ->
+                assertNull(current)
+                Result.success(SyncedMasks(masks = listOf(m1), jmapState = "state-1", unchanged = true))
+            }
+            testScheduler.advanceUntilIdle()
+            cache.awaitPendingWrites()
+            assertEquals(1, encryptCount.get())
+            assertEquals(1, emissions.get())
+
+            // Changed jmapState with unchanged=false must persist the new state token and emit.
+            val nextTime = takenAt.plusSeconds(60)
+            cache.refreshWithState(owner, nextTime) { current ->
+                assertEquals("state-1", current?.jmapState)
+                Result.success(SyncedMasks(masks = current!!.masks.masks, jmapState = "state-2", unchanged = false))
+            }
+            testScheduler.advanceUntilIdle()
+            cache.awaitPendingWrites()
+
+            assertEquals(2, encryptCount.get())
+            assertEquals(2, emissions.get())
+            assertEquals("state-2", cache.readWithState(owner)?.jmapState)
+            assertEquals(nextTime, cache.read(owner)?.cachedAt)
+
+            // Cold reader confirms updated jmapState was persisted to disk.
+            val coldReader = MaskedEmailCache(
+                filesDirProvider = { tempDir },
+                appScope = backgroundScope,
+                ioDispatcher = dispatcher,
+                crypto = baseCrypto,
+                legacyReader = failingLegacyReader,
+            )
+            assertEquals("state-2", coldReader.readWithState(owner)?.jmapState)
+        } finally {
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun `unchanged refreshWithState does not resurrect cleared cache or clobber concurrent upsert`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val encryptCount = AtomicInteger(0)
+        val baseCrypto = defaultTestCrypto()
+        val crypto = testCrypto(
+            delegate = baseCrypto,
+            onEncrypt = { plaintext, aad ->
+                encryptCount.incrementAndGet()
+                baseCrypto.encrypt(plaintext, aad)
+            },
+        )
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
+        val m1 = mask("m1", EmailState.ENABLED)
+        cache.refreshWithState(owner, takenAt) {
+            Result.success(SyncedMasks(masks = listOf(m1), jmapState = "state-1"))
+        }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertEquals(1, encryptCount.get())
+
+        // Concurrent upsert during an unchanged fetch must not be overwritten.
+        val m1Disabled = m1.copy(state = EmailState.DISABLED)
+        cache.refreshWithState(owner, takenAt.plusSeconds(30)) { current ->
+            cache.upsert(owner, m1Disabled)
+            Result.success(SyncedMasks(masks = current!!.masks.masks, jmapState = "state-1", unchanged = true))
+        }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertEquals(2, encryptCount.get()) // 1 initial + 1 upsert; 0 from unchanged refresh
+        assertEquals(EmailState.DISABLED, cache.peekMemory("m1")?.state)
+        assertEquals(EmailState.DISABLED, cache.read(owner)?.masks?.single()?.state)
+
+        // Concurrent clear() during an unchanged fetch must not resurrect cleared data.
+        cache.refreshWithState(owner, takenAt.plusSeconds(60)) { current ->
+            cache.clear()
+            Result.success(SyncedMasks(masks = current!!.masks.masks, jmapState = "state-1", unchanged = true))
+        }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertEquals(2, encryptCount.get())
+        assertNull(cache.peekMemory("m1"))
+        assertNull(cache.read(owner))
+        assertFalse(File(tempDir, MaskedEmailCache.FILE_NAME).exists())
     }
 
     /**

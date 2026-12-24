@@ -131,7 +131,9 @@ class MaskedEmailCache internal constructor(
         val current = readWithState(owner)
         return fetch(current)
             .onSuccess { synced ->
-                publishAndEnqueue(synced.masks, owner, now, generation, ticket, synced.jmapState)
+                if (!synced.unchanged || current == null) {
+                    publishAndEnqueue(synced.masks, owner, now, generation, ticket, synced.jmapState)
+                }
             }
             .map { it.masks }
     }
@@ -572,6 +574,7 @@ internal data class CachedSnapshotState(
 internal data class SyncedMasks(
     val masks: List<MaskedEmail>,
     val jmapState: String?,
+    val unchanged: Boolean = false,
 )
 
 internal class DecodedSnapshot(
