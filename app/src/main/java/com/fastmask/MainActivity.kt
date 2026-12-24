@@ -51,6 +51,7 @@ import com.fastmask.core.runSuspendCatching
 import com.fastmask.data.local.AppLockStore
 import com.fastmask.data.local.SettingsDataStore
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.ProRepository
@@ -62,8 +63,9 @@ import com.fastmask.ui.adaptive.FastMaskAdaptiveRules
 import com.fastmask.ui.adaptive.ProvideFastMaskAdaptiveInfo
 import com.fastmask.ui.adaptive.currentFastMaskAdaptiveInfo
 import com.fastmask.ui.components.ConfirmDialog
-import com.fastmask.ui.lock.LockScreen
 import com.fastmask.ui.lock.AppLockGate
+import com.fastmask.ui.lock.AppLockLifecycleObserver
+import com.fastmask.ui.lock.LockScreen
 import com.fastmask.ui.navigation.FastMaskNavHost
 import com.fastmask.ui.navigation.PendingShare
 import com.fastmask.ui.navigation.RoutePendingQuickMask
@@ -138,6 +140,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Latest app-lock preference seen by the UI; null until the first composition. */
     private var appLockEnabledNow: Boolean? = null
+    private var appLockTimeoutNow: AppLockTimeout = AppLockTimeout.IMMEDIATE
     private val reviewBlocked = MutableStateFlow(true)
     private val pendingShare = PendingShare()
     private val pendingQuickMask by lazy { PendingQuickMask(quickMaskNonceStore) }
@@ -195,7 +198,7 @@ class MainActivity : AppCompatActivity() {
                 reviewPrompter.whenReady(reviewBlocked) {
                     delay(REVIEW_DELAY_MS)
                     val blocked = reviewBlocked.value ||
-                        (lockGate.locked && (appLockEnabledNow ?: appLockStore.lockAtLaunch())) ||
+                        ((lockGate.locked || lockGate.checkingResume) && (appLockEnabledNow ?: appLockStore.lockAtLaunch())) ||
                         appUpdateController.state.value == AppUpdateUiState.ReadyToInstall
                     if (reviewPrompter.due.value && !blocked) reviewPrompter.launch(this@MainActivity)
                 }
@@ -208,18 +211,24 @@ class MainActivity : AppCompatActivity() {
         // ON_STOP on the outgoing instance while the user is still mid-session; only a real
         // backgrounding counts. Before restore() the lock preference is not known yet, so the
         // gate just remembers the stop and restore() then ignores the bundle (lockAtLaunch rules).
-        lifecycle.addObserver(LifecycleEventObserver { _, event ->
-            // Unknown (null, before the first composition) counts as enabled: fail closed.
-            if (event == Lifecycle.Event.ON_STOP && !isChangingConfigurations && appLockEnabledNow != false) {
-                lockGate.onStopped()
-            }
-        })
+        lifecycle.addObserver(
+            AppLockLifecycleObserver(
+                lockGate = lockGate,
+                scope = lifecycleScope,
+                readAuthoritativeTimeout = { appLockStore.timeoutAtLaunch() },
+                isAppLockEnabledNow = { appLockEnabledNow },
+                currentTimeoutNow = { appLockTimeoutNow },
+                isChangingConfigurations = { isChangingConfigurations },
+                isFinishing = { isFinishing },
+            ),
+        )
 
         // The splash stays up until this block has picked the start destination,
         // so a signed-in user never sees Login flash by.
         lifecycleScope.launch {
             // Its own read: a failure of the reads below must not change the lock decision.
             val lockRead = async(Dispatchers.IO) { appLockStore.lockAtLaunch() }
+            val timeoutRead = async(Dispatchers.IO) { appLockStore.timeoutAtLaunch() }
             var cachedAccent = Accent.DEFAULT
             var cachedQuickMaskUsed = false
             val startDestination = runSuspendCatching {
@@ -247,7 +256,14 @@ class MainActivity : AppCompatActivity() {
             // Pro gates turning it on, so a lapsed purchase cannot disarm a lock
             // the user chose, and turning it off is always allowed.
             val lockAtLaunch = lockRead.await()
-            lockGate.restore(savedInstanceState, lockAtLaunch)
+            val timeoutAtLaunch = timeoutRead.await()
+            appLockEnabledNow = lockAtLaunch
+            appLockTimeoutNow = timeoutAtLaunch
+            lockGate.restore(
+                savedInstanceState = savedInstanceState,
+                lockAtLaunch = lockAtLaunch,
+                timeoutMillis = timeoutAtLaunch.durationMillis,
+            )
             isReady = true
 
             setContent {
@@ -257,8 +273,15 @@ class MainActivity : AppCompatActivity() {
 
                 val appLockEnabled by appLockStore.appLockEnabled
                     .collectAsStateWithLifecycle(initialValue = lockAtLaunch)
+                val appLockTimeout by appLockStore.appLockTimeout
+                    .collectAsStateWithLifecycle(initialValue = timeoutAtLaunch)
                 val isLocked = lockGate.locked && appLockEnabled
-                SideEffect { appLockEnabledNow = appLockEnabled }
+                val isCheckingResume = !isLocked && lockGate.checkingResume && appLockEnabled
+                val contentBlocked = isLocked || isCheckingResume
+                SideEffect {
+                    appLockEnabledNow = appLockEnabled
+                    appLockTimeoutNow = appLockTimeout
+                }
 
                 ProvideFastMaskAdaptiveInfo {
                 FastMaskTheme(accent = accent) {
@@ -281,7 +304,7 @@ class MainActivity : AppCompatActivity() {
                         SideEffect {
                             reviewBlocked.value = isReviewPromptBlocked(
                                 isReady = isReady,
-                                locked = isLocked,
+                                locked = contentBlocked,
                                 updateState = updateState,
                                 notificationRationaleShowing = showNotificationRationale && signedIn && !session.isDemo,
                             )
@@ -290,13 +313,13 @@ class MainActivity : AppCompatActivity() {
                         // Deferred until after first Quick Mask use without notification permission.
                         // Never shows while locked or in demo mode, and presents an in-app rationale
                         // before invoking the OS permission dialog.
-                        LaunchedEffect(session, isLocked, quickMaskUsed, notificationPromptRevision) {
-                            if (!signedIn || session.isDemo || isLocked) {
+                        LaunchedEffect(session, contentBlocked, quickMaskUsed, notificationPromptRevision) {
+                            if (!signedIn || session.isDemo || contentBlocked) {
                                 showNotificationRationale = false
                             } else if (
                                 shouldShowNotificationRationale(
                                     signedIn = signedIn,
-                                    locked = isLocked,
+                                    locked = contentBlocked,
                                     demoMode = session.isDemo,
                                     quickMaskUsed = quickMaskUsed,
                                 )
@@ -310,10 +333,15 @@ class MainActivity : AppCompatActivity() {
                         val unlockFadeIn = motion.defaultEffectsSpec<Float>()
                         val unlockFadeOut = motion.fastEffectsSpec<Float>()
 
+                        val lockDisplayState = when {
+                            isLocked -> LockDisplayState.LOCKED
+                            isCheckingResume -> LockDisplayState.CHECKING
+                            else -> LockDisplayState.UNLOCKED
+                        }
                         AnimatedContent(
-                            targetState = isLocked,
+                            targetState = lockDisplayState,
                             transitionSpec = {
-                                if (initialState && !targetState) {
+                                if (initialState == LockDisplayState.LOCKED && targetState == LockDisplayState.UNLOCKED) {
                                     ContentTransform(
                                         targetContentEnter = scaleIn(unlockSpatial, initialScale = 0.94f) + fadeIn(unlockFadeIn),
                                         initialContentExit = scaleOut(unlockSpatial, targetScale = 1.08f) + fadeOut(unlockFadeOut),
@@ -321,7 +349,7 @@ class MainActivity : AppCompatActivity() {
                                         sizeTransform = null,
                                     )
                                 } else {
-                                    // Relocking covers the screen immediately with zero animation leak.
+                                    // Relocking or checking resume covers the screen immediately with zero animation leak.
                                     ContentTransform(
                                         targetContentEnter = EnterTransition.None,
                                         initialContentExit = ExitTransition.None,
@@ -331,94 +359,98 @@ class MainActivity : AppCompatActivity() {
                                 }
                             },
                             label = "lockGate",
-                        ) { locked ->
-                            if (locked) {
-                                LockScreen(
-                                    onUnlockClick = ::requestUnlock,
-                                    promptActive = lockGate.promptShowing,
-                                    unlocked = lockGate.unlocked || !isLocked,
-                                    confirmHaptic = lockGate.unlocked,
-                                    onUnlockedAnimationFinished = lockGate::onUnlockAnimationFinished,
-                                )
-                                val lifecycleOwner = LocalLifecycleOwner.current
-                                LaunchedEffect(lifecycleOwner, lockGate.autoPromptPending) {
-                                    if (!lockGate.autoPromptPending) return@LaunchedEffect
-                                    lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                                        lockGate.consumeAutoPrompt(
-                                            this@MainActivity,
-                                            getString(R.string.app_lock_prompt_title),
-                                        )
+                        ) { displayState ->
+                            when (displayState) {
+                                LockDisplayState.LOCKED -> {
+                                    LockScreen(
+                                        onUnlockClick = ::requestUnlock,
+                                        promptActive = lockGate.promptShowing,
+                                        unlocked = lockGate.unlocked || !isLocked,
+                                        confirmHaptic = lockGate.unlocked,
+                                        onUnlockedAnimationFinished = lockGate::onUnlockAnimationFinished,
+                                    )
+                                    val lifecycleOwner = LocalLifecycleOwner.current
+                                    LaunchedEffect(lifecycleOwner, lockGate.autoPromptPending) {
+                                        if (!lockGate.autoPromptPending) return@LaunchedEffect
+                                        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                                            lockGate.consumeAutoPrompt(
+                                                this@MainActivity,
+                                                getString(R.string.app_lock_prompt_title),
+                                            )
+                                        }
                                     }
                                 }
-                            } else {
-                                RoutePendingShare(
-                                    pending = pendingShare,
-                                    signedIn = signedIn,
-                                    locked = locked,
-                                    navController = navController,
-                                    loadCachedMasks = {
-                                        maskedEmailRepository.cachedMaskedEmails()?.masks.orEmpty()
-                                    },
-                                )
-                                val adaptiveInfo = currentFastMaskAdaptiveInfo()
-                                val quickMaskPostUnlockState by quickMaskRunner.postUnlockState.collectAsStateWithLifecycle()
-                                RoutePendingQuickMask(
-                                    pending = pendingQuickMask,
-                                    session = session,
-                                    locked = locked,
-                                    onResume = quickMaskRunner::resumeAfterUnlock,
-                                    onOpenCreate = {
-                                        navController.navigate(NavRoutes.createEmail(expandCustom = true)) {
-                                            launchSingleTop = true
-                                        }
-                                    },
-                                    onOpenDetail = { maskId ->
-                                        navController.openMaskDetail(
-                                            maskId = maskId,
-                                            useWorkspace = FastMaskAdaptiveRules.usesWorkspace(adaptiveInfo),
-                                        )
-                                    },
-                                    onOpenSignIn = {
-                                        navController.navigate(NavRoutes.login(modal = true)) {
-                                            launchSingleTop = true
-                                        }
-                                    },
-                                )
-                                FastMaskNavHost(
-                                    navController = navController,
-                                    startDestination = startDestination,
-                                    quickMaskPostUnlockState = quickMaskPostUnlockState,
-                                    onQuickMaskPostUnlockStateConsumed = quickMaskRunner::consumePostUnlockState,
-                                )
+                                LockDisplayState.CHECKING -> Unit
+                                LockDisplayState.UNLOCKED -> {
+                                    RoutePendingShare(
+                                        pending = pendingShare,
+                                        signedIn = signedIn,
+                                        locked = false,
+                                        navController = navController,
+                                        loadCachedMasks = {
+                                            maskedEmailRepository.cachedMaskedEmails()?.masks.orEmpty()
+                                        },
+                                    )
+                                    val adaptiveInfo = currentFastMaskAdaptiveInfo()
+                                    val quickMaskPostUnlockState by quickMaskRunner.postUnlockState.collectAsStateWithLifecycle()
+                                    RoutePendingQuickMask(
+                                        pending = pendingQuickMask,
+                                        session = session,
+                                        locked = false,
+                                        onResume = quickMaskRunner::resumeAfterUnlock,
+                                        onOpenCreate = {
+                                            navController.navigate(NavRoutes.createEmail(expandCustom = true)) {
+                                                launchSingleTop = true
+                                            }
+                                        },
+                                        onOpenDetail = { maskId ->
+                                            navController.openMaskDetail(
+                                                maskId = maskId,
+                                                useWorkspace = FastMaskAdaptiveRules.usesWorkspace(adaptiveInfo),
+                                            )
+                                        },
+                                        onOpenSignIn = {
+                                            navController.navigate(NavRoutes.login(modal = true)) {
+                                                launchSingleTop = true
+                                            }
+                                        },
+                                    )
+                                    FastMaskNavHost(
+                                        navController = navController,
+                                        startDestination = startDestination,
+                                        quickMaskPostUnlockState = quickMaskPostUnlockState,
+                                        onQuickMaskPostUnlockStateConsumed = quickMaskRunner::consumePostUnlockState,
+                                    )
 
-                                // Inside the unlocked branch on purpose: a restart
-                                // prompt must not be the first thing drawn over the
-                                // biometric gate. It reappears on the next check
-                                // anyway, and the download it offers to install is
-                                // not going anywhere.
-                                if (updateState == AppUpdateUiState.ReadyToInstall) {
-                                    UpdateReadyDialog(
-                                        onInstall = appUpdateController::completeInstall,
-                                        onDismiss = appUpdateController::dismissInstallPrompt,
-                                    )
-                                } else if (showNotificationRationale && signedIn && !session.isDemo) {
-                                    ConfirmDialog(
-                                        title = stringResource(R.string.quick_mask_notification_rationale_title),
-                                        message = stringResource(R.string.quick_mask_notification_rationale_message),
-                                        confirmText = stringResource(R.string.quick_mask_notification_rationale_confirm),
-                                        dismissText = stringResource(R.string.quick_mask_notification_rationale_dismiss),
-                                        onConfirm = {
-                                            showNotificationRationale = false
-                                            requestNotificationPermission()
-                                        },
-                                        onDismiss = {
-                                            showNotificationRationale = false
-                                            notificationPrompt.onRationaleDismissed()
-                                        },
-                                        destructive = false,
-                                        confirmHaptic = true,
-                                        icon = Icons.Outlined.Notifications,
-                                    )
+                                    // Inside the unlocked branch on purpose: a restart
+                                    // prompt must not be the first thing drawn over the
+                                    // biometric gate. It reappears on the next check
+                                    // anyway, and the download it offers to install is
+                                    // not going anywhere.
+                                    if (updateState == AppUpdateUiState.ReadyToInstall) {
+                                        UpdateReadyDialog(
+                                            onInstall = appUpdateController::completeInstall,
+                                            onDismiss = appUpdateController::dismissInstallPrompt,
+                                        )
+                                    } else if (showNotificationRationale && signedIn && !session.isDemo) {
+                                        ConfirmDialog(
+                                            title = stringResource(R.string.quick_mask_notification_rationale_title),
+                                            message = stringResource(R.string.quick_mask_notification_rationale_message),
+                                            confirmText = stringResource(R.string.quick_mask_notification_rationale_confirm),
+                                            dismissText = stringResource(R.string.quick_mask_notification_rationale_dismiss),
+                                            onConfirm = {
+                                                showNotificationRationale = false
+                                                requestNotificationPermission()
+                                            },
+                                            onDismiss = {
+                                                showNotificationRationale = false
+                                                notificationPrompt.onRationaleDismissed()
+                                            },
+                                            destructive = false,
+                                            confirmHaptic = true,
+                                            icon = Icons.Outlined.Notifications,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -442,7 +474,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        lockGate.save(outState)
+        lockGate.save(outState, isChangingConfigurations)
         pendingShare.save(outState)
         pendingQuickMask.save(outState)
     }
@@ -506,6 +538,12 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         const val REVIEW_DELAY_MS = 1_500L
     }
+}
+
+private enum class LockDisplayState {
+    LOCKED,
+    CHECKING,
+    UNLOCKED,
 }
 
 internal fun isReviewPromptBlocked(

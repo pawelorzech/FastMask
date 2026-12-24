@@ -212,6 +212,13 @@
     <string name="settings_app_lock">Bloqueo de aplicación</string>
     <string name="settings_app_lock_description">Requerir desbloqueo al abrir la app</string>
     <string name="settings_app_lock_unavailable">Primero configura un bloqueo de pantalla o huella dactilar en los ajustes del sistema.</string>
+    <string name="settings_app_lock_timeout">Tiempo de bloqueo automático</string>
+    <string name="app_lock_timeout_immediate">Inmediatamente</string>
+    <string name="app_lock_timeout_1m">1 minuto</string>
+    <string name="app_lock_timeout_2m">2 minutos</string>
+    <string name="app_lock_timeout_5m">5 minutos</string>
+    <string name="app_lock_timeout_10m">10 minutos</string>
+    <string name="app_lock_timeout_1h">1 hora</string>
     <string name="settings_crash_reporting">Informes de fallos</string>
     <string name="settings_crash_reporting_description">Enviar informes de fallos a Google Firebase y al rastreador de errores propio del desarrollador para corregir errores. Nunca incluyen tus máscaras, tu correo ni tus datos de acceso. Se puede desactivar cuando quieras.</string>
     <string name="settings_export_title">Exportar máscaras</string>

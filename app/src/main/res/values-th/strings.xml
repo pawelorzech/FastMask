@@ -212,6 +212,13 @@
     <string name="settings_app_lock">ล็อกแอป</string>
     <string name="settings_app_lock_description">ต้องปลดล็อกเมื่อเปิดแอป</string>
     <string name="settings_app_lock_unavailable">ตั้งค่าการล็อกหน้าจอหรือลายนิ้วมือในการตั้งค่าระบบก่อน</string>
+    <string name="settings_app_lock_timeout">หมดเวลาล็อกอัตโนมัติ</string>
+    <string name="app_lock_timeout_immediate">ทันที</string>
+    <string name="app_lock_timeout_1m">1 นาที</string>
+    <string name="app_lock_timeout_2m">2 นาที</string>
+    <string name="app_lock_timeout_5m">5 นาที</string>
+    <string name="app_lock_timeout_10m">10 นาที</string>
+    <string name="app_lock_timeout_1h">1 ชั่วโมง</string>
     <string name="settings_crash_reporting">รายงานข้อขัดข้อง</string>
     <string name="settings_crash_reporting_description">ส่งรายงานข้อขัดข้องไปยัง Google Firebase และตัวติดตามข้อผิดพลาดของนักพัฒนาเอง เพื่อให้แก้ไขข้อบกพร่องได้ ไม่มีที่อยู่ อีเมล หรือข้อมูลการเข้าสู่ระบบของคุณรวมอยู่ด้วย ปิดได้ทุกเมื่อ</string>
     <string name="settings_export_title">ส่งออกที่อยู่</string>

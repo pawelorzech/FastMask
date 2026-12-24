@@ -226,6 +226,7 @@ internal fun SettingsContent(
                 monetizationEnabled = monetizationEnabled,
                 isPro = state.isPro,
                 appLockEnabled = state.appLockEnabled,
+                appLockTimeout = state.appLockTimeout,
                 crashReportingEnabled = state.crashReportingEnabled,
                 exportInFlight = state.exportInFlight,
                 onAction = onAction,
