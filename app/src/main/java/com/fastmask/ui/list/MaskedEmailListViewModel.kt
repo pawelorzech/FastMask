@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
@@ -82,21 +83,31 @@ class MaskedEmailListViewModel @Inject constructor(
         currentAccountGeneration = { sessionRepository.accountGeneration },
         onFreshFetch = { emails, fetchGeneration ->
             freshFetchPruneJob?.cancel()
-            freshFetchPruneJob = viewModelScope.launch(defaultDispatcher + QuietWriteFailure) {
-                val validIds = HashSet<String>(emails.size)
-                val nonArchivedIds = HashSet<String>(emails.size)
-                for (email in emails) {
-                    validIds.add(email.id)
-                    if (email.state != EmailState.DELETED) {
-                        nonArchivedIds.add(email.id)
+            if (sessionRepository.accountGeneration != fetchGeneration) {
+                freshFetchPruneJob = null
+            } else {
+                freshFetchPruneJob = viewModelScope.launch(defaultDispatcher + QuietWriteFailure) {
+                    if (sessionRepository.accountGeneration != fetchGeneration) return@launch
+                    val validIds = HashSet<String>(emails.size)
+                    val nonArchivedIds = HashSet<String>(emails.size)
+                    for (email in emails) {
+                        validIds.add(email.id)
+                        if (email.state != EmailState.DELETED) {
+                            nonArchivedIds.add(email.id)
+                        }
                     }
-                }
-                runSuspendCatching { pinnedMasksRepository.prune(validIds) }
-                runSuspendCatching {
-                    watchedMasksRepository.prune(
-                        validIds = nonArchivedIds,
-                        expectedGeneration = fetchGeneration,
-                    )
+                    runSuspendCatching {
+                        pinnedMasksRepository.prune(
+                            validIds = validIds,
+                            expectedGeneration = fetchGeneration,
+                        )
+                    }
+                    runSuspendCatching {
+                        watchedMasksRepository.prune(
+                            validIds = nonArchivedIds,
+                            expectedGeneration = fetchGeneration,
+                        )
+                    }
                 }
             }
         },
@@ -153,6 +164,18 @@ class MaskedEmailListViewModel @Inject constructor(
         derivationPipeline.start()
         syncCoordinator.start()
         observeSwipeActions()
+        observeSessionTransitions()
+    }
+
+    private fun observeSessionTransitions() {
+        viewModelScope.launch {
+            sessionRepository.session
+                .drop(1)
+                .collect {
+                    freshFetchPruneJob?.cancel()
+                    freshFetchPruneJob = null
+                }
+        }
     }
 
     private fun observeSwipeActions() {

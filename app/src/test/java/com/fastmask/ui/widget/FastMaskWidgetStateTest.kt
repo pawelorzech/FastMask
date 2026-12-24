@@ -357,7 +357,7 @@ class FastMaskWidgetStateTest {
             override suspend fun setPinned(id: String, pinned: Boolean) = Unit
             override suspend fun setPinned(ids: Set<String>, pinned: Boolean) = Unit
             override suspend fun togglePinned(id: String): Boolean = false
-            override suspend fun prune(validIds: Set<String>) = Unit
+            override suspend fun prune(validIds: Set<String>, expectedGeneration: Long?) = Unit
             override suspend fun clear() = Unit
         }
         val fallbackLoader = FastMaskWidgetStateLoader(

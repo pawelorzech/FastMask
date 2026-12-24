@@ -79,14 +79,29 @@ class PinnedMasksRepositoryImpl @Inject constructor(
         Session.SIGNED_OUT -> false
     }
 
-    override suspend fun prune(validIds: Set<String>) {
-        when (sessionRepository.current()) {
-            Session.DEMO -> demoPinnedIds.update { current ->
-                if (current.isEmpty()) current else current.filterTo(LinkedHashSet()) { it in validIds }
+    override suspend fun prune(
+        validIds: Set<String>,
+        expectedGeneration: Long?,
+    ) {
+        val snapshot = sessionRepository.currentSnapshot()
+        val generation = expectedGeneration ?: snapshot.accountGeneration
+        if (snapshot.accountGeneration != generation) return
+        when (snapshot.session) {
+            Session.DEMO -> {
+                sessionRepository.runIfNotAccount(generation) {
+                    if (sessionRepository.session.value != Session.DEMO) return@runIfNotAccount
+                    demoPinnedIds.update { current ->
+                        if (current.isEmpty()) current else current.filterTo(LinkedHashSet()) { it in validIds }
+                    }
+                }
             }
-            Session.ACCOUNT -> withContext(ioDispatcher) {
-                val owner = currentOwner() ?: return@withContext
-                store.prune(owner, validIds)
+            Session.ACCOUNT -> {
+                sessionRepository.withCurrentAccount(generation) {
+                    withContext(ioDispatcher) {
+                        val owner = currentOwner() ?: return@withContext
+                        store.prune(owner, validIds)
+                    }
+                }
             }
             Session.SIGNED_OUT -> Unit
         }

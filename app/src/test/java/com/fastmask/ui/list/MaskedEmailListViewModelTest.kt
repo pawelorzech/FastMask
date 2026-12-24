@@ -12,7 +12,9 @@ import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.PinnedMasksStore
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.local.WatchedMasksStore
+import com.fastmask.core.QuietWriteFailure
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
+import com.fastmask.data.repository.PinnedMasksRepositoryImpl
 import com.fastmask.data.repository.WatchedMasksRepositoryImpl
 import com.fastmask.data.session.SessionRepositoryImpl
 import com.fastmask.data.session.SessionStore
@@ -52,6 +54,7 @@ import com.fastmask.testutil.mask
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -2365,10 +2368,10 @@ class MaskedEmailListViewModelTest {
             val releasePinnedPrune = CompletableDeferred<Unit>()
             val delegatePinned = FakePinnedMasksRepository()
             val gatedPinnedRepo = object : PinnedMasksRepository by delegatePinned {
-                override suspend fun prune(validIds: Set<String>) {
+                override suspend fun prune(validIds: Set<String>, expectedGeneration: Long?) {
                     pinnedPrunePaused.complete(Unit)
                     releasePinnedPrune.await()
-                    delegatePinned.prune(validIds)
+                    delegatePinned.prune(validIds, expectedGeneration)
                 }
             }
 
@@ -2492,5 +2495,175 @@ class MaskedEmailListViewModelTest {
         assertTrue(pruneCompleted.isCompleted)
         assertEquals(setOf("active-mask"), delegateWatched.lastPrunedValidIds)
         assertEquals(1, delegateWatched.pruneCalls)
+    }
+
+    @Test
+    fun `blocked dispatcher account A fetch then switch to B and add B pin then release A prune keeps B pin`() = runTest {
+        val tempDir = Files.createTempDirectory("vm-pin-prune-switch").toFile()
+        try {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val pinnedDataStore = PreferenceDataStoreFactory.create(
+                produceFile = { File(tempDir, "pinned_masks.preferences_pb") },
+            )
+            val pinnedStore = PinnedMasksStore(pinnedDataStore)
+            val watchedDataStore = PreferenceDataStoreFactory.create(
+                produceFile = { File(tempDir, "watched_masks.preferences_pb") },
+            )
+            val watchedStore = WatchedMasksStore(watchedDataStore)
+
+            var currentToken: String? = null
+            val tokenStorage = mockk<TokenStorage> {
+                every { hasToken() } answers { currentToken != null }
+                every { getToken() } answers { currentToken }
+                every { saveToken(any()) } answers { currentToken = firstArg() }
+                every { clearToken() } answers { currentToken = null }
+            }
+            val jmapApi = mockk<JmapApi> {
+                coEvery { getSession(any()) } returns Result.success(mockk(relaxed = true))
+                justRun { clearSession() }
+            }
+            val sessionStore = mockk<SessionStore> {
+                coEvery { isDemo() } returns false
+                coJustRun { startDemo() }
+                coJustRun { endDemo() }
+                every { tutorialCompleted } returns flowOf(true)
+                coJustRun { completeTutorial() }
+            }
+            val mockContext = mockk<Context> {
+                every { cacheDir } returns File(tempDir, "cache").apply { mkdirs() }
+            }
+            val scheduler = FakeWatchedMaskSyncScheduler()
+            val notifier = FakeWatchedMaskAlertNotifier()
+            val sessionRepo = SessionRepositoryImpl(
+                tokenStorage = tokenStorage,
+                jmapApi = jmapApi,
+                store = sessionStore,
+                demoRepository = DemoMaskedEmailRepositoryImpl(),
+                exportCache = ExportCache(mockContext, dispatcher),
+                maskCache = mockk<MaskedEmailCache>(relaxed = true),
+                pinnedMasksStore = pinnedStore,
+                watchedMasksStore = watchedStore,
+                watchedMaskSyncScheduler = scheduler,
+                watchedMaskAlertNotifier = notifier,
+                widgetSetting = FakeWidgetSetting(),
+                ioDispatcher = dispatcher,
+            )
+            val pinnedRepo = PinnedMasksRepositoryImpl(
+                store = pinnedStore,
+                tokenStorage = tokenStorage,
+                sessionRepository = sessionRepo,
+                ioDispatcher = dispatcher,
+            )
+            val watchedRepo = WatchedMasksRepositoryImpl(
+                store = watchedStore,
+                tokenStorage = tokenStorage,
+                sessionRepository = sessionRepo,
+                watchSettings = FakeWatchSettings(WatchInterval.THIRTY_MINUTES),
+                syncScheduler = scheduler,
+                ioDispatcher = dispatcher,
+            )
+
+            assertTrue(sessionRepo.signIn("token-a").isSuccess)
+            pinnedRepo.setPinned(setOf("mask-a", "stale-a"), pinned = true)
+            assertEquals(setOf("mask-a", "stale-a"), pinnedRepo.pinnedIds.first())
+
+            val pendingPruneDispatches = ArrayDeque<Pair<kotlin.coroutines.CoroutineContext, Runnable>>()
+            var blockPruneDispatches = true
+            val blockableDefaultDispatcher = object : CoroutineDispatcher() {
+                override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) {
+                    if (blockPruneDispatches && context[CoroutineExceptionHandler] === QuietWriteFailure) {
+                        pendingPruneDispatches.addLast(context to block)
+                    } else {
+                        dispatcher.dispatch(context, block)
+                    }
+                }
+            }
+
+            val repo = FakeMaskedEmailRepository(emails = listOf(mask("mask-a", createdAt = t1)))
+            val viewModel = MaskedEmailListViewModel(
+                maskedEmailRepository = repo,
+                sessionRepository = sessionRepo,
+                maskSortSetting = FakeMaskSortSetting(),
+                pinnedMasksRepository = pinnedRepo,
+                watchedMasksRepository = watchedRepo,
+                swipeActionSetting = FakeSwipeActionSetting(),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = blockableDefaultDispatcher,
+            )
+
+            // Account A's fetch completes and publishes UI state, while its async prune job is
+            // queued on the blocked defaultDispatcher.
+            advanceUntilIdle()
+            assertFalse(viewModel.uiState.value.isLoading)
+            assertEquals(listOf("mask-a"), viewModel.uiState.value.emails.map { it.id })
+            assertEquals(1, pendingPruneDispatches.size)
+
+            // Switch to account B and pin a mask belonging to account B.
+            assertTrue(sessionRepo.signIn("token-b").isSuccess)
+            pinnedRepo.setPinned("mask-b", pinned = true)
+            assertEquals(setOf("mask-b"), pinnedRepo.pinnedIds.first())
+
+            // Release account A's queued prune job; account B's pin must survive.
+            blockPruneDispatches = false
+            while (pendingPruneDispatches.isNotEmpty()) {
+                val (ctx, runnable) = pendingPruneDispatches.removeFirst()
+                dispatcher.dispatch(ctx, runnable)
+            }
+            advanceUntilIdle()
+
+            assertEquals(
+                "Account B's pin must survive delayed account A prune released after switch",
+                setOf("mask-b"),
+                pinnedRepo.pinnedIds.first(),
+            )
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `session transition cancels queued fresh fetch prune job before it runs`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("mask-a", "stale-a"))
+        val pendingPruneDispatches = ArrayDeque<Pair<kotlin.coroutines.CoroutineContext, Runnable>>()
+        var blockPruneDispatches = true
+        val blockableDefaultDispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) {
+                if (blockPruneDispatches && context[CoroutineExceptionHandler] === QuietWriteFailure) {
+                    pendingPruneDispatches.addLast(context to block)
+                } else {
+                    dispatcher.dispatch(context, block)
+                }
+            }
+        }
+
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("mask-a", createdAt = t1)))
+        MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = pinnedRepo,
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = blockableDefaultDispatcher,
+        )
+
+        advanceUntilIdle()
+        assertEquals(1, pendingPruneDispatches.size)
+
+        // Signing out cancels the queued stale prune job.
+        sessionRepo.signOut()
+        advanceUntilIdle()
+
+        blockPruneDispatches = false
+        while (pendingPruneDispatches.isNotEmpty()) {
+            val (ctx, runnable) = pendingPruneDispatches.removeFirst()
+            dispatcher.dispatch(ctx, runnable)
+        }
+        advanceUntilIdle()
+
+        assertTrue("Cancelled stale prune job must not invoke pinnedMasksRepository.prune", pinnedRepo.pruneCalls.isEmpty())
     }
 }

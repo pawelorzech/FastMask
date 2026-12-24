@@ -542,6 +542,7 @@ class FakePinnedMasksRepository(
     override val pinnedIds: StateFlow<Set<String>> = state
 
     val pruneCalls = mutableListOf<Set<String>>()
+    val pruneGenerations = mutableListOf<Long?>()
     var batchSetPinnedCalls = 0
     var clearCalls = 0
     var writeFailure: Throwable? = null
@@ -567,8 +568,9 @@ class FakePinnedMasksRepository(
         return nowPinned
     }
 
-    override suspend fun prune(validIds: Set<String>) {
+    override suspend fun prune(validIds: Set<String>, expectedGeneration: Long?) {
         pruneCalls += validIds
+        pruneGenerations += expectedGeneration
         writeFailure?.let { throw it }
         state.value = state.value.filterTo(LinkedHashSet()) { it in validIds }
     }
