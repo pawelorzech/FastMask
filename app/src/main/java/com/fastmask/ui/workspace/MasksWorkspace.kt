@@ -176,13 +176,18 @@ fun MasksWorkspace(
     }
     // One way out of the detail pane: drop any leftover Create or Detail draft, clear the selection,
     // and let the navigation effect below pop the pane. Callers must not navigate on their own.
-    val closeDetail = {
+    val clearDetailPane = {
         when (workspaceViewModel.detailPane.value) {
             is WorkspaceDetailPane.Create -> createVm.resetForm()
             is WorkspaceDetailPane.Detail -> detailVm.discardEdits()
             WorkspaceDetailPane.None -> Unit
         }
         workspaceViewModel.clearDetail()
+    }
+    val closeDetail: () -> Unit = {
+        if (!isActivePaneBusy()) {
+            clearDetailPane()
+        }
     }
 
     LaunchedEffect(externalPendingResult) {
@@ -235,7 +240,7 @@ fun MasksWorkspace(
 
     // System/gesture back in single-pane mode leaves the detail pane without our toolbar callback;
     // clear the selection so the detail pane does not immediately reopen on recomposition.
-    ForgetSelectionWhenPaneLeft(navigator, ListDetailPaneScaffoldRole.Detail) { closeDetail() }
+    ForgetSelectionWhenPaneLeft(navigator, ListDetailPaneScaffoldRole.Detail) { clearDetailPane() }
 
     NavigableListDetailPaneScaffold(
         navigator = navigator,
@@ -273,7 +278,8 @@ fun MasksWorkspace(
                         // discard dialog.
                         detailPane is WorkspaceDetailPane.Create &&
                             (createVm.uiState.value.isDirty || createVm.uiState.value.isLoading) -> false
-                        detailPane is WorkspaceDetailPane.Detail && detailVm.uiState.value.hasChanges -> false
+                        detailPane is WorkspaceDetailPane.Detail &&
+                            (detailVm.uiState.value.hasChanges || detailVm.uiState.value.isRotating) -> false
                         detailPane != WorkspaceDetailPane.None -> {
                             closeDetail()
                             true
