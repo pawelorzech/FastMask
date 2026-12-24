@@ -163,10 +163,14 @@ internal fun MaskHygieneSheetContent(
 
     var selectedIds by rememberSaveable { mutableStateOf(emptySet<String>()) }
     var showArchiveConfirm by rememberSaveable { mutableStateOf(false) }
+    var lastActiveBucketName by rememberSaveable { mutableStateOf(activeBucket.name) }
 
     LaunchedEffect(activeBucket) {
-        selectedIds = emptySet()
-        showArchiveConfirm = false
+        if (lastActiveBucketName != activeBucket.name) {
+            lastActiveBucketName = activeBucket.name
+            selectedIds = emptySet()
+            showArchiveConfirm = false
+        }
     }
 
     LaunchedEffect(activeBucketIds) {

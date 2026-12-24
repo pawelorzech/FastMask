@@ -4,6 +4,9 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -13,6 +16,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -27,6 +31,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
 import com.fastmask.domain.hygiene.MaskHygieneAnalyzer
+import com.fastmask.domain.hygiene.MaskHygieneBucket
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskedEmailChange
@@ -687,5 +692,55 @@ class MaskHygieneBottomSheetUiTest {
         composeRule.onNode(
             hasText(string(R.string.error_network)) and hasAnyAncestor(hasTestTag("hygiene_snackbar_host")),
         ).assertIsDisplayed()
+    }
+
+    @Test
+    fun sameBucketStateRestorationPreservesSelectionAndArchiveConfirmation() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val masks = listOf(
+            mask("p1", email = "pending1@fastmail.com", state = EmailState.PENDING, forDomain = "one.com", createdAt = now.minusSeconds(10 * 86_400L)),
+            mask("d1", email = "dormant1@fastmail.com", state = EmailState.ENABLED, forDomain = "old.com", createdAt = now.minusSeconds(200 * 86_400L)),
+        )
+        val report = MaskHygieneAnalyzer.analyze(masks, now)
+        var selectedBucket by mutableStateOf(MaskHygieneBucket.PENDING)
+        val restorationTester = StateRestorationTester(composeRule)
+
+        restorationTester.setContent {
+            FastMaskTheme {
+                MaskHygieneSheetContent(
+                    report = report,
+                    isBulkUpdating = false,
+                    isOffline = false,
+                    selectedBucket = selectedBucket,
+                    onSelectBucket = { selectedBucket = it },
+                    onOpenMask = {},
+                    onBulkDisable = {},
+                    onBulkArchive = {},
+                    onClose = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Select a mask and open the archive confirmation dialog.
+        composeRule.onNodeWithTag("hygiene_checkbox_p1").performClick()
+        composeRule.onNodeWithTag("hygiene_bulk_archive").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Archive 1 mask?").assertIsDisplayed()
+
+        // Emulate rotation / saved-instance-state restoration on the same bucket.
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Archive 1 mask?").assertIsDisplayed()
+        composeRule.onNodeWithTag("hygiene_bulk_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("hygiene_checkbox_p1")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, string(R.string.list_hygiene_selected_state)))
+
+        // An actual bucket transition clears selection and archive confirmation.
+        composeRule.runOnIdle { selectedBucket = MaskHygieneBucket.DORMANT }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Archive 1 mask?").assertDoesNotExist()
+        composeRule.onNodeWithTag("hygiene_bulk_bar").assertDoesNotExist()
     }
 }
