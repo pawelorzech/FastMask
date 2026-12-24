@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -18,6 +19,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePinnedMasksRepository
@@ -101,11 +103,12 @@ class MaskedEmailListArchiveUiTest {
     }
 
     @Test
-    fun multiMaskBulkArchiveStillDisplaysConfirmDialog() {
+    fun multiMaskBulkArchiveExecutesDirectlyShowsUndoSnackbarAndRestoresPreviousStates() {
         val repo = FakeMaskedEmailRepository(
             emails = listOf(
                 mask("m1", state = EmailState.ENABLED),
                 mask("m2", state = EmailState.DISABLED),
+                mask("m3", state = EmailState.PENDING),
             ),
         )
         val viewModel = createViewModel(repo)
@@ -125,16 +128,31 @@ class MaskedEmailListArchiveUiTest {
             }
         }
 
-        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.emails.size == 2 }
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.emails.size == 3 }
 
         composeRule.onNodeWithText("m1@fastmail.com").performTouchInput { longClick() }
         composeRule.onNodeWithText("m2@fastmail.com").performClick()
+        composeRule.onNodeWithText("m3@fastmail.com").performClick()
         composeRule.onNodeWithText("Archive").performClick()
         composeRule.waitForIdle()
 
-        // Bulk archive must still be gated by ConfirmDialog.
-        composeRule.onNodeWithText(string(R.string.list_bulk_archive_dialog_message)).assertIsDisplayed()
-        assertEquals(EmailState.ENABLED, repo.emails[0].state)
-        assertEquals(EmailState.DISABLED, repo.emails[1].state)
+        // No confirmation dialog appears; selection mode exits, masks are archived, and Undo snackbar is shown.
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+        composeRule.onNodeWithTag("selection_top_bar").assertDoesNotExist()
+        composeRule.onNodeWithTag("bulk_action_bar").assertDoesNotExist()
+        assertEquals(setOf("m1", "m2", "m3"), repo.lastBatchArchiveIds?.toSet())
+        composeRule.onNodeWithText("3 masks archived").assertIsDisplayed()
+
+        // Tapping Undo restores every mask to its exact prior EmailState.
+        composeRule.onNodeWithText(string(R.string.list_undo)).assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals(
+            mapOf(
+                "m1" to UpdateMaskedEmailParams(state = EmailState.ENABLED),
+                "m2" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                "m3" to UpdateMaskedEmailParams(state = EmailState.PENDING),
+            ),
+            repo.lastBatchUpdates,
+        )
     }
 }

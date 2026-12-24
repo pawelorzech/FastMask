@@ -310,19 +310,12 @@
     <string name="list_selection_deselect_all">Снять выделение</string>
     <string name="list_bulk_enable">Включить</string>
     <string name="list_bulk_disable">Отключить</string>
-    <string name="list_bulk_archive_dialog_message">Письма на эти маски будут отклоняться. Вы сможете восстановить их позже.</string>
     <string name="list_bulk_partial_error">Не удалось обновить %1$d масок.</string>
     <plurals name="list_selection_count">
         <item quantity="one">Выбрано: %d</item>
         <item quantity="few">Выбрано: %d</item>
         <item quantity="many">Выбрано: %d</item>
         <item quantity="other">Выбрано: %d</item>
-    </plurals>
-    <plurals name="list_bulk_archive_dialog_title">
-        <item quantity="one">Архивировать %d маску?</item>
-        <item quantity="few">Архивировать %d маски?</item>
-        <item quantity="many">Архивировать %d масок?</item>
-        <item quantity="other">Архивировать %d масок?</item>
     </plurals>
     <plurals name="list_bulk_archived_snackbar">
         <item quantity="one">Архивирована %d маска</item>

@@ -316,7 +316,6 @@
     <string name="list_selection_deselect_all">إلغاء تحديد الكل</string>
     <string name="list_bulk_enable">تفعيل</string>
     <string name="list_bulk_disable">تعطيل</string>
-    <string name="list_bulk_archive_dialog_message">سيرتد البريد المرسل إلى هذه العناوين المقنّعة. يمكنك استعادتها لاحقًا.</string>
     <string name="list_bulk_partial_error">تعذر تحديث %1$d من العناوين المقنّعة.</string>
     <plurals name="list_selection_count">
         <item quantity="zero">تم تحديد %d</item>
@@ -325,14 +324,6 @@
         <item quantity="few">تم تحديد %d</item>
         <item quantity="many">تم تحديد %d</item>
         <item quantity="other">تم تحديد %d</item>
-    </plurals>
-    <plurals name="list_bulk_archive_dialog_title">
-        <item quantity="zero">أرشفة %d عنوان مقنّع؟</item>
-        <item quantity="one">أرشفة %d عنوان مقنّع؟</item>
-        <item quantity="two">أرشفة %d عنوانين مقنّعين؟</item>
-        <item quantity="few">أرشفة %d عناوين مقنّعة؟</item>
-        <item quantity="many">أرشفة %d عنوانًا مقنّعًا؟</item>
-        <item quantity="other">أرشفة %d عنوان مقنّع؟</item>
     </plurals>
     <plurals name="list_bulk_archived_snackbar">
         <item quantity="zero">تمت أرشفة %d عنوان مقنّع</item>

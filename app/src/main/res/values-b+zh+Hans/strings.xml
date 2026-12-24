@@ -301,13 +301,9 @@
     <string name="list_selection_deselect_all">取消全选</string>
     <string name="list_bulk_enable">启用</string>
     <string name="list_bulk_disable">停用</string>
-    <string name="list_bulk_archive_dialog_message">发送到这些掩码地址的邮件将被退回。您可以稍后恢复它们。</string>
     <string name="list_bulk_partial_error">有 %1$d 个掩码无法更新。</string>
     <plurals name="list_selection_count">
         <item quantity="other">已选 %d 项</item>
-    </plurals>
-    <plurals name="list_bulk_archive_dialog_title">
-        <item quantity="other">归档 %d 个掩码？</item>
     </plurals>
     <plurals name="list_bulk_archived_snackbar">
         <item quantity="other">已归档 %d 个掩码</item>

@@ -301,13 +301,9 @@
     <string name="list_selection_deselect_all">모두 선택 해제</string>
     <string name="list_bulk_enable">사용</string>
     <string name="list_bulk_disable">사용 중지</string>
-    <string name="list_bulk_archive_dialog_message">이 마스크로 보낸 메일은 반송됩니다. 나중에 복원할 수 있습니다.</string>
     <string name="list_bulk_partial_error">%1$d개의 마스크를 업데이트하지 못했습니다.</string>
     <plurals name="list_selection_count">
         <item quantity="other">%d개 선택됨</item>
-    </plurals>
-    <plurals name="list_bulk_archive_dialog_title">
-        <item quantity="other">마스크 %d개를 보관할까요?</item>
     </plurals>
     <plurals name="list_bulk_archived_snackbar">
         <item quantity="other">마스크 %d개 보관됨</item>

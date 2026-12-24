@@ -121,7 +121,6 @@ fun MaskedEmailListScreen(
     }
 
     val dialogsAndTutorial = rememberListDialogsAndTutorialState(
-        uiState = uiState,
         session = session,
         tutorialCompleted = tutorialCompleted,
     )
@@ -150,13 +149,12 @@ fun MaskedEmailListScreen(
     val onBulkDisable = remember(viewModel) { viewModel::bulkDisableSelected }
     val onBulkDisableMasks = remember(viewModel) { viewModel::bulkDisableMasks }
     val onBulkArchiveMasks = remember(viewModel) { viewModel::bulkArchiveMasks }
-    val onBulkArchiveSelected = remember(viewModel) { viewModel::bulkArchiveSelected }
+    val onBulkRequestArchive = remember(viewModel) { viewModel::bulkArchiveSelected }
     val onCompleteTutorial = remember(viewModel) { viewModel::markTutorialCompleted }
     val onRefresh = remember(viewModel) { viewModel::loadMaskedEmails }
     val onDismissError = remember(viewModel) { viewModel::dismissError }
     val onRandomMask = remember(viewModel) { viewModel::createRandomMask }
     val onOpenHygieneSheet = remember(viewModel) { viewModel::refreshHygieneIfDue }
-    val onBulkRequestArchive = remember(dialogsAndTutorial) { dialogsAndTutorial::requestBulkArchive }
     val onTutorialBounds = remember(dialogsAndTutorial) { dialogsAndTutorial::recordTutorialBounds }
     val isDemo = session.isDemo
     val demoBanner: @Composable () -> Unit = remember(isDemo, onSignInFromBanner) {
@@ -243,8 +241,6 @@ fun MaskedEmailListScreen(
 
         ListDialogsAndTutorial(
             state = dialogsAndTutorial,
-            uiState = uiState,
-            onBulkArchiveSelected = onBulkArchiveSelected,
             onCompleteTutorial = onCompleteTutorial,
         )
 

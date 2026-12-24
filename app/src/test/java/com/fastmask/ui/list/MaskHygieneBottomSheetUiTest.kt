@@ -8,8 +8,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -202,11 +201,12 @@ class MaskHygieneBottomSheetUiTest {
     }
 
     @Test
-    fun auditSheetBulkArchiveConfirmsEmitsUndoSnackbarAndRestoresState() {
+    fun auditSheetBulkArchiveExecutesDirectlyEmitsUndoSnackbarAndRestoresState() {
         val now = Instant.parse("2026-06-15T12:00:00Z")
         val repo = FakeMaskedEmailRepository(
             emails = listOf(
-                mask("d1", email = "dormant@fastmail.com", state = EmailState.ENABLED, forDomain = "old.com", createdAt = now.minusSeconds(200 * 86_400L)),
+                mask("u1", email = "unlabeled1@fastmail.com", state = EmailState.ENABLED, forDomain = null, description = null, createdAt = now.minusSeconds(200 * 86_400L)),
+                mask("u2", email = "unlabeled2@fastmail.com", state = EmailState.DISABLED, forDomain = null, description = null, createdAt = now.minusSeconds(210 * 86_400L)),
             ),
         )
         val viewModel = MaskedEmailListViewModel(
@@ -236,28 +236,28 @@ class MaskHygieneBottomSheetUiTest {
         }
         composeRule.waitForIdle()
 
-        // Open sheet (lands directly on Dormant bucket since it's the first non-empty bucket).
+        // Open sheet (lands directly on Unlabeled bucket since it's the first non-empty bucket).
         composeRule.onNodeWithTag("hygiene_audit_action").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("hygiene_checkbox_d1").performClick()
+        composeRule.onNodeWithTag("hygiene_checkbox_u1").performClick()
+        composeRule.onNodeWithTag("hygiene_checkbox_u2").performClick()
         composeRule.onNodeWithTag("hygiene_bulk_archive").performClick()
         composeRule.waitForIdle()
 
-        // Confirm dialog appears; confirm archive.
-        composeRule.onNodeWithText("Archive 1 mask?").assertIsDisplayed()
-        composeRule.onNode(
-            hasText(string(R.string.email_detail_delete_confirm)) and !hasTestTag("hygiene_bulk_archive"),
-        ).performClick()
-        composeRule.waitForIdle()
+        // Sheet dismisses immediately with no confirmation dialog, masks archive, and Undo snackbar is shown.
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+        composeRule.onNodeWithTag("hygiene_audit_sheet").assertDoesNotExist()
+        assertEquals(setOf("u1", "u2"), repo.lastBatchArchiveIds?.toSet())
+        composeRule.onNodeWithText("2 masks archived").assertIsDisplayed()
 
-        assertEquals(listOf("d1"), repo.lastBatchArchiveIds)
-        composeRule.onNodeWithText("1 mask archived").assertIsDisplayed()
-
-        // Tap Undo to restore ENABLED state.
+        // Tap Undo to restore each mask's exact prior EmailState.
         composeRule.onNodeWithText(string(R.string.list_undo)).performClick()
         composeRule.waitForIdle()
         assertEquals(
-            mapOf("d1" to UpdateMaskedEmailParams(state = EmailState.ENABLED)),
+            mapOf(
+                "u1" to UpdateMaskedEmailParams(state = EmailState.ENABLED),
+                "u2" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+            ),
             repo.lastBatchUpdates,
         )
     }

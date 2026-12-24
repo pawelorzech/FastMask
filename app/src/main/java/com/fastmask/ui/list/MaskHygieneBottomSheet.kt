@@ -67,7 +67,6 @@ import com.fastmask.domain.hygiene.MaskHygieneReport
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.ui.adaptive.ActionTooltip
-import com.fastmask.ui.components.ConfirmDialog
 import com.fastmask.ui.components.expressive.labelRes
 
 @get:StringRes
@@ -156,7 +155,6 @@ internal fun MaskHygieneSheetContent(
     }
 
     var selectedIds by rememberSaveable { mutableStateOf(emptySet<String>()) }
-    var showArchiveConfirm by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(activeBucketIds) {
         if (selectedIds.isNotEmpty()) {
@@ -177,9 +175,6 @@ internal fun MaskHygieneSheetContent(
     val canArchive = remember(selectedMasks, pendingMutationIds) {
         selectedMasks.any { it.state != EmailState.DELETED } &&
             selectedMasks.none { it.state != EmailState.DELETED && it.id in pendingMutationIds }
-    }
-    LaunchedEffect(canArchive) {
-        if (!canArchive) showArchiveConfirm = false
     }
     val allBucketSelected = activeBucketIds.isNotEmpty() && activeBucketIds.all { it in selectedIds }
 
@@ -242,7 +237,6 @@ internal fun MaskHygieneSheetContent(
                             haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
                             selectedBucketName = bucket.name
                             selectedIds = emptySet()
-                            showArchiveConfirm = false
                         }
                     },
                     label = { Text(chipLabel, maxLines = 1, softWrap = false) },
@@ -398,25 +392,7 @@ internal fun MaskHygieneSheetContent(
                 isUpdating = isBulkUpdating,
                 isOffline = isOffline,
                 onDisable = { onBulkDisable(selectedIds) },
-                onRequestArchive = { showArchiveConfirm = true },
-            )
-        }
-    }
-
-    if (showArchiveConfirm && selectedIds.isNotEmpty()) {
-        val archiveCount = selectedMasks.count { it.state != EmailState.DELETED }
-        if (archiveCount > 0) {
-            ConfirmDialog(
-                icon = Icons.Filled.Archive,
-                title = pluralStringResource(R.plurals.list_bulk_archive_dialog_title, archiveCount, archiveCount),
-                message = stringResource(R.string.list_bulk_archive_dialog_message),
-                confirmText = stringResource(R.string.email_detail_delete_confirm),
-                dismissText = stringResource(R.string.action_cancel),
-                onConfirm = {
-                    showArchiveConfirm = false
-                    onBulkArchive(selectedIds)
-                },
-                onDismiss = { showArchiveConfirm = false },
+                onRequestArchive = { onBulkArchive(selectedIds) },
             )
         }
     }

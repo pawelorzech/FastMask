@@ -304,15 +304,10 @@
     <string name="list_selection_deselect_all">सभी अचयनित करें</string>
     <string name="list_bulk_enable">सक्रिय करें</string>
     <string name="list_bulk_disable">निष्क्रिय करें</string>
-    <string name="list_bulk_archive_dialog_message">इन मास्क पर भेजे गए मेल बाउंस हो जाएंगे। आप इन्हें बाद में पुनर्स्थापित कर सकते हैं।</string>
     <string name="list_bulk_partial_error">%1$d मास्क अपडेट नहीं हो सके।</string>
     <plurals name="list_selection_count">
         <item quantity="one">%d चयनित</item>
         <item quantity="other">%d चयनित</item>
-    </plurals>
-    <plurals name="list_bulk_archive_dialog_title">
-        <item quantity="one">%d मास्क आर्काइव करें?</item>
-        <item quantity="other">%d मास्क आर्काइव करें?</item>
     </plurals>
     <plurals name="list_bulk_archived_snackbar">
         <item quantity="one">%d मास्क आर्काइव किया गया</item>

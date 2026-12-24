@@ -304,15 +304,10 @@
     <string name="list_selection_deselect_all">Auswahl aufheben</string>
     <string name="list_bulk_enable">Aktivieren</string>
     <string name="list_bulk_disable">Deaktivieren</string>
-    <string name="list_bulk_archive_dialog_message">E-Mails an diese Masken werden abgewiesen. Du kannst sie später wiederherstellen.</string>
     <string name="list_bulk_partial_error">%1$d Masken konnten nicht aktualisiert werden.</string>
     <plurals name="list_selection_count">
         <item quantity="one">%d ausgewählt</item>
         <item quantity="other">%d ausgewählt</item>
-    </plurals>
-    <plurals name="list_bulk_archive_dialog_title">
-        <item quantity="one">%d Maske archivieren?</item>
-        <item quantity="other">%d Masken archivieren?</item>
     </plurals>
     <plurals name="list_bulk_archived_snackbar">
         <item quantity="one">%d Maske archiviert</item>
