@@ -80,6 +80,9 @@ import com.fastmask.ui.detail.MaskedEmailDetailViewModel
 import com.fastmask.ui.list.ListResult
 import com.fastmask.ui.list.MaskedEmailListScreen
 import com.fastmask.ui.list.MaskedEmailListViewModel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.yield
 
 @Composable
 fun MasksWorkspace(
@@ -96,6 +99,8 @@ fun MasksWorkspace(
     onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit = {},
     workspaceViewModel: WorkspaceViewModel = hiltViewModel(),
     listViewModel: MaskedEmailListViewModel = hiltViewModel(),
+    createViewModel: CreateMaskedEmailViewModel = hiltViewModel(key = "ws_create"),
+    detailViewModel: MaskedEmailDetailViewModel = hiltViewModel(key = "ws_detail"),
     modifier: Modifier = Modifier,
 ) {
     val adaptiveInfo = currentFastMaskAdaptiveInfo()
@@ -107,39 +112,57 @@ fun MasksWorkspace(
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
     val searchFocusRequester = remember { FocusRequester() }
-    val createVm: CreateMaskedEmailViewModel = hiltViewModel(key = "ws_create")
+    val createVm = createViewModel
     // Same instance the detail pane uses (same key and owner); read here so a switch to another
     // mask can ask whether the open one holds unsaved edits.
-    val detailVm: MaskedEmailDetailViewModel = hiltViewModel(key = "ws_detail")
+    val detailVm = detailViewModel
     val pendingNavigation by workspaceViewModel.pendingNavigation.collectAsStateWithLifecycle()
     fun activePaneHasUnsavedChanges(): Boolean = when (workspaceViewModel.detailPane.value) {
         is WorkspaceDetailPane.Create -> createVm.uiState.value.isDirty
         is WorkspaceDetailPane.Detail -> detailVm.uiState.value.hasChanges
         WorkspaceDetailPane.None -> false
     }
-    fun isActivePaneBusy(): Boolean =
-        (workspaceViewModel.detailPane.value is WorkspaceDetailPane.Create && createVm.uiState.value.isLoading) ||
-            (workspaceViewModel.detailPane.value is WorkspaceDetailPane.Detail && detailVm.uiState.value.isRotating)
-    val selectEmail: (String) -> Unit = { id ->
-        if (!isActivePaneBusy()) {
-            val wasCreate = workspaceViewModel.detailPane.value is WorkspaceDetailPane.Create
-            val hasUnsavedChanges = activePaneHasUnsavedChanges()
-            workspaceViewModel.requestSelectEmail(id, hasUnsavedChanges = hasUnsavedChanges)
-            if (wasCreate && !hasUnsavedChanges) {
-                createVm.resetForm()
-            }
-        }
+    fun isPaneBusy(
+        pane: WorkspaceDetailPane,
+        createIsLoading: Boolean,
+        detailIsRotating: Boolean,
+    ): Boolean =
+        (pane is WorkspaceDetailPane.Create && createIsLoading) ||
+            (pane is WorkspaceDetailPane.Detail && detailIsRotating)
+    fun isActivePaneBusy(): Boolean = isPaneBusy(
+        pane = workspaceViewModel.detailPane.value,
+        createIsLoading = createVm.uiState.value.isLoading,
+        detailIsRotating = detailVm.uiState.value.isRotating,
+    )
+    suspend fun awaitActivePaneIdle() {
+        combine(
+            workspaceViewModel.detailPane,
+            createVm.uiState,
+            detailVm.uiState,
+        ) { pane, createState, detailState ->
+            isPaneBusy(pane, createState.isLoading, detailState.isRotating)
+        }.first { busy -> !busy }
     }
-    val openCreate: (String?) -> Unit = { forDomain ->
-        if (!isActivePaneBusy()) {
-            val openedImmediately = workspaceViewModel.requestOpenCreate(
-                hasUnsavedChanges = activePaneHasUnsavedChanges(),
-                forDomain = forDomain,
-            )
-            if (openedImmediately && forDomain != null) {
-                createVm.resetForm(forDomain = forDomain)
-            }
+    fun selectEmail(id: String): Boolean {
+        if (isActivePaneBusy()) return false
+        val wasCreate = workspaceViewModel.detailPane.value is WorkspaceDetailPane.Create
+        val hasUnsavedChanges = activePaneHasUnsavedChanges()
+        workspaceViewModel.requestSelectEmail(id, hasUnsavedChanges = hasUnsavedChanges)
+        if (wasCreate && !hasUnsavedChanges) {
+            createVm.resetForm()
         }
+        return true
+    }
+    fun openCreate(forDomain: String?): Boolean {
+        if (isActivePaneBusy()) return false
+        val openedImmediately = workspaceViewModel.requestOpenCreate(
+            hasUnsavedChanges = activePaneHasUnsavedChanges(),
+            forDomain = forDomain,
+        )
+        if (openedImmediately && forDomain != null) {
+            createVm.resetForm(forDomain = forDomain)
+        }
+        return true
     }
     val confirmPendingNavigation: () -> Unit = {
         val pending = workspaceViewModel.pendingNavigation.value
@@ -201,17 +224,23 @@ fun MasksWorkspace(
     }
 
     LaunchedEffect(externalPendingDetailId) {
-        if (externalPendingDetailId != null) {
-            selectEmail(externalPendingDetailId)
-            onExternalDetailConsumed(externalPendingDetailId)
+        val targetId = externalPendingDetailId ?: return@LaunchedEffect
+        while (!selectEmail(targetId)) {
+            awaitActivePaneIdle()
+            // Let any completion event (e.g., rotation) finish updating detailPane before retrying.
+            yield()
         }
+        onExternalDetailConsumed(targetId)
     }
 
     LaunchedEffect(externalPendingCreateDomain) {
-        if (externalPendingCreateDomain != null) {
-            openCreate(externalPendingCreateDomain)
-            onExternalCreateConsumed(externalPendingCreateDomain)
+        val targetDomain = externalPendingCreateDomain ?: return@LaunchedEffect
+        while (!openCreate(targetDomain)) {
+            awaitActivePaneIdle()
+            // Let any completion event (e.g., rotation) finish updating detailPane before retrying.
+            yield()
         }
+        onExternalCreateConsumed(targetDomain)
     }
 
     val directive = FastMaskAdaptiveRules.paneDirective(adaptiveInfo, allowTwoPanesOnMedium = false)
@@ -315,7 +344,7 @@ fun MasksWorkspace(
                 MaskedEmailListScreen(
                     onNavigateToCreate = { openCreate(null) },
                     onNavigateToCreateForQuery = { query -> openCreate(query) },
-                    onNavigateToDetail = selectEmail,
+                    onNavigateToDetail = { selectEmail(it) },
                     onNavigateToSettings = onNavigateToSettings,
                     onSignInFromBanner = onSignInFromBanner,
                     onReauthenticate = onReauthenticate,
@@ -398,7 +427,7 @@ fun MasksWorkspace(
                                     createVm.resetForm()
                                     workspaceViewModel.onMaskCreated(id = id, email = email)
                                 },
-                                onOpenExistingMask = selectEmail,
+                                onOpenExistingMask = { selectEmail(it) },
                                 onSignInFromBanner = onSignInFromBanner,
                                 onReauthenticate = onReauthenticate,
                                 showDemoBanner = detailStandsAlone,
