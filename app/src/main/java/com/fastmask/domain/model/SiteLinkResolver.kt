@@ -73,7 +73,8 @@ object SiteLinkResolver {
     fun displayHost(url: String): String? {
         val valid = resolveWebUrl(url) ?: return null
         val host = runCatching { URI(valid).host }.getOrNull()?.takeIf { it.isNotBlank() } ?: return null
-        return host.removePrefix("www.").ifBlank { host }
+        val normalizedHost = host.lowercase(Locale.ROOT)
+        return normalizedHost.removePrefix("www.").ifBlank { normalizedHost }
     }
 
     private fun withAsciiHost(candidate: String): String {

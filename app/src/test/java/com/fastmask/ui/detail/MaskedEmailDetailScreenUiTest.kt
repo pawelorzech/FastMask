@@ -674,6 +674,65 @@ class MaskedEmailDetailScreenUiTest {
     }
 
     @Test
+    fun heroSiteDomainLabelsAndAnnouncesDestinationHostWhenUrlHostDiffersFromDomain() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask(
+                    id = "m1",
+                    forDomain = "https://bank.example",
+                    url = "https://WWW.Other.Example/login",
+                ),
+            ),
+        )
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        composeRule.onNodeWithContentDescription(
+            context.getString(R.string.email_detail_open_site_cd, "bank.example"),
+        ).assertDoesNotExist()
+        composeRule.onNodeWithText("other.example").assertIsDisplayed()
+
+        val heroLink = composeRule.onNodeWithContentDescription(
+            context.getString(R.string.email_detail_open_site_cd, "other.example"),
+        )
+        heroLink.assertIsDisplayed().assertHasClickAction().performClick()
+        composeRule.waitForIdle()
+
+        val started = shadowOf(composeRule.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, started?.action)
+        assertEquals("https://WWW.Other.Example/login", started?.dataString)
+    }
+
+    @Test
+    fun heroSiteDomainFallsBackToDomainHostWhenUrlIsInvalid() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask(
+                    id = "m1",
+                    forDomain = "https://bank.example",
+                    url = "javascript:alert(1)",
+                ),
+            ),
+        )
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        val heroLink = composeRule.onNodeWithContentDescription(
+            ApplicationProvider.getApplicationContext<Context>()
+                .getString(R.string.email_detail_open_site_cd, "bank.example"),
+        )
+        heroLink.assertIsDisplayed().assertHasClickAction().performClick()
+        composeRule.waitForIdle()
+
+        val started = shadowOf(composeRule.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, started?.action)
+        assertEquals("https://bank.example", started?.dataString)
+    }
+
+    @Test
     fun heroSiteDomainIsNonClickableWhenAbsentOrInvalid() {
         val repo = FakeMaskedEmailRepository(
             emails = listOf(

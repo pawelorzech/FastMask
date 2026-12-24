@@ -91,6 +91,13 @@ class SiteLinkResolverTest {
                 forDomain = "figma.com",
             ),
         )
+        val distinctPrimary = SiteLinkResolver.resolvePrimaryUrl(
+            url = "https://other.example/login",
+            forDomain = "bank.example",
+        )
+        assertEquals("https://other.example/login", distinctPrimary)
+        assertEquals("other.example", SiteLinkResolver.displayHost(distinctPrimary!!))
+
         assertNull(
             SiteLinkResolver.resolvePrimaryUrl(
                 url = "file:///etc/passwd",
@@ -100,8 +107,9 @@ class SiteLinkResolverTest {
     }
 
     @Test
-    fun `displayHost strips www prefix for valid web urls`() {
+    fun `displayHost strips www prefix and lowercases host for valid web urls`() {
         assertEquals("figma.com", SiteLinkResolver.displayHost("https://www.figma.com/login"))
+        assertEquals("other.example", SiteLinkResolver.displayHost("https://WWW.Other.Example/login"))
         assertEquals("example.com", SiteLinkResolver.displayHost("http://example.com:8080/a"))
         assertNull(SiteLinkResolver.displayHost("javascript:alert(1)"))
     }

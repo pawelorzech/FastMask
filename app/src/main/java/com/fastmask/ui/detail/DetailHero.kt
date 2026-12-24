@@ -49,6 +49,9 @@ internal fun Hero(
     val primarySiteUrl = remember(email.url, email.forDomain) {
         SiteLinkResolver.resolvePrimaryUrl(email)
     }
+    val primarySiteHost = remember(primarySiteUrl) {
+        primarySiteUrl?.let(SiteLinkResolver::displayHost)
+    }
 
     val onSurface = MaterialTheme.colorScheme.onSurface
     val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
@@ -100,8 +103,8 @@ internal fun Hero(
         ) {
             StateChip(state = email.state)
             if (primarySiteUrl != null) {
-                val siteLabel = email.siteHost
-                    ?: SiteLinkResolver.displayHost(primarySiteUrl)
+                val siteLabel = primarySiteHost
+                    ?: email.siteHost
                     ?: stringResource(R.string.email_detail_no_domain)
                 val openSiteCd = stringResource(R.string.email_detail_open_site_cd, siteLabel)
                 Surface(
