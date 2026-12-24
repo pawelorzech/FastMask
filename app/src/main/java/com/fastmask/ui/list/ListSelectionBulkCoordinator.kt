@@ -2,6 +2,7 @@ package com.fastmask.ui.list
 
 import androidx.annotation.StringRes
 import com.fastmask.R
+import com.fastmask.core.QuietWriteFailure
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.EmailState
@@ -9,6 +10,7 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.PinnedMasksRepository
+import com.fastmask.domain.repository.WatchedMasksRepository
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.ui.common.UiErrors
@@ -21,10 +23,12 @@ internal class ListSelectionBulkCoordinator(
     private val scope: CoroutineScope,
     private val maskedEmailRepository: MaskedEmailRepository,
     private val pinnedMasksRepository: PinnedMasksRepository,
+    private val watchedMasksRepository: WatchedMasksRepository,
     private val uiState: MutableStateFlow<MaskedEmailListUiState>,
     private val emitEvent: suspend (MaskedEmailListEvent) -> Unit,
     private val clearMutationError: () -> Unit,
     private val pendingMutations: PendingMutationLock = PendingMutationLock(uiState),
+    private val currentAccountGeneration: () -> Long = { 0L },
     private val onHandoffRestores: (Map<String, EmailState>) -> Unit = {},
 ) {
     // Bumped on every selection session start/exit so an in-flight bulk result only
@@ -161,6 +165,7 @@ internal class ListSelectionBulkCoordinator(
     }
 
     private fun runBulkArchive(targetIds: Set<String>?) {
+        val generation = currentAccountGeneration()
         runBulkMutation(
             targetIds = targetIds,
             targetPredicate = { it.state != EmailState.DELETED },
@@ -168,6 +173,17 @@ internal class ListSelectionBulkCoordinator(
             fallbackErrorRes = R.string.email_detail_error_delete,
             mutate = { targets -> maskedEmailRepository.archiveMaskedEmails(targets.map { it.id }) },
             onSuccess = { targets, batch ->
+                if (batch.succeededIds.isNotEmpty()) {
+                    scope.launch(QuietWriteFailure) {
+                        for (id in batch.succeededIds) {
+                            watchedMasksRepository.setWatched(
+                                id = id,
+                                watched = false,
+                                expectedGeneration = generation,
+                            )
+                        }
+                    }
+                }
                 val archivedPrevious = targets
                     .asSequence()
                     .filter { it.id in batch.succeededIds }

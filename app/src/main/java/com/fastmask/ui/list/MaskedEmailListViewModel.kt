@@ -125,8 +125,10 @@ class MaskedEmailListViewModel @Inject constructor(
         scope = viewModelScope,
         maskedEmailRepository = maskedEmailRepository,
         pinnedMasksRepository = pinnedMasksRepository,
+        watchedMasksRepository = watchedMasksRepository,
         uiState = _uiState,
         pendingMutations = pendingMutations,
+        currentAccountGeneration = { sessionRepository.accountGeneration },
         emitEvent = _events::send,
         clearMutationError = ::clearMutationError,
         onHandoffRestores = { restores ->
