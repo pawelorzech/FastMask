@@ -212,6 +212,13 @@
     <string name="settings_app_lock">アプリロック</string>
     <string name="settings_app_lock_description">アプリを開く際にアンロックが必要</string>
     <string name="settings_app_lock_unavailable">システム設定でスクリーンロックまたは指紋認証をまず設定してください。</string>
+    <string name="settings_app_lock_timeout">自動ロックのタイムアウト</string>
+    <string name="app_lock_timeout_immediate">即時</string>
+    <string name="app_lock_timeout_1m">1分</string>
+    <string name="app_lock_timeout_2m">2分</string>
+    <string name="app_lock_timeout_5m">5分</string>
+    <string name="app_lock_timeout_10m">10分</string>
+    <string name="app_lock_timeout_1h">1時間</string>
     <string name="settings_crash_reporting">クラッシュレポート</string>
     <string name="settings_crash_reporting_description">不具合の修正のため、クラッシュレポートを Google Firebase と開発者自身のエラートラッカーに送信します。マスクやメールアドレス、ログイン情報が含まれることはありません。いつでもオフにできます。</string>
     <string name="settings_export_title">マスクをエクスポート</string>
