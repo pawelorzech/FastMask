@@ -6,11 +6,16 @@ import androidx.annotation.StringRes
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.filter
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -352,5 +357,95 @@ class MaskHygieneBottomSheetUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("hygiene_mask_list").assertIsDisplayed()
         composeRule.onNodeWithTag("hygiene_empty_bucket").assertDoesNotExist()
+    }
+
+    @Test
+    fun outgoingBucketSelectAllAndRowClicksDuringPausedClockTransitionDoNotSelectHiddenMasks() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val masks = listOf(
+            mask("p1", email = "pending@fastmail.com", state = EmailState.PENDING, forDomain = "pending.com", createdAt = now.minusSeconds(20 * 86_400L)),
+            mask("d1", email = "dormant@fastmail.com", state = EmailState.ENABLED, forDomain = "old.com", createdAt = now.minusSeconds(200 * 86_400L)),
+        )
+        val report = MaskHygieneAnalyzer.analyze(masks, now)
+        val openedIds = mutableListOf<String>()
+        var lastDisabledIds: Set<String> = emptySet()
+        var lastArchivedIds: Set<String> = emptySet()
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskHygieneSheetContent(
+                    report = report,
+                    isBulkUpdating = false,
+                    isOffline = false,
+                    onOpenMask = { openedIds += it.id },
+                    onBulkDisable = { lastDisabledIds = it },
+                    onBulkArchive = { lastArchivedIds = it },
+                    onClose = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_checkbox_p1").assertIsDisplayed()
+
+        try {
+            // Switch from Pending to empty Unlabeled bucket with the clock paused so the outgoing bucket stays composed.
+            composeRule.mainClock.autoAdvance = false
+            composeRule.onNodeWithTag("hygiene_bucket_unlabeled").performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            // Outgoing Pending select-all and row controls remain composed mid-transition but are gated off.
+            composeRule.onNodeWithTag("hygiene_select_all")
+                .assertIsNotEnabled()
+                .performClick()
+            composeRule.onNodeWithTag("hygiene_checkbox_p1")
+                .assertIsNotEnabled()
+                .performClick()
+            composeRule.onNodeWithTag("hygiene_row_p1")
+                .assertIsNotEnabled()
+                .performClick()
+
+            composeRule.mainClock.advanceTimeBy(1_000L)
+            composeRule.onNodeWithTag("hygiene_empty_bucket").assertIsDisplayed()
+            composeRule.onNodeWithTag("hygiene_bulk_bar").assertDoesNotExist()
+            assertEquals(emptyList<String>(), openedIds)
+            assertEquals(emptySet<String>(), lastDisabledIds)
+            assertEquals(emptySet<String>(), lastArchivedIds)
+
+            // Return to Pending, let transition settle, then switch to populated Dormant bucket with paused clock.
+            composeRule.mainClock.autoAdvance = true
+            composeRule.onNodeWithTag("hygiene_bucket_pending").performClick()
+            composeRule.waitForIdle()
+
+            composeRule.mainClock.autoAdvance = false
+            composeRule.onNodeWithTag("hygiene_bucket_dormant").performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            // Invoking outgoing Pending select-all and checkbox must not select hidden p1 into Dormant's selection.
+            composeRule.onAllNodesWithTag("hygiene_select_all")
+                .filter(isNotEnabled())
+                .assertCountEquals(1)
+                .onFirst()
+                .performClick()
+            composeRule.onNodeWithTag("hygiene_checkbox_p1")
+                .assertIsNotEnabled()
+                .performClick()
+
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.onNodeWithTag("hygiene_bulk_bar").assertDoesNotExist()
+
+            // Settling and selecting Dormant mask d1 only dispatches d1.
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("hygiene_bulk_bar").assertDoesNotExist()
+            composeRule.onNodeWithTag("hygiene_checkbox_d1").performClick()
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("hygiene_bulk_disable").performClick()
+            composeRule.waitForIdle()
+
+            assertEquals(setOf("d1"), lastDisabledIds)
+            assertEquals(emptyList<String>(), openedIds)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
     }
 }

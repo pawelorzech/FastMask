@@ -181,8 +181,11 @@ internal fun MaskHygieneSheetContent(
         }
     }
 
-    val selectedMasks = remember(activeBucketMasks, selectedIds) {
-        if (selectedIds.isEmpty()) emptyList() else activeBucketMasks.filter { it.id in selectedIds }
+    val activeSelectedIds = remember(selectedIds, activeBucketIds) {
+        if (selectedIds.isEmpty()) emptySet() else selectedIds.filterTo(LinkedHashSet()) { it in activeBucketIds }
+    }
+    val selectedMasks = remember(activeBucketMasks, activeSelectedIds) {
+        if (activeSelectedIds.isEmpty()) emptyList() else activeBucketMasks.filter { it.id in activeSelectedIds }
     }
     val canDisable = remember(selectedMasks, pendingMutationIds) {
         selectedMasks.any { it.state.isActive } &&
@@ -195,7 +198,6 @@ internal fun MaskHygieneSheetContent(
     LaunchedEffect(canArchive) {
         if (!canArchive) showArchiveConfirm = false
     }
-    val allBucketSelected = activeBucketIds.isNotEmpty() && activeBucketIds.all { it in selectedIds }
 
     val closeLabel = stringResource(R.string.action_close)
     val selectedStateLabel = stringResource(R.string.list_hygiene_selected_state)
@@ -299,11 +301,13 @@ internal fun MaskHygieneSheetContent(
                 .weight(1f, fill = false),
             label = "hygieneBucketContent",
         ) { bucket ->
+            val isCurrentBucket = bucket == selectedBucket
             val bucketMasks = remember(report, bucket) { report.masksIn(bucket) }
             val bucketIds = remember(bucketMasks) {
                 bucketMasks.mapTo(LinkedHashSet(bucketMasks.size)) { it.id }
             }
-            val bucketAllSelected = bucketIds.isNotEmpty() && bucketIds.all { it in selectedIds }
+            val bucketSelectedIds = if (isCurrentBucket) activeSelectedIds else emptySet()
+            val bucketAllSelected = isCurrentBucket && bucketIds.isNotEmpty() && bucketIds.all { it in activeSelectedIds }
 
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
@@ -325,8 +329,12 @@ internal fun MaskHygieneSheetContent(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         Text(
-                            text = if (selectedIds.isNotEmpty()) {
-                                pluralStringResource(R.plurals.list_selection_count, selectedIds.size, selectedIds.size)
+                            text = if (bucketSelectedIds.isNotEmpty()) {
+                                pluralStringResource(
+                                    R.plurals.list_selection_count,
+                                    bucketSelectedIds.size,
+                                    bucketSelectedIds.size,
+                                )
                             } else {
                                 ""
                             },
@@ -335,10 +343,12 @@ internal fun MaskHygieneSheetContent(
                         )
                         TextButton(
                             onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                                selectedIds = if (bucketAllSelected) emptySet() else bucketIds
+                                if (bucket == selectedBucket) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                                    selectedIds = if (bucketAllSelected) emptySet() else bucketIds
+                                }
                             },
-                            enabled = !isBulkUpdating,
+                            enabled = !isBulkUpdating && isCurrentBucket,
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("hygiene_select_all")
@@ -407,15 +417,23 @@ internal fun MaskHygieneSheetContent(
                                 ) { mask ->
                                     HygieneMaskRow(
                                         email = mask,
-                                        isChecked = mask.id in selectedIds,
+                                        isChecked = mask.id in bucketSelectedIds,
+                                        enabled = isCurrentBucket,
                                         onToggleChecked = {
-                                            selectedIds = if (mask.id in selectedIds) {
-                                                selectedIds - mask.id
-                                            } else {
-                                                selectedIds + mask.id
+                                            if (bucket == selectedBucket) {
+                                                selectedIds = if (mask.id in activeSelectedIds) {
+                                                    activeSelectedIds - mask.id
+                                                } else {
+                                                    (activeSelectedIds + mask.id)
+                                                        .filterTo(LinkedHashSet()) { it in activeBucketIds }
+                                                }
                                             }
                                         },
-                                        onOpen = { onOpenMask(mask) },
+                                        onOpen = {
+                                            if (bucket == selectedBucket) {
+                                                onOpenMask(mask)
+                                            }
+                                        },
                                     )
                                 }
                             }
@@ -426,15 +444,23 @@ internal fun MaskHygieneSheetContent(
                             ) { mask ->
                                 HygieneMaskRow(
                                     email = mask,
-                                    isChecked = mask.id in selectedIds,
+                                    isChecked = mask.id in bucketSelectedIds,
+                                    enabled = isCurrentBucket,
                                     onToggleChecked = {
-                                        selectedIds = if (mask.id in selectedIds) {
-                                            selectedIds - mask.id
-                                        } else {
-                                            selectedIds + mask.id
+                                        if (bucket == selectedBucket) {
+                                            selectedIds = if (mask.id in activeSelectedIds) {
+                                                activeSelectedIds - mask.id
+                                            } else {
+                                                (activeSelectedIds + mask.id)
+                                                    .filterTo(LinkedHashSet()) { it in activeBucketIds }
+                                            }
                                         }
                                     },
-                                    onOpen = { onOpenMask(mask) },
+                                    onOpen = {
+                                        if (bucket == selectedBucket) {
+                                            onOpenMask(mask)
+                                        }
+                                    },
                                 )
                             }
                         }
@@ -444,7 +470,7 @@ internal fun MaskHygieneSheetContent(
         }
 
         AnimatedVisibility(
-            visible = selectedIds.isNotEmpty(),
+            visible = activeSelectedIds.isNotEmpty(),
             enter = expandVertically(footerExpandSpatial) + fadeIn(footerEnterEffects),
             exit = shrinkVertically(footerShrinkSpatial) + fadeOut(footerExitEffects),
             label = "hygieneBulkFooter",
@@ -454,13 +480,22 @@ internal fun MaskHygieneSheetContent(
                 canArchive = canArchive,
                 isUpdating = isBulkUpdating,
                 isOffline = isOffline,
-                onDisable = { onBulkDisable(selectedIds) },
-                onRequestArchive = { showArchiveConfirm = true },
+                onDisable = {
+                    val targetIds = selectedIds.filterTo(LinkedHashSet()) { it in activeBucketIds }
+                    if (targetIds.isNotEmpty()) {
+                        onBulkDisable(targetIds)
+                    }
+                },
+                onRequestArchive = {
+                    if (activeSelectedIds.isNotEmpty()) {
+                        showArchiveConfirm = true
+                    }
+                },
             )
         }
     }
 
-    if (showArchiveConfirm && selectedIds.isNotEmpty()) {
+    if (showArchiveConfirm && activeSelectedIds.isNotEmpty()) {
         val archiveCount = selectedMasks.count { it.state != EmailState.DELETED }
         if (archiveCount > 0) {
             ConfirmDialog(
@@ -471,7 +506,10 @@ internal fun MaskHygieneSheetContent(
                 dismissText = stringResource(R.string.action_cancel),
                 onConfirm = {
                     showArchiveConfirm = false
-                    onBulkArchive(selectedIds)
+                    val targetIds = selectedIds.filterTo(LinkedHashSet()) { it in activeBucketIds }
+                    if (targetIds.isNotEmpty()) {
+                        onBulkArchive(targetIds)
+                    }
                 },
                 onDismiss = { showArchiveConfirm = false },
             )
@@ -483,6 +521,7 @@ internal fun MaskHygieneSheetContent(
 private fun HygieneMaskRow(
     email: MaskedEmail,
     isChecked: Boolean,
+    enabled: Boolean,
     onToggleChecked: () -> Unit,
     onOpen: () -> Unit,
 ) {
@@ -506,7 +545,7 @@ private fun HygieneMaskRow(
         Box(
             modifier = Modifier
                 .size(48.dp)
-                .clickable(onClick = onToggleChecked)
+                .clickable(enabled = enabled, onClick = onToggleChecked)
                 .testTag("hygiene_checkbox_${email.id}")
                 .semantics {
                     contentDescription = selectDescription
@@ -523,7 +562,7 @@ private fun HygieneMaskRow(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .clickable(onClick = onOpen)
+                .clickable(enabled = enabled, onClick = onOpen)
                 .padding(vertical = 8.dp, horizontal = 8.dp)
                 .testTag("hygiene_row_${email.id}")
                 .semantics(mergeDescendants = true) {
