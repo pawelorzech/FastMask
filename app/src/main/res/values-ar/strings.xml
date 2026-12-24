@@ -275,7 +275,8 @@
     <string name="quick_mask_undone">تم حذف القناع</string>
     <string name="quick_mask_undo_failed">تعذّر حذف القناع. افتح FastMask وحاول مرة أخرى.</string>
     <string name="quick_mask_undo_unconfirmed">تعذّر تأكيد الحذف. ربما حُذف القناع بالفعل — تحقق من FastMask.</string>
-    <string name="share_requires_sign_in">سجّل الدخول إلى FastMask لإنشاء قناع لهذا الرابط.</string>
+    <string name="process_text_label">فتح في FastMask</string>
+    <string name="share_requires_sign_in">سجّل الدخول إلى FastMask للبحث عن قناع أو إنشائه.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">جارٍ التنفيذ…</string>
     <string name="state_expanded">موسّع</string>
