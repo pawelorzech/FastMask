@@ -92,6 +92,18 @@
     public <init>();
 }
 
+# ----- Jetpack AppFunctions -----
+# Keep generated AppFunctions service, inventory, invoker, and @AppFunctionSerializable
+# models/factories in com.fastmask.appfunctions.** so runtime dispatch and serialization
+# survive R8 minification.
+-keep class com.fastmask.appfunctions.** { *; }
+-keep,allowoptimization class * implements androidx.appfunctions.internal.AppFunctionInventory {
+    public *;
+}
+-keep,allowoptimization class * implements androidx.appfunctions.internal.AppFunctionSerializableFactory {
+    public *;
+}
+
 # ----- Firebase Crashlytics -----
 # The Gradle plugin uploads the R8 mapping file, but a mapping can only restore
 # line numbers if R8 kept them: without SourceFile/LineNumberTable every frame

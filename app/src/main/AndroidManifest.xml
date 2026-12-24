@@ -198,6 +198,25 @@
             </intent-filter>
         </service>
 
+        <!-- Android 16+ (API 36) create-only AppFunctions entry point.
+             Guarded by BIND_APP_FUNCTION_SERVICE so only the system binds it;
+             inert on API 26-35 where platform AppFunctions do not exist. -->
+        <service
+            android:name=".appfunctions.FastMaskAppFunctionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_APP_FUNCTION_SERVICE"
+            tools:targetApi="36">
+            <property
+                android:name="android.app.appfunctions.schema"
+                android:value="app_functions_schema.xsd" />
+            <property
+                android:name="android.app.appfunctions.v2"
+                android:value="fastmask_app_functions.xml" />
+            <intent-filter>
+                <action android:name="android.app.appfunctions.AppFunctionService" />
+            </intent-filter>
+        </service>
+
         <!-- Widget row tap. Unexported: only the widget's own PendingIntent reaches it. -->
         <activity
             android:name=".ui.widget.WidgetOpenMaskActivity"

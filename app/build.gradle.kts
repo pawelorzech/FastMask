@@ -139,6 +139,9 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            // KSP writes the AppFunctions XML under resources/assets/; CopyAppFunctionsAssetsTask
+            // promotes it into Android assets, so exclude the duplicate Java resource entry.
+            excludes += "assets/fastmask_app_functions.xml"
         }
     }
 
@@ -179,9 +182,53 @@ tasks.withType<Test>().configureEach {
     inputs.file("src/main/res/font/google_sans_flex.ttf")
 }
 
+// KSP writes the AppFunctions XML schema into `generated/ksp/<variant>/resources/assets/`,
+// which AGP treats as Java resources rather than Android assets. Copy it into each variant's
+// generated assets directory so Android 16+ system discovery (and Robolectric tests) see
+// `assets/fastmask_app_functions.xml` in both debug and release builds.
+abstract class CopyAppFunctionsAssetsTask : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val kspResourcesDir: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copyAssets() {
+        val target = outputDir.get().asFile
+        target.deleteRecursively()
+        target.mkdirs()
+        val sourceAssets = kspResourcesDir.get().asFile.resolve("assets")
+        if (sourceAssets.isDirectory) {
+            sourceAssets.copyRecursively(target, overwrite = true)
+        }
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val variantNameCap = variant.name.replaceFirstChar { it.uppercaseChar() }
+        val copyTask = tasks.register<CopyAppFunctionsAssetsTask>(
+            "copy${variantNameCap}AppFunctionsAssets",
+        ) {
+            dependsOn("ksp${variantNameCap}Kotlin")
+            kspResourcesDir.set(
+                layout.buildDirectory.dir("generated/ksp/${variant.name}/resources"),
+            )
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            copyTask,
+            CopyAppFunctionsAssetsTask::outputDir,
+        )
+    }
+}
+
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.appfunctions)
+    ksp(libs.androidx.appfunctions.compiler)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.appcompat)
@@ -254,6 +301,7 @@ dependencies {
     testImplementation(libs.androidx.window.testing)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.androidx.work.testing)
+    testImplementation(libs.androidx.appfunctions.testing)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.core.ktx)
