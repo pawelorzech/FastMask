@@ -212,6 +212,13 @@
     <string name="settings_app_lock">ऐप लॉक</string>
     <string name="settings_app_lock_description">ऐप खोलते समय अनलॉक की आवश्यकता है</string>
     <string name="settings_app_lock_unavailable">पहले सिस्टम सेटिंग्स में स्क्रीन लॉक या फिंगरप्रिंट सेट करें।</string>
+    <string name="settings_app_lock_timeout">ऑटो-लॉक समय-सीमा</string>
+    <string name="app_lock_timeout_immediate">तुरंत</string>
+    <string name="app_lock_timeout_1m">1 मिनट</string>
+    <string name="app_lock_timeout_2m">2 मिनट</string>
+    <string name="app_lock_timeout_5m">5 मिनट</string>
+    <string name="app_lock_timeout_10m">10 मिनट</string>
+    <string name="app_lock_timeout_1h">1 घंटा</string>
     <string name="settings_crash_reporting">क्रैश रिपोर्ट</string>
     <string name="settings_crash_reporting_description">गड़बड़ियाँ ठीक करने के लिए क्रैश रिपोर्ट Google Firebase और डेवलपर के अपने एरर ट्रैकर को भेजी जाती हैं। इनमें आपके मास्क, ई-मेल या लॉगिन कभी शामिल नहीं होते। इसे कभी भी बंद किया जा सकता है।</string>
     <string name="settings_export_title">मास्क निर्यात करें</string>
@@ -267,7 +274,8 @@
     <string name="quick_mask_undone">मास्क हटा दिया गया</string>
     <string name="quick_mask_undo_failed">मास्क हटाया नहीं जा सका। FastMask खोलें और फिर से कोशिश करें।</string>
     <string name="quick_mask_undo_unconfirmed">हटाने की पुष्टि नहीं हो सकी। हो सकता है मास्क हट चुका हो — FastMask में जाँचें।</string>
-    <string name="share_requires_sign_in">इस लिंक के लिए मास्क बनाने के लिए FastMask में साइन इन करें।</string>
+    <string name="process_text_label">FastMask में खोलें</string>
+    <string name="share_requires_sign_in">मास्क खोजने या बनाने के लिए FastMask में साइन इन करें।</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">कार्य जारी…</string>
     <string name="state_expanded">विस्तारित</string>

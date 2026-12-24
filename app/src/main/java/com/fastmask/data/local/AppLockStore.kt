@@ -8,8 +8,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.preferencesOf
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.fastmask.core.runSuspendCatching
+import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.repository.AppLockSetting
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.delay
@@ -22,6 +24,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private val APP_LOCK_KEY = booleanPreferencesKey("app_lock_enabled")
+private val APP_LOCK_TIMEOUT_KEY = stringPreferencesKey("app_lock_timeout")
 
 private const val RETRY_BASE_MS = 500L
 private const val RETRY_MAX_MS = 30_000L
@@ -73,14 +76,36 @@ class AppLockStore(
             true
         }
 
+    override val appLockTimeout: Flow<AppLockTimeout> = dataStore.data
+        .map { preferences ->
+            when (val value = preferences.asMap()[APP_LOCK_TIMEOUT_KEY]) {
+                is String -> AppLockTimeout.fromName(value)
+                else -> AppLockTimeout.IMMEDIATE
+            }
+        }
+        .retryWhen { cause, attempt ->
+            if (cause !is IOException) return@retryWhen false
+            emit(AppLockTimeout.IMMEDIATE)
+            delay((RETRY_BASE_MS shl attempt.coerceAtMost(6).toInt()).coerceAtMost(RETRY_MAX_MS))
+            true
+        }
+
     override suspend fun setAppLockEnabled(enabled: Boolean) {
         dataStore.edit { preferences -> preferences[APP_LOCK_KEY] = enabled }
+    }
+
+    override suspend fun setAppLockTimeout(timeout: AppLockTimeout) {
+        dataStore.edit { preferences -> preferences[APP_LOCK_TIMEOUT_KEY] = timeout.name }
     }
 
     override suspend fun isAppLockEnabled(): Boolean = appLockEnabled.first()
 
     /** The startup decision: a lock value that cannot be determined starts the gate locked. */
     override suspend fun lockAtLaunch(): Boolean = runSuspendCatching { appLockEnabled.first() }.getOrElse { true }
+
+    /** Startup timeout decision: an unreadable timeout fails closed to IMMEDIATE. */
+    override suspend fun timeoutAtLaunch(): AppLockTimeout =
+        runSuspendCatching { appLockTimeout.first() }.getOrElse { AppLockTimeout.IMMEDIATE }
 }
 
 /**

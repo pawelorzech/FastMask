@@ -8,6 +8,7 @@ import com.fastmask.R
 import com.fastmask.core.DefaultDispatcher
 import com.fastmask.core.QuietWriteFailure
 import com.fastmask.domain.hygiene.MaskHygieneAnalyzer
+import com.fastmask.domain.hygiene.MaskHygieneBucket
 import com.fastmask.domain.hygiene.MaskHygieneReport
 import com.fastmask.domain.hygiene.MaskHygieneSummary
 import com.fastmask.domain.model.CreateMaskedEmailParams
@@ -338,11 +339,20 @@ class MaskedEmailListViewModel @Inject constructor(
         }
     }
 
-    fun enterSelectionMode(initialId: String? = null) = selectionBulkCoordinator.enterSelectionMode(initialId)
+    fun enterSelectionMode(initialId: String? = null) {
+        dismissHygieneSheet()
+        selectionBulkCoordinator.enterSelectionMode(initialId)
+    }
 
-    fun toggleSelection(id: String) = selectionBulkCoordinator.toggleSelection(id)
+    fun toggleSelection(id: String) {
+        dismissHygieneSheet()
+        selectionBulkCoordinator.toggleSelection(id)
+    }
 
-    fun toggleSelectAllVisible() = selectionBulkCoordinator.toggleSelectAllVisible()
+    fun toggleSelectAllVisible() {
+        dismissHygieneSheet()
+        selectionBulkCoordinator.toggleSelectAllVisible()
+    }
 
     fun exitSelectionMode() = selectionBulkCoordinator.exitSelectionMode()
 
@@ -381,6 +391,66 @@ class MaskedEmailListViewModel @Inject constructor(
     }
 
     fun refreshHygieneIfDue() = derivationPipeline.refreshHygieneIfDue()
+
+    fun openHygieneSheet() {
+        refreshHygieneIfDue()
+        if (_uiState.value.isSelectionMode) return
+        val bucket = _uiState.value.selectedHygieneBucket
+            ?: _uiState.value.hygieneReport.firstNonEmptyBucket()
+            ?: MaskHygieneBucket.PENDING
+        savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE] = true
+        savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET] = bucket.name
+        savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = false
+        _uiState.update { state ->
+            state.copy(
+                hygieneSheetVisible = true,
+                selectedHygieneBucket = bucket,
+            )
+        }
+    }
+
+    fun dismissHygieneSheet() {
+        savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE] = false
+        savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = false
+        _uiState.update { state ->
+            if (!state.hygieneSheetVisible) state else state.copy(hygieneSheetVisible = false)
+        }
+    }
+
+    fun selectHygieneBucket(bucket: MaskHygieneBucket) {
+        savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET] = bucket.name
+        _uiState.update { state ->
+            if (state.selectedHygieneBucket == bucket) state else state.copy(selectedHygieneBucket = bucket)
+        }
+    }
+
+    fun openMaskFromHygiene(inPane: Boolean) {
+        val bucket = _uiState.value.selectedHygieneBucket
+            ?: _uiState.value.hygieneReport.firstNonEmptyBucket()
+            ?: MaskHygieneBucket.PENDING
+        savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET] = bucket.name
+        savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE] = false
+        savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = !inPane
+        _uiState.update { state ->
+            state.copy(
+                hygieneSheetVisible = false,
+                selectedHygieneBucket = bucket,
+            )
+        }
+    }
+
+    fun onScreenResumed() {
+        refreshHygieneIfDue()
+        if (savedStateHandle.get<Boolean>(ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME) == true) {
+            savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = false
+            if (!_uiState.value.isSelectionMode) {
+                savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE] = true
+                _uiState.update { state ->
+                    if (state.hygieneSheetVisible) state else state.copy(hygieneSheetVisible = true)
+                }
+            }
+        }
+    }
 
     fun onSearchQueryChange(query: String) = derivationPipeline.onSearchQueryChange(query)
 
@@ -429,6 +499,8 @@ data class MaskedEmailListUiState(
     val pinnedCount: Int = emails.count { EmailFilter.PINNED.matches(it, pinnedIds) },
     val watchedCount: Int = emails.count { EmailFilter.WATCHED.matches(it, pinnedIds, watchedIds) },
     val hygieneReport: MaskHygieneReport = MaskHygieneAnalyzer.analyze(emails, Instant.now()),
+    val hygieneSheetVisible: Boolean = false,
+    val selectedHygieneBucket: MaskHygieneBucket? = null,
 ) {
     val hygieneSummary: MaskHygieneSummary
         get() = hygieneReport.summary
