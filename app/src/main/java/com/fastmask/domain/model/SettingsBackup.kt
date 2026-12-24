@@ -44,6 +44,7 @@ class DecryptedBackup(
     val pinnedIds: Set<String>,
     val watchedOwnerHash: String?,
     val watchedWatermarks: Map<String, Long>,
+    val previewAccountGeneration: Long = 0L,
 ) {
     override fun toString(): String = "DecryptedBackup(summary=$summary)"
 }
@@ -57,5 +58,12 @@ sealed interface BackupDecryptResult {
 sealed interface BackupRestoreResult {
     data object Restored : BackupRestoreResult
     data object NotSignedIn : BackupRestoreResult
+
+    /**
+     * The active account or session generation changed since [DecryptedBackup] was previewed.
+     * No local state was mutated; callers must present [updatedBackup] for fresh user consent.
+     */
+    data class AccountChanged(val updatedBackup: DecryptedBackup) : BackupRestoreResult
+
     data object Failed : BackupRestoreResult
 }

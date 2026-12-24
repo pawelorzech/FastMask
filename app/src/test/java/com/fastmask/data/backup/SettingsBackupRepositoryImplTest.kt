@@ -238,7 +238,7 @@ class SettingsBackupRepositoryImplTest {
     }
 
     @Test
-    fun `different account backup flags mismatch and restores only general preferences`() = runTest {
+    fun `different account backup flags mismatch and restores only general preferences without widgetShowAddresses`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val sourceToken = "fmu1-account-alpha"
         val targetToken = "fmu1-account-beta"
@@ -247,12 +247,14 @@ class SettingsBackupRepositoryImplTest {
 
         val source = createHarness(dispatcher, token = sourceToken)
         source.accentSetting.setAccent(Accent.COBALT)
+        source.widgetSetting.setShowAddresses(true)
         source.pinnedStore.setPinned(sourceOwner, setOf("alpha-pin"), pinned = true)
         source.watchedStore.replaceWatched(sourceOwner, mapOf("alpha-watch" to 123L))
 
         val encrypted = source.repo.createEncryptedBackup("account-passphrase".toCharArray()).getOrThrow()
 
         val target = createHarness(dispatcher, token = targetToken)
+        target.widgetSetting.setShowAddresses(false)
         target.pinnedStore.setPinned(targetOwner, setOf("beta-pin"), pinned = true)
         target.watchedStore.replaceWatched(targetOwner, mapOf("beta-watch" to 456L))
 
@@ -261,11 +263,198 @@ class SettingsBackupRepositoryImplTest {
 
         assertTrue(decrypted.summary.isDifferentAccount)
 
-        // Even if caller passes REPLACE, repository enforces PREFERENCES_ONLY for different account.
+        // Even if caller passes REPLACE, repository enforces PREFERENCES_ONLY for different account
+        // and never copies account-specific widgetShowAddresses.
         assertEquals(BackupRestoreResult.Restored, target.repo.applyRestore(decrypted, RestoreMode.REPLACE))
         assertEquals(Accent.COBALT, target.accentSetting.accent.first())
+        assertFalse(target.widgetSetting.showAddresses.first())
         assertEquals(setOf("beta-pin"), target.pinnedStore.readPinnedIds(targetOwner))
         assertEquals(mapOf("beta-watch" to 456L), target.watchedStore.readWatchedMasks(targetOwner))
+    }
+
+    @Test
+    fun `decrypt on account A then switch to account B requires fresh consent and never copies pins watches or widgetShowAddresses`() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val tokenA = "fmu1-account-a-switch"
+            val tokenB = "fmu1-account-b-switch"
+            val ownerA = tokenA.sha256Hex()
+            val ownerB = tokenB.sha256Hex()
+
+            val harness = createHarness(dispatcher, token = tokenA, appLockEnabled = false)
+            harness.accentSetting.setAccent(Accent.PLUM)
+            harness.widgetSetting.setShowAddresses(true)
+            harness.languageSetting.set(Language.POLISH)
+            harness.pinnedStore.setPinned(ownerA, setOf("a-pin"), pinned = true)
+            harness.watchedStore.replaceWatched(ownerA, mapOf("a-watch" to 777L))
+
+            val encrypted = harness.repo.createEncryptedBackup("switch-passphrase".toCharArray()).getOrThrow()
+
+            // Preview while signed in as account A: summary says same account.
+            val previewA = (harness.repo.decryptBackup(encrypted, "switch-passphrase".toCharArray())
+                as BackupDecryptResult.Success).backup
+            assertFalse(previewA.summary.isDifferentAccount)
+
+            // Switch active session from A to B after preview (bumps accountGeneration and swaps token).
+            harness.tokenStorage.saveToken(tokenB)
+            harness.sessionRepository.signIn(tokenB)
+            harness.accentSetting.setAccent(Accent.AMBER)
+            harness.widgetSetting.setShowAddresses(false)
+            harness.languageSetting.set(Language.GERMAN)
+            harness.pinnedStore.replacePinned(ownerB, setOf("b-pin"))
+            harness.watchedStore.replaceWatched(ownerB, mapOf("b-watch" to 999L))
+
+            // Attempting to apply stale previewA must fail with AccountChanged and mutate NOTHING on B.
+            val staleResult = harness.repo.applyRestore(previewA, RestoreMode.REPLACE)
+            assertTrue(staleResult is BackupRestoreResult.AccountChanged)
+            val refreshed = (staleResult as BackupRestoreResult.AccountChanged).updatedBackup
+            assertTrue(refreshed.summary.isDifferentAccount)
+
+            assertEquals(Accent.AMBER, harness.accentSetting.accent.first())
+            assertFalse(harness.widgetSetting.showAddresses.first())
+            assertEquals(Language.GERMAN, harness.languageSetting.language.first())
+            assertEquals(setOf("b-pin"), harness.pinnedStore.readPinnedIds(ownerB))
+            assertEquals(mapOf("b-watch" to 999L), harness.watchedStore.readWatchedMasks(ownerB))
+            assertTrue(harness.scheduler.scheduledIntervals.isEmpty())
+
+            // Fresh consent on the refreshed preview restores only non-account-specific preferences.
+            assertEquals(
+                BackupRestoreResult.Restored,
+                harness.repo.applyRestore(refreshed, RestoreMode.PREFERENCES_ONLY),
+            )
+            assertEquals(Accent.PLUM, harness.accentSetting.accent.first())
+            assertEquals(Language.POLISH, harness.languageSetting.language.first())
+            assertFalse(harness.widgetSetting.showAddresses.first())
+            assertEquals(setOf("b-pin"), harness.pinnedStore.readPinnedIds(ownerB))
+            assertEquals(mapOf("b-watch" to 999L), harness.watchedStore.readWatchedMasks(ownerB))
+        }
+
+    @Test
+    fun `sign out mid restore between snapshot and guarded mutation aborts without mutating state`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val token = "fmu1-signout-mid-restore"
+        val ownerHash = token.sha256Hex()
+
+        val source = createHarness(dispatcher, token = token)
+        source.accentSetting.setAccent(Accent.PLUM)
+        source.widgetSetting.setShowAddresses(true)
+        source.pinnedStore.setPinned(ownerHash, setOf("pin-1"), pinned = true)
+        source.watchedStore.replaceWatched(ownerHash, mapOf("watch-1" to 500L))
+        val encrypted = source.repo.createEncryptedBackup("signout-passphrase".toCharArray()).getOrThrow()
+
+        val base = createHarness(dispatcher, token = token)
+        base.accentSetting.setAccent(Accent.AMBER)
+        base.widgetSetting.setShowAddresses(false)
+        base.languageSetting.set(Language.FRENCH)
+
+        val decrypted = (base.repo.decryptBackup(encrypted, "signout-passphrase".toCharArray())
+            as BackupDecryptResult.Success).backup
+
+        // Simulate sign-out landing after currentSnapshot() is read, right before withCurrentAccount() runs.
+        var signOutOnNextGuard = true
+        val racingSessionRepo = object : com.fastmask.domain.repository.SessionRepository by base.sessionRepository {
+            override suspend fun <T> withCurrentAccount(
+                expectedGeneration: Long,
+                block: suspend () -> T,
+            ): T? {
+                if (signOutOnNextGuard) {
+                    signOutOnNextGuard = false
+                    base.sessionRepository.signOut()
+                }
+                return base.sessionRepository.withCurrentAccount(expectedGeneration, block)
+            }
+        }
+        val racingRepo = SettingsBackupRepositoryImpl(
+            accentSetting = base.accentSetting,
+            maskSortSetting = base.sortSetting,
+            swipeActionSetting = base.swipeSetting,
+            widgetSetting = base.widgetSetting,
+            watchSettings = base.watchSettings,
+            languageSetting = base.languageSetting,
+            appLockSetting = base.appLockSetting,
+            pinnedMasksStore = base.pinnedStore,
+            watchedMasksStore = base.watchedStore,
+            tokenStorage = base.tokenStorage,
+            sessionRepository = racingSessionRepo,
+            watchedMaskSyncScheduler = base.scheduler,
+            ioDispatcher = dispatcher,
+            defaultDispatcher = dispatcher,
+            crypto = SettingsBackupCrypto(),
+            nowEpochMs = { 1_798_099_200_000L },
+        )
+
+        val result = racingRepo.applyRestore(decrypted, RestoreMode.REPLACE)
+        assertEquals(BackupRestoreResult.NotSignedIn, result)
+        assertEquals(Accent.AMBER, base.accentSetting.accent.first())
+        assertFalse(base.widgetSetting.showAddresses.first())
+        assertEquals(Language.FRENCH, base.languageSetting.language.first())
+        assertTrue(base.pinnedStore.readPinnedIds(ownerHash).isEmpty())
+        assertTrue(base.watchedStore.readWatchedMasks(ownerHash).isEmpty())
+        assertTrue(base.scheduler.scheduledIntervals.isEmpty())
+    }
+
+    @Test
+    fun `blank or partially mismatched owner hashes are rejected independently at apply time`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val token = "fmu1-owner-check"
+        val ownerHash = token.sha256Hex()
+
+        val harness = createHarness(dispatcher, token = token)
+        harness.accentSetting.setAccent(Accent.AMBER)
+        harness.widgetSetting.setShowAddresses(false)
+        harness.pinnedStore.replacePinned(ownerHash, setOf("keep-pin"))
+        harness.watchedStore.replaceWatched(ownerHash, mapOf("keep-watch" to 10L))
+
+        val basePrefs = com.fastmask.domain.model.PortableSettingsSnapshot(
+            accent = Accent.COBALT,
+            sort = MaskSort.DEFAULT,
+            swipeStartToEnd = SwipeAction.DEFAULT_START_TO_END,
+            swipeEndToStart = SwipeAction.DEFAULT_END_TO_START,
+            widgetShowAddresses = true,
+            watchCheckInterval = WatchInterval.ONE_HOUR,
+            language = null,
+        )
+        val staleSummary = com.fastmask.domain.model.BackupSummary(
+            createdAtEpochMs = 1_798_099_200_000L,
+            pinnedCount = 1,
+            watchedCount = 1,
+            preferencesCount = SettingsBackupPayload.PORTABLE_PREFERENCES_COUNT,
+            isDifferentAccount = false,
+        )
+
+        // Case 1: Blank pinnedOwnerHash with matching watchedOwnerHash.
+        val blankPinnedOwner = com.fastmask.domain.model.DecryptedBackup(
+            summary = staleSummary,
+            preferences = basePrefs,
+            pinnedOwnerHash = "   ",
+            pinnedIds = setOf("injected-pin"),
+            watchedOwnerHash = ownerHash,
+            watchedWatermarks = mapOf("injected-watch" to 999L),
+            previewAccountGeneration = harness.sessionRepository.accountGeneration,
+        )
+        val blankResult = harness.repo.applyRestore(blankPinnedOwner, RestoreMode.MERGE)
+        assertTrue(blankResult is BackupRestoreResult.AccountChanged)
+        assertTrue((blankResult as BackupRestoreResult.AccountChanged).updatedBackup.summary.isDifferentAccount)
+
+        // Case 2: Matching pinnedOwnerHash with mismatched watchedOwnerHash.
+        val mismatchedWatchedOwner = com.fastmask.domain.model.DecryptedBackup(
+            summary = staleSummary,
+            preferences = basePrefs,
+            pinnedOwnerHash = ownerHash,
+            pinnedIds = setOf("injected-pin"),
+            watchedOwnerHash = "different-owner-hash",
+            watchedWatermarks = mapOf("injected-watch" to 999L),
+            previewAccountGeneration = harness.sessionRepository.accountGeneration,
+        )
+        val mismatchResult = harness.repo.applyRestore(mismatchedWatchedOwner, RestoreMode.REPLACE)
+        assertTrue(mismatchResult is BackupRestoreResult.AccountChanged)
+        assertTrue((mismatchResult as BackupRestoreResult.AccountChanged).updatedBackup.summary.isDifferentAccount)
+
+        // Neither attempt mutated local pins, watches, or widgetShowAddresses.
+        assertEquals(Accent.AMBER, harness.accentSetting.accent.first())
+        assertFalse(harness.widgetSetting.showAddresses.first())
+        assertEquals(setOf("keep-pin"), harness.pinnedStore.readPinnedIds(ownerHash))
+        assertEquals(mapOf("keep-watch" to 10L), harness.watchedStore.readWatchedMasks(ownerHash))
     }
 
     @Test

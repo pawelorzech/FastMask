@@ -246,22 +246,43 @@ internal class SettingsBackupCoordinator(
         _state.update { it.copy(restoreApplying = true, restoreInFlight = true) }
         scope.launch {
             try {
-                val result = backupRepository.applyRestore(backup, mode)
-                clearPendingRestoreData()
-                _state.update {
-                    it.copy(
-                        restorePreviewFileName = null,
-                        restorePreviewSummary = null,
-                        restoreApplying = false,
-                        restoreInFlight = false,
-                    )
-                }
-                val messageRes = when (result) {
-                    BackupRestoreResult.Restored -> R.string.restore_completed_snackbar
+                when (val result = backupRepository.applyRestore(backup, mode)) {
+                    is BackupRestoreResult.AccountChanged -> {
+                        pendingDecryptedBackup = result.updatedBackup
+                        val refreshedMode = if (result.updatedBackup.summary.isDifferentAccount) {
+                            RestoreMode.PREFERENCES_ONLY
+                        } else {
+                            RestoreMode.MERGE
+                        }
+                        _state.update {
+                            it.copy(
+                                restorePreviewSummary = result.updatedBackup.summary,
+                                restoreSelectedMode = refreshedMode,
+                                restoreApplying = false,
+                                restoreInFlight = false,
+                            )
+                        }
+                    }
+                    BackupRestoreResult.Restored,
                     BackupRestoreResult.NotSignedIn,
-                    BackupRestoreResult.Failed -> R.string.restore_error_failed
+                    BackupRestoreResult.Failed -> {
+                        clearPendingRestoreData()
+                        _state.update {
+                            it.copy(
+                                restorePreviewFileName = null,
+                                restorePreviewSummary = null,
+                                restoreApplying = false,
+                                restoreInFlight = false,
+                            )
+                        }
+                        val messageRes = if (result == BackupRestoreResult.Restored) {
+                            R.string.restore_completed_snackbar
+                        } else {
+                            R.string.restore_error_failed
+                        }
+                        sendEvent(SettingsEvent.ShowSnackbar(messageRes))
+                    }
                 }
-                sendEvent(SettingsEvent.ShowSnackbar(messageRes))
             } finally {
                 _state.update { it.copy(restoreApplying = false, restoreInFlight = false) }
             }
