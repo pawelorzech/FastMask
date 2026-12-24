@@ -62,6 +62,30 @@ class WorkspaceViewModelTest {
         val archived = result as ListResult.Archived
         assertEquals("m-1", archived.id)
         assertEquals(EmailState.DISABLED, archived.previousState)
+        assertNull(archived.toWatchUndoSnapshot())
+    }
+
+    @Test
+    fun `archiving watched mask preserves WatchUndoSnapshot in posted ListResult`() {
+        val vm = WorkspaceViewModel(SavedStateHandle())
+        vm.selectEmail("m-1")
+        val snapshot = com.fastmask.domain.repository.WatchUndoSnapshot(
+            owner = "owner-a",
+            generation = 5L,
+            watermarks = mapOf("m-1" to 9_900L),
+        )
+
+        vm.onMaskArchived(
+            id = "m-1",
+            previousState = EmailState.ENABLED,
+            removedWatch = snapshot,
+        )
+
+        assertEquals(WorkspaceDetailPane.None, vm.detailPane.value)
+        val archived = vm.pendingListResult.value as ListResult.Archived
+        assertEquals("m-1", archived.id)
+        assertEquals(EmailState.ENABLED, archived.previousState)
+        assertEquals(snapshot, archived.toWatchUndoSnapshot())
     }
 
     @Test

@@ -296,4 +296,51 @@ class MaskedEmailListArchiveUiTest {
             runBlocking { watchedRepo.currentWatermarks() },
         )
     }
+
+    @Test
+    fun singleMaskArchiveResultUndoRestoresPriorStateAndWatchWatermark() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.DELETED)),
+        )
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            initial = emptyMap(),
+            currentOwner = "owner-a",
+            currentGeneration = 2L,
+        )
+        val viewModel = createViewModel(repo, watchedRepo)
+        val archivedResult = ListResult.Archived(
+            id = "m1",
+            previousState = EmailState.DISABLED,
+            removedWatchWatermark = 3_456L,
+            removedWatchOwner = "owner-a",
+            removedWatchGeneration = 2L,
+        )
+
+        composeRule.setContent {
+            FastMaskTheme {
+                ProvideFastMaskAdaptiveInfo {
+                    MaskedEmailListScreen(
+                        onNavigateToCreate = {},
+                        onNavigateToDetail = {},
+                        onNavigateToSettings = {},
+                        onSignInFromBanner = {},
+                        onReauthenticate = {},
+                        pendingResult = archivedResult,
+                        viewModel = viewModel,
+                    )
+                }
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.emails.size == 1 }
+        composeRule.onNodeWithText(string(R.string.list_undo)).assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals("m1", repo.lastUpdateId)
+        assertEquals(UpdateMaskedEmailParams(state = EmailState.DISABLED), repo.lastUpdateParams)
+        assertEquals(
+            mapOf("m1" to 3_456L),
+            runBlocking { watchedRepo.currentWatermarks() },
+        )
+    }
 }

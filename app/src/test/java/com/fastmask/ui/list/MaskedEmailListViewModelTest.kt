@@ -2419,4 +2419,68 @@ class MaskedEmailListViewModelTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `single-mask archiveMask and restoreMask preserve exact watch watermark and guard failures and account switches`() = runTest {
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val m2 = mask("m2", state = EmailState.DISABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+        val generation = session.accountGeneration
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            initial = mapOf("m1" to 1_234L, "m2" to 5_678L),
+            currentOwner = "owner-a",
+            currentGeneration = generation,
+        )
+        val viewModel = vm(
+            repo = repo,
+            watchedRepo = watchedRepo,
+        )
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collectJob = backgroundScope.launch(mainDispatcherRule.dispatcher) {
+            viewModel.events.collect { events += it }
+        }
+
+        // Archive m1 -> unwatches and emits MaskArchived with exact WatchUndoSnapshot.
+        viewModel.archiveMask(m1)
+        advanceUntilIdle()
+        assertEquals(mapOf("m2" to 5_678L), watchedRepo.currentWatermarks())
+        val archivedM1 = events.filterIsInstance<MaskedEmailListEvent.MaskArchived>().single()
+        assertEquals("m1", archivedM1.id)
+        assertEquals(EmailState.ENABLED, archivedM1.previousState)
+        assertEquals(
+            com.fastmask.domain.repository.WatchUndoSnapshot(
+                owner = "owner-a",
+                generation = generation,
+                watermarks = mapOf("m1" to 1_234L),
+            ),
+            archivedM1.removedWatch,
+        )
+
+        // Failed Undo does NOT restore the watch.
+        repo.updateFailure = IOException("offline")
+        viewModel.restoreMask(archivedM1.id, archivedM1.previousState, archivedM1.removedWatch)
+        advanceUntilIdle()
+        assertEquals(mapOf("m2" to 5_678L), watchedRepo.currentWatermarks())
+
+        // Successful Undo restores exact watermark.
+        repo.updateFailure = null
+        viewModel.restoreMask(archivedM1.id, archivedM1.previousState, archivedM1.removedWatch)
+        advanceUntilIdle()
+        assertEquals(mapOf("m1" to 1_234L, "m2" to 5_678L), watchedRepo.currentWatermarks())
+
+        // Archive m2, then switch accounts before Undo -> stale generation/owner snapshot must NOT restore into new account.
+        viewModel.archiveMask(m2)
+        advanceUntilIdle()
+        val archivedM2 = events.filterIsInstance<MaskedEmailListEvent.MaskArchived>().last()
+        assertEquals("m2", archivedM2.id)
+
+        watchedRepo.switchAccount(newOwner = "owner-b", newGeneration = generation + 1L, initialWatermarks = emptyMap())
+        viewModel.restoreMask(archivedM2.id, archivedM2.previousState, archivedM2.removedWatch)
+        advanceUntilIdle()
+        assertTrue(watchedRepo.currentWatermarks().isEmpty())
+
+        collectJob.cancel()
+    }
 }

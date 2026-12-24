@@ -47,7 +47,6 @@ import com.fastmask.quickmask.QuickAccessPinning
 import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
-import com.fastmask.watch.WATCH_ACTIVITY_CHANNEL_ID
 import kotlinx.coroutines.launch
 
 @Composable
@@ -108,11 +107,6 @@ fun SettingsScreen(
                 ) { viewModel.onAction(SettingsAction.NotificationPermissionLaunched) }
                 is SettingsEvent.OpenNotificationSettings -> {
                     if (!openAppNotificationSettings(context)) {
-                        launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
-                    }
-                }
-                is SettingsEvent.OpenWatchChannelNotificationSettings -> {
-                    if (!openChannelNotificationSettings(context, WATCH_ACTIVITY_CHANNEL_ID)) {
                         launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
                     }
                 }
@@ -222,7 +216,7 @@ internal fun SettingsContent(
             )
             SettingsWatchAlertsSection(
                 isDemo = state.isDemo,
-                watchAlertsEnabled = state.watchAlertsEnabled,
+                quickMaskNotificationsEnabled = state.quickMaskNotificationsEnabled,
                 watchInterval = state.watchInterval,
                 watchedCount = state.watchedCount,
                 onAction = onAction,

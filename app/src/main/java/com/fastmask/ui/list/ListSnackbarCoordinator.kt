@@ -89,7 +89,7 @@ internal fun rememberListSnackbarCoordinator(
             duration = SnackbarDuration.Long,
         )
         if (result == SnackbarResult.ActionPerformed) {
-            viewModel.restoreMask(undo.id, undo.previousState)
+            viewModel.restoreMask(undo.id, undo.previousState, undo.toWatchUndoSnapshot())
         }
         // Consume navigation state only after the snackbar produced a result.
         // A recreation cancels this effect, so the saved id remains available
@@ -273,7 +273,7 @@ internal fun rememberListSnackbarCoordinator(
                         handledUndo = superseded
                         currentOnResultConsumed(superseded)
                     }
-                    pendingUndo = ListResult.Archived(event.id, event.previousState)
+                    pendingUndo = event.removedWatch.toArchivedResult(event.id, event.previousState)
                     currentOnMaskArchived?.invoke(event.id)
                 }
                 is MaskedEmailListEvent.MaskStateUpdated -> {

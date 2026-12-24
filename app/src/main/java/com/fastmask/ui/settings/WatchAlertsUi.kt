@@ -36,7 +36,7 @@ import com.fastmask.ui.components.DialogTextButton
 @Composable
 internal fun SettingsWatchAlertsSection(
     isDemo: Boolean,
-    watchAlertsEnabled: Boolean,
+    quickMaskNotificationsEnabled: Boolean,
     watchInterval: WatchInterval,
     watchedCount: Int,
     onAction: (SettingsAction) -> Unit,
@@ -49,7 +49,7 @@ internal fun SettingsWatchAlertsSection(
                 count = count,
                 label = stringResource(R.string.settings_watch_alerts_title),
                 supporting = when {
-                    !watchAlertsEnabled ->
+                    !quickMaskNotificationsEnabled ->
                         stringResource(R.string.settings_watch_alerts_off)
                     watchedCount == 0 ->
                         stringResource(R.string.settings_watch_alerts_on_none)
@@ -58,7 +58,7 @@ internal fun SettingsWatchAlertsSection(
                 },
                 leading = {
                     Icon(
-                        imageVector = if (watchAlertsEnabled) {
+                        imageVector = if (quickMaskNotificationsEnabled) {
                             Icons.Outlined.Notifications
                         } else {
                             Icons.Outlined.NotificationsOff
@@ -68,7 +68,7 @@ internal fun SettingsWatchAlertsSection(
                 },
                 trailing = { ChevronIcon() },
                 enabled = !isDemo,
-                onClick = { onAction(SettingsAction.WatchAlertsClicked()) },
+                onClick = { onAction(SettingsAction.WatchAlertsNotificationsClicked()) },
             )
         }
         add { index, count ->

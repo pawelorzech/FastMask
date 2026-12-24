@@ -29,6 +29,7 @@ import com.fastmask.ui.list.MaskedEmailListScreen
 import com.fastmask.ui.list.consumeListResult
 import com.fastmask.ui.list.pendingListResult
 import com.fastmask.ui.list.postListResult
+import com.fastmask.ui.list.toArchivedResult
 import com.fastmask.ui.pro.PRO_SOURCE_SETTINGS
 import com.fastmask.ui.pro.ProScreen
 import com.fastmask.ui.routes.NavRoutes
@@ -318,8 +319,8 @@ fun FastMaskNavHost(
                 onNavigateBack = {
                     navController.popBackStack()
                 },
-                onArchived = { id, previousState ->
-                    navController.postToList(ListResult.Archived(id, previousState))
+                onArchived = { id, previousState, removedWatch ->
+                    navController.postToList(removedWatch.toArchivedResult(id, previousState))
                     navController.popBackStack()
                 },
                 onNavigateToSettings = {

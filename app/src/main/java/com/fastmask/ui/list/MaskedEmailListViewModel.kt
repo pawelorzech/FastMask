@@ -194,11 +194,15 @@ class MaskedEmailListViewModel @Inject constructor(
     }
 
     /** Undo promises the previous state: a DISABLED mask must not come back accepting mail. */
-    fun restoreMask(id: String, restoreTo: EmailState) {
+    fun restoreMask(
+        id: String,
+        restoreTo: EmailState,
+        removedWatch: WatchUndoSnapshot? = null,
+    ) {
         if (!pendingMutations.tryAcquireOrQueueRestore(id, restoreTo)) return
         clearMutationError()
         viewModelScope.launch {
-            runRestoreMutation(id, restoreTo)
+            runRestoreMutation(id, restoreTo, removedWatch)
         }
     }
 
@@ -255,7 +259,11 @@ class MaskedEmailListViewModel @Inject constructor(
         }
     }
 
-    private suspend fun runRestoreMutation(id: String, initialRestoreTo: EmailState) {
+    private suspend fun runRestoreMutation(
+        id: String,
+        initialRestoreTo: EmailState,
+        removedWatch: WatchUndoSnapshot? = null,
+    ) {
         var restoreTo: EmailState? = initialRestoreTo
         while (restoreTo != null) {
             val target = restoreTo
@@ -276,12 +284,28 @@ class MaskedEmailListViewModel @Inject constructor(
                 }
             }
             if (nextRestore == null) {
-                result.onFailure { error ->
-                    // Undo silently "succeeding" while the mask stays archived is worse than an error banner.
-                    _uiState.update {
-                        it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
-                    }
-                }
+                result.fold(
+                    onSuccess = {
+                        if (removedWatch != null && target != EmailState.DELETED) {
+                            val toRestore = removedWatch.watermarks.filterKeys { it == id }
+                            if (toRestore.isNotEmpty()) {
+                                runSuspendCatching {
+                                    watchedMasksRepository.restoreWatched(
+                                        watermarks = toRestore,
+                                        expectedOwner = removedWatch.owner,
+                                        expectedGeneration = removedWatch.generation,
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    onFailure = { error ->
+                        // Undo silently "succeeding" while the mask stays archived is worse than an error banner.
+                        _uiState.update {
+                            it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
+                        }
+                    },
+                )
             }
             restoreTo = nextRestore
         }
@@ -315,14 +339,19 @@ class MaskedEmailListViewModel @Inject constructor(
             } else if (!consumedByQueuedRestore) {
                 result?.fold(
                     onSuccess = {
-                        viewModelScope.launch(QuietWriteFailure) {
-                            watchedMasksRepository.setWatched(
-                                id = email.id,
-                                watched = false,
+                        val removedWatch = runSuspendCatching {
+                            watchedMasksRepository.unwatchAll(
+                                ids = setOf(email.id),
                                 expectedGeneration = generation,
                             )
-                        }
-                        _events.send(MaskedEmailListEvent.MaskArchived(id = email.id, previousState = email.state))
+                        }.getOrNull()
+                        _events.send(
+                            MaskedEmailListEvent.MaskArchived(
+                                id = email.id,
+                                previousState = email.state,
+                                removedWatch = removedWatch,
+                            ),
+                        )
                     },
                     onFailure = { error ->
                         _uiState.update {
@@ -675,7 +704,11 @@ internal class PendingMutationLock(
 sealed interface MaskedEmailListEvent {
     data class RandomCreated(val email: String, val id: String = "") : MaskedEmailListEvent
     data class RandomFailed(@StringRes val messageRes: Int) : MaskedEmailListEvent
-    data class MaskArchived(val id: String, val previousState: EmailState) : MaskedEmailListEvent
+    data class MaskArchived(
+        val id: String,
+        val previousState: EmailState,
+        val removedWatch: WatchUndoSnapshot? = null,
+    ) : MaskedEmailListEvent
     data class MaskStateUpdated(
         val id: String,
         val targetState: EmailState,

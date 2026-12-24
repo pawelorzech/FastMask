@@ -84,6 +84,7 @@ import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
@@ -99,7 +100,6 @@ import com.fastmask.ui.components.ScrollRaisedTopBar
 import com.fastmask.ui.components.expressive.SectionHeader
 import com.fastmask.ui.components.rememberDiscardChangesGuard
 import com.fastmask.ui.list.MiddleTruncatedText
-import com.fastmask.watch.WATCH_ACTIVITY_CHANNEL_ID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -110,7 +110,7 @@ private const val TITLE_REVEAL_SCROLL_DP = 120
 @Composable
 fun MaskedEmailDetailScreen(
     onNavigateBack: () -> Unit,
-    onArchived: (String, EmailState) -> Unit,
+    onArchived: (String, EmailState, WatchUndoSnapshot?) -> Unit,
     onSignInFromBanner: () -> Unit,
     onReauthenticate: () -> Unit,
     onNavigateToSettings: () -> Unit = {},
@@ -251,7 +251,7 @@ fun MaskedEmailDetailScreen(
                 }
                 is MaskedEmailDetailEvent.Deleted -> {
                     // The list hosts the archived/undo snackbar, where the mask reappears.
-                    currentOnArchived(event.id, event.previousState)
+                    currentOnArchived(event.id, event.previousState, event.removedWatch)
                 }
                 is MaskedEmailDetailEvent.RequestNotificationPermission -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -267,11 +267,6 @@ fun MaskedEmailDetailScreen(
                 }
                 is MaskedEmailDetailEvent.OpenNotificationSettings -> {
                     if (!openDetailNotificationSettings(context)) {
-                        launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
-                    }
-                }
-                is MaskedEmailDetailEvent.OpenWatchChannelNotificationSettings -> {
-                    if (!openWatchChannelNotificationSettings(context)) {
                         launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
                     }
                 }
@@ -773,15 +768,6 @@ private fun DetailBody(
 }
 
 private enum class DetailLoadMode { LOADING, ERROR, READY }
-
-private fun openWatchChannelNotificationSettings(context: Context): Boolean {
-    val channelSettings = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
-        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-        putExtra(Settings.EXTRA_CHANNEL_ID, WATCH_ACTIVITY_CHANNEL_ID)
-    }
-    if (openExternalIntent(context, channelSettings)) return true
-    return openDetailNotificationSettings(context)
-}
 
 private fun openDetailNotificationSettings(context: Context): Boolean {
     val notificationSettings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {

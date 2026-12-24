@@ -340,8 +340,8 @@ fun MasksWorkspace(
                         remember(detailVm) { DetailSelection() }.follow(detailVm, pane.emailId)
                         MaskedEmailDetailScreen(
                             onNavigateBack = closeDetail,
-                            onArchived = { id, previousState ->
-                                workspaceViewModel.onMaskArchived(id, previousState)
+                            onArchived = { id, previousState, removedWatch ->
+                                workspaceViewModel.onMaskArchived(id, previousState, removedWatch)
                             },
                             onRotated = workspaceViewModel::onMaskRotated,
                             pendingRotationNotice = workspacePendingRotationNotice,
