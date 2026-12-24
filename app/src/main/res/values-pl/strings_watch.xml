@@ -32,4 +32,9 @@
     <string name="settings_watch_alerts_on_count">Włączone · Obserwowane: %1$d</string>
     <string name="settings_watch_alerts_off">Wyłączone · Stuknij, aby zezwolić na powiadomienia</string>
     <string name="settings_watch_interval_title">Częstotliwość sprawdzania</string>
+    <string name="watch_detail_notifications_paused_caption">Alerty obserwowania wstrzymane · Powiadomienia wyłączone · Dotknij, aby włączyć</string>
+    <string name="watch_detail_channel_muted_caption">Alerty obserwowania wstrzymane · Kanał wyciszony · Dotknij, aby włączyć</string>
+    <string name="watch_detail_demo_caption">Alerty obserwowania wymagają konta Fastmail</string>
+    <string name="settings_watch_alerts_channel_muted">Wstrzymane · Kanał alertów wyciszony · Dotknij, aby włączyć</string>
+    <string name="settings_watch_alerts_demo">Wymaga konta Fastmail</string>
 </resources>

@@ -32,4 +32,9 @@
     <string name="settings_watch_alerts_on_count">เปิดอยู่ · ติดตาม %1$d รายการ</string>
     <string name="settings_watch_alerts_off">ปิดอยู่ · แตะเพื่ออนุญาตการแจ้งเตือน</string>
     <string name="settings_watch_interval_title">ความถี่ในการตรวจสอบ</string>
+    <string name="watch_detail_notifications_paused_caption">หยุดการแจ้งเตือนการติดตามชั่วคราว · ปิดการแจ้งเตือนอยู่ · แตะเพื่อเปิด</string>
+    <string name="watch_detail_channel_muted_caption">หยุดการแจ้งเตือนการติดตามชั่วคราว · ปิดเสียงช่องแล้ว · แตะเพื่อเปิด</string>
+    <string name="watch_detail_demo_caption">การแจ้งเตือนการติดตามต้องใช้บัญชี Fastmail</string>
+    <string name="settings_watch_alerts_channel_muted">หยุดชั่วคราว · ปิดเสียงช่องแจ้งเตือนการติดตามแล้ว · แตะเพื่อเปิด</string>
+    <string name="settings_watch_alerts_demo">ต้องใช้บัญชี Fastmail</string>
 </resources>
