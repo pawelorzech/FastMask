@@ -212,6 +212,13 @@
     <string name="settings_app_lock">应用锁</string>
     <string name="settings_app_lock_description">打开应用时需要解锁</string>
     <string name="settings_app_lock_unavailable">先在系统设置中设置屏幕锁定或指纹。</string>
+    <string name="settings_app_lock_timeout">自动锁定超时</string>
+    <string name="app_lock_timeout_immediate">立即</string>
+    <string name="app_lock_timeout_1m">1 分钟</string>
+    <string name="app_lock_timeout_2m">2 分钟</string>
+    <string name="app_lock_timeout_5m">5 分钟</string>
+    <string name="app_lock_timeout_10m">10 分钟</string>
+    <string name="app_lock_timeout_1h">1 小时</string>
     <string name="settings_crash_reporting">崩溃报告</string>
     <string name="settings_crash_reporting_description">向 Google Firebase 和开发者自建的错误追踪服务发送崩溃报告，以便修复问题。绝不包含你的掩码、邮箱或登录信息。可随时关闭。</string>
     <string name="settings_export_title">导出掩码</string>

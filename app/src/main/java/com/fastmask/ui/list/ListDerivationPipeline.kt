@@ -3,6 +3,7 @@ package com.fastmask.ui.list
 import androidx.lifecycle.SavedStateHandle
 import com.fastmask.core.QuietWriteFailure
 import com.fastmask.domain.hygiene.MaskHygieneAnalyzer
+import com.fastmask.domain.hygiene.MaskHygieneBucket
 import com.fastmask.domain.hygiene.MaskHygieneReport
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskSortDirectionGroup
@@ -390,6 +391,9 @@ internal class ListDerivationPipeline(
     companion object {
         private const val KEY_SEARCH_QUERY = "search_query"
         private const val KEY_SELECTED_FILTER = "selected_filter"
+        internal const val KEY_HYGIENE_SHEET_VISIBLE = "hygiene_sheet_visible"
+        internal const val KEY_HYGIENE_SELECTED_BUCKET = "hygiene_selected_bucket"
+        internal const val KEY_HYGIENE_REOPEN_ON_RESUME = "hygiene_reopen_on_resume"
         private const val MIN_CLOCK_RETRY_DELAY_MS = 1_000L
         private val EMPTY_FILTER_COUNTS: Map<EmailFilter, Int> = EmailFilter.countsOf(emptyList())
 
@@ -406,6 +410,13 @@ internal class ListDerivationPipeline(
                 ?.let { name -> runCatching { EmailFilter.valueOf(name) }.getOrNull() }
                 ?: EmailFilter.ALL
 
+        internal fun readInitialHygieneSheetVisible(savedStateHandle: SavedStateHandle): Boolean =
+            savedStateHandle.get<Boolean>(KEY_HYGIENE_SHEET_VISIBLE) == true
+
+        internal fun readInitialHygieneBucket(savedStateHandle: SavedStateHandle): MaskHygieneBucket? =
+            savedStateHandle.get<String>(KEY_HYGIENE_SELECTED_BUCKET)
+                ?.let { name -> runCatching { MaskHygieneBucket.valueOf(name) }.getOrNull() }
+
         internal fun initialUiState(savedStateHandle: SavedStateHandle): MaskedEmailListUiState {
             val initialQuery = readInitialSearchQuery(savedStateHandle)
             val initialFilter = readInitialSelectedFilter(savedStateHandle)
@@ -416,6 +427,8 @@ internal class ListDerivationPipeline(
                 sections = emptyList(),
                 filterCounts = EMPTY_FILTER_COUNTS,
                 hygieneReport = MaskHygieneReport.EMPTY,
+                hygieneSheetVisible = readInitialHygieneSheetVisible(savedStateHandle),
+                selectedHygieneBucket = readInitialHygieneBucket(savedStateHandle),
             )
         }
     }
