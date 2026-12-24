@@ -241,6 +241,13 @@
     <string name="settings_app_lock">App lock</string>
     <string name="settings_app_lock_description">Require unlock when opening the app</string>
     <string name="settings_app_lock_unavailable">Set up a screen lock or fingerprint in system settings first.</string>
+    <string name="settings_app_lock_timeout">Auto-lock timeout</string>
+    <string name="app_lock_timeout_immediate">Immediately</string>
+    <string name="app_lock_timeout_1m">1 minute</string>
+    <string name="app_lock_timeout_2m">2 minutes</string>
+    <string name="app_lock_timeout_5m">5 minutes</string>
+    <string name="app_lock_timeout_10m">10 minutes</string>
+    <string name="app_lock_timeout_1h">1 hour</string>
     <string name="settings_crash_reporting">Crash reports</string>
     <string name="settings_crash_reporting_description">Send crash reports to Google Firebase and the developer\'s own error tracker so bugs get fixed. Never includes your masks, e-mail or login. Turn off any time.</string>
     <string name="settings_export_title">Export masks</string>
@@ -309,7 +316,8 @@
     <string name="quick_mask_undone">Mask deleted</string>
     <string name="quick_mask_undo_failed">Could not delete the mask. Open FastMask and try again.</string>
     <string name="quick_mask_undo_unconfirmed">Could not confirm the deletion. The mask may already be gone — check in FastMask.</string>
-    <string name="share_requires_sign_in">Sign in to FastMask to create a mask for this link.</string>
+    <string name="process_text_label">Open in FastMask</string>
+    <string name="share_requires_sign_in">Sign in to FastMask to look up or create a mask.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Working…</string>
     <!-- Announced by a screen reader for expandable controls. -->

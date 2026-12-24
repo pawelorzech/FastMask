@@ -3,6 +3,7 @@ package com.fastmask.ui.settings
 import com.fastmask.R
 import com.fastmask.domain.analytics.MonetizationEvent
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.ProStatus
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.NotificationStatus
@@ -775,5 +776,20 @@ class SettingsViewModelTest {
         advanceUntilIdle()
 
         assertNull(withTimeoutOrNull(1) { demoVm.events.first() })
+    }
+
+    @Test
+    fun `selecting app lock timeout persists and updates ui state`() = runTest {
+        appLockSetting.enabled = true
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+        assertEquals(AppLockTimeout.IMMEDIATE, vm.uiState.value.appLockTimeout)
+
+        vm.onAction(SettingsAction.SelectAppLockTimeout(AppLockTimeout.FIVE_MINUTES))
+        advanceUntilIdle()
+
+        assertEquals(listOf(AppLockTimeout.FIVE_MINUTES), appLockSetting.setTimeoutCalls)
+        assertEquals(AppLockTimeout.FIVE_MINUTES, vm.uiState.value.appLockTimeout)
     }
 }

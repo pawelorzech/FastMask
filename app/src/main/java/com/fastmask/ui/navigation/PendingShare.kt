@@ -21,10 +21,10 @@ import com.fastmask.domain.share.SharedLinkParser
 import com.fastmask.ui.routes.NavRoutes
 
 /**
- * Text shared into the app (ACTION_SEND) that has not been routed yet. A rotation
- * re-runs onCreate with the same intent, so whether the launch intent's share was
- * already routed is kept in the instance state, or every rotation would reopen a
- * create form the user had filled in or dismissed.
+ * Text delivered into the app (`ACTION_SEND` or read-only `ACTION_PROCESS_TEXT`)
+ * that has not been routed yet. A rotation re-runs onCreate with the same intent,
+ * so whether the launch intent's share was already routed is kept in the instance
+ * state, or every rotation would reopen a screen the user had filled in or dismissed.
  */
 class PendingShare {
     var request by mutableStateOf<ShareRequest?>(null)
@@ -58,12 +58,22 @@ class PendingShare {
     }
 
     private fun fromIntent(intent: Intent?): ShareRequest? {
-        // getCharSequenceExtra, not getStringExtra: EXTRA_TEXT is a CharSequence
-        // and a Spanned from the sending app makes getStringExtra return null.
+        val action = intent?.action
+        val isSend = action == Intent.ACTION_SEND
+        val isProcessText = action == Intent.ACTION_PROCESS_TEXT
+        // getCharSequenceExtra, not getStringExtra: EXTRA_TEXT and EXTRA_PROCESS_TEXT
+        // are CharSequence extras and a Spanned from the sending app makes
+        // getStringExtra return null.
+        val text: CharSequence? = when {
+            isSend -> intent?.getCharSequenceExtra(Intent.EXTRA_TEXT)
+            isProcessText -> intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)
+            else -> null
+        }
         val sharedText: String = ShareIntentPolicy.sharedText(
-            isSend = intent?.action == Intent.ACTION_SEND,
+            isSend = isSend,
             type = intent?.type,
-            text = intent?.getCharSequenceExtra(Intent.EXTRA_TEXT),
+            text = text,
+            isProcessText = isProcessText,
         ) ?: return null
         return inbox.offer(
             prefill = SharedLinkParser.parse(sharedText),
