@@ -52,6 +52,19 @@ interface MaskedEmailRepository {
     suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail>
 
     /**
+     * Account-bound variant of [createMaskedEmail] that captures the active account's
+     * credential atomically under the session account-transition lock only if
+     * [expectedOwner] and [expectedGeneration] still match, and rejects the result before
+     * caching or returning if the account switched or signed out while the request was in flight.
+     * Fails with [com.fastmask.domain.error.StaleAccountException] on mismatch.
+     */
+    suspend fun createMaskedEmailForAccount(
+        params: CreateMaskedEmailParams,
+        expectedOwner: String,
+        expectedGeneration: Long,
+    ): Result<MaskedEmail> = createMaskedEmail(params)
+
+    /**
      * @return `Result.success(mask)` with the server-confirmed mask from the batched
      *   `MaskedEmail/set` + `MaskedEmail/get` request, or `Result.success(null)` if the
      *   mutation succeeded on the server but the batched read-back was unavailable.

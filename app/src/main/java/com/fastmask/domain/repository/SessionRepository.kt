@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 data class SessionSnapshot(
     val session: Session,
     val accountGeneration: Long,
+    val accountOwner: String? = null,
 )
 
 interface SessionRepository {
@@ -22,6 +23,12 @@ interface SessionRepository {
     suspend fun current(): Session
 
     suspend fun currentSnapshot(): SessionSnapshot
+
+    /**
+     * Captures [Session], [accountGeneration], and — when [Session.ACCOUNT] is active —
+     * the opaque account owner digest atomically under the account-transition lock.
+     */
+    suspend fun currentSnapshotWithOwner(): SessionSnapshot = currentSnapshot()
 
     /**
      * Runs [action] serialized against account transitions (`signIn`, `enterDemo`, `signOut`)

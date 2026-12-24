@@ -212,6 +212,39 @@ class MaskedEmailRepositoryImpl @Inject constructor(
             }
         }
 
+    override suspend fun createMaskedEmailForAccount(
+        params: CreateMaskedEmailParams,
+        expectedOwner: String,
+        expectedGeneration: Long,
+    ): Result<MaskedEmail> = appScope.async(ioDispatcher) {
+        val create = params.normalized().getOrElse { return@async Result.failure(it) }
+        val token = sessionRepository.withCurrentAccount(expectedGeneration) {
+            tokenStorage.getToken()?.takeIf { cacheOwner(it) == expectedOwner }
+        } ?: return@async Result.failure(StaleAccountException())
+
+        val created = jmapApi.createMaskedEmail(token, create)
+            .map { it.toDomain() }
+            .getOrElse { return@async Result.failure(it) }
+
+        val committed = sessionRepository.withCurrentAccount(expectedGeneration) {
+            if (tokenStorage.getToken()?.let(::cacheOwner) != expectedOwner) {
+                return@withCurrentAccount false
+            }
+            cache.upsert(expectedOwner, created)
+            emitChange(MaskedEmailChange.Upserted(created))
+            true
+        } == true
+
+        if (!committed) {
+            return@async Result.failure(StaleAccountException())
+        }
+
+        appScope.launch(ioDispatcher) {
+            runSuspendCatching { reviewTrigger.onMaskCreated() }
+        }
+        Result.success(created)
+    }.await()
+
     override suspend fun updateMaskedEmail(
         id: String,
         params: UpdateMaskedEmailParams,

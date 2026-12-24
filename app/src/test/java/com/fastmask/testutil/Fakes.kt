@@ -1,5 +1,6 @@
 package com.fastmask.testutil
 
+import com.fastmask.core.sha256Hex
 import com.fastmask.domain.crash.CrashReportingSetting
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.BatchMutationResult
@@ -119,6 +120,8 @@ class FakeMaskedEmailRepository(
     var lastBatchUpdates: Map<String, UpdateMaskedEmailParams>? = null
     var lastBatchArchiveIds: List<String>? = null
     var lastCreateParams: CreateMaskedEmailParams? = null
+    var lastCreateExpectedOwner: String? = null
+    var lastCreateExpectedGeneration: Long? = null
     var lastGetSingleId: String? = null
     var batchResult: Result<BatchMutationResult>? = null
 
@@ -172,6 +175,16 @@ class FakeMaskedEmailRepository(
         emails = emails.filterNot { it.id == created.id } + created
         _changes.tryEmit(MaskedEmailChange.Upserted(created))
         return Result.success(created)
+    }
+
+    override suspend fun createMaskedEmailForAccount(
+        params: CreateMaskedEmailParams,
+        expectedOwner: String,
+        expectedGeneration: Long,
+    ): Result<MaskedEmail> {
+        lastCreateExpectedOwner = expectedOwner
+        lastCreateExpectedGeneration = expectedGeneration
+        return createMaskedEmail(params)
     }
 
     override suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<MaskedEmail?> {
@@ -285,6 +298,8 @@ class FakeSessionRepository(
     @Volatile
     private var _accountGeneration = 0L
     override val accountGeneration: Long get() = _accountGeneration
+    @Volatile
+    private var _accountOwner: String? = if (initial == Session.ACCOUNT) DEFAULT_ACCOUNT_OWNER else null
     private val _session = MutableStateFlow(initial)
     override val session: StateFlow<Session> = _session
     private val tutorial = MutableStateFlow(false)
@@ -298,6 +313,10 @@ class FakeSessionRepository(
 
     override suspend fun currentSnapshot(): SessionSnapshot = mutex.withLock {
         SessionSnapshot(_session.value, _accountGeneration)
+    }
+
+    override suspend fun currentSnapshotWithOwner(): SessionSnapshot = mutex.withLock {
+        SessionSnapshot(_session.value, _accountGeneration, _accountOwner)
     }
 
     override suspend fun runIfCurrentAccount(
@@ -330,6 +349,7 @@ class FakeSessionRepository(
         lastToken = token
         signInResult.onSuccess {
             _accountGeneration++
+            _accountOwner = token.sha256Hex()
             _session.value = Session.ACCOUNT
         }
     }
@@ -338,18 +358,24 @@ class FakeSessionRepository(
         enterDemoCalls++
         enterDemoFailure?.let { throw it }
         _accountGeneration++
+        _accountOwner = null
         tutorial.value = false
         _session.value = Session.DEMO
     }
 
     override suspend fun signOut() = mutex.withLock {
         _accountGeneration++
+        _accountOwner = null
         tutorial.value = false
         _session.value = Session.SIGNED_OUT
     }
 
     override suspend fun completeTutorial() {
         tutorial.value = true
+    }
+
+    companion object {
+        val DEFAULT_ACCOUNT_OWNER: String = "fake-default-account".sha256Hex()
     }
 }
 

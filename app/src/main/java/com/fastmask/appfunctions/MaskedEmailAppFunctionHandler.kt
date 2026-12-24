@@ -2,6 +2,7 @@ package com.fastmask.appfunctions
 
 import com.fastmask.core.IoDispatcher
 import com.fastmask.core.runSuspendCatching
+import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.Session
@@ -23,7 +24,7 @@ interface MaskedEmailAppFunctionProvider {
 
 /**
  * Executes create-only masked email requests from Android 16+ AppFunctions behind strict
- * fail-closed app-lock and session gates.
+ * fail-closed app-lock and account-bound session gates.
  */
 class MaskedEmailAppFunctionHandler @Inject constructor(
     private val sessionRepository: SessionRepository,
@@ -36,22 +37,24 @@ class MaskedEmailAppFunctionHandler @Inject constructor(
         forDomain: String? = null,
         description: String? = null,
     ): CreatedMaskResult = withContext(ioDispatcher) {
-        val isLocked = runSuspendCatching { appLockSetting.lockAtLaunch() }
-            .getOrDefault(true)
-        if (isLocked) {
+        if (isLocked()) {
             return@withContext CreatedMaskResult(status = CreatedMaskStatus.LOCKED)
         }
 
-        val session = runSuspendCatching { sessionRepository.current() }
-            .getOrDefault(Session.SIGNED_OUT)
-        when (session) {
+        val snapshot = runSuspendCatching { sessionRepository.currentSnapshotWithOwner() }
+            .getOrElse {
+                return@withContext CreatedMaskResult(status = CreatedMaskStatus.SIGNED_OUT)
+            }
+        val expectedOwner = when (snapshot.session) {
             Session.SIGNED_OUT -> {
                 return@withContext CreatedMaskResult(status = CreatedMaskStatus.SIGNED_OUT)
             }
             Session.DEMO -> {
                 return@withContext CreatedMaskResult(status = CreatedMaskStatus.DEMO_MODE)
             }
-            Session.ACCOUNT -> Unit
+            Session.ACCOUNT -> snapshot.accountOwner ?: return@withContext CreatedMaskResult(
+                status = CreatedMaskStatus.SIGNED_OUT,
+            )
         }
 
         val normalizedParams = CreateMaskedEmailParams(
@@ -62,8 +65,30 @@ class MaskedEmailAppFunctionHandler @Inject constructor(
             return@withContext CreatedMaskResult(status = CreatedMaskStatus.INVALID_DOMAIN)
         }
 
-        maskedEmailRepository.createMaskedEmail(normalizedParams).fold(
+        // Recheck App Lock right at the credential gate before dispatching any JMAP request.
+        if (isLocked()) {
+            return@withContext CreatedMaskResult(status = CreatedMaskStatus.LOCKED)
+        }
+
+        maskedEmailRepository.createMaskedEmailForAccount(
+            params = normalizedParams,
+            expectedOwner = expectedOwner,
+            expectedGeneration = snapshot.accountGeneration,
+        ).fold(
             onSuccess = { mask ->
+                // Fail closed before returning if App Lock was armed or the active account
+                // changed while the network call was in flight.
+                if (isLocked()) {
+                    return@fold CreatedMaskResult(status = CreatedMaskStatus.LOCKED)
+                }
+                val stillCurrent = runSuspendCatching {
+                    sessionRepository.withCurrentAccount(snapshot.accountGeneration) {
+                        true
+                    } == true
+                }.getOrDefault(false)
+                if (!stillCurrent) {
+                    return@fold staleAccountResult()
+                }
                 CreatedMaskResult(
                     status = CreatedMaskStatus.CREATED,
                     email = mask.email,
@@ -72,9 +97,27 @@ class MaskedEmailAppFunctionHandler @Inject constructor(
                     description = mask.description,
                 )
             },
-            onFailure = {
-                CreatedMaskResult(status = CreatedMaskStatus.FAILED)
+            onFailure = { error ->
+                if (error is StaleAccountException) {
+                    staleAccountResult()
+                } else {
+                    CreatedMaskResult(status = CreatedMaskStatus.FAILED)
+                }
             },
         )
+    }
+
+    private suspend fun isLocked(): Boolean =
+        runSuspendCatching { appLockSetting.lockAtLaunch() }.getOrDefault(true)
+
+    private suspend fun staleAccountResult(): CreatedMaskResult {
+        if (isLocked()) {
+            return CreatedMaskResult(status = CreatedMaskStatus.LOCKED)
+        }
+        return when (runSuspendCatching { sessionRepository.current() }.getOrDefault(Session.SIGNED_OUT)) {
+            Session.SIGNED_OUT -> CreatedMaskResult(status = CreatedMaskStatus.SIGNED_OUT)
+            Session.DEMO -> CreatedMaskResult(status = CreatedMaskStatus.DEMO_MODE)
+            Session.ACCOUNT -> CreatedMaskResult(status = CreatedMaskStatus.FAILED)
+        }
     }
 }

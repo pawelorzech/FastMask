@@ -2,6 +2,7 @@ package com.fastmask.data.session
 
 import com.fastmask.core.IoDispatcher
 import com.fastmask.core.runSuspendCatching
+import com.fastmask.core.sha256Hex
 import com.fastmask.data.api.JmapApi
 import com.fastmask.data.local.ExportCache
 import com.fastmask.data.local.MaskedEmailCache
@@ -59,6 +60,21 @@ class SessionRepositoryImpl @Inject constructor(
     override suspend fun currentSnapshot(): SessionSnapshot = mutex.withLock {
         if (!loaded) publish(withContext(ioDispatcher) { read() })
         SessionSnapshot(_session.value, _accountGeneration.get())
+    }
+
+    override suspend fun currentSnapshotWithOwner(): SessionSnapshot = mutex.withLock {
+        if (!loaded) publish(withContext(ioDispatcher) { read() })
+        val currentSession = _session.value
+        val generation = _accountGeneration.get()
+        if (currentSession != Session.ACCOUNT) {
+            return@withLock SessionSnapshot(currentSession, generation, accountOwner = null)
+        }
+        val owner = withContext(ioDispatcher) { tokenStorage.getToken()?.sha256Hex() }
+        if (owner == null) {
+            SessionSnapshot(Session.SIGNED_OUT, generation, accountOwner = null)
+        } else {
+            SessionSnapshot(Session.ACCOUNT, generation, accountOwner = owner)
+        }
     }
 
     override suspend fun runIfCurrentAccount(
