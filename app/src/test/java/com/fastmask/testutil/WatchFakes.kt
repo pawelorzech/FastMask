@@ -207,14 +207,18 @@ class FakeWatchedMaskAlertNotifier : WatchedMaskAlertNotifier {
     val cancelledIds = mutableListOf<String>()
     val cancelledOwners = mutableListOf<String?>()
     var cancelAllCalls = 0
+    var showActivityAlertResult: (MaskedEmail) -> Boolean = { true }
 
     override fun showActivityAlert(
         mask: MaskedEmail,
         appLockEnabled: Boolean,
         accountOwner: String?,
     ): Boolean {
-        posted += PostedAlert(mask, appLockEnabled, accountOwner)
-        return true
+        val result = showActivityAlertResult(mask)
+        if (result) {
+            posted += PostedAlert(mask, appLockEnabled, accountOwner)
+        }
+        return result
     }
 
     override fun showDisablePending(maskId: String, accountOwner: String?) {

@@ -734,4 +734,46 @@ class SettingsViewModelTest {
 
         assertEquals(listOf(true), widgetSetting.setCalls)
     }
+
+    @Test
+    fun `muted watch channel disables canPostWatchAlerts without affecting Quick Mask and opens channel settings`() = runTest {
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = true,
+            notificationsEnabled = true,
+            postPermissionGranted = true,
+            requiresRuntimePermission = true,
+            watchChannelEnabled = false,
+        )
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.quickMaskNotificationsEnabled)
+        assertFalse(vm.uiState.value.canPostWatchAlerts)
+        assertTrue(vm.uiState.value.watchChannelMuted)
+
+        vm.onAction(SettingsAction.WatchAlertsNotificationsClicked(shouldShowRationale = false))
+        advanceUntilIdle()
+
+        assertEquals(SettingsEvent.OpenWatchChannelSettings, vm.events.first())
+    }
+
+    @Test
+    fun `demo mode ignores WatchAlertsNotificationsClicked`() = runTest {
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = true,
+            notificationsEnabled = true,
+            postPermissionGranted = true,
+            requiresRuntimePermission = true,
+            watchChannelEnabled = false,
+        )
+        val demoVm = viewModel(FakeSessionRepository(initial = Session.DEMO))
+        collectUiState(demoVm)
+        advanceUntilIdle()
+
+        demoVm.onAction(SettingsAction.WatchAlertsNotificationsClicked(shouldShowRationale = false))
+        advanceUntilIdle()
+
+        assertNull(withTimeoutOrNull(1) { demoVm.events.first() })
+    }
 }

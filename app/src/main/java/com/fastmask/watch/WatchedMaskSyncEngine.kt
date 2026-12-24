@@ -13,6 +13,8 @@ import com.fastmask.domain.repository.WatchedMaskAlertNotifier
 import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.domain.repository.WatchedMasksRepository
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -31,34 +33,36 @@ class WatchedMaskSyncEngine @Inject constructor(
     private val syncScheduler: WatchedMaskSyncScheduler,
     private val alertNotifier: WatchedMaskAlertNotifier,
 ) {
-    suspend fun run(): WatchSyncOutcome {
+    private val runMutex = Mutex()
+
+    suspend fun run(): WatchSyncOutcome = runMutex.withLock {
         if (sessionRepository.current() != Session.ACCOUNT) {
             val generation = sessionRepository.accountGeneration
             sessionRepository.runIfNotAccount(generation) {
                 syncScheduler.cancel()
             }
-            return WatchSyncOutcome.SUCCESS
+            return@withLock WatchSyncOutcome.SUCCESS
         }
 
         val snapshot = watchedMasksRepository.currentAccountSnapshot()
-            ?: return WatchSyncOutcome.SUCCESS
+            ?: return@withLock WatchSyncOutcome.SUCCESS
 
         if (snapshot.watermarks.isEmpty()) {
             watchedMasksRepository.runIfCurrentAccountEmpty(snapshot.owner, snapshot.generation) {
                 syncScheduler.cancel()
             }
-            return WatchSyncOutcome.SUCCESS
+            return@withLock WatchSyncOutcome.SUCCESS
         }
 
         val fetchResult = maskedEmailRepository.getMaskedEmails()
 
         // Refuse stale results if the account switched or signed out while fetching.
         if (!watchedMasksRepository.isCurrentAccount(snapshot.owner, snapshot.generation)) {
-            return WatchSyncOutcome.SUCCESS
+            return@withLock WatchSyncOutcome.SUCCESS
         }
 
         val masks = fetchResult.getOrElse { error ->
-            return when (error) {
+            return@withLock when (error) {
                 is AuthRejectedException -> WatchSyncOutcome.FAILURE
                 is RateLimitedException -> WatchSyncOutcome.RETRY
                 else -> WatchSyncOutcome.RETRY
@@ -74,50 +78,50 @@ class WatchedMaskSyncEngine @Inject constructor(
             }
         }
 
-        val updatedWatermarks = LinkedHashMap<String, Long>()
-        val alertsToPost = mutableListOf<MaskedEmail>()
+        val pendingAlerts = mutableListOf<Pair<MaskedEmail, Long>>()
 
         for ((maskId, lastSeenEpochMs) in snapshot.watermarks) {
             val mask = masksById[maskId] ?: continue
             if (mask.state == EmailState.DELETED) continue
             val latestEpochMs = mask.lastMessageAt?.toEpochMilli() ?: continue
             if (latestEpochMs > lastSeenEpochMs) {
-                updatedWatermarks[maskId] = latestEpochMs
-                alertsToPost.add(mask)
+                pendingAlerts.add(mask to latestEpochMs)
             }
         }
 
-        // Atomically verify account ownership/generation, advance watermarks, claim alerts,
-        // and prune archived/destroyed masks BEFORE posting any notifications.
-        val claimResult = watchedMasksRepository.updateWatermarksAndPruneForAccount(
+        val postedWatermarks = LinkedHashMap<String, Long>()
+        if (pendingAlerts.isNotEmpty()) {
+            // Fail closed: if reading App Lock preference fails, treat it as enabled.
+            val appLockEnabled = runSuspendCatching { appLockSetting.appLockEnabled.first() }
+                .getOrDefault(true)
+
+            if (!watchedMasksRepository.isCurrentAccount(snapshot.owner, snapshot.generation)) {
+                return@withLock WatchSyncOutcome.SUCCESS
+            }
+
+            for ((mask, latestEpochMs) in pendingAlerts) {
+                val posted = watchedMasksRepository.runIfCurrentAccount(snapshot.owner, snapshot.generation) {
+                    alertNotifier.showActivityAlert(
+                        mask = mask,
+                        appLockEnabled = appLockEnabled,
+                        accountOwner = snapshot.owner,
+                    )
+                } ?: return@withLock WatchSyncOutcome.SUCCESS
+                if (posted) {
+                    postedWatermarks[mask.id] = latestEpochMs
+                }
+            }
+        }
+
+        // Advance watermarks only for masks whose alert actually posted, while always
+        // pruning archived/destroyed masks for the verified account generation.
+        watchedMasksRepository.updateWatermarksAndPruneForAccount(
             expectedOwner = snapshot.owner,
             expectedGeneration = snapshot.generation,
-            updatedWatermarks = updatedWatermarks,
+            updatedWatermarks = postedWatermarks,
             validIds = validNonArchivedIds,
         )
-        if (!claimResult.applied || claimResult.claimedIds.isEmpty()) {
-            return WatchSyncOutcome.SUCCESS
-        }
 
-        // Fail closed: if reading App Lock preference fails, treat it as enabled.
-        val appLockEnabled = runSuspendCatching { appLockSetting.appLockEnabled.first() }
-            .getOrDefault(true)
-
-        if (!watchedMasksRepository.isCurrentAccount(snapshot.owner, snapshot.generation)) {
-            return WatchSyncOutcome.SUCCESS
-        }
-
-        for (mask in alertsToPost) {
-            if (mask.id !in claimResult.claimedIds) continue
-            watchedMasksRepository.runIfCurrentAccount(snapshot.owner, snapshot.generation) {
-                alertNotifier.showActivityAlert(
-                    mask = mask,
-                    appLockEnabled = appLockEnabled,
-                    accountOwner = snapshot.owner,
-                )
-            } ?: return WatchSyncOutcome.SUCCESS
-        }
-
-        return WatchSyncOutcome.SUCCESS
+        WatchSyncOutcome.SUCCESS
     }
 }

@@ -24,6 +24,8 @@ data class SettingsUiState(
     val watchedCount: Int = 0,
     val crashReportingEnabled: Boolean? = null,
     val quickMaskNotificationsEnabled: Boolean = true,
+    val canPostWatchAlerts: Boolean = true,
+    val watchChannelMuted: Boolean = false,
     val selectedLanguage: Language? = null,
     val showExportConfirmation: Boolean = false,
     val exportInFlight: Boolean = false,
@@ -62,6 +64,7 @@ sealed interface SettingsAction {
     data class SelectSwipeEndToStart(val action: SwipeAction) : SettingsAction
     data class SelectWatchInterval(val interval: WatchInterval) : SettingsAction
     data class QuickMaskNotificationsClicked(val shouldShowRationale: Boolean = false) : SettingsAction
+    data class WatchAlertsNotificationsClicked(val shouldShowRationale: Boolean = false) : SettingsAction
     data class QuickAccessPinned(val shouldShowRationale: Boolean = false) : SettingsAction
     data object ConfirmNotificationRationale : SettingsAction
     data object DismissNotificationRationale : SettingsAction
@@ -78,4 +81,5 @@ sealed class SettingsEvent {
     data class ExportFailed(@StringRes val messageRes: Int) : SettingsEvent()
     data object RequestNotificationPermission : SettingsEvent()
     data object OpenNotificationSettings : SettingsEvent()
+    data object OpenWatchChannelSettings : SettingsEvent()
 }

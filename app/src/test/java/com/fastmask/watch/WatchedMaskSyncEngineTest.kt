@@ -582,4 +582,119 @@ class WatchedMaskSyncEngineTest {
         )
         assertEquals(0, emailRepo.getCalls)
     }
+
+    @Test
+    fun `does not advance watermarks when showActivityAlert returns false`() = runTest {
+        val m1 = mask("m1", forDomain = "shop.example", lastMessageAt = t2)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1))
+        val notifier = FakeWatchedMaskAlertNotifier().apply {
+            showActivityAlertResult = { false }
+        }
+        val (engine, watchedRepo, _) = engine(
+            watched = mapOf("m1" to t1.toEpochMilli()),
+            repo = repo,
+            notifier = notifier,
+        )
+
+        val outcome = engine.run()
+
+        assertEquals(WatchSyncOutcome.SUCCESS, outcome)
+        assertTrue(notifier.posted.isEmpty())
+        assertEquals(
+            "Watermark must remain at t1 when alert could not post",
+            mapOf("m1" to t1.toEpochMilli()),
+            watchedRepo.currentWatermarks(),
+        )
+    }
+
+    @Test
+    fun `advances watermarks only for masks where showActivityAlert returns true`() = runTest {
+        val m1 = mask("m1", forDomain = "one.example", lastMessageAt = t2)
+        val m2 = mask("m2", forDomain = "two.example", lastMessageAt = t2)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+        val notifier = FakeWatchedMaskAlertNotifier().apply {
+            showActivityAlertResult = { it.id == "m1" }
+        }
+        val (engine, watchedRepo, _) = engine(
+            watched = mapOf("m1" to t1.toEpochMilli(), "m2" to t1.toEpochMilli()),
+            repo = repo,
+            notifier = notifier,
+        )
+
+        val outcome = engine.run()
+
+        assertEquals(WatchSyncOutcome.SUCCESS, outcome)
+        assertEquals(listOf("m1"), notifier.posted.map { it.mask.id })
+        assertEquals(
+            mapOf("m1" to t2.toEpochMilli(), "m2" to t1.toEpochMilli()),
+            watchedRepo.currentWatermarks(),
+        )
+    }
+
+    @Test
+    fun `prunes deleted and destroyed masks even when showActivityAlert returns false`() = runTest {
+        val active = mask("m-active", forDomain = "live.example", lastMessageAt = t2)
+        val archived = mask("m-archived", state = EmailState.DELETED, lastMessageAt = t2)
+        val repo = FakeMaskedEmailRepository(emails = listOf(active, archived))
+        val notifier = FakeWatchedMaskAlertNotifier().apply {
+            showActivityAlertResult = { false }
+        }
+        val (engine, watchedRepo, _) = engine(
+            watched = mapOf(
+                "m-active" to t1.toEpochMilli(),
+                "m-archived" to t1.toEpochMilli(),
+                "m-destroyed" to t1.toEpochMilli(),
+            ),
+            repo = repo,
+            notifier = notifier,
+        )
+
+        val outcome = engine.run()
+
+        assertEquals(WatchSyncOutcome.SUCCESS, outcome)
+        assertTrue(notifier.posted.isEmpty())
+        assertEquals(
+            mapOf("m-active" to t1.toEpochMilli()),
+            watchedRepo.currentWatermarks(),
+        )
+    }
+
+    @Test
+    fun `concurrent runs serialize and do not duplicate alerts`() = runTest {
+        val firstFetchStarted = CompletableDeferred<Unit>()
+        val releaseFirstFetch = CompletableDeferred<Unit>()
+        var fetchCount = 0
+        val m1 = mask("m1", forDomain = "bank.example", lastMessageAt = t2)
+        val gatedRepo = object : com.fastmask.domain.repository.MaskedEmailRepository by FakeMaskedEmailRepository() {
+            override suspend fun getMaskedEmails(): Result<List<MaskedEmail>> {
+                fetchCount++
+                if (fetchCount == 1) {
+                    firstFetchStarted.complete(Unit)
+                    releaseFirstFetch.await()
+                }
+                return Result.success(listOf(m1))
+            }
+        }
+        val watchedRepo = FakeWatchedMasksRepository(mapOf("m1" to t1.toEpochMilli()))
+        val notifier = FakeWatchedMaskAlertNotifier()
+        val engine = WatchedMaskSyncEngine(
+            sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+            watchedMasksRepository = watchedRepo,
+            maskedEmailRepository = gatedRepo,
+            appLockSetting = FakeAppLockSetting(enabled = false),
+            syncScheduler = FakeWatchedMaskSyncScheduler(),
+            alertNotifier = notifier,
+        )
+
+        val job1 = launch { assertEquals(WatchSyncOutcome.SUCCESS, engine.run()) }
+        firstFetchStarted.await()
+        val job2 = launch { assertEquals(WatchSyncOutcome.SUCCESS, engine.run()) }
+        releaseFirstFetch.complete(Unit)
+        job1.join()
+        job2.join()
+
+        assertEquals(1, notifier.posted.size)
+        assertEquals("m1", notifier.posted.single().mask.id)
+        assertEquals(mapOf("m1" to t2.toEpochMilli()), watchedRepo.currentWatermarks())
+    }
 }

@@ -32,4 +32,9 @@
     <string name="settings_watch_alerts_on_count">চালু · %1$dটি নজরদারিতে</string>
     <string name="settings_watch_alerts_off">বন্ধ · বিজ্ঞপ্তির অনুমতি দিতে ট্যাপ করুন</string>
     <string name="settings_watch_interval_title">যাচাইয়ের ব্যবধান</string>
+    <string name="watch_detail_notifications_paused_caption">নজরদারি সতর্কতা স্থগিত · বিজ্ঞপ্তি বন্ধ · চালু করতে ট্যাপ করুন</string>
+    <string name="watch_detail_channel_muted_caption">নজরদারি সতর্কতা স্থগিত · চ্যানেল নিঃশব্দ · চালু করতে ট্যাপ করুন</string>
+    <string name="watch_detail_demo_caption">নজরদারি সতর্কতার জন্য Fastmail অ্যাকাউন্ট প্রয়োজন</string>
+    <string name="settings_watch_alerts_channel_muted">স্থগিত · নজরদারি সতর্কতা চ্যানেল নিঃশব্দ · চালু করতে ট্যাপ করুন</string>
+    <string name="settings_watch_alerts_demo">Fastmail অ্যাকাউন্ট প্রয়োজন</string>
 </resources>

@@ -1637,6 +1637,179 @@ class MaskedEmailDetailViewModelTest {
         advanceUntilIdle()
         assertEquals(1, flightRepo.createCalls)
     }
+
+    @Test
+    fun `rotate transfers watch state to replacement mask and unwatches old mask`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val sessionRepo = com.fastmask.testutil.FakeSessionRepository(
+            initial = com.fastmask.domain.model.Session.ACCOUNT,
+        )
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            initial = mapOf("m1" to 1000L),
+            currentGeneration = sessionRepo.accountGeneration,
+        )
+        val viewModel = vm(
+            repo = repo,
+            emailId = "m1",
+            watchedRepo = watchedRepo,
+            sessionRepo = sessionRepo,
+        )
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isWatched)
+
+        viewModel.openRotateSheet()
+        viewModel.confirmRotate()
+        advanceUntilIdle()
+
+        assertEquals(setOf("created"), watchedRepo.currentWatermarks().keys)
+    }
+
+    @Test
+    fun `rotate respects account generation when transferring watch state`() = runTest {
+        val releaseCreate = CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED))).apply {
+            beforeCreate = { releaseCreate.await() }
+        }
+        val sessionRepo = com.fastmask.testutil.FakeSessionRepository(
+            initial = com.fastmask.domain.model.Session.ACCOUNT,
+        )
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            initial = mapOf("m1" to 1000L),
+            currentOwner = "owner-a",
+            currentGeneration = sessionRepo.accountGeneration,
+        )
+        val viewModel = vm(
+            repo = repo,
+            emailId = "m1",
+            watchedRepo = watchedRepo,
+            sessionRepo = sessionRepo,
+        )
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isWatched)
+
+        viewModel.openRotateSheet()
+        viewModel.confirmRotate()
+        runCurrent()
+
+        // Account switches while creation is in flight.
+        sessionRepo.signIn("token-b")
+        watchedRepo.switchAccount(
+            newOwner = "owner-b",
+            newGeneration = sessionRepo.accountGeneration,
+            initialWatermarks = mapOf("mask-b" to 2000L),
+        )
+        releaseCreate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(
+            "Stale rotation must not mutate the new account's watch list",
+            mapOf("mask-b" to 2000L),
+            watchedRepo.currentWatermarks(),
+        )
+    }
+
+    @Test
+    fun `rotate on unwatched mask does not watch replacement`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository()
+        val viewModel = vm(repo = repo, emailId = "m1", watchedRepo = watchedRepo)
+        advanceUntilIdle()
+
+        viewModel.openRotateSheet()
+        viewModel.confirmRotate()
+        advanceUntilIdle()
+
+        assertTrue(watchedRepo.currentWatermarks().isEmpty())
+    }
+
+    @Test
+    fun `demo mode exposes isDemo and ignores toggleWatch`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository()
+        val sessionRepo = com.fastmask.testutil.FakeSessionRepository(
+            initial = com.fastmask.domain.model.Session.DEMO,
+        )
+        val viewModel = vm(
+            repo = repo,
+            emailId = "m1",
+            watchedRepo = watchedRepo,
+            sessionRepo = sessionRepo,
+        )
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isDemo)
+        viewModel.toggleWatch()
+        advanceUntilIdle()
+
+        assertEquals(0, watchedRepo.toggleCalls)
+        assertEquals(false, viewModel.uiState.value.isWatched)
+    }
+
+    @Test
+    fun `refreshNotificationStatus and onFixWatchNotificationsClick handle muted channel and blocked notifications`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val promptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(shown = false)
+        val statusProvider = com.fastmask.testutil.FakeNotificationStatusProvider(
+            status = com.fastmask.domain.repository.NotificationStatus(
+                canPost = true,
+                notificationsEnabled = true,
+                postPermissionGranted = true,
+                requiresRuntimePermission = true,
+                watchChannelEnabled = false,
+            ),
+        )
+        val viewModel = vm(
+            repo = repo,
+            emailId = "m1",
+            notificationPromptSetting = promptSetting,
+            notificationStatusProvider = statusProvider,
+        )
+        val events = mutableListOf<MaskedEmailDetailEvent>()
+        val job = launch { viewModel.events.collect { events += it } }
+        advanceUntilIdle()
+
+        assertEquals(false, viewModel.uiState.value.canPostWatchAlerts)
+        assertTrue(viewModel.uiState.value.watchChannelMuted)
+
+        viewModel.onFixWatchNotificationsClick()
+        advanceUntilIdle()
+        assertEquals(listOf(MaskedEmailDetailEvent.OpenWatchChannelSettings), events)
+
+        // Switching to blocked app notifications with unasked runtime permission requests permission.
+        statusProvider.status = com.fastmask.domain.repository.NotificationStatus(
+            canPost = false,
+            notificationsEnabled = true,
+            postPermissionGranted = false,
+            requiresRuntimePermission = true,
+            watchChannelEnabled = true,
+        )
+        viewModel.refreshNotificationStatus()
+        assertEquals(false, viewModel.uiState.value.canPostWatchAlerts)
+        assertEquals(false, viewModel.uiState.value.watchChannelMuted)
+
+        viewModel.onFixWatchNotificationsClick()
+        advanceUntilIdle()
+        assertEquals(
+            listOf(
+                MaskedEmailDetailEvent.OpenWatchChannelSettings,
+                MaskedEmailDetailEvent.RequestNotificationPermission,
+            ),
+            events,
+        )
+
+        // Enabling notifications clears paused status on refresh.
+        statusProvider.status = com.fastmask.domain.repository.NotificationStatus(
+            canPost = true,
+            notificationsEnabled = true,
+            postPermissionGranted = true,
+            requiresRuntimePermission = true,
+            watchChannelEnabled = true,
+        )
+        viewModel.refreshNotificationStatus()
+        assertTrue(viewModel.uiState.value.canPostWatchAlerts)
+        assertEquals(false, viewModel.uiState.value.watchChannelMuted)
+        job.cancel()
+    }
 }
 
 private class ArchiveHookRepository(
