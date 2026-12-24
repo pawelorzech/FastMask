@@ -766,7 +766,7 @@ class MaskedEmailRepositoryImplTest {
     }
 
     @Test
-    fun `benchmark 500-mask empty delta sync skips encryption and snapshot emissions`() = runBlocking {
+    fun `benchmark 500-mask empty delta sync skips encryption while updating freshness`() = runBlocking {
         val totalMasks = 500
         val iterations = 10
         val tempDir = Files.createTempDirectory("fastmask-empty-delta-bench").toFile()
@@ -940,7 +940,7 @@ class MaskedEmailRepositoryImplTest {
                 assertEquals(iterations, beforeEncrypts)
                 assertEquals(iterations, beforeEmissions)
                 assertEquals(0, afterEncrypts)
-                assertEquals(0, afterEmissions)
+                assertEquals(iterations, afterEmissions)
                 assertTrue(
                     "AFTER empty delta sync (${afterAvgUs}us) must be faster than BEFORE (${beforeAvgUs}us)",
                     afterElapsedNs < beforeElapsedNs,
@@ -950,6 +950,124 @@ class MaskedEmailRepositoryImplTest {
             }
         } finally {
             benchScope.cancel()
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `unchanged delta sync updates cached freshness across offline failure and cold restart`() = runBlocking {
+        val tempDir = Files.createTempDirectory("fastmask-freshness-restart").toFile()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val encryptCount = AtomicInteger(0)
+            val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+            val baseCrypto = AesGcmEnvelopeCipher(keyProvider = { key })
+            val countingCrypto = object : AesGcmCrypto {
+                override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray {
+                    encryptCount.incrementAndGet()
+                    return baseCrypto.encrypt(plaintext, associatedData)
+                }
+
+                override fun decrypt(envelope: ByteArray, associatedData: ByteArray): ByteArray =
+                    baseCrypto.decrypt(envelope, associatedData)
+
+                override fun hasEnvelopeHeader(bytes: ByteArray): Boolean =
+                    baseCrypto.hasEnvelopeHeader(bytes)
+            }
+            val failingLegacy = object : LegacyCacheReader {
+                override fun readBytes(file: File): ByteArray =
+                    throw GeneralSecurityException("No legacy file")
+            }
+            val realCache = MaskedEmailCache(
+                filesDirProvider = { tempDir },
+                appScope = scope,
+                ioDispatcher = Dispatchers.IO,
+                crypto = countingCrypto,
+                legacyReader = failingLegacy,
+            )
+            val seededTime = Instant.parse("2026-01-01T10:00:00Z")
+            val ownerKey = "tok".sha256Hex()
+            val seededMask = domainMask("m1")
+            realCache.refreshWithState(owner = ownerKey, now = seededTime) {
+                Result.success(SyncedMasks(masks = listOf(seededMask), jmapState = "s1"))
+            }.getOrThrow()
+            realCache.awaitPendingWrites()
+            assertEquals(1, encryptCount.get())
+
+            every { tokenStorage.getToken() } returns "tok"
+            coEvery { jmapApi.getMaskedEmailChanges("tok", "s1") } returns Result.success(
+                MaskedEmailChangesResult.Delta(
+                    changes = MaskedEmailChangesResponse(
+                        oldState = "s1",
+                        newState = "s1",
+                        hasMoreChanges = false,
+                    ),
+                    created = emptyList(),
+                    updated = emptyList(),
+                ),
+            )
+
+            val realRepo = MaskedEmailRepositoryImpl(
+                jmapApi = jmapApi,
+                tokenStorage = tokenStorage,
+                cache = realCache,
+                ioDispatcher = Dispatchers.IO,
+                appScope = scope,
+                reviewTrigger = reviewTrigger,
+                sessionRepository = sessionRepository,
+            )
+
+            val emissions = AtomicInteger(0)
+            val collector = scope.launch(Dispatchers.Unconfined) {
+                realRepo.cachedSnapshotUpdates.collect { emissions.incrementAndGet() }
+            }
+            try {
+                // 1. Unchanged sync succeeds: no re-encryption, widget update emitted, cachedAt advances.
+                val synced = realRepo.getMaskedEmails().getOrThrow()
+                realCache.awaitPendingWrites()
+                assertEquals(listOf(seededMask), synced)
+                assertEquals(1, encryptCount.get())
+                assertEquals(1, emissions.get())
+
+                val afterSync = requireNotNull(realRepo.cachedMaskedEmails())
+                assertTrue(
+                    "cachedAt (${afterSync.cachedAt}) must advance past initial contentUpdatedAt ($seededTime)",
+                    afterSync.cachedAt.isAfter(seededTime),
+                )
+                assertEquals(seededTime, afterSync.contentUpdatedAt)
+
+                // 2. Subsequent offline sync fails; cold restart still serves the validated freshness timestamp.
+                coEvery { jmapApi.getMaskedEmailChanges("tok", "s1") } returns Result.failure(
+                    java.io.IOException("offline"),
+                )
+                assertTrue(realRepo.getMaskedEmails().isFailure)
+
+                val coldCache = MaskedEmailCache(
+                    filesDirProvider = { tempDir },
+                    appScope = scope,
+                    ioDispatcher = Dispatchers.IO,
+                    crypto = baseCrypto,
+                    legacyReader = failingLegacy,
+                )
+                val coldRepo = MaskedEmailRepositoryImpl(
+                    jmapApi = jmapApi,
+                    tokenStorage = tokenStorage,
+                    cache = coldCache,
+                    ioDispatcher = Dispatchers.IO,
+                    appScope = scope,
+                    reviewTrigger = reviewTrigger,
+                    sessionRepository = sessionRepository,
+                )
+                assertTrue(coldRepo.getMaskedEmails().isFailure)
+                val coldCached = requireNotNull(coldRepo.cachedMaskedEmails())
+                assertEquals(listOf(seededMask), coldCached.masks)
+                assertEquals(afterSync.cachedAt.toEpochMilli(), coldCached.cachedAt.toEpochMilli())
+                assertEquals(seededTime, coldCached.contentUpdatedAt)
+            } finally {
+                collector.cancel()
+            }
+        } finally {
+            scope.cancel()
             tempDir.deleteRecursively()
         }
     }

@@ -1218,7 +1218,7 @@ class MaskedEmailCacheUnitTest {
     }
 
     @Test
-    fun `refreshWithState skips encrypt, disk write, and snapshotUpdates when unchanged on existing snapshot`() = runTest {
+    fun `refreshWithState skips encrypt when unchanged but updates validatedAt freshness and notifies widgets`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val encryptCount = AtomicInteger(0)
         val baseCrypto = defaultTestCrypto()
@@ -1250,8 +1250,9 @@ class MaskedEmailCacheUnitTest {
         val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             cache.snapshotUpdates.collect { emissions.incrementAndGet() }
         }
+        val validatedAt = takenAt.plusSeconds(900)
         try {
-            val result = cache.refreshWithState(owner, takenAt.plusSeconds(900)) { current ->
+            val result = cache.refreshWithState(owner, validatedAt) { current ->
                 assertEquals("state-1", current?.jmapState)
                 Result.success(
                     SyncedMasks(
@@ -1265,13 +1266,102 @@ class MaskedEmailCacheUnitTest {
             cache.awaitPendingWrites()
 
             assertEquals(listOf(m1, m2), result.getOrThrow())
-            assertEquals("unchanged sync must not encrypt or write to disk", 1, encryptCount.get())
-            assertEquals("unchanged sync must not emit snapshotUpdates", 0, emissions.get())
-            assertEquals("cachedAt must remain at last snapshot change time", takenAt, cache.read(owner)?.cachedAt)
+            assertEquals("unchanged sync must not re-encrypt snapshot", 1, encryptCount.get())
+            assertEquals("unchanged sync must emit snapshotUpdates to refresh widget timestamp", 1, emissions.get())
+            val inMemory = cache.read(owner)
+            assertEquals("cachedAt must advance to last validated time", validatedAt, inMemory?.cachedAt)
+            assertEquals("contentUpdatedAt must remain at last content mutation time", takenAt, inMemory?.contentUpdatedAt)
             assertEquals("state-1", cache.readWithState(owner)?.jmapState)
         } finally {
             collector.cancel()
         }
+    }
+
+    @Test
+    fun `unchanged successful refresh persists validatedAt across offline failure and cold restart`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val encryptCount = AtomicInteger(0)
+        val baseCrypto = defaultTestCrypto()
+        val crypto = testCrypto(
+            delegate = baseCrypto,
+            onEncrypt = { plaintext, aad ->
+                encryptCount.incrementAndGet()
+                baseCrypto.encrypt(plaintext, aad)
+            },
+        )
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
+        val m1 = mask("m1")
+        val initialTime = takenAt
+        val validatedTime = takenAt.plusSeconds(1_800)
+        val offlineAttemptTime = takenAt.plusSeconds(2_400)
+
+        // 1. Seed snapshot at initialTime.
+        cache.refreshWithState(owner, initialTime) {
+            Result.success(SyncedMasks(masks = listOf(m1), jmapState = "state-1"))
+        }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertEquals(1, encryptCount.get())
+
+        // 2. Successful unchanged refresh at validatedTime (skips encryption, persists freshness).
+        cache.refreshWithState(owner, validatedTime) { current ->
+            Result.success(
+                SyncedMasks(
+                    masks = current!!.masks.masks,
+                    jmapState = current.jmapState,
+                    unchanged = true,
+                ),
+            )
+        }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertEquals(1, encryptCount.get())
+        assertTrue(File(tempDir, MaskedEmailCache.FRESHNESS_FILE_NAME).exists())
+
+        // 3. Subsequent offline refresh fails; cached freshness must stay at validatedTime.
+        val offlineResult = cache.refreshWithState(owner, offlineAttemptTime) {
+            Result.failure(IOException("offline"))
+        }
+        assertTrue(offlineResult.isFailure)
+        val afterOffline = cache.read(owner)
+        assertEquals(validatedTime, afterOffline?.cachedAt)
+        assertEquals(initialTime, afterOffline?.contentUpdatedAt)
+
+        // 4. Cold restart reads from disk and sees fresh validatedTime alongside original contentUpdatedAt.
+        val coldCache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = baseCrypto,
+            legacyReader = failingLegacyReader,
+        )
+        val coldRead = coldCache.read(owner)
+        assertEquals(listOf(m1), coldRead?.masks)
+        assertEquals(validatedTime, coldRead?.cachedAt)
+        assertEquals(initialTime, coldRead?.contentUpdatedAt)
+        assertEquals("state-1", coldCache.readWithState(owner)?.jmapState)
+
+        // Different owner must not read this account's cache or freshness.
+        assertNull(coldCache.read("other-owner"))
+
+        // 5. A later changed sync updates both cachedAt and contentUpdatedAt and cleans up freshness sidecar.
+        val changedTime = takenAt.plusSeconds(3_600)
+        val m2 = mask("m2")
+        coldCache.refreshWithState(owner, changedTime) {
+            Result.success(SyncedMasks(masks = listOf(m1, m2), jmapState = "state-2", unchanged = false))
+        }
+        testScheduler.advanceUntilIdle()
+        coldCache.awaitPendingWrites()
+        assertFalse(File(tempDir, MaskedEmailCache.FRESHNESS_FILE_NAME).exists())
+        val afterChange = coldCache.read(owner)
+        assertEquals(changedTime, afterChange?.cachedAt)
+        assertEquals(changedTime, afterChange?.contentUpdatedAt)
     }
 
     @Test
@@ -1388,6 +1478,7 @@ class MaskedEmailCacheUnitTest {
         assertNull(cache.peekMemory("m1"))
         assertNull(cache.read(owner))
         assertFalse(File(tempDir, MaskedEmailCache.FILE_NAME).exists())
+        assertFalse(File(tempDir, MaskedEmailCache.FRESHNESS_FILE_NAME).exists())
     }
 
     /**
