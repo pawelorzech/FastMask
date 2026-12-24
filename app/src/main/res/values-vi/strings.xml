@@ -265,7 +265,8 @@
     <string name="quick_mask_undone">Đã xóa email ẩn danh</string>
     <string name="quick_mask_undo_failed">Không thể xóa email ẩn danh. Mở FastMask rồi thử lại.</string>
     <string name="quick_mask_undo_unconfirmed">Không xác nhận được việc xóa. Có thể mặt nạ đã bị xóa — hãy kiểm tra trong FastMask.</string>
-    <string name="share_requires_sign_in">Đăng nhập vào FastMask để tạo địa chỉ ẩn danh cho liên kết này.</string>
+    <string name="process_text_label">Mở trong FastMask</string>
+    <string name="share_requires_sign_in">Đăng nhập vào FastMask để tìm hoặc tạo địa chỉ ẩn danh.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Đang xử lý…</string>
     <string name="state_expanded">Đã mở rộng</string>

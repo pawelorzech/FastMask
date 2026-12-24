@@ -6,12 +6,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -43,7 +41,7 @@ internal class ListDialogsAndTutorialState(
         }
 
     fun requestBulkArchive() {
-        showBulkArchiveConfirm = true
+        showBulkArchiveConfirmState.value = true
     }
 
     fun updateContainerOrigin(origin: Offset) {
@@ -78,8 +76,11 @@ internal fun rememberListDialogsAndTutorialState(
     val bulkArchiveCount = remember(uiState.selectedIds, uiState.filteredEmails) {
         uiState.selectedEmails.count { it.state != EmailState.DELETED }
     }
-    LaunchedEffect(state.showBulkArchiveConfirm, bulkArchiveCount, uiState.isSelectionMode, uiState.canBulkArchive) {
-        if (state.showBulkArchiveConfirm && (!uiState.isSelectionMode || !uiState.canBulkArchive || bulkArchiveCount == 0)) {
+    val bulkArchiveHasActive = remember(uiState.selectedIds, uiState.filteredEmails) {
+        uiState.selectedEmails.any { it.state.isActive }
+    }
+    LaunchedEffect(bulkArchiveCount, bulkArchiveHasActive) {
+        if ((bulkArchiveCount == 0 || !bulkArchiveHasActive) && state.showBulkArchiveConfirm) {
             state.showBulkArchiveConfirm = false
         }
     }
@@ -127,8 +128,11 @@ internal fun ListArchiveDialogs(
     val bulkArchiveCount = remember(uiState.selectedIds, uiState.filteredEmails) {
         uiState.selectedEmails.count { it.state != EmailState.DELETED }
     }
+    val bulkArchiveHasActive = remember(uiState.selectedIds, uiState.filteredEmails) {
+        uiState.selectedEmails.any { it.state.isActive }
+    }
 
-    if (state.showBulkArchiveConfirm && bulkArchiveCount > 0) {
+    if (state.showBulkArchiveConfirm && bulkArchiveCount > 0 && bulkArchiveHasActive) {
         ConfirmDialog(
             icon = Icons.Filled.Archive,
             title = pluralStringResource(R.plurals.list_bulk_archive_dialog_title, bulkArchiveCount, bulkArchiveCount),

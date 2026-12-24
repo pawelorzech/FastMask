@@ -69,4 +69,38 @@ class ShareIntentPolicyTest {
 
         assertEquals(shared, ShareIntentPolicy.sharedText(send, "text/plain", shared))
     }
+
+    @Test
+    fun `ACTION_PROCESS_TEXT accepts plain, wildcard, and styled text`() {
+        assertEquals(
+            "quiet.harbor942@fastmail.com",
+            ShareIntentPolicy.sharedText(
+                isSend = false,
+                type = "text/plain",
+                text = "quiet.harbor942@fastmail.com",
+                isProcessText = true,
+            ),
+        )
+        assertEquals(
+            "example.com",
+            ShareIntentPolicy.sharedText(
+                isSend = false,
+                type = "text/*",
+                text = styled("example.com"),
+                isProcessText = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `ACTION_PROCESS_TEXT still enforces text MIME, non-blank text, and truncation cap`() {
+        assertNull(ShareIntentPolicy.sharedText(false, "image/png", "example.com", isProcessText = true))
+        assertNull(ShareIntentPolicy.sharedText(false, null, "example.com", isProcessText = true))
+        assertNull(ShareIntentPolicy.sharedText(false, "text/plain", null, isProcessText = true))
+        assertNull(ShareIntentPolicy.sharedText(false, "text/plain", "   \n\t ", isProcessText = true))
+
+        val huge = "b".repeat(500_000)
+        val truncated = ShareIntentPolicy.sharedText(false, "text/plain", huge, isProcessText = true)
+        assertEquals(ShareIntentPolicy.MAX_SHARED_TEXT_LENGTH, truncated?.length)
+    }
 }
