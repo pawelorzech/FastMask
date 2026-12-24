@@ -2482,6 +2482,67 @@ class MaskedEmailListViewModelTest {
     }
 
     @Test
+    fun `bulkArchiveSelected with delayed archive and failed or throwing handed-off restore unwatches archived masks`() = runTest {
+        // Case 1: handed-off restore returns Result.failure.
+        run {
+            val gate = CompletableDeferred<Unit>()
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.ENABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2)).apply {
+                beforeBatchUpdate = { gate.await() }
+                updateFailure = java.io.IOException("restore failed")
+            }
+            val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+                initial = mapOf("m1" to t1.toEpochMilli(), "m2" to t2.toEpochMilli()),
+            )
+            val viewModel = vm(repo = repo, watchedRepo = watchedRepo)
+            advanceUntilIdle()
+
+            viewModel.enterSelectionMode("m1")
+            viewModel.toggleSelection("m2")
+            viewModel.bulkArchiveSelected()
+            runCurrent()
+
+            viewModel.restoreMasks(mapOf("m1" to EmailState.ENABLED))
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(watchedRepo.currentWatermarks().isEmpty())
+            assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+            assertEquals(R.string.error_network, viewModel.uiState.value.error?.message)
+        }
+
+        // Case 2: handed-off restore throws an unexpected exception.
+        run {
+            val gate = CompletableDeferred<Unit>()
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1)).apply {
+                beforeBatchUpdate = { gate.await() }
+                beforeUpdate = { throw IllegalStateException("restore crashed") }
+            }
+            val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+                initial = mapOf("m1" to t1.toEpochMilli()),
+            )
+            val viewModel = vm(repo = repo, watchedRepo = watchedRepo)
+            advanceUntilIdle()
+
+            viewModel.enterSelectionMode("m1")
+            viewModel.bulkArchiveSelected()
+            runCurrent()
+
+            viewModel.restoreMasks(mapOf("m1" to EmailState.ENABLED))
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(watchedRepo.currentWatermarks().isEmpty())
+            assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+            assertEquals(R.string.error_update_mask, viewModel.uiState.value.error?.message)
+        }
+    }
+
+    @Test
     fun `bulkArchiveSelected unwatching last watched mask cancels sync scheduler and stale generation after account switch preserves new account`() = runTest {
         val tempDir = Files.createTempDirectory("list-vm-bulk-archive-unwatch").toFile()
         try {
