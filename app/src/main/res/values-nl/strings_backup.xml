@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">Instellingen back-uppen</string>
+    <string name="settings_backup_description">Versleutelde voorkeuren, pins en bewakingen opslaan</string>
+    <string name="settings_restore_title">Instellingen herstellen</string>
+    <string name="settings_restore_description">Importeren uit een versleuteld back-upbestand</string>
+    <string name="backup_passphrase_dialog_title">Instellingen back-uppen</string>
+    <string name="backup_passphrase_dialog_message">Kies een wachtwoordzin van minstens 8 tekens om je back-up te versleutelen. FastMask kan een vergeten wachtwoordzin niet herstellen.</string>
+    <string name="backup_passphrase_label">Wachtwoordzin</string>
+    <string name="backup_passphrase_confirm_label">Wachtwoordzin bevestigen</string>
+    <string name="backup_passphrase_show">Wachtwoordzin tonen</string>
+    <string name="backup_passphrase_hide">Wachtwoordzin verbergen</string>
+    <string name="backup_passphrase_error_short">Wachtwoordzin moet minstens 8 tekens bevatten</string>
+    <string name="backup_passphrase_error_mismatch">Wachtwoordzinnen komen niet overeen</string>
+    <string name="backup_passphrase_continue">Locatie kiezen</string>
+    <string name="backup_saved_snackbar">Versleutelde back-up opgeslagen</string>
+    <string name="backup_failed_snackbar">Kan versleutelde back-up niet opslaan</string>
+    <string name="restore_passphrase_dialog_title">Versleutelde back-up ontgrendelen</string>
+    <string name="restore_passphrase_dialog_message">Voer de wachtwoordzin in waarmee dit back-upbestand is versleuteld.</string>
+    <string name="restore_passphrase_unlock">Ontgrendelen</string>
+    <string name="restore_error_wrong_passphrase">Onjuiste wachtwoordzin of beschadigd back-upbestand</string>
+    <string name="restore_error_invalid_file">Geselecteerd bestand is geen geldige FastMask-back-up</string>
+    <string name="restore_error_read_failed">Kan geselecteerd back-upbestand niet lezen</string>
+    <string name="restore_error_failed">Kan instellingen niet herstellen uit back-up</string>
+    <string name="restore_completed_snackbar">Instellingen hersteld</string>
+    <string name="restore_sheet_title">Versleutelde back-up herstellen</string>
+    <string name="restore_sheet_subtitle">%1$s · %2$s</string>
+    <string name="restore_summary_pinned">%1$d vastgezet</string>
+    <string name="restore_summary_watched">%1$d bewaakt</string>
+    <string name="restore_summary_preferences">%1$d voorkeuren</string>
+    <string name="restore_mode_merge_title">Samenvoegen met huidige</string>
+    <string name="restore_mode_merge_description">Behoud bestaande pins en bewakingen en voeg items uit deze back-up toe.</string>
+    <string name="restore_mode_replace_title">Huidige vervangen</string>
+    <string name="restore_mode_replace_description">Overschrijf lokale pins, bewakingen en voorkeuren met deze back-up.</string>
+    <string name="restore_different_account_title">Ander Fastmail-account</string>
+    <string name="restore_different_account_message">Deze back-up hoort bij een ander Fastmail-account. Vastgezette en bewaakte maskers worden niet hersteld, maar je kunt nog wel algemene voorkeuren herstellen.</string>
+    <string name="restore_api_token_notice">API-tokens worden nooit opgeslagen in back-ups. Je huidige aanmelding blijft actief.</string>
+    <string name="restore_action_confirm">Herstellen</string>
+    <string name="restore_action_preferences_only">Voorkeuren herstellen</string>
+</resources>

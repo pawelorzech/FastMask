@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">备份设置</string>
+    <string name="settings_backup_description">保存加密的偏好设置、置顶和关注列表</string>
+    <string name="settings_restore_title">恢复设置</string>
+    <string name="settings_restore_description">从加密备份文件导入</string>
+    <string name="backup_passphrase_dialog_title">备份设置</string>
+    <string name="backup_passphrase_dialog_message">请设置至少 8 个字符的密码短语以加密备份。FastMask 无法找回遗忘的密码短语。</string>
+    <string name="backup_passphrase_label">密码短语</string>
+    <string name="backup_passphrase_confirm_label">确认密码短语</string>
+    <string name="backup_passphrase_show">显示密码短语</string>
+    <string name="backup_passphrase_hide">隐藏密码短语</string>
+    <string name="backup_passphrase_error_short">密码短语至少需要 8 个字符</string>
+    <string name="backup_passphrase_error_mismatch">两次输入的密码短语不一致</string>
+    <string name="backup_passphrase_continue">选择保存位置</string>
+    <string name="backup_saved_snackbar">加密备份已保存</string>
+    <string name="backup_failed_snackbar">无法保存加密备份</string>
+    <string name="restore_passphrase_dialog_title">解锁加密备份</string>
+    <string name="restore_passphrase_dialog_message">请输入用于加密此备份文件的密码短语。</string>
+    <string name="restore_passphrase_unlock">解锁</string>
+    <string name="restore_error_wrong_passphrase">密码短语不正确或备份文件已损坏</string>
+    <string name="restore_error_invalid_file">所选文件不是有效的 FastMask 备份</string>
+    <string name="restore_error_read_failed">无法读取所选备份文件</string>
+    <string name="restore_error_failed">无法从备份恢复设置</string>
+    <string name="restore_completed_snackbar">设置已恢复</string>
+    <string name="restore_sheet_title">恢复加密备份</string>
+    <string name="restore_sheet_subtitle">%1$s · %2$s</string>
+    <string name="restore_summary_pinned">%1$d 个置顶</string>
+    <string name="restore_summary_watched">%1$d 个关注</string>
+    <string name="restore_summary_preferences">%1$d 项偏好</string>
+    <string name="restore_mode_merge_title">与当前合并</string>
+    <string name="restore_mode_merge_description">保留现有的置顶和关注项，并添加此备份中的项目。</string>
+    <string name="restore_mode_replace_title">替换当前内容</string>
+    <string name="restore_mode_replace_description">使用此备份覆盖本地置顶、关注项和偏好设置。</string>
+    <string name="restore_different_account_title">不同的 Fastmail 账户</string>
+    <string name="restore_different_account_message">此备份属于另一个 Fastmail 账户。置顶和关注的掩码不会被恢复，但您仍可恢复常规偏好设置。</string>
+    <string name="restore_api_token_notice">备份中绝不会保存 API 令牌。您当前的登录状态将保持有效。</string>
+    <string name="restore_action_confirm">恢复</string>
+    <string name="restore_action_preferences_only">恢复偏好设置</string>
+</resources>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">सेटिंग्स का बैकअप लें</string>
+    <string name="settings_backup_description">एन्क्रिप्टेड प्राथमिकताएँ, पिन और निगरानी सहेजें</string>
+    <string name="settings_restore_title">सेटिंग्स पुनर्स्थापित करें</string>
+    <string name="settings_restore_description">एन्क्रिप्टेड बैकअप फ़ाइल से आयात करें</string>
+    <string name="backup_passphrase_dialog_title">सेटिंग्स का बैकअप लें</string>
+    <string name="backup_passphrase_dialog_message">अपना बैकअप एन्क्रिप्ट करने के लिए कम से कम 8 अक्षरों का पासफ़्रेज़ चुनें। FastMask भूला हुआ पासफ़्रेज़ पुनर्प्राप्त नहीं कर सकता।</string>
+    <string name="backup_passphrase_label">पासफ़्रेज़</string>
+    <string name="backup_passphrase_confirm_label">पासफ़्रेज़ की पुष्टि करें</string>
+    <string name="backup_passphrase_show">पासफ़्रेज़ दिखाएँ</string>
+    <string name="backup_passphrase_hide">पासफ़्रेज़ छिपाएँ</string>
+    <string name="backup_passphrase_error_short">पासफ़्रेज़ कम से कम 8 अक्षरों का होना चाहिए</string>
+    <string name="backup_passphrase_error_mismatch">पासफ़्रेज़ मेल नहीं खाते</string>
+    <string name="backup_passphrase_continue">स्थान चुनें</string>
+    <string name="backup_saved_snackbar">एन्क्रिप्टेड बैकअप सहेजा गया</string>
+    <string name="backup_failed_snackbar">एन्क्रिप्टेड बैकअप सहेजा नहीं जा सका</string>
+    <string name="restore_passphrase_dialog_title">एन्क्रिप्टेड बैकअप अनलॉक करें</string>
+    <string name="restore_passphrase_dialog_message">इस बैकअप फ़ाइल को एन्क्रिप्ट करने के लिए उपयोग किया गया पासफ़्रेज़ दर्ज करें।</string>
+    <string name="restore_passphrase_unlock">अनलॉक करें</string>
+    <string name="restore_error_wrong_passphrase">गलत पासफ़्रेज़ या क्षतिग्रस्त बैकअप फ़ाइल</string>
+    <string name="restore_error_invalid_file">चयनित फ़ाइल मान्य FastMask बैकअप नहीं है</string>
+    <string name="restore_error_read_failed">चयनित बैकअप फ़ाइल पढ़ी नहीं जा सकी</string>
+    <string name="restore_error_failed">बैकअप से सेटिंग्स पुनर्स्थापित नहीं की जा सकीं</string>
+    <string name="restore_completed_snackbar">सेटिंग्स पुनर्स्थापित हो गईं</string>
+    <string name="restore_sheet_title">एन्क्रिप्टेड बैकअप पुनर्स्थापित करें</string>
+    <string name="restore_sheet_subtitle">%1$s · %2$s</string>
+    <string name="restore_summary_pinned">%1$d पिन किए गए</string>
+    <string name="restore_summary_watched">%1$d निगरानी में</string>
+    <string name="restore_summary_preferences">%1$d प्राथमिकताएँ</string>
+    <string name="restore_mode_merge_title">वर्तमान के साथ मर्ज करें</string>
+    <string name="restore_mode_merge_description">मौजूदा पिन और निगरानी रखें, और इस बैकअप के आइटम जोड़ें।</string>
+    <string name="restore_mode_replace_title">वर्तमान को बदलें</string>
+    <string name="restore_mode_replace_description">स्थानीय पिन, निगरानी और प्राथमिकताओं को इस बैकअप से बदल दें।</string>
+    <string name="restore_different_account_title">भिन्न Fastmail खाता</string>
+    <string name="restore_different_account_message">यह बैकअप किसी अन्य Fastmail खाते का है। पिन और निगरानी वाले मास्क पुनर्स्थापित नहीं होंगे, लेकिन आप सामान्य प्राथमिकताएँ पुनर्स्थापित कर सकते हैं।</string>
+    <string name="restore_api_token_notice">API टोकन कभी बैकअप में सहेजे नहीं जाते। आपका वर्तमान साइन-इन सक्रिय रहता है।</string>
+    <string name="restore_action_confirm">पुनर्स्थापित करें</string>
+    <string name="restore_action_preferences_only">प्राथमिकताएँ पुनर्स्थापित करें</string>
+</resources>

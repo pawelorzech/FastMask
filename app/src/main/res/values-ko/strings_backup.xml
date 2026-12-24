@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">설정 백업</string>
+    <string name="settings_backup_description">암호화된 환경설정, 고정 및 감시 항목 저장</string>
+    <string name="settings_restore_title">설정 복원</string>
+    <string name="settings_restore_description">암호화된 백업 파일에서 가져오기</string>
+    <string name="backup_passphrase_dialog_title">설정 백업</string>
+    <string name="backup_passphrase_dialog_message">백업을 암호화할 8자 이상의 암호를 설정하세요. 잊어버린 암호는 FastMask에서 복구할 수 없습니다.</string>
+    <string name="backup_passphrase_label">암호</string>
+    <string name="backup_passphrase_confirm_label">암호 확인</string>
+    <string name="backup_passphrase_show">암호 표시</string>
+    <string name="backup_passphrase_hide">암호 숨기기</string>
+    <string name="backup_passphrase_error_short">암호는 8자 이상이어야 합니다</string>
+    <string name="backup_passphrase_error_mismatch">암호가 일치하지 않습니다</string>
+    <string name="backup_passphrase_continue">위치 선택</string>
+    <string name="backup_saved_snackbar">암호화된 백업이 저장되었습니다</string>
+    <string name="backup_failed_snackbar">암호화된 백업을 저장할 수 없습니다</string>
+    <string name="restore_passphrase_dialog_title">암호화된 백업 잠금 해제</string>
+    <string name="restore_passphrase_dialog_message">이 백업 파일을 암호화하는 데 사용한 암호를 입력하세요.</string>
+    <string name="restore_passphrase_unlock">잠금 해제</string>
+    <string name="restore_error_wrong_passphrase">암호가 잘못되었거나 백업 파일이 손상되었습니다</string>
+    <string name="restore_error_invalid_file">선택한 파일은 유효한 FastMask 백업이 아닙니다</string>
+    <string name="restore_error_read_failed">선택한 백업 파일을 읽을 수 없습니다</string>
+    <string name="restore_error_failed">백업에서 설정을 복원할 수 없습니다</string>
+    <string name="restore_completed_snackbar">설정이 복원되었습니다</string>
+    <string name="restore_sheet_title">암호화된 백업 복원</string>
+    <string name="restore_sheet_subtitle">%1$s · %2$s</string>
+    <string name="restore_summary_pinned">고정 %1$d개</string>
+    <string name="restore_summary_watched">감시 %1$d개</string>
+    <string name="restore_summary_preferences">환경설정 %1$d개</string>
+    <string name="restore_mode_merge_title">현재 데이터와 병합</string>
+    <string name="restore_mode_merge_description">기존 고정 및 감시 항목을 유지하고 이 백업의 항목을 추가합니다.</string>
+    <string name="restore_mode_replace_title">현재 데이터 대체</string>
+    <string name="restore_mode_replace_description">로컬 고정, 감시 항목 및 환경설정을 이 백업으로 덮어씁니다.</string>
+    <string name="restore_different_account_title">다른 Fastmail 계정</string>
+    <string name="restore_different_account_message">이 백업은 다른 Fastmail 계정의 백업입니다. 고정 및 감시된 마스크는 복원되지 않지만 일반 환경설정은 복원할 수 있습니다.</string>
+    <string name="restore_api_token_notice">API 토큰은 백업에 저장되지 않습니다. 현재 로그인 상태가 유지됩니다.</string>
+    <string name="restore_action_confirm">복원</string>
+    <string name="restore_action_preferences_only">환경설정 복원</string>
+</resources>

@@ -2,7 +2,9 @@ package com.fastmask.ui.settings
 
 import androidx.annotation.StringRes
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.model.BackupSummary
 import com.fastmask.domain.model.Language
+import com.fastmask.domain.model.RestoreMode
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.WatchInterval
 import java.io.File
@@ -10,6 +12,25 @@ import java.io.File
 enum class NotificationRationaleAction {
     REQUEST_PERMISSION,
     OPEN_SETTINGS,
+}
+
+data class BackupRestoreUiState(
+    val showBackupPassphraseDialog: Boolean = false,
+    val backupInFlight: Boolean = false,
+    val restoreInFlight: Boolean = false,
+    val restorePassphraseFileName: String? = null,
+    @param:StringRes val restorePassphraseErrorRes: Int? = null,
+    val restoreDecrypting: Boolean = false,
+    val restorePreviewFileName: String? = null,
+    val restorePreviewSummary: BackupSummary? = null,
+    val restoreSelectedMode: RestoreMode = RestoreMode.MERGE,
+    val restoreApplying: Boolean = false,
+) {
+    val showRestorePassphraseDialog: Boolean
+        get() = restorePassphraseFileName != null
+
+    val showRestorePreviewSheet: Boolean
+        get() = restorePreviewSummary != null
 }
 
 data class SettingsUiState(
@@ -28,6 +49,7 @@ data class SettingsUiState(
     val showExportConfirmation: Boolean = false,
     val exportInFlight: Boolean = false,
     val pendingNotificationRationale: NotificationRationaleAction? = null,
+    val backupRestore: BackupRestoreUiState = BackupRestoreUiState(),
 ) {
     val showNotificationRationale: Boolean
         get() = pendingNotificationRationale != null
@@ -68,6 +90,21 @@ sealed interface SettingsAction {
     data object RefreshQuickMaskNotifications : SettingsAction
     data object NotificationPermissionLaunched : SettingsAction
     data object NotificationPermissionResult : SettingsAction
+    data object RequestBackup : SettingsAction
+    data object DismissBackupPassphraseDialog : SettingsAction
+    /** Not a data class so `toString()` never prints the passphrase. */
+    class SubmitBackupPassphrase(val passphrase: CharArray) : SettingsAction
+    data class BackupDestinationSelected(val writeBytes: suspend (ByteArray) -> Boolean) : SettingsAction
+    data object BackupDestinationCancelled : SettingsAction
+    data object RequestRestore : SettingsAction
+    data class RestoreFileLoaded(val fileName: String, val bytes: ByteArray) : SettingsAction
+    data object RestoreFileReadFailed : SettingsAction
+    data object DismissRestorePassphraseDialog : SettingsAction
+    /** Not a data class so `toString()` never prints the passphrase. */
+    class SubmitRestorePassphrase(val passphrase: CharArray) : SettingsAction
+    data class SelectRestoreMode(val mode: RestoreMode) : SettingsAction
+    data object ConfirmRestore : SettingsAction
+    data object DismissRestorePreview : SettingsAction
 }
 
 sealed class SettingsEvent {
@@ -75,7 +112,10 @@ sealed class SettingsEvent {
     data object GoToSignIn : SettingsEvent()
     data class OpenPro(val source: String) : SettingsEvent()
     data class ShareCsv(val file: File) : SettingsEvent()
-    data class ExportFailed(@StringRes val messageRes: Int) : SettingsEvent()
+    data class ExportFailed(@param:StringRes val messageRes: Int) : SettingsEvent()
     data object RequestNotificationPermission : SettingsEvent()
     data object OpenNotificationSettings : SettingsEvent()
+    data class LaunchCreateBackupFile(val suggestedFileName: String) : SettingsEvent()
+    data object LaunchOpenBackupFile : SettingsEvent()
+    data class ShowSnackbar(@param:StringRes val messageRes: Int) : SettingsEvent()
 }

@@ -25,6 +25,7 @@ import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.ProRepository
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.SettingsBackupRepository
 import com.fastmask.domain.repository.SwipeActionSetting
 import com.fastmask.domain.repository.WatchSettings
 import com.fastmask.domain.repository.WatchedMaskSyncScheduler
@@ -66,6 +67,7 @@ class SettingsViewModel @Inject constructor(
     private val watchSettings: WatchSettings,
     private val watchedMasksRepository: WatchedMasksRepository,
     private val watchedMaskSyncScheduler: WatchedMaskSyncScheduler,
+    settingsBackupRepository: SettingsBackupRepository,
 ) : ViewModel() {
 
     private data class SettingsLocalState(
@@ -92,6 +94,18 @@ class SettingsViewModel @Inject constructor(
     private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
     val events: Flow<SettingsEvent> = _events.receiveAsFlow()
 
+    private val backupCoordinator = SettingsBackupCoordinator(
+        backupRepository = settingsBackupRepository,
+        sessionRepository = sessionRepository,
+        scope = viewModelScope,
+        sendEvent = { _events.send(it) },
+    )
+
+    override fun onCleared() {
+        backupCoordinator.clear()
+        super.onCleared()
+    }
+
     /**
      * Null initial values for [SettingsUiState.appLockEnabled], [SettingsUiState.widgetShowAddresses],
      * and [SettingsUiState.crashReportingEnabled] ensure switches never flash the wrong state
@@ -103,14 +117,8 @@ class SettingsViewModel @Inject constructor(
         widgetSetting.showAddresses.map<Boolean, Boolean?> { it }.onStart { emit(null) },
         crashReportingSetting.enabled.map<Boolean, Boolean?> { it }.onStart { emit(null) },
         languageSetting.language.onStart { emit(null) },
-    ) { accent, appLockEnabled, widgetShowAddresses, crashReportingEnabled, selectedLanguage ->
-        PreferencesSnapshot(
-            accent = accent,
-            appLockEnabled = appLockEnabled,
-            widgetShowAddresses = widgetShowAddresses,
-            crashReportingEnabled = crashReportingEnabled,
-            selectedLanguage = selectedLanguage,
-        )
+    ) { accent, appLock, widgetAddresses, crashReporting, language ->
+        PreferencesSnapshot(accent, appLock, widgetAddresses, crashReporting, language)
     }
 
     private data class InteractionsSnapshot(
@@ -126,12 +134,7 @@ class SettingsViewModel @Inject constructor(
         watchSettings.checkInterval.onStart { emit(WatchInterval.DEFAULT) },
         watchedMasksRepository.watchedIds.map { it.size }.onStart { emit(0) },
     ) { startToEnd, endToStart, watchInterval, watchedCount ->
-        InteractionsSnapshot(
-            swipeStartToEnd = startToEnd,
-            swipeEndToStart = endToStart,
-            watchInterval = watchInterval,
-            watchedCount = watchedCount,
-        )
+        InteractionsSnapshot(startToEnd, endToStart, watchInterval, watchedCount)
     }
 
     val uiState: StateFlow<SettingsUiState> = combine(
@@ -139,8 +142,8 @@ class SettingsViewModel @Inject constructor(
         proRepository.proStatus,
         preferencesFlow,
         interactionsFlow,
-        _localState,
-    ) { session, proStatus, prefs, interactions, local ->
+        combine(_localState, backupCoordinator.state) { local, backup -> local to backup },
+    ) { session, proStatus, prefs, interactions, (local, backup) ->
         SettingsUiState(
             isDemo = session.isDemo,
             isPro = proStatus.isPro,
@@ -157,6 +160,7 @@ class SettingsViewModel @Inject constructor(
             showExportConfirmation = local.showExportConfirmation,
             exportInFlight = local.exportInFlight,
             pendingNotificationRationale = local.pendingNotificationRationale,
+            backupRestore = backup,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -169,6 +173,7 @@ class SettingsViewModel @Inject constructor(
     )
 
     fun onAction(action: SettingsAction) {
+        if (backupCoordinator.handleAction(action)) return
         when (action) {
             SettingsAction.ExitDemoMode -> signOut(SettingsEvent.GoToSignIn)
             SettingsAction.SignOut -> signOut(SettingsEvent.LoggedOut)
@@ -201,6 +206,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsAction.PinCustomMaskShortcut,
             is SettingsAction.PinWidget,
             -> Unit
+            else -> Unit
         }
     }
 

@@ -181,6 +181,30 @@ class WatchedMasksStore internal constructor(
             validNonArchivedIds = validNonArchivedIds,
         )
 
+    suspend fun mergeWatched(owner: String, watermarks: Map<String, Long>): Map<String, Long> {
+        var result: Map<String, Long> = emptyMap()
+        dataStore.edit { prefs ->
+            val existing = existingForOwner(prefs, owner)
+            val updated = LinkedHashMap(existing)
+            for ((id, watermark) in watermarks) {
+                updated[id] = existing[id]?.let { maxOf(it, watermark) } ?: watermark
+            }
+            writeOwnerMap(prefs, owner, updated)
+            result = updated.toMap()
+        }
+        return result
+    }
+
+    suspend fun replaceWatched(owner: String, watermarks: Map<String, Long>): Map<String, Long> {
+        var result: Map<String, Long> = emptyMap()
+        dataStore.edit { prefs ->
+            val updated = LinkedHashMap(watermarks)
+            writeOwnerMap(prefs, owner, updated)
+            result = updated.toMap()
+        }
+        return result
+    }
+
     suspend fun clear() {
         dataStore.edit { it.clear() }
     }

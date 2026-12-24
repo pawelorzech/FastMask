@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">Ayarları yedekle</string>
+    <string name="settings_backup_description">Şifreli tercihleri, sabitlemeleri ve izlemeleri kaydet</string>
+    <string name="settings_restore_title">Ayarları geri yükle</string>
+    <string name="settings_restore_description">Şifreli bir yedek dosyasından içe aktar</string>
+    <string name="backup_passphrase_dialog_title">Ayarları yedekle</string>
+    <string name="backup_passphrase_dialog_message">Yedeğinizi şifrelemek için en az 8 karakterli bir parola seçin. FastMask unutulan bir parolayı kurtaramaz.</string>
+    <string name="backup_passphrase_label">Parola</string>
+    <string name="backup_passphrase_confirm_label">Parolayı onayla</string>
+    <string name="backup_passphrase_show">Parolayı göster</string>
+    <string name="backup_passphrase_hide">Parolayı gizle</string>
+    <string name="backup_passphrase_error_short">Parola en az 8 karakter olmalıdır</string>
+    <string name="backup_passphrase_error_mismatch">Parolalar eşleşmiyor</string>
+    <string name="backup_passphrase_continue">Konum seç</string>
+    <string name="backup_saved_snackbar">Şifreli yedek kaydedildi</string>
+    <string name="backup_failed_snackbar">Şifreli yedek kaydedilemedi</string>
+    <string name="restore_passphrase_dialog_title">Şifreli yedeğin kilidini aç</string>
+    <string name="restore_passphrase_dialog_message">Bu yedek dosyasını şifrelemek için kullanılan parolayı girin.</string>
+    <string name="restore_passphrase_unlock">Kilidi aç</string>
+    <string name="restore_error_wrong_passphrase">Yanlış parola veya bozuk yedek dosyası</string>
+    <string name="restore_error_invalid_file">Seçilen dosya geçerli bir FastMask yedeği değil</string>
+    <string name="restore_error_read_failed">Seçilen yedek dosyası okunamadı</string>
+    <string name="restore_error_failed">Ayarlar yedekten geri yüklenemedi</string>
+    <string name="restore_completed_snackbar">Ayarlar geri yüklendi</string>
+    <string name="restore_sheet_title">Şifreli yedeği geri yükle</string>
+    <string name="restore_sheet_subtitle">%1$s · %2$s</string>
+    <string name="restore_summary_pinned">%1$d sabitlenmiş</string>
+    <string name="restore_summary_watched">%1$d izlenen</string>
+    <string name="restore_summary_preferences">%1$d tercih</string>
+    <string name="restore_mode_merge_title">Mevcut olanla birleştir</string>
+    <string name="restore_mode_merge_description">Mevcut sabitlemeleri ve izlemeleri koruyun ve bu yedekteki öğeleri ekleyin.</string>
+    <string name="restore_mode_replace_title">Mevcut olanı değiştir</string>
+    <string name="restore_mode_replace_description">Yerel sabitlemeleri, izlemeleri ve tercihleri bu yedekle değiştirin.</string>
+    <string name="restore_different_account_title">Farklı Fastmail hesabı</string>
+    <string name="restore_different_account_message">Bu yedek farklı bir Fastmail hesabına ait. Sabitlenmiş ve izlenen maskeler geri yüklenmeyecek ancak genel tercihleri geri yükleyebilirsiniz.</string>
+    <string name="restore_api_token_notice">API belirteçleri yedeklerde asla saklanmaz. Mevcut oturumunuz aktif kalır.</string>
+    <string name="restore_action_confirm">Geri yükle</string>
+    <string name="restore_action_preferences_only">Tercihleri geri yükle</string>
+</resources>

@@ -1,0 +1,287 @@
+package com.fastmask.ui.settings
+
+import com.fastmask.R
+import com.fastmask.domain.model.BackupDecryptResult
+import com.fastmask.domain.model.BackupRestoreResult
+import com.fastmask.domain.model.DecryptedBackup
+import com.fastmask.domain.model.MIN_BACKUP_PASSPHRASE_LENGTH
+import com.fastmask.domain.model.RestoreMode
+import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.SettingsBackupRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * Coordinates the multi-step encrypted backup & restore UI flows for [SettingsViewModel].
+ *
+ * Keeps transient passphrases (`CharArray`) and encrypted archive bytes strictly in memory
+ * and zeroes them on completion, cancellation, or ViewModel teardown.
+ */
+internal class SettingsBackupCoordinator(
+    private val backupRepository: SettingsBackupRepository,
+    private val sessionRepository: SessionRepository,
+    private val scope: CoroutineScope,
+    private val sendEvent: suspend (SettingsEvent) -> Unit,
+) {
+    private val _state = MutableStateFlow(BackupRestoreUiState())
+    val state: StateFlow<BackupRestoreUiState> = _state.asStateFlow()
+
+    private var pendingBackupPassphrase: CharArray? = null
+    private var pendingRestoreBytes: ByteArray? = null
+    private var pendingRestoreFileName: String? = null
+    private var pendingDecryptedBackup: DecryptedBackup? = null
+
+    fun handleAction(action: SettingsAction): Boolean {
+        when (action) {
+            SettingsAction.RequestBackup -> onRequestBackup()
+            SettingsAction.DismissBackupPassphraseDialog -> onDismissBackupPassphraseDialog()
+            is SettingsAction.SubmitBackupPassphrase -> onSubmitBackupPassphrase(action.passphrase)
+            is SettingsAction.BackupDestinationSelected -> onBackupDestinationSelected(action.writeBytes)
+            SettingsAction.BackupDestinationCancelled -> onBackupDestinationCancelled()
+            SettingsAction.RequestRestore -> onRequestRestore()
+            is SettingsAction.RestoreFileLoaded -> onRestoreFileLoaded(action.fileName, action.bytes)
+            SettingsAction.RestoreFileReadFailed -> onRestoreFileReadFailed()
+            SettingsAction.DismissRestorePassphraseDialog -> onDismissRestorePassphraseDialog()
+            is SettingsAction.SubmitRestorePassphrase -> onSubmitRestorePassphrase(action.passphrase)
+            is SettingsAction.SelectRestoreMode -> onSelectRestoreMode(action.mode)
+            SettingsAction.ConfirmRestore -> onConfirmRestore()
+            SettingsAction.DismissRestorePreview -> onDismissRestorePreview()
+            else -> return false
+        }
+        return true
+    }
+
+    fun onRequestBackup() {
+        if (sessionRepository.session.value != Session.ACCOUNT) return
+        if (_state.value.backupInFlight || _state.value.restoreInFlight) return
+        clearPendingBackupPassphrase()
+        _state.update { it.copy(showBackupPassphraseDialog = true) }
+    }
+
+    fun onDismissBackupPassphraseDialog() {
+        clearPendingBackupPassphrase()
+        _state.update { it.copy(showBackupPassphraseDialog = false) }
+    }
+
+    fun onSubmitBackupPassphrase(passphrase: CharArray) {
+        if (passphrase.size < MIN_BACKUP_PASSPHRASE_LENGTH) {
+            passphrase.fill('\u0000')
+            return
+        }
+        clearPendingBackupPassphrase()
+        pendingBackupPassphrase = passphrase
+        _state.update { it.copy(showBackupPassphraseDialog = false) }
+        scope.launch {
+            sendEvent(SettingsEvent.LaunchCreateBackupFile(suggestedBackupFileName()))
+        }
+    }
+
+    fun onBackupDestinationCancelled() {
+        clearPendingBackupPassphrase()
+    }
+
+    fun onBackupDestinationSelected(writeBytes: suspend (ByteArray) -> Boolean) {
+        val passphrase = pendingBackupPassphrase ?: return
+        pendingBackupPassphrase = null
+        if (_state.value.backupInFlight) {
+            passphrase.fill('\u0000')
+            return
+        }
+        _state.update { it.copy(backupInFlight = true) }
+        scope.launch {
+            try {
+                val encrypted = backupRepository.createEncryptedBackup(passphrase)
+                val bytes = encrypted.getOrNull()
+                val written = bytes != null && runCatching { writeBytes(bytes) }.getOrDefault(false)
+                val messageRes = if (written) {
+                    R.string.backup_saved_snackbar
+                } else {
+                    R.string.backup_failed_snackbar
+                }
+                sendEvent(SettingsEvent.ShowSnackbar(messageRes))
+            } finally {
+                passphrase.fill('\u0000')
+                _state.update { it.copy(backupInFlight = false) }
+            }
+        }
+    }
+
+    fun onRequestRestore() {
+        if (sessionRepository.session.value != Session.ACCOUNT) return
+        if (_state.value.backupInFlight || _state.value.restoreInFlight) return
+        scope.launch {
+            sendEvent(SettingsEvent.LaunchOpenBackupFile)
+        }
+    }
+
+    fun onRestoreFileReadFailed() {
+        clearPendingRestoreData()
+        scope.launch {
+            sendEvent(SettingsEvent.ShowSnackbar(R.string.restore_error_read_failed))
+        }
+    }
+
+    fun onRestoreFileLoaded(fileName: String, bytes: ByteArray) {
+        clearPendingRestoreData()
+        if (!backupRepository.hasValidEnvelopeHeader(bytes)) {
+            bytes.fill(0)
+            scope.launch {
+                sendEvent(SettingsEvent.ShowSnackbar(R.string.restore_error_invalid_file))
+            }
+            return
+        }
+        pendingRestoreBytes = bytes
+        pendingRestoreFileName = fileName
+        _state.update {
+            it.copy(
+                restorePassphraseFileName = fileName,
+                restorePassphraseErrorRes = null,
+                restoreDecrypting = false,
+            )
+        }
+    }
+
+    fun onDismissRestorePassphraseDialog() {
+        if (_state.value.restoreDecrypting) return
+        clearPendingRestoreData()
+        _state.update {
+            it.copy(
+                restorePassphraseFileName = null,
+                restorePassphraseErrorRes = null,
+                restoreDecrypting = false,
+            )
+        }
+    }
+
+    fun onSubmitRestorePassphrase(passphrase: CharArray) {
+        val bytes = pendingRestoreBytes
+        val fileName = pendingRestoreFileName
+        if (bytes == null || fileName == null || _state.value.restoreDecrypting) {
+            passphrase.fill('\u0000')
+            return
+        }
+        _state.update { it.copy(restoreDecrypting = true, restorePassphraseErrorRes = null) }
+        scope.launch {
+            try {
+                when (val result = backupRepository.decryptBackup(bytes, passphrase)) {
+                    is BackupDecryptResult.Success -> {
+                        bytes.fill(0)
+                        pendingRestoreBytes = null
+                        pendingDecryptedBackup = result.backup
+                        val initialMode = if (result.backup.summary.isDifferentAccount) {
+                            RestoreMode.PREFERENCES_ONLY
+                        } else {
+                            RestoreMode.MERGE
+                        }
+                        _state.update {
+                            it.copy(
+                                restorePassphraseFileName = null,
+                                restorePassphraseErrorRes = null,
+                                restoreDecrypting = false,
+                                restorePreviewFileName = fileName,
+                                restorePreviewSummary = result.backup.summary,
+                                restoreSelectedMode = initialMode,
+                                restoreApplying = false,
+                            )
+                        }
+                    }
+                    BackupDecryptResult.WrongPassphrase -> {
+                        _state.update {
+                            it.copy(
+                                restoreDecrypting = false,
+                                restorePassphraseErrorRes = R.string.restore_error_wrong_passphrase,
+                            )
+                        }
+                    }
+                    BackupDecryptResult.InvalidFormat -> {
+                        clearPendingRestoreData()
+                        _state.update {
+                            it.copy(
+                                restorePassphraseFileName = null,
+                                restorePassphraseErrorRes = null,
+                                restoreDecrypting = false,
+                            )
+                        }
+                        sendEvent(SettingsEvent.ShowSnackbar(R.string.restore_error_invalid_file))
+                    }
+                }
+            } finally {
+                passphrase.fill('\u0000')
+            }
+        }
+    }
+
+    fun onSelectRestoreMode(mode: RestoreMode) {
+        if (_state.value.restoreApplying) return
+        val summary = _state.value.restorePreviewSummary ?: return
+        if (summary.isDifferentAccount) return
+        _state.update { it.copy(restoreSelectedMode = mode) }
+    }
+
+    fun onDismissRestorePreview() {
+        if (_state.value.restoreApplying) return
+        clearPendingRestoreData()
+        _state.update {
+            it.copy(
+                restorePreviewFileName = null,
+                restorePreviewSummary = null,
+                restoreApplying = false,
+            )
+        }
+    }
+
+    fun onConfirmRestore() {
+        val backup = pendingDecryptedBackup ?: return
+        if (_state.value.restoreApplying) return
+        val mode = if (backup.summary.isDifferentAccount) {
+            RestoreMode.PREFERENCES_ONLY
+        } else {
+            _state.value.restoreSelectedMode
+        }
+        _state.update { it.copy(restoreApplying = true, restoreInFlight = true) }
+        scope.launch {
+            try {
+                val result = backupRepository.applyRestore(backup, mode)
+                clearPendingRestoreData()
+                _state.update {
+                    it.copy(
+                        restorePreviewFileName = null,
+                        restorePreviewSummary = null,
+                        restoreApplying = false,
+                        restoreInFlight = false,
+                    )
+                }
+                val messageRes = when (result) {
+                    BackupRestoreResult.Restored -> R.string.restore_completed_snackbar
+                    BackupRestoreResult.NotSignedIn,
+                    BackupRestoreResult.Failed -> R.string.restore_error_failed
+                }
+                sendEvent(SettingsEvent.ShowSnackbar(messageRes))
+            } finally {
+                _state.update { it.copy(restoreApplying = false, restoreInFlight = false) }
+            }
+        }
+    }
+
+    fun clear() {
+        clearPendingBackupPassphrase()
+        clearPendingRestoreData()
+    }
+
+    private fun clearPendingBackupPassphrase() {
+        pendingBackupPassphrase?.fill('\u0000')
+        pendingBackupPassphrase = null
+    }
+
+    private fun clearPendingRestoreData() {
+        pendingRestoreBytes?.fill(0)
+        pendingRestoreBytes = null
+        pendingRestoreFileName = null
+        pendingDecryptedBackup = null
+    }
+}

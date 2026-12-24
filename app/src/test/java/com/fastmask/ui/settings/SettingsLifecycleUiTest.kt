@@ -77,6 +77,7 @@ class SettingsLifecycleUiTest {
             watchSettings = com.fastmask.testutil.FakeWatchSettings(),
             watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
             watchedMaskSyncScheduler = com.fastmask.testutil.FakeWatchedMaskSyncScheduler(),
+            settingsBackupRepository = com.fastmask.testutil.FakeSettingsBackupRepository(),
         )
         val lifecycleOwner = TestLifecycleOwner(Lifecycle.State.STARTED)
 

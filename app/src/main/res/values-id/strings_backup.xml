@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">Cadangkan pengaturan</string>
+    <string name="settings_backup_description">Simpan preferensi, pin, dan pantauan terenkripsi</string>
+    <string name="settings_restore_title">Pulihkan pengaturan</string>
+    <string name="settings_restore_description">Impor dari file cadangan terenkripsi</string>
+    <string name="backup_passphrase_dialog_title">Cadangkan pengaturan</string>
+    <string name="backup_passphrase_dialog_message">Pilih frasa sandi minimal 8 karakter untuk mengenkripsi cadangan Anda. FastMask tidak dapat memulihkan frasa sandi yang terlupa.</string>
+    <string name="backup_passphrase_label">Frasa sandi</string>
+    <string name="backup_passphrase_confirm_label">Konfirmasi frasa sandi</string>
+    <string name="backup_passphrase_show">Tampilkan frasa sandi</string>
+    <string name="backup_passphrase_hide">Sembunyikan frasa sandi</string>
+    <string name="backup_passphrase_error_short">Frasa sandi harus minimal 8 karakter</string>
+    <string name="backup_passphrase_error_mismatch">Frasa sandi tidak cocok</string>
+    <string name="backup_passphrase_continue">Pilih lokasi</string>
+    <string name="backup_saved_snackbar">Cadangan terenkripsi disimpan</string>
+    <string name="backup_failed_snackbar">Tidak dapat menyimpan cadangan terenkripsi</string>
+    <string name="restore_passphrase_dialog_title">Buka cadangan terenkripsi</string>
+    <string name="restore_passphrase_dialog_message">Masukkan frasa sandi yang digunakan untuk mengenkripsi file cadangan ini.</string>
+    <string name="restore_passphrase_unlock">Buka</string>
+    <string name="restore_error_wrong_passphrase">Frasa sandi salah atau file cadangan rusak</string>
+    <string name="restore_error_invalid_file">File yang dipilih bukan cadangan FastMask yang valid</string>
+    <string name="restore_error_read_failed">Tidak dapat membaca file cadangan yang dipilih</string>
+    <string name="restore_error_failed">Tidak dapat memulihkan pengaturan dari cadangan</string>
+    <string name="restore_completed_snackbar">Pengaturan dipulihkan</string>
+    <string name="restore_sheet_title">Pulihkan cadangan terenkripsi</string>
+    <string name="restore_sheet_subtitle">%1$s · %2$s</string>
+    <string name="restore_summary_pinned">%1$d disematkan</string>
+    <string name="restore_summary_watched">%1$d dipantau</string>
+    <string name="restore_summary_preferences">%1$d preferensi</string>
+    <string name="restore_mode_merge_title">Gabungkan dengan yang ada</string>
+    <string name="restore_mode_merge_description">Pertahankan pin dan pantauan saat ini, lalu tambahkan item dari cadangan ini.</string>
+    <string name="restore_mode_replace_title">Ganti yang ada</string>
+    <string name="restore_mode_replace_description">Timpa pin, pantauan, dan preferensi lokal dengan cadangan ini.</string>
+    <string name="restore_different_account_title">Akun Fastmail berbeda</string>
+    <string name="restore_different_account_message">Cadangan ini milik akun Fastmail lain. Mask yang disematkan dan dipantau tidak akan dipulihkan, tetapi Anda tetap dapat memulihkan preferensi umum.</string>
+    <string name="restore_api_token_notice">Token API tidak pernah disimpan dalam cadangan. Sesi masuk Anda saat ini tetap aktif.</string>
+    <string name="restore_action_confirm">Pulihkan</string>
+    <string name="restore_action_preferences_only">Pulihkan preferensi</string>
+</resources>

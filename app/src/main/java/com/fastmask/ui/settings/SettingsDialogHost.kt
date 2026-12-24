@@ -241,4 +241,37 @@ internal fun SettingsDialogHost(
             icon = Icons.Outlined.Notifications,
         )
     }
+
+    val backupState = state.backupRestore
+    if (backupState.showBackupPassphraseDialog) {
+        BackupPassphraseDialog(
+            onConfirm = { onAction(SettingsAction.SubmitBackupPassphrase(it)) },
+            onDismiss = { onAction(SettingsAction.DismissBackupPassphraseDialog) },
+        )
+    }
+
+    val restoreFileName = backupState.restorePassphraseFileName
+    if (restoreFileName != null) {
+        RestorePassphraseDialog(
+            fileName = restoreFileName,
+            errorRes = backupState.restorePassphraseErrorRes,
+            isDecrypting = backupState.restoreDecrypting,
+            onConfirm = { onAction(SettingsAction.SubmitRestorePassphrase(it)) },
+            onDismiss = { onAction(SettingsAction.DismissRestorePassphraseDialog) },
+        )
+    }
+
+    val previewSummary = backupState.restorePreviewSummary
+    val previewFileName = backupState.restorePreviewFileName
+    if (previewSummary != null && previewFileName != null) {
+        RestoreBackupBottomSheet(
+            fileName = previewFileName,
+            summary = previewSummary,
+            selectedMode = backupState.restoreSelectedMode,
+            isApplying = backupState.restoreApplying,
+            onSelectMode = { onAction(SettingsAction.SelectRestoreMode(it)) },
+            onConfirm = { onAction(SettingsAction.ConfirmRestore) },
+            onDismiss = { onAction(SettingsAction.DismissRestorePreview) },
+        )
+    }
 }

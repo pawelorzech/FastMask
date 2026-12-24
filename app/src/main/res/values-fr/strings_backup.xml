@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">Sauvegarder les paramètres</string>
+    <string name="settings_backup_description">Enregistrer préférences, épingles et suivis chiffrés</string>
+    <string name="settings_restore_title">Restaurer les paramètres</string>
+    <string name="settings_restore_description">Importer depuis un fichier de sauvegarde chiffré</string>
+    <string name="backup_passphrase_dialog_title">Sauvegarder les paramètres</string>
+    <string name="backup_passphrase_dialog_message">Choisissez une phrase secrète d’au moins 8 caractères pour chiffrer votre sauvegarde. FastMask ne peut pas récupérer une phrase oubliée.</string>
+    <string name="backup_passphrase_label">Phrase secrète</string>
+    <string name="backup_passphrase_confirm_label">Confirmer la phrase secrète</string>
+    <string name="backup_passphrase_show">Afficher la phrase secrète</string>
+    <string name="backup_passphrase_hide">Masquer la phrase secrète</string>
+    <string name="backup_passphrase_error_short">La phrase secrète doit contenir au moins 8 caractères</string>
+    <string name="backup_passphrase_error_mismatch">Les phrases secrètes ne correspondent pas</string>
+    <string name="backup_passphrase_continue">Choisir l’emplacement</string>
+    <string name="backup_saved_snackbar">Sauvegarde chiffrée enregistrée</string>
+    <string name="backup_failed_snackbar">Impossible d’enregistrer la sauvegarde chiffrée</string>
+    <string name="restore_passphrase_dialog_title">Déverrouiller la sauvegarde chiffrée</string>
+    <string name="restore_passphrase_dialog_message">Saisissez la phrase secrète utilisée pour chiffrer ce fichier de sauvegarde.</string>
+    <string name="restore_passphrase_unlock">Déverrouiller</string>
+    <string name="restore_error_wrong_passphrase">Phrase secrète incorrecte ou fichier de sauvegarde corrompu</string>
+    <string name="restore_error_invalid_file">Le fichier sélectionné n’est pas une sauvegarde FastMask valide</string>
+    <string name="restore_error_read_failed">Impossible de lire le fichier de sauvegarde sélectionné</string>
+    <string name="restore_error_failed">Impossible de restaurer les paramètres depuis la sauvegarde</string>
+    <string name="restore_completed_snackbar">Paramètres restaurés</string>
+    <string name="restore_sheet_title">Restaurer la sauvegarde chiffrée</string>
+    <string name="restore_sheet_subtitle">%1$s · %2$s</string>
+    <string name="restore_summary_pinned">%1$d épinglés</string>
+    <string name="restore_summary_watched">%1$d suivis</string>
+    <string name="restore_summary_preferences">%1$d préférences</string>
+    <string name="restore_mode_merge_title">Fusionner avec l’existant</string>
+    <string name="restore_mode_merge_description">Conserver les épingles et suivis actuels et ajouter ceux de cette sauvegarde.</string>
+    <string name="restore_mode_replace_title">Remplacer l’existant</string>
+    <string name="restore_mode_replace_description">Écraser les épingles, suivis et préférences locaux avec cette sauvegarde.</string>
+    <string name="restore_different_account_title">Compte Fastmail différent</string>
+    <string name="restore_different_account_message">Cette sauvegarde appartient à un autre compte Fastmail. Les masques épinglés et suivis ne seront pas restaurés, mais vous pouvez restaurer les préférences générales.</string>
+    <string name="restore_api_token_notice">Les jetons API ne sont jamais stockés dans les sauvegardes. Votre connexion actuelle reste active.</string>
+    <string name="restore_action_confirm">Restaurer</string>
+    <string name="restore_action_preferences_only">Restaurer les préférences</string>
+</resources>

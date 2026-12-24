@@ -3,6 +3,8 @@ package com.fastmask.ui.settings
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
@@ -14,11 +16,14 @@ import com.fastmask.ui.pro.style
 
 @Composable
 internal fun SettingsPrivacyDataSection(
+    isDemo: Boolean,
     monetizationEnabled: Boolean,
     isPro: Boolean,
     appLockEnabled: Boolean?,
     crashReportingEnabled: Boolean?,
     exportInFlight: Boolean,
+    backupInFlight: Boolean,
+    restoreInFlight: Boolean,
     onAction: (SettingsAction) -> Unit,
     onOpenDialog: (SettingsDialog) -> Unit,
 ) {
@@ -89,26 +94,56 @@ internal fun SettingsPrivacyDataSection(
         }
     }
 
-    if (monetizationEnabled) {
+    if (!isDemo || monetizationEnabled) {
         SettingsSection(title = stringResource(R.string.settings_data_section)) {
-            add { index, count ->
-                SettingsRow(
-                    index = index,
-                    count = count,
-                    label = stringResource(R.string.settings_export_title),
-                    supporting = if (isPro) {
-                        stringResource(R.string.settings_export_description)
-                    } else {
-                        stringResource(R.string.pro_feature_locked)
-                    },
-                    leading = { Icon(ProFeature.EXPORT.style.icon, contentDescription = null) },
-                    trailing = {
-                        if (isPro) ChevronIcon() else Icon(Icons.Filled.Lock, contentDescription = null)
-                    },
-                    showProgress = exportInFlight,
-                    progressDescription = stringResource(R.string.state_working),
-                    onClick = { onAction(SettingsAction.RequestExport) },
-                )
+            if (!isDemo) {
+                add { index, count ->
+                    SettingsRow(
+                        index = index,
+                        count = count,
+                        label = stringResource(R.string.settings_backup_title),
+                        supporting = stringResource(R.string.settings_backup_description),
+                        leading = { Icon(Icons.Outlined.Lock, contentDescription = null) },
+                        trailing = { ChevronIcon() },
+                        showProgress = backupInFlight,
+                        progressDescription = stringResource(R.string.state_working),
+                        onClick = { onAction(SettingsAction.RequestBackup) },
+                    )
+                }
+                add { index, count ->
+                    SettingsRow(
+                        index = index,
+                        count = count,
+                        label = stringResource(R.string.settings_restore_title),
+                        supporting = stringResource(R.string.settings_restore_description),
+                        leading = { Icon(Icons.Outlined.Restore, contentDescription = null) },
+                        trailing = { ChevronIcon() },
+                        showProgress = restoreInFlight,
+                        progressDescription = stringResource(R.string.state_working),
+                        onClick = { onAction(SettingsAction.RequestRestore) },
+                    )
+                }
+            }
+            if (monetizationEnabled) {
+                add { index, count ->
+                    SettingsRow(
+                        index = index,
+                        count = count,
+                        label = stringResource(R.string.settings_export_title),
+                        supporting = if (isPro) {
+                            stringResource(R.string.settings_export_description)
+                        } else {
+                            stringResource(R.string.pro_feature_locked)
+                        },
+                        leading = { Icon(ProFeature.EXPORT.style.icon, contentDescription = null) },
+                        trailing = {
+                            if (isPro) ChevronIcon() else Icon(Icons.Filled.Lock, contentDescription = null)
+                        },
+                        showProgress = exportInFlight,
+                        progressDescription = stringResource(R.string.state_working),
+                        onClick = { onAction(SettingsAction.RequestExport) },
+                    )
+                }
             }
         }
     }

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">Esegui backup impostazioni</string>
+    <string name="settings_backup_description">Salva preferenze, pin e monitoraggi crittografati</string>
+    <string name="settings_restore_title">Ripristina impostazioni</string>
+    <string name="settings_restore_description">Importa da un file di backup crittografato</string>
+    <string name="backup_passphrase_dialog_title">Esegui backup impostazioni</string>
+    <string name="backup_passphrase_dialog_message">Scegli una passphrase di almeno 8 caratteri per crittografare il backup. FastMask non può recuperare una passphrase dimenticata.</string>
+    <string name="backup_passphrase_label">Passphrase</string>
+    <string name="backup_passphrase_confirm_label">Conferma passphrase</string>
+    <string name="backup_passphrase_show">Mostra passphrase</string>
+    <string name="backup_passphrase_hide">Nascondi passphrase</string>
+    <string name="backup_passphrase_error_short">La passphrase deve contenere almeno 8 caratteri</string>
+    <string name="backup_passphrase_error_mismatch">Le passphrase non corrispondono</string>
+    <string name="backup_passphrase_continue">Scegli posizione</string>
+    <string name="backup_saved_snackbar">Backup crittografato salvato</string>
+    <string name="backup_failed_snackbar">Impossibile salvare il backup crittografato</string>
+    <string name="restore_passphrase_dialog_title">Sblocca backup crittografato</string>
+    <string name="restore_passphrase_dialog_message">Inserisci la passphrase utilizzata per crittografare questo file di backup.</string>
+    <string name="restore_passphrase_unlock">Sblocca</string>
+    <string name="restore_error_wrong_passphrase">Passphrase errata o file di backup danneggiato</string>
+    <string name="restore_error_invalid_file">Il file selezionato non è un backup FastMask valido</string>
+    <string name="restore_error_read_failed">Impossibile leggere il file di backup selezionato</string>
+    <string name="restore_error_failed">Impossibile ripristinare le impostazioni dal backup</string>
+    <string name="restore_completed_snackbar">Impostazioni ripristinate</string>
+    <string name="restore_sheet_title">Ripristina backup crittografato</string>
+    <string name="restore_sheet_subtitle">%1$s · %2$s</string>
+    <string name="restore_summary_pinned">%1$d fissati</string>
+    <string name="restore_summary_watched">%1$d monitorati</string>
+    <string name="restore_summary_preferences">%1$d preferenze</string>
+    <string name="restore_mode_merge_title">Unisci con i dati attuali</string>
+    <string name="restore_mode_merge_description">Mantieni pin e monitoraggi esistenti e aggiungi gli elementi di questo backup.</string>
+    <string name="restore_mode_replace_title">Sostituisci i dati attuali</string>
+    <string name="restore_mode_replace_description">Sovrascrivi pin, monitoraggi e preferenze locali con questo backup.</string>
+    <string name="restore_different_account_title">Account Fastmail diverso</string>
+    <string name="restore_different_account_message">Questo backup appartiene a un altro account Fastmail. I mask fissati e monitorati non verranno ripristinati, ma puoi comunque ripristinare le preferenze generali.</string>
+    <string name="restore_api_token_notice">I token API non vengono mai salvati nei backup. Il tuo accesso attuale resta attivo.</string>
+    <string name="restore_action_confirm">Ripristina</string>
+    <string name="restore_action_preferences_only">Ripristina preferenze</string>
+</resources>

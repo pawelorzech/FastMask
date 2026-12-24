@@ -78,6 +78,35 @@ fun SettingsScreen(
         contract = ActivityResultContracts.RequestPermission(),
     ) { viewModel.onAction(SettingsAction.NotificationPermissionResult) }
 
+    val createBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE),
+    ) { uri ->
+        if (uri == null) {
+            viewModel.onAction(SettingsAction.BackupDestinationCancelled)
+        } else {
+            viewModel.onAction(
+                SettingsAction.BackupDestinationSelected { bytes ->
+                    writeBackupBytesToUri(context, uri, bytes)
+                },
+            )
+        }
+    }
+
+    val openBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val loaded = readBackupFromUri(context, uri)
+                if (loaded != null) {
+                    viewModel.onAction(SettingsAction.RestoreFileLoaded(loaded.first, loaded.second))
+                } else {
+                    viewModel.onAction(SettingsAction.RestoreFileReadFailed)
+                }
+            }
+        }
+    }
+
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -110,6 +139,25 @@ fun SettingsScreen(
                         launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
                     }
                 }
+                is SettingsEvent.LaunchCreateBackupFile -> {
+                    runCatching { createBackupLauncher.launch(event.suggestedFileName) }
+                        .onFailure {
+                            viewModel.onAction(SettingsAction.BackupDestinationCancelled)
+                            launch {
+                                snackbarHostState.showSnackbar(resources.getString(R.string.backup_failed_snackbar))
+                            }
+                        }
+                }
+                is SettingsEvent.LaunchOpenBackupFile -> {
+                    runCatching { openBackupLauncher.launch(BACKUP_OPEN_MIME_TYPES) }
+                        .onFailure {
+                            launch {
+                                snackbarHostState.showSnackbar(resources.getString(R.string.restore_error_read_failed))
+                            }
+                        }
+                }
+                is SettingsEvent.ShowSnackbar ->
+                    launch { snackbarHostState.showSnackbar(resources.getString(event.messageRes)) }
             }
         }
     }
@@ -223,11 +271,14 @@ internal fun SettingsContent(
                 onOpenDialog = { activeDialog = it },
             )
             SettingsPrivacyDataSection(
+                isDemo = state.isDemo,
                 monetizationEnabled = monetizationEnabled,
                 isPro = state.isPro,
                 appLockEnabled = state.appLockEnabled,
                 crashReportingEnabled = state.crashReportingEnabled,
                 exportInFlight = state.exportInFlight,
+                backupInFlight = state.backupRestore.backupInFlight,
+                restoreInFlight = state.backupRestore.restoreInFlight,
                 onAction = onAction,
                 onOpenDialog = { activeDialog = it },
             )
