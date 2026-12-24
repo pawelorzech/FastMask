@@ -581,4 +581,167 @@ class AppLockGateTest {
         assertTrue(aboveTimeoutNewProcess.locked)
         assertTrue(aboveTimeoutNewProcess.autoPromptPending)
     }
+
+    @Test
+    fun `fresh Activity restore does not clear another Activity's background grace marker`() {
+        var now = 10_000L
+        val processState = ProcessLockState()
+        var unlockA: (() -> Unit)? = null
+        val gateA = AppLockGate(
+            launcher = { _, _, onSuccess, _, onFinished ->
+                unlockA = {
+                    onSuccess()
+                    onFinished()
+                }
+                true
+            },
+            nowMillis = { now },
+            processState = processState,
+        )
+
+        // A launches locked, user unlocks A, then backgrounds A.
+        gateA.restore(savedInstanceState = null, lockAtLaunch = true, timeoutMillis = 60_000L)
+        gateA.consumeAutoPrompt(activity, "Unlock")
+        unlockA?.invoke()
+        gateA.onUnlockAnimationFinished()
+        assertFalse(gateA.locked)
+
+        gateA.onStopped(timeoutMillis = 60_000L)
+        assertFalse(gateA.locked)
+
+        // Fresh standard-mode Activity B (e.g. SHARE / PROCESS_TEXT) launches and restores.
+        now += 10_000L
+        val gateB = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        gateB.restore(savedInstanceState = null, lockAtLaunch = true, timeoutMillis = 60_000L)
+        assertTrue(gateB.locked)
+        assertTrue(gateB.autoPromptPending)
+
+        // Grace period for A expires (60s total since A stopped); returning to A must lock.
+        now += 50_000L
+        gateA.onStarted(timeoutMillis = 60_000L)
+        assertTrue(gateA.locked)
+        assertTrue(gateA.autoPromptPending)
+    }
+
+    @Test
+    fun `fresh Activity restore preserves another Activity's unexpired grace period`() {
+        var now = 10_000L
+        val processState = ProcessLockState()
+        val gateA = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        gateA.restore(savedInstanceState = null, lockAtLaunch = false, timeoutMillis = 60_000L)
+        gateA.onStopped(timeoutMillis = 60_000L)
+
+        // Fresh Activity B launches and finishes while A is still within grace.
+        now += 15_000L
+        val gateB = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        gateB.restore(savedInstanceState = null, lockAtLaunch = true, timeoutMillis = 60_000L)
+        gateB.onDestroyed()
+        assertTrue(gateB.locked)
+
+        // Returning to A before 60s keeps A unlocked.
+        now += 30_000L // 45s total since A stopped
+        gateA.onStarted(timeoutMillis = 60_000L)
+        assertFalse(gateA.locked)
+        assertFalse(gateA.autoPromptPending)
+    }
+
+    @Test
+    fun `multiple stopped Activities track independent grace timers`() {
+        var now = 10_000L
+        val processState = ProcessLockState()
+        val gateA = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        gateA.restore(savedInstanceState = null, lockAtLaunch = false, timeoutMillis = 60_000L)
+        gateA.onStopped(timeoutMillis = 60_000L)
+
+        now += 40_000L
+        val gateB = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        gateB.restore(savedInstanceState = null, lockAtLaunch = false, timeoutMillis = 60_000L)
+        gateB.onStopped(timeoutMillis = 60_000L)
+
+        // 65s since A stopped (expired), 25s since B stopped (still within grace).
+        now += 25_000L
+        gateA.onStarted(timeoutMillis = 60_000L)
+        gateB.onStarted(timeoutMillis = 60_000L)
+
+        assertTrue(gateA.locked)
+        assertTrue(gateA.autoPromptPending)
+        assertFalse(gateB.locked)
+        assertFalse(gateB.autoPromptPending)
+    }
+
+    @Test
+    fun `fresh Activity restore does not break same-process recreation timeout for another Activity`() {
+        var now = 10_000L
+        val processState = ProcessLockState()
+        val gateA = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        gateA.restore(savedInstanceState = null, lockAtLaunch = false, timeoutMillis = 60_000L)
+        val bundleA = fakeBundle()
+        gateA.save(bundleA, isChangingConfigurations = false)
+        gateA.onStopped(timeoutMillis = 60_000L)
+
+        // Fresh Activity B launches in the same process while A is destroyed in background.
+        now += 10_000L
+        val gateB = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        gateB.restore(savedInstanceState = null, lockAtLaunch = true, timeoutMillis = 60_000L)
+
+        // Recreating A after grace expiry must lock.
+        now += 55_000L // 65s since A stopped
+        val recreatedA = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        recreatedA.restore(savedInstanceState = bundleA, lockAtLaunch = true, timeoutMillis = 60_000L)
+
+        assertTrue(recreatedA.locked)
+        assertTrue(recreatedA.autoPromptPending)
+    }
+
+    @Test
+    fun `same-process bundle without instance identity fails closed`() {
+        val processState = ProcessLockState()
+        val malformedBundle = fakeBundle().apply {
+            putBoolean(AppLockGate.KEY_LOCKED, false)
+            putString(AppLockGate.KEY_PROCESS_TOKEN, processState.processToken)
+            putBoolean(AppLockGate.KEY_CONFIG_CHANGE, true)
+        }
+        val gate = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { 10_000L },
+            processState = processState,
+        )
+
+        gate.restore(savedInstanceState = malformedBundle, lockAtLaunch = true, timeoutMillis = 60_000L)
+
+        assertTrue(gate.locked)
+        assertTrue(gate.autoPromptPending)
+    }
 }

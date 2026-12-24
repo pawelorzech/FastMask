@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.fragment.app.FragmentActivity
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 internal fun interface UnlockPromptLauncher {
     fun show(
@@ -26,8 +27,25 @@ internal class ProcessLockState(
         data object Relocked : BackgroundMarker
     }
 
-    @Volatile
-    var backgroundMarker: BackgroundMarker? = null
+    private val markers = ConcurrentHashMap<String, BackgroundMarker>()
+
+    fun recordBackgroundedIfAbsent(instanceId: String, atMillis: Long) {
+        markers.putIfAbsent(instanceId, BackgroundMarker.Backgrounded(atMillis))
+    }
+
+    fun markRelocked(instanceId: String) {
+        markers[instanceId] = BackgroundMarker.Relocked
+    }
+
+    fun consumeMarker(instanceId: String): BackgroundMarker? = markers.remove(instanceId)
+
+    fun clearMarker(instanceId: String) {
+        markers.remove(instanceId)
+    }
+
+    fun clearAllForTest() {
+        markers.clear()
+    }
 }
 
 class AppLockGate internal constructor(
@@ -62,15 +80,22 @@ class AppLockGate internal constructor(
     private var stoppedBeforeRestore = false
 
     /**
+     * Per-Activity-instance identity persisted across recreation so multiple standard-mode
+     * MainActivity instances (e.g. fresh SHARE / PROCESS_TEXT) never overwrite or clear
+     * each other's background grace marker.
+     */
+    private var instanceId: String = UUID.randomUUID().toString()
+
+    /**
      * Only a bundle from this process is trusted: below API 28 onSaveInstanceState runs
      * before onStop, so a bundle from a process that later died in the background still
      * says "unlocked" from before the ON_STOP re-lock.
      *
      * Within the same process, a stopped Activity destroyed by the OS also carries an
      * unlocked bundle when a positive timeout is active. An authoritative process-scoped
-     * monotonic background marker is checked here against [timeoutMillis]; without that
-     * marker, only a genuine configuration change (rotation/fold) may trust an unlocked
-     * bundle — any uncertain recreation fails closed.
+     * monotonic background marker keyed by [instanceId] is checked here against [timeoutMillis];
+     * without that marker, only a genuine configuration change (rotation/fold) may trust an
+     * unlocked bundle — any uncertain recreation fails closed.
      */
     fun restore(
         savedInstanceState: Bundle?,
@@ -79,20 +104,31 @@ class AppLockGate internal constructor(
     ) {
         restored = true
         val sameProcess = savedInstanceState?.getString(KEY_PROCESS_TOKEN) == processState.processToken
+        val savedInstanceId = if (sameProcess) {
+            savedInstanceState?.getString(KEY_INSTANCE_ID)
+        } else {
+            null
+        }
         // A real backgrounding already happened while startup was still running, and the
         // bundle (written while unlocked) predates it: fail closed to the launch decision
-        // and preserve the process marker while this Activity remains stopped.
+        // and preserve this gate's marker while this Activity remains stopped.
         if (savedInstanceState == null || !sameProcess || stoppedBeforeRestore) {
-            if (!stoppedBeforeRestore) {
-                processState.backgroundMarker = null
+            if (savedInstanceId != null) {
+                processState.clearMarker(savedInstanceId)
             }
             locked = lockAtLaunch
             autoPromptPending = locked
             return
         }
 
-        val marker = processState.backgroundMarker
-        processState.backgroundMarker = null
+        if (savedInstanceId == null) {
+            locked = savedInstanceState.getBoolean(KEY_LOCKED, lockAtLaunch) || lockAtLaunch
+            autoPromptPending = locked
+            return
+        }
+
+        instanceId = savedInstanceId
+        val marker = processState.consumeMarker(savedInstanceId)
 
         val savedLocked = savedInstanceState.getBoolean(KEY_LOCKED, lockAtLaunch)
         val isConfigChange = savedInstanceState.getBoolean(KEY_CONFIG_CHANGE, false)
@@ -117,6 +153,7 @@ class AppLockGate internal constructor(
         outState.putBoolean(KEY_LOCKED, locked && !unlocked)
         outState.putString(KEY_PROCESS_TOKEN, processState.processToken)
         outState.putBoolean(KEY_CONFIG_CHANGE, isChangingConfigurations)
+        outState.putString(KEY_INSTANCE_ID, instanceId)
     }
 
     /**
@@ -127,15 +164,15 @@ class AppLockGate internal constructor(
     fun onStopped(timeoutMillis: Long = 0L) {
         if (!restored) {
             stoppedBeforeRestore = true
-            processState.backgroundMarker = ProcessLockState.BackgroundMarker.Relocked
+            processState.markRelocked(instanceId)
             return
         }
         if (!locked || unlocked) {
             if (timeoutMillis <= 0L) {
                 relock()
-                processState.backgroundMarker = ProcessLockState.BackgroundMarker.Relocked
-            } else if (processState.backgroundMarker == null) {
-                processState.backgroundMarker = ProcessLockState.BackgroundMarker.Backgrounded(nowMillis())
+                processState.markRelocked(instanceId)
+            } else {
+                processState.recordBackgroundedIfAbsent(instanceId, nowMillis())
             }
         } else if (timeoutMillis <= 0L) {
             relock()
@@ -148,8 +185,7 @@ class AppLockGate internal constructor(
      */
     fun onStarted(timeoutMillis: Long) {
         if (!restored) return
-        val marker = processState.backgroundMarker ?: return
-        processState.backgroundMarker = null
+        val marker = processState.consumeMarker(instanceId) ?: return
         if (locked && !unlocked) return
         val shouldRelock = when (marker) {
             ProcessLockState.BackgroundMarker.Relocked -> true
@@ -160,8 +196,16 @@ class AppLockGate internal constructor(
         }
     }
 
+    /**
+     * Clears this instance's marker when the Activity is permanently finishing so abandoned
+     * instances do not accumulate entries in [ProcessLockState].
+     */
+    fun onDestroyed() {
+        processState.clearMarker(instanceId)
+    }
+
     fun relock() {
-        processState.backgroundMarker = null
+        processState.clearMarker(instanceId)
         unlocked = false
         locked = true
         // System credential UI (e.g. device PIN) triggers ON_STOP; do not re-arm while
@@ -187,13 +231,13 @@ class AppLockGate internal constructor(
             activity = activity,
             title = title,
             onSuccess = {
-                processState.backgroundMarker = null
+                processState.clearMarker(instanceId)
                 unlocked = true
             },
             // The device can no longer authenticate at all (screen lock
             // removed): open rather than brick, as on a device without a lock.
             onUnavailable = {
-                processState.backgroundMarker = null
+                processState.clearMarker(instanceId)
                 locked = false
             },
             onFinished = { promptShowing = false },
@@ -220,11 +264,12 @@ class AppLockGate internal constructor(
         const val KEY_LOCKED = "fastmask_locked"
         const val KEY_PROCESS_TOKEN = "fastmask_process_token"
         const val KEY_CONFIG_CHANGE = "fastmask_config_change"
+        const val KEY_INSTANCE_ID = "fastmask_lock_instance_id"
 
         val defaultProcessState = ProcessLockState()
 
         fun resetDefaultProcessStateForTest() {
-            defaultProcessState.backgroundMarker = null
+            defaultProcessState.clearAllForTest()
         }
     }
 }

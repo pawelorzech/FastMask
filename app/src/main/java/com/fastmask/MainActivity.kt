@@ -211,6 +211,10 @@ class MainActivity : AppCompatActivity() {
         // backgrounding counts. Before restore() the lock preference is not known yet, so the
         // gate just remembers the stop and restore() then ignores the bundle (lockAtLaunch rules).
         lifecycle.addObserver(LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_DESTROY) {
+                if (isFinishing) lockGate.onDestroyed()
+                return@LifecycleEventObserver
+            }
             // Unknown (null, before the first composition) counts as enabled: fail closed.
             if (appLockEnabledNow == false) return@LifecycleEventObserver
             when (event) {
