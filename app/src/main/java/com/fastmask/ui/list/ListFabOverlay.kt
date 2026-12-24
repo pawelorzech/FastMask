@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +27,7 @@ internal fun BoxScope.ListFabAndSortOverlay(
     onDismissSortSheet: () -> Unit,
     hygieneSheetVisible: Boolean,
     onDismissHygieneSheet: () -> Unit,
+    hygieneSnackbarHostState: SnackbarHostState,
     queryActions: ListQueryActions,
     rowActions: ListRowActions,
     selectionActions: ListSelectionActions,
@@ -70,8 +72,11 @@ internal fun BoxScope.ListFabAndSortOverlay(
             report = uiState.hygieneReport,
             isBulkUpdating = uiState.isBulkUpdating,
             isOffline = uiState.cachedAt != null,
+            selectedBucket = uiState.selectedHygieneBucket,
+            onSelectBucket = chromeActions.onSelectHygieneBucket,
+            snackbarHostState = hygieneSnackbarHostState,
             pendingMutationIds = uiState.pendingMutationIds,
-            onOpenMask = rowActions.onOpen,
+            onOpenMask = chromeActions.onOpenHygieneMask ?: rowActions.onOpen,
             onBulkDisable = { ids -> selectionActions.onBulkDisableMasks?.invoke(ids) },
             onBulkArchive = { ids -> selectionActions.onBulkArchiveMasks?.invoke(ids) },
             onDismiss = onDismissHygieneSheet,

@@ -1,5 +1,6 @@
 package com.fastmask.data.repository
 
+import com.fastmask.core.sha256Hex
 import com.fastmask.data.api.FastmailEndpoints
 import com.fastmask.data.api.JmapApi
 import com.fastmask.data.api.JmapRequest
@@ -48,16 +49,21 @@ import io.mockk.verify
 import java.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertFalse
 import org.junit.Test
+import kotlin.system.measureNanoTime
 
 /** DTO → domain mapping: dates, states, delta sync, and the not-authenticated guard. */
 class MaskedEmailRepositoryImplTest {
@@ -707,9 +713,363 @@ class MaskedEmailRepositoryImplTest {
         val result = repo.getMaskedEmails().getOrThrow()
 
         assertEquals(existing, result)
+        assertSame(existing, result)
         assertEquals("s10", lastSynced?.jmapState)
+        assertEquals(true, lastSynced?.unchanged)
         coVerify(exactly = 1) { jmapApi.getMaskedEmailChanges("tok", "s10") }
         coVerify(exactly = 0) { jmapApi.getMaskedEmailsWithState(any()) }
+    }
+
+    @Test
+    fun `delta sync with empty mask changes but changed or blank jmapState marks unchanged false`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        val existing = listOf(domainMask("m1"), domainMask("m2"))
+        cachedSnapshot = CachedSnapshotState(
+            masks = CachedMasks(masks = existing, cachedAt = Instant.EPOCH),
+            jmapState = "s10",
+        )
+        coEvery { jmapApi.getMaskedEmailChanges("tok", "s10") } returns Result.success(
+            MaskedEmailChangesResult.Delta(
+                changes = MaskedEmailChangesResponse(
+                    oldState = "s10",
+                    newState = "s11",
+                    hasMoreChanges = false,
+                ),
+                created = emptyList(),
+                updated = emptyList(),
+            ),
+        )
+
+        val advancedResult = repo.getMaskedEmails().getOrThrow()
+
+        assertSame(existing, advancedResult)
+        assertEquals("s11", lastSynced?.jmapState)
+        assertEquals(false, lastSynced?.unchanged)
+
+        coEvery { jmapApi.getMaskedEmailChanges("tok", "s10") } returns Result.success(
+            MaskedEmailChangesResult.Delta(
+                changes = MaskedEmailChangesResponse(
+                    oldState = "s10",
+                    newState = "",
+                    hasMoreChanges = false,
+                ),
+                created = emptyList(),
+                updated = emptyList(),
+            ),
+        )
+
+        val blankStateResult = repo.getMaskedEmails().getOrThrow()
+
+        assertSame(existing, blankStateResult)
+        assertNull(lastSynced?.jmapState)
+        assertEquals(false, lastSynced?.unchanged)
+    }
+
+    @Test
+    fun `benchmark 500-mask empty delta sync skips encryption while updating freshness`() = runBlocking {
+        val totalMasks = 500
+        val iterations = 10
+        val tempDir = Files.createTempDirectory("fastmask-empty-delta-bench").toFile()
+        val benchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val encryptCount = AtomicInteger(0)
+            val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+            val delegateCrypto = AesGcmEnvelopeCipher(keyProvider = { key })
+            val countingCrypto = object : AesGcmCrypto {
+                override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray {
+                    encryptCount.incrementAndGet()
+                    return delegateCrypto.encrypt(plaintext, associatedData)
+                }
+
+                override fun decrypt(envelope: ByteArray, associatedData: ByteArray): ByteArray =
+                    delegateCrypto.decrypt(envelope, associatedData)
+
+                override fun hasEnvelopeHeader(bytes: ByteArray): Boolean =
+                    delegateCrypto.hasEnvelopeHeader(bytes)
+            }
+            val failingLegacy = object : LegacyCacheReader {
+                override fun readBytes(file: File): ByteArray =
+                    throw GeneralSecurityException("No legacy file")
+            }
+            val realCache = MaskedEmailCache(
+                filesDirProvider = { tempDir },
+                appScope = benchScope,
+                ioDispatcher = Dispatchers.IO,
+                crypto = countingCrypto,
+                legacyReader = failingLegacy,
+            )
+
+            val service = object : JmapService {
+                override suspend fun getSession(url: String, authHeader: String): JmapSession = JmapSession(
+                    apiUrl = "https://api.fastmail.com/jmap/api/",
+                    primaryAccounts = mapOf(FastmailEndpoints.MASKED_EMAIL_CAPABILITY to "acc-1"),
+                    accounts = emptyMap(),
+                )
+
+                override suspend fun executeMethod(
+                    url: String,
+                    authHeader: String,
+                    request: JmapRequest,
+                ): JmapResponse {
+                    val responses = request.methodCalls.map { call ->
+                        val name = (call[0] as JsonPrimitive).content
+                        val callId = (call[2] as JsonPrimitive).content
+                        when (name) {
+                            "MaskedEmail/get" -> {
+                                val args = call[1] as kotlinx.serialization.json.JsonObject
+                                val isDeltaRef = "#ids" in args
+                                buildJsonArray {
+                                    add(JsonPrimitive("MaskedEmail/get"))
+                                    add(buildJsonObject {
+                                        put("accountId", "acc-1")
+                                        put("state", "s1")
+                                        put("list", buildJsonArray {
+                                            if (!isDeltaRef) {
+                                                for (i in 1..totalMasks) {
+                                                    add(buildJsonObject {
+                                                        put("id", "m$i")
+                                                        put("email", "m$i@fastmail.com")
+                                                        put("state", "enabled")
+                                                        put("forDomain", "https://example$i.com")
+                                                        put("description", "mask description $i")
+                                                    })
+                                                }
+                                            }
+                                        })
+                                    })
+                                    add(JsonPrimitive(callId))
+                                }
+                            }
+                            "MaskedEmail/changes" -> buildJsonArray {
+                                add(JsonPrimitive("MaskedEmail/changes"))
+                                add(buildJsonObject {
+                                    put("accountId", "acc-1")
+                                    put("oldState", "s1")
+                                    put("newState", "s1")
+                                    put("hasMoreChanges", false)
+                                    put("created", buildJsonArray {})
+                                    put("updated", buildJsonArray {})
+                                    put("destroyed", buildJsonArray {})
+                                })
+                                add(JsonPrimitive(callId))
+                            }
+                            else -> error("Unexpected JMAP method: $name")
+                        }
+                    }
+                    return JmapResponse(methodResponses = responses)
+                }
+            }
+
+            val realApi = JmapApi(
+                service,
+                Json { ignoreUnknownKeys = true; isLenient = true; explicitNulls = false },
+            )
+            every { tokenStorage.getToken() } returns "tok"
+            val realRepo = MaskedEmailRepositoryImpl(
+                jmapApi = realApi,
+                tokenStorage = tokenStorage,
+                cache = realCache,
+                ioDispatcher = Dispatchers.IO,
+                appScope = benchScope,
+                reviewTrigger = reviewTrigger,
+                sessionRepository = sessionRepository,
+            )
+
+            // Seed 500-mask snapshot.
+            val seeded = realRepo.getMaskedEmails().getOrThrow()
+            realCache.awaitPendingWrites()
+            assertEquals(totalMasks, seeded.size)
+            assertEquals(1, encryptCount.get())
+
+            val emissions = AtomicInteger(0)
+            val collector = benchScope.launch(Dispatchers.Unconfined) {
+                realRepo.cachedSnapshotUpdates.collect { emissions.incrementAndGet() }
+            }
+            try {
+                // Warmup + measure BEFORE (previous behavior: O(N) LinkedHashMap rebuild + unconditional publishAndEnqueue).
+                val ownerKey = "tok".sha256Hex()
+                realRepo.getMaskedEmails().getOrThrow()
+                realCache.awaitPendingWrites()
+
+                encryptCount.set(0)
+                emissions.set(0)
+                val beforeElapsedNs = measureNanoTime {
+                    repeat(iterations) {
+                        realCache.refreshWithState(owner = ownerKey) { current ->
+                            val cached = requireNotNull(current)
+                            val byId = LinkedHashMap<String, MaskedEmail>(cached.masks.masks.size)
+                            for (mask in cached.masks.masks) {
+                                byId[mask.id] = mask
+                            }
+                            realApi.getMaskedEmailChanges("tok", sinceState = requireNotNull(cached.jmapState)).getOrThrow()
+                            Result.success(
+                                SyncedMasks(
+                                    masks = byId.values.toList(),
+                                    jmapState = cached.jmapState,
+                                    unchanged = false,
+                                ),
+                            )
+                        }.getOrThrow()
+                        realCache.awaitPendingWrites()
+                    }
+                }
+                val beforeEncrypts = encryptCount.get()
+                val beforeEmissions = emissions.get()
+
+                // Measure AFTER (actual MaskedEmailRepositoryImpl.getMaskedEmails with lazy map + unchanged short-circuit).
+                encryptCount.set(0)
+                emissions.set(0)
+                val afterElapsedNs = measureNanoTime {
+                    repeat(iterations) {
+                        val masks = realRepo.getMaskedEmails().getOrThrow()
+                        assertEquals(totalMasks, masks.size)
+                        realCache.awaitPendingWrites()
+                    }
+                }
+                val afterEncrypts = encryptCount.get()
+                val afterEmissions = emissions.get()
+
+                val beforeAvgUs = (beforeElapsedNs / iterations) / 1_000L
+                val afterAvgUs = (afterElapsedNs / iterations) / 1_000L
+                println(
+                    "BENCHMARK 500-mask empty delta ($iterations runs): " +
+                        "BEFORE avg=${beforeAvgUs}us encrypts=$beforeEncrypts emissions=$beforeEmissions | " +
+                        "AFTER avg=${afterAvgUs}us encrypts=$afterEncrypts emissions=$afterEmissions",
+                )
+
+                assertEquals(iterations, beforeEncrypts)
+                assertEquals(iterations, beforeEmissions)
+                assertEquals(0, afterEncrypts)
+                assertEquals(iterations, afterEmissions)
+                assertTrue(
+                    "AFTER empty delta sync (${afterAvgUs}us) must be faster than BEFORE (${beforeAvgUs}us)",
+                    afterElapsedNs < beforeElapsedNs,
+                )
+            } finally {
+                collector.cancel()
+            }
+        } finally {
+            benchScope.cancel()
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `unchanged delta sync updates cached freshness across offline failure and cold restart`() = runBlocking {
+        val tempDir = Files.createTempDirectory("fastmask-freshness-restart").toFile()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val encryptCount = AtomicInteger(0)
+            val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+            val baseCrypto = AesGcmEnvelopeCipher(keyProvider = { key })
+            val countingCrypto = object : AesGcmCrypto {
+                override fun encrypt(plaintext: ByteArray, associatedData: ByteArray): ByteArray {
+                    encryptCount.incrementAndGet()
+                    return baseCrypto.encrypt(plaintext, associatedData)
+                }
+
+                override fun decrypt(envelope: ByteArray, associatedData: ByteArray): ByteArray =
+                    baseCrypto.decrypt(envelope, associatedData)
+
+                override fun hasEnvelopeHeader(bytes: ByteArray): Boolean =
+                    baseCrypto.hasEnvelopeHeader(bytes)
+            }
+            val failingLegacy = object : LegacyCacheReader {
+                override fun readBytes(file: File): ByteArray =
+                    throw GeneralSecurityException("No legacy file")
+            }
+            val realCache = MaskedEmailCache(
+                filesDirProvider = { tempDir },
+                appScope = scope,
+                ioDispatcher = Dispatchers.IO,
+                crypto = countingCrypto,
+                legacyReader = failingLegacy,
+            )
+            val seededTime = Instant.parse("2026-01-01T10:00:00Z")
+            val ownerKey = "tok".sha256Hex()
+            val seededMask = domainMask("m1")
+            realCache.refreshWithState(owner = ownerKey, now = seededTime) {
+                Result.success(SyncedMasks(masks = listOf(seededMask), jmapState = "s1"))
+            }.getOrThrow()
+            realCache.awaitPendingWrites()
+            assertEquals(1, encryptCount.get())
+
+            every { tokenStorage.getToken() } returns "tok"
+            coEvery { jmapApi.getMaskedEmailChanges("tok", "s1") } returns Result.success(
+                MaskedEmailChangesResult.Delta(
+                    changes = MaskedEmailChangesResponse(
+                        oldState = "s1",
+                        newState = "s1",
+                        hasMoreChanges = false,
+                    ),
+                    created = emptyList(),
+                    updated = emptyList(),
+                ),
+            )
+
+            val realRepo = MaskedEmailRepositoryImpl(
+                jmapApi = jmapApi,
+                tokenStorage = tokenStorage,
+                cache = realCache,
+                ioDispatcher = Dispatchers.IO,
+                appScope = scope,
+                reviewTrigger = reviewTrigger,
+                sessionRepository = sessionRepository,
+            )
+
+            val emissions = AtomicInteger(0)
+            val collector = scope.launch(Dispatchers.Unconfined) {
+                realRepo.cachedSnapshotUpdates.collect { emissions.incrementAndGet() }
+            }
+            try {
+                // 1. Unchanged sync succeeds: no re-encryption, widget update emitted, cachedAt advances.
+                val synced = realRepo.getMaskedEmails().getOrThrow()
+                realCache.awaitPendingWrites()
+                assertEquals(listOf(seededMask), synced)
+                assertEquals(1, encryptCount.get())
+                assertEquals(1, emissions.get())
+
+                val afterSync = requireNotNull(realRepo.cachedMaskedEmails())
+                assertTrue(
+                    "cachedAt (${afterSync.cachedAt}) must advance past initial contentUpdatedAt ($seededTime)",
+                    afterSync.cachedAt.isAfter(seededTime),
+                )
+                assertEquals(seededTime, afterSync.contentUpdatedAt)
+
+                // 2. Subsequent offline sync fails; cold restart still serves the validated freshness timestamp.
+                coEvery { jmapApi.getMaskedEmailChanges("tok", "s1") } returns Result.failure(
+                    java.io.IOException("offline"),
+                )
+                assertTrue(realRepo.getMaskedEmails().isFailure)
+
+                val coldCache = MaskedEmailCache(
+                    filesDirProvider = { tempDir },
+                    appScope = scope,
+                    ioDispatcher = Dispatchers.IO,
+                    crypto = baseCrypto,
+                    legacyReader = failingLegacy,
+                )
+                val coldRepo = MaskedEmailRepositoryImpl(
+                    jmapApi = jmapApi,
+                    tokenStorage = tokenStorage,
+                    cache = coldCache,
+                    ioDispatcher = Dispatchers.IO,
+                    appScope = scope,
+                    reviewTrigger = reviewTrigger,
+                    sessionRepository = sessionRepository,
+                )
+                assertTrue(coldRepo.getMaskedEmails().isFailure)
+                val coldCached = requireNotNull(coldRepo.cachedMaskedEmails())
+                assertEquals(listOf(seededMask), coldCached.masks)
+                assertEquals(afterSync.cachedAt.toEpochMilli(), coldCached.cachedAt.toEpochMilli())
+                assertEquals(seededTime, coldCached.contentUpdatedAt)
+            } finally {
+                collector.cancel()
+            }
+        } finally {
+            scope.cancel()
+            tempDir.deleteRecursively()
+        }
     }
 
     @Test
@@ -749,6 +1109,7 @@ class MaskedEmailRepositoryImplTest {
         assertEquals("keep-2", result[1].description)
         assertEquals("new-4", result[2].description)
         assertEquals("s11", lastSynced?.jmapState)
+        assertEquals(false, lastSynced?.unchanged)
     }
 
     @Test
