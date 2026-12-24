@@ -7,6 +7,7 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import com.fastmask.domain.model.Accent
 
@@ -26,11 +27,14 @@ fun FastMaskTheme(
     val motionScheme = MotionScheme.expressive()
     // No cross-fade of 35 colour roles: an accent or light/dark change is rare and takes effect at once.
     val colorScheme = targetScheme
+    val reducedMotion = rememberSystemMotionReduced()
 
-    MaterialExpressiveTheme(
-        colorScheme = colorScheme,
-        motionScheme = motionScheme,
-        typography = Typography,
-        content = content,
-    )
+    CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
+        MaterialExpressiveTheme(
+            colorScheme = colorScheme,
+            motionScheme = motionScheme,
+            typography = Typography,
+            content = content,
+        )
+    }
 }

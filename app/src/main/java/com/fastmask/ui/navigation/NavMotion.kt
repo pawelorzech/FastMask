@@ -27,6 +27,7 @@ internal enum class NavTransitionStyle {
     MODAL_CLOSE,
     SESSION_ENTER,
     SESSION_EXIT,
+    IN_PLACE_REPLACE,
 }
 
 internal enum class TransitionLayerRole {
@@ -87,6 +88,10 @@ internal fun resolveTransitionStyle(
         return NavTransitionStyle.SESSION_EXIT
     }
 
+    if (fromRoute == NavRoutes.EMAIL_DETAIL && toRoute == NavRoutes.EMAIL_DETAIL) {
+        return NavTransitionStyle.IN_PLACE_REPLACE
+    }
+
     return NavTransitionStyle.HIERARCHY_FORWARD
 }
 
@@ -103,6 +108,7 @@ internal fun NavTransitionStyle.enterLayerRole(): TransitionLayerRole = when (th
 
     NavTransitionStyle.SESSION_ENTER,
     NavTransitionStyle.SESSION_EXIT,
+    NavTransitionStyle.IN_PLACE_REPLACE,
     -> TransitionLayerRole.NONE
 }
 
@@ -118,6 +124,7 @@ internal fun NavTransitionStyle.exitLayerRole(): TransitionLayerRole = when (thi
 
     NavTransitionStyle.SESSION_ENTER,
     NavTransitionStyle.SESSION_EXIT,
+    NavTransitionStyle.IN_PLACE_REPLACE,
     -> TransitionLayerRole.NONE
 }
 
@@ -192,6 +199,9 @@ internal fun AnimatedContentTransitionScope<NavBackStackEntry>.enterTransitionFo
 
     NavTransitionStyle.SESSION_EXIT ->
         scaleIn(specs.slowSpatialFloat, initialScale = 1.06f) + fadeIn(specs.defaultEffectsFloat)
+
+    NavTransitionStyle.IN_PLACE_REPLACE ->
+        scaleIn(specs.defaultSpatialFloat, initialScale = 0.96f) + fadeIn(specs.defaultEffectsFloat)
 }
 
 internal fun AnimatedContentTransitionScope<NavBackStackEntry>.exitTransitionFor(
@@ -218,4 +228,7 @@ internal fun AnimatedContentTransitionScope<NavBackStackEntry>.exitTransitionFor
 
     NavTransitionStyle.SESSION_EXIT ->
         scaleOut(specs.slowSpatialFloat, targetScale = 0.90f) + fadeOut(specs.defaultEffectsFloat)
+
+    NavTransitionStyle.IN_PLACE_REPLACE ->
+        scaleOut(specs.defaultSpatialFloat, targetScale = 0.96f) + fadeOut(specs.defaultEffectsFloat)
 }
