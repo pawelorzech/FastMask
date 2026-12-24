@@ -1481,6 +1481,302 @@ class MaskedEmailCacheUnitTest {
         assertFalse(File(tempDir, MaskedEmailCache.FRESHNESS_FILE_NAME).exists())
     }
 
+    @Test
+    fun `failed encrypted snapshot write followed by unchanged validation does not certify stale disk snapshot on restart`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        var failEncrypt = false
+        val baseCrypto = defaultTestCrypto()
+        val crypto = testCrypto(
+            delegate = baseCrypto,
+            onEncrypt = { plaintext, aad ->
+                if (failEncrypt) throw IOException("simulated encrypt failure")
+                baseCrypto.encrypt(plaintext, aad)
+            },
+        )
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
+        val v1 = mask("v1")
+        val v2 = mask("v2")
+        val t1 = takenAt
+        val t2 = takenAt.plusSeconds(600)
+        val t3 = takenAt.plusSeconds(1_200)
+
+        // 1. Seed v1 onto disk.
+        cache.refreshWithState(owner, t1) {
+            Result.success(SyncedMasks(masks = listOf(v1), jmapState = "state-1"))
+        }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertTrue(File(tempDir, MaskedEmailCache.FILE_NAME).exists())
+
+        // 2. Full snapshot write for v2 fails while in-memory content/state advances.
+        failEncrypt = true
+        cache.refreshWithState(owner, t2) {
+            Result.success(SyncedMasks(masks = listOf(v1, v2), jmapState = "state-2"))
+        }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertEquals(listOf("v1", "v2"), cache.read(owner)?.masks?.map { it.id })
+
+        // 3. Subsequent unchanged validation advances in-memory cachedAt but must not write a sidecar for unpersisted v2.
+        cache.refreshWithState(owner, t3) { current ->
+            assertEquals("state-2", current?.jmapState)
+            Result.success(
+                SyncedMasks(
+                    masks = current!!.masks.masks,
+                    jmapState = current.jmapState,
+                    unchanged = true,
+                ),
+            )
+        }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertEquals(t3, cache.read(owner)?.cachedAt)
+        assertFalse(
+            "freshness sidecar must not be written when current snapshot failed to persist",
+            File(tempDir, MaskedEmailCache.FRESHNESS_FILE_NAME).exists(),
+        )
+
+        // 4. Cold restart loads old v1 encrypted file and must keep v1's cachedAt (t1), not t3.
+        val coldCache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = baseCrypto,
+            legacyReader = failingLegacyReader,
+        )
+        val restored = coldCache.readWithState(owner)
+        assertEquals(listOf("v1"), restored?.masks?.masks?.map { it.id })
+        assertEquals("state-1", restored?.jmapState)
+        assertEquals(t1, restored?.masks?.cachedAt)
+        assertEquals(t1, restored?.masks?.contentUpdatedAt)
+    }
+
+    @Test
+    fun `failed atomic snapshot write followed by unchanged validation preserves prior snapshot freshness on restart`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val baseCrypto = defaultTestCrypto()
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = baseCrypto,
+            legacyReader = failingLegacyReader,
+        )
+        val v1 = mask("v1")
+        val v2 = mask("v2")
+        val t1 = takenAt
+        val t1Validated = takenAt.plusSeconds(300)
+        val t2 = takenAt.plusSeconds(600)
+        val t3 = takenAt.plusSeconds(1_200)
+
+        // 1. Seed v1 onto disk and record a valid unchanged validation at t1Validated.
+        cache.refreshWithState(owner, t1) {
+            Result.success(SyncedMasks(masks = listOf(v1), jmapState = "state-1"))
+        }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+
+        cache.refreshWithState(owner, t1Validated) { current ->
+            Result.success(SyncedMasks(masks = current!!.masks.masks, jmapState = current.jmapState, unchanged = true))
+        }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertTrue(File(tempDir, MaskedEmailCache.FRESHNESS_FILE_NAME).exists())
+
+        // 2. Block atomic snapshot replacement by placing a non-empty directory at TEMP_FILE_NAME.
+        //    Freshness temp file remains writable, so only the snapshot atomic write fails.
+        val blockingTempDir = File(tempDir, MaskedEmailCache.TEMP_FILE_NAME).apply {
+            mkdirs()
+            resolve("blocker").writeText("block")
+        }
+        try {
+            cache.refreshWithState(owner, t2) {
+                Result.success(SyncedMasks(masks = listOf(v1, v2), jmapState = "state-2"))
+            }
+            testScheduler.advanceUntilIdle()
+            cache.awaitPendingWrites()
+            assertEquals(listOf("v1", "v2"), cache.read(owner)?.masks?.map { it.id })
+
+            // 3. Unchanged validation for unpersisted v2 must not overwrite the sidecar with t3.
+            cache.refreshWithState(owner, t3) { current ->
+                assertEquals("state-2", current?.jmapState)
+                Result.success(
+                    SyncedMasks(
+                        masks = current!!.masks.masks,
+                        jmapState = current.jmapState,
+                        unchanged = true,
+                    ),
+                )
+            }
+            testScheduler.advanceUntilIdle()
+            cache.awaitPendingWrites()
+            assertEquals(t3, cache.read(owner)?.cachedAt)
+        } finally {
+            blockingTempDir.deleteRecursively()
+        }
+
+        // 4. Cold restart loads v1 and keeps v1's genuine t1Validated freshness, not t3.
+        val coldCache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = baseCrypto,
+            legacyReader = failingLegacyReader,
+        )
+        val restored = coldCache.readWithState(owner)
+        assertEquals(listOf("v1"), restored?.masks?.masks?.map { it.id })
+        assertEquals("state-1", restored?.jmapState)
+        assertEquals(t1Validated, restored?.masks?.cachedAt)
+        assertEquals(t1, restored?.masks?.contentUpdatedAt)
+    }
+
+    @Test
+    fun `unchanged validation skips sidecar when no snapshot exists on disk and cold read rejects mismatched sidecars`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        var failEncrypt = true
+        val baseCrypto = defaultTestCrypto()
+        val crypto = testCrypto(
+            delegate = baseCrypto,
+            onEncrypt = { plaintext, aad ->
+                if (failEncrypt) throw IOException("disk unavailable")
+                baseCrypto.encrypt(plaintext, aad)
+            },
+        )
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = crypto,
+            legacyReader = failingLegacyReader,
+        )
+        val m1 = mask("m1")
+        val t1 = takenAt
+        val t2 = takenAt.plusSeconds(600)
+
+        // 1. Initial write fails: no snapshot file exists on disk.
+        cache.refreshWithState(owner, t1) {
+            Result.success(SyncedMasks(masks = listOf(m1), jmapState = "state-1"))
+        }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertFalse(File(tempDir, MaskedEmailCache.FILE_NAME).exists())
+
+        // Unchanged validation must not create a sidecar when there is no persisted snapshot.
+        cache.refreshWithState(owner, t2) { current ->
+            Result.success(SyncedMasks(masks = current!!.masks.masks, jmapState = current.jmapState, unchanged = true))
+        }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertFalse(File(tempDir, MaskedEmailCache.FRESHNESS_FILE_NAME).exists())
+
+        // 2. Now allow persistence and seed a valid snapshot on disk.
+        failEncrypt = false
+        cache.refreshWithState(owner, t1) {
+            Result.success(SyncedMasks(masks = listOf(m1), jmapState = "state-1"))
+        }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        assertTrue(File(tempDir, MaskedEmailCache.FILE_NAME).exists())
+
+        // 3. Record valid freshness so we can capture the exact snapshotSha256 on disk.
+        cache.refreshWithState(owner, t2) { current ->
+            Result.success(SyncedMasks(masks = current!!.masks.masks, jmapState = current.jmapState, unchanged = true))
+        }
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+        val validFreshness = MaskedEmailSnapshotCodec.decodeFreshness(
+            File(tempDir, MaskedEmailCache.FRESHNESS_FILE_NAME).readText(Charsets.UTF_8),
+        )
+        assertEquals("state-1", validFreshness.jmapState)
+
+        val forgedTime = takenAt.plusSeconds(9_999)
+        fun readCold(): CachedMasks? = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = baseCrypto,
+            legacyReader = failingLegacyReader,
+        ).read(owner)
+
+        // Mismatched snapshot hash must be ignored.
+        File(tempDir, MaskedEmailCache.FRESHNESS_FILE_NAME).writeText(
+            MaskedEmailSnapshotCodec.encodeFreshness(
+                validFreshness.copy(
+                    validatedAtEpochMs = forgedTime.toEpochMilli(),
+                    snapshotSha256 = "0".repeat(64),
+                ),
+            ),
+            Charsets.UTF_8,
+        )
+        assertEquals(t1, readCold()?.cachedAt)
+
+        // Mismatched jmapState must be ignored.
+        File(tempDir, MaskedEmailCache.FRESHNESS_FILE_NAME).writeText(
+            MaskedEmailSnapshotCodec.encodeFreshness(
+                validFreshness.copy(
+                    validatedAtEpochMs = forgedTime.toEpochMilli(),
+                    jmapState = "state-other",
+                ),
+            ),
+            Charsets.UTF_8,
+        )
+        assertEquals(t1, readCold()?.cachedAt)
+
+        // Legacy/incomplete sidecar missing snapshotSha256 must be ignored.
+        File(tempDir, MaskedEmailCache.FRESHNESS_FILE_NAME).writeText(
+            """{"owner":"$owner","validatedAtEpochMs":${forgedTime.toEpochMilli()}}""",
+            Charsets.UTF_8,
+        )
+        assertEquals(t1, readCold()?.cachedAt)
+    }
+
+    @Test
+    fun `unchanged validation queued behind pending snapshot write persists bound freshness once snapshot lands`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val baseCrypto = defaultTestCrypto()
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = baseCrypto,
+            legacyReader = failingLegacyReader,
+        )
+        val m1 = mask("m1")
+        val t1 = takenAt
+        val t2 = takenAt.plusSeconds(600)
+
+        // Enqueue full write without letting the background writer execute yet.
+        cache.refreshWithState(owner, t1) {
+            Result.success(SyncedMasks(masks = listOf(m1), jmapState = "state-1"))
+        }
+        // Immediately perform unchanged validation before disk write completes.
+        cache.refreshWithState(owner, t2) { current ->
+            Result.success(SyncedMasks(masks = current!!.masks.masks, jmapState = current.jmapState, unchanged = true))
+        }
+
+        testScheduler.advanceUntilIdle()
+        cache.awaitPendingWrites()
+
+        val coldCache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = baseCrypto,
+            legacyReader = failingLegacyReader,
+        )
+        val restored = coldCache.readWithState(owner)
+        assertEquals(listOf("m1"), restored?.masks?.masks?.map { it.id })
+        assertEquals("state-1", restored?.jmapState)
+        assertEquals(t2, restored?.masks?.cachedAt)
+        assertEquals(t1, restored?.masks?.contentUpdatedAt)
+    }
+
     /**
      * Before-and-after benchmark on a 500-mask dataset comparing:
      * - Baseline (single shared lock across peekMemory + synchronous encrypted write in refresh + linear scan)
