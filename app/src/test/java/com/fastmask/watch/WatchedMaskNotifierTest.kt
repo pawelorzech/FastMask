@@ -181,4 +181,19 @@ class WatchedMaskNotifierTest {
         val remainingText = remaining.single().extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
         assertTrue("Account B's notification must remain intact", remainingText.contains("b.example"))
     }
+
+    @Test
+    fun `returns false and posts nothing when watched_mask_activity channel has IMPORTANCE_NONE`() {
+        notificationManager.createNotificationChannel(
+            android.app.NotificationChannel(
+                WATCH_ACTIVITY_CHANNEL_ID,
+                app.getString(R.string.watch_channel_name),
+                NotificationManager.IMPORTANCE_NONE,
+            ),
+        )
+        val m = mask("mask-muted", state = EmailState.ENABLED, forDomain = "muted.example")
+
+        assertFalse(notifier.showActivityAlert(m, appLockEnabled = false, accountOwner = "owner-a"))
+        assertTrue(shadowOf(notificationManager).allNotifications.isEmpty())
+    }
 }

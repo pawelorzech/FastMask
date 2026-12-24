@@ -2,8 +2,17 @@ package com.fastmask.ui.components
 
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -18,9 +27,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -36,6 +47,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -72,7 +84,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isFinite
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -99,6 +114,7 @@ enum class PresentationMode {
     QR,
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MaskPresentationDialog(
     email: MaskedEmail,
@@ -123,8 +139,18 @@ fun MaskPresentationDialog(
 
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     // Phone landscape: the fixed controls leave the stage no height, so the whole page scrolls.
-    val isShort = LocalConfiguration.current.screenHeightDp < PRESENTATION_SHORT_HEIGHT_DP
+    val isShort = isLandscape && LocalConfiguration.current.screenHeightDp < PRESENTATION_SHORT_HEIGHT_DP
     val pageScroll = rememberScrollState()
+    val motion = MaterialTheme.motionScheme
+    val stageEnterEffects = motion.defaultEffectsSpec<Float>()
+    val stageExitEffects = motion.fastEffectsSpec<Float>()
+    val stageEnterSpatial = motion.defaultSpatialSpec<IntOffset>()
+    val stageExitSpatial = motion.fastSpatialSpec<IntOffset>()
+    val stageSizeSpec = motion.defaultSpatialSpec<IntSize>()
+    val sliderExpandSpatial = motion.defaultSpatialSpec<IntSize>()
+    val sliderShrinkSpatial = motion.fastSpatialSpec<IntSize>()
+    val sliderEnterEffects = motion.defaultEffectsSpec<Float>()
+    val sliderExitEffects = motion.fastEffectsSpec<Float>()
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -160,43 +186,73 @@ fun MaskPresentationDialog(
 
                 Box(
                     modifier = Modifier
-                        .then(if (isShort) Modifier.height(PRESENTATION_SHORT_STAGE_HEIGHT) else Modifier.weight(1f))
+                        .then(
+                            if (isShort) {
+                                Modifier.heightIn(min = PRESENTATION_SHORT_STAGE_HEIGHT)
+                            } else {
+                                Modifier.weight(1f)
+                            },
+                        )
                         .fillMaxWidth(),
                     contentAlignment = Alignment.Center,
                 ) {
                     AnimatedContent(
                         targetState = mode,
-                        transitionSpec = { fadeIn() togetherWith fadeOut() },
+                        transitionSpec = {
+                            val direction = if (targetState.ordinal >= initialState.ordinal) 1 else -1
+                            val enter = fadeIn(stageEnterEffects) + slideInHorizontally(stageEnterSpatial) { width ->
+                                direction * (width / 10)
+                            }
+                            val exit = fadeOut(stageExitEffects) + slideOutHorizontally(stageExitSpatial) { width ->
+                                -direction * (width / 10)
+                            }
+                            (enter togetherWith exit).using(
+                                SizeTransform(clip = false) { _, _ -> stageSizeSpec },
+                            )
+                        },
                         label = "presentationMode",
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = if (isShort) Modifier.fillMaxWidth() else Modifier.fillMaxSize(),
                     ) { activeMode ->
                         when (activeMode) {
                             PresentationMode.LARGE -> LargeAddressStage(
                                 email = email,
                                 fontSizeSp = fontSizeSp,
                                 isLandscape = isLandscape,
+                                scrollInternally = !isShort,
                             )
 
                             PresentationMode.PHONETIC -> PhoneticStage(
                                 address = email.email,
+                                scrollInternally = !isShort,
                             )
 
                             PresentationMode.QR -> QrStage(
                                 address = email.email,
                                 includeMailto = includeMailto,
                                 onToggleMailto = { includeMailto = it },
+                                scrollInternally = !isShort,
                             )
                         }
                     }
                 }
 
-                if (mode == PresentationMode.LARGE) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    TextSizeSliderCard(
-                        fontSizeSp = fontSizeSp,
-                        onFontSizeChange = { fontSizeSp = it.coerceIn(PRESENTATION_MIN_FONT_SP, PRESENTATION_MAX_FONT_SP) },
-                        modifier = if (isLandscape) Modifier.fillMaxWidth() else Modifier.readableWidth(ContentWidth.Form),
-                    )
+                AnimatedVisibility(
+                    visible = mode == PresentationMode.LARGE,
+                    enter = expandVertically(sliderExpandSpatial) + fadeIn(sliderEnterEffects),
+                    exit = shrinkVertically(sliderShrinkSpatial) + fadeOut(sliderExitEffects),
+                    label = "presentationTextSizeSlider",
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        TextSizeSliderCard(
+                            fontSizeSp = fontSizeSp,
+                            onFontSizeChange = { fontSizeSp = it.coerceIn(PRESENTATION_MIN_FONT_SP, PRESENTATION_MAX_FONT_SP) },
+                            modifier = if (isLandscape) Modifier.fillMaxWidth() else Modifier.readableWidth(ContentWidth.Form),
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -303,25 +359,39 @@ private fun PresentationModeSwitcher(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PresentationModeTab(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val containerColor = if (selected) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        Color.Transparent
-    }
-    val contentColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimaryContainer
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val motion = MaterialTheme.motionScheme
+    val colorSpec = motion.fastEffectsSpec<Color>()
+    val iconSpatial = motion.fastSpatialSpec<IntSize>()
+    val iconEffects = motion.fastEffectsSpec<Float>()
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            Color.Transparent
+        },
+        animationSpec = colorSpec,
+        label = "presentationTabContainer",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = colorSpec,
+        label = "presentationTabContent",
+    )
 
     Row(
         modifier = Modifier
+            .heightIn(min = 48.dp)
             .clip(CircleShape)
             .background(containerColor)
             .selectable(
@@ -330,16 +400,24 @@ private fun PresentationModeTab(
                 onClick = onClick,
             )
             .padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (selected) {
-            Icon(
-                imageVector = Icons.Filled.Check,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(18.dp),
-            )
+        AnimatedVisibility(
+            visible = selected,
+            enter = expandHorizontally(iconSpatial) + fadeIn(iconEffects),
+            exit = shrinkHorizontally(iconSpatial) + fadeOut(iconEffects),
+            label = "presentationTabCheck",
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = contentColor,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+            }
         }
         Text(
             text = label,
@@ -354,6 +432,7 @@ private fun LargeAddressStage(
     email: MaskedEmail,
     fontSizeSp: Float,
     isLandscape: Boolean,
+    scrollInternally: Boolean,
 ) {
     val scrollState = rememberScrollState()
     val widthModifier = if (isLandscape) {
@@ -364,9 +443,13 @@ private fun LargeAddressStage(
     val baseStyle = MaterialTheme.typography.displaySmallEmphasized
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState),
+        modifier = if (scrollInternally) {
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+        } else {
+            Modifier.fillMaxWidth()
+        },
         contentAlignment = Alignment.Center,
     ) {
         SelectionContainer {
@@ -407,53 +490,76 @@ private fun LargeAddressStage(
 }
 
 @Composable
-private fun PhoneticStage(address: String) {
+private fun PhoneticStage(
+    address: String,
+    scrollInternally: Boolean,
+) {
     val tokens = remember(address) { NatoPhonetic.spell(address) }
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .readableWidth(ContentWidth.Form)
-            .testTag("presentation_phonetic_list"),
-        contentPadding = PaddingValues(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        itemsIndexed(
-            items = tokens,
-            key = { index, token -> "$index-${token.character}" },
-        ) { _, token ->
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = token.character.toString(),
-                            style = MaterialTheme.typography.titleLargeEmphasized,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    Text(
-                        text = token.word,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+    if (scrollInternally) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .readableWidth(ContentWidth.Form)
+                .testTag("presentation_phonetic_list"),
+            contentPadding = PaddingValues(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            itemsIndexed(
+                items = tokens,
+                key = { index, token -> "$index-${token.character}" },
+            ) { _, token ->
+                PhoneticTokenRow(token = token)
             }
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .readableWidth(ContentWidth.Form)
+                .padding(vertical = 8.dp)
+                .testTag("presentation_phonetic_list"),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            tokens.forEach { token ->
+                PhoneticTokenRow(token = token)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhoneticTokenRow(token: PhoneticToken) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = token.character.toString(),
+                    style = MaterialTheme.typography.titleLargeEmphasized,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Text(
+                text = token.word,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
         }
     }
 }
@@ -463,6 +569,7 @@ private fun QrStage(
     address: String,
     includeMailto: Boolean,
     onToggleMailto: (Boolean) -> Unit,
+    scrollInternally: Boolean,
 ) {
     val payload = remember(address, includeMailto) {
         QrCodeMatrix.payload(address, includeMailto)
@@ -474,23 +581,25 @@ private fun QrStage(
     val scrollState = rememberScrollState()
 
     BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = (if (scrollInternally) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
             .readableWidth(ContentWidth.Form),
         contentAlignment = Alignment.Center,
     ) {
-        val compact = maxHeight < 340.dp
+        val compact = !scrollInternally || maxHeight < 340.dp
         val cardPadding = if (compact) 14.dp else 20.dp
+        val maxHeightQr = if (scrollInternally && maxHeight.isFinite) {
+            (maxHeight - 136.dp).coerceAtLeast(120.dp)
+        } else {
+            200.dp
+        }
         val qrSize = minOf(
             220.dp,
             (maxWidth - cardPadding * 2 - 16.dp).coerceAtLeast(120.dp),
-            (maxHeight - 136.dp).coerceAtLeast(120.dp),
+            maxHeightQr,
         )
 
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
+            modifier = (if (scrollInternally) Modifier.fillMaxSize().verticalScroll(scrollState) else Modifier.fillMaxWidth())
                 .padding(vertical = if (compact) 4.dp else 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 16.dp, Alignment.CenterVertically),

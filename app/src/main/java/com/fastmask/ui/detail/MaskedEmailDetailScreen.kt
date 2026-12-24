@@ -1,11 +1,8 @@
 package com.fastmask.ui.detail
 
 import android.Manifest
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -52,6 +49,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -76,14 +74,22 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.app.ActivityCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fastmask.R
 import com.fastmask.core.platform.copyToClipboard
+import com.fastmask.core.platform.openAppNotificationSettings
 import com.fastmask.core.platform.openExternalIntent
+import com.fastmask.core.platform.shareEmailAddressIntent
+import com.fastmask.core.platform.shouldShowNotificationRationale
+import com.fastmask.core.platform.webUrlIntent
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.SiteLinkResolver
+import com.fastmask.watch.WATCH_ACTIVITY_CHANNEL_ID
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
@@ -119,10 +125,12 @@ fun MaskedEmailDetailScreen(
     pendingRotationNotice: RotationNotice? = null,
     onRotationNoticeConsumed: (RotationNotice) -> Unit = {},
     onCopyEmail: ((String) -> Boolean)? = null,
+    onOpenExternalIntent: ((Intent) -> Boolean)? = null,
     viewModel: MaskedEmailDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val haptic = LocalHapticFeedback.current
@@ -130,9 +138,22 @@ fun MaskedEmailDetailScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
-    ) { }
+    ) { viewModel.refreshNotificationStatus() }
     val coroutineScope = rememberCoroutineScope()
     val copyEmail: (String) -> Boolean = onCopyEmail ?: { addr -> copyToClipboard(context, addr) }
+    val launchExternalIntent: (Intent) -> Boolean = onOpenExternalIntent ?: { intent ->
+        openExternalIntent(context, intent)
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshNotificationStatus()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val isDirty = uiState.hasChanges
     val busy = uiState.isUpdating || uiState.isDeleting || uiState.isRotating
@@ -185,6 +206,8 @@ fun MaskedEmailDetailScreen(
 
     val updatedMessage = stringResource(R.string.email_detail_updated)
     val noAppForLinkMessage = stringResource(R.string.error_no_app_for_link)
+    val openSiteLabel = stringResource(R.string.email_detail_open_site)
+    val shareChooserTitle = stringResource(R.string.email_detail_share_chooser_title)
     val undoLabel = stringResource(R.string.list_undo)
     val pauseOldLabel = stringResource(R.string.email_detail_rotate_pause_old_action)
     val rotatePausedCopiedMsg = stringResource(R.string.email_detail_rotate_paused_copied)
@@ -201,11 +224,31 @@ fun MaskedEmailDetailScreen(
     val currentOnRotated by rememberUpdatedState(onRotated)
     val currentCopyEmail by rememberUpdatedState(copyEmail)
     val currentOnRotationNoticeConsumed by rememberUpdatedState(onRotationNoticeConsumed)
+    val openSite: (String) -> Unit = { rawUrl ->
+        val intent = webUrlIntent(rawUrl)
+        if (intent != null && !launchExternalIntent(intent)) {
+            coroutineScope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(noAppForLinkMessage, duration = SnackbarDuration.Short)
+            }
+        }
+    }
+    val shareEmail: (String) -> Unit = { emailAddress ->
+        val intent = shareEmailAddressIntent(emailAddress, shareChooserTitle)
+        if (!launchExternalIntent(intent)) {
+            coroutineScope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(noAppForLinkMessage, duration = SnackbarDuration.Short)
+            }
+        }
+    }
+    val currentOpenSite by rememberUpdatedState(openSite)
 
     LaunchedEffect(pendingRotationNotice, shownEmailId) {
         val notice = pendingRotationNotice ?: return@LaunchedEffect
         if (notice.newEmailId != shownEmailId) return@LaunchedEffect
         currentOnRotationNoticeConsumed(notice)
+        val siteUrl = SiteLinkResolver.resolvePrimaryUrl(viewModel.uiState.value.email)
         coroutineScope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             when {
@@ -221,20 +264,37 @@ fun MaskedEmailDetailScreen(
                 }
                 notice.oldMaskPaused -> {
                     val canUndo = notice.oldPreviousState != EmailState.DISABLED
+                    val offerOpenSite = !canUndo && siteUrl != null
                     val result = snackbarHostState.showSnackbar(
                         message = if (notice.copied) rotatePausedCopiedMsg else rotatePausedMsg,
-                        actionLabel = if (canUndo) undoLabel else null,
-                        duration = if (canUndo) SnackbarDuration.Long else SnackbarDuration.Short,
+                        actionLabel = when {
+                            canUndo -> undoLabel
+                            offerOpenSite -> openSiteLabel
+                            else -> null
+                        },
+                        duration = if (canUndo || offerOpenSite) SnackbarDuration.Long else SnackbarDuration.Short,
                     )
-                    if (canUndo && result == SnackbarResult.ActionPerformed) {
-                        viewModel.undoRotatePause(notice.oldEmailId, notice.oldPreviousState)
+                    if (result == SnackbarResult.ActionPerformed) {
+                        when {
+                            canUndo -> viewModel.undoRotatePause(
+                                notice.oldEmailId,
+                                notice.oldPreviousState,
+                                restoreWatch = notice.oldWasWatched,
+                            )
+                            offerOpenSite -> currentOpenSite(siteUrl)
+                        }
                     }
                 }
                 else -> {
-                    snackbarHostState.showSnackbar(
+                    val offerOpenSite = siteUrl != null
+                    val result = snackbarHostState.showSnackbar(
                         message = if (notice.copied) rotateKeptCopiedMsg else rotateKeptMsg,
-                        duration = SnackbarDuration.Short,
+                        actionLabel = if (offerOpenSite) openSiteLabel else null,
+                        duration = if (offerOpenSite) SnackbarDuration.Long else SnackbarDuration.Short,
                     )
+                    if (offerOpenSite && result == SnackbarResult.ActionPerformed) {
+                        currentOpenSite(siteUrl)
+                    }
                 }
             }
         }
@@ -260,12 +320,17 @@ fun MaskedEmailDetailScreen(
                         if (launched) {
                             viewModel.onNotificationPermissionLaunched()
                         }
-                    } else if (!openDetailNotificationSettings(context)) {
+                    } else if (!openAppNotificationSettings(context)) {
                         launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
                     }
                 }
                 is MaskedEmailDetailEvent.OpenNotificationSettings -> {
-                    if (!openDetailNotificationSettings(context)) {
+                    if (!openAppNotificationSettings(context)) {
+                        launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
+                    }
+                }
+                is MaskedEmailDetailEvent.OpenWatchChannelSettings -> {
+                    if (!openDetailWatchChannelSettings(context)) {
                         launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
                     }
                 }
@@ -283,6 +348,7 @@ fun MaskedEmailDetailScreen(
                             oldMaskPaused = event.oldMaskPaused,
                             oldMaskPauseFailed = event.oldMaskPauseFailed,
                             copied = copied,
+                            oldWasWatched = event.oldWasWatched,
                         ),
                     )
                 }
@@ -308,7 +374,11 @@ fun MaskedEmailDetailScreen(
                             duration = if (canUndo) SnackbarDuration.Long else SnackbarDuration.Short,
                         )
                         if (canUndo && result == SnackbarResult.ActionPerformed) {
-                            viewModel.undoRotatePause(event.oldEmailId, event.previousState)
+                            viewModel.undoRotatePause(
+                                event.oldEmailId,
+                                event.previousState,
+                                restoreWatch = event.oldWasWatched,
+                            )
                         }
                     }
                 }
@@ -348,13 +418,18 @@ fun MaskedEmailDetailScreen(
         onEnable = viewModel::enable,
         onDisable = viewModel::disable,
         onTogglePin = viewModel::togglePin,
-        onToggleWatch = { viewModel.toggleWatch(shouldShowDetailNotificationRationale(context)) },
+        onToggleWatch = { viewModel.toggleWatch(shouldShowNotificationRationale(context)) },
         onOpenWatchSettings = onNavigateToSettings,
+        onFixWatchNotifications = {
+            viewModel.onFixWatchNotificationsClick(shouldShowNotificationRationale(context))
+        },
         onSaveChanges = viewModel::saveChanges,
         onCancelEdits = {
             if (isDirty) discardEditsForId = viewModel.emailId else viewModel.discardEdits()
         },
         onCopyEmail = copyEmail,
+        onOpenSite = openSite,
+        onShareEmail = shareEmail,
         onRotateClick = {
             if (isDirty) discardForRotateId = viewModel.emailId else viewModel.openRotateSheet()
         },
@@ -385,9 +460,12 @@ internal fun MaskedEmailDetailContent(
     onCopyEmail: (String) -> Boolean,
     onArchiveClick: () -> Unit,
     showBackButton: Boolean = true,
+    onOpenSite: (String) -> Unit = {},
+    onShareEmail: (String) -> Unit = {},
     onTogglePin: () -> Unit = {},
     onToggleWatch: () -> Unit = {},
     onOpenWatchSettings: () -> Unit = {},
+    onFixWatchNotifications: () -> Unit = {},
     onRotateClick: () -> Unit = {},
     onSelectRotateMode: (RotateOldMaskMode) -> Unit = {},
     onConfirmRotate: () -> Unit = {},
@@ -542,12 +620,15 @@ internal fun MaskedEmailDetailContent(
                             onTogglePin = onTogglePin,
                             onToggleWatch = onToggleWatch,
                             onOpenWatchSettings = onOpenWatchSettings,
+                            onFixWatchNotifications = onFixWatchNotifications,
                             onSaveChanges = onSaveChanges,
                             onRetry = onRetry,
                             onDismissError = onDismissError,
                             onReauthenticate = onReauthenticate,
                             onCancelEdits = onCancelEdits,
                             onCopyEmail = onCopyEmail,
+                            onOpenSite = onOpenSite,
+                            onShareEmail = onShareEmail,
                             onPresent = { presentedEmailId = readyEmail.id },
                             onRotateClick = onRotateClick,
                             onArchiveClick = onArchiveClick,
@@ -572,12 +653,15 @@ private fun DetailBody(
     onTogglePin: () -> Unit,
     onToggleWatch: () -> Unit,
     onOpenWatchSettings: () -> Unit,
+    onFixWatchNotifications: () -> Unit,
     onSaveChanges: () -> Unit,
     onRetry: () -> Unit,
     onDismissError: () -> Unit,
     onReauthenticate: () -> Unit,
     onCancelEdits: () -> Unit,
     onCopyEmail: (String) -> Boolean,
+    onOpenSite: (String) -> Unit,
+    onShareEmail: (String) -> Unit,
     onPresent: () -> Unit,
     onRotateClick: () -> Unit,
     onArchiveClick: () -> Unit,
@@ -607,7 +691,10 @@ private fun DetailBody(
             .readableWidth(ContentWidth.Form)
             .padding(bottom = 32.dp),
     ) {
-        Hero(email = email)
+        Hero(
+            email = email,
+            onOpenSite = onOpenSite,
+        )
 
         Column(
             modifier = Modifier
@@ -653,7 +740,20 @@ private fun DetailBody(
                 onEnable = onEnable,
                 onDisable = onDisable,
             )
-            PresentButton(onClick = onPresent)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PresentButton(
+                    onClick = onPresent,
+                    modifier = Modifier.weight(1f),
+                    fillMaxWidth = false,
+                )
+                ShareButton(
+                    onClick = { onShareEmail(email.email) },
+                )
+            }
             if (email.state != EmailState.DELETED) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -665,8 +765,8 @@ private fun DetailBody(
                         modifier = Modifier.weight(1f),
                     )
                     WatchButton(
-                        watching = uiState.isWatched,
-                        enabled = !uiState.isDeleting && !uiState.isRotating,
+                        watching = uiState.isWatched && !uiState.isDemo,
+                        enabled = !uiState.isDemo && !uiState.isDeleting && !uiState.isRotating,
                         onClick = {
                             haptic.performHapticFeedback(
                                 if (uiState.isWatched) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
@@ -677,21 +777,53 @@ private fun DetailBody(
                     )
                 }
                 AnimatedVisibility(
-                    visible = uiState.isWatched,
+                    visible = uiState.isDemo || uiState.isWatched,
                     enter = fadeIn(motion.fastEffects) + expandVertically(motion.fastSpatialSize),
                     exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
                 ) {
-                    val intervalLabel = stringResource(uiState.watchInterval.shortLabelRes)
-                    Text(
-                        text = stringResource(R.string.watch_detail_cadence_caption, intervalLabel),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable(role = Role.Button, onClick = onOpenWatchSettings)
-                            .padding(vertical = 2.dp),
-                    )
+                    when {
+                        uiState.isDemo -> {
+                            Text(
+                                text = stringResource(R.string.watch_detail_demo_caption),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp),
+                            )
+                        }
+                        !uiState.canPostWatchAlerts -> {
+                            val pausedText = if (uiState.watchChannelMuted) {
+                                stringResource(R.string.watch_detail_channel_muted_caption)
+                            } else {
+                                stringResource(R.string.watch_detail_notifications_paused_caption)
+                            }
+                            Text(
+                                text = pausedText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(role = Role.Button, onClick = onFixWatchNotifications)
+                                    .padding(vertical = 2.dp),
+                            )
+                        }
+                        else -> {
+                            val intervalLabel = stringResource(uiState.watchInterval.shortLabelRes)
+                            Text(
+                                text = stringResource(R.string.watch_detail_cadence_caption, intervalLabel),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable(role = Role.Button, onClick = onOpenWatchSettings)
+                                    .padding(vertical = 2.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -706,6 +838,7 @@ private fun DetailBody(
             onForDomainChange = onForDomainChange,
             onUrlChange = onUrlChange,
             onSaveChanges = onSaveChanges,
+            onOpenSite = onOpenSite,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
 
@@ -768,33 +901,13 @@ private fun DetailBody(
 
 private enum class DetailLoadMode { LOADING, ERROR, READY }
 
-private fun openDetailNotificationSettings(context: Context): Boolean {
-    val notificationSettings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+private fun openDetailWatchChannelSettings(context: Context): Boolean {
+    val channelSettings = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
         putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        putExtra(Settings.EXTRA_CHANNEL_ID, WATCH_ACTIVITY_CHANNEL_ID)
     }
-    if (openExternalIntent(context, notificationSettings)) return true
-    val appDetails = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-        data = Uri.fromParts("package", context.packageName, null)
-    }
-    return openExternalIntent(context, appDetails)
-}
-
-private fun shouldShowDetailNotificationRationale(context: Context): Boolean =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        context.findActivity()?.let { activity ->
-            ActivityCompat.shouldShowRequestPermissionRationale(
-                activity,
-                Manifest.permission.POST_NOTIFICATIONS,
-            )
-        } ?: false
-    } else {
-        false
-    }
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
+    if (openExternalIntent(context, channelSettings)) return true
+    return openAppNotificationSettings(context)
 }
 
 

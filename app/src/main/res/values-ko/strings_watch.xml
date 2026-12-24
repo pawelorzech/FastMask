@@ -32,4 +32,9 @@
     <string name="settings_watch_alerts_on_count">켜짐 · %1$d개 주시 중</string>
     <string name="settings_watch_alerts_off">꺼짐 · 탭하여 알림 허용</string>
     <string name="settings_watch_interval_title">확인 간격</string>
+    <string name="watch_detail_notifications_paused_caption">감시 알림 일시중지됨 · 알림 꺼짐 · 탭하여 켜기</string>
+    <string name="watch_detail_channel_muted_caption">감시 알림 일시중지됨 · 채널 음소거됨 · 탭하여 켜기</string>
+    <string name="watch_detail_demo_caption">감시 알림을 사용하려면 Fastmail 계정이 필요합니다</string>
+    <string name="settings_watch_alerts_channel_muted">일시중지됨 · 감시 알림 채널 음소거됨 · 탭하여 켜기</string>
+    <string name="settings_watch_alerts_demo">Fastmail 계정이 필요합니다</string>
 </resources>

@@ -4,6 +4,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +22,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.SiteLinkResolver
+import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.components.MaskDescriptionField
 import com.fastmask.ui.components.MaskDomainField
 import com.fastmask.ui.components.MaskUrlField
@@ -71,6 +78,7 @@ internal fun EditFields(
     onUrlChange: (String) -> Unit,
     onSaveChanges: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSite: (String) -> Unit = {},
 ) {
     val descriptionFocus = remember { FocusRequester() }
     val domainFocus = remember { FocusRequester() }
@@ -78,6 +86,14 @@ internal fun EditFields(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val enabled = !uiState.isUpdating && !uiState.isDeleting && !uiState.isRotating
+    val resolvedDomainUrl = remember(uiState.editedForDomain) {
+        SiteLinkResolver.resolveDomainUrl(uiState.editedForDomain)
+    }
+    val resolvedUrl = remember(uiState.editedUrl) {
+        SiteLinkResolver.resolveWebUrl(uiState.editedUrl)
+    }
+    val openDomainLabel = stringResource(R.string.email_detail_open_domain)
+    val openUrlLabel = stringResource(R.string.email_detail_open_url)
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -97,6 +113,15 @@ internal fun EditFields(
             enabled = enabled,
             onNext = { urlFocus.requestFocus() },
             modifier = Modifier.focusRequester(domainFocus),
+            trailingIcon = resolvedDomainUrl?.let { targetUrl ->
+                {
+                    OpenSiteFieldIconButton(
+                        label = openDomainLabel,
+                        enabled = enabled,
+                        onClick = { onOpenSite(targetUrl) },
+                    )
+                }
+            },
         )
         MaskUrlField(
             value = uiState.editedUrl,
@@ -112,6 +137,35 @@ internal fun EditFields(
                 }
             },
             modifier = Modifier.focusRequester(urlFocus),
+            trailingIcon = resolvedUrl?.let { targetUrl ->
+                {
+                    OpenSiteFieldIconButton(
+                        label = openUrlLabel,
+                        enabled = enabled,
+                        onClick = { onOpenSite(targetUrl) },
+                    )
+                }
+            },
         )
+    }
+}
+
+@Composable
+private fun OpenSiteFieldIconButton(
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    ActionTooltip(label = label) {
+        IconButton(
+            onClick = onClick,
+            enabled = enabled,
+            shapes = IconButtonDefaults.shapes(),
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                contentDescription = label,
+            )
+        }
     }
 }

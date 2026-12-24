@@ -9,6 +9,7 @@ import com.fastmask.data.crash.CrashReporting
 import com.fastmask.data.local.ExportCache
 import com.fastmask.data.local.LanguageSettings
 import com.fastmask.ui.widget.FastMaskWidgetUpdater
+import com.fastmask.ui.widget.registerFastMaskWidgetPreviews
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -61,6 +62,7 @@ class FastMaskApplication : Application(), Configuration.Provider {
         restoreSavedLanguage()
         pruneExpiredExports()
         widgetUpdater.startObserving()
+        registerWidgetPreviews()
     }
 
     /**
@@ -87,6 +89,12 @@ class FastMaskApplication : Application(), Configuration.Provider {
                     Log.w("FastMask", "Failed to restore saved language", e)
                 }
             }
+        }
+    }
+
+    private fun registerWidgetPreviews() {
+        startupScope.launch {
+            registerFastMaskWidgetPreviews(this@FastMaskApplication)
         }
     }
 }

@@ -3,4 +3,10 @@
     <string name="email_detail_edit_action">Edit detail</string>
     <string name="email_detail_edit_stop">Berhenti mengedit</string>
     <string name="email_detail_no_domain">Tanpa domain</string>
+    <string name="email_detail_open_site">Buka situs</string>
+    <string name="email_detail_open_site_cd">Buka %1$s</string>
+    <string name="email_detail_open_domain">Buka domain</string>
+    <string name="email_detail_open_url">Buka URL</string>
+    <string name="action_share">Bagikan</string>
+    <string name="email_detail_share_chooser_title">Bagikan email samaran</string>
 </resources>

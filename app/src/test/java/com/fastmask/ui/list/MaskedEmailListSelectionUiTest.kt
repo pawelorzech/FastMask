@@ -454,4 +454,52 @@ class MaskedEmailListSelectionUiTest {
             .performClick()
         assertTrue(archiveClicked)
     }
+
+    @Test
+    fun selectionModeTransitionsTopBarFabAndLeadingSlotWithoutShiftingRowHeight() {
+        val masks = listOf(
+            mask("m1", state = EmailState.ENABLED),
+            mask("m2", state = EmailState.DISABLED),
+        )
+        var state by mutableStateOf(MaskedEmailListUiState(emails = masks))
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListContent(
+                    uiState = state,
+                    selectionActions = ListSelectionActions(
+                        onEnterSelectionMode = { state = state.copy(isSelectionMode = true) },
+                        onExitSelectionMode = { state = state.copy(isSelectionMode = false, selectedIds = emptySet()) },
+                    ),
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        val initialHeight = composeRule.onNodeWithText("m1@fastmail.com").fetchSemanticsNode().size.height
+        composeRule.onNodeWithContentDescription("New mask").assertIsDisplayed()
+        composeRule.onNodeWithTag("selection_top_bar").assertDoesNotExist()
+
+        // Enter selection mode: selection top bar and bulk bar appear, FAB hides, row height stays stable.
+        state = state.copy(isSelectionMode = true, selectedIds = setOf("m1"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("selection_top_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("bulk_action_bar").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("New mask").assertDoesNotExist()
+        assertEquals(
+            initialHeight,
+            composeRule.onNodeWithText("m1@fastmail.com").fetchSemanticsNode().size.height,
+        )
+
+        // Exit selection mode with a pending mutation on m1: FAB returns, pending indicator tag is preserved.
+        state = state.copy(isSelectionMode = false, selectedIds = emptySet(), pendingMutationIds = setOf("m1"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("selection_top_bar").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("New mask").assertIsDisplayed()
+        composeRule.onNodeWithTag("mask_row_pending_m1", useUnmergedTree = true).assertIsDisplayed()
+        assertEquals(
+            initialHeight,
+            composeRule.onNodeWithText("m1@fastmail.com").fetchSemanticsNode().size.height,
+        )
+    }
 }

@@ -3,4 +3,10 @@
     <string name="email_detail_edit_action">詳細を編集</string>
     <string name="email_detail_edit_stop">編集を終了</string>
     <string name="email_detail_no_domain">ドメインなし</string>
+    <string name="email_detail_open_site">サイトを開く</string>
+    <string name="email_detail_open_site_cd">%1$s を開く</string>
+    <string name="email_detail_open_domain">ドメインを開く</string>
+    <string name="email_detail_open_url">URL を開く</string>
+    <string name="action_share">共有</string>
+    <string name="email_detail_share_chooser_title">マスクメールを共有</string>
 </resources>
