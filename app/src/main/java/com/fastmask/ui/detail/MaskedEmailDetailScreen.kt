@@ -1,13 +1,7 @@
 package com.fastmask.ui.detail
 
 import android.Manifest
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -76,12 +70,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.app.ActivityCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fastmask.R
 import com.fastmask.core.platform.copyToClipboard
-import com.fastmask.core.platform.openExternalIntent
+import com.fastmask.core.platform.openAppNotificationSettings
+import com.fastmask.core.platform.shouldShowNotificationRationale
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.ui.adaptive.ActionTooltip
@@ -260,12 +254,12 @@ fun MaskedEmailDetailScreen(
                         if (launched) {
                             viewModel.onNotificationPermissionLaunched()
                         }
-                    } else if (!openDetailNotificationSettings(context)) {
+                    } else if (!openAppNotificationSettings(context)) {
                         launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
                     }
                 }
                 is MaskedEmailDetailEvent.OpenNotificationSettings -> {
-                    if (!openDetailNotificationSettings(context)) {
+                    if (!openAppNotificationSettings(context)) {
                         launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
                     }
                 }
@@ -348,7 +342,7 @@ fun MaskedEmailDetailScreen(
         onEnable = viewModel::enable,
         onDisable = viewModel::disable,
         onTogglePin = viewModel::togglePin,
-        onToggleWatch = { viewModel.toggleWatch(shouldShowDetailNotificationRationale(context)) },
+        onToggleWatch = { viewModel.toggleWatch(shouldShowNotificationRationale(context)) },
         onOpenWatchSettings = onNavigateToSettings,
         onSaveChanges = viewModel::saveChanges,
         onCancelEdits = {
@@ -767,35 +761,6 @@ private fun DetailBody(
 }
 
 private enum class DetailLoadMode { LOADING, ERROR, READY }
-
-private fun openDetailNotificationSettings(context: Context): Boolean {
-    val notificationSettings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-    }
-    if (openExternalIntent(context, notificationSettings)) return true
-    val appDetails = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-        data = Uri.fromParts("package", context.packageName, null)
-    }
-    return openExternalIntent(context, appDetails)
-}
-
-private fun shouldShowDetailNotificationRationale(context: Context): Boolean =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        context.findActivity()?.let { activity ->
-            ActivityCompat.shouldShowRequestPermissionRationale(
-                activity,
-                Manifest.permission.POST_NOTIFICATIONS,
-            )
-        } ?: false
-    } else {
-        false
-    }
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
 
 
 

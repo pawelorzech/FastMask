@@ -1,6 +1,5 @@
 package com.fastmask.watch
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
@@ -8,17 +7,14 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import com.fastmask.R
+import com.fastmask.core.platform.canPostNotification
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.repository.WatchedMaskAlertNotifier
 import com.fastmask.quickmask.QuickMaskNonceStore
-import com.fastmask.quickmask.QuickMaskPolicy
 import com.fastmask.quickmask.createOpenDetailPendingIntent
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -57,14 +53,14 @@ class WatchedMaskNotifier @Inject constructor(
     private val disableTokenStore: WatchDisableTokenStore,
 ) : WatchedMaskAlertNotifier {
 
-    @SuppressLint("MissingPermission") // guarded by canPost()
+    @SuppressLint("MissingPermission") // guarded by canPostNotification()
     override fun showActivityAlert(
         mask: MaskedEmail,
         appLockEnabled: Boolean,
         accountOwner: String?,
     ): Boolean {
         val manager = NotificationManagerCompat.from(context)
-        if (!canPost(manager)) return false
+        if (!canPostNotification(context, manager)) return false
 
         ensureChannel()
 
@@ -100,10 +96,10 @@ class WatchedMaskNotifier @Inject constructor(
         return true
     }
 
-    @SuppressLint("MissingPermission") // guarded by canPost()
+    @SuppressLint("MissingPermission") // guarded by canPostNotification()
     override fun showDisablePending(maskId: String, accountOwner: String?) {
         val manager = NotificationManagerCompat.from(context)
-        if (!canPost(manager)) return
+        if (!canPostNotification(context, manager)) return
 
         ensureChannel()
 
@@ -126,14 +122,14 @@ class WatchedMaskNotifier @Inject constructor(
         manager.notify(accountOwner, watchNotificationId(maskId), notification)
     }
 
-    @SuppressLint("MissingPermission") // guarded by canPost()
+    @SuppressLint("MissingPermission") // guarded by canPostNotification()
     override fun showDisableFailure(
         maskId: String,
         accountOwner: String,
         unconfirmed: Boolean,
     ) {
         val manager = NotificationManagerCompat.from(context)
-        if (!canPost(manager)) return
+        if (!canPostNotification(context, manager)) return
 
         ensureChannel()
 
@@ -171,10 +167,10 @@ class WatchedMaskNotifier @Inject constructor(
         manager.notify(accountOwner, watchNotificationId(maskId), notification)
     }
 
-    @SuppressLint("MissingPermission") // guarded by canPost()
+    @SuppressLint("MissingPermission") // guarded by canPostNotification()
     override fun showDisableRequiresUnlock(maskId: String, accountOwner: String?) {
         val manager = NotificationManagerCompat.from(context)
-        if (!canPost(manager)) return
+        if (!canPostNotification(context, manager)) return
 
         ensureChannel()
 
@@ -226,18 +222,6 @@ class WatchedMaskNotifier @Inject constructor(
         } else {
             context.getString(R.string.watch_alert_body_locked)
         }
-    }
-
-    private fun canPost(manager: NotificationManagerCompat): Boolean {
-        val postPermissionGranted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
-        return QuickMaskPolicy.canPostNotification(
-            sdkInt = Build.VERSION.SDK_INT,
-            notificationsEnabled = manager.areNotificationsEnabled(),
-            postPermissionGranted = postPermissionGranted,
-        )
     }
 
     private fun ensureChannel() {
