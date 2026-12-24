@@ -3,4 +3,10 @@
     <string name="email_detail_edit_action">Edit details</string>
     <string name="email_detail_edit_stop">Stop editing</string>
     <string name="email_detail_no_domain">No domain</string>
+    <string name="email_detail_open_site">Open site</string>
+    <string name="email_detail_open_site_cd">Open %1$s</string>
+    <string name="email_detail_open_domain">Open domain</string>
+    <string name="email_detail_open_url">Open URL</string>
+    <string name="action_share">Share</string>
+    <string name="email_detail_share_chooser_title">Share masked email</string>
 </resources>

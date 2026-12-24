@@ -31,6 +31,8 @@ data class SettingsUiState(
     val watchedCount: Int = 0,
     val crashReportingEnabled: Boolean? = null,
     val quickMaskNotificationsEnabled: Boolean = true,
+    val canPostWatchAlerts: Boolean = true,
+    val watchChannelMuted: Boolean = false,
     val selectedLanguage: Language? = null,
     val showExportConfirmation: Boolean = false,
     val exportInFlight: Boolean = false,
@@ -88,4 +90,5 @@ sealed class SettingsEvent {
     data class ExportFailed(@StringRes val messageRes: Int) : SettingsEvent()
     data object RequestNotificationPermission : SettingsEvent()
     data object OpenNotificationSettings : SettingsEvent()
+    data object OpenWatchChannelSettings : SettingsEvent()
 }

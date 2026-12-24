@@ -86,6 +86,7 @@ interface WatchedMasksRepository {
         expectedGeneration: Long,
         updatedWatermarks: Map<String, Long>,
         validIds: Set<String>,
+        onClaim: (String) -> Boolean = { true },
     ): WatchSyncClaimResult
     suspend fun prune(
         validIds: Set<String>,

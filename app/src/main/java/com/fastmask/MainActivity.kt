@@ -382,16 +382,18 @@ class MainActivity : AppCompatActivity() {
                                 }
                                 LockDisplayState.CHECKING -> Unit
                                 LockDisplayState.UNLOCKED -> {
+                                    val adaptiveInfo = currentFastMaskAdaptiveInfo()
+                                    val useWorkspace = FastMaskAdaptiveRules.usesWorkspace(adaptiveInfo)
                                     RoutePendingShare(
                                         pending = pendingShare,
                                         signedIn = signedIn,
                                         locked = false,
                                         navController = navController,
+                                        useWorkspace = useWorkspace,
                                         loadCachedMasks = {
                                             maskedEmailRepository.cachedMaskedEmails()?.masks.orEmpty()
                                         },
                                     )
-                                    val adaptiveInfo = currentFastMaskAdaptiveInfo()
                                     val quickMaskPostUnlockState by quickMaskRunner.postUnlockState.collectAsStateWithLifecycle()
                                     RoutePendingQuickMask(
                                         pending = pendingQuickMask,
@@ -406,7 +408,7 @@ class MainActivity : AppCompatActivity() {
                                         onOpenDetail = { maskId ->
                                             navController.openMaskDetail(
                                                 maskId = maskId,
-                                                useWorkspace = FastMaskAdaptiveRules.usesWorkspace(adaptiveInfo),
+                                                useWorkspace = useWorkspace,
                                             )
                                         },
                                         onOpenSignIn = {

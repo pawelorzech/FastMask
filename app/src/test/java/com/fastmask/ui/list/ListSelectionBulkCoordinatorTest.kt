@@ -8,6 +8,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePinnedMasksRepository
+import com.fastmask.testutil.FakeWatchedMasksRepository
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.mask
 import kotlinx.coroutines.CompletableDeferred
@@ -51,6 +52,7 @@ class ListSelectionBulkCoordinatorTest {
                 scope = scope,
                 maskedEmailRepository = FakeMaskedEmailRepository(),
                 pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
                 emitEvent = {},
                 clearMutationError = {},
@@ -92,6 +94,7 @@ class ListSelectionBulkCoordinatorTest {
                 scope = scope,
                 maskedEmailRepository = repo,
                 pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
                 emitEvent = {},
                 clearMutationError = { uiState.update { it.copy(error = null) } },
@@ -125,6 +128,7 @@ class ListSelectionBulkCoordinatorTest {
                 scope = scope,
                 maskedEmailRepository = repo,
                 pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
                 emitEvent = {},
                 clearMutationError = { uiState.update { it.copy(error = null) } },
@@ -155,6 +159,7 @@ class ListSelectionBulkCoordinatorTest {
                 scope = scope,
                 maskedEmailRepository = repo,
                 pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
                 emitEvent = {},
                 clearMutationError = { uiState.update { it.copy(error = null) } },
@@ -198,6 +203,7 @@ class ListSelectionBulkCoordinatorTest {
                 scope = scope,
                 maskedEmailRepository = repo,
                 pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
                 emitEvent = { events.add(it) },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
@@ -229,6 +235,7 @@ class ListSelectionBulkCoordinatorTest {
                 scope = scope,
                 maskedEmailRepository = repo,
                 pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
                 emitEvent = {},
                 clearMutationError = { uiState.update { it.copy(error = null) } },
@@ -268,6 +275,7 @@ class ListSelectionBulkCoordinatorTest {
                 scope = scope,
                 maskedEmailRepository = repo,
                 pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
                 emitEvent = {},
                 clearMutationError = { uiState.update { it.copy(error = null) } },
@@ -303,6 +311,7 @@ class ListSelectionBulkCoordinatorTest {
                 scope = scope,
                 maskedEmailRepository = FakeMaskedEmailRepository(),
                 pinnedMasksRepository = pinnedRepo,
+                watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
                 emitEvent = { events.add(it) },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
@@ -373,6 +382,7 @@ class ListSelectionBulkCoordinatorTest {
                 scope = scope,
                 maskedEmailRepository = repo,
                 pinnedMasksRepository = pinnedRepo,
+                watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
                 emitEvent = {},
                 clearMutationError = { uiState.update { it.copy(error = null) } },
@@ -425,6 +435,7 @@ class ListSelectionBulkCoordinatorTest {
                 scope = scope,
                 maskedEmailRepository = repo,
                 pinnedMasksRepository = pinnedRepo,
+                watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
                 emitEvent = {},
                 clearMutationError = { uiState.update { it.copy(error = null) } },
@@ -469,6 +480,7 @@ class ListSelectionBulkCoordinatorTest {
                 scope = pinScope,
                 maskedEmailRepository = FakeMaskedEmailRepository(emails = listOf(m1)),
                 pinnedMasksRepository = pinnedRepo,
+                watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
                 emitEvent = { events.add(it) },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
@@ -504,6 +516,7 @@ class ListSelectionBulkCoordinatorTest {
                 scope = scope,
                 maskedEmailRepository = repo,
                 pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
                 emitEvent = { events.add(it) },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
@@ -546,11 +559,15 @@ class ListSelectionBulkCoordinatorTest {
             val m1 = mask("m1", state = EmailState.ENABLED)
             val m2 = mask("m2", state = EmailState.DISABLED)
             val m3 = mask("m3", state = EmailState.ENABLED)
-            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2, m3))
-            repo.batchResult = Result.success(
-                BatchMutationResult(succeededIds = setOf("m1", "m2"), failedIds = setOf("m3")),
-            )
-            val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2, m3)).apply {
+                batchResult = Result.success(
+                    BatchMutationResult(
+                        succeededIds = setOf("m1", "m2"),
+                        failedIds = setOf("m3"),
+                    ),
+                )
+            }
+            val watchedRepo = FakeWatchedMasksRepository(
                 initial = mapOf("m1" to 100L, "m2" to 200L, "m3" to 300L),
                 currentGeneration = 5L,
             )
@@ -582,15 +599,214 @@ class ListSelectionBulkCoordinatorTest {
     }
 
     @Test
+    fun `bulkArchiveMasks unwatches succeeded masks for Hygiene Audit bulk archive`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.DISABLED)
+            val m3 = mask("m3", state = EmailState.ENABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2, m3))
+            val watchedRepo = FakeWatchedMasksRepository(
+                initial = mapOf("m1" to 10L, "m2" to 20L, "m3" to 30L),
+            )
+            val uiState = MutableStateFlow(MaskedEmailListUiState(emails = listOf(m1, m2, m3)))
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = watchedRepo,
+                uiState = uiState,
+                emitEvent = {},
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.bulkArchiveMasks(setOf("m1", "m2"))
+            advanceUntilIdle()
+
+            assertEquals(mapOf("m3" to 30L), watchedRepo.currentWatermarks())
+        }
+    }
+
+    @Test
+    fun `bulkArchiveSelected keeps masks handed off to queued restore watched`() = runTest {
+        withScope { scope ->
+            val gate = CompletableDeferred<Unit>()
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.ENABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2)).apply {
+                beforeBatchUpdate = { gate.await() }
+            }
+            val watchedRepo = FakeWatchedMasksRepository(
+                initial = mapOf("m1" to 10L, "m2" to 20L),
+            )
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1, m2),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1", "m2"),
+                ),
+            )
+            val handedOff = mutableListOf<Pair<String, EmailState>>()
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = watchedRepo,
+                uiState = uiState,
+                emitEvent = {},
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+                onHandoffRestore = { id, restore ->
+                    handedOff += id to restore.targetState
+                    true
+                },
+            )
+
+            coordinator.bulkArchiveSelected()
+            runCurrent()
+            coordinator.restoreMasks(mapOf("m1" to EmailState.ENABLED))
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(listOf("m1" to EmailState.ENABLED), handedOff)
+            assertEquals(mapOf("m1" to 10L), watchedRepo.currentWatermarks())
+        }
+    }
+
+    @Test
+    fun `bulkArchiveSelected unwatches archived masks when handed-off restore fails or throws while preserving non-archived masks`() = runTest {
+        withScope { scope ->
+            val gate = CompletableDeferred<Unit>()
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.ENABLED)
+            val m3 = mask("m3", state = EmailState.ENABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2, m3)).apply {
+                beforeBatchUpdate = { gate.await() }
+                batchResult = Result.success(
+                    BatchMutationResult(
+                        succeededIds = setOf("m1", "m2"),
+                        failedIds = setOf("m3"),
+                    ),
+                )
+            }
+            val watchedRepo = FakeWatchedMasksRepository(
+                initial = mapOf("m1" to 10L, "m2" to 20L, "m3" to 30L),
+            )
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1, m2, m3),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1", "m2", "m3"),
+                ),
+            )
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = watchedRepo,
+                uiState = uiState,
+                emitEvent = {},
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+                onHandoffRestore = { id, _ ->
+                    when (id) {
+                        "m1" -> false
+                        "m2" -> throw IllegalStateException("restore exploded")
+                        else -> false
+                    }
+                },
+            )
+
+            coordinator.bulkArchiveSelected()
+            runCurrent()
+            coordinator.restoreMasks(
+                mapOf(
+                    "m1" to EmailState.ENABLED,
+                    "m2" to EmailState.ENABLED,
+                    "m3" to EmailState.ENABLED,
+                ),
+            )
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            // m1 (failed restore) and m2 (throwing restore) were archived so must be unwatched;
+            // m3 failed to archive so must remain watched even though its restore failed.
+            assertEquals(mapOf("m3" to 30L), watchedRepo.currentWatermarks())
+        }
+    }
+
+    @Test
+    fun `bulkArchiveSelected with failed handed-off restore and stale generation preserves new account masks`() = runTest {
+        withScope { scope ->
+            val archiveGate = CompletableDeferred<Unit>()
+            val restoreGate = CompletableDeferred<Unit>()
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1)).apply {
+                beforeBatchUpdate = { archiveGate.await() }
+            }
+            val watchedRepo = FakeWatchedMasksRepository(
+                initial = mapOf("m1" to 10L),
+                currentOwner = "owner-a",
+                currentGeneration = 1L,
+            )
+            var generation = 1L
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1"),
+                ),
+            )
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = watchedRepo,
+                uiState = uiState,
+                emitEvent = {},
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+                currentAccountGeneration = { generation },
+                onHandoffRestore = { _, _ ->
+                    restoreGate.await()
+                    false
+                },
+            )
+
+            coordinator.bulkArchiveSelected()
+            runCurrent()
+            coordinator.restoreMasks(mapOf("m1" to EmailState.ENABLED))
+
+            archiveGate.complete(Unit)
+            runCurrent()
+
+            // Account switches while the handed-off restore is in flight.
+            generation = 2L
+            watchedRepo.switchAccount(
+                newOwner = "owner-b",
+                newGeneration = 2L,
+                initialWatermarks = mapOf("m1" to 99L),
+            )
+
+            restoreGate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(mapOf("m1" to 99L), watchedRepo.currentWatermarks())
+            assertEquals(0, watchedRepo.setCalls)
+            assertEquals(0, watchedRepo.unwatchAllCalls)
+        }
+    }
+
+    @Test
     fun `bulkArchiveSelected does not unwatch new account masks when account switches in flight`() = runTest {
         withScope { scope ->
             val gate = CompletableDeferred<Unit>()
             val m1 = mask("m1", state = EmailState.ENABLED)
-            val repo = FakeMaskedEmailRepository(emails = listOf(m1))
-            repo.beforeBatchUpdate = { gate.await() }
-            var currentGen = 1L
-            val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1)).apply {
+                beforeBatchUpdate = { gate.await() }
+            }
+            var generation = 1L
+            val watchedRepo = FakeWatchedMasksRepository(
                 initial = mapOf("m1" to 100L),
+                currentOwner = "owner-a",
                 currentGeneration = 1L,
             )
             val uiState = MutableStateFlow(
@@ -605,18 +821,22 @@ class ListSelectionBulkCoordinatorTest {
                 maskedEmailRepository = repo,
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = watchedRepo,
-                currentAccountGeneration = { currentGen },
                 uiState = uiState,
                 emitEvent = {},
                 clearMutationError = { uiState.update { it.copy(error = null) } },
+                currentAccountGeneration = { generation },
             )
 
             coordinator.bulkArchiveSelected()
             runCurrent()
 
             // Switch accounts while bulk archive is in flight.
-            currentGen = 2L
-            watchedRepo.switchAccount("owner-b", newGeneration = 2L, initialWatermarks = mapOf("m1" to 999L))
+            generation = 2L
+            watchedRepo.switchAccount(
+                newOwner = "owner-b",
+                newGeneration = 2L,
+                initialWatermarks = mapOf("m1" to 999L),
+            )
 
             gate.complete(Unit)
             advanceUntilIdle()
@@ -633,7 +853,7 @@ class ListSelectionBulkCoordinatorTest {
             val m2 = mask("m2", state = EmailState.DISABLED)
             val m3 = mask("m3", state = EmailState.ENABLED)
             val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2, m3))
-            val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            val watchedRepo = FakeWatchedMasksRepository(
                 initial = mapOf("m1" to 1_100L, "m2" to -1L),
                 currentOwner = "owner-a",
                 currentGeneration = 7L,
@@ -688,7 +908,7 @@ class ListSelectionBulkCoordinatorTest {
             val m1 = mask("m1", state = EmailState.ENABLED)
             val m2 = mask("m2", state = EmailState.DISABLED)
             val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
-            val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            val watchedRepo = FakeWatchedMasksRepository(
                 initial = mapOf("m1" to 100L, "m2" to 200L),
                 currentOwner = "owner-a",
                 currentGeneration = 3L,
@@ -737,7 +957,7 @@ class ListSelectionBulkCoordinatorTest {
             val m1 = mask("m1", state = EmailState.ENABLED)
             val m2 = mask("m2", state = EmailState.DISABLED)
             val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
-            val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            val watchedRepo = FakeWatchedMasksRepository(
                 initial = mapOf("m1" to 100L, "m2" to 200L),
                 currentOwner = "owner-a",
                 currentGeneration = 3L,
@@ -780,7 +1000,7 @@ class ListSelectionBulkCoordinatorTest {
             val m1 = mask("m1", state = EmailState.ENABLED)
             val repo = FakeMaskedEmailRepository(emails = listOf(m1))
             var currentGen = 1L
-            val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            val watchedRepo = FakeWatchedMasksRepository(
                 initial = mapOf("m1" to 100L),
                 currentOwner = "owner-a",
                 currentGeneration = 1L,
@@ -817,6 +1037,77 @@ class ListSelectionBulkCoordinatorTest {
 
             assertEquals(0, watchedRepo.restoreWatchedCalls)
             assertEquals(mapOf("b1" to 900L), watchedRepo.currentWatermarks())
+        }
+    }
+
+    @Test
+    fun `delayed bulk mutation hands off queued bulk undo with per-ID WatchUndoSnapshot`() = runTest {
+        withScope { scope ->
+            val gate = CompletableDeferred<Unit>()
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.DISABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2)).apply {
+                beforeBatchUpdate = { gate.await() }
+            }
+            val watchedRepo = FakeWatchedMasksRepository(
+                initial = emptyMap(),
+                currentOwner = "owner-a",
+                currentGeneration = 4L,
+            )
+            val uiState = MutableStateFlow(MaskedEmailListUiState(emails = listOf(m1, m2)))
+            val handedOff = mutableMapOf<String, QueuedRestore>()
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = watchedRepo,
+                uiState = uiState,
+                emitEvent = {},
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+                currentAccountGeneration = { 4L },
+                onHandoffRestore = { id, restore ->
+                    handedOff[id] = restore
+                    true
+                },
+            )
+
+            // Delayed first bulk mutation holds PendingMutationLock for m1.
+            coordinator.bulkDisableMasks(setOf("m1"))
+            runCurrent()
+
+            // Bulk undo arrives while m1 is locked: m1 is queued, m2 runs immediately.
+            val removedWatches = com.fastmask.domain.repository.WatchUndoSnapshot(
+                owner = "owner-a",
+                generation = 4L,
+                watermarks = mapOf("m1" to 111L, "m2" to 222L),
+            )
+            repo.beforeBatchUpdate = null
+            coordinator.restoreMasks(
+                previousStates = mapOf("m1" to EmailState.ENABLED, "m2" to EmailState.DISABLED),
+                removedWatches = removedWatches,
+            )
+            runCurrent()
+
+            // m2 acquired immediately and restored its own watch watermark.
+            assertEquals(mapOf("m2" to 222L), watchedRepo.currentWatermarks())
+
+            // Release delayed first mutation -> m1 is handed off atomically with its per-ID WatchUndoSnapshot.
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(
+                mapOf(
+                    "m1" to QueuedRestore(
+                        targetState = EmailState.ENABLED,
+                        removedWatch = com.fastmask.domain.repository.WatchUndoSnapshot(
+                            owner = "owner-a",
+                            generation = 4L,
+                            watermarks = mapOf("m1" to 111L),
+                        ),
+                    ),
+                ),
+                handedOff,
+            )
         }
     }
 }

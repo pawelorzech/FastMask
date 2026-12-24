@@ -65,6 +65,7 @@ fun MaskField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     supporting: String? = null,
     isError: Boolean = false,
+    trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     ExpressiveTextField(
         value = value,
@@ -74,6 +75,7 @@ fun MaskField(
         label = label,
         placeholder = placeholder,
         supportingText = supporting?.let { text -> { Text(text) } },
+        trailingIcon = trailingIcon,
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         modifier = modifier
@@ -121,6 +123,7 @@ fun MaskDomainField(
     enabled: Boolean,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
+    trailingIcon: (@Composable () -> Unit)? = null,
 ) = MaskField(
     value = value,
     onValueChange = onValueChange,
@@ -130,6 +133,7 @@ fun MaskDomainField(
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
     keyboardActions = KeyboardActions(onNext = { onNext() }),
     modifier = modifier,
+    trailingIcon = trailingIcon,
 )
 
 @Composable
@@ -140,6 +144,7 @@ fun MaskUrlField(
     enabled: Boolean,
     modifier: Modifier = Modifier,
     onDone: (() -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
 ) = MaskField(
     value = value,
     onValueChange = onValueChange,
@@ -149,6 +154,7 @@ fun MaskUrlField(
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
     keyboardActions = KeyboardActions(onDone = onDone?.let { action -> { action() } }),
     modifier = modifier,
+    trailingIcon = trailingIcon,
 )
 
 /**

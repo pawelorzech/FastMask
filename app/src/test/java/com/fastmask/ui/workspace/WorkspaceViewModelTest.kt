@@ -363,4 +363,62 @@ class WorkspaceViewModelTest {
         assertNull(vm.pendingNavigation.value)
         assertNull(WorkspaceViewModel(handle).pendingNavigation.value)
     }
+
+    @Test
+    fun `external create handoff posts to SavedStateHandle, opens create, and consumes key`() {
+        val navHandle = SavedStateHandle()
+        val vm = WorkspaceViewModel(SavedStateHandle())
+
+        navHandle.postPendingWorkspaceCreate("https://example.com")
+        assertEquals("https://example.com", navHandle.pendingWorkspaceCreate().value)
+
+        val pendingDomain = requireNotNull(navHandle.pendingWorkspaceCreate().value)
+        val openedImmediately = vm.requestOpenCreate(hasUnsavedChanges = false, forDomain = pendingDomain)
+        navHandle.consumePendingWorkspaceCreate(pendingDomain)
+
+        assertEquals(true, openedImmediately)
+        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertNull(vm.pendingNavigation.value)
+        assertNull(navHandle.pendingWorkspaceCreate().value)
+
+        // Consuming an old key does not clobber a newer pending handoff.
+        navHandle.postPendingWorkspaceCreate("https://newer.example")
+        navHandle.consumePendingWorkspaceCreate("https://example.com")
+        assertEquals("https://newer.example", navHandle.pendingWorkspaceCreate().value)
+    }
+
+    @Test
+    fun `external create handoff respects unsaved changes in detail or create pane including empty prefill`() {
+        val navHandle = SavedStateHandle()
+        val vm = WorkspaceViewModel(SavedStateHandle())
+        vm.selectEmail("mask-editing")
+
+        navHandle.postPendingWorkspaceCreate("https://shared.example")
+        val targetDomain = requireNotNull(navHandle.pendingWorkspaceCreate().value)
+        val openedImmediately = vm.requestOpenCreate(hasUnsavedChanges = true, forDomain = targetDomain)
+        navHandle.consumePendingWorkspaceCreate(targetDomain)
+
+        assertEquals(false, openedImmediately)
+        assertEquals(WorkspaceDetailPane.Detail("mask-editing"), vm.detailPane.value)
+        assertEquals(
+            PendingWorkspaceNavigation.OpenCreate(forDomain = "https://shared.example"),
+            vm.pendingNavigation.value,
+        )
+        assertNull(navHandle.pendingWorkspaceCreate().value)
+
+        vm.confirmPendingNavigation()
+        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertNull(vm.pendingNavigation.value)
+
+        // An external share with no URL (empty string prefill) still protects a dirty create form.
+        navHandle.postPendingWorkspaceCreate("")
+        val emptyDomain = requireNotNull(navHandle.pendingWorkspaceCreate().value)
+        val openedEmpty = vm.requestOpenCreate(hasUnsavedChanges = true, forDomain = emptyDomain)
+        navHandle.consumePendingWorkspaceCreate(emptyDomain)
+
+        assertEquals(false, openedEmpty)
+        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertEquals(PendingWorkspaceNavigation.OpenCreate(forDomain = ""), vm.pendingNavigation.value)
+        assertNull(navHandle.pendingWorkspaceCreate().value)
+    }
 }

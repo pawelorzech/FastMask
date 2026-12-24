@@ -272,7 +272,10 @@ class SettingsQuickMaskNotificationsUiTest {
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
-                    state = SettingsUiState(quickMaskNotificationsEnabled = false),
+                    state = SettingsUiState(
+                        quickMaskNotificationsEnabled = false,
+                        canPostWatchAlerts = false,
+                    ),
                     snackbarHostState = remember { SnackbarHostState() },
                     onAction = { actions += it },
                 )

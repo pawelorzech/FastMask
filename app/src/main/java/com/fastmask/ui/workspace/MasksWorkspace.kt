@@ -2,6 +2,12 @@
 
 package com.fastmask.ui.workspace
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -74,6 +80,12 @@ import com.fastmask.ui.detail.MaskedEmailDetailViewModel
 import com.fastmask.ui.list.ListResult
 import com.fastmask.ui.list.MaskedEmailListScreen
 import com.fastmask.ui.list.MaskedEmailListViewModel
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.yield
 
 @Composable
 fun MasksWorkspace(
@@ -84,10 +96,14 @@ fun MasksWorkspace(
     onExternalResultConsumed: (ListResult) -> Unit = {},
     externalPendingDetailId: String? = null,
     onExternalDetailConsumed: (String) -> Unit = {},
+    externalPendingCreateDomain: String? = null,
+    onExternalCreateConsumed: (String) -> Unit = {},
     quickMaskPostUnlockState: QuickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
     onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit = {},
     workspaceViewModel: WorkspaceViewModel = hiltViewModel(),
     listViewModel: MaskedEmailListViewModel = hiltViewModel(),
+    createViewModel: CreateMaskedEmailViewModel = hiltViewModel(key = "ws_create"),
+    detailViewModel: MaskedEmailDetailViewModel = hiltViewModel(key = "ws_detail"),
     modifier: Modifier = Modifier,
 ) {
     val adaptiveInfo = currentFastMaskAdaptiveInfo()
@@ -99,39 +115,57 @@ fun MasksWorkspace(
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
     val searchFocusRequester = remember { FocusRequester() }
-    val createVm: CreateMaskedEmailViewModel = hiltViewModel(key = "ws_create")
+    val createVm = createViewModel
     // Same instance the detail pane uses (same key and owner); read here so a switch to another
     // mask can ask whether the open one holds unsaved edits.
-    val detailVm: MaskedEmailDetailViewModel = hiltViewModel(key = "ws_detail")
+    val detailVm = detailViewModel
     val pendingNavigation by workspaceViewModel.pendingNavigation.collectAsStateWithLifecycle()
+    // The mask being rotated cannot be changed or archived from the list meanwhile.
+    LaunchedEffect(detailVm, listViewModel) {
+        detailVm.uiState
+            .map { if (it.isRotating) it.email?.id else null }
+            .distinctUntilChanged()
+            .collectLatest { rotatingId -> if (rotatingId != null) listViewModel.holdWhile(rotatingId) }
+    }
     fun activePaneHasUnsavedChanges(): Boolean = when (workspaceViewModel.detailPane.value) {
         is WorkspaceDetailPane.Create -> createVm.uiState.value.isDirty
         is WorkspaceDetailPane.Detail -> detailVm.uiState.value.hasChanges
         WorkspaceDetailPane.None -> false
     }
-    fun isActivePaneBusy(): Boolean =
-        (workspaceViewModel.detailPane.value is WorkspaceDetailPane.Create && createVm.uiState.value.isLoading) ||
-            (workspaceViewModel.detailPane.value is WorkspaceDetailPane.Detail && detailVm.uiState.value.isRotating)
-    val selectEmail: (String) -> Unit = { id ->
-        if (!isActivePaneBusy()) {
-            val wasCreate = workspaceViewModel.detailPane.value is WorkspaceDetailPane.Create
-            val hasUnsavedChanges = activePaneHasUnsavedChanges()
-            workspaceViewModel.requestSelectEmail(id, hasUnsavedChanges = hasUnsavedChanges)
-            if (wasCreate && !hasUnsavedChanges) {
-                createVm.resetForm()
-            }
-        }
+    fun isActivePaneBusy(): Boolean = isPaneBusy(
+        pane = workspaceViewModel.detailPane.value,
+        createIsLoading = createVm.uiState.value.isLoading,
+        detailIsRotating = detailVm.uiState.value.isRotating,
+    )
+    suspend fun awaitActivePaneIdle() {
+        combine(
+            workspaceViewModel.detailPane,
+            createVm.uiState,
+            detailVm.uiState,
+        ) { pane, createState, detailState ->
+            isPaneBusy(pane, createState.isLoading, detailState.isRotating)
+        }.first { busy -> !busy }
     }
-    val openCreate: (String?) -> Unit = { forDomain ->
-        if (!isActivePaneBusy()) {
-            val openedImmediately = workspaceViewModel.requestOpenCreate(
-                hasUnsavedChanges = activePaneHasUnsavedChanges(),
-                forDomain = forDomain,
-            )
-            if (openedImmediately && forDomain != null) {
-                createVm.resetForm(forDomain = forDomain)
-            }
+    fun selectEmail(id: String): Boolean {
+        if (isActivePaneBusy()) return false
+        val wasCreate = workspaceViewModel.detailPane.value is WorkspaceDetailPane.Create
+        val hasUnsavedChanges = activePaneHasUnsavedChanges()
+        workspaceViewModel.requestSelectEmail(id, hasUnsavedChanges = hasUnsavedChanges)
+        if (wasCreate && !hasUnsavedChanges) {
+            createVm.resetForm()
         }
+        return true
+    }
+    fun openCreate(forDomain: String?): Boolean {
+        if (isActivePaneBusy()) return false
+        val openedImmediately = workspaceViewModel.requestOpenCreate(
+            hasUnsavedChanges = activePaneHasUnsavedChanges(),
+            forDomain = forDomain,
+        )
+        if (openedImmediately && forDomain != null) {
+            createVm.resetForm(forDomain = forDomain)
+        }
+        return true
     }
     val confirmPendingNavigation: () -> Unit = {
         val pending = workspaceViewModel.pendingNavigation.value
@@ -198,10 +232,23 @@ fun MasksWorkspace(
     }
 
     LaunchedEffect(externalPendingDetailId) {
-        if (externalPendingDetailId != null) {
-            selectEmail(externalPendingDetailId)
-            onExternalDetailConsumed(externalPendingDetailId)
+        val targetId = externalPendingDetailId ?: return@LaunchedEffect
+        while (!selectEmail(targetId)) {
+            awaitActivePaneIdle()
+            // Let any completion event (e.g., rotation) finish updating detailPane before retrying.
+            yield()
         }
+        onExternalDetailConsumed(targetId)
+    }
+
+    LaunchedEffect(externalPendingCreateDomain) {
+        val targetDomain = externalPendingCreateDomain ?: return@LaunchedEffect
+        while (!openCreate(targetDomain)) {
+            awaitActivePaneIdle()
+            // Let any completion event (e.g., rotation) finish updating detailPane before retrying.
+            yield()
+        }
+        onExternalCreateConsumed(targetDomain)
     }
 
     val directive = FastMaskAdaptiveRules.paneDirective(adaptiveInfo, allowTwoPanesOnMedium = false)
@@ -306,7 +353,7 @@ fun MasksWorkspace(
                 MaskedEmailListScreen(
                     onNavigateToCreate = { openCreate(null) },
                     onNavigateToCreateForQuery = { query -> openCreate(query) },
-                    onNavigateToDetail = selectEmail,
+                    onNavigateToDetail = { selectEmail(it) },
                     onNavigateToSettings = onNavigateToSettings,
                     onSignInFromBanner = onSignInFromBanner,
                     onReauthenticate = onReauthenticate,
@@ -338,45 +385,67 @@ fun MasksWorkspace(
         },
         detailPane = {
             AnimatedPane(Modifier.focusGroup().testTag("pane_masks_detail")) {
-                when (val pane = detailPane) {
-                    WorkspaceDetailPane.None -> MaskDetailEmptyPlaceholder()
-                    is WorkspaceDetailPane.Detail -> {
-                        // Hand the selection to the detail ViewModel once per change, in composition,
-                        // so frame 0 reads from the RAM cache synchronously without bouncing.
-                        remember(detailVm) { DetailSelection() }.follow(detailVm, pane.emailId)
-                        MaskedEmailDetailScreen(
-                            onNavigateBack = closeDetail,
-                            onArchived = { id, previousState, removedWatch ->
-                                workspaceViewModel.onMaskArchived(id, previousState, removedWatch)
-                            },
-                            onRotated = workspaceViewModel::onMaskRotated,
-                            pendingRotationNotice = workspacePendingRotationNotice,
-                            onRotationNoticeConsumed = workspaceViewModel::consumeRotationNotice,
-                            onSignInFromBanner = onSignInFromBanner,
-                            onReauthenticate = onReauthenticate,
-                            onNavigateToSettings = onNavigateToSettings,
-                            showBackButton = detailStandsAlone,
-                            showDemoBanner = detailStandsAlone,
-                            viewModel = detailVm,
+                val motion = MaterialTheme.motionScheme
+                val detailSelection = remember(detailVm) { DetailSelection() }
+                (detailPane as? WorkspaceDetailPane.Detail)?.let { detail ->
+                    // Hand the selection to the detail ViewModel once per change, in composition,
+                    // so frame 0 reads from the RAM cache synchronously without bouncing.
+                    detailSelection.follow(detailVm, detail.emailId)
+                }
+                AnimatedContent(
+                    targetState = detailPane,
+                    transitionSpec = {
+                        ContentTransform(
+                            targetContentEnter = fadeIn(motion.defaultEffectsSpec()) +
+                                scaleIn(motion.defaultSpatialSpec(), initialScale = 0.96f),
+                            initialContentExit = fadeOut(motion.fastEffectsSpec()) +
+                                scaleOut(motion.fastSpatialSpec(), targetScale = 0.96f),
+                            sizeTransform = null,
                         )
-                    }
-                    is WorkspaceDetailPane.Create -> {
-                        CreateMaskedEmailScreen(
-                            onNavigateBack = closeDetail,
-                            onCreated = { email ->
-                                createVm.resetForm()
-                                workspaceViewModel.onMaskCreated(id = "", email = email)
-                            },
-                            onCreatedWithId = { id, email ->
-                                createVm.resetForm()
-                                workspaceViewModel.onMaskCreated(id = id, email = email)
-                            },
-                            onOpenExistingMask = selectEmail,
-                            onSignInFromBanner = onSignInFromBanner,
-                            onReauthenticate = onReauthenticate,
-                            showDemoBanner = detailStandsAlone,
-                            viewModel = createVm,
-                        )
+                    },
+                    // One screen instance per pane type: two detail screens alive at once would race for the
+                    // same ViewModel events and rotation notice.
+                    contentKey = { it.javaClass },
+                    label = "workspaceDetailPane",
+                    modifier = Modifier.fillMaxSize(),
+                ) { pane ->
+                    when (pane) {
+                        WorkspaceDetailPane.None -> MaskDetailEmptyPlaceholder()
+                        is WorkspaceDetailPane.Detail -> {
+                            MaskedEmailDetailScreen(
+                                onNavigateBack = closeDetail,
+                                onArchived = { id, previousState, removedWatch ->
+                                    workspaceViewModel.onMaskArchived(id, previousState, removedWatch)
+                                },
+                                onRotated = workspaceViewModel::onMaskRotated,
+                                pendingRotationNotice = workspacePendingRotationNotice,
+                                onRotationNoticeConsumed = workspaceViewModel::consumeRotationNotice,
+                                onSignInFromBanner = onSignInFromBanner,
+                                onReauthenticate = onReauthenticate,
+                                onNavigateToSettings = onNavigateToSettings,
+                                showBackButton = detailStandsAlone,
+                                showDemoBanner = detailStandsAlone,
+                                viewModel = detailVm,
+                            )
+                        }
+                        is WorkspaceDetailPane.Create -> {
+                            CreateMaskedEmailScreen(
+                                onNavigateBack = closeDetail,
+                                onCreated = { email ->
+                                    createVm.resetForm()
+                                    workspaceViewModel.onMaskCreated(id = "", email = email)
+                                },
+                                onCreatedWithId = { id, email ->
+                                    createVm.resetForm()
+                                    workspaceViewModel.onMaskCreated(id = id, email = email)
+                                },
+                                onOpenExistingMask = { selectEmail(it) },
+                                onSignInFromBanner = onSignInFromBanner,
+                                onReauthenticate = onReauthenticate,
+                                showDemoBanner = detailStandsAlone,
+                                viewModel = createVm,
+                            )
+                        }
                     }
                 }
             }
@@ -526,3 +595,11 @@ internal fun detailIsOnlyVisiblePane(
             ListDetailPaneScaffoldRole.Detail,
             ListDetailPaneScaffoldRole.Extra,
         ).count { value[it] == PaneAdaptedValue.Expanded } == 1
+
+internal fun isPaneBusy(
+    pane: WorkspaceDetailPane,
+    createIsLoading: Boolean,
+    detailIsRotating: Boolean,
+): Boolean =
+    // A rotation outlives the pane that started it, so it counts whatever the pane shows now.
+    (pane is WorkspaceDetailPane.Create && createIsLoading) || detailIsRotating

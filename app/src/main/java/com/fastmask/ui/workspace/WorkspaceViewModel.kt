@@ -219,6 +219,7 @@ class WorkspaceViewModel @Inject constructor(
 }
 
 private const val PENDING_WORKSPACE_DETAIL_ID_KEY = "ws_pending_external_detail_id"
+private const val PENDING_WORKSPACE_CREATE_DOMAIN_KEY = "ws_pending_external_create_domain"
 
 internal fun SavedStateHandle.postPendingWorkspaceDetail(maskId: String) {
     this[PENDING_WORKSPACE_DETAIL_ID_KEY] = maskId
@@ -230,5 +231,18 @@ internal fun SavedStateHandle.pendingWorkspaceDetail(): StateFlow<String?> =
 internal fun SavedStateHandle.consumePendingWorkspaceDetail(maskId: String) {
     if (get<String>(PENDING_WORKSPACE_DETAIL_ID_KEY) == maskId) {
         this[PENDING_WORKSPACE_DETAIL_ID_KEY] = null
+    }
+}
+
+internal fun SavedStateHandle.postPendingWorkspaceCreate(forDomain: String) {
+    this[PENDING_WORKSPACE_CREATE_DOMAIN_KEY] = forDomain
+}
+
+internal fun SavedStateHandle.pendingWorkspaceCreate(): StateFlow<String?> =
+    getStateFlow<String?>(PENDING_WORKSPACE_CREATE_DOMAIN_KEY, null)
+
+internal fun SavedStateHandle.consumePendingWorkspaceCreate(forDomain: String) {
+    if (get<String>(PENDING_WORKSPACE_CREATE_DOMAIN_KEY) == forDomain) {
+        this[PENDING_WORKSPACE_CREATE_DOMAIN_KEY] = null
     }
 }

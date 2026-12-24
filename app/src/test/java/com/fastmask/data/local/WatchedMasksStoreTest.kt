@@ -218,6 +218,44 @@ class WatchedMasksStoreTest {
     }
 
     @Test
+    fun `updateWatermarksAndPruneWithClaim commits only when onClaim returns true and skips unwatched masks`() = runTest(UnconfinedTestDispatcher()) {
+        val store = newStore(this, "claim-predicate")
+        store.setWatched(owner, "m1", true, 100L)
+        val invokedFor = mutableListOf<String>()
+
+        val blocked = store.updateWatermarksAndPruneWithClaim(
+            owner = owner,
+            updatedWatermarks = mapOf("m1" to 250L, "m-unwatched" to 300L),
+            validNonArchivedIds = setOf("m1", "m-unwatched"),
+            onClaim = { id ->
+                invokedFor += id
+                false
+            },
+        )
+
+        assertTrue(blocked.applied)
+        assertEquals(listOf("m1"), invokedFor)
+        assertTrue(blocked.claimedIds.isEmpty())
+        assertEquals(mapOf("m1" to 100L), store.readWatchedMasks(owner))
+
+        invokedFor.clear()
+        val delivered = store.updateWatermarksAndPruneWithClaim(
+            owner = owner,
+            updatedWatermarks = mapOf("m1" to 250L, "m-unwatched" to 300L),
+            validNonArchivedIds = setOf("m1", "m-unwatched"),
+            onClaim = { id ->
+                invokedFor += id
+                true
+            },
+        )
+
+        assertTrue(delivered.applied)
+        assertEquals(listOf("m1"), invokedFor)
+        assertEquals(setOf("m1"), delivered.claimedIds)
+        assertEquals(mapOf("m1" to 250L), store.readWatchedMasks(owner))
+    }
+
+    @Test
     fun `gated account A setWatched and toggleWatched delayed across B sign-in preserve B store and schedule`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         var storedToken: String? = null
