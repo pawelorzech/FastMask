@@ -10,6 +10,7 @@ import com.fastmask.data.session.SessionStore
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeWatchSettings
 import com.fastmask.testutil.FakeWatchedMaskAlertNotifier
@@ -28,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -330,6 +332,179 @@ class WatchedMasksStoreTest {
             "Delayed A writes must not reschedule work",
             schedulesBeforeRelease,
             scheduler.scheduledIntervals.size,
+        )
+    }
+
+    @Test
+    fun `concurrent remove-last and add keep mutation and scheduler reconciliation serialized`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        var storedToken: String? = null
+        val tokenStorage = mockk<TokenStorage> {
+            every { hasToken() } answers { storedToken != null }
+            every { getToken() } answers { storedToken }
+            every { saveToken(any()) } answers { storedToken = firstArg() }
+            every { clearToken() } answers { storedToken = null }
+        }
+        val jmapApi = mockk<JmapApi> {
+            justRun { clearSession() }
+            coEvery { getSession(any()) } returns Result.success(mockk(relaxed = true))
+        }
+        var storedDemo = false
+        val sessionStore = mockk<SessionStore> {
+            coEvery { isDemo() } answers { storedDemo }
+            coEvery { startDemo() } answers { storedDemo = true }
+            coEvery { endDemo() } answers { storedDemo = false }
+            every { tutorialCompleted } returns flowOf(false)
+            coJustRun { completeTutorial() }
+        }
+        val dataStore = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { File(temp.newFolder("ds-remove-vs-add"), "watched.preferences_pb") },
+        )
+        val store = WatchedMasksStore(dataStore)
+        val cancelStarted = CompletableDeferred<Unit>()
+        val releaseCancel = CompletableDeferred<Unit>()
+        var blockNextCancel = false
+        val schedulerEvents = mutableListOf<String>()
+        val scheduler = object : WatchedMaskSyncScheduler {
+            override suspend fun schedule(interval: WatchInterval) {
+                schedulerEvents += "schedule"
+            }
+
+            override suspend fun cancel() {
+                if (blockNextCancel) {
+                    blockNextCancel = false
+                    cancelStarted.complete(Unit)
+                    releaseCancel.await()
+                }
+                schedulerEvents += "cancel"
+            }
+        }
+        val cacheDir = temp.newFolder("export-cache-remove-vs-add")
+        val mockContext = mockk<Context> { every { this@mockk.cacheDir } returns cacheDir }
+        val sessionRepo = SessionRepositoryImpl(
+            tokenStorage = tokenStorage,
+            jmapApi = jmapApi,
+            store = sessionStore,
+            demoRepository = DemoMaskedEmailRepositoryImpl(),
+            exportCache = ExportCache(mockContext, dispatcher),
+            maskCache = mockk<MaskedEmailCache>(relaxed = true),
+            pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true),
+            watchedMasksStore = store,
+            watchedMaskSyncScheduler = scheduler,
+            watchedMaskAlertNotifier = FakeWatchedMaskAlertNotifier(),
+            widgetSetting = FakeWidgetSetting(),
+            ioDispatcher = dispatcher,
+        )
+
+        assertTrue(sessionRepo.signIn("token-a").isSuccess)
+        val repo = WatchedMasksRepositoryImpl(
+            store = store,
+            tokenStorage = tokenStorage,
+            sessionRepository = sessionRepo,
+            watchSettings = FakeWatchSettings(WatchInterval.THIRTY_MINUTES),
+            syncScheduler = scheduler,
+            ioDispatcher = dispatcher,
+        )
+
+        repo.setWatched("m1", true, Instant.ofEpochMilli(100L))
+        schedulerEvents.clear()
+        blockNextCancel = true
+
+        // Remove the final watch; it pauses inside syncScheduler.cancel() after mutating the store.
+        val removeLastJob = launch {
+            repo.setWatched("m1", false)
+        }
+        cancelStarted.await()
+
+        // Concurrent add arrives while remove-last is paused before completing cancellation.
+        val addJob = launch {
+            repo.setWatched("m2", true, Instant.ofEpochMilli(200L))
+        }
+        runCurrent()
+
+        assertFalse(
+            "Concurrent add must wait for remove-last reconciliation to finish",
+            addJob.isCompleted,
+        )
+        assertTrue(
+            "Concurrent add must not schedule before remove-last finishes cancelling",
+            schedulerEvents.isEmpty(),
+        )
+
+        releaseCancel.complete(Unit)
+        removeLastJob.join()
+        addJob.join()
+
+        assertEquals(mapOf("m2" to 200L), repo.currentWatermarks())
+        assertEquals(
+            "Cancel from remove-last must complete before add schedules periodic work",
+            listOf("cancel", "schedule"),
+            schedulerEvents,
+        )
+    }
+
+    @Test
+    fun `concurrent runIfCurrentAccountEmpty and add keep empty-check action serialized`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val store = newStore(this, "empty-vs-add")
+        val cancelStarted = CompletableDeferred<Unit>()
+        val releaseCancel = CompletableDeferred<Unit>()
+        val schedulerEvents = mutableListOf<String>()
+        val scheduler = object : WatchedMaskSyncScheduler {
+            override suspend fun schedule(interval: WatchInterval) {
+                schedulerEvents += "schedule"
+            }
+
+            override suspend fun cancel() {
+                cancelStarted.complete(Unit)
+                releaseCancel.await()
+                schedulerEvents += "cancel"
+            }
+        }
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val repo = WatchedMasksRepositoryImpl(
+            store = store,
+            tokenStorage = fakeTokenStorage(),
+            sessionRepository = sessionRepo,
+            watchSettings = FakeWatchSettings(WatchInterval.THIRTY_MINUTES),
+            syncScheduler = scheduler,
+            ioDispatcher = dispatcher,
+        )
+
+        val snapshot = repo.currentAccountSnapshot()!!
+        assertTrue(snapshot.watermarks.isEmpty())
+
+        val emptyCancelJob = launch {
+            repo.runIfCurrentAccountEmpty(snapshot.owner, snapshot.generation) {
+                scheduler.cancel()
+            }
+        }
+        cancelStarted.await()
+
+        val addJob = launch {
+            repo.setWatched("m1", true, Instant.ofEpochMilli(100L))
+        }
+        runCurrent()
+
+        assertFalse(
+            "Concurrent add must wait for empty-check cancel action to finish",
+            addJob.isCompleted,
+        )
+        assertTrue(
+            "Concurrent add must not schedule before empty-check cancel completes",
+            schedulerEvents.isEmpty(),
+        )
+
+        releaseCancel.complete(Unit)
+        emptyCancelJob.join()
+        addJob.join()
+
+        assertEquals(mapOf("m1" to 100L), repo.currentWatermarks())
+        assertEquals(
+            "Empty-check cancel must finish before concurrent add schedules periodic work",
+            listOf("cancel", "schedule"),
+            schedulerEvents,
         )
     }
 }

@@ -23,6 +23,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import javax.inject.Inject
@@ -40,6 +42,7 @@ class WatchedMasksRepositoryImpl @Inject constructor(
 ) : WatchedMasksRepository {
 
     private val demoWatched = MutableStateFlow<Map<String, Long>>(emptyMap())
+    private val mutationMutex = Mutex()
 
     override val watchedWatermarks: Flow<Map<String, Long>> = sessionRepository.session
         .flatMapLatest { session ->
@@ -116,8 +119,10 @@ class WatchedMasksRepositoryImpl @Inject constructor(
         expectedGeneration: Long,
         block: suspend () -> T,
     ): T? = runIfCurrentAccount(expectedOwner, expectedGeneration) {
-        val current = withContext(ioDispatcher) { store.readWatchedMasks(expectedOwner) }
-        if (current.isEmpty()) block() else null
+        mutationMutex.withLock {
+            val current = withContext(ioDispatcher) { store.readWatchedMasks(expectedOwner) }
+            if (current.isEmpty()) block() else null
+        }
     }
 
     override suspend fun setWatched(
@@ -135,10 +140,12 @@ class WatchedMasksRepositoryImpl @Inject constructor(
                 val generation = expectedGeneration ?: sessionRepository.accountGeneration
                 val owner = withContext(ioDispatcher) { currentOwner() } ?: return
                 runIfCurrentAccount(owner, generation) {
-                    val updated = withContext(ioDispatcher) {
-                        store.setWatched(owner, id, watched, watermark)
+                    mutationMutex.withLock {
+                        val updated = withContext(ioDispatcher) {
+                            store.setWatched(owner, id, watched, watermark)
+                        }
+                        reconcileSchedule(updated.isNotEmpty())
                     }
-                    reconcileSchedule(updated.isNotEmpty())
                 }
             }
             Session.SIGNED_OUT -> Unit
@@ -164,11 +171,13 @@ class WatchedMasksRepositoryImpl @Inject constructor(
                 val generation = expectedGeneration ?: sessionRepository.accountGeneration
                 val owner = withContext(ioDispatcher) { currentOwner() } ?: return false
                 runIfCurrentAccount(owner, generation) {
-                    val (nowWatched, updated) = withContext(ioDispatcher) {
-                        store.toggleWatched(owner, id, watermark)
+                    mutationMutex.withLock {
+                        val (nowWatched, updated) = withContext(ioDispatcher) {
+                            store.toggleWatched(owner, id, watermark)
+                        }
+                        reconcileSchedule(updated.isNotEmpty())
+                        nowWatched
                     }
-                    reconcileSchedule(updated.isNotEmpty())
-                    nowWatched
                 } ?: false
             }
             Session.SIGNED_OUT -> false
@@ -200,22 +209,26 @@ class WatchedMasksRepositoryImpl @Inject constructor(
                 val generation = expectedGeneration ?: sessionRepository.accountGeneration
                 val owner = withContext(ioDispatcher) { currentOwner() } ?: return
                 runIfCurrentAccount(owner, generation) {
-                    val storeResult = withContext(ioDispatcher) {
-                        store.updateWatermarksAndPruneWithClaim(
-                            owner = owner,
-                            updatedWatermarks = updatedWatermarks,
-                            validNonArchivedIds = validIds,
-                        )
-                    }
-                    if (storeResult.applied && storeResult.remaining.isEmpty()) {
-                        syncScheduler.cancel()
+                    mutationMutex.withLock {
+                        val storeResult = withContext(ioDispatcher) {
+                            store.updateWatermarksAndPruneWithClaim(
+                                owner = owner,
+                                updatedWatermarks = updatedWatermarks,
+                                validNonArchivedIds = validIds,
+                            )
+                        }
+                        if (storeResult.applied && storeResult.remaining.isEmpty()) {
+                            syncScheduler.cancel()
+                        }
                     }
                 }
             }
             Session.SIGNED_OUT -> {
                 val generation = expectedGeneration ?: sessionRepository.accountGeneration
                 sessionRepository.runIfNotAccount(generation) {
-                    syncScheduler.cancel()
+                    mutationMutex.withLock {
+                        syncScheduler.cancel()
+                    }
                 }
             }
         }
@@ -227,23 +240,25 @@ class WatchedMasksRepositoryImpl @Inject constructor(
         updatedWatermarks: Map<String, Long>,
         validIds: Set<String>,
     ): WatchSyncClaimResult = runIfCurrentAccount(expectedOwner, expectedGeneration) {
-        val storeResult = withContext(ioDispatcher) {
-            store.updateWatermarksAndPruneWithClaim(
-                owner = expectedOwner,
-                updatedWatermarks = updatedWatermarks,
-                validNonArchivedIds = validIds,
+        mutationMutex.withLock {
+            val storeResult = withContext(ioDispatcher) {
+                store.updateWatermarksAndPruneWithClaim(
+                    owner = expectedOwner,
+                    updatedWatermarks = updatedWatermarks,
+                    validNonArchivedIds = validIds,
+                )
+            }
+            if (!storeResult.applied) {
+                return@withLock WatchSyncClaimResult(applied = false, claimedIds = emptySet())
+            }
+            if (storeResult.remaining.isEmpty()) {
+                syncScheduler.cancel()
+            }
+            WatchSyncClaimResult(
+                applied = true,
+                claimedIds = storeResult.claimedIds,
             )
         }
-        if (!storeResult.applied) {
-            return@runIfCurrentAccount WatchSyncClaimResult(applied = false, claimedIds = emptySet())
-        }
-        if (storeResult.remaining.isEmpty()) {
-            syncScheduler.cancel()
-        }
-        WatchSyncClaimResult(
-            applied = true,
-            claimedIds = storeResult.claimedIds,
-        )
     } ?: WatchSyncClaimResult(applied = false, claimedIds = emptySet())
 
     override suspend fun prune(validIds: Set<String>, expectedGeneration: Long?) {
@@ -256,9 +271,11 @@ class WatchedMasksRepositoryImpl @Inject constructor(
 
     override suspend fun clear() {
         demoWatched.value = emptyMap()
-        withContext(ioDispatcher) {
-            store.clear()
-            syncScheduler.cancel()
+        mutationMutex.withLock {
+            withContext(ioDispatcher) {
+                store.clear()
+                syncScheduler.cancel()
+            }
         }
     }
 
