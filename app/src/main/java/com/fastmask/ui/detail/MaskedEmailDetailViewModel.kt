@@ -740,17 +740,17 @@ class MaskedEmailDetailViewModel @Inject constructor(
 
                     if (targetId == currentEmailId && requestGeneration == generation) {
                         _uiState.update { it.copy(rotation = RotateMaskUiState()) }
+                        _events.send(
+                            MaskedEmailDetailEvent.Rotated(
+                                newEmailId = created.id,
+                                newEmailAddress = created.email,
+                                oldEmailId = oldId,
+                                oldPreviousState = oldPreviousState,
+                                oldMaskPaused = oldMaskPaused,
+                                oldMaskPauseFailed = oldMaskPauseFailed,
+                            ),
+                        )
                     }
-                    _events.send(
-                        MaskedEmailDetailEvent.Rotated(
-                            newEmailId = created.id,
-                            newEmailAddress = created.email,
-                            oldEmailId = oldId,
-                            oldPreviousState = oldPreviousState,
-                            oldMaskPaused = oldMaskPaused,
-                            oldMaskPauseFailed = oldMaskPauseFailed,
-                        ),
-                    )
                 },
                 onFailure = { error ->
                     if (targetId != currentEmailId || requestGeneration != generation) return@fold
