@@ -3,4 +3,10 @@
     <string name="email_detail_edit_action">编辑详情</string>
     <string name="email_detail_edit_stop">停止编辑</string>
     <string name="email_detail_no_domain">无域名</string>
+    <string name="email_detail_open_site">打开网站</string>
+    <string name="email_detail_open_site_cd">打开 %1$s</string>
+    <string name="email_detail_open_domain">打开域名</string>
+    <string name="email_detail_open_url">打开网址</string>
+    <string name="action_share">分享</string>
+    <string name="email_detail_share_chooser_title">分享掩码邮箱</string>
 </resources>

@@ -126,6 +126,7 @@ class WatchedMasksStore internal constructor(
         owner: String,
         updatedWatermarks: Map<String, Long>,
         validNonArchivedIds: Set<String>,
+        onClaim: (String) -> Boolean = { true },
     ): WatchStoreUpdateResult {
         var result = WatchStoreUpdateResult(
             applied = false,
@@ -155,7 +156,7 @@ class WatchedMasksStore internal constructor(
             for ((id, currentWatermark) in existing) {
                 if (id !in validNonArchivedIds) continue
                 val proposed = updatedWatermarks[id]
-                if (proposed != null && proposed > currentWatermark) {
+                if (proposed != null && proposed > currentWatermark && onClaim(id)) {
                     next[id] = proposed
                     claimed.add(id)
                 } else {

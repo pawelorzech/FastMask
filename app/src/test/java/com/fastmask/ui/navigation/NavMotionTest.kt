@@ -292,6 +292,24 @@ class NavMotionTest {
                 expectedEnterRole = TransitionLayerRole.TOP_HORIZONTAL,
                 expectedExitRole = TransitionLayerRole.UNDERNEATH,
             ),
+
+            // In-place mask rotation: Detail -> Detail (non-pop)
+            EdgeCase(
+                fromRoute = NavRoutes.EMAIL_DETAIL,
+                toRoute = NavRoutes.EMAIL_DETAIL,
+                isPop = false,
+                expectedStyle = NavTransitionStyle.IN_PLACE_REPLACE,
+                expectedEnterRole = TransitionLayerRole.NONE,
+                expectedExitRole = TransitionLayerRole.NONE,
+            ),
+            EdgeCase(
+                fromRoute = NavRoutes.EMAIL_DETAIL,
+                toRoute = NavRoutes.EMAIL_DETAIL,
+                isPop = true,
+                expectedStyle = NavTransitionStyle.HIERARCHY_BACKWARD,
+                expectedEnterRole = TransitionLayerRole.UNDERNEATH,
+                expectedExitRole = TransitionLayerRole.TOP_HORIZONTAL,
+            ),
         )
 
         cases.forEach { case ->

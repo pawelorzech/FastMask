@@ -32,4 +32,9 @@
     <string name="settings_watch_alerts_on_count">Activado · %1$d en seguimiento</string>
     <string name="settings_watch_alerts_off">Desactivado · Toca para permitir notificaciones</string>
     <string name="settings_watch_interval_title">Intervalo de comprobación</string>
+    <string name="watch_detail_notifications_paused_caption">Alertas de seguimiento en pausa · Notificaciones desactivadas · Toca para activar</string>
+    <string name="watch_detail_channel_muted_caption">Alertas de seguimiento en pausa · Canal silenciado · Toca para activar</string>
+    <string name="watch_detail_demo_caption">Las alertas de seguimiento requieren una cuenta de Fastmail</string>
+    <string name="settings_watch_alerts_channel_muted">En pausa · Canal de alertas silenciado · Toca para activar</string>
+    <string name="settings_watch_alerts_demo">Requiere una cuenta de Fastmail</string>
 </resources>

@@ -3,4 +3,10 @@
     <string name="email_detail_edit_action">বিবরণ সম্পাদনা করুন</string>
     <string name="email_detail_edit_stop">সম্পাদনা বন্ধ করুন</string>
     <string name="email_detail_no_domain">কোনো ডোমেইন নেই</string>
+    <string name="email_detail_open_site">সাইট খুলুন</string>
+    <string name="email_detail_open_site_cd">%1$s খুলুন</string>
+    <string name="email_detail_open_domain">ডোমেইন খুলুন</string>
+    <string name="email_detail_open_url">URL খুলুন</string>
+    <string name="action_share">শেয়ার করুন</string>
+    <string name="email_detail_share_chooser_title">মাস্ক করা ইমেইল শেয়ার করুন</string>
 </resources>
