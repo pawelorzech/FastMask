@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -30,6 +32,7 @@ import com.fastmask.testutil.mask
 import com.fastmask.ui.theme.FastMaskTheme
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -201,11 +204,11 @@ class MaskHygieneBottomSheetUiTest {
     }
 
     @Test
-    fun auditSheetBulkArchiveExecutesDirectlyEmitsUndoSnackbarAndRestoresState() {
+    fun auditSheetDisabledOnlyBulkArchiveExecutesDirectlyEmitsUndoSnackbarAndRestoresState() {
         val now = Instant.parse("2026-06-15T12:00:00Z")
         val repo = FakeMaskedEmailRepository(
             emails = listOf(
-                mask("u1", email = "unlabeled1@fastmail.com", state = EmailState.ENABLED, forDomain = null, description = null, createdAt = now.minusSeconds(200 * 86_400L)),
+                mask("u1", email = "unlabeled1@fastmail.com", state = EmailState.DISABLED, forDomain = null, description = null, createdAt = now.minusSeconds(200 * 86_400L)),
                 mask("u2", email = "unlabeled2@fastmail.com", state = EmailState.DISABLED, forDomain = null, description = null, createdAt = now.minusSeconds(210 * 86_400L)),
             ),
         )
@@ -245,6 +248,85 @@ class MaskHygieneBottomSheetUiTest {
         composeRule.waitForIdle()
 
         // Sheet dismisses immediately with no confirmation dialog, masks archive, and Undo snackbar is shown.
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+        composeRule.onNodeWithTag("hygiene_audit_sheet").assertDoesNotExist()
+        assertEquals(setOf("u1", "u2"), repo.lastBatchArchiveIds?.toSet())
+        composeRule.onNodeWithText("2 masks archived").assertIsDisplayed()
+
+        // Tap Undo to restore each mask's exact prior DISABLED state.
+        composeRule.onNodeWithText(string(R.string.list_undo)).performClick()
+        composeRule.waitForIdle()
+        assertEquals(
+            mapOf(
+                "u1" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                "u2" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+            ),
+            repo.lastBatchUpdates,
+        )
+    }
+
+    @Test
+    fun auditSheetActiveMaskBulkArchiveConfirmsBounceWarningBeforeArchivingAndRestoresState() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("u1", email = "unlabeled1@fastmail.com", state = EmailState.ENABLED, forDomain = null, description = null, createdAt = now.minusSeconds(200 * 86_400L)),
+                mask("u2", email = "unlabeled2@fastmail.com", state = EmailState.DISABLED, forDomain = null, description = null, createdAt = now.minusSeconds(210 * 86_400L)),
+            ),
+        )
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = FakeSessionRepository(),
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = Dispatchers.Unconfined,
+        ).apply {
+            clockMillis = { now.toEpochMilli() }
+        }
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListScreen(
+                    onNavigateToCreate = {},
+                    onNavigateToDetail = {},
+                    onNavigateToSettings = {},
+                    onSignInFromBanner = {},
+                    onReauthenticate = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("hygiene_audit_action").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_checkbox_u1").performClick()
+        composeRule.onNodeWithTag("hygiene_checkbox_u2").performClick()
+        composeRule.onNodeWithTag("hygiene_bulk_archive").performClick()
+        composeRule.waitForIdle()
+
+        // Active mask u1 requires bounce confirmation before archiving; server is not called yet.
+        composeRule.onNodeWithText("Archive 2 masks?").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.list_bulk_archive_dialog_message)).assertIsDisplayed()
+        assertNull(repo.lastBatchArchiveIds)
+        assertEquals(EmailState.ENABLED, repo.emails.first { it.id == "u1" }.state)
+
+        // Cancelling keeps the sheet open and leaves active masks unarchived.
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.list_bulk_archive_dialog_message)).assertDoesNotExist()
+        composeRule.onNodeWithTag("hygiene_audit_sheet").assertIsDisplayed()
+        assertNull(repo.lastBatchArchiveIds)
+
+        // Confirming dismisses the sheet, archives both masks, and emits the Undo snackbar.
+        composeRule.onNodeWithTag("hygiene_bulk_archive").performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText(string(R.string.email_detail_delete_confirm)).onLast().performClick()
+        composeRule.waitForIdle()
+
         composeRule.onNode(isDialog()).assertDoesNotExist()
         composeRule.onNodeWithTag("hygiene_audit_sheet").assertDoesNotExist()
         assertEquals(setOf("u1", "u2"), repo.lastBatchArchiveIds?.toSet())

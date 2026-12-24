@@ -1,5 +1,7 @@
 package com.fastmask.ui.list
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -11,7 +13,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.fastmask.R
+import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.Session
+import com.fastmask.ui.components.ConfirmDialog
 import com.fastmask.ui.components.TutorialOverlay
 
 @Stable
@@ -19,12 +26,23 @@ internal class ListDialogsAndTutorialState(
     val tutorialBounds: SnapshotStateMap<TutorialTarget, Rect>,
     private val containerOriginState: MutableState<Offset>,
     private val showTutorialState: MutableState<Boolean>,
+    private val showBulkArchiveConfirmState: MutableState<Boolean>,
 ) {
     var showTutorial: Boolean
         get() = showTutorialState.value
         set(value) {
             showTutorialState.value = value
         }
+
+    var showBulkArchiveConfirm: Boolean
+        get() = showBulkArchiveConfirmState.value
+        set(value) {
+            showBulkArchiveConfirmState.value = value
+        }
+
+    fun requestBulkArchive() {
+        showBulkArchiveConfirmState.value = true
+    }
 
     fun updateContainerOrigin(origin: Offset) {
         containerOriginState.value = origin
@@ -37,19 +55,34 @@ internal class ListDialogsAndTutorialState(
 
 @Composable
 internal fun rememberListDialogsAndTutorialState(
+    uiState: MaskedEmailListUiState,
     session: Session,
     tutorialCompleted: Boolean,
 ): ListDialogsAndTutorialState {
     val tutorialBounds = remember { mutableStateMapOf<TutorialTarget, Rect>() }
     val containerOriginState = remember { mutableStateOf(Offset.Zero) }
     val showTutorialState = rememberSaveable { mutableStateOf(false) }
+    val showBulkArchiveConfirmState = rememberSaveable { mutableStateOf(false) }
 
     val state = remember {
         ListDialogsAndTutorialState(
             tutorialBounds = tutorialBounds,
             containerOriginState = containerOriginState,
             showTutorialState = showTutorialState,
+            showBulkArchiveConfirmState = showBulkArchiveConfirmState,
         )
+    }
+
+    val bulkArchiveCount = remember(uiState.selectedIds, uiState.filteredEmails) {
+        uiState.selectedEmails.count { it.state != EmailState.DELETED }
+    }
+    val bulkArchiveHasActive = remember(uiState.selectedIds, uiState.filteredEmails) {
+        uiState.selectedEmails.any { it.state.isActive }
+    }
+    LaunchedEffect(bulkArchiveCount, bulkArchiveHasActive) {
+        if ((bulkArchiveCount == 0 || !bulkArchiveHasActive) && state.showBulkArchiveConfirm) {
+            state.showBulkArchiveConfirm = false
+        }
     }
 
     val tutorialEligible = session.isDemo && !tutorialCompleted
@@ -71,12 +104,48 @@ internal fun rememberListDialogsAndTutorialState(
 @Composable
 internal fun ListDialogsAndTutorial(
     state: ListDialogsAndTutorialState,
+    uiState: MaskedEmailListUiState,
+    onBulkArchiveSelected: () -> Unit,
     onCompleteTutorial: () -> Unit,
 ) {
+    ListArchiveDialogs(
+        state = state,
+        uiState = uiState,
+        onBulkArchiveSelected = onBulkArchiveSelected,
+    )
     ListTutorialOverlay(
         state = state,
         onCompleteTutorial = onCompleteTutorial,
     )
+}
+
+@Composable
+internal fun ListArchiveDialogs(
+    state: ListDialogsAndTutorialState,
+    uiState: MaskedEmailListUiState,
+    onBulkArchiveSelected: () -> Unit,
+) {
+    val bulkArchiveCount = remember(uiState.selectedIds, uiState.filteredEmails) {
+        uiState.selectedEmails.count { it.state != EmailState.DELETED }
+    }
+    val bulkArchiveHasActive = remember(uiState.selectedIds, uiState.filteredEmails) {
+        uiState.selectedEmails.any { it.state.isActive }
+    }
+
+    if (state.showBulkArchiveConfirm && bulkArchiveCount > 0 && bulkArchiveHasActive) {
+        ConfirmDialog(
+            icon = Icons.Filled.Archive,
+            title = pluralStringResource(R.plurals.list_bulk_archive_dialog_title, bulkArchiveCount, bulkArchiveCount),
+            message = stringResource(R.string.list_bulk_archive_dialog_message),
+            confirmText = stringResource(R.string.email_detail_delete_confirm),
+            dismissText = stringResource(R.string.action_cancel),
+            onConfirm = {
+                state.showBulkArchiveConfirm = false
+                onBulkArchiveSelected()
+            },
+            onDismiss = { state.showBulkArchiveConfirm = false },
+        )
+    }
 }
 
 @Composable

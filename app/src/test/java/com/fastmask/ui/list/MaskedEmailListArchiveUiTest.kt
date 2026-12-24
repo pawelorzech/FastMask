@@ -9,7 +9,9 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -30,6 +32,7 @@ import com.fastmask.ui.adaptive.ProvideFastMaskAdaptiveInfo
 import com.fastmask.ui.theme.FastMaskTheme
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -103,7 +106,58 @@ class MaskedEmailListArchiveUiTest {
     }
 
     @Test
-    fun multiMaskBulkArchiveExecutesDirectlyShowsUndoSnackbarAndRestoresPreviousStates() {
+    fun disabledOnlyBulkArchiveExecutesDirectlyShowsUndoSnackbarAndRestoresPreviousStates() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.DISABLED),
+                mask("m2", state = EmailState.DISABLED),
+            ),
+        )
+        val viewModel = createViewModel(repo)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                ProvideFastMaskAdaptiveInfo {
+                    MaskedEmailListScreen(
+                        onNavigateToCreate = {},
+                        onNavigateToDetail = {},
+                        onNavigateToSettings = {},
+                        onSignInFromBanner = {},
+                        onReauthenticate = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.emails.size == 2 }
+
+        composeRule.onNodeWithText("m1@fastmail.com").performTouchInput { longClick() }
+        composeRule.onNodeWithText("m2@fastmail.com").performClick()
+        composeRule.onNodeWithText("Archive").performClick()
+        composeRule.waitForIdle()
+
+        // Already-disabled masks do not change mail delivery: no confirmation dialog appears.
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+        composeRule.onNodeWithTag("selection_top_bar").assertDoesNotExist()
+        composeRule.onNodeWithTag("bulk_action_bar").assertDoesNotExist()
+        assertEquals(setOf("m1", "m2"), repo.lastBatchArchiveIds?.toSet())
+        composeRule.onNodeWithText("2 masks archived").assertIsDisplayed()
+
+        // Tapping Undo restores every mask to its exact prior DISABLED state.
+        composeRule.onNodeWithText(string(R.string.list_undo)).assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        assertEquals(
+            mapOf(
+                "m1" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                "m2" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+            ),
+            repo.lastBatchUpdates,
+        )
+    }
+
+    @Test
+    fun activeMaskBulkArchiveConfirmsBounceWarningBeforeArchivingAndSupportsUndo() {
         val repo = FakeMaskedEmailRepository(
             emails = listOf(
                 mask("m1", state = EmailState.ENABLED),
@@ -136,7 +190,26 @@ class MaskedEmailListArchiveUiTest {
         composeRule.onNodeWithText("Archive").performClick()
         composeRule.waitForIdle()
 
-        // No confirmation dialog appears; selection mode exits, masks are archived, and Undo snackbar is shown.
+        // Active masks (ENABLED / PENDING) require explicit bounce warning before archiving.
+        composeRule.onNode(isDialog()).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.list_bulk_archive_dialog_message)).assertIsDisplayed()
+        assertNull(repo.lastBatchArchiveIds)
+        assertEquals(EmailState.ENABLED, repo.emails.first { it.id == "m1" }.state)
+        assertEquals(EmailState.PENDING, repo.emails.first { it.id == "m3" }.state)
+
+        // Cancelling leaves active masks untouched and keeps selection mode open.
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNode(isDialog()).assertDoesNotExist()
+        assertNull(repo.lastBatchArchiveIds)
+        composeRule.onNodeWithTag("bulk_action_bar").assertIsDisplayed()
+
+        // Confirming executes the batch archive, exits selection mode, and shows Undo.
+        composeRule.onNodeWithText("Archive").performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText(string(R.string.email_detail_delete_confirm)).onLast().performClick()
+        composeRule.waitForIdle()
+
         composeRule.onNode(isDialog()).assertDoesNotExist()
         composeRule.onNodeWithTag("selection_top_bar").assertDoesNotExist()
         composeRule.onNodeWithTag("bulk_action_bar").assertDoesNotExist()

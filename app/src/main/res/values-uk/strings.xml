@@ -310,12 +310,19 @@
     <string name="list_selection_deselect_all">Зняти вибір</string>
     <string name="list_bulk_enable">Увімкнути</string>
     <string name="list_bulk_disable">Вимкнути</string>
+    <string name="list_bulk_archive_dialog_message">Листи на ці маски повертатимуться відправнику. Ви зможете відновити їх пізніше.</string>
     <string name="list_bulk_partial_error">Не вдалося оновити %1$d масок.</string>
     <plurals name="list_selection_count">
         <item quantity="one">Вибрано: %d</item>
         <item quantity="few">Вибрано: %d</item>
         <item quantity="many">Вибрано: %d</item>
         <item quantity="other">Вибрано: %d</item>
+    </plurals>
+    <plurals name="list_bulk_archive_dialog_title">
+        <item quantity="one">Архівувати %d маску?</item>
+        <item quantity="few">Архівувати %d маски?</item>
+        <item quantity="many">Архівувати %d масок?</item>
+        <item quantity="other">Архівувати %d масок?</item>
     </plurals>
     <plurals name="list_bulk_archived_snackbar">
         <item quantity="one">Архівовано %d маску</item>

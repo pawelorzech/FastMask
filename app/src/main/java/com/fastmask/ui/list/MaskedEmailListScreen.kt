@@ -42,6 +42,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.quickmask.QuickMaskPostUnlockState
 import com.fastmask.ui.common.isCompactHeight
@@ -121,6 +122,7 @@ fun MaskedEmailListScreen(
     }
 
     val dialogsAndTutorial = rememberListDialogsAndTutorialState(
+        uiState = uiState,
         session = session,
         tutorialCompleted = tutorialCompleted,
     )
@@ -149,7 +151,17 @@ fun MaskedEmailListScreen(
     val onBulkDisable = remember(viewModel) { viewModel::bulkDisableSelected }
     val onBulkDisableMasks = remember(viewModel) { viewModel::bulkDisableMasks }
     val onBulkArchiveMasks = remember(viewModel) { viewModel::bulkArchiveMasks }
-    val onBulkRequestArchive = remember(viewModel) { viewModel::bulkArchiveSelected }
+    val onBulkArchiveSelected = remember(viewModel) { viewModel::bulkArchiveSelected }
+    val onBulkRequestArchive = remember(viewModel, dialogsAndTutorial) {
+        {
+            val targets = viewModel.uiState.value.selectedEmails.filter { it.state != EmailState.DELETED }
+            when {
+                targets.isEmpty() -> Unit
+                targets.any { it.state.isActive } -> dialogsAndTutorial.requestBulkArchive()
+                else -> viewModel.bulkArchiveSelected()
+            }
+        }
+    }
     val onCompleteTutorial = remember(viewModel) { viewModel::markTutorialCompleted }
     val onRefresh = remember(viewModel) { viewModel::loadMaskedEmails }
     val onDismissError = remember(viewModel) { viewModel::dismissError }
@@ -241,6 +253,8 @@ fun MaskedEmailListScreen(
 
         ListDialogsAndTutorial(
             state = dialogsAndTutorial,
+            uiState = uiState,
+            onBulkArchiveSelected = onBulkArchiveSelected,
             onCompleteTutorial = onCompleteTutorial,
         )
 

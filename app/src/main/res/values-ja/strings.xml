@@ -301,9 +301,13 @@
     <string name="list_selection_deselect_all">すべて解除</string>
     <string name="list_bulk_enable">有効にする</string>
     <string name="list_bulk_disable">無効にする</string>
+    <string name="list_bulk_archive_dialog_message">これらのマスク宛てのメールは配信されません。後で復元できます。</string>
     <string name="list_bulk_partial_error">%1$d 件のマスクを更新できませんでした。</string>
     <plurals name="list_selection_count">
         <item quantity="other">%d 件選択中</item>
+    </plurals>
+    <plurals name="list_bulk_archive_dialog_title">
+        <item quantity="other">%d 件のマスクをアーカイブしますか？</item>
     </plurals>
     <plurals name="list_bulk_archived_snackbar">
         <item quantity="other">%d 件のマスクをアーカイブしました</item>

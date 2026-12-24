@@ -307,10 +307,15 @@
     <string name="list_selection_deselect_all">Deseleziona tutto</string>
     <string name="list_bulk_enable">Attiva</string>
     <string name="list_bulk_disable">Disattiva</string>
+    <string name="list_bulk_archive_dialog_message">La posta inviata a queste maschere verrà respinta. Puoi ripristinarle in seguito.</string>
     <string name="list_bulk_partial_error">Impossibile aggiornare %1$d maschere.</string>
     <plurals name="list_selection_count">
         <item quantity="one">%d selezionata</item>
         <item quantity="other">%d selezionate</item>
+    </plurals>
+    <plurals name="list_bulk_archive_dialog_title">
+        <item quantity="one">Archiviare %d maschera?</item>
+        <item quantity="other">Archiviare %d maschere?</item>
     </plurals>
     <plurals name="list_bulk_archived_snackbar">
         <item quantity="one">%d maschera archiviata</item>

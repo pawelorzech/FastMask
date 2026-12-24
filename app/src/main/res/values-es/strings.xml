@@ -307,10 +307,15 @@
     <string name="list_selection_deselect_all">Deseleccionar todo</string>
     <string name="list_bulk_enable">Activar</string>
     <string name="list_bulk_disable">Desactivar</string>
+    <string name="list_bulk_archive_dialog_message">El correo enviado a estas máscaras rebotará. Puedes restaurarlas más tarde.</string>
     <string name="list_bulk_partial_error">No se pudieron actualizar %1$d máscaras.</string>
     <plurals name="list_selection_count">
         <item quantity="one">%d seleccionada</item>
         <item quantity="other">%d seleccionadas</item>
+    </plurals>
+    <plurals name="list_bulk_archive_dialog_title">
+        <item quantity="one">¿Archivar %d máscara?</item>
+        <item quantity="other">¿Archivar %d máscaras?</item>
     </plurals>
     <plurals name="list_bulk_archived_snackbar">
         <item quantity="one">%d máscara archivada</item>

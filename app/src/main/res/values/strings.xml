@@ -340,6 +340,7 @@
     <string name="list_bulk_enable">Turn on</string>
     <string name="list_bulk_disable">Turn off</string>
     <string name="list_bulk_empty_hint">Tap masks to select</string>
+    <string name="list_bulk_archive_dialog_message">Mail sent to these masks will bounce. You can restore them later.</string>
     <string name="list_bulk_partial_error">%1$d masks could not be updated.</string>
     <plurals name="list_selection_count">
         <item quantity="one">%d selected</item>
@@ -348,6 +349,10 @@
     <plurals name="list_selection_pruned_snackbar">
         <item quantity="one">%d hidden mask deselected</item>
         <item quantity="other">%d hidden masks deselected</item>
+    </plurals>
+    <plurals name="list_bulk_archive_dialog_title">
+        <item quantity="one">Archive %d mask?</item>
+        <item quantity="other">Archive %d masks?</item>
     </plurals>
     <plurals name="list_bulk_archived_snackbar">
         <item quantity="one">%d mask archived</item>

@@ -304,10 +304,15 @@
     <string name="list_selection_deselect_all">সব অনির্বাচন করুন</string>
     <string name="list_bulk_enable">সক্রিয় করুন</string>
     <string name="list_bulk_disable">নিষ্ক্রিয় করুন</string>
+    <string name="list_bulk_archive_dialog_message">এই মাস্কগুলোতে পাঠানো মেইল বাউন্স হবে। আপনি পরে এগুলো পুনরুদ্ধার করতে পারবেন।</string>
     <string name="list_bulk_partial_error">%1$dটি মাস্ক আপডেট করা যায়নি।</string>
     <plurals name="list_selection_count">
         <item quantity="one">%dটি নির্বাচিত</item>
         <item quantity="other">%dটি নির্বাচিত</item>
+    </plurals>
+    <plurals name="list_bulk_archive_dialog_title">
+        <item quantity="one">%dটি মাস্ক আর্কাইভ করবেন?</item>
+        <item quantity="other">%dটি মাস্ক আর্কাইভ করবেন?</item>
     </plurals>
     <plurals name="list_bulk_archived_snackbar">
         <item quantity="one">%dটি মাস্ক আর্কাইভ করা হয়েছে</item>
