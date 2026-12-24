@@ -149,6 +149,10 @@ class QuickMaskRunner internal constructor(
         synchronized(undoneLock) { undoneIds.remove(id) }
     }
 
+    private fun isUndone(id: String): Boolean = synchronized(undoneLock) {
+        undoneIds.containsKey(id)
+    }
+
     fun createFromTile(handOff: AppHandOff) {
         launchCreate(handOff = handOff, toastFallbackOnProgress = false)
     }
@@ -381,8 +385,16 @@ class QuickMaskRunner internal constructor(
      * notification restore) has finished; [QuickMaskLabelReceiver] finishes its
      * `BroadcastReceiver.goAsync` result from it.
      */
-    fun label(id: String, rawInput: CharSequence?, copied: Boolean): Job =
-        scope.launch {
+    fun label(id: String, rawInput: CharSequence?, copied: Boolean): Job {
+        if (isUndone(id)) {
+            notifier.cancelCreated(id)
+            return Job().apply { complete() }
+        }
+        return scope.launch {
+            if (isUndone(id)) {
+                notifier.cancelCreated(id)
+                return@launch
+            }
             val parsed = QuickMaskLabelParser.parse(rawInput)
             if (parsed == null) {
                 notifier.showCreated(id = id, copied = copied)
@@ -404,8 +416,13 @@ class QuickMaskRunner internal constructor(
                 if (BuildConfig.DEBUG) Log.w(TAG, "label failed", throwable)
                 LabelOutcome.FAILED
             }
+            if (isUndone(id)) {
+                notifier.cancelCreated(id)
+                return@launch
+            }
             notifier.showLabelResult(id = id, outcome = outcome, copied = copied)
         }
+    }
 
     private suspend fun handOffToApp(handOff: AppHandOff, target: AppHandOffTarget) {
         withContext(Dispatchers.Main) {

@@ -23,11 +23,13 @@ import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.verify
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -198,6 +200,105 @@ class QuickMaskLabelingTest {
 
         verify(exactly = 1) { notifier.showLabelResult(id = "m1", outcome = LabelOutcome.FAILED, copied = true) }
         verify(exactly = 1) { notifier.showLabelResult(id = "m2", outcome = LabelOutcome.FAILED, copied = false) }
+    }
+
+    @Test
+    fun `blank label after undo drops reply and cancels notification instead of resurrecting it`() = runTest {
+        val creator = mockk<QuickMaskCreator>()
+        val notifier = mockk<QuickMaskNotifier>(relaxed = true)
+        coEvery { creator.undo("m1") } returns true
+        val runner = QuickMaskRunner(
+            context = context,
+            quickMaskCreator = creator,
+            notifier = notifier,
+            dispatcher = mainDispatcherRule.dispatcher,
+            nonceStore = QuickMaskNonceStore(),
+        )
+
+        runner.undo("m1")
+        advanceUntilIdle()
+        runner.label(id = "m1", rawInput = "   ", copied = true)
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { creator.label(any(), any(), any()) }
+        verify(exactly = 0) { notifier.showCreated(any(), any()) }
+        verify(exactly = 0) { notifier.showLabelResult(any(), any(), any()) }
+        verify(exactly = 2) { notifier.cancelCreated("m1") }
+    }
+
+    @Test
+    fun `non-blank label after undo drops reply without calling creator or posting label result`() = runTest {
+        val creator = mockk<QuickMaskCreator>()
+        val notifier = mockk<QuickMaskNotifier>(relaxed = true)
+        coEvery { creator.undo("m1") } returns true
+        val runner = QuickMaskRunner(
+            context = context,
+            quickMaskCreator = creator,
+            notifier = notifier,
+            dispatcher = mainDispatcherRule.dispatcher,
+            nonceStore = QuickMaskNonceStore(),
+        )
+
+        runner.undo("m1")
+        advanceUntilIdle()
+        runner.label(id = "m1", rawInput = "example.com", copied = true)
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { creator.label(any(), any(), any()) }
+        verify(exactly = 0) { notifier.showCreated(any(), any()) }
+        verify(exactly = 0) { notifier.showLabelResult(any(), any(), any()) }
+        verify(exactly = 2) { notifier.cancelCreated("m1") }
+    }
+
+    @Test
+    fun `undo arriving while label is in flight suppresses stale label result`() = runTest {
+        val labelGate = CompletableDeferred<Boolean>()
+        val creator = mockk<QuickMaskCreator>()
+        val notifier = mockk<QuickMaskNotifier>(relaxed = true)
+        coEvery { creator.label("m1", "https://example.com", null) } coAnswers { labelGate.await() }
+        coEvery { creator.undo("m1") } returns true
+        val runner = QuickMaskRunner(
+            context = context,
+            quickMaskCreator = creator,
+            notifier = notifier,
+            dispatcher = mainDispatcherRule.dispatcher,
+            nonceStore = QuickMaskNonceStore(),
+        )
+
+        runner.label(id = "m1", rawInput = "example.com", copied = true)
+        runCurrent()
+        runner.undo("m1")
+        runCurrent()
+        labelGate.complete(true)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { creator.label("m1", "https://example.com", null) }
+        coVerify(exactly = 1) { creator.undo("m1") }
+        verify(exactly = 0) { notifier.showLabelResult(any(), any(), any()) }
+        verify(exactly = 2) { notifier.cancelCreated("m1") }
+    }
+
+    @Test
+    fun `label remains allowed after a failed undo unlatches`() = runTest {
+        val creator = mockk<QuickMaskCreator>()
+        val notifier = mockk<QuickMaskNotifier>(relaxed = true)
+        coEvery { creator.undo("m1") } returns false
+        coEvery { creator.label("m1", "https://example.com", null) } returns true
+        val runner = QuickMaskRunner(
+            context = context,
+            quickMaskCreator = creator,
+            notifier = notifier,
+            dispatcher = mainDispatcherRule.dispatcher,
+            nonceStore = QuickMaskNonceStore(),
+        )
+
+        runner.undo("m1")
+        advanceUntilIdle()
+        runner.label(id = "m1", rawInput = "example.com", copied = true)
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { creator.label("m1", "https://example.com", null) }
+        verify(exactly = 1) { notifier.showLabelResult(id = "m1", outcome = LabelOutcome.SAVED, copied = true) }
     }
 
     // --- QuickMaskLabelReceiver ---------------------------------------------
