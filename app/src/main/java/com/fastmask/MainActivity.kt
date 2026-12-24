@@ -51,6 +51,7 @@ import com.fastmask.core.runSuspendCatching
 import com.fastmask.data.local.AppLockStore
 import com.fastmask.data.local.SettingsDataStore
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.ProRepository
@@ -138,6 +139,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Latest app-lock preference seen by the UI; null until the first composition. */
     private var appLockEnabledNow: Boolean? = null
+    private var appLockTimeoutNow: AppLockTimeout = AppLockTimeout.IMMEDIATE
     private val reviewBlocked = MutableStateFlow(true)
     private val pendingShare = PendingShare()
     private val pendingQuickMask by lazy { PendingQuickMask(quickMaskNonceStore) }
@@ -210,8 +212,15 @@ class MainActivity : AppCompatActivity() {
         // gate just remembers the stop and restore() then ignores the bundle (lockAtLaunch rules).
         lifecycle.addObserver(LifecycleEventObserver { _, event ->
             // Unknown (null, before the first composition) counts as enabled: fail closed.
-            if (event == Lifecycle.Event.ON_STOP && !isChangingConfigurations && appLockEnabledNow != false) {
-                lockGate.onStopped()
+            if (appLockEnabledNow == false) return@LifecycleEventObserver
+            when (event) {
+                Lifecycle.Event.ON_STOP -> if (!isChangingConfigurations) {
+                    lockGate.onStopped(appLockTimeoutNow.durationMillis)
+                }
+                Lifecycle.Event.ON_START -> {
+                    lockGate.onStarted(appLockTimeoutNow.durationMillis)
+                }
+                else -> Unit
             }
         })
 
@@ -257,8 +266,13 @@ class MainActivity : AppCompatActivity() {
 
                 val appLockEnabled by appLockStore.appLockEnabled
                     .collectAsStateWithLifecycle(initialValue = lockAtLaunch)
+                val appLockTimeout by appLockStore.appLockTimeout
+                    .collectAsStateWithLifecycle(initialValue = AppLockTimeout.IMMEDIATE)
                 val isLocked = lockGate.locked && appLockEnabled
-                SideEffect { appLockEnabledNow = appLockEnabled }
+                SideEffect {
+                    appLockEnabledNow = appLockEnabled
+                    appLockTimeoutNow = appLockTimeout
+                }
 
                 ProvideFastMaskAdaptiveInfo {
                 FastMaskTheme(accent = accent) {

@@ -224,4 +224,114 @@ class AppLockGateTest {
         assertTrue(gate.locked)
         assertTrue(gate.autoPromptPending)
     }
+
+    @Test
+    fun `immediate timeout relocks on stop without waiting for onStarted`() {
+        var now = 1_000L
+        val gate = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+        )
+        gate.restore(savedInstanceState = null, lockAtLaunch = false)
+
+        gate.onStopped(timeoutMillis = 0L)
+
+        assertTrue(gate.locked)
+        assertTrue(gate.autoPromptPending)
+    }
+
+    @Test
+    fun `resume within grace period stays unlocked and clears background timestamp`() {
+        var now = 10_000L
+        val gate = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+        )
+        gate.restore(savedInstanceState = null, lockAtLaunch = false)
+
+        gate.onStopped(timeoutMillis = 60_000L)
+        assertFalse(gate.locked)
+
+        now += 59_999L
+        gate.onStarted(timeoutMillis = 60_000L)
+        assertFalse(gate.locked)
+        assertFalse(gate.autoPromptPending)
+
+        // A subsequent onStarted without a new onStopped must not lock using a stale timestamp.
+        now += 120_000L
+        gate.onStarted(timeoutMillis = 60_000L)
+        assertFalse(gate.locked)
+    }
+
+    @Test
+    fun `resume at or after timeout expiry relocks immediately on onStarted`() {
+        var now = 10_000L
+        val gate = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+        )
+        gate.restore(savedInstanceState = null, lockAtLaunch = false)
+
+        gate.onStopped(timeoutMillis = 60_000L)
+        assertFalse(gate.locked)
+
+        now += 60_000L
+        gate.onStarted(timeoutMillis = 60_000L)
+
+        assertTrue(gate.locked)
+        assertTrue(gate.autoPromptPending)
+    }
+
+    @Test
+    fun `negative monotonic clock delta fails closed and relocks`() {
+        var now = 50_000L
+        val gate = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+        )
+        gate.restore(savedInstanceState = null, lockAtLaunch = false)
+
+        gate.onStopped(timeoutMillis = 300_000L)
+        now = 49_000L
+        gate.onStarted(timeoutMillis = 300_000L)
+
+        assertTrue(gate.locked)
+        assertTrue(gate.autoPromptPending)
+    }
+
+    @Test
+    fun `duplicate onStopped does not extend the grace period`() {
+        var now = 10_000L
+        val gate = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+        )
+        gate.restore(savedInstanceState = null, lockAtLaunch = false)
+
+        gate.onStopped(timeoutMillis = 60_000L)
+        now += 40_000L
+        gate.onStopped(timeoutMillis = 60_000L)
+        now += 25_000L // 65s since first stop, only 25s since second
+        gate.onStarted(timeoutMillis = 60_000L)
+
+        assertTrue(gate.locked)
+        assertTrue(gate.autoPromptPending)
+    }
+
+    @Test
+    fun `process death relocks via restore even when saved bundle came from another process`() {
+        val staleBundle = fakeBundle().apply {
+            putBoolean("fastmask_locked", false)
+            putString("fastmask_process_token", "previous-process-token")
+        }
+        val gate = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { 10_000L },
+        )
+
+        gate.restore(savedInstanceState = staleBundle, lockAtLaunch = true)
+
+        assertTrue(gate.locked)
+        assertTrue(gate.autoPromptPending)
+    }
 }

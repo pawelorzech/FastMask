@@ -212,6 +212,13 @@
     <string name="settings_app_lock">App-Sperre</string>
     <string name="settings_app_lock_description">Entsperrung erforderlich, wenn die App geöffnet wird</string>
     <string name="settings_app_lock_unavailable">Richte zuerst eine Bildschirmsperre oder einen Fingerabdruck in den Systemeinstellungen ein.</string>
+    <string name="settings_app_lock_timeout">Automatische Sperre</string>
+    <string name="app_lock_timeout_immediate">Sofort</string>
+    <string name="app_lock_timeout_1m">1 Minute</string>
+    <string name="app_lock_timeout_2m">2 Minuten</string>
+    <string name="app_lock_timeout_5m">5 Minuten</string>
+    <string name="app_lock_timeout_10m">10 Minuten</string>
+    <string name="app_lock_timeout_1h">1 Stunde</string>
     <string name="settings_crash_reporting">Absturzberichte</string>
     <string name="settings_crash_reporting_description">Absturzberichte an Google Firebase und den eigenen Fehler-Tracker des Entwicklers senden, damit Fehler behoben werden. Masken, E-Mail-Adresse und Zugangsdaten sind nie enthalten. Jederzeit abschaltbar.</string>
     <string name="settings_export_title">Masken exportieren</string>

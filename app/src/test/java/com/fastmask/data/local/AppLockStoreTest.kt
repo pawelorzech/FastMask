@@ -5,8 +5,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.testutil.FakePreferencesDataStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -181,5 +183,63 @@ class AppLockStoreTest {
         assertFalse(store.appLockEnabled.first())
         assertEquals(true, oldStore.snapshot().asMap()[lockKey])
         assertEquals(0, oldStore.writes)
+    }
+
+    @Test
+    fun `timeout defaults to immediate when key is absent`() = runBlocking {
+        assertEquals(AppLockTimeout.IMMEDIATE, AppLockStore(FakePreferencesDataStore()).appLockTimeout.first())
+    }
+
+    @Test
+    fun `setting timeout round-trips every supported value`() = runBlocking {
+        val store = AppLockStore(FakePreferencesDataStore())
+        for (timeout in AppLockTimeout.entries) {
+            store.setAppLockTimeout(timeout)
+            assertEquals(timeout, store.appLockTimeout.first())
+        }
+    }
+
+    @Test
+    fun `unknown timeout string fails closed to immediate`() = runBlocking {
+        val backing = FakePreferencesDataStore(
+            preferencesOf(stringPreferencesKey("app_lock_timeout") to "NEVER"),
+        )
+        assertEquals(AppLockTimeout.IMMEDIATE, AppLockStore(backing).appLockTimeout.first())
+    }
+
+    @Test
+    fun `wrong type under app_lock_timeout fails closed to immediate without throwing`() = runBlocking {
+        val backing = FakePreferencesDataStore(
+            preferencesOf(intPreferencesKey("app_lock_timeout") to 60_000),
+        )
+        assertEquals(AppLockTimeout.IMMEDIATE, AppLockStore(backing).appLockTimeout.first())
+    }
+
+    @Test
+    fun `corruption replacement and corrupt file on disk read immediate timeout`() = runBlocking {
+        val replacement = LOCKED_ON_CORRUPTION.handleCorruption(CorruptionException("corrupt"))
+        assertEquals(AppLockTimeout.IMMEDIATE, AppLockStore(FakePreferencesDataStore(replacement)).appLockTimeout.first())
+
+        temp.root.resolve("app_lock.preferences_pb").writeBytes(byteArrayOf(0x7f, 0x01, 0x02, 0x03, 0x55))
+        val store = AppLockStore(fileStore(FakePreferencesDataStore()))
+        assertEquals(AppLockTimeout.IMMEDIATE, store.appLockTimeout.first())
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `timeout read IOException emits immediate and recovers when reads succeed`() = runTest {
+        val backing = FakePreferencesDataStore(
+            preferencesOf(stringPreferencesKey("app_lock_timeout") to AppLockTimeout.FIVE_MINUTES.name),
+        ).apply { readFailure = IOException("disk") }
+        val seen = mutableListOf<AppLockTimeout>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            AppLockStore(backing).appLockTimeout.collect { seen += it }
+        }
+        assertEquals(listOf(AppLockTimeout.IMMEDIATE), seen)
+
+        backing.readFailure = null
+        advanceTimeBy(1_000)
+
+        assertEquals(AppLockTimeout.FIVE_MINUTES, seen.last())
     }
 }

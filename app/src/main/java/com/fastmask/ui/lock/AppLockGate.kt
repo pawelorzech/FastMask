@@ -1,6 +1,7 @@
 package com.fastmask.ui.lock
 
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -19,7 +20,13 @@ internal fun interface UnlockPromptLauncher {
 
 class AppLockGate internal constructor(
     private val launcher: UnlockPromptLauncher,
+    private val nowMillis: () -> Long,
 ) {
+    internal constructor(launcher: UnlockPromptLauncher) : this(
+        launcher = launcher,
+        nowMillis = { SystemClock.elapsedRealtime() },
+    )
+
     constructor() : this(UnlockPromptLauncher(::showUnlockPrompt))
 
     var locked by mutableStateOf(false)
@@ -40,6 +47,9 @@ class AppLockGate internal constructor(
     /** The app was backgrounded before [restore] ran: no saved bundle can be trusted. */
     private var stoppedBeforeRestore = false
 
+    /** Monotonic timestamp recorded on [onStopped] when a positive grace period is active. */
+    private var backgroundedAtMillis: Long? = null
+
     /**
      * Only a bundle from this process is trusted: below API 28 onSaveInstanceState runs
      * before onStop, so a bundle from a process that later died in the background still
@@ -47,6 +57,7 @@ class AppLockGate internal constructor(
      */
     fun restore(savedInstanceState: Bundle?, lockAtLaunch: Boolean) {
         restored = true
+        backgroundedAtMillis = null
         val sameProcess = savedInstanceState?.getString(KEY_PROCESS_TOKEN) == processToken
         // A real backgrounding already happened while startup was still running, and the
         // bundle (written while unlocked) predates it: fail closed to the launch decision.
@@ -74,11 +85,36 @@ class AppLockGate internal constructor(
      * before [restore]: a Home press while the async startup is still running then makes
      * restore() ignore the saved bundle.
      */
-    fun onStopped() {
-        if (restored) relock() else stoppedBeforeRestore = true
+    fun onStopped(timeoutMillis: Long = 0L) {
+        if (!restored) {
+            stoppedBeforeRestore = true
+            return
+        }
+        if (timeoutMillis <= 0L) {
+            relock()
+            return
+        }
+        if ((!locked || unlocked) && backgroundedAtMillis == null) {
+            backgroundedAtMillis = nowMillis()
+        }
+    }
+
+    /**
+     * Called on ON_START (before RESUMED) so an expired grace period re-locks before the
+     * unlocked UI can render. Negative clock deltas fail closed.
+     */
+    fun onStarted(timeoutMillis: Long) {
+        if (!restored) return
+        val stoppedAt = backgroundedAtMillis ?: return
+        backgroundedAtMillis = null
+        val elapsed = nowMillis() - stoppedAt
+        if (timeoutMillis <= 0L || elapsed < 0L || elapsed >= timeoutMillis) {
+            relock()
+        }
     }
 
     fun relock() {
+        backgroundedAtMillis = null
         unlocked = false
         locked = true
         // System credential UI (e.g. device PIN) triggers ON_STOP; do not re-arm while
