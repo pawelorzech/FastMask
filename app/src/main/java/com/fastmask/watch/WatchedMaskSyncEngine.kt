@@ -78,48 +78,47 @@ class WatchedMaskSyncEngine @Inject constructor(
             }
         }
 
-        val pendingAlerts = mutableListOf<Pair<MaskedEmail, Long>>()
+        val proposedWatermarks = LinkedHashMap<String, Long>()
+        val candidateMasks = HashMap<String, MaskedEmail>()
 
         for ((maskId, lastSeenEpochMs) in snapshot.watermarks) {
             val mask = masksById[maskId] ?: continue
             if (mask.state == EmailState.DELETED) continue
             val latestEpochMs = mask.lastMessageAt?.toEpochMilli() ?: continue
             if (latestEpochMs > lastSeenEpochMs) {
-                pendingAlerts.add(mask to latestEpochMs)
+                proposedWatermarks[maskId] = latestEpochMs
+                candidateMasks[maskId] = mask
             }
         }
 
-        val postedWatermarks = LinkedHashMap<String, Long>()
-        if (pendingAlerts.isNotEmpty()) {
-            // Fail closed: if reading App Lock preference fails, treat it as enabled.
-            val appLockEnabled = runSuspendCatching { appLockSetting.appLockEnabled.first() }
+        // Fail closed: if reading App Lock preference fails, treat it as enabled.
+        val appLockEnabled = if (proposedWatermarks.isNotEmpty()) {
+            runSuspendCatching { appLockSetting.appLockEnabled.first() }
                 .getOrDefault(true)
-
-            if (!watchedMasksRepository.isCurrentAccount(snapshot.owner, snapshot.generation)) {
-                return@withLock WatchSyncOutcome.SUCCESS
-            }
-
-            for ((mask, latestEpochMs) in pendingAlerts) {
-                val posted = watchedMasksRepository.runIfCurrentAccount(snapshot.owner, snapshot.generation) {
-                    alertNotifier.showActivityAlert(
-                        mask = mask,
-                        appLockEnabled = appLockEnabled,
-                        accountOwner = snapshot.owner,
-                    )
-                } ?: return@withLock WatchSyncOutcome.SUCCESS
-                if (posted) {
-                    postedWatermarks[mask.id] = latestEpochMs
-                }
-            }
+        } else {
+            true
         }
 
-        // Advance watermarks only for masks whose alert actually posted, while always
-        // pruning archived/destroyed masks for the verified account generation.
+        if (!watchedMasksRepository.isCurrentAccount(snapshot.owner, snapshot.generation)) {
+            return@withLock WatchSyncOutcome.SUCCESS
+        }
+
+        // Atomically verify account ownership/generation and current watch membership,
+        // deliver alerts only for still-watched masks whose watermark advances, commit
+        // watermarks only for successful deliveries, and prune archived/destroyed masks.
         watchedMasksRepository.updateWatermarksAndPruneForAccount(
             expectedOwner = snapshot.owner,
             expectedGeneration = snapshot.generation,
-            updatedWatermarks = postedWatermarks,
+            updatedWatermarks = proposedWatermarks,
             validIds = validNonArchivedIds,
+            onClaim = { maskId ->
+                val mask = candidateMasks[maskId] ?: return@updateWatermarksAndPruneForAccount false
+                alertNotifier.showActivityAlert(
+                    mask = mask,
+                    appLockEnabled = appLockEnabled,
+                    accountOwner = snapshot.owner,
+                )
+            },
         )
 
         WatchSyncOutcome.SUCCESS

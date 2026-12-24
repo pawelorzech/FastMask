@@ -226,12 +226,14 @@ class WatchedMasksRepositoryImpl @Inject constructor(
         expectedGeneration: Long,
         updatedWatermarks: Map<String, Long>,
         validIds: Set<String>,
+        onClaim: (String) -> Boolean,
     ): WatchSyncClaimResult = runIfCurrentAccount(expectedOwner, expectedGeneration) {
         val storeResult = withContext(ioDispatcher) {
             store.updateWatermarksAndPruneWithClaim(
                 owner = expectedOwner,
                 updatedWatermarks = updatedWatermarks,
                 validNonArchivedIds = validIds,
+                onClaim = onClaim,
             )
         }
         if (!storeResult.applied) {
