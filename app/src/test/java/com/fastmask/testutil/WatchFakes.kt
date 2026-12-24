@@ -35,6 +35,7 @@ class FakeWatchedMasksRepository(
     var updateWatermarksAndPruneCalls = 0
     var lastUpdatedWatermarks: Map<String, Long>? = null
     var lastPrunedValidIds: Set<String>? = null
+    var beforeSetWatched: (suspend (id: String, watched: Boolean) -> Unit)? = null
 
     fun switchAccount(
         newOwner: String?,
@@ -67,6 +68,7 @@ class FakeWatchedMasksRepository(
         expectedGeneration: Long?,
     ) {
         if (expectedGeneration != null && expectedGeneration != currentGeneration) return
+        beforeSetWatched?.invoke(id, watched)
         setCalls++
         state.update { current ->
             if (watched) current + (id to (lastMessageAt?.toEpochMilli() ?: -1L))
