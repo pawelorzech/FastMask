@@ -26,10 +26,5 @@
     <string name="watch_disable_locked_title">Mở khóa FastMask để tắt mặt nạ</string>
     <string name="watch_notification_rationale_title">Bật cảnh báo theo dõi</string>
     <string name="watch_notification_rationale_message">Cho phép thông báo để FastMask có thể cảnh báo bạn khi mặt nạ đang theo dõi nhận được thư mới.</string>
-    <string name="settings_watch_alerts_section">Cảnh báo mặt nạ đang theo dõi</string>
-    <string name="settings_watch_alerts_title">Cảnh báo mặt nạ đang theo dõi</string>
-    <string name="settings_watch_alerts_on_none">Đang bật · Chưa theo dõi mặt nạ nào</string>
-    <string name="settings_watch_alerts_on_count">Đang bật · Đang theo dõi %1$d</string>
-    <string name="settings_watch_alerts_off">Đang tắt · Chạm để cho phép thông báo</string>
     <string name="settings_watch_interval_title">Khoảng thời gian kiểm tra</string>
 </resources>

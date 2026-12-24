@@ -294,9 +294,13 @@
     <string name="quick_mask_notification_rationale_message">FastMask sendet Benachrichtigungen nur zur Bestätigung einer Quick Mask und für die Rückgängig-Schaltfläche. Deine maskierte Adresse wird darin nie angezeigt.</string>
     <string name="quick_mask_notification_rationale_confirm">Erlauben</string>
     <string name="quick_mask_notification_rationale_dismiss">Nicht jetzt</string>
-    <string name="settings_quick_mask_notifications">Quick-Mask-Benachrichtigungen</string>
-    <string name="settings_quick_mask_notifications_on">Ein · Bestätigt neue Masken und aktiviert Rückgängig</string>
-    <string name="settings_quick_mask_notifications_off">Aus · Aktivieren für Quick-Mask-Bestätigung und Rückgängig</string>
+    <string name="settings_notifications_section">Benachrichtigungen</string>
+    <string name="settings_notifications_title">App-Benachrichtigungen</string>
+    <string name="settings_notifications_on">Ein · Quick-Mask-Rückgängig und Hinweise für beobachtete Masken</string>
+    <string name="settings_notifications_on_watched">Ein · Quick-Mask-Rückgängig und %1$d beobachtet</string>
+    <string name="settings_notifications_off">Aus · Für Quick-Mask-Rückgängig und beobachtete Masken aktivieren</string>
+    <string name="settings_notification_rationale_title">Benachrichtigungen aktivieren?</string>
+    <string name="settings_notification_rationale_message">FastMask sendet Benachrichtigungen, um Quick Masks mit Rückgängig zu bestätigen und dich zu informieren, wenn beobachtete Masken E-Mails erhalten. Deine maskierte Adresse wird niemals in Benachrichtigungen angezeigt.</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">Auswählen</string>
     <string name="list_selection_close">Auswahl beenden</string>

@@ -291,9 +291,13 @@
     <string name="quick_mask_notification_rationale_message">FastMask 仅发送通知以确认快捷掩码并提供撤销按钮。通知中绝不会显示您的掩码地址。</string>
     <string name="quick_mask_notification_rationale_confirm">允许</string>
     <string name="quick_mask_notification_rationale_dismiss">暂不</string>
-    <string name="settings_quick_mask_notifications">快捷掩码通知</string>
-    <string name="settings_quick_mask_notifications_on">已开启 · 确认新掩码并启用撤销</string>
-    <string name="settings_quick_mask_notifications_off">已关闭 · 开启以接收快捷掩码确认和撤销按钮</string>
+    <string name="settings_notifications_section">通知</string>
+    <string name="settings_notifications_title">应用通知</string>
+    <string name="settings_notifications_on">已开启 · 快速掩码撤销与已关注掩码提醒</string>
+    <string name="settings_notifications_on_watched">已开启 · 快速掩码撤销与 %1$d 个已关注</string>
+    <string name="settings_notifications_off">已关闭 · 开启以接收快速掩码撤销与已关注掩码提醒</string>
+    <string name="settings_notification_rationale_title">要开启通知吗？</string>
+    <string name="settings_notification_rationale_message">FastMask 会发送通知以确认快速掩码并提供撤销操作，并在已关注的掩码收到新邮件时提醒你。你的掩码地址绝不会显示在通知中。</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">选择</string>
     <string name="list_selection_close">退出选择</string>

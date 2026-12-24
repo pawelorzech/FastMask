@@ -328,9 +328,13 @@
     <string name="quick_mask_notification_rationale_message">FastMask only sends notifications to confirm a Quick Mask and offer an Undo button. Your masked address is never shown in notifications.</string>
     <string name="quick_mask_notification_rationale_confirm">Allow</string>
     <string name="quick_mask_notification_rationale_dismiss">Not now</string>
-    <string name="settings_quick_mask_notifications">Quick Mask notifications</string>
-    <string name="settings_quick_mask_notifications_on">On · Confirms new masks and enables Undo</string>
-    <string name="settings_quick_mask_notifications_off">Off · Turn on for Quick Mask confirmation and Undo</string>
+    <string name="settings_notifications_section">Notifications</string>
+    <string name="settings_notifications_title">App notifications</string>
+    <string name="settings_notifications_on">On · Quick Mask Undo and watched mask alerts</string>
+    <string name="settings_notifications_on_watched">On · Quick Mask Undo and %1$d watched</string>
+    <string name="settings_notifications_off">Off · Turn on for Quick Mask Undo and watched mask alerts</string>
+    <string name="settings_notification_rationale_title">Turn on notifications?</string>
+    <string name="settings_notification_rationale_message">FastMask sends notifications to confirm Quick Masks with Undo and alert you when watched masks receive mail. Your masked address is never shown in notifications.</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">Select</string>
     <string name="list_selection_empty_title">Select masks</string>

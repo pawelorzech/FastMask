@@ -297,9 +297,13 @@
     <string name="quick_mask_notification_rationale_message">FastMask solo envía notificaciones para confirmar una máscara rápida y mostrar el botón Deshacer. Tu dirección enmascarada nunca aparece en las notificaciones.</string>
     <string name="quick_mask_notification_rationale_confirm">Permitir</string>
     <string name="quick_mask_notification_rationale_dismiss">Ahora no</string>
-    <string name="settings_quick_mask_notifications">Notificaciones de máscara rápida</string>
-    <string name="settings_quick_mask_notifications_on">Activadas · Confirman nuevas máscaras y habilitan Deshacer</string>
-    <string name="settings_quick_mask_notifications_off">Desactivadas · Actívalas para confirmar máscaras rápidas y Deshacer</string>
+    <string name="settings_notifications_section">Notificaciones</string>
+    <string name="settings_notifications_title">Notificaciones de la aplicación</string>
+    <string name="settings_notifications_on">Activadas · Deshacer en máscara rápida y alertas de máscaras vigiladas</string>
+    <string name="settings_notifications_on_watched">Activadas · Deshacer en máscara rápida y %1$d vigiladas</string>
+    <string name="settings_notifications_off">Desactivadas · Actívalas para Deshacer en máscara rápida y alertas de máscaras vigiladas</string>
+    <string name="settings_notification_rationale_title">¿Activar notificaciones?</string>
+    <string name="settings_notification_rationale_message">FastMask envía notificaciones para confirmar máscaras rápidas con la opción Deshacer y avisarte cuando las máscaras vigiladas reciban correo. Tu dirección enmascarada nunca se muestra en las notificaciones.</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">Seleccionar</string>
     <string name="list_selection_close">Salir de la selección</string>

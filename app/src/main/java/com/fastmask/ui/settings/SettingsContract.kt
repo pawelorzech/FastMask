@@ -23,7 +23,7 @@ data class SettingsUiState(
     val watchInterval: WatchInterval = WatchInterval.DEFAULT,
     val watchedCount: Int = 0,
     val crashReportingEnabled: Boolean? = null,
-    val quickMaskNotificationsEnabled: Boolean = true,
+    val notificationsEnabled: Boolean = true,
     val selectedLanguage: Language? = null,
     val showExportConfirmation: Boolean = false,
     val exportInFlight: Boolean = false,
@@ -61,11 +61,11 @@ sealed interface SettingsAction {
     data class SelectSwipeStartToEnd(val action: SwipeAction) : SettingsAction
     data class SelectSwipeEndToStart(val action: SwipeAction) : SettingsAction
     data class SelectWatchInterval(val interval: WatchInterval) : SettingsAction
-    data class QuickMaskNotificationsClicked(val shouldShowRationale: Boolean = false) : SettingsAction
+    data class NotificationsClicked(val shouldShowRationale: Boolean = false) : SettingsAction
     data class QuickAccessPinned(val shouldShowRationale: Boolean = false) : SettingsAction
     data object ConfirmNotificationRationale : SettingsAction
     data object DismissNotificationRationale : SettingsAction
-    data object RefreshQuickMaskNotifications : SettingsAction
+    data object RefreshNotifications : SettingsAction
     data object NotificationPermissionLaunched : SettingsAction
     data object NotificationPermissionResult : SettingsAction
 }

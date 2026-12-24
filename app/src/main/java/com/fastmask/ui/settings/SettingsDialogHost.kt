@@ -230,8 +230,8 @@ internal fun SettingsDialogHost(
 
     if (state.showNotificationRationale) {
         ConfirmDialog(
-            title = stringResource(R.string.quick_mask_notification_rationale_title),
-            message = stringResource(R.string.quick_mask_notification_rationale_message),
+            title = stringResource(R.string.settings_notification_rationale_title),
+            message = stringResource(R.string.settings_notification_rationale_message),
             confirmText = stringResource(R.string.quick_mask_notification_rationale_confirm),
             dismissText = stringResource(R.string.quick_mask_notification_rationale_dismiss),
             onConfirm = { onAction(SettingsAction.ConfirmNotificationRationale) },

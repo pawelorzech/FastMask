@@ -26,10 +26,5 @@
     <string name="watch_disable_locked_title">ปลดล็อก FastMask เพื่อปิดใช้งานมาสก์</string>
     <string name="watch_notification_rationale_title">เปิดการแจ้งเตือนการติดตาม</string>
     <string name="watch_notification_rationale_message">อนุญาตการแจ้งเตือนเพื่อให้ FastMask แจ้งคุณเมื่อมาสก์ที่ติดตามได้รับอีเมลใหม่</string>
-    <string name="settings_watch_alerts_section">การแจ้งเตือนมาสก์ที่ติดตาม</string>
-    <string name="settings_watch_alerts_title">การแจ้งเตือนมาสก์ที่ติดตาม</string>
-    <string name="settings_watch_alerts_on_none">เปิดอยู่ · ยังไม่มีมาสก์ที่ติดตาม</string>
-    <string name="settings_watch_alerts_on_count">เปิดอยู่ · ติดตาม %1$d รายการ</string>
-    <string name="settings_watch_alerts_off">ปิดอยู่ · แตะเพื่ออนุญาตการแจ้งเตือน</string>
     <string name="settings_watch_interval_title">ความถี่ในการตรวจสอบ</string>
 </resources>

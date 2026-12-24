@@ -26,10 +26,5 @@
     <string name="watch_disable_locked_title">FastMask entsperren, um Maske zu deaktivieren</string>
     <string name="watch_notification_rationale_title">Beobachtungshinweise aktivieren</string>
     <string name="watch_notification_rationale_message">Erlaube Benachrichtigungen, damit FastMask dich informiert, wenn eine beobachtete Maske neue E-Mails erhält.</string>
-    <string name="settings_watch_alerts_section">Hinweise zu beobachteten Masken</string>
-    <string name="settings_watch_alerts_title">Hinweise zu beobachteten Masken</string>
-    <string name="settings_watch_alerts_on_none">Ein · Keine Masken beobachtet</string>
-    <string name="settings_watch_alerts_on_count">Ein · %1$d beobachtet</string>
-    <string name="settings_watch_alerts_off">Aus · Tippen, um Benachrichtigungen zu erlauben</string>
     <string name="settings_watch_interval_title">Prüfintervall</string>
 </resources>

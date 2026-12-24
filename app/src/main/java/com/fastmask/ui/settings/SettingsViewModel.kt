@@ -72,7 +72,7 @@ class SettingsViewModel @Inject constructor(
         val showExportConfirmation: Boolean = false,
         val exportInFlight: Boolean = false,
         val pendingNotificationRationale: NotificationRationaleAction? = null,
-        val quickMaskNotificationsEnabled: Boolean = true,
+        val notificationsEnabled: Boolean = true,
     )
 
     private data class PreferencesSnapshot(
@@ -85,7 +85,7 @@ class SettingsViewModel @Inject constructor(
 
     private val _localState = MutableStateFlow(
         SettingsLocalState(
-            quickMaskNotificationsEnabled = notificationStatusProvider.currentStatus().canPost,
+            notificationsEnabled = notificationStatusProvider.currentStatus().canPost,
         ),
     )
 
@@ -152,7 +152,7 @@ class SettingsViewModel @Inject constructor(
             watchInterval = interactions.watchInterval,
             watchedCount = interactions.watchedCount,
             crashReportingEnabled = prefs.crashReportingEnabled,
-            quickMaskNotificationsEnabled = local.quickMaskNotificationsEnabled,
+            notificationsEnabled = local.notificationsEnabled,
             selectedLanguage = prefs.selectedLanguage,
             showExportConfirmation = local.showExportConfirmation,
             exportInFlight = local.exportInFlight,
@@ -164,7 +164,7 @@ class SettingsViewModel @Inject constructor(
         initialValue = SettingsUiState(
             isDemo = sessionRepository.session.value.isDemo,
             isPro = proRepository.proStatus.value.isPro,
-            quickMaskNotificationsEnabled = notificationStatusProvider.currentStatus().canPost,
+            notificationsEnabled = notificationStatusProvider.currentStatus().canPost,
         ),
     )
 
@@ -185,15 +185,15 @@ class SettingsViewModel @Inject constructor(
             is SettingsAction.SelectSwipeStartToEnd -> writeSetting { swipeActionSetting.setSwipeStartToEnd(action.action) }
             is SettingsAction.SelectSwipeEndToStart -> writeSetting { swipeActionSetting.setSwipeEndToStart(action.action) }
             is SettingsAction.SelectWatchInterval -> onWatchIntervalSelected(action.interval)
-            is SettingsAction.QuickMaskNotificationsClicked ->
-                onQuickMaskNotificationsClick(action.shouldShowRationale)
+            is SettingsAction.NotificationsClicked ->
+                onNotificationsClick(action.shouldShowRationale)
             is SettingsAction.QuickAccessPinned -> onQuickAccessPinned(action.shouldShowRationale)
             SettingsAction.ConfirmNotificationRationale -> onNotificationRationaleConfirmed()
             SettingsAction.DismissNotificationRationale -> onNotificationRationaleDismissed()
-            SettingsAction.RefreshQuickMaskNotifications -> refreshQuickMaskNotifications()
+            SettingsAction.RefreshNotifications -> refreshNotifications()
             SettingsAction.NotificationPermissionLaunched ->
                 writeSetting { notificationPromptSetting.setNotificationPromptShown(true) }
-            SettingsAction.NotificationPermissionResult -> refreshQuickMaskNotifications()
+            SettingsAction.NotificationPermissionResult -> refreshNotifications()
             SettingsAction.NavigateBack,
             is SettingsAction.AddQuickSettingsTile,
             is SettingsAction.AddCustomMaskTile,
@@ -224,17 +224,17 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun refreshQuickMaskNotifications() {
+    private fun refreshNotifications() {
         _localState.update {
-            it.copy(quickMaskNotificationsEnabled = notificationStatusProvider.currentStatus().canPost)
+            it.copy(notificationsEnabled = notificationStatusProvider.currentStatus().canPost)
         }
     }
 
-    private fun onQuickMaskNotificationsClick(shouldShowRationale: Boolean) {
+    private fun onNotificationsClick(shouldShowRationale: Boolean) {
         if (sessionRepository.session.value.isDemo) return
         viewModelScope.launch {
             val status = notificationStatusProvider.currentStatus()
-            _localState.update { it.copy(quickMaskNotificationsEnabled = status.canPost) }
+            _localState.update { it.copy(notificationsEnabled = status.canPost) }
             when (resolveNotificationAction(status, shouldShowRationale)) {
                 QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION -> {
                     _localState.update {
@@ -253,7 +253,7 @@ class SettingsViewModel @Inject constructor(
         if (isDemo) return
         viewModelScope.launch {
             val status = notificationStatusProvider.currentStatus()
-            _localState.update { it.copy(quickMaskNotificationsEnabled = status.canPost) }
+            _localState.update { it.copy(notificationsEnabled = status.canPost) }
             if (
                 !QuickMaskPolicy.shouldOfferPostPinNotificationRationale(
                     sdkInt = status.policySdkInt(),

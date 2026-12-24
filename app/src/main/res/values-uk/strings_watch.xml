@@ -26,10 +26,5 @@
     <string name="watch_disable_locked_title">Розблокуйте FastMask, щоб вимкнути маску</string>
     <string name="watch_notification_rationale_title">Увімкнути сповіщення відстеження</string>
     <string name="watch_notification_rationale_message">Дозвольте сповіщення, щоб FastMask міг попереджати вас про нові листи на відстежуваних масках.</string>
-    <string name="settings_watch_alerts_section">Сповіщення відстежуваних масок</string>
-    <string name="settings_watch_alerts_title">Сповіщення відстежуваних масок</string>
-    <string name="settings_watch_alerts_on_none">Увімкнено · Немає відстежуваних масок</string>
-    <string name="settings_watch_alerts_on_count">Увімкнено · Відстежується: %1$d</string>
-    <string name="settings_watch_alerts_off">Вимкнено · Торкніться, щоб дозволити сповіщення</string>
     <string name="settings_watch_interval_title">Інтервал перевірки</string>
 </resources>

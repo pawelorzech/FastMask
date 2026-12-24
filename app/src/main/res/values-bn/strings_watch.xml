@@ -26,10 +26,5 @@
     <string name="watch_disable_locked_title">মাস্ক নিষ্ক্রিয় করতে FastMask আনলক করুন</string>
     <string name="watch_notification_rationale_title">নজরদারি সতর্কতা চালু করুন</string>
     <string name="watch_notification_rationale_message">নজরদারিতে থাকা মাস্কে নতুন মেইল এলে FastMask যেন আপনাকে সতর্ক করতে পারে সেজন্য বিজ্ঞপ্তির অনুমতি দিন।</string>
-    <string name="settings_watch_alerts_section">নজরদারিকৃত মাস্ক সতর্কতা</string>
-    <string name="settings_watch_alerts_title">নজরদারিকৃত মাস্ক সতর্কতা</string>
-    <string name="settings_watch_alerts_on_none">চালু · কোনো মাস্কে নজরদারি নেই</string>
-    <string name="settings_watch_alerts_on_count">চালু · %1$dটি নজরদারিতে</string>
-    <string name="settings_watch_alerts_off">বন্ধ · বিজ্ঞপ্তির অনুমতি দিতে ট্যাপ করুন</string>
     <string name="settings_watch_interval_title">যাচাইয়ের ব্যবধান</string>
 </resources>

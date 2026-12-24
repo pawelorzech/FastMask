@@ -306,9 +306,13 @@
     <string name="quick_mask_notification_rationale_message">يرسل FastMask إشعارات فقط لتأكيد القناع السريع وتوفير زر التراجع. لا يظهر عنوانك المقنّع في الإشعارات أبداً.</string>
     <string name="quick_mask_notification_rationale_confirm">سماح</string>
     <string name="quick_mask_notification_rationale_dismiss">ليس الآن</string>
-    <string name="settings_quick_mask_notifications">إشعارات القناع السريع</string>
-    <string name="settings_quick_mask_notifications_on">مفعّلة · تؤكد الأقنعة الجديدة وتتيح التراجع</string>
-    <string name="settings_quick_mask_notifications_off">متوقفة · فعّلها لتأكيد القناع السريع وزر التراجع</string>
+    <string name="settings_notifications_section">الإشعارات</string>
+    <string name="settings_notifications_title">إشعارات التطبيق</string>
+    <string name="settings_notifications_on">مفعّل · التراجع عن القناع السريع وتنبيهات الأقنعة المراقَبة</string>
+    <string name="settings_notifications_on_watched">مفعّل · التراجع عن القناع السريع و%1$d قيد المراقبة</string>
+    <string name="settings_notifications_off">متوقف · فعّل للتراجع عن القناع السريع وتنبيهات الأقنعة المراقَبة</string>
+    <string name="settings_notification_rationale_title">هل تريد تفعيل الإشعارات؟</string>
+    <string name="settings_notification_rationale_message">يرسل FastMask إشعارات لتأكيد الأقنعة السريعة مع خيار التراجع وتنبيهك عند وصول بريد إلى الأقنعة المراقَبة. لن يظهر عنوانك المقنّع في الإشعارات أبدًا.</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">تحديد</string>
     <string name="list_selection_close">إنهاء التحديد</string>

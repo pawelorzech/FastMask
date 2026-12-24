@@ -26,10 +26,5 @@
     <string name="watch_disable_locked_title">Desbloquea FastMask para desactivar la máscara</string>
     <string name="watch_notification_rationale_title">Activar alertas de seguimiento</string>
     <string name="watch_notification_rationale_message">Permite las notificaciones para que FastMask te avise cuando una máscara seguida reciba correo nuevo.</string>
-    <string name="settings_watch_alerts_section">Alertas de máscaras seguidas</string>
-    <string name="settings_watch_alerts_title">Alertas de máscaras seguidas</string>
-    <string name="settings_watch_alerts_on_none">Activado · Ninguna máscara seguida</string>
-    <string name="settings_watch_alerts_on_count">Activado · %1$d en seguimiento</string>
-    <string name="settings_watch_alerts_off">Desactivado · Toca para permitir notificaciones</string>
     <string name="settings_watch_interval_title">Intervalo de comprobación</string>
 </resources>

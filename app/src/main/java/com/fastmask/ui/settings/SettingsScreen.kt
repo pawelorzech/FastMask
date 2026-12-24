@@ -81,7 +81,7 @@ fun SettingsScreen(
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.onAction(SettingsAction.RefreshQuickMaskNotifications)
+                viewModel.onAction(SettingsAction.RefreshNotifications)
                 canPinShortcut = QuickAccessPinning.isPinShortcutSupported(context)
                 canPinWidget = QuickAccessPinning.isPinWidgetSupported(context)
             }
@@ -210,13 +210,12 @@ internal fun SettingsContent(
                 pinningCapabilities = pinningCapabilities,
                 appLockEnabled = state.appLockEnabled,
                 widgetShowAddresses = state.widgetShowAddresses,
-                quickMaskNotificationsEnabled = state.quickMaskNotificationsEnabled,
                 onAction = onAction,
                 onOpenDialog = { activeDialog = it },
             )
-            SettingsWatchAlertsSection(
+            SettingsNotificationsSection(
                 isDemo = state.isDemo,
-                quickMaskNotificationsEnabled = state.quickMaskNotificationsEnabled,
+                notificationsEnabled = state.notificationsEnabled,
                 watchInterval = state.watchInterval,
                 watchedCount = state.watchedCount,
                 onAction = onAction,

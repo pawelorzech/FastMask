@@ -291,9 +291,13 @@
     <string name="quick_mask_notification_rationale_message">FastMaskはクイックマスクの確認と取り消しボタンの表示のみに通知を送信します。マスクされたアドレスは通知に表示されません。</string>
     <string name="quick_mask_notification_rationale_confirm">許可</string>
     <string name="quick_mask_notification_rationale_dismiss">今はしない</string>
-    <string name="settings_quick_mask_notifications">クイックマスク通知</string>
-    <string name="settings_quick_mask_notifications_on">オン · 新しいマスクの確認と取り消しを有効化</string>
-    <string name="settings_quick_mask_notifications_off">オフ · クイックマスクの確認と取り消しのためにオンにする</string>
+    <string name="settings_notifications_section">通知</string>
+    <string name="settings_notifications_title">アプリの通知</string>
+    <string name="settings_notifications_on">オン · クイックマスクの取り消しと監視中マスクの通知</string>
+    <string name="settings_notifications_on_watched">オン · クイックマスクの取り消しと監視中 %1$d 件</string>
+    <string name="settings_notifications_off">オフ · クイックマスクの取り消しと監視中マスクの通知を受け取るにはオンにします</string>
+    <string name="settings_notification_rationale_title">通知をオンにしますか？</string>
+    <string name="settings_notification_rationale_message">FastMask はクイックマスクの確認と取り消しボタンの表示、および監視中のマスクがメールを受信した際の通知のために通知を送信します。マスクアドレスが通知に表示されることはありません。</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">選択</string>
     <string name="list_selection_close">選択を終了</string>

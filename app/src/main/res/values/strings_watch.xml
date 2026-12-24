@@ -26,10 +26,5 @@
     <string name="watch_disable_locked_title">Unlock FastMask to disable mask</string>
     <string name="watch_notification_rationale_title">Turn on watch alerts</string>
     <string name="watch_notification_rationale_message">Allow notifications so FastMask can alert you when a watched mask receives new mail.</string>
-    <string name="settings_watch_alerts_section">Watched mask alerts</string>
-    <string name="settings_watch_alerts_title">Watched mask alerts</string>
-    <string name="settings_watch_alerts_on_none">On · No masks watched</string>
-    <string name="settings_watch_alerts_on_count">On · %1$d watched</string>
-    <string name="settings_watch_alerts_off">Off · Tap to allow notifications</string>
     <string name="settings_watch_interval_title">Check interval</string>
 </resources>

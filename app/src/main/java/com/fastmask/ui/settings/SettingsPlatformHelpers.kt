@@ -19,7 +19,9 @@ import com.fastmask.quickmask.QuickAccessPinning
 import com.fastmask.quickmask.ShortcutPinResult
 import com.fastmask.quickmask.TileAddResult
 import com.fastmask.quickmask.WidgetPinResult
+import com.fastmask.quickmask.ensureQuickMaskNotificationChannel
 import com.fastmask.ui.widget.FastMaskWidgetReceiver
+import com.fastmask.watch.ensureWatchedMaskNotificationChannel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -48,8 +50,8 @@ internal fun dispatchSettingsAction(
         is SettingsAction.PinWidget -> handleQuickAccessWidgetPin(
             context, scope, snackbarHostState, action.onFallbackToManual,
         ) { onViewModelAction(SettingsAction.QuickAccessPinned(it)) }
-        is SettingsAction.QuickMaskNotificationsClicked -> onViewModelAction(
-            SettingsAction.QuickMaskNotificationsClicked(shouldShowNotificationRationale(context)),
+        is SettingsAction.NotificationsClicked -> onViewModelAction(
+            SettingsAction.NotificationsClicked(shouldShowNotificationRationale(context)),
         )
         else -> onViewModelAction(action)
     }
@@ -200,6 +202,8 @@ internal fun shareExportedCsv(
 }
 
 internal fun openAppNotificationSettings(context: Context): Boolean {
+    ensureQuickMaskNotificationChannel(context)
+    ensureWatchedMaskNotificationChannel(context)
     val notificationSettings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
         putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
     }

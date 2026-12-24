@@ -34,31 +34,32 @@ import com.fastmask.ui.common.labelRes
 import com.fastmask.ui.components.DialogTextButton
 
 @Composable
-internal fun SettingsWatchAlertsSection(
+internal fun SettingsNotificationsSection(
     isDemo: Boolean,
-    quickMaskNotificationsEnabled: Boolean,
+    notificationsEnabled: Boolean,
     watchInterval: WatchInterval,
     watchedCount: Int,
     onAction: (SettingsAction) -> Unit,
     onOpenDialog: (SettingsDialog) -> Unit,
 ) {
-    SettingsSection(title = stringResource(R.string.settings_watch_alerts_section)) {
+    SettingsSection(title = stringResource(R.string.settings_notifications_section)) {
         add { index, count ->
+            // Not gated on Pro: every user can recover Quick Mask Undo and watched mask alerts.
             SettingsRow(
                 index = index,
                 count = count,
-                label = stringResource(R.string.settings_watch_alerts_title),
+                label = stringResource(R.string.settings_notifications_title),
                 supporting = when {
-                    !quickMaskNotificationsEnabled ->
-                        stringResource(R.string.settings_watch_alerts_off)
+                    !notificationsEnabled ->
+                        stringResource(R.string.settings_notifications_off)
                     watchedCount == 0 ->
-                        stringResource(R.string.settings_watch_alerts_on_none)
+                        stringResource(R.string.settings_notifications_on)
                     else ->
-                        stringResource(R.string.settings_watch_alerts_on_count, watchedCount)
+                        stringResource(R.string.settings_notifications_on_watched, watchedCount)
                 },
                 leading = {
                     Icon(
-                        imageVector = if (quickMaskNotificationsEnabled) {
+                        imageVector = if (notificationsEnabled) {
                             Icons.Outlined.Notifications
                         } else {
                             Icons.Outlined.NotificationsOff
@@ -68,7 +69,7 @@ internal fun SettingsWatchAlertsSection(
                 },
                 trailing = { ChevronIcon() },
                 enabled = !isDemo,
-                onClick = { onAction(SettingsAction.QuickMaskNotificationsClicked()) },
+                onClick = { onAction(SettingsAction.NotificationsClicked()) },
             )
         }
         add { index, count ->

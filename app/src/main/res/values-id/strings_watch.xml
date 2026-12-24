@@ -26,10 +26,5 @@
     <string name="watch_disable_locked_title">Buka kunci FastMask untuk menonaktifkan mask</string>
     <string name="watch_notification_rationale_title">Aktifkan peringatan pantauan</string>
     <string name="watch_notification_rationale_message">Izinkan notifikasi agar FastMask dapat memberi tahu Anda saat mask yang dipantau menerima email baru.</string>
-    <string name="settings_watch_alerts_section">Peringatan mask yang dipantau</string>
-    <string name="settings_watch_alerts_title">Peringatan mask yang dipantau</string>
-    <string name="settings_watch_alerts_on_none">Aktif · Belum ada mask yang dipantau</string>
-    <string name="settings_watch_alerts_on_count">Aktif · %1$d dipantau</string>
-    <string name="settings_watch_alerts_off">Nonaktif · Ketuk untuk mengizinkan notifikasi</string>
     <string name="settings_watch_interval_title">Interval pemeriksaan</string>
 </resources>

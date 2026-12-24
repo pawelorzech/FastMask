@@ -291,9 +291,13 @@
     <string name="quick_mask_notification_rationale_message">FastMask는 빠른 마스크 확인과 실행 취소 버튼을 제공하기 위해서만 알림을 보냅니다. 마스킹된 주소는 알림에 절대 표시되지 않습니다.</string>
     <string name="quick_mask_notification_rationale_confirm">허용</string>
     <string name="quick_mask_notification_rationale_dismiss">나중에</string>
-    <string name="settings_quick_mask_notifications">빠른 마스크 알림</string>
-    <string name="settings_quick_mask_notifications_on">켜짐 · 새 마스크 확인 및 실행 취소 사용</string>
-    <string name="settings_quick_mask_notifications_off">꺼짐 · 빠른 마스크 확인 및 실행 취소를 위해 켜기</string>
+    <string name="settings_notifications_section">알림</string>
+    <string name="settings_notifications_title">앱 알림</string>
+    <string name="settings_notifications_on">켜짐 · 빠른 마스크 실행 취소 및 주시 중인 마스크 알림</string>
+    <string name="settings_notifications_on_watched">켜짐 · 빠른 마스크 실행 취소 및 %1$d개 주시 중</string>
+    <string name="settings_notifications_off">꺼짐 · 빠른 마스크 실행 취소 및 주시 중인 마스크 알림을 위해 켜기</string>
+    <string name="settings_notification_rationale_title">알림을 켤까요?</string>
+    <string name="settings_notification_rationale_message">FastMask는 빠른 마스크 확인과 실행 취소 버튼을 제공하고 주시 중인 마스크에 메일이 도착했을 때 알려주기 위해 알림을 보냅니다. 마스킹된 주소는 알림에 절대 표시되지 않습니다.</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">선택</string>
     <string name="list_selection_close">선택 종료</string>

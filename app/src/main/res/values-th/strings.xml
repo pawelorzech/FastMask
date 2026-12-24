@@ -291,9 +291,13 @@
     <string name="quick_mask_notification_rationale_message">FastMask จะส่งการแจ้งเตือนเพื่อยืนยันหน้ากากด่วนและแสดงปุ่มเลิกทำเท่านั้น ที่อยู่ที่ซ่อนของคุณจะไม่แสดงในการแจ้งเตือน</string>
     <string name="quick_mask_notification_rationale_confirm">อนุญาต</string>
     <string name="quick_mask_notification_rationale_dismiss">ไม่ใช่ตอนนี้</string>
-    <string name="settings_quick_mask_notifications">การแจ้งเตือนหน้ากากด่วน</string>
-    <string name="settings_quick_mask_notifications_on">เปิด · ยืนยันหน้ากากใหม่และเปิดใช้งานปุ่มเลิกทำ</string>
-    <string name="settings_quick_mask_notifications_off">ปิด · เปิดเพื่อรับการยืนยันหน้ากากด่วนและปุ่มเลิกทำ</string>
+    <string name="settings_notifications_section">การแจ้งเตือน</string>
+    <string name="settings_notifications_title">การแจ้งเตือนของแอป</string>
+    <string name="settings_notifications_on">เปิด · เลิกทำหน้ากากด่วนและการแจ้งเตือนมาสก์ที่ติดตาม</string>
+    <string name="settings_notifications_on_watched">เปิด · เลิกทำหน้ากากด่วนและติดตาม %1$d รายการ</string>
+    <string name="settings_notifications_off">ปิด · เปิดเพื่อรับปุ่มเลิกทำหน้ากากด่วนและการแจ้งเตือนมาสก์ที่ติดตาม</string>
+    <string name="settings_notification_rationale_title">เปิดการแจ้งเตือนหรือไม่?</string>
+    <string name="settings_notification_rationale_message">FastMask ส่งการแจ้งเตือนเพื่อยืนยันหน้ากากด่วนพร้อมปุ่มเลิกทำ และแจ้งเตือนเมื่อมาสก์ที่ติดตามได้รับอีเมลใหม่ ที่อยู่ที่ซ่อนของคุณจะไม่แสดงในการแจ้งเตือน</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">เลือก</string>
     <string name="list_selection_close">ออกจากการเลือก</string>

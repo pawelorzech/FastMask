@@ -26,10 +26,5 @@
     <string name="watch_disable_locked_title">افتح قفل FastMask لتعطيل القناع</string>
     <string name="watch_notification_rationale_title">تفعيل تنبيهات المراقبة</string>
     <string name="watch_notification_rationale_message">اسمح بالإشعارات ليتمكن FastMask من تنبيهك عند وصول بريد جديد إلى قناع مراقَب.</string>
-    <string name="settings_watch_alerts_section">تنبيهات الأقنعة المراقَبة</string>
-    <string name="settings_watch_alerts_title">تنبيهات الأقنعة المراقَبة</string>
-    <string name="settings_watch_alerts_on_none">مفعّل · لا توجد أقنعة مراقَبة</string>
-    <string name="settings_watch_alerts_on_count">مفعّل · %1$d قيد المراقبة</string>
-    <string name="settings_watch_alerts_off">متوقف · اضغط للسماح بالإشعارات</string>
     <string name="settings_watch_interval_title">فترة الفحص</string>
 </resources>

@@ -291,9 +291,13 @@
     <string name="quick_mask_notification_rationale_message">FastMask hanya mengirim notifikasi untuk mengonfirmasi Quick Mask dan menampilkan tombol Urungkan. Alamat tersamar Anda tidak pernah ditampilkan di notifikasi.</string>
     <string name="quick_mask_notification_rationale_confirm">Izinkan</string>
     <string name="quick_mask_notification_rationale_dismiss">Nanti saja</string>
-    <string name="settings_quick_mask_notifications">Notifikasi Quick Mask</string>
-    <string name="settings_quick_mask_notifications_on">Aktif · Mengonfirmasi mask baru dan mengaktifkan Urungkan</string>
-    <string name="settings_quick_mask_notifications_off">Nonaktif · Aktifkan untuk konfirmasi Quick Mask dan Urungkan</string>
+    <string name="settings_notifications_section">Notifikasi</string>
+    <string name="settings_notifications_title">Notifikasi aplikasi</string>
+    <string name="settings_notifications_on">Aktif · Urungkan Masker Cepat dan peringatan masker dipantau</string>
+    <string name="settings_notifications_on_watched">Aktif · Urungkan Masker Cepat dan %1$d dipantau</string>
+    <string name="settings_notifications_off">Nonaktif · Aktifkan untuk Urungkan Masker Cepat dan peringatan masker dipantau</string>
+    <string name="settings_notification_rationale_title">Aktifkan notifikasi?</string>
+    <string name="settings_notification_rationale_message">FastMask mengirim notifikasi untuk mengonfirmasi Masker Cepat dengan tombol Urungkan dan memberi tahu saat masker yang dipantau menerima email. Alamat tersamarkan Anda tidak pernah ditampilkan di notifikasi.</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">Pilih</string>
     <string name="list_selection_close">Keluar dari pilihan</string>

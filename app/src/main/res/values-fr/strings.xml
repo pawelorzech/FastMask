@@ -297,9 +297,13 @@
     <string name="quick_mask_notification_rationale_message">FastMask envoie des notifications uniquement pour confirmer un masque rapide et proposer le bouton Annuler. Votre adresse masquée n\'apparaît jamais dans les notifications.</string>
     <string name="quick_mask_notification_rationale_confirm">Autoriser</string>
     <string name="quick_mask_notification_rationale_dismiss">Pas maintenant</string>
-    <string name="settings_quick_mask_notifications">Notifications de masque rapide</string>
-    <string name="settings_quick_mask_notifications_on">Activées · Confirme les nouveaux masques et active Annuler</string>
-    <string name="settings_quick_mask_notifications_off">Désactivées · Activez pour la confirmation et le bouton Annuler</string>
+    <string name="settings_notifications_section">Notifications</string>
+    <string name="settings_notifications_title">Notifications de l\'application</string>
+    <string name="settings_notifications_on">Activées · Annulation de masque rapide et alertes de masques suivis</string>
+    <string name="settings_notifications_on_watched">Activées · Annulation de masque rapide et %1$d suivis</string>
+    <string name="settings_notifications_off">Désactivées · Activez pour l\'annulation de masque rapide et les alertes de masques suivis</string>
+    <string name="settings_notification_rationale_title">Activer les notifications ?</string>
+    <string name="settings_notification_rationale_message">FastMask envoie des notifications pour confirmer les masques rapides avec l\'option Annuler et vous avertir lorsqu\'un masque suivi reçoit un e-mail. Votre adresse masquée n\'est jamais affichée dans les notifications.</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">Sélectionner</string>
     <string name="list_selection_close">Quitter la sélection</string>
