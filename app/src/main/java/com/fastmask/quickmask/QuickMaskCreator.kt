@@ -93,7 +93,11 @@ class QuickMaskCreator @Inject constructor(
      * Irreversible on purpose, and the one place in the app that is. The mask is
      * seconds old and was never given to anyone, so the user asking to take it
      * back means "remove it", not "archive it" — the opposite of what the
-     * detail screen's Archive button promises.
+     * detail screen's Archive button promises. Re-checks [Session.ACCOUNT] so
+     * signed-out or demo sessions never destroy a mask.
      */
-    suspend fun undo(id: String): Boolean = maskedEmailRepository.destroyMaskedEmail(id).isSuccess
+    suspend fun undo(id: String): Boolean {
+        if (sessionRepository.current() != Session.ACCOUNT) return false
+        return maskedEmailRepository.destroyMaskedEmail(id).isSuccess
+    }
 }
