@@ -1,13 +1,10 @@
 package com.fastmask.quickmask
 
-import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
@@ -15,8 +12,8 @@ import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
-import androidx.core.content.ContextCompat
 import com.fastmask.R
+import com.fastmask.core.platform.canPostNotification
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -142,11 +139,11 @@ class QuickMaskNotifier @Inject constructor(
      * are unavailable and [fallbackToToast] is true (shortcut / widget launches),
      * displays a short progress toast so the tap still gives visible feedback.
      */
-    @android.annotation.SuppressLint("MissingPermission") // guarded by canPost()
+    @android.annotation.SuppressLint("MissingPermission") // guarded by canPostNotification()
     fun showCreating(fallbackToToast: Boolean = false): Boolean {
         val title = context.getString(R.string.quick_mask_creating_title)
         val manager = NotificationManagerCompat.from(context)
-        if (!canPost(manager)) {
+        if (!canPostNotification(context, manager)) {
             if (fallbackToToast) {
                 showToast(title)
             }
@@ -284,26 +281,14 @@ class QuickMaskNotifier @Inject constructor(
 
     // POST_NOTIFICATIONS may genuinely be missing on Android 13+, or notifications
     // switched off for the app; the user then gets the message via Toast.
-    private fun canPost(manager: NotificationManagerCompat): Boolean {
-        val postPermissionGranted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
-        return QuickMaskPolicy.canPostNotification(
-            sdkInt = Build.VERSION.SDK_INT,
-            notificationsEnabled = manager.areNotificationsEnabled(),
-            postPermissionGranted = postPermissionGranted,
-        )
-    }
-
-    @android.annotation.SuppressLint("MissingPermission") // guarded by canPost()
+    @android.annotation.SuppressLint("MissingPermission") // guarded by canPostNotification()
     private fun postOrToast(
         notificationId: Int,
         fallbackMessage: String,
         buildNotification: () -> Notification,
     ): Boolean {
         val manager = NotificationManagerCompat.from(context)
-        if (!canPost(manager)) {
+        if (!canPostNotification(context, manager)) {
             showToast(fallbackMessage)
             return false
         }
