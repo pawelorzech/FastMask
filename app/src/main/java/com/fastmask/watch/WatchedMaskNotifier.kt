@@ -233,11 +233,18 @@ class WatchedMaskNotifier @Inject constructor(
             context,
             Manifest.permission.POST_NOTIFICATIONS,
         ) == PackageManager.PERMISSION_GRANTED
-        return QuickMaskPolicy.canPostNotification(
-            sdkInt = Build.VERSION.SDK_INT,
-            notificationsEnabled = manager.areNotificationsEnabled(),
-            postPermissionGranted = postPermissionGranted,
-        )
+        if (
+            !QuickMaskPolicy.canPostNotification(
+                sdkInt = Build.VERSION.SDK_INT,
+                notificationsEnabled = manager.areNotificationsEnabled(),
+                postPermissionGranted = postPermissionGranted,
+            )
+        ) {
+            return false
+        }
+        val systemManager = context.getSystemService(NotificationManager::class.java)
+        val channel = systemManager?.getNotificationChannel(WATCH_ACTIVITY_CHANNEL_ID)
+        return channel?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
     private fun ensureChannel() {

@@ -32,4 +32,9 @@
     <string name="settings_watch_alerts_on_count">Ein · %1$d beobachtet</string>
     <string name="settings_watch_alerts_off">Aus · Tippen, um Benachrichtigungen zu erlauben</string>
     <string name="settings_watch_interval_title">Prüfintervall</string>
+    <string name="watch_detail_notifications_paused_caption">Überwachungswarnungen pausiert · Benachrichtigungen aus · Zum Aktivieren tippen</string>
+    <string name="watch_detail_channel_muted_caption">Überwachungswarnungen pausiert · Kanal stummgeschaltet · Zum Aktivieren tippen</string>
+    <string name="watch_detail_demo_caption">Überwachungswarnungen erfordern ein Fastmail-Konto</string>
+    <string name="settings_watch_alerts_channel_muted">Pausiert · Warnungskanal stummgeschaltet · Zum Aktivieren tippen</string>
+    <string name="settings_watch_alerts_demo">Erfordert ein Fastmail-Konto</string>
 </resources>

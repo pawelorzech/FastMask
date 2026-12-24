@@ -1,10 +1,13 @@
 package com.fastmask.ui.list
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -41,6 +44,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.ui.accessibility.politeLiveRegion
@@ -59,25 +64,48 @@ internal fun ListTopBar(
     onOpenSortSheet: () -> Unit,
     onNavigateToSettings: () -> Unit,
 ) {
-    if (uiState.isSelectionMode) {
-        SelectionTopBar(
-            selectedCount = uiState.selectedIds.size,
-            allVisibleSelected = uiState.allVisibleSelected,
-            selectAllEnabled = uiState.filteredEmails.isNotEmpty() && !uiState.isBulkUpdating,
-            onExitSelectionMode = { selectionActions.onExitSelectionMode?.invoke() },
-            onToggleSelectAllVisible = { selectionActions.onToggleSelectAllVisible?.invoke() },
-        )
-    } else {
-        NormalListTopBar(
-            uiState = uiState,
-            compactHeight = compactHeight,
-            scrollBehavior = scrollBehavior,
-            onRandomMask = onRandomMask,
-            onEnterSelectionMode = selectionActions.onEnterSelectionMode,
-            onOpenHygieneSheet = onOpenHygieneSheet,
-            onOpenSortSheet = onOpenSortSheet,
-            onNavigateToSettings = onNavigateToSettings,
-        )
+    val motion = MaterialTheme.motionScheme
+    val enterEffects = motion.defaultEffectsSpec<Float>()
+    val exitEffects = motion.fastEffectsSpec<Float>()
+    val enterSpatial = motion.defaultSpatialSpec<IntOffset>()
+    val exitSpatial = motion.fastSpatialSpec<IntOffset>()
+    val sizeSpec = motion.defaultSpatialSpec<IntSize>()
+
+    AnimatedContent(
+        targetState = uiState.isSelectionMode,
+        transitionSpec = {
+            val enter = fadeIn(enterEffects) + slideInVertically(enterSpatial) { height ->
+                if (targetState) -height / 4 else height / 4
+            }
+            val exit = fadeOut(exitEffects) + slideOutVertically(exitSpatial) { height ->
+                if (targetState) height / 4 else -height / 4
+            }
+            (enter togetherWith exit).using(
+                SizeTransform(clip = false) { _, _ -> sizeSpec },
+            )
+        },
+        label = "listTopBar",
+    ) { isSelectionMode ->
+        if (isSelectionMode) {
+            SelectionTopBar(
+                selectedCount = uiState.selectedIds.size,
+                allVisibleSelected = uiState.allVisibleSelected,
+                selectAllEnabled = uiState.filteredEmails.isNotEmpty() && !uiState.isBulkUpdating,
+                onExitSelectionMode = { selectionActions.onExitSelectionMode?.invoke() },
+                onToggleSelectAllVisible = { selectionActions.onToggleSelectAllVisible?.invoke() },
+            )
+        } else {
+            NormalListTopBar(
+                uiState = uiState,
+                compactHeight = compactHeight,
+                scrollBehavior = scrollBehavior,
+                onRandomMask = onRandomMask,
+                onEnterSelectionMode = selectionActions.onEnterSelectionMode,
+                onOpenHygieneSheet = onOpenHygieneSheet,
+                onOpenSortSheet = onOpenSortSheet,
+                onNavigateToSettings = onNavigateToSettings,
+            )
+        }
     }
 }
 

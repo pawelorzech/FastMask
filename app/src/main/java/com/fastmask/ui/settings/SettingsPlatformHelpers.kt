@@ -20,6 +20,7 @@ import com.fastmask.quickmask.ShortcutPinResult
 import com.fastmask.quickmask.TileAddResult
 import com.fastmask.quickmask.WidgetPinResult
 import com.fastmask.ui.widget.FastMaskWidgetReceiver
+import com.fastmask.watch.WATCH_ACTIVITY_CHANNEL_ID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -50,6 +51,9 @@ internal fun dispatchSettingsAction(
         ) { onViewModelAction(SettingsAction.QuickAccessPinned(it)) }
         is SettingsAction.QuickMaskNotificationsClicked -> onViewModelAction(
             SettingsAction.QuickMaskNotificationsClicked(shouldShowNotificationRationale(context)),
+        )
+        is SettingsAction.WatchAlertsNotificationsClicked -> onViewModelAction(
+            SettingsAction.WatchAlertsNotificationsClicked(shouldShowNotificationRationale(context)),
         )
         else -> onViewModelAction(action)
     }
@@ -197,6 +201,15 @@ internal fun shareExportedCsv(
     }.onFailure {
         scope.launch { snackbarHostState.showSnackbar(writeFailedMessage) }
     }
+}
+
+internal fun openWatchChannelSettings(context: Context): Boolean {
+    val channelSettings = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        putExtra(Settings.EXTRA_CHANNEL_ID, WATCH_ACTIVITY_CHANNEL_ID)
+    }
+    if (openExternalIntent(context, channelSettings)) return true
+    return openAppNotificationSettings(context)
 }
 
 internal fun openAppNotificationSettings(context: Context): Boolean {

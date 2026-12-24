@@ -36,8 +36,11 @@ import com.fastmask.ui.routes.resetTo
 import com.fastmask.ui.settings.SettingsScreen
 import com.fastmask.ui.welcome.WelcomeScreen
 import com.fastmask.ui.workspace.MasksWorkspace
+import com.fastmask.ui.workspace.consumePendingWorkspaceCreate
 import com.fastmask.ui.workspace.consumePendingWorkspaceDetail
+import com.fastmask.ui.workspace.pendingWorkspaceCreate
 import com.fastmask.ui.workspace.pendingWorkspaceDetail
+import com.fastmask.ui.workspace.postPendingWorkspaceCreate
 import com.fastmask.ui.workspace.postPendingWorkspaceDetail
 
 /**
@@ -84,6 +87,40 @@ internal fun NavController.openMaskDetail(
         }
     }
     navigate(NavRoutes.emailDetail(maskId)) {
+        launchSingleTop = true
+    }
+}
+
+/**
+ * Routes an external mask create handoff (such as an incoming share) into
+ * [MasksWorkspace] on expanded screens by popping back to [NavRoutes.EMAIL_LIST]
+ * and posting [prefill]'s domain to its [androidx.lifecycle.SavedStateHandle], or
+ * navigates directly to [NavRoutes.createEmail] on compact screens.
+ */
+internal fun NavController.openMaskCreate(
+    prefill: SharePrefill? = null,
+    useWorkspace: Boolean,
+) {
+    if (useWorkspace) {
+        if (currentDestination?.route != NavRoutes.EMAIL_LIST) {
+            val popped = popBackStack(NavRoutes.EMAIL_LIST, inclusive = false)
+            if (!popped) {
+                navigate(NavRoutes.EMAIL_LIST) {
+                    launchSingleTop = true
+                }
+            }
+        }
+        val listEntry = try {
+            getBackStackEntry(NavRoutes.EMAIL_LIST)
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+        if (listEntry != null) {
+            listEntry.savedStateHandle.postPendingWorkspaceCreate(prefill?.forDomain.orEmpty())
+            return
+        }
+    }
+    navigate(NavRoutes.createEmail(prefill)) {
         launchSingleTop = true
     }
 }
@@ -193,6 +230,7 @@ fun FastMaskNavHost(
         appScreen(route = NavRoutes.EMAIL_LIST, layerRoles = layerRoles) { entry ->
             val pendingResult by entry.savedStateHandle.pendingListResult().collectAsStateWithLifecycle()
             val pendingDetailId by entry.savedStateHandle.pendingWorkspaceDetail().collectAsStateWithLifecycle()
+            val pendingCreateDomain by entry.savedStateHandle.pendingWorkspaceCreate().collectAsStateWithLifecycle()
             val adaptiveInfo = currentFastMaskAdaptiveInfo()
             if (FastMaskAdaptiveRules.usesWorkspace(adaptiveInfo)) {
                 MasksWorkspace(
@@ -207,6 +245,8 @@ fun FastMaskNavHost(
                     onExternalResultConsumed = { entry.savedStateHandle.consumeListResult(it) },
                     externalPendingDetailId = pendingDetailId,
                     onExternalDetailConsumed = { entry.savedStateHandle.consumePendingWorkspaceDetail(it) },
+                    externalPendingCreateDomain = pendingCreateDomain,
+                    onExternalCreateConsumed = { entry.savedStateHandle.consumePendingWorkspaceCreate(it) },
                     quickMaskPostUnlockState = quickMaskPostUnlockState,
                     onQuickMaskPostUnlockStateConsumed = onQuickMaskPostUnlockStateConsumed,
                 )
@@ -296,7 +336,10 @@ fun FastMaskNavHost(
                     navController.popBackStack()
                 },
                 onOpenExistingMask = { emailId ->
-                    navController.navigate(NavRoutes.emailDetail(emailId)) { launchSingleTop = true }
+                    navController.navigate(NavRoutes.emailDetail(emailId)) {
+                        popUpTo(NavRoutes.CREATE_EMAIL) { inclusive = true }
+                        launchSingleTop = true
+                    }
                 },
                 onSignInFromBanner = {
                     navController.resetTo(NavRoutes.login(modal = false))

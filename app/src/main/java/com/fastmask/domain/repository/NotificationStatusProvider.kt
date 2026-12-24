@@ -5,7 +5,11 @@ data class NotificationStatus(
     val notificationsEnabled: Boolean,
     val postPermissionGranted: Boolean,
     val requiresRuntimePermission: Boolean,
-)
+    val watchChannelEnabled: Boolean = true,
+) {
+    val canPostWatchAlerts: Boolean
+        get() = canPost && watchChannelEnabled
+}
 
 interface NotificationStatusProvider {
     fun currentStatus(): NotificationStatus

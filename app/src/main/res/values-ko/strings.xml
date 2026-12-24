@@ -212,6 +212,13 @@
     <string name="settings_app_lock">앱 잠금</string>
     <string name="settings_app_lock_description">앱을 열 때 잠금 해제 필요</string>
     <string name="settings_app_lock_unavailable">먼저 시스템 설정에서 화면 잠금 또는 지문을 설정하세요.</string>
+    <string name="settings_app_lock_timeout">자동 잠금 시간</string>
+    <string name="app_lock_timeout_immediate">즉시</string>
+    <string name="app_lock_timeout_1m">1분</string>
+    <string name="app_lock_timeout_2m">2분</string>
+    <string name="app_lock_timeout_5m">5분</string>
+    <string name="app_lock_timeout_10m">10분</string>
+    <string name="app_lock_timeout_1h">1시간</string>
     <string name="settings_crash_reporting">충돌 보고서</string>
     <string name="settings_crash_reporting_description">버그 수정을 위해 충돌 보고서를 Google Firebase와 개발자가 직접 운영하는 오류 추적기로 보냅니다. 마스크, 이메일, 로그인 정보는 절대 포함되지 않습니다. 언제든지 끌 수 있습니다.</string>
     <string name="settings_export_title">마스크 내보내기</string>
@@ -265,7 +272,8 @@
     <string name="quick_mask_undone">마스크 삭제됨</string>
     <string name="quick_mask_undo_failed">마스크를 삭제할 수 없습니다. FastMask를 열고 다시 시도하세요.</string>
     <string name="quick_mask_undo_unconfirmed">삭제를 확인하지 못했습니다. 마스크가 이미 삭제되었을 수 있습니다. FastMask에서 확인해 주세요.</string>
-    <string name="share_requires_sign_in">이 링크의 마스크를 만들려면 FastMask에 로그인하세요.</string>
+    <string name="process_text_label">FastMask에서 열기</string>
+    <string name="share_requires_sign_in">마스크를 찾거나 만들려면 FastMask에 로그인하세요.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">처리 중…</string>
     <string name="state_expanded">펼쳐짐</string>
