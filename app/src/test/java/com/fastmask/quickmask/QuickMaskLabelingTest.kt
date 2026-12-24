@@ -20,13 +20,21 @@ import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import java.io.IOException
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -299,6 +307,149 @@ class QuickMaskLabelingTest {
 
         coVerify(exactly = 1) { creator.label("m1", "https://example.com", null) }
         verify(exactly = 1) { notifier.showLabelResult(id = "m1", outcome = LabelOutcome.SAVED, copied = true) }
+    }
+
+    @Test
+    fun `concurrent undo during label result publication never leaves notification resurrected`() = runBlocking {
+        val executor = Executors.newFixedThreadPool(2)
+        val undoExecutor = Executors.newSingleThreadExecutor()
+        try {
+            val events = Collections.synchronizedList(mutableListOf<String>())
+            val publicationEntered = CountDownLatch(1)
+            val undoDispatched = CountDownLatch(1)
+            val creator = mockk<QuickMaskCreator>()
+            val notifier = mockk<QuickMaskNotifier>(relaxed = true)
+            coEvery { creator.label("m1", "https://example.com", null) } returns true
+            coEvery { creator.undo("m1") } returns true
+            every { notifier.showLabelResult("m1", LabelOutcome.SAVED, true) } answers {
+                publicationEntered.countDown()
+                assertTrue(undoDispatched.await(5, TimeUnit.SECONDS))
+                // Hold the publication window open so an unserialized undo would cancel first.
+                Thread.sleep(50)
+                events.add("showLabelResult")
+            }
+            every { notifier.cancelCreated("m1") } answers {
+                events.add("cancelCreated")
+            }
+            val runner = QuickMaskRunner(
+                context = context,
+                quickMaskCreator = creator,
+                notifier = notifier,
+                dispatcher = executor.asCoroutineDispatcher(),
+                nonceStore = QuickMaskNonceStore(),
+            )
+
+            val labelJob = runner.label(id = "m1", rawInput = "example.com", copied = true)
+            val undoFuture = undoExecutor.submit<Job> {
+                assertTrue(publicationEntered.await(5, TimeUnit.SECONDS))
+                undoDispatched.countDown()
+                runner.undo("m1")
+            }
+
+            labelJob.join()
+            undoFuture.get(5, TimeUnit.SECONDS).join()
+
+            assertEquals(listOf("showLabelResult", "cancelCreated"), events)
+        } finally {
+            undoExecutor.shutdownNow()
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `concurrent undo during blank label restore never leaves notification resurrected`() = runBlocking {
+        val executor = Executors.newFixedThreadPool(2)
+        val undoExecutor = Executors.newSingleThreadExecutor()
+        try {
+            val events = Collections.synchronizedList(mutableListOf<String>())
+            val publicationEntered = CountDownLatch(1)
+            val undoDispatched = CountDownLatch(1)
+            val creator = mockk<QuickMaskCreator>()
+            val notifier = mockk<QuickMaskNotifier>(relaxed = true)
+            coEvery { creator.undo("m1") } returns true
+            every { notifier.showCreated("m1", true) } answers {
+                publicationEntered.countDown()
+                assertTrue(undoDispatched.await(5, TimeUnit.SECONDS))
+                Thread.sleep(50)
+                events.add("showCreated")
+                true
+            }
+            every { notifier.cancelCreated("m1") } answers {
+                events.add("cancelCreated")
+            }
+            val runner = QuickMaskRunner(
+                context = context,
+                quickMaskCreator = creator,
+                notifier = notifier,
+                dispatcher = executor.asCoroutineDispatcher(),
+                nonceStore = QuickMaskNonceStore(),
+            )
+
+            val labelJob = runner.label(id = "m1", rawInput = "   ", copied = true)
+            val undoFuture = undoExecutor.submit<Job> {
+                assertTrue(publicationEntered.await(5, TimeUnit.SECONDS))
+                undoDispatched.countDown()
+                runner.undo("m1")
+            }
+
+            labelJob.join()
+            undoFuture.get(5, TimeUnit.SECONDS).join()
+
+            assertEquals(listOf("showCreated", "cancelCreated"), events)
+        } finally {
+            undoExecutor.shutdownNow()
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `undo winning the publication lock suppresses concurrent label result`() = runBlocking {
+        val executor = Executors.newFixedThreadPool(2)
+        val undoExecutor = Executors.newSingleThreadExecutor()
+        try {
+            val labelStarted = CountDownLatch(1)
+            val cancelEntered = CountDownLatch(1)
+            val labelReturning = CountDownLatch(1)
+            val firstCancel = AtomicBoolean(true)
+            val creator = mockk<QuickMaskCreator>()
+            val notifier = mockk<QuickMaskNotifier>(relaxed = true)
+            coEvery { creator.label("m1", "https://example.com", null) } coAnswers {
+                labelStarted.countDown()
+                assertTrue(cancelEntered.await(5, TimeUnit.SECONDS))
+                labelReturning.countDown()
+                true
+            }
+            coEvery { creator.undo("m1") } returns true
+            every { notifier.cancelCreated("m1") } answers {
+                if (firstCancel.compareAndSet(true, false)) {
+                    cancelEntered.countDown()
+                    assertTrue(labelReturning.await(5, TimeUnit.SECONDS))
+                    Thread.sleep(50)
+                }
+            }
+            val runner = QuickMaskRunner(
+                context = context,
+                quickMaskCreator = creator,
+                notifier = notifier,
+                dispatcher = executor.asCoroutineDispatcher(),
+                nonceStore = QuickMaskNonceStore(),
+            )
+
+            val labelJob = runner.label(id = "m1", rawInput = "example.com", copied = true)
+            val undoFuture = undoExecutor.submit<Job> {
+                assertTrue(labelStarted.await(5, TimeUnit.SECONDS))
+                runner.undo("m1")
+            }
+
+            labelJob.join()
+            undoFuture.get(5, TimeUnit.SECONDS).join()
+
+            verify(exactly = 0) { notifier.showLabelResult(any(), any(), any()) }
+            verify(exactly = 2) { notifier.cancelCreated("m1") }
+        } finally {
+            undoExecutor.shutdownNow()
+            executor.shutdownNow()
+        }
     }
 
     // --- QuickMaskLabelReceiver ---------------------------------------------
