@@ -3,6 +3,8 @@ package com.fastmask.ui.components
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -116,5 +118,40 @@ class MaskPresentationDialogUiTest {
 
         composeRule.onNodeWithTag("presentation_large_local").assertIsDisplayed()
         composeRule.onNodeWithText("@fastmail.com").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land")
+    fun shortLandscapeUsesSingleVerticalScrollContainerAcrossAllThreeModes() {
+        val email = mask("m1", email = "coffee.48@fastmail.com", forDomain = "bluebottlecoffee.com")
+        val verticalScrollMatcher = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskPresentationDialog(email = email, onCopyEmail = { true }, onDismiss = {})
+            }
+        }
+        composeRule.waitForIdle()
+
+        // LARGE mode: single outer verticalScroll container, slider visible, Copy reachable.
+        assertEquals(1, composeRule.onAllNodes(verticalScrollMatcher).fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("presentation_font_size_slider").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.email_detail_copy_email)).performScrollTo().assertIsDisplayed()
+
+        // PHONETIC mode: single outer verticalScroll container (no nested LazyColumn), slider hidden, Copy reachable.
+        composeRule.onNodeWithText(string(R.string.presentation_mode_phonetic)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, composeRule.onAllNodes(verticalScrollMatcher).fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("presentation_font_size_slider").assertDoesNotExist()
+        composeRule.onNodeWithTag("presentation_phonetic_list").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.email_detail_copy_email)).performScrollTo().assertIsDisplayed()
+
+        // QR mode: single outer verticalScroll container (no nested verticalScroll), QR card + mailto + Copy reachable.
+        composeRule.onNodeWithText(string(R.string.presentation_mode_qr)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, composeRule.onAllNodes(verticalScrollMatcher).fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("presentation_qr_card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.presentation_qr_mailto_toggle)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.email_detail_copy_email)).performScrollTo().assertIsDisplayed()
     }
 }

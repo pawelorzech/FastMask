@@ -431,102 +431,6 @@ class PendingQuickMaskTest {
         assertNull(recreated.request)
     }
 
-    // --- Open settings deep-link handoff ------------------------------------
-
-    @Test
-    fun `open-settings intent is distinct and carries a verified payload`() {
-        val settingsIntent = createOpenSettingsLaunchIntent(context, "nonce-settings")
-        val plain = createAppLaunchIntent(context)
-        val detail = createOpenDetailLaunchIntent(context, "mask-1", "nonce-settings")
-
-        assertFalse(settingsIntent.filterEquals(plain))
-        assertFalse(settingsIntent.filterEquals(detail))
-        assertEquals(
-            PendingQuickMaskPayload.OpenSettings(nonce = "nonce-settings"),
-            extractPendingQuickMaskPayload(settingsIntent),
-        )
-    }
-
-    @Test
-    fun `forged or missing nonce open-settings intents are ignored`() {
-        val store = QuickMaskNonceStore()
-        val pending = PendingQuickMask(store)
-
-        val forged = Intent(Intent.ACTION_MAIN)
-            .putExtra(EXTRA_PENDING_ACTION, PendingQuickMaskAction.OPEN_SETTINGS.wireValue)
-            .putExtra(EXTRA_QUICK_MASK_NONCE, "forged-nonce")
-        pending.onCreate(forged, null)
-        assertNull(pending.request)
-        assertFalse(pending.onNewIntent(forged))
-
-        val missingNonce = Intent(Intent.ACTION_MAIN)
-            .putExtra(EXTRA_PENDING_ACTION, PendingQuickMaskAction.OPEN_SETTINGS.wireValue)
-        assertFalse(pending.onNewIntent(missingNonce))
-        assertNull(pending.request)
-    }
-
-    @Test
-    fun `open-settings handoff waits behind lock, survives rotation, drops when signed out or demo, and consumes once`() {
-        val store = QuickMaskNonceStore()
-        val nonce = store.issue()
-        val settingsIntent = createOpenSettingsLaunchIntent(context, nonce)
-
-        val first = PendingQuickMask(store)
-        first.onCreate(settingsIntent, null)
-        assertEquals(PendingQuickMaskAction.OPEN_SETTINGS, first.request?.action)
-        assertNull(first.request?.maskId)
-
-        // Held behind AppLockGate while locked.
-        assertEquals(
-            PendingQuickMaskRoute.WaitForUnlock,
-            QuickMaskPendingRouter.route(first.request, session = Session.ACCOUNT, locked = true),
-        )
-        first.onRouted(PendingQuickMaskRoute.WaitForUnlock)
-        assertNotNull(first.request)
-
-        // Survives rotation before unlock.
-        val state = Bundle()
-        first.save(state)
-        val recreated = PendingQuickMask(store)
-        recreated.onCreate(Intent(Intent.ACTION_MAIN), state)
-        assertEquals(PendingQuickMaskAction.OPEN_SETTINGS, recreated.request?.action)
-        assertEquals(nonce, recreated.request?.nonce)
-
-        // Drops in signed-out or demo sessions.
-        assertEquals(
-            PendingQuickMaskRoute.Drop(nonce),
-            QuickMaskPendingRouter.route(recreated.request, session = Session.SIGNED_OUT, locked = false),
-        )
-        assertEquals(
-            PendingQuickMaskRoute.Drop(nonce),
-            QuickMaskPendingRouter.route(recreated.request, session = Session.DEMO, locked = false),
-        )
-
-        // Routes to OpenSettings once unlocked in Session.ACCOUNT and consumes nonce once.
-        val route = QuickMaskPendingRouter.route(recreated.request, session = Session.ACCOUNT, locked = false)
-        assertEquals(PendingQuickMaskRoute.OpenSettings(nonce = nonce), route)
-        assertTrue(QuickMaskPendingRouter.consumes(route))
-        assertTrue(recreated.consumeNonce(nonce))
-        assertFalse("nonce must be one-time", recreated.consumeNonce(nonce))
-        recreated.onRouted(route)
-        assertNull(recreated.request)
-    }
-
-    @Test
-    fun `widget hop resolves settings intent with a fresh one-time nonce`() {
-        val store = QuickMaskNonceStore()
-        val hopSettings = com.fastmask.ui.widget.WidgetOpenMaskActivity.settingsIntent(context)
-        val hopApp = com.fastmask.ui.widget.WidgetOpenMaskActivity.intent(context, null)
-        val hopMask = com.fastmask.ui.widget.WidgetOpenMaskActivity.intent(context, "mask-7")
-
-        assertFalse(hopSettings.filterEquals(hopApp))
-        assertFalse(hopSettings.filterEquals(hopMask))
-
-        val launched = com.fastmask.ui.widget.WidgetOpenMaskActivity.resolveLaunchIntent(context, hopSettings, store)
-        val payload = extractPendingQuickMaskPayload(launched) as PendingQuickMaskPayload.OpenSettings
-        assertTrue(store.contains(payload.nonce))
-    }
-
     // --- Open custom create deep-link handoff -------------------------------
 
     @Test
@@ -534,11 +438,9 @@ class PendingQuickMaskTest {
         val createIntent = createOpenCreateLaunchIntent(context, "nonce-create")
         val plain = createAppLaunchIntent(context)
         val quickMask = createPendingQuickMaskLaunchIntent(context, "nonce-create")
-        val settings = createOpenSettingsLaunchIntent(context, "nonce-create")
 
         assertFalse(createIntent.filterEquals(plain))
         assertFalse(createIntent.filterEquals(quickMask))
-        assertFalse(createIntent.filterEquals(settings))
         assertEquals(
             PendingQuickMaskPayload.OpenCreate(nonce = "nonce-create"),
             extractPendingQuickMaskPayload(createIntent),
@@ -621,11 +523,9 @@ class PendingQuickMaskTest {
     fun `widget hop resolves createMaskIntent with a fresh one-time nonce`() {
         val store = QuickMaskNonceStore()
         val hopCreate = com.fastmask.ui.widget.WidgetOpenMaskActivity.createMaskIntent(context)
-        val hopSettings = com.fastmask.ui.widget.WidgetOpenMaskActivity.settingsIntent(context)
         val hopApp = com.fastmask.ui.widget.WidgetOpenMaskActivity.intent(context, null)
         val hopMask = com.fastmask.ui.widget.WidgetOpenMaskActivity.intent(context, "mask-7")
 
-        assertFalse(hopCreate.filterEquals(hopSettings))
         assertFalse(hopCreate.filterEquals(hopApp))
         assertFalse(hopCreate.filterEquals(hopMask))
 
@@ -640,11 +540,9 @@ class PendingQuickMaskTest {
     fun `open-sign-in intent and PendingIntent are immutable, distinct, and carry a verified payload`() {
         val signInIntent = createOpenSignInLaunchIntent(context, "nonce-sign-in")
         val plain = createAppLaunchIntent(context)
-        val settings = createOpenSettingsLaunchIntent(context, "nonce-sign-in")
         val detail = createOpenDetailLaunchIntent(context, "mask-1", "nonce-sign-in")
 
         assertFalse(signInIntent.filterEquals(plain))
-        assertFalse(signInIntent.filterEquals(settings))
         assertFalse(signInIntent.filterEquals(detail))
         assertEquals(
             PendingQuickMaskPayload.OpenSignIn(nonce = "nonce-sign-in"),
@@ -730,12 +628,10 @@ class PendingQuickMaskTest {
     fun `widget hop resolves sign-in intent with a fresh one-time nonce`() {
         val store = QuickMaskNonceStore()
         val hopSignIn = com.fastmask.ui.widget.WidgetOpenMaskActivity.signInIntent(context)
-        val hopSettings = com.fastmask.ui.widget.WidgetOpenMaskActivity.settingsIntent(context)
         val hopApp = com.fastmask.ui.widget.WidgetOpenMaskActivity.intent(context, null)
         val hopMask = com.fastmask.ui.widget.WidgetOpenMaskActivity.intent(context, "mask-7")
 
         assertFalse(hopSignIn.filterEquals(hopApp))
-        assertFalse(hopSignIn.filterEquals(hopSettings))
         assertFalse(hopSignIn.filterEquals(hopMask))
 
         val launched = com.fastmask.ui.widget.WidgetOpenMaskActivity.resolveLaunchIntent(context, hopSignIn, store)

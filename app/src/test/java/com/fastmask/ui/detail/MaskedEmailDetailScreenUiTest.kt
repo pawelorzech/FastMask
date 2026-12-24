@@ -639,4 +639,105 @@ class MaskedEmailDetailScreenUiTest {
         assertEquals(2, repo.createCalls)
         assertEquals("created", capturedNotice?.newEmailId)
     }
+
+    @Test
+    fun watchedMaskShowsPausedCaptionWhenNotificationsAreOff() {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(initial = mapOf("m1" to 1000L))
+        val statusProvider = com.fastmask.testutil.FakeNotificationStatusProvider(
+            status = com.fastmask.domain.repository.NotificationStatus(
+                canPost = false,
+                notificationsEnabled = false,
+                postPermissionGranted = false,
+                requiresRuntimePermission = true,
+                watchChannelEnabled = true,
+            ),
+        )
+        val viewModel = MaskedEmailDetailViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("emailId" to "m1")),
+            maskedEmailRepository = repo,
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = watchedRepo,
+            watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+            sessionRepository = com.fastmask.testutil.FakeSessionRepository(
+                initial = com.fastmask.domain.model.Session.ACCOUNT,
+            ),
+            notificationPromptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(),
+            notificationStatusProvider = statusProvider,
+        )
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.watch_detail_notifications_paused_caption))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(
+            ApplicationProvider.getApplicationContext<Context>().getString(
+                R.string.watch_detail_cadence_caption,
+                string(R.string.watch_interval_15m_short),
+            ),
+        ).assertDoesNotExist()
+    }
+
+    @Test
+    fun watchedMaskShowsMutedChannelCaptionWhenWatchChannelIsMuted() {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(initial = mapOf("m1" to 1000L))
+        val statusProvider = com.fastmask.testutil.FakeNotificationStatusProvider(
+            status = com.fastmask.domain.repository.NotificationStatus(
+                canPost = true,
+                notificationsEnabled = true,
+                postPermissionGranted = true,
+                requiresRuntimePermission = true,
+                watchChannelEnabled = false,
+            ),
+        )
+        val viewModel = MaskedEmailDetailViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("emailId" to "m1")),
+            maskedEmailRepository = repo,
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = watchedRepo,
+            watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+            sessionRepository = com.fastmask.testutil.FakeSessionRepository(
+                initial = com.fastmask.domain.model.Session.ACCOUNT,
+            ),
+            notificationPromptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(),
+            notificationStatusProvider = statusProvider,
+        )
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.watch_detail_channel_muted_caption))
+            .performScrollTo()
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun demoModeDisablesWatchButtonAndShowsAccountRequiredCaption() {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository()
+        val viewModel = MaskedEmailDetailViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("emailId" to "m1")),
+            maskedEmailRepository = repo,
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = watchedRepo,
+            watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+            sessionRepository = com.fastmask.testutil.FakeSessionRepository(
+                initial = com.fastmask.domain.model.Session.DEMO,
+            ),
+            notificationPromptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(),
+            notificationStatusProvider = com.fastmask.testutil.FakeNotificationStatusProvider(),
+        )
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.action_watch))
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.watch_detail_demo_caption))
+            .performScrollTo()
+            .assertIsDisplayed()
+        assertEquals(0, watchedRepo.toggleCalls)
+    }
 }

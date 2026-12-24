@@ -411,17 +411,7 @@ class MainActivity : AppCompatActivity() {
                                                 useWorkspace = useWorkspace,
                                             )
                                         },
-                                        onOpenSettings = {
-                                            navController.navigate(NavRoutes.SETTINGS) {
-                                                launchSingleTop = true
-                                            }
-                                        },
                                         onOpenSignIn = {
-                                            navController.navigate(NavRoutes.login(modal = true)) {
-                                                launchSingleTop = true
-                                            }
-                                        },
-                                        onReauthenticate = {
                                             navController.navigate(NavRoutes.login(modal = true)) {
                                                 launchSingleTop = true
                                             }
