@@ -86,9 +86,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fastmask.R
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.core.platform.openExternalIntent
+import com.fastmask.core.platform.shareEmailAddressIntent
+import com.fastmask.core.platform.webUrlIntent
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.watch.WATCH_ACTIVITY_CHANNEL_ID
+import com.fastmask.domain.model.SiteLinkResolver
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
@@ -124,6 +127,7 @@ fun MaskedEmailDetailScreen(
     pendingRotationNotice: RotationNotice? = null,
     onRotationNoticeConsumed: (RotationNotice) -> Unit = {},
     onCopyEmail: ((String) -> Boolean)? = null,
+    onOpenExternalIntent: ((Intent) -> Boolean)? = null,
     viewModel: MaskedEmailDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -139,6 +143,9 @@ fun MaskedEmailDetailScreen(
     ) { viewModel.refreshNotificationStatus() }
     val coroutineScope = rememberCoroutineScope()
     val copyEmail: (String) -> Boolean = onCopyEmail ?: { addr -> copyToClipboard(context, addr) }
+    val launchExternalIntent: (Intent) -> Boolean = onOpenExternalIntent ?: { intent ->
+        openExternalIntent(context, intent)
+    }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -201,6 +208,8 @@ fun MaskedEmailDetailScreen(
 
     val updatedMessage = stringResource(R.string.email_detail_updated)
     val noAppForLinkMessage = stringResource(R.string.error_no_app_for_link)
+    val openSiteLabel = stringResource(R.string.email_detail_open_site)
+    val shareChooserTitle = stringResource(R.string.email_detail_share_chooser_title)
     val undoLabel = stringResource(R.string.list_undo)
     val pauseOldLabel = stringResource(R.string.email_detail_rotate_pause_old_action)
     val rotatePausedCopiedMsg = stringResource(R.string.email_detail_rotate_paused_copied)
@@ -217,11 +226,31 @@ fun MaskedEmailDetailScreen(
     val currentOnRotated by rememberUpdatedState(onRotated)
     val currentCopyEmail by rememberUpdatedState(copyEmail)
     val currentOnRotationNoticeConsumed by rememberUpdatedState(onRotationNoticeConsumed)
+    val openSite: (String) -> Unit = { rawUrl ->
+        val intent = webUrlIntent(rawUrl)
+        if (intent != null && !launchExternalIntent(intent)) {
+            coroutineScope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(noAppForLinkMessage, duration = SnackbarDuration.Short)
+            }
+        }
+    }
+    val shareEmail: (String) -> Unit = { emailAddress ->
+        val intent = shareEmailAddressIntent(emailAddress, shareChooserTitle)
+        if (!launchExternalIntent(intent)) {
+            coroutineScope.launch {
+                snackbarHostState.currentSnackbarData?.dismiss()
+                snackbarHostState.showSnackbar(noAppForLinkMessage, duration = SnackbarDuration.Short)
+            }
+        }
+    }
+    val currentOpenSite by rememberUpdatedState(openSite)
 
     LaunchedEffect(pendingRotationNotice, shownEmailId) {
         val notice = pendingRotationNotice ?: return@LaunchedEffect
         if (notice.newEmailId != shownEmailId) return@LaunchedEffect
         currentOnRotationNoticeConsumed(notice)
+        val siteUrl = SiteLinkResolver.resolvePrimaryUrl(viewModel.uiState.value.email)
         coroutineScope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             when {
@@ -237,20 +266,33 @@ fun MaskedEmailDetailScreen(
                 }
                 notice.oldMaskPaused -> {
                     val canUndo = notice.oldPreviousState != EmailState.DISABLED
+                    val offerOpenSite = !canUndo && siteUrl != null
                     val result = snackbarHostState.showSnackbar(
                         message = if (notice.copied) rotatePausedCopiedMsg else rotatePausedMsg,
-                        actionLabel = if (canUndo) undoLabel else null,
-                        duration = if (canUndo) SnackbarDuration.Long else SnackbarDuration.Short,
+                        actionLabel = when {
+                            canUndo -> undoLabel
+                            offerOpenSite -> openSiteLabel
+                            else -> null
+                        },
+                        duration = if (canUndo || offerOpenSite) SnackbarDuration.Long else SnackbarDuration.Short,
                     )
-                    if (canUndo && result == SnackbarResult.ActionPerformed) {
-                        viewModel.undoRotatePause(notice.oldEmailId, notice.oldPreviousState)
+                    if (result == SnackbarResult.ActionPerformed) {
+                        when {
+                            canUndo -> viewModel.undoRotatePause(notice.oldEmailId, notice.oldPreviousState)
+                            offerOpenSite -> currentOpenSite(siteUrl)
+                        }
                     }
                 }
                 else -> {
-                    snackbarHostState.showSnackbar(
+                    val offerOpenSite = siteUrl != null
+                    val result = snackbarHostState.showSnackbar(
                         message = if (notice.copied) rotateKeptCopiedMsg else rotateKeptMsg,
-                        duration = SnackbarDuration.Short,
+                        actionLabel = if (offerOpenSite) openSiteLabel else null,
+                        duration = if (offerOpenSite) SnackbarDuration.Long else SnackbarDuration.Short,
                     )
+                    if (offerOpenSite && result == SnackbarResult.ActionPerformed) {
+                        currentOpenSite(siteUrl)
+                    }
                 }
             }
         }
@@ -379,6 +421,8 @@ fun MaskedEmailDetailScreen(
             if (isDirty) discardEditsForId = viewModel.emailId else viewModel.discardEdits()
         },
         onCopyEmail = copyEmail,
+        onOpenSite = openSite,
+        onShareEmail = shareEmail,
         onRotateClick = {
             if (isDirty) discardForRotateId = viewModel.emailId else viewModel.openRotateSheet()
         },
@@ -409,6 +453,8 @@ internal fun MaskedEmailDetailContent(
     onCopyEmail: (String) -> Boolean,
     onArchiveClick: () -> Unit,
     showBackButton: Boolean = true,
+    onOpenSite: (String) -> Unit = {},
+    onShareEmail: (String) -> Unit = {},
     onTogglePin: () -> Unit = {},
     onToggleWatch: () -> Unit = {},
     onOpenWatchSettings: () -> Unit = {},
@@ -574,6 +620,8 @@ internal fun MaskedEmailDetailContent(
                             onReauthenticate = onReauthenticate,
                             onCancelEdits = onCancelEdits,
                             onCopyEmail = onCopyEmail,
+                            onOpenSite = onOpenSite,
+                            onShareEmail = onShareEmail,
                             onPresent = { presentedEmailId = readyEmail.id },
                             onRotateClick = onRotateClick,
                             onArchiveClick = onArchiveClick,
@@ -605,6 +653,8 @@ private fun DetailBody(
     onReauthenticate: () -> Unit,
     onCancelEdits: () -> Unit,
     onCopyEmail: (String) -> Boolean,
+    onOpenSite: (String) -> Unit,
+    onShareEmail: (String) -> Unit,
     onPresent: () -> Unit,
     onRotateClick: () -> Unit,
     onArchiveClick: () -> Unit,
@@ -634,7 +684,10 @@ private fun DetailBody(
             .readableWidth(ContentWidth.Form)
             .padding(bottom = 32.dp),
     ) {
-        Hero(email = email)
+        Hero(
+            email = email,
+            onOpenSite = onOpenSite,
+        )
 
         Column(
             modifier = Modifier
@@ -680,7 +733,20 @@ private fun DetailBody(
                 onEnable = onEnable,
                 onDisable = onDisable,
             )
-            PresentButton(onClick = onPresent)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PresentButton(
+                    onClick = onPresent,
+                    modifier = Modifier.weight(1f),
+                    fillMaxWidth = false,
+                )
+                ShareButton(
+                    onClick = { onShareEmail(email.email) },
+                )
+            }
             if (email.state != EmailState.DELETED) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -765,6 +831,7 @@ private fun DetailBody(
             onForDomainChange = onForDomainChange,
             onUrlChange = onUrlChange,
             onSaveChanges = onSaveChanges,
+            onOpenSite = onOpenSite,
             modifier = Modifier.padding(horizontal = 16.dp),
         )
 

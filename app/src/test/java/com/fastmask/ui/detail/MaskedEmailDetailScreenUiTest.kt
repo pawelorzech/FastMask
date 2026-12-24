@@ -1,8 +1,11 @@
 package com.fastmask.ui.detail
 
 import android.content.Context
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
@@ -39,6 +42,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -74,6 +78,7 @@ class MaskedEmailDetailScreenUiTest {
         pendingRotationNotice: RotationNotice? = null,
         onRotationNoticeConsumed: (RotationNotice) -> Unit = {},
         onCopyEmail: ((String) -> Boolean)? = null,
+        onOpenExternalIntent: ((Intent) -> Boolean)? = null,
     ) {
         composeRule.setContent {
             FastMaskTheme {
@@ -87,6 +92,7 @@ class MaskedEmailDetailScreenUiTest {
                     pendingRotationNotice = pendingRotationNotice,
                     onRotationNoticeConsumed = onRotationNoticeConsumed,
                     onCopyEmail = onCopyEmail,
+                    onOpenExternalIntent = onOpenExternalIntent,
                     viewModel = viewModel,
                 )
             }
@@ -739,5 +745,310 @@ class MaskedEmailDetailScreenUiTest {
             .performScrollTo()
             .assertIsDisplayed()
         assertEquals(0, watchedRepo.toggleCalls)
+    }
+
+    @Test
+    fun heroSiteDomainOpensResolvedUrlViaExternalIntentWhenValid() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask(
+                    id = "m1",
+                    forDomain = "https://figma.com",
+                    url = "https://www.figma.com/login",
+                ),
+            ),
+        )
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        val heroLink = composeRule.onNodeWithContentDescription(
+            ApplicationProvider.getApplicationContext<Context>()
+                .getString(R.string.email_detail_open_site_cd, "figma.com"),
+        )
+        heroLink.assertIsDisplayed().assertHasClickAction().performClick()
+        composeRule.waitForIdle()
+
+        val started = shadowOf(composeRule.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, started?.action)
+        assertEquals("https://www.figma.com/login", started?.dataString)
+    }
+
+    @Test
+    fun heroSiteDomainLabelsAndAnnouncesDestinationHostWhenUrlHostDiffersFromDomain() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask(
+                    id = "m1",
+                    forDomain = "https://bank.example",
+                    url = "https://WWW.Other.Example/login",
+                ),
+            ),
+        )
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        composeRule.onNodeWithContentDescription(
+            context.getString(R.string.email_detail_open_site_cd, "bank.example"),
+        ).assertDoesNotExist()
+        composeRule.onNodeWithText("other.example").assertIsDisplayed()
+
+        val heroLink = composeRule.onNodeWithContentDescription(
+            context.getString(R.string.email_detail_open_site_cd, "other.example"),
+        )
+        heroLink.assertIsDisplayed().assertHasClickAction().performClick()
+        composeRule.waitForIdle()
+
+        val started = shadowOf(composeRule.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, started?.action)
+        assertEquals("https://WWW.Other.Example/login", started?.dataString)
+    }
+
+    @Test
+    fun heroSiteDomainFallsBackToDomainHostWhenUrlIsInvalid() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask(
+                    id = "m1",
+                    forDomain = "https://bank.example",
+                    url = "javascript:alert(1)",
+                ),
+            ),
+        )
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        val heroLink = composeRule.onNodeWithContentDescription(
+            ApplicationProvider.getApplicationContext<Context>()
+                .getString(R.string.email_detail_open_site_cd, "bank.example"),
+        )
+        heroLink.assertIsDisplayed().assertHasClickAction().performClick()
+        composeRule.waitForIdle()
+
+        val started = shadowOf(composeRule.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, started?.action)
+        assertEquals("https://bank.example", started?.dataString)
+    }
+
+    @Test
+    fun heroSiteDomainIsNonClickableWhenAbsentOrInvalid() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask(
+                    id = "m1",
+                    forDomain = "javascript:alert(1)",
+                    url = "file:///etc/passwd",
+                ),
+            ),
+        )
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        // Both Hero and MaskDomainField display the raw string; the first node is Hero's static Text.
+        val heroNodes = composeRule.onAllNodesWithText("javascript:alert(1)")
+        heroNodes[0].assertIsDisplayed().assertHasNoClickAction()
+        assertNull(shadowOf(composeRule.activity).nextStartedActivity)
+    }
+
+    @Test
+    fun heroSiteDomainIsNonClickableWhenAbsent() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask(
+                    id = "m1",
+                    forDomain = null,
+                    url = null,
+                ),
+            ),
+        )
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.email_detail_no_domain))
+            .assertIsDisplayed()
+            .assertHasNoClickAction()
+    }
+
+    @Test
+    fun editFieldsShowTrailingOpenSiteButtonsOnlyForValidWebTargets() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask(
+                    id = "m1",
+                    forDomain = "figma.com",
+                    url = "https://www.figma.com/settings",
+                ),
+            ),
+        )
+        val viewModel = createViewModel(repo)
+        val launched = mutableListOf<Intent>()
+        setDetailScreen(viewModel, onOpenExternalIntent = { launched += it; true })
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription(string(R.string.email_detail_open_domain))
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.email_detail_open_url))
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(2, launched.size)
+        assertEquals(Intent.ACTION_VIEW, launched[0].action)
+        assertEquals("https://figma.com", launched[0].dataString)
+        assertEquals(Intent.ACTION_VIEW, launched[1].action)
+        assertEquals("https://www.figma.com/settings", launched[1].dataString)
+
+        // Replace with invalid/unsafe values -> trailing launch icons disappear.
+        composeRule.onNodeWithContentDescription(string(R.string.email_detail_domain_label))
+            .performScrollTo()
+            .performTextReplacement("javascript:alert(1)")
+        composeRule.onNodeWithContentDescription(string(R.string.email_detail_url_label))
+            .performScrollTo()
+            .performTextReplacement("https://user:pass@example.com")
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription(string(R.string.email_detail_open_domain)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(string(R.string.email_detail_open_url)).assertDoesNotExist()
+    }
+
+    @Test
+    fun shareButtonLaunchesTextPlainChooserWithEmailAddressOnly() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask(
+                    id = "m1",
+                    email = "share.me@fastmail.com",
+                    description = "Private secret note",
+                    forDomain = "https://bank.example",
+                    url = "https://bank.example/account",
+                ),
+            ),
+        )
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.action_share))
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+
+        val chooser = shadowOf(composeRule.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_CHOOSER, chooser?.action)
+        @Suppress("DEPRECATION")
+        val target = chooser?.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertEquals(Intent.ACTION_SEND, target?.action)
+        assertEquals("text/plain", target?.type)
+        assertEquals("share.me@fastmail.com", target?.getStringExtra(Intent.EXTRA_TEXT))
+        assertNull(target?.getStringExtra(Intent.EXTRA_SUBJECT))
+    }
+
+    @Test
+    fun postRotationKeepActiveSnackbarOffersOpenSiteActionAndLaunchesSite() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask(
+                    id = "m_new",
+                    forDomain = "https://example.com",
+                    url = "https://example.com/security",
+                    state = EmailState.ENABLED,
+                ),
+            ),
+        )
+        val viewModel = createViewModel(repo, emailId = "m_new")
+        val notice = RotationNotice(
+            newEmailId = "m_new",
+            newEmailAddress = "m_new@fastmail.com",
+            oldEmailId = "m_old",
+            oldPreviousState = EmailState.ENABLED,
+            oldMaskPaused = false,
+            oldMaskPauseFailed = false,
+            copied = true,
+        )
+        val launched = mutableListOf<Intent>()
+        setDetailScreen(
+            viewModel = viewModel,
+            pendingRotationNotice = notice,
+            onOpenExternalIntent = { launched += it; true },
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.email_detail_rotate_kept_copied)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.email_detail_open_site)).assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(1, launched.size)
+        assertEquals(Intent.ACTION_VIEW, launched[0].action)
+        assertEquals("https://example.com/security", launched[0].dataString)
+    }
+
+    @Test
+    fun postRotationAlreadyDisabledOldMaskSnackbarOffersOpenSiteAction() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask(
+                    id = "m_new",
+                    forDomain = "example.com",
+                    state = EmailState.ENABLED,
+                ),
+            ),
+        )
+        val viewModel = createViewModel(repo, emailId = "m_new")
+        val notice = RotationNotice(
+            newEmailId = "m_new",
+            newEmailAddress = "m_new@fastmail.com",
+            oldEmailId = "m_old",
+            oldPreviousState = EmailState.DISABLED,
+            oldMaskPaused = true,
+            oldMaskPauseFailed = false,
+            copied = true,
+        )
+        val launched = mutableListOf<Intent>()
+        setDetailScreen(
+            viewModel = viewModel,
+            pendingRotationNotice = notice,
+            onOpenExternalIntent = { launched += it; true },
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.email_detail_rotate_paused_copied)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.list_undo)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.email_detail_open_site)).assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(1, launched.size)
+        assertEquals("https://example.com", launched[0].dataString)
+    }
+
+    @Test
+    fun failedExternalIntentShowsNoAppForLinkSnackbarWithoutCrashing() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask(
+                    id = "m1",
+                    forDomain = "https://example.com",
+                ),
+            ),
+        )
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel, onOpenExternalIntent = { false })
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription(
+            ApplicationProvider.getApplicationContext<Context>()
+                .getString(R.string.email_detail_open_site_cd, "example.com"),
+        ).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.error_no_app_for_link)).assertIsDisplayed()
     }
 }

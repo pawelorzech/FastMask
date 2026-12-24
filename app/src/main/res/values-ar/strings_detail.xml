@@ -3,4 +3,10 @@
     <string name="email_detail_edit_action">تعديل التفاصيل</string>
     <string name="email_detail_edit_stop">إيقاف التعديل</string>
     <string name="email_detail_no_domain">بلا نطاق</string>
+    <string name="email_detail_open_site">فتح الموقع</string>
+    <string name="email_detail_open_site_cd">فتح %1$s</string>
+    <string name="email_detail_open_domain">فتح النطاق</string>
+    <string name="email_detail_open_url">فتح الرابط</string>
+    <string name="action_share">مشاركة</string>
+    <string name="email_detail_share_chooser_title">مشاركة البريد المقنّع</string>
 </resources>
