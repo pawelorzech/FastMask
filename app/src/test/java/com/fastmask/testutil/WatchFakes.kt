@@ -5,6 +5,7 @@ import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.WatchAccountSnapshot
 import com.fastmask.domain.repository.WatchSettings
 import com.fastmask.domain.repository.WatchSyncClaimResult
+import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.domain.repository.WatchedMaskAlertNotifier
 import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.domain.repository.WatchedMasksRepository
@@ -29,6 +30,8 @@ class FakeWatchedMasksRepository(
     var setCalls = 0
     var unwatchAllCalls = 0
     var lastUnwatchedIds: Set<String>? = null
+    var restoreWatchedCalls = 0
+    var lastRestoredWatermarks: Map<String, Long>? = null
     var clearCalls = 0
     var pruneCalls = 0
     var updateWatermarksAndPruneCalls = 0
@@ -76,12 +79,44 @@ class FakeWatchedMasksRepository(
     override suspend fun unwatchAll(
         ids: Set<String>,
         expectedGeneration: Long?,
-    ) {
-        if (ids.isEmpty()) return
-        if (expectedGeneration != null && expectedGeneration != currentGeneration) return
+    ): WatchUndoSnapshot? {
+        if (ids.isEmpty()) return null
+        val generation = expectedGeneration ?: currentGeneration
+        if (generation != currentGeneration) return null
         unwatchAllCalls++
         lastUnwatchedIds = ids
-        state.update { current -> current - ids }
+        var removed: Map<String, Long> = emptyMap()
+        state.update { current ->
+            removed = current.filterKeys { it in ids }
+            current - ids
+        }
+        return if (removed.isEmpty()) {
+            null
+        } else {
+            WatchUndoSnapshot(
+                owner = currentOwner,
+                generation = generation,
+                watermarks = removed,
+            )
+        }
+    }
+
+    override suspend fun restoreWatched(
+        watermarks: Map<String, Long>,
+        expectedOwner: String?,
+        expectedGeneration: Long,
+    ) {
+        if (watermarks.isEmpty()) return
+        if (expectedOwner != currentOwner || expectedGeneration != currentGeneration) return
+        restoreWatchedCalls++
+        lastRestoredWatermarks = watermarks
+        state.update { current ->
+            val next = LinkedHashMap(current)
+            for ((id, watermark) in watermarks) {
+                next[id] = current[id]?.let { maxOf(it, watermark) } ?: watermark
+            }
+            next.toMap()
+        }
     }
 
     override suspend fun toggleWatched(

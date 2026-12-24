@@ -625,4 +625,198 @@ class ListSelectionBulkCoordinatorTest {
             assertEquals(mapOf("m1" to 999L), watchedRepo.currentWatermarks())
         }
     }
+
+    @Test
+    fun `bulkArchiveSelected then undo restores prior EmailState and exact watch watermarks`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.DISABLED)
+            val m3 = mask("m3", state = EmailState.ENABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2, m3))
+            val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+                initial = mapOf("m1" to 1_100L, "m2" to -1L),
+                currentOwner = "owner-a",
+                currentGeneration = 7L,
+            )
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1, m2, m3),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1", "m2", "m3"),
+                ),
+            )
+            val events = mutableListOf<MaskedEmailListEvent>()
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = watchedRepo,
+                currentAccountGeneration = { 7L },
+                uiState = uiState,
+                emitEvent = { events.add(it) },
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.bulkArchiveSelected()
+            advanceUntilIdle()
+
+            assertTrue(watchedRepo.currentWatermarks().isEmpty())
+            val archivedEvent = events.single() as MaskedEmailListEvent.MasksBulkArchived
+            assertEquals(mapOf("m1" to 1_100L, "m2" to -1L), archivedEvent.removedWatches?.watermarks)
+            assertEquals("owner-a", archivedEvent.removedWatches?.owner)
+            assertEquals(7L, archivedEvent.removedWatches?.generation)
+
+            coordinator.restoreMasks(archivedEvent.previousStates, archivedEvent.removedWatches)
+            advanceUntilIdle()
+
+            assertEquals(1, watchedRepo.restoreWatchedCalls)
+            assertEquals(mapOf("m1" to 1_100L, "m2" to -1L), watchedRepo.currentWatermarks())
+            assertEquals(
+                mapOf(
+                    "m1" to UpdateMaskedEmailParams(state = EmailState.ENABLED),
+                    "m2" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                    "m3" to UpdateMaskedEmailParams(state = EmailState.ENABLED),
+                ),
+                repo.lastBatchUpdates,
+            )
+        }
+    }
+
+    @Test
+    fun `bulkArchiveSelected then undo partial failure restores watches only for succeeded ids`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.DISABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+            val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+                initial = mapOf("m1" to 100L, "m2" to 200L),
+                currentOwner = "owner-a",
+                currentGeneration = 3L,
+            )
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1, m2),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1", "m2"),
+                ),
+            )
+            val events = mutableListOf<MaskedEmailListEvent>()
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = watchedRepo,
+                currentAccountGeneration = { 3L },
+                uiState = uiState,
+                emitEvent = { events.add(it) },
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.bulkArchiveSelected()
+            advanceUntilIdle()
+            assertTrue(watchedRepo.currentWatermarks().isEmpty())
+
+            val archivedEvent = events.single() as MaskedEmailListEvent.MasksBulkArchived
+            // Partial undo failure: m1 succeeds, m2 stays archived.
+            repo.batchResult = Result.success(
+                BatchMutationResult(succeededIds = setOf("m1"), failedIds = setOf("m2")),
+            )
+
+            coordinator.restoreMasks(archivedEvent.previousStates, archivedEvent.removedWatches)
+            advanceUntilIdle()
+
+            assertEquals(1, watchedRepo.restoreWatchedCalls)
+            assertEquals(mapOf("m1" to 100L), watchedRepo.currentWatermarks())
+            assertEquals(R.string.list_bulk_partial_error, uiState.value.error?.message)
+        }
+    }
+
+    @Test
+    fun `bulkArchiveSelected then undo total failure does not restore watches`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.DISABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+            val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+                initial = mapOf("m1" to 100L, "m2" to 200L),
+                currentOwner = "owner-a",
+                currentGeneration = 3L,
+            )
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1, m2),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1", "m2"),
+                ),
+            )
+            val events = mutableListOf<MaskedEmailListEvent>()
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = watchedRepo,
+                currentAccountGeneration = { 3L },
+                uiState = uiState,
+                emitEvent = { events.add(it) },
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.bulkArchiveSelected()
+            advanceUntilIdle()
+            val archivedEvent = events.single() as MaskedEmailListEvent.MasksBulkArchived
+
+            repo.batchResult = Result.failure(IllegalStateException("network down"))
+            coordinator.restoreMasks(archivedEvent.previousStates, archivedEvent.removedWatches)
+            advanceUntilIdle()
+
+            assertEquals(0, watchedRepo.restoreWatchedCalls)
+            assertTrue(watchedRepo.currentWatermarks().isEmpty())
+        }
+    }
+
+    @Test
+    fun `bulkArchiveSelected then undo after account switch rejects stale watch restoration`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1))
+            var currentGen = 1L
+            val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+                initial = mapOf("m1" to 100L),
+                currentOwner = "owner-a",
+                currentGeneration = 1L,
+            )
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1"),
+                ),
+            )
+            val events = mutableListOf<MaskedEmailListEvent>()
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = watchedRepo,
+                currentAccountGeneration = { currentGen },
+                uiState = uiState,
+                emitEvent = { events.add(it) },
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.bulkArchiveSelected()
+            advanceUntilIdle()
+            val archivedEvent = events.single() as MaskedEmailListEvent.MasksBulkArchived
+
+            // Switch to account B before Undo runs.
+            currentGen = 2L
+            watchedRepo.switchAccount("owner-b", newGeneration = 2L, initialWatermarks = mapOf("b1" to 900L))
+
+            coordinator.restoreMasks(archivedEvent.previousStates, archivedEvent.removedWatches)
+            advanceUntilIdle()
+
+            assertEquals(0, watchedRepo.restoreWatchedCalls)
+            assertEquals(mapOf("b1" to 900L), watchedRepo.currentWatermarks())
+        }
+    }
 }

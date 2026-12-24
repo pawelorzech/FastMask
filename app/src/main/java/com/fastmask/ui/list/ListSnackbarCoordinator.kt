@@ -23,6 +23,7 @@ import com.fastmask.R
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.quickmask.QuickMaskPostUnlockState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -147,7 +148,20 @@ internal fun rememberListSnackbarCoordinator(
         )
         if (result == SnackbarResult.ActionPerformed) {
             when (undo.kind) {
-                BulkUndoKind.ARCHIVED,
+                BulkUndoKind.ARCHIVED -> {
+                    val removedWatches = undo.removedWatchGeneration?.let { generation ->
+                        if (undo.removedWatchWatermarks.isEmpty()) {
+                            null
+                        } else {
+                            WatchUndoSnapshot(
+                                owner = undo.removedWatchOwner,
+                                generation = generation,
+                                watermarks = undo.removedWatchWatermarks,
+                            )
+                        }
+                    }
+                    viewModel.restoreMasks(undo.previousStates, removedWatches)
+                }
                 BulkUndoKind.ENABLED,
                 BulkUndoKind.DISABLED,
                 -> viewModel.restoreMasks(undo.previousStates)
@@ -266,6 +280,9 @@ internal fun rememberListSnackbarCoordinator(
                     pendingBulkUndo = PendingBulkUndo(
                         kind = BulkUndoKind.ARCHIVED,
                         previousStates = HashMap(event.previousStates),
+                        removedWatchWatermarks = HashMap(event.removedWatches?.watermarks.orEmpty()),
+                        removedWatchOwner = event.removedWatches?.owner,
+                        removedWatchGeneration = event.removedWatches?.generation,
                     )
                     currentOnMasksArchived?.invoke(event.previousStates.keys)
                 }
@@ -444,6 +461,9 @@ private data class PendingBulkUndo(
     val kind: BulkUndoKind,
     val previousStates: HashMap<String, EmailState> = hashMapOf(),
     val pinnedIds: ArrayList<String> = arrayListOf(),
+    val removedWatchWatermarks: HashMap<String, Long> = hashMapOf(),
+    val removedWatchOwner: String? = null,
+    val removedWatchGeneration: Long? = null,
     val delivery: String = UUID.randomUUID().toString(),
 ) : Serializable
 

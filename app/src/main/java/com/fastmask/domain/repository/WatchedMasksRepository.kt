@@ -14,6 +14,19 @@ data class WatchAccountSnapshot(
 )
 
 /**
+ * Owner- and generation-scoped snapshot of watched masks removed during an
+ * undoable action (such as bulk archive) so Undo can restore their exact prior
+ * watermarks only for the originating account/session.
+ *
+ * [owner] is the hashed account owner in account sessions, or `null` in demo mode.
+ */
+data class WatchUndoSnapshot(
+    val owner: String?,
+    val generation: Long,
+    val watermarks: Map<String, Long>,
+)
+
+/**
  * Outcome of an atomic, account-bound watermark update and prune operation.
  *
  * [applied] is `false` if the account switched or signed out before the update
@@ -52,6 +65,11 @@ interface WatchedMasksRepository {
     suspend fun unwatchAll(
         ids: Set<String>,
         expectedGeneration: Long? = null,
+    ): WatchUndoSnapshot?
+    suspend fun restoreWatched(
+        watermarks: Map<String, Long>,
+        expectedOwner: String?,
+        expectedGeneration: Long,
     )
     suspend fun toggleWatched(
         id: String,

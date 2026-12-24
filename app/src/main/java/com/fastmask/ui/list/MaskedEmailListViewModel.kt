@@ -25,6 +25,7 @@ import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SwipeActionSetting
+import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.domain.repository.WatchedMasksRepository
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrors
@@ -362,7 +363,10 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun bulkUnpinSelected() = selectionBulkCoordinator.bulkUnpinSelected()
 
-    fun restoreMasks(previousStates: Map<String, EmailState>) = selectionBulkCoordinator.restoreMasks(previousStates)
+    fun restoreMasks(
+        previousStates: Map<String, EmailState>,
+        removedWatches: WatchUndoSnapshot? = null,
+    ) = selectionBulkCoordinator.restoreMasks(previousStates, removedWatches)
 
     fun restorePinned(ids: Set<String>, pinned: Boolean) = selectionBulkCoordinator.restorePinned(ids, pinned)
 
@@ -605,7 +609,10 @@ sealed interface MaskedEmailListEvent {
         val targetState: EmailState,
         val previousState: EmailState,
     ) : MaskedEmailListEvent
-    data class MasksBulkArchived(val previousStates: Map<String, EmailState>) : MaskedEmailListEvent
+    data class MasksBulkArchived(
+        val previousStates: Map<String, EmailState>,
+        val removedWatches: WatchUndoSnapshot? = null,
+    ) : MaskedEmailListEvent
     data class MasksBulkStateUpdated(
         val targetState: EmailState,
         val previousStates: Map<String, EmailState>,

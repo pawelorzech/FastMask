@@ -11,6 +11,7 @@ import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.WatchAccountSnapshot
 import com.fastmask.domain.repository.WatchSettings
 import com.fastmask.domain.repository.WatchSyncClaimResult
+import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.domain.repository.WatchedMasksRepository
 import kotlinx.coroutines.CoroutineDispatcher
@@ -148,23 +149,81 @@ class WatchedMasksRepositoryImpl @Inject constructor(
     override suspend fun unwatchAll(
         ids: Set<String>,
         expectedGeneration: Long?,
-    ) {
-        if (ids.isEmpty()) return
-        when (sessionRepository.current()) {
+    ): WatchUndoSnapshot? {
+        if (ids.isEmpty()) return null
+        return when (sessionRepository.current()) {
             Session.DEMO -> {
-                if (expectedGeneration != null && sessionRepository.accountGeneration != expectedGeneration) {
-                    return
+                val generation = expectedGeneration ?: sessionRepository.accountGeneration
+                if (sessionRepository.accountGeneration != generation) {
+                    return null
                 }
+                var removed: Map<String, Long> = emptyMap()
                 demoWatched.update { current ->
-                    if (current.isEmpty()) current else current - ids
+                    if (current.isEmpty()) {
+                        removed = emptyMap()
+                        current
+                    } else {
+                        removed = current.filterKeys { it in ids }
+                        if (removed.isEmpty()) current else current - ids
+                    }
+                }
+                if (removed.isEmpty()) {
+                    null
+                } else {
+                    WatchUndoSnapshot(
+                        owner = null,
+                        generation = generation,
+                        watermarks = removed,
+                    )
                 }
             }
             Session.ACCOUNT -> {
                 val generation = expectedGeneration ?: sessionRepository.accountGeneration
-                val owner = withContext(ioDispatcher) { currentOwner() } ?: return
+                val owner = withContext(ioDispatcher) { currentOwner() } ?: return null
                 runIfCurrentAccount(owner, generation) {
-                    val updated = withContext(ioDispatcher) {
+                    val storeResult = withContext(ioDispatcher) {
                         store.removeWatched(owner, ids)
+                    }
+                    reconcileSchedule(storeResult.remaining.isNotEmpty())
+                    if (storeResult.removed.isEmpty()) {
+                        null
+                    } else {
+                        WatchUndoSnapshot(
+                            owner = owner,
+                            generation = generation,
+                            watermarks = storeResult.removed,
+                        )
+                    }
+                }
+            }
+            Session.SIGNED_OUT -> null
+        }
+    }
+
+    override suspend fun restoreWatched(
+        watermarks: Map<String, Long>,
+        expectedOwner: String?,
+        expectedGeneration: Long,
+    ) {
+        if (watermarks.isEmpty()) return
+        when (sessionRepository.current()) {
+            Session.DEMO -> {
+                if (expectedOwner != null || sessionRepository.accountGeneration != expectedGeneration) {
+                    return
+                }
+                demoWatched.update { current ->
+                    val next = LinkedHashMap(current)
+                    for ((id, watermark) in watermarks) {
+                        next[id] = current[id]?.let { maxOf(it, watermark) } ?: watermark
+                    }
+                    next.toMap()
+                }
+            }
+            Session.ACCOUNT -> {
+                val owner = expectedOwner ?: return
+                runIfCurrentAccount(owner, expectedGeneration) {
+                    val updated = withContext(ioDispatcher) {
+                        store.restoreWatched(owner, watermarks)
                     }
                     reconcileSchedule(updated.isNotEmpty())
                 }

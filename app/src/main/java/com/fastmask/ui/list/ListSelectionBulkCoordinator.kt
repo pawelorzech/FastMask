@@ -9,6 +9,7 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.PinnedMasksRepository
+import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.domain.repository.WatchedMasksRepository
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrorAction
@@ -172,20 +173,27 @@ internal class ListSelectionBulkCoordinator(
             fallbackErrorRes = R.string.email_detail_error_delete,
             mutate = { targets -> maskedEmailRepository.archiveMaskedEmails(targets.map { it.id }) },
             onSuccess = { targets, batch ->
-                if (batch.succeededIds.isNotEmpty() && watchedMasksRepository != null) {
+                val removedWatches = if (batch.succeededIds.isNotEmpty() && watchedMasksRepository != null) {
                     runSuspendCatching {
                         watchedMasksRepository.unwatchAll(
                             ids = batch.succeededIds,
                             expectedGeneration = accountGeneration,
                         )
-                    }
+                    }.getOrNull()
+                } else {
+                    null
                 }
                 val archivedPrevious = targets
                     .asSequence()
                     .filter { it.id in batch.succeededIds }
                     .associate { it.id to it.state }
                 if (archivedPrevious.isNotEmpty()) {
-                    emitEvent(MaskedEmailListEvent.MasksBulkArchived(archivedPrevious))
+                    emitEvent(
+                        MaskedEmailListEvent.MasksBulkArchived(
+                            previousStates = archivedPrevious,
+                            removedWatches = removedWatches,
+                        ),
+                    )
                 }
             },
         )
@@ -256,7 +264,10 @@ internal class ListSelectionBulkCoordinator(
         }
     }
 
-    fun restoreMasks(previousStates: Map<String, EmailState>) {
+    fun restoreMasks(
+        previousStates: Map<String, EmailState>,
+        removedWatches: WatchUndoSnapshot? = null,
+    ) {
         if (previousStates.isEmpty()) return
         if (uiState.value.cachedAt != null) {
             uiState.update { it.copy(error = UiError(R.string.error_network, UiErrorAction.NONE)) }
@@ -286,6 +297,22 @@ internal class ListSelectionBulkCoordinator(
             }
             result.fold(
                 onSuccess = { batch ->
+                    if (removedWatches != null && watchedMasksRepository != null && batch.succeededIds.isNotEmpty()) {
+                        val toRestore = removedWatches.watermarks.filterKeys { id ->
+                            id in batch.succeededIds &&
+                                id !in handoffRestores &&
+                                acquired[id] != EmailState.DELETED
+                        }
+                        if (toRestore.isNotEmpty()) {
+                            runSuspendCatching {
+                                watchedMasksRepository.restoreWatched(
+                                    watermarks = toRestore,
+                                    expectedOwner = removedWatches.owner,
+                                    expectedGeneration = removedWatches.generation,
+                                )
+                            }
+                        }
+                    }
                     if (batch.hasFailures) {
                         uiState.update {
                             it.copy(

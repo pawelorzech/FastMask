@@ -355,19 +355,52 @@ class WatchedMasksStoreTest {
         repo.setWatched("m3", true, Instant.ofEpochMilli(300L))
         assertEquals(0, scheduler.cancelCalls)
 
-        // Stale generation is ignored.
-        repo.unwatchAll(setOf("m1", "m2"), expectedGeneration = currentGen + 99L)
+        // Stale generation is ignored and returns null.
+        assertEquals(null, repo.unwatchAll(setOf("m1", "m2"), expectedGeneration = currentGen + 99L))
         assertEquals(setOf("m1", "m2", "m3"), repo.currentWatermarks().keys)
         assertEquals(0, scheduler.cancelCalls)
 
-        // Removing a subset keeps periodic sync scheduled.
-        repo.unwatchAll(setOf("m1", "m2"), expectedGeneration = currentGen)
+        // Removing a subset returns removed watermarks snapshot and keeps periodic sync scheduled.
+        val subsetSnapshot = repo.unwatchAll(setOf("m1", "m2"), expectedGeneration = currentGen)
+        assertEquals(mapOf("m1" to 100L, "m2" to 200L), subsetSnapshot?.watermarks)
+        assertEquals(currentGen, subsetSnapshot?.generation)
+        assertTrue(subsetSnapshot?.owner != null)
         assertEquals(mapOf("m3" to 300L), repo.currentWatermarks())
         assertEquals(0, scheduler.cancelCalls)
 
         // Removing the last remaining watched mask cancels periodic sync.
-        repo.unwatchAll(setOf("m3"), expectedGeneration = currentGen)
+        val finalSnapshot = repo.unwatchAll(setOf("m3"), expectedGeneration = currentGen)
+        assertEquals(mapOf("m3" to 300L), finalSnapshot?.watermarks)
         assertTrue(repo.currentWatermarks().isEmpty())
         assertEquals(1, scheduler.cancelCalls)
+
+        // restoreWatched rejects stale generation, mismatched owner, and null (demo) owner in account mode.
+        val schedulesBeforeRestore = scheduler.scheduledIntervals.size
+        repo.restoreWatched(
+            watermarks = subsetSnapshot!!.watermarks,
+            expectedOwner = subsetSnapshot.owner,
+            expectedGeneration = currentGen + 1L,
+        )
+        repo.restoreWatched(
+            watermarks = subsetSnapshot.watermarks,
+            expectedOwner = "different-owner",
+            expectedGeneration = currentGen,
+        )
+        repo.restoreWatched(
+            watermarks = subsetSnapshot.watermarks,
+            expectedOwner = null,
+            expectedGeneration = currentGen,
+        )
+        assertTrue(repo.currentWatermarks().isEmpty())
+        assertEquals(schedulesBeforeRestore, scheduler.scheduledIntervals.size)
+
+        // restoreWatched with matching owner and generation restores exact watermarks and re-schedules sync.
+        repo.restoreWatched(
+            watermarks = subsetSnapshot.watermarks,
+            expectedOwner = subsetSnapshot.owner,
+            expectedGeneration = subsetSnapshot.generation,
+        )
+        assertEquals(mapOf("m1" to 100L, "m2" to 200L), repo.currentWatermarks())
+        assertEquals(schedulesBeforeRestore + 1, scheduler.scheduledIntervals.size)
     }
 }

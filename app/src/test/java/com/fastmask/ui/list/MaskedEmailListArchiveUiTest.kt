@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -18,6 +20,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePinnedMasksRepository
@@ -27,7 +30,9 @@ import com.fastmask.testutil.mask
 import com.fastmask.ui.adaptive.ProvideFastMaskAdaptiveInfo
 import com.fastmask.ui.theme.FastMaskTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,13 +50,16 @@ class MaskedEmailListArchiveUiTest {
     private fun string(@StringRes id: Int): String =
         ApplicationProvider.getApplicationContext<Context>().getString(id)
 
-    private fun createViewModel(repo: FakeMaskedEmailRepository): MaskedEmailListViewModel =
+    private fun createViewModel(
+        repo: FakeMaskedEmailRepository,
+        watchedRepo: com.fastmask.testutil.FakeWatchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+    ): MaskedEmailListViewModel =
         MaskedEmailListViewModel(
             maskedEmailRepository = repo,
             sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
             maskSortSetting = FakeMaskSortSetting(),
             pinnedMasksRepository = FakePinnedMasksRepository(),
-            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            watchedMasksRepository = watchedRepo,
             swipeActionSetting = FakeSwipeActionSetting(),
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = Dispatchers.Unconfined,
@@ -136,5 +144,66 @@ class MaskedEmailListArchiveUiTest {
         composeRule.onNodeWithText(string(R.string.list_bulk_archive_dialog_message)).assertIsDisplayed()
         assertEquals(EmailState.ENABLED, repo.emails[0].state)
         assertEquals(EmailState.DISABLED, repo.emails[1].state)
+    }
+
+    @Test
+    fun multiMaskBulkArchiveUndoRestoresPriorStatesAndWatchWatermarks() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.DISABLED),
+            ),
+        )
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            initial = mapOf("m1" to 1_500L, "m2" to -1L),
+        )
+        val viewModel = createViewModel(repo, watchedRepo)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                ProvideFastMaskAdaptiveInfo {
+                    MaskedEmailListScreen(
+                        onNavigateToCreate = {},
+                        onNavigateToDetail = {},
+                        onNavigateToSettings = {},
+                        onSignInFromBanner = {},
+                        onReauthenticate = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.emails.size == 2 }
+
+        composeRule.onNodeWithText("m1@fastmail.com").performTouchInput { longClick() }
+        composeRule.onNodeWithText("m2@fastmail.com").performClick()
+        composeRule.onNodeWithText("Archive").performClick()
+        composeRule.waitForIdle()
+
+        // Confirm bulk archive in dialog.
+        composeRule.onNode(
+            hasText(string(R.string.email_detail_delete_confirm)) and hasAnyAncestor(isDialog()),
+        ).assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(setOf("m1", "m2"), repo.lastBatchArchiveIds?.toSet())
+        assertTrue(runBlocking { watchedRepo.currentWatermarks().isEmpty() })
+
+        // Tapping Undo restores both prior EmailStates and exact watch watermarks.
+        composeRule.onNodeWithText(string(R.string.list_undo)).assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(
+            mapOf(
+                "m1" to UpdateMaskedEmailParams(state = EmailState.ENABLED),
+                "m2" to UpdateMaskedEmailParams(state = EmailState.DISABLED),
+            ),
+            repo.lastBatchUpdates,
+        )
+        assertEquals(
+            mapOf("m1" to 1_500L, "m2" to -1L),
+            runBlocking { watchedRepo.currentWatermarks() },
+        )
     }
 }
