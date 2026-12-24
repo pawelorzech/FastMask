@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 
 class FakeWatchedMasksRepository(
@@ -21,6 +23,7 @@ class FakeWatchedMasksRepository(
 ) : WatchedMasksRepository {
 
     private val state = MutableStateFlow(initial)
+    private val claimMutex = Mutex()
 
     override val watchedWatermarks: Flow<Map<String, Long>> = state
     override val watchedIds: Flow<Set<String>> = state.map { it.keys }
@@ -32,6 +35,7 @@ class FakeWatchedMasksRepository(
     var updateWatermarksAndPruneCalls = 0
     var lastUpdatedWatermarks: Map<String, Long>? = null
     var lastPrunedValidIds: Set<String>? = null
+    var beforeSetWatched: (suspend (id: String, watched: Boolean) -> Unit)? = null
 
     fun switchAccount(
         newOwner: String?,
@@ -64,6 +68,7 @@ class FakeWatchedMasksRepository(
         expectedGeneration: Long?,
     ) {
         if (expectedGeneration != null && expectedGeneration != currentGeneration) return
+        beforeSetWatched?.invoke(id, watched)
         setCalls++
         state.update { current ->
             if (watched) current + (id to (lastMessageAt?.toEpochMilli() ?: -1L))
@@ -115,29 +120,29 @@ class FakeWatchedMasksRepository(
         expectedGeneration: Long,
         updatedWatermarks: Map<String, Long>,
         validIds: Set<String>,
-    ): WatchSyncClaimResult {
+        onClaim: (String) -> Boolean,
+    ): WatchSyncClaimResult = claimMutex.withLock {
         if (!isCurrentAccount(expectedOwner, expectedGeneration)) {
-            return WatchSyncClaimResult(applied = false, claimedIds = emptySet())
+            return@withLock WatchSyncClaimResult(applied = false, claimedIds = emptySet())
         }
         updateWatermarksAndPruneCalls++
         lastUpdatedWatermarks = updatedWatermarks
         lastPrunedValidIds = validIds
         val claimed = LinkedHashSet<String>()
-        state.update { current ->
-            val next = LinkedHashMap<String, Long>(current.size)
-            for ((id, existing) in current) {
-                if (id !in validIds) continue
-                val proposed = updatedWatermarks[id]
-                if (proposed != null && proposed > existing) {
-                    next[id] = proposed
-                    claimed.add(id)
-                } else {
-                    next[id] = existing
-                }
+        val current = state.value
+        val next = LinkedHashMap<String, Long>(current.size)
+        for ((id, existing) in current) {
+            if (id !in validIds) continue
+            val proposed = updatedWatermarks[id]
+            if (proposed != null && proposed > existing && onClaim(id)) {
+                next[id] = proposed
+                claimed.add(id)
+            } else {
+                next[id] = existing
             }
-            next.toMap()
         }
-        return WatchSyncClaimResult(applied = true, claimedIds = claimed)
+        state.value = next.toMap()
+        WatchSyncClaimResult(applied = true, claimedIds = claimed)
     }
 
     override suspend fun prune(validIds: Set<String>, expectedGeneration: Long?) {
@@ -207,14 +212,18 @@ class FakeWatchedMaskAlertNotifier : WatchedMaskAlertNotifier {
     val cancelledIds = mutableListOf<String>()
     val cancelledOwners = mutableListOf<String?>()
     var cancelAllCalls = 0
+    var showActivityAlertResult: (MaskedEmail) -> Boolean = { true }
 
     override fun showActivityAlert(
         mask: MaskedEmail,
         appLockEnabled: Boolean,
         accountOwner: String?,
     ): Boolean {
-        posted += PostedAlert(mask, appLockEnabled, accountOwner)
-        return true
+        val result = showActivityAlertResult(mask)
+        if (result) {
+            posted += PostedAlert(mask, appLockEnabled, accountOwner)
+        }
+        return result
     }
 
     override fun showDisablePending(maskId: String, accountOwner: String?) {

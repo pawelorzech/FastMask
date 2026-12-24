@@ -3,6 +3,7 @@ package com.fastmask.core.platform
 import android.Manifest
 import android.app.Activity
 import android.app.Application
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -33,6 +34,31 @@ class NotificationPermissionsTest {
     @Before
     fun setUp() {
         app = ApplicationProvider.getApplicationContext()
+    }
+
+    @Test
+    fun `openNotificationChannelSettings launches channel settings and falls back to app notification settings`() {
+        val launched = mutableListOf<Intent>()
+        val context = RecordingContext(app) { intent -> launched.add(intent) }
+
+        assertTrue(openNotificationChannelSettings(context, "test_channel"))
+        assertEquals(1, launched.size)
+        assertEquals(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS, launched.single().action)
+        assertEquals(app.packageName, launched.single().getStringExtra(Settings.EXTRA_APP_PACKAGE))
+        assertEquals("test_channel", launched.single().getStringExtra(Settings.EXTRA_CHANNEL_ID))
+
+        val fallbackLaunched = mutableListOf<Intent>()
+        val fallbackContext = RecordingContext(app) { intent ->
+            fallbackLaunched.add(intent)
+            if (intent.action == Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS) {
+                throw ActivityNotFoundException("No channel settings handler")
+            }
+        }
+
+        assertTrue(openNotificationChannelSettings(fallbackContext, "test_channel"))
+        assertEquals(2, fallbackLaunched.size)
+        assertEquals(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS, fallbackLaunched[0].action)
+        assertEquals(Settings.ACTION_APP_NOTIFICATION_SETTINGS, fallbackLaunched[1].action)
     }
 
     @Test
@@ -130,6 +156,21 @@ class NotificationPermissionsTest {
 
         shadowOf(systemManager).setNotificationsEnabled(false)
         assertFalse(canPostNotification(app, compatManager))
+    }
+
+    @Test
+    fun `android canPostNotification returns false when target channel has IMPORTANCE_NONE`() {
+        val systemManager = app.getSystemService(NotificationManager::class.java)!!
+        val compatManager = NotificationManagerCompat.from(app)
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+
+        assertTrue(canPostNotification(app, compatManager, channelId = "test_channel"))
+
+        systemManager.createNotificationChannel(
+            NotificationChannel("test_channel", "Test", NotificationManager.IMPORTANCE_NONE),
+        )
+        assertFalse(canPostNotification(app, compatManager, channelId = "test_channel"))
+        assertTrue(canPostNotification(app, compatManager))
     }
 
     @Test

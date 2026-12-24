@@ -212,6 +212,13 @@
     <string name="settings_app_lock">Блокировка приложения</string>
     <string name="settings_app_lock_description">Требовать разблокировку при открытии приложения</string>
     <string name="settings_app_lock_unavailable">Сначала установите блокировку экрана или отпечаток пальца в настройках системы.</string>
+    <string name="settings_app_lock_timeout">Время автоблокировки</string>
+    <string name="app_lock_timeout_immediate">Немедленно</string>
+    <string name="app_lock_timeout_1m">1 минута</string>
+    <string name="app_lock_timeout_2m">2 минуты</string>
+    <string name="app_lock_timeout_5m">5 минут</string>
+    <string name="app_lock_timeout_10m">10 минут</string>
+    <string name="app_lock_timeout_1h">1 час</string>
     <string name="settings_crash_reporting">Отчёты о сбоях</string>
     <string name="settings_crash_reporting_description">Отправлять отчёты о сбоях в Google Firebase и в собственный трекер ошибок разработчика, чтобы ошибки исправляли быстрее. Они никогда не содержат ваших масок, почты и данных для входа. Можно отключить в любой момент.</string>
     <string name="settings_export_title">Экспортировать маски</string>

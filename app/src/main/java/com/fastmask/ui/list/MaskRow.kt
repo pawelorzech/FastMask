@@ -9,6 +9,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -44,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -85,6 +87,13 @@ private const val CompactRowFontScale = 1.3f
 internal const val HIGHLIGHT_HOLD_MS = 1_600L
 
 private const val CopiedCheckMs = 1_200L
+
+private enum class MaskRowLeadingState {
+    CHECKED,
+    UNCHECKED,
+    PENDING,
+    AVATAR,
+}
 
 @Composable
 internal fun MaskRow(
@@ -334,52 +343,87 @@ internal fun MaskRow(
                 },
             ),
         leading = {
-            if (selectionMode) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clearAndSetSemantics {},
+            val leadingState = when {
+                selectionMode && isChecked -> MaskRowLeadingState.CHECKED
+                selectionMode -> MaskRowLeadingState.UNCHECKED
+                isPending -> MaskRowLeadingState.PENDING
+                else -> MaskRowLeadingState.AVATAR
+            }
+            val motion = MaterialTheme.motionScheme
+            val leadingEffects = motion.fastEffectsSpec<Float>()
+            val leadingSpatial = motion.fastSpatialSpec<Float>()
+
+            // Keep the exact 40 dp footprint clipped so toggling selection or pending never shifts row height or wrapping.
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clipToBounds(),
+                contentAlignment = Alignment.Center,
+            ) {
+                AnimatedContent(
+                    targetState = leadingState,
+                    transitionSpec = {
+                        (fadeIn(leadingEffects) + scaleIn(leadingSpatial, initialScale = 0.8f)) togetherWith
+                            (fadeOut(leadingEffects) + scaleOut(leadingSpatial, targetScale = 0.8f)) using
+                            SizeTransform(clip = true)
+                    },
                     contentAlignment = Alignment.Center,
-                ) {
-                    if (isChecked) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Check,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
+                    label = "maskRowLeading",
+                ) { state ->
+                    when (state) {
+                        MaskRowLeadingState.CHECKED -> {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clearAndSetSemantics {}
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                )
+                            }
+                        }
+
+                        MaskRowLeadingState.UNCHECKED -> {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clearAndSetSemantics {},
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Checkbox(
+                                    checked = false,
+                                    onCheckedChange = null,
+                                )
+                            }
+                        }
+
+                        MaskRowLeadingState.PENDING -> {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .testTag("mask_row_pending_${email.id}"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                LoadingIndicator(
+                                    modifier = Modifier.size(24.dp),
+                                )
+                            }
+                        }
+
+                        MaskRowLeadingState.AVATAR -> {
+                            MaskAvatar(
+                                seedText = email.avatarSeed,
+                                state = email.state,
+                                size = 40.dp,
                             )
                         }
-                    } else {
-                        Checkbox(
-                            checked = false,
-                            onCheckedChange = null,
-                        )
                     }
                 }
-            } else if (isPending) {
-                // Keep the exact 40 dp avatar footprint so showing progress never shifts row height or wrapping.
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .testTag("mask_row_pending_${email.id}"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    LoadingIndicator(
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            } else {
-                MaskAvatar(
-                    seedText = email.avatarSeed,
-                    state = email.state,
-                    size = 40.dp,
-                )
             }
         },
         supporting = if (supporting.isNotEmpty()) {

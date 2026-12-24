@@ -47,6 +47,9 @@ internal fun dispatchSettingsAction(
         is SettingsAction.QuickMaskNotificationsClicked -> onViewModelAction(
             SettingsAction.QuickMaskNotificationsClicked(shouldShowNotificationRationale(context)),
         )
+        is SettingsAction.WatchAlertsNotificationsClicked -> onViewModelAction(
+            SettingsAction.WatchAlertsNotificationsClicked(shouldShowNotificationRationale(context)),
+        )
         else -> onViewModelAction(action)
     }
 }

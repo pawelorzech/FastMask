@@ -11,10 +11,8 @@ import com.fastmask.quickmask.PendingQuickMask
 import com.fastmask.quickmask.QuickMaskNonceStore
 import com.fastmask.quickmask.createOpenCreateLaunchIntent
 import com.fastmask.quickmask.createOpenDetailLaunchIntent
-import com.fastmask.quickmask.createOpenSettingsLaunchIntent
 import com.fastmask.quickmask.createOpenSignInLaunchIntent
 import com.fastmask.quickmask.createPendingQuickMaskLaunchIntent
-import com.fastmask.quickmask.createReauthenticateLaunchIntent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -55,7 +53,6 @@ class RoutePendingQuickMaskTest {
                     store.consume(it)
                 },
                 onOpenDetail = { error("Unexpected onOpenDetail($it)") },
-                onOpenSettings = { error("Unexpected onOpenSettings()") },
                 onOpenSignIn = { error("Unexpected onOpenSignIn()") },
             )
         }
@@ -90,7 +87,6 @@ class RoutePendingQuickMaskTest {
                     store.consume(it)
                 },
                 onOpenDetail = { error("Unexpected onOpenDetail($it)") },
-                onOpenSettings = { error("Unexpected onOpenSettings()") },
                 onOpenSignIn = { error("Unexpected onOpenSignIn()") },
             )
         }
@@ -125,7 +121,6 @@ class RoutePendingQuickMaskTest {
                 locked = false,
                 onResume = { error("Unexpected onResume($it)") },
                 onOpenDetail = { openedMasks += it },
-                onOpenSettings = { error("Unexpected onOpenSettings()") },
                 onOpenSignIn = { error("Unexpected onOpenSignIn()") },
             )
         }
@@ -145,7 +140,6 @@ class RoutePendingQuickMaskTest {
 
         var resumed = false
         var opened = false
-        var openedSettings = false
         var openedSignIn = false
 
         composeRule.setContent {
@@ -158,7 +152,6 @@ class RoutePendingQuickMaskTest {
                     true
                 },
                 onOpenDetail = { opened = true },
-                onOpenSettings = { openedSettings = true },
                 onOpenSignIn = { openedSignIn = true },
             )
         }
@@ -166,69 +159,7 @@ class RoutePendingQuickMaskTest {
         composeRule.waitForIdle()
         assertFalse(resumed)
         assertFalse(opened)
-        assertFalse(openedSettings)
         assertFalse(openedSignIn)
-        assertNull(pending.requestFlow.value)
-        assertFalse("Dropped nonce must be revoked", store.contains(nonce))
-    }
-
-    @Test
-    fun `open-settings handoff waits while locked and navigates once unlocked`() {
-        val store = QuickMaskNonceStore()
-        val nonce = store.issue()
-        val pending = PendingQuickMask(store)
-        pending.onCreate(createOpenSettingsLaunchIntent(context, nonce), null)
-
-        var locked by mutableStateOf(true)
-        var settingsOpens = 0
-
-        composeRule.setContent {
-            RoutePendingQuickMask(
-                pending = pending,
-                session = Session.ACCOUNT,
-                locked = locked,
-                onResume = { error("Unexpected onResume($it)") },
-                onOpenDetail = { error("Unexpected onOpenDetail($it)") },
-                onOpenSettings = { settingsOpens++ },
-                onOpenSignIn = { error("Unexpected onOpenSignIn()") },
-            )
-        }
-
-        composeRule.waitForIdle()
-        assertEquals(0, settingsOpens)
-        assertNotNull("Pending settings request must remain held while locked", pending.requestFlow.value)
-
-        locked = false
-        composeRule.waitForIdle()
-
-        assertEquals(1, settingsOpens)
-        assertNull(pending.requestFlow.value)
-        assertFalse("Nonce must be consumed", store.contains(nonce))
-    }
-
-    @Test
-    fun `drops open-settings handoff in signed-out session without opening settings`() {
-        val store = QuickMaskNonceStore()
-        val nonce = store.issue()
-        val pending = PendingQuickMask(store)
-        pending.onCreate(createOpenSettingsLaunchIntent(context, nonce), null)
-
-        var openedSettings = false
-
-        composeRule.setContent {
-            RoutePendingQuickMask(
-                pending = pending,
-                session = Session.SIGNED_OUT,
-                locked = false,
-                onResume = { error("Unexpected onResume($it)") },
-                onOpenDetail = { error("Unexpected onOpenDetail($it)") },
-                onOpenSettings = { openedSettings = true },
-                onOpenSignIn = { error("Unexpected onOpenSignIn()") },
-            )
-        }
-
-        composeRule.waitForIdle()
-        assertFalse(openedSettings)
         assertNull(pending.requestFlow.value)
         assertFalse("Dropped nonce must be revoked", store.contains(nonce))
     }
@@ -251,7 +182,6 @@ class RoutePendingQuickMaskTest {
                 onResume = { error("Unexpected onResume($it)") },
                 onOpenCreate = { createOpens++ },
                 onOpenDetail = { error("Unexpected onOpenDetail($it)") },
-                onOpenSettings = { error("Unexpected onOpenSettings()") },
                 onOpenSignIn = { error("Unexpected onOpenSignIn()") },
             )
         }
@@ -284,7 +214,6 @@ class RoutePendingQuickMaskTest {
                 onResume = { error("Unexpected onResume($it)") },
                 onOpenCreate = { openedCreate = true },
                 onOpenDetail = { error("Unexpected onOpenDetail($it)") },
-                onOpenSettings = { error("Unexpected onOpenSettings()") },
                 onOpenSignIn = { error("Unexpected onOpenSignIn()") },
             )
         }
@@ -311,7 +240,6 @@ class RoutePendingQuickMaskTest {
                 onResume = { error("Unexpected onResume($it)") },
                 onOpenCreate = { openedCreate = true },
                 onOpenDetail = { error("Unexpected onOpenDetail($it)") },
-                onOpenSettings = { error("Unexpected onOpenSettings()") },
                 onOpenSignIn = { error("Unexpected onOpenSignIn()") },
             )
         }
@@ -340,7 +268,6 @@ class RoutePendingQuickMaskTest {
                 onResume = { error("Unexpected onResume($it)") },
                 onOpenCreate = { error("Unexpected onOpenCreate()") },
                 onOpenDetail = { error("Unexpected onOpenDetail($it)") },
-                onOpenSettings = { error("Unexpected onOpenSettings()") },
                 onOpenSignIn = { signInOpens++ },
             )
         }
@@ -374,7 +301,6 @@ class RoutePendingQuickMaskTest {
                 onResume = { error("Unexpected onResume($it)") },
                 onOpenCreate = { error("Unexpected onOpenCreate()") },
                 onOpenDetail = { error("Unexpected onOpenDetail($it)") },
-                onOpenSettings = { error("Unexpected onOpenSettings()") },
                 onOpenSignIn = { signInOpens++ },
             )
         }
@@ -391,38 +317,5 @@ class RoutePendingQuickMaskTest {
         assertEquals(2, signInOpens)
         assertNull(pending.requestFlow.value)
         assertFalse("Signed-out sign-in nonce must be consumed", store.contains(signedOutNonce))
-    }
-
-    @Test
-    fun `reauthenticate handoff waits while locked, consumes nonce once, and invokes onReauthenticate`() {
-        val store = QuickMaskNonceStore()
-        val nonce = store.issue()
-        val pending = PendingQuickMask(store)
-        pending.onCreate(createReauthenticateLaunchIntent(context, nonce), null)
-
-        var locked by mutableStateOf(true)
-        var reauthCalls = 0
-
-        composeRule.setContent {
-            RoutePendingQuickMask(
-                pending = pending,
-                session = Session.ACCOUNT,
-                locked = locked,
-                onResume = { error("Unexpected onResume($it)") },
-                onOpenDetail = { error("Unexpected onOpenDetail($it)") },
-                onOpenSettings = { error("Unexpected onOpenSettings()") },
-                onReauthenticate = { reauthCalls++ },
-            )
-        }
-
-        composeRule.waitForIdle()
-        assertEquals(0, reauthCalls)
-        assertNotNull(pending.requestFlow.value)
-
-        locked = false
-        composeRule.waitForIdle()
-        assertEquals(1, reauthCalls)
-        assertNull(pending.requestFlow.value)
-        assertFalse("Nonce must be consumed", store.contains(nonce))
     }
 }

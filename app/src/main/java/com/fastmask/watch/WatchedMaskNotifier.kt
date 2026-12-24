@@ -60,7 +60,7 @@ class WatchedMaskNotifier @Inject constructor(
         accountOwner: String?,
     ): Boolean {
         val manager = NotificationManagerCompat.from(context)
-        if (!canPostNotification(context, manager)) return false
+        if (!canPostNotification(context, manager, channelId = WATCH_ACTIVITY_CHANNEL_ID)) return false
 
         ensureChannel()
 
@@ -99,7 +99,7 @@ class WatchedMaskNotifier @Inject constructor(
     @SuppressLint("MissingPermission") // guarded by canPostNotification()
     override fun showDisablePending(maskId: String, accountOwner: String?) {
         val manager = NotificationManagerCompat.from(context)
-        if (!canPostNotification(context, manager)) return
+        if (!canPostNotification(context, manager, channelId = WATCH_ACTIVITY_CHANNEL_ID)) return
 
         ensureChannel()
 
@@ -129,7 +129,7 @@ class WatchedMaskNotifier @Inject constructor(
         unconfirmed: Boolean,
     ) {
         val manager = NotificationManagerCompat.from(context)
-        if (!canPostNotification(context, manager)) return
+        if (!canPostNotification(context, manager, channelId = WATCH_ACTIVITY_CHANNEL_ID)) return
 
         ensureChannel()
 
@@ -170,7 +170,7 @@ class WatchedMaskNotifier @Inject constructor(
     @SuppressLint("MissingPermission") // guarded by canPostNotification()
     override fun showDisableRequiresUnlock(maskId: String, accountOwner: String?) {
         val manager = NotificationManagerCompat.from(context)
-        if (!canPostNotification(context, manager)) return
+        if (!canPostNotification(context, manager, channelId = WATCH_ACTIVITY_CHANNEL_ID)) return
 
         ensureChannel()
 

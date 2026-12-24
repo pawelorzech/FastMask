@@ -44,10 +44,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fastmask.BuildConfig
 import com.fastmask.R
 import com.fastmask.core.platform.openAppNotificationSettings
+import com.fastmask.core.platform.openNotificationChannelSettings
 import com.fastmask.quickmask.QuickAccessPinning
 import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
+import com.fastmask.watch.WATCH_ACTIVITY_CHANNEL_ID
 import kotlinx.coroutines.launch
 
 @Composable
@@ -108,6 +110,11 @@ fun SettingsScreen(
                 ) { viewModel.onAction(SettingsAction.NotificationPermissionLaunched) }
                 is SettingsEvent.OpenNotificationSettings -> {
                     if (!openAppNotificationSettings(context)) {
+                        launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
+                    }
+                }
+                is SettingsEvent.OpenWatchChannelSettings -> {
+                    if (!openNotificationChannelSettings(context, WATCH_ACTIVITY_CHANNEL_ID)) {
                         launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
                     }
                 }
@@ -217,7 +224,8 @@ internal fun SettingsContent(
             )
             SettingsWatchAlertsSection(
                 isDemo = state.isDemo,
-                quickMaskNotificationsEnabled = state.quickMaskNotificationsEnabled,
+                canPostWatchAlerts = state.canPostWatchAlerts,
+                watchChannelMuted = state.watchChannelMuted,
                 watchInterval = state.watchInterval,
                 watchedCount = state.watchedCount,
                 onAction = onAction,
@@ -227,6 +235,7 @@ internal fun SettingsContent(
                 monetizationEnabled = monetizationEnabled,
                 isPro = state.isPro,
                 appLockEnabled = state.appLockEnabled,
+                appLockTimeout = state.appLockTimeout,
                 crashReportingEnabled = state.crashReportingEnabled,
                 exportInFlight = state.exportInFlight,
                 onAction = onAction,

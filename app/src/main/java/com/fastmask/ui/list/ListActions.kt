@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Rect
+import com.fastmask.domain.hygiene.MaskHygieneBucket
 import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.SortDirection
@@ -87,6 +88,9 @@ internal data class ListChromeActions(
     val onNavigateToCreateForQuery: ((String) -> Unit)? = null,
     val onRandomMask: () -> Unit = {},
     val onOpenHygieneSheet: () -> Unit = {},
+    val onDismissHygieneSheet: () -> Unit = {},
+    val onSelectHygieneBucket: (MaskHygieneBucket) -> Unit = {},
+    val onOpenHygieneMask: ((MaskedEmail) -> Unit)? = null,
     val onNavigateToSettings: () -> Unit = {},
     val onTutorialBounds: (TutorialTarget, Rect) -> Unit = { _, _ -> },
 )

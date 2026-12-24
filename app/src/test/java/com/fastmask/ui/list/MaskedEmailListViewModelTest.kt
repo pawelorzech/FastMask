@@ -52,6 +52,7 @@ import com.fastmask.testutil.mask
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -2415,6 +2416,242 @@ class MaskedEmailListViewModelTest {
                 scheduler.scheduledIntervals.size,
             )
             assertFalse(viewModel.uiState.value.isLoading)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `bulkArchiveSelected and bulkArchiveMasks unwatch succeeded masks while preserving failed masks`() = runTest {
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val m2 = mask("m2", state = EmailState.DISABLED)
+        val m3 = mask("m3", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2, m3))
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            initial = mapOf("m1" to t1.toEpochMilli(), "m2" to t2.toEpochMilli(), "m3" to t3.toEpochMilli()),
+        )
+        val viewModel = vm(repo = repo, watchedRepo = watchedRepo)
+        advanceUntilIdle()
+
+        // Partial failure via multi-select bulkArchiveSelected: m1 succeeds, m2 fails.
+        repo.batchResult = Result.success(BatchMutationResult(succeededIds = setOf("m1"), failedIds = setOf("m2")))
+        viewModel.enterSelectionMode("m1")
+        viewModel.toggleSelection("m2")
+        viewModel.bulkArchiveSelected()
+        advanceUntilIdle()
+
+        assertEquals(setOf("m2", "m3"), watchedRepo.currentWatermarks().keys)
+
+        // Hygiene Audit bulkArchiveMasks: m2 and m3 succeed.
+        repo.batchResult = null
+        viewModel.bulkArchiveMasks(setOf("m2", "m3"))
+        advanceUntilIdle()
+
+        assertTrue(watchedRepo.currentWatermarks().isEmpty())
+    }
+
+    @Test
+    fun `bulkArchiveSelected keeps mask handed off to queued restore watched while unwatching other succeeded masks`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val m2 = mask("m2", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2)).apply {
+            beforeBatchUpdate = { gate.await() }
+        }
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            initial = mapOf("m1" to t1.toEpochMilli(), "m2" to t2.toEpochMilli()),
+        )
+        val viewModel = vm(repo = repo, watchedRepo = watchedRepo)
+        advanceUntilIdle()
+
+        viewModel.enterSelectionMode("m1")
+        viewModel.toggleSelection("m2")
+        viewModel.bulkArchiveSelected()
+        runCurrent()
+
+        // Queue restore for m1 while bulk archive is in flight.
+        viewModel.restoreMasks(mapOf("m1" to EmailState.ENABLED))
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(setOf("m1"), watchedRepo.currentWatermarks().keys)
+        assertEquals(listOf("m1", "m2"), repo.lastBatchArchiveIds)
+        assertEquals("m1", repo.lastUpdateId)
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.emails.first { it.id == "m1" }.state)
+    }
+
+    @Test
+    fun `bulkArchiveSelected with delayed archive and failed or throwing handed-off restore unwatches archived masks`() = runTest {
+        // Case 1: handed-off restore returns Result.failure.
+        run {
+            val gate = CompletableDeferred<Unit>()
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.ENABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2)).apply {
+                beforeBatchUpdate = { gate.await() }
+                updateFailure = java.io.IOException("restore failed")
+            }
+            val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+                initial = mapOf("m1" to t1.toEpochMilli(), "m2" to t2.toEpochMilli()),
+            )
+            val viewModel = vm(repo = repo, watchedRepo = watchedRepo)
+            advanceUntilIdle()
+
+            viewModel.enterSelectionMode("m1")
+            viewModel.toggleSelection("m2")
+            viewModel.bulkArchiveSelected()
+            runCurrent()
+
+            viewModel.restoreMasks(mapOf("m1" to EmailState.ENABLED))
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(watchedRepo.currentWatermarks().isEmpty())
+            assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+            assertEquals(R.string.error_network, viewModel.uiState.value.error?.message)
+        }
+
+        // Case 2: handed-off restore throws an unexpected exception.
+        run {
+            val gate = CompletableDeferred<Unit>()
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1)).apply {
+                beforeBatchUpdate = { gate.await() }
+                beforeUpdate = { throw IllegalStateException("restore crashed") }
+            }
+            val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+                initial = mapOf("m1" to t1.toEpochMilli()),
+            )
+            val viewModel = vm(repo = repo, watchedRepo = watchedRepo)
+            advanceUntilIdle()
+
+            viewModel.enterSelectionMode("m1")
+            viewModel.bulkArchiveSelected()
+            runCurrent()
+
+            viewModel.restoreMasks(mapOf("m1" to EmailState.ENABLED))
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(watchedRepo.currentWatermarks().isEmpty())
+            assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+            assertEquals(R.string.error_update_mask, viewModel.uiState.value.error?.message)
+        }
+    }
+
+    @Test
+    fun `bulkArchiveSelected unwatching last watched mask cancels sync scheduler and stale generation after account switch preserves new account`() = runTest {
+        val tempDir = Files.createTempDirectory("list-vm-bulk-archive-unwatch").toFile()
+        try {
+            val dispatcher = mainDispatcherRule.dispatcher
+            var storedToken: String? = null
+            val tokenStorage = mockk<TokenStorage> {
+                every { hasToken() } answers { storedToken != null }
+                every { getToken() } answers { storedToken }
+                every { saveToken(any()) } answers { storedToken = firstArg() }
+                every { clearToken() } answers { storedToken = null }
+            }
+            val jmapApi = mockk<JmapApi> {
+                justRun { clearSession() }
+                coEvery { getSession(any()) } returns Result.success(mockk(relaxed = true))
+            }
+            var storedDemo = false
+            val sessionStore = mockk<SessionStore> {
+                coEvery { isDemo() } answers { storedDemo }
+                coEvery { startDemo() } answers { storedDemo = true }
+                coEvery { endDemo() } answers { storedDemo = false }
+                every { tutorialCompleted } returns flowOf(false)
+                coJustRun { completeTutorial() }
+            }
+            val dataStoreScope = kotlinx.coroutines.CoroutineScope(dispatcher + kotlinx.coroutines.SupervisorJob())
+            val dataStore = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(tempDir, "watched.preferences_pb") },
+            )
+            try {
+                val store = WatchedMasksStore(dataStore)
+                val scheduler = FakeWatchedMaskSyncScheduler()
+                val notifier = FakeWatchedMaskAlertNotifier()
+                val cacheDir = File(tempDir, "export-cache").apply { mkdirs() }
+                val mockContext = mockk<Context> { every { this@mockk.cacheDir } returns cacheDir }
+                val sessionRepo = SessionRepositoryImpl(
+                    tokenStorage = tokenStorage,
+                    jmapApi = jmapApi,
+                    store = sessionStore,
+                    demoRepository = DemoMaskedEmailRepositoryImpl(),
+                    exportCache = ExportCache(mockContext, dispatcher),
+                    maskCache = mockk<MaskedEmailCache>(relaxed = true),
+                    pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true),
+                    watchedMasksStore = store,
+                    watchedMaskSyncScheduler = scheduler,
+                    watchedMaskAlertNotifier = notifier,
+                    widgetSetting = FakeWidgetSetting(),
+                    ioDispatcher = dispatcher,
+                )
+                val watchedRepo = WatchedMasksRepositoryImpl(
+                    store = store,
+                    tokenStorage = tokenStorage,
+                    sessionRepository = sessionRepo,
+                    watchSettings = FakeWatchSettings(WatchInterval.THIRTY_MINUTES),
+                    syncScheduler = scheduler,
+                    ioDispatcher = dispatcher,
+                )
+
+                assertTrue(sessionRepo.signIn("token-a").isSuccess)
+                watchedRepo.setWatched("m1", true, t1)
+                watchedRepo.setWatched("m2", true, t2)
+
+                val m1 = mask("m1", state = EmailState.ENABLED, createdAt = t1)
+                val m2 = mask("m2", state = EmailState.ENABLED, createdAt = t2)
+                val m3 = mask("m3", state = EmailState.ENABLED, createdAt = t3)
+                val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2, m3))
+                val viewModel = MaskedEmailListViewModel(
+                    maskedEmailRepository = repo,
+                    sessionRepository = sessionRepo,
+                    maskSortSetting = FakeMaskSortSetting(),
+                    pinnedMasksRepository = FakePinnedMasksRepository(),
+                    watchedMasksRepository = watchedRepo,
+                    swipeActionSetting = FakeSwipeActionSetting(),
+                    savedStateHandle = SavedStateHandle(),
+                    defaultDispatcher = dispatcher,
+                )
+                advanceUntilIdle()
+
+                // Bulk archiving all watched masks empties the store and cancels the sync worker.
+                val cancelsBeforeBulkArchive = scheduler.cancelCalls
+                viewModel.enterSelectionMode("m1")
+                viewModel.toggleSelection("m2")
+                viewModel.bulkArchiveSelected()
+                advanceUntilIdle()
+
+                assertEquals(emptyMap<String, Long>(), watchedRepo.currentWatermarks())
+                assertTrue(
+                    "Emptying WatchedMasksStore via bulk archive must cancel WatchedMaskSyncWorker",
+                    scheduler.cancelCalls > cancelsBeforeBulkArchive,
+                )
+
+                // Account switch mid-flight must not unwatch new account's masks or cancel its schedule.
+                watchedRepo.setWatched("m3", true, t3)
+                val gate = CompletableDeferred<Unit>()
+                repo.beforeBatchUpdate = { gate.await() }
+                viewModel.bulkArchiveMasks(setOf("m3"))
+                runCurrent()
+
+                assertTrue(sessionRepo.signIn("token-b").isSuccess)
+                watchedRepo.setWatched("m3", true, t3)
+                val cancelsBeforeRelease = scheduler.cancelCalls
+
+                gate.complete(Unit)
+                advanceUntilIdle()
+
+                assertEquals(mapOf("m3" to t3.toEpochMilli()), watchedRepo.currentWatermarks())
+                assertEquals(cancelsBeforeRelease, scheduler.cancelCalls)
+            } finally {
+                dataStoreScope.cancel()
+            }
         } finally {
             tempDir.deleteRecursively()
         }
