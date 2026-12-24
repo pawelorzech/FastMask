@@ -4,6 +4,7 @@ import com.fastmask.core.DefaultDispatcher
 import com.fastmask.core.IoDispatcher
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.core.sha256Hex
+import com.fastmask.data.api.JmapApi
 import com.fastmask.data.local.PinnedMasksStore
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.local.WatchedMasksStore
@@ -53,6 +54,7 @@ class SettingsBackupRepositoryImpl internal constructor(
     @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
     private val crypto: SettingsBackupCrypto,
     private val nowEpochMs: () -> Long,
+    private val resolveAccountId: suspend (String) -> String?,
 ) : SettingsBackupRepository {
 
     @Inject
@@ -67,6 +69,7 @@ class SettingsBackupRepositoryImpl internal constructor(
         pinnedMasksStore: PinnedMasksStore,
         watchedMasksStore: WatchedMasksStore,
         tokenStorage: TokenStorage,
+        jmapApi: JmapApi,
         sessionRepository: SessionRepository,
         watchedMaskSyncScheduler: WatchedMaskSyncScheduler,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
@@ -88,6 +91,7 @@ class SettingsBackupRepositoryImpl internal constructor(
         defaultDispatcher = defaultDispatcher,
         crypto = SettingsBackupCrypto(),
         nowEpochMs = System::currentTimeMillis,
+        resolveAccountId = { token -> jmapApi.getAccountId(token).getOrNull() },
     )
 
     override suspend fun createEncryptedBackup(passphrase: CharArray): Result<ByteArray> {
@@ -96,10 +100,20 @@ class SettingsBackupRepositoryImpl internal constructor(
                 val sessionSnapshot = sessionRepository.currentSnapshot()
                 check(sessionSnapshot.session == Session.ACCOUNT) { "Backup requires a signed-in account" }
 
+                val token = sessionRepository.withCurrentAccount(sessionSnapshot.accountGeneration) {
+                    withContext(ioDispatcher) { currentToken() }
+                } ?: error("No active account token")
+
+                // Resolve stable JMAP account identity outside the session lock so network I/O
+                // never blocks sign-in or sign-out transitions.
+                val accountIdentityHash = resolveAccountIdentityHash(token)
+                    ?: error("Unable to resolve account identity")
+
                 val payload = sessionRepository.withCurrentAccount(sessionSnapshot.accountGeneration) {
                     withContext(ioDispatcher) {
-                        val ownerHash = currentOwnerHash()?.takeIf { it.isNotBlank() }
-                            ?: error("No active account token")
+                        val liveToken = currentToken() ?: error("No active account token")
+                        check(liveToken == token) { "Active account token changed during backup" }
+                        val localOwnerHash = liveToken.sha256Hex()
                         val accent = accentSetting.accent.first()
                         val sort = maskSortSetting.sort.first()
                         val swipeStartToEnd = swipeActionSetting.swipeStartToEnd.first()
@@ -107,8 +121,8 @@ class SettingsBackupRepositoryImpl internal constructor(
                         val widgetShowAddresses = widgetSetting.showAddresses.first()
                         val watchInterval = watchSettings.currentCheckInterval()
                         val language = languageSetting.language.first()
-                        val pinnedIds = pinnedMasksStore.readPinnedIds(ownerHash).sorted()
-                        val watchedWatermarks = watchedMasksStore.readWatchedMasks(ownerHash)
+                        val pinnedIds = pinnedMasksStore.readPinnedIds(localOwnerHash).sorted()
+                        val watchedWatermarks = watchedMasksStore.readWatchedMasks(localOwnerHash)
 
                         SettingsBackupPayload(
                             version = SettingsBackupPayload.CURRENT_SCHEMA_VERSION,
@@ -124,11 +138,11 @@ class SettingsBackupRepositoryImpl internal constructor(
                                 languageCode = language?.code,
                             ),
                             pinnedMasks = PinnedMasksBackup(
-                                ownerHash = ownerHash,
+                                ownerHash = accountIdentityHash,
                                 pinnedIds = pinnedIds,
                             ),
                             watchedMasks = WatchedMasksBackup(
-                                ownerHash = ownerHash,
+                                ownerHash = accountIdentityHash,
                                 watermarks = watchedWatermarks,
                             ),
                         )
@@ -175,15 +189,28 @@ class SettingsBackupRepositoryImpl internal constructor(
             }
 
             val snapshot = sessionRepository.currentSnapshot()
-            val currentOwner = if (snapshot.session == Session.ACCOUNT) {
+            val token = if (snapshot.session == Session.ACCOUNT) {
                 sessionRepository.withCurrentAccount(snapshot.accountGeneration) {
-                    withContext(ioDispatcher) { currentOwnerHash() }
+                    withContext(ioDispatcher) { currentToken() }
                 }
             } else {
                 null
             }
-            val pinnedOwnerMatches = ownerMatches(payload.pinnedMasks.ownerHash, currentOwner)
-            val watchedOwnerMatches = ownerMatches(payload.watchedMasks.ownerHash, currentOwner)
+            val resolvedAccountHash = if (token != null) {
+                resolveAccountIdentityHash(token)
+            } else {
+                null
+            }
+            val currentAccountHash = if (token != null && resolvedAccountHash != null) {
+                sessionRepository.withCurrentAccount(snapshot.accountGeneration) {
+                    val liveToken = withContext(ioDispatcher) { currentToken() }
+                    if (liveToken == token) resolvedAccountHash else null
+                }
+            } else {
+                null
+            }
+            val pinnedOwnerMatches = ownerMatches(payload.pinnedMasks.ownerHash, currentAccountHash)
+            val watchedOwnerMatches = ownerMatches(payload.watchedMasks.ownerHash, currentAccountHash)
             val isDifferentAccount = !pinnedOwnerMatches || !watchedOwnerMatches
 
             val prefs = PortableSettingsSnapshot(
@@ -241,13 +268,22 @@ class SettingsBackupRepositoryImpl internal constructor(
 
         var outcome: BackupRestoreResult = BackupRestoreResult.NotSignedIn
         val applied = runSuspendCatching {
-            val guardedOutcome = sessionRepository.withCurrentAccount(snapshot.accountGeneration) {
-                val ownerHash = withContext(ioDispatcher) { currentOwnerHash() }
-                    ?.takeIf { it.isNotBlank() }
-                    ?: return@withCurrentAccount BackupRestoreResult.NotSignedIn
+            val token = sessionRepository.withCurrentAccount(snapshot.accountGeneration) {
+                withContext(ioDispatcher) { currentToken() }
+            } ?: return BackupRestoreResult.NotSignedIn
 
-                val pinnedOwnerMatches = ownerMatches(backup.pinnedOwnerHash, ownerHash)
-                val watchedOwnerMatches = ownerMatches(backup.watchedOwnerHash, ownerHash)
+            // Resolve stable JMAP account identity outside the session lock so network I/O
+            // never blocks sign-in or sign-out transitions.
+            val resolvedAccountHash = resolveAccountIdentityHash(token)
+
+            val guardedOutcome = sessionRepository.withCurrentAccount(snapshot.accountGeneration) {
+                val liveToken = withContext(ioDispatcher) { currentToken() }
+                    ?: return@withCurrentAccount BackupRestoreResult.NotSignedIn
+                val currentAccountHash = if (liveToken == token) resolvedAccountHash else null
+                val localOwnerHash = liveToken.sha256Hex()
+
+                val pinnedOwnerMatches = ownerMatches(backup.pinnedOwnerHash, currentAccountHash)
+                val watchedOwnerMatches = ownerMatches(backup.watchedOwnerHash, currentAccountHash)
                 val isDifferentAccountNow = !pinnedOwnerMatches || !watchedOwnerMatches
 
                 val previewStale = backup.previewAccountGeneration != snapshot.accountGeneration ||
@@ -290,26 +326,26 @@ class SettingsBackupRepositoryImpl internal constructor(
                     val resultingWatched: Map<String, Long> = when (effectiveMode) {
                         RestoreMode.MERGE -> {
                             if (pinnedOwnerMatches && backup.pinnedIds.isNotEmpty()) {
-                                pinnedMasksStore.setPinned(ownerHash, backup.pinnedIds, pinned = true)
+                                pinnedMasksStore.setPinned(localOwnerHash, backup.pinnedIds, pinned = true)
                             }
                             if (watchedOwnerMatches && backup.watchedWatermarks.isNotEmpty()) {
-                                watchedMasksStore.mergeWatched(ownerHash, backup.watchedWatermarks)
+                                watchedMasksStore.mergeWatched(localOwnerHash, backup.watchedWatermarks)
                             } else {
-                                watchedMasksStore.readWatchedMasks(ownerHash)
+                                watchedMasksStore.readWatchedMasks(localOwnerHash)
                             }
                         }
                         RestoreMode.REPLACE -> {
                             if (pinnedOwnerMatches) {
-                                pinnedMasksStore.replacePinned(ownerHash, backup.pinnedIds)
+                                pinnedMasksStore.replacePinned(localOwnerHash, backup.pinnedIds)
                             }
                             if (watchedOwnerMatches) {
-                                watchedMasksStore.replaceWatched(ownerHash, backup.watchedWatermarks)
+                                watchedMasksStore.replaceWatched(localOwnerHash, backup.watchedWatermarks)
                             } else {
-                                watchedMasksStore.readWatchedMasks(ownerHash)
+                                watchedMasksStore.readWatchedMasks(localOwnerHash)
                             }
                         }
                         RestoreMode.PREFERENCES_ONLY -> {
-                            watchedMasksStore.readWatchedMasks(ownerHash)
+                            watchedMasksStore.readWatchedMasks(localOwnerHash)
                         }
                     }
 
@@ -330,7 +366,10 @@ class SettingsBackupRepositoryImpl internal constructor(
         return if (applied.isSuccess) outcome else BackupRestoreResult.Failed
     }
 
-    private fun currentOwnerHash(): String? = tokenStorage.getToken()?.sha256Hex()
+    private fun currentToken(): String? = tokenStorage.getToken()?.takeIf { it.isNotBlank() }
+
+    private suspend fun resolveAccountIdentityHash(token: String): String? =
+        resolveAccountId(token)?.takeIf { it.isNotBlank() }?.sha256Hex()
 
     private fun ownerMatches(backupOwner: String?, currentOwner: String?): Boolean =
         !currentOwner.isNullOrBlank() &&

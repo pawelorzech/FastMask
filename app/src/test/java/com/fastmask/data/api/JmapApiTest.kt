@@ -1247,4 +1247,17 @@ class JmapApiTest {
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is JmapException)
     }
+
+    @Test
+    fun `getAccountId returns masked email account id and reuses cached session for same token`() = runTest {
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = batchResponse(),
+        )
+        val api = JmapApi(service, json)
+
+        assertEquals("acc-1", api.getAccountId("tok").getOrThrow())
+        assertEquals("acc-1", api.getAccountId("tok").getOrThrow())
+        assertEquals(1, service.sessionFetches)
+    }
 }

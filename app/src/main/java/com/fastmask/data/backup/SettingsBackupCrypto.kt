@@ -24,7 +24,7 @@ internal class WrongBackupPassphraseException(cause: Throwable? = null) :
  *
  *   [0..3]   Magic bytes: "FMBK" (0x46, 0x4D, 0x42, 0x4B)
  *   [4]      Format version: 1
- *   [5..8]   PBKDF2-HMAC-SHA256 iteration count (4-byte big-endian int, >= 210,000)
+ *   [5..8]   PBKDF2-HMAC-SHA256 iteration count (4-byte big-endian int, default 600,000, >= 210,000)
  *   [9..24]  16-byte random salt
  *   [25..36] 12-byte random IV
  *   [37..]   AES-256-GCM ciphertext + 16-byte authentication tag
@@ -37,8 +37,8 @@ internal class SettingsBackupCrypto(
     private val defaultIterations: Int = DEFAULT_KDF_ITERATIONS,
 ) {
     init {
-        require(defaultIterations >= MIN_KDF_ITERATIONS) {
-            "KDF iterations must be at least $MIN_KDF_ITERATIONS"
+        require(defaultIterations in MIN_KDF_ITERATIONS..MAX_KDF_ITERATIONS) {
+            "KDF iterations must be within $MIN_KDF_ITERATIONS..$MAX_KDF_ITERATIONS"
         }
     }
 
@@ -181,7 +181,7 @@ internal class SettingsBackupCrypto(
         internal val MAGIC = byteArrayOf(0x46, 0x4D, 0x42, 0x4B) // "FMBK"
         internal const val FORMAT_VERSION: Byte = 1
 
-        internal const val DEFAULT_KDF_ITERATIONS = 210_000
+        internal const val DEFAULT_KDF_ITERATIONS = 600_000
         internal const val MIN_KDF_ITERATIONS = 210_000
         internal const val MAX_KDF_ITERATIONS = 5_000_000
 

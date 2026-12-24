@@ -76,6 +76,8 @@ class SettingsBackupRepositoryImplTest {
     private fun createHarness(
         dispatcher: kotlinx.coroutines.CoroutineDispatcher,
         token: String = "fmu1-secret-api-token-account-a",
+        accountId: String = "u-account-a",
+        accountIdsByToken: Map<String, String> = mapOf(token to accountId),
         appLockEnabled: Boolean = false,
         fixedTimeMs: Long = 1_798_099_200_000L,
     ): Harness {
@@ -123,8 +125,9 @@ class SettingsBackupRepositoryImplTest {
             watchedMaskSyncScheduler = scheduler,
             ioDispatcher = dispatcher,
             defaultDispatcher = dispatcher,
-            crypto = SettingsBackupCrypto(),
+            crypto = SettingsBackupCrypto(defaultIterations = SettingsBackupCrypto.MIN_KDF_ITERATIONS),
             nowEpochMs = { fixedTimeMs },
+            resolveAccountId = { currentToken -> accountIdsByToken[currentToken] },
         )
         return Harness(
             accentSetting = accentSetting,
@@ -245,7 +248,7 @@ class SettingsBackupRepositoryImplTest {
         val sourceOwner = sourceToken.sha256Hex()
         val targetOwner = targetToken.sha256Hex()
 
-        val source = createHarness(dispatcher, token = sourceToken)
+        val source = createHarness(dispatcher, token = sourceToken, accountId = "u-account-alpha")
         source.accentSetting.setAccent(Accent.COBALT)
         source.widgetSetting.setShowAddresses(true)
         source.pinnedStore.setPinned(sourceOwner, setOf("alpha-pin"), pinned = true)
@@ -253,7 +256,7 @@ class SettingsBackupRepositoryImplTest {
 
         val encrypted = source.repo.createEncryptedBackup("account-passphrase".toCharArray()).getOrThrow()
 
-        val target = createHarness(dispatcher, token = targetToken)
+        val target = createHarness(dispatcher, token = targetToken, accountId = "u-account-beta")
         target.widgetSetting.setShowAddresses(false)
         target.pinnedStore.setPinned(targetOwner, setOf("beta-pin"), pinned = true)
         target.watchedStore.replaceWatched(targetOwner, mapOf("beta-watch" to 456L))
@@ -273,6 +276,46 @@ class SettingsBackupRepositoryImplTest {
     }
 
     @Test
+    fun `same account with a new rotated token restores pins and watches without flagging different account`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val oldToken = "fmu1-old-device-token"
+        val newToken = "fmu1-new-phone-rotated-token"
+        val sharedAccountId = "u12345678"
+        val oldLocalOwner = oldToken.sha256Hex()
+        val newLocalOwner = newToken.sha256Hex()
+
+        val source = createHarness(dispatcher, token = oldToken, accountId = sharedAccountId)
+        source.accentSetting.setAccent(Accent.SAGE)
+        source.widgetSetting.setShowAddresses(true)
+        source.watchSettings.setCheckInterval(WatchInterval.ONE_HOUR)
+        source.pinnedStore.setPinned(oldLocalOwner, setOf("mask-a", "mask-b"), pinned = true)
+        source.watchedStore.replaceWatched(oldLocalOwner, mapOf("mask-b" to 4200L, "mask-c" to 8400L))
+
+        val encrypted = source.repo.createEncryptedBackup("rotated-token-pass".toCharArray()).getOrThrow()
+
+        // New phone signed into the same Fastmail account using a freshly minted API token.
+        val target = createHarness(dispatcher, token = newToken, accountId = sharedAccountId)
+        val decryptResult = target.repo.decryptBackup(encrypted, "rotated-token-pass".toCharArray())
+        assertTrue(decryptResult is BackupDecryptResult.Success)
+        val backup = (decryptResult as BackupDecryptResult.Success).backup
+
+        // Must recognize the same account via hashed JMAP account ID, not the API token.
+        assertFalse(backup.summary.isDifferentAccount)
+        assertEquals(sharedAccountId.sha256Hex(), backup.pinnedOwnerHash)
+        assertEquals(sharedAccountId.sha256Hex(), backup.watchedOwnerHash)
+
+        assertEquals(BackupRestoreResult.Restored, target.repo.applyRestore(backup, RestoreMode.MERGE))
+        assertEquals(Accent.SAGE, target.accentSetting.accent.first())
+        assertEquals(true, target.widgetSetting.showAddresses.first())
+        assertEquals(setOf("mask-a", "mask-b"), target.pinnedStore.readPinnedIds(newLocalOwner))
+        assertEquals(
+            mapOf("mask-b" to 4200L, "mask-c" to 8400L),
+            target.watchedStore.readWatchedMasks(newLocalOwner),
+        )
+        assertEquals(listOf(WatchInterval.ONE_HOUR), target.scheduler.scheduledIntervals)
+    }
+
+    @Test
     fun `decrypt on account A then switch to account B requires fresh consent and never copies pins watches or widgetShowAddresses`() =
         runTest {
             val dispatcher = StandardTestDispatcher(testScheduler)
@@ -281,7 +324,12 @@ class SettingsBackupRepositoryImplTest {
             val ownerA = tokenA.sha256Hex()
             val ownerB = tokenB.sha256Hex()
 
-            val harness = createHarness(dispatcher, token = tokenA, appLockEnabled = false)
+            val harness = createHarness(
+                dispatcher = dispatcher,
+                token = tokenA,
+                accountIdsByToken = mapOf(tokenA to "u-account-a", tokenB to "u-account-b"),
+                appLockEnabled = false,
+            )
             harness.accentSetting.setAccent(Accent.PLUM)
             harness.widgetSetting.setShowAddresses(true)
             harness.languageSetting.set(Language.POLISH)
@@ -379,8 +427,9 @@ class SettingsBackupRepositoryImplTest {
             watchedMaskSyncScheduler = base.scheduler,
             ioDispatcher = dispatcher,
             defaultDispatcher = dispatcher,
-            crypto = SettingsBackupCrypto(),
+            crypto = SettingsBackupCrypto(defaultIterations = SettingsBackupCrypto.MIN_KDF_ITERATIONS),
             nowEpochMs = { 1_798_099_200_000L },
+            resolveAccountId = { "u-account-a" },
         )
 
         val result = racingRepo.applyRestore(decrypted, RestoreMode.REPLACE)
@@ -397,13 +446,15 @@ class SettingsBackupRepositoryImplTest {
     fun `blank or partially mismatched owner hashes are rejected independently at apply time`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val token = "fmu1-owner-check"
-        val ownerHash = token.sha256Hex()
+        val accountId = "u-owner-check"
+        val localOwnerHash = token.sha256Hex()
+        val accountIdentityHash = accountId.sha256Hex()
 
-        val harness = createHarness(dispatcher, token = token)
+        val harness = createHarness(dispatcher, token = token, accountId = accountId)
         harness.accentSetting.setAccent(Accent.AMBER)
         harness.widgetSetting.setShowAddresses(false)
-        harness.pinnedStore.replacePinned(ownerHash, setOf("keep-pin"))
-        harness.watchedStore.replaceWatched(ownerHash, mapOf("keep-watch" to 10L))
+        harness.pinnedStore.replacePinned(localOwnerHash, setOf("keep-pin"))
+        harness.watchedStore.replaceWatched(localOwnerHash, mapOf("keep-watch" to 10L))
 
         val basePrefs = com.fastmask.domain.model.PortableSettingsSnapshot(
             accent = Accent.COBALT,
@@ -428,7 +479,7 @@ class SettingsBackupRepositoryImplTest {
             preferences = basePrefs,
             pinnedOwnerHash = "   ",
             pinnedIds = setOf("injected-pin"),
-            watchedOwnerHash = ownerHash,
+            watchedOwnerHash = accountIdentityHash,
             watchedWatermarks = mapOf("injected-watch" to 999L),
             previewAccountGeneration = harness.sessionRepository.accountGeneration,
         )
@@ -440,7 +491,7 @@ class SettingsBackupRepositoryImplTest {
         val mismatchedWatchedOwner = com.fastmask.domain.model.DecryptedBackup(
             summary = staleSummary,
             preferences = basePrefs,
-            pinnedOwnerHash = ownerHash,
+            pinnedOwnerHash = accountIdentityHash,
             pinnedIds = setOf("injected-pin"),
             watchedOwnerHash = "different-owner-hash",
             watchedWatermarks = mapOf("injected-watch" to 999L),
@@ -453,8 +504,8 @@ class SettingsBackupRepositoryImplTest {
         // Neither attempt mutated local pins, watches, or widgetShowAddresses.
         assertEquals(Accent.AMBER, harness.accentSetting.accent.first())
         assertFalse(harness.widgetSetting.showAddresses.first())
-        assertEquals(setOf("keep-pin"), harness.pinnedStore.readPinnedIds(ownerHash))
-        assertEquals(mapOf("keep-watch" to 10L), harness.watchedStore.readWatchedMasks(ownerHash))
+        assertEquals(setOf("keep-pin"), harness.pinnedStore.readPinnedIds(localOwnerHash))
+        assertEquals(mapOf("keep-watch" to 10L), harness.watchedStore.readWatchedMasks(localOwnerHash))
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.fastmask.data.backup
 
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -156,5 +157,31 @@ class SettingsBackupCryptoTest {
             crypto.encrypt("payload".toByteArray(), shortPass)
         }
         assertTrue(shortPass.all { it == '\u0000' })
+    }
+
+    @Test
+    fun `new archives use 600k PBKDF2 iterations and minimum 210k archives remain decryptable`() {
+        val plaintext = "owasp-kdf-iterations".toByteArray(Charsets.UTF_8)
+
+        val defaultEnvelope = crypto.encrypt(plaintext, "strong-passphrase".toCharArray())
+        val recordedIterations = ByteBuffer.wrap(
+            defaultEnvelope,
+            SettingsBackupCrypto.ITERATIONS_OFFSET,
+            Int.SIZE_BYTES,
+        ).order(ByteOrder.BIG_ENDIAN).int
+        assertEquals(600_000, recordedIterations)
+        assertEquals(SettingsBackupCrypto.DEFAULT_KDF_ITERATIONS, recordedIterations)
+        assertArrayEquals(plaintext, crypto.decrypt(defaultEnvelope, "strong-passphrase".toCharArray()))
+
+        // Older archive created at MIN_KDF_ITERATIONS (210,000) must still decrypt with default crypto.
+        val legacyCrypto = SettingsBackupCrypto(defaultIterations = SettingsBackupCrypto.MIN_KDF_ITERATIONS)
+        val legacyEnvelope = legacyCrypto.encrypt(plaintext, "strong-passphrase".toCharArray())
+        val legacyIterations = ByteBuffer.wrap(
+            legacyEnvelope,
+            SettingsBackupCrypto.ITERATIONS_OFFSET,
+            Int.SIZE_BYTES,
+        ).order(ByteOrder.BIG_ENDIAN).int
+        assertEquals(210_000, legacyIterations)
+        assertArrayEquals(plaintext, crypto.decrypt(legacyEnvelope, "strong-passphrase".toCharArray()))
     }
 }

@@ -53,6 +53,8 @@ class JmapApi @Inject constructor(
 
     suspend fun getSession(token: String): Result<JmapSession> = remote { loadSession(token).session }
 
+    suspend fun getAccountId(token: String): Result<String> = remote { ensureSession(token).accountId }
+
     private suspend fun loadSession(token: String): CachedSession {
         val session = jmapService.getSession(FastmailEndpoints.SESSION_URL, bearer(token))
         if (!FastmailEndpoints.isTrustedHttpsUrl(session.apiUrl)) {
