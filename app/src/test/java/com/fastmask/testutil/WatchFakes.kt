@@ -177,11 +177,11 @@ class FakeWatchedMaskSyncScheduler : WatchedMaskSyncScheduler {
     val scheduledIntervals = mutableListOf<WatchInterval>()
     var cancelCalls = 0
 
-    override fun schedule(interval: WatchInterval) {
+    override suspend fun schedule(interval: WatchInterval) {
         scheduledIntervals += interval
     }
 
-    override fun cancel() {
+    override suspend fun cancel() {
         cancelCalls++
     }
 }

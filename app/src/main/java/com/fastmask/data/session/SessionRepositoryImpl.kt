@@ -17,6 +17,7 @@ import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.domain.repository.WidgetSetting
 import kotlinx.coroutines.CoroutineDispatcher
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,10 +45,11 @@ class SessionRepositoryImpl @Inject constructor(
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
 ) : SessionRepository {
 
-    private val mutex = Mutex()
+    private val sessionGate = SharedExclusiveGate()
+    private val initMutex = Mutex()
     private val _accountGeneration = AtomicLong(0L)
     override val accountGeneration: Long get() = _accountGeneration.get()
-    private var loaded = false
+    private val loadedSnapshot = AtomicReference<SessionSnapshot?>(null)
     private val _session = MutableStateFlow(Session.SIGNED_OUT)
     override val session: StateFlow<Session> = _session.asStateFlow()
 
@@ -56,10 +58,8 @@ class SessionRepositoryImpl @Inject constructor(
 
     override suspend fun current(): Session = currentSnapshot().session
 
-    override suspend fun currentSnapshot(): SessionSnapshot = mutex.withLock {
-        if (!loaded) publish(withContext(ioDispatcher) { read() })
-        SessionSnapshot(_session.value, _accountGeneration.get())
-    }
+    override suspend fun currentSnapshot(): SessionSnapshot =
+        loadedSnapshot.get() ?: ensureLoaded()
 
     override suspend fun runIfCurrentAccount(
         expectedGeneration: Long,
@@ -69,10 +69,10 @@ class SessionRepositoryImpl @Inject constructor(
     override suspend fun <T> withCurrentAccount(
         expectedGeneration: Long,
         block: suspend () -> T,
-    ): T? = mutex.withLock {
-        if (!loaded) publish(withContext(ioDispatcher) { read() })
-        if (_session.value != Session.ACCOUNT || _accountGeneration.get() != expectedGeneration) {
-            return@withLock null
+    ): T? = sessionGate.withSharedLease {
+        val snapshot = ensureLoadedUnderLease()
+        if (snapshot.session != Session.ACCOUNT || snapshot.accountGeneration != expectedGeneration) {
+            return@withSharedLease null
         }
         block()
     }
@@ -80,12 +80,26 @@ class SessionRepositoryImpl @Inject constructor(
     override suspend fun <T> runIfNotAccount(
         expectedGeneration: Long,
         block: suspend () -> T,
-    ): T? = mutex.withLock {
-        if (!loaded) publish(withContext(ioDispatcher) { read() })
-        if (_session.value == Session.ACCOUNT || _accountGeneration.get() != expectedGeneration) {
-            return@withLock null
+    ): T? = sessionGate.withSharedLease {
+        val snapshot = ensureLoadedUnderLease()
+        if (snapshot.session == Session.ACCOUNT || snapshot.accountGeneration != expectedGeneration) {
+            return@withSharedLease null
         }
         block()
+    }
+
+    private suspend fun ensureLoaded(): SessionSnapshot {
+        loadedSnapshot.get()?.let { return it }
+        return sessionGate.withSharedLease {
+            ensureLoadedUnderLease()
+        }
+    }
+
+    private suspend fun ensureLoadedUnderLease(): SessionSnapshot {
+        loadedSnapshot.get()?.let { return it }
+        return initMutex.withLock {
+            loadedSnapshot.get() ?: publish(withContext(ioDispatcher) { read() })
+        }
     }
 
     private suspend fun read(): Session = when {
@@ -104,7 +118,7 @@ class SessionRepositoryImpl @Inject constructor(
 
     override suspend fun signIn(token: String): Result<Unit> = withContext(ioDispatcher) {
         jmapApi.getSession(token).mapCatching {
-            mutex.withLock {
+            sessionGate.withExclusiveLease {
                 // Token first: if clearing caches or endDemo() fails, the account is already
                 // stored; if saveToken() fails, the previous account's caches stay intact.
                 tokenStorage.saveToken(token)
@@ -117,35 +131,40 @@ class SessionRepositoryImpl @Inject constructor(
                 // leftover DEMO mode would boot the next cold start into it.
                 store.endDemo()
                 publish(Session.ACCOUNT)
+                Unit
             }
         }.onFailure { if (it is CancellationException) throw it }
     }
 
-    override suspend fun enterDemo() = withContext(ioDispatcher) {
-        mutex.withLock {
-            // The demo and a stored token must not coexist: a cold start would
-            // otherwise find the demo mode cleared later and resurrect the account.
-            runCatching { tokenStorage.clearToken() }
-            // The real account's cached masks and exports must not show up in the demo.
-            clearAccountData()
-            demoRepository.reset()
-            store.startDemo()
-            _tutorialCompleted.value = false
-            publish(Session.DEMO)
+    override suspend fun enterDemo() {
+        withContext(ioDispatcher) {
+            sessionGate.withExclusiveLease {
+                // The demo and a stored token must not coexist: a cold start would
+                // otherwise find the demo mode cleared later and resurrect the account.
+                runCatching { tokenStorage.clearToken() }
+                // The real account's cached masks and exports must not show up in the demo.
+                clearAccountData()
+                demoRepository.reset()
+                store.startDemo()
+                _tutorialCompleted.value = false
+                publish(Session.DEMO)
+            }
         }
     }
 
-    override suspend fun signOut() = withContext(ioDispatcher) {
-        mutex.withLock {
-            tokenStorage.clearToken()
-            clearAccountData()
-            store.endDemo()
-            _tutorialCompleted.value = false
-            publish(Session.SIGNED_OUT)
+    override suspend fun signOut() {
+        withContext(ioDispatcher) {
+            sessionGate.withExclusiveLease {
+                tokenStorage.clearToken()
+                clearAccountData()
+                store.endDemo()
+                _tutorialCompleted.value = false
+                publish(Session.SIGNED_OUT)
+            }
         }
     }
 
-    override suspend fun completeTutorial() = mutex.withLock {
+    override suspend fun completeTutorial() = sessionGate.withExclusiveLease {
         store.completeTutorial()
         _tutorialCompleted.value = true
     }
@@ -154,7 +173,10 @@ class SessionRepositoryImpl @Inject constructor(
     // they came from and must not outlive it. Showing addresses in the widget is a choice
     // made for that account, so the next one starts with it off.
     private suspend fun clearAccountCaches() {
-        _accountGeneration.incrementAndGet()
+        val nextGeneration = _accountGeneration.incrementAndGet()
+        loadedSnapshot.updateAndGet { existing ->
+            existing?.copy(accountGeneration = nextGeneration)
+        }
         exportCache.clear()
         maskCache.clear()
         runSuspendCatching { pinnedMasksStore.clear() }
@@ -169,8 +191,10 @@ class SessionRepositoryImpl @Inject constructor(
         clearAccountCaches()
     }
 
-    private fun publish(session: Session) {
-        loaded = true
+    private fun publish(session: Session): SessionSnapshot {
+        val snapshot = SessionSnapshot(session, _accountGeneration.get())
+        loadedSnapshot.set(snapshot)
         _session.value = session
+        return snapshot
     }
 }

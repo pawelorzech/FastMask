@@ -2419,4 +2419,78 @@ class MaskedEmailListViewModelTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `fresh fetch clears isLoading and renders emails without waiting for suspended watch prune`() = runTest {
+        val pruneStarted = CompletableDeferred<Unit>()
+        val releasePrune = CompletableDeferred<Unit>()
+        val pruneCompleted = CompletableDeferred<Unit>()
+        val onDefaultDispatcher = ThreadLocal.withInitial { false }
+        var pruneRanOnDefaultDispatcher = false
+
+        val recordingDefaultDispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) {
+                mainDispatcherRule.dispatcher.dispatch(context) {
+                    val previous = onDefaultDispatcher.get()
+                    onDefaultDispatcher.set(true)
+                    try {
+                        block.run()
+                    } finally {
+                        onDefaultDispatcher.set(previous)
+                    }
+                }
+            }
+        }
+
+        val delegateWatched = com.fastmask.testutil.FakeWatchedMasksRepository(
+            initial = mapOf("stale-mask" to t1.toEpochMilli(), "active-mask" to t1.toEpochMilli()),
+        )
+        val gatedWatchedRepo = object : com.fastmask.domain.repository.WatchedMasksRepository by delegateWatched {
+            override suspend fun prune(validIds: Set<String>, expectedGeneration: Long?) {
+                pruneRanOnDefaultDispatcher = onDefaultDispatcher.get() == true
+                pruneStarted.complete(Unit)
+                releasePrune.await()
+                delegateWatched.prune(validIds, expectedGeneration)
+                pruneCompleted.complete(Unit)
+            }
+        }
+
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("active-mask", state = EmailState.ENABLED, createdAt = t2),
+                mask("archived-mask", state = EmailState.DELETED, createdAt = t1),
+            ),
+        )
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = session,
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = gatedWatchedRepo,
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = recordingDefaultDispatcher,
+        )
+
+        // Advance while watchedMasksRepository.prune is suspended: UI must still publish fresh
+        // emails and clear isLoading without waiting for pruning I/O.
+        advanceUntilIdle()
+
+        assertTrue("watch prune should have started asynchronously", pruneStarted.isCompleted)
+        assertTrue("watch prune must run on defaultDispatcher off the main thread", pruneRanOnDefaultDispatcher)
+        assertFalse("uiState.isLoading must clear while watch prune is still suspended", viewModel.uiState.value.isLoading)
+        assertEquals(
+            listOf("active-mask", "archived-mask"),
+            viewModel.uiState.value.emails.map { it.id },
+        )
+        assertFalse("watch prune should still be suspended", pruneCompleted.isCompleted)
+
+        // Releasing the suspended prune finishes pruning stale/archived IDs asynchronously.
+        releasePrune.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(pruneCompleted.isCompleted)
+        assertEquals(setOf("active-mask"), delegateWatched.lastPrunedValidIds)
+        assertEquals(1, delegateWatched.pruneCalls)
+    }
 }

@@ -30,6 +30,7 @@ import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,6 +67,8 @@ class MaskedEmailListViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(savedStateHandle))
     val uiState: StateFlow<MaskedEmailListUiState> = _uiState.asStateFlow()
 
+    private var freshFetchPruneJob: Job? = null
+
     private val syncCoordinator: ListSyncCoordinator = ListSyncCoordinator(
         scope = viewModelScope,
         maskedEmailRepository = maskedEmailRepository,
@@ -78,15 +81,23 @@ class MaskedEmailListViewModel @Inject constructor(
         },
         currentAccountGeneration = { sessionRepository.accountGeneration },
         onFreshFetch = { emails, fetchGeneration ->
-            val validIds = emails.mapTo(HashSet(emails.size)) { it.id }
-            val nonArchivedIds = emails.filter { it.state != EmailState.DELETED }
-                .mapTo(HashSet(emails.size)) { it.id }
-            runSuspendCatching { pinnedMasksRepository.prune(validIds) }
-            runSuspendCatching {
-                watchedMasksRepository.prune(
-                    validIds = nonArchivedIds,
-                    expectedGeneration = fetchGeneration,
-                )
+            freshFetchPruneJob?.cancel()
+            freshFetchPruneJob = viewModelScope.launch(defaultDispatcher + QuietWriteFailure) {
+                val validIds = HashSet<String>(emails.size)
+                val nonArchivedIds = HashSet<String>(emails.size)
+                for (email in emails) {
+                    validIds.add(email.id)
+                    if (email.state != EmailState.DELETED) {
+                        nonArchivedIds.add(email.id)
+                    }
+                }
+                runSuspendCatching { pinnedMasksRepository.prune(validIds) }
+                runSuspendCatching {
+                    watchedMasksRepository.prune(
+                        validIds = nonArchivedIds,
+                        expectedGeneration = fetchGeneration,
+                    )
+                }
             }
         },
         onDestroyed = { id ->

@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package com.fastmask.data.session
 
 import android.content.Context
@@ -19,18 +21,30 @@ import io.mockk.every
 import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.system.measureNanoTime
 
 class SessionRepositoryImplTest {
 
@@ -391,5 +405,213 @@ class SessionRepositoryImplTest {
         assertEquals(1, watchedMaskSyncScheduler.cancelCalls)
         assertEquals(1, watchedMaskAlertNotifier.cancelAllCalls)
         assertTrue(repository.accountGeneration > genBefore)
+    }
+
+    @Test
+    fun `current and currentSnapshot complete immediately while withCurrentAccount is suspended`() = runTest {
+        hasToken = true
+        val repository = repository()
+        val initial = repository.currentSnapshot()
+        assertEquals(Session.ACCOUNT, initial.session)
+
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+
+        val activeOp = launch {
+            repository.withCurrentAccount(initial.accountGeneration) {
+                entered.complete(Unit)
+                release.await()
+            }
+        }
+        entered.await()
+
+        // Lock-free reads must return immediately without blocking on the active shared lease.
+        assertEquals(Session.ACCOUNT, repository.current())
+        assertEquals(initial, repository.currentSnapshot())
+
+        release.complete(Unit)
+        activeOp.join()
+    }
+
+    @Test
+    fun `concurrent cold-start callers read storage only once and observe initialized snapshot`() = runTest {
+        hasToken = true
+        val readCalls = AtomicInteger(0)
+        val firstReadStarted = CompletableDeferred<Unit>()
+        val releaseRead = CompletableDeferred<Unit>()
+
+        coEvery { store.isDemo() } coAnswers {
+            readCalls.incrementAndGet()
+            firstReadStarted.complete(Unit)
+            releaseRead.await()
+            false
+        }
+
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repository = SessionRepositoryImpl(
+            tokenStorage = tokenStorage,
+            jmapApi = jmapApi,
+            store = store,
+            demoRepository = demoRepository,
+            exportCache = exportCache,
+            maskCache = maskCache,
+            pinnedMasksStore = pinnedMasksStore,
+            watchedMasksStore = watchedMasksStore,
+            watchedMaskSyncScheduler = watchedMaskSyncScheduler,
+            watchedMaskAlertNotifier = watchedMaskAlertNotifier,
+            widgetSetting = widgetSetting,
+            ioDispatcher = dispatcher,
+        )
+
+        val first = async { repository.currentSnapshot() }
+        val second = async { repository.currentSnapshot() }
+        val third = async { repository.current() }
+        runCurrent()
+        firstReadStarted.await()
+
+        releaseRead.complete(Unit)
+        val s1 = first.await()
+        val s2 = second.await()
+        val s3 = third.await()
+
+        assertEquals(1, readCalls.get())
+        assertEquals(Session.ACCOUNT, s1.session)
+        assertEquals(s1, s2)
+        assertEquals(Session.ACCOUNT, s3)
+    }
+
+    @Test
+    fun `two withCurrentAccount blocks run concurrently while signOut waits for both before clearing caches`() = runTest {
+        hasToken = true
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val repository = SessionRepositoryImpl(
+            tokenStorage = tokenStorage,
+            jmapApi = jmapApi,
+            store = store,
+            demoRepository = demoRepository,
+            exportCache = exportCache,
+            maskCache = maskCache,
+            pinnedMasksStore = pinnedMasksStore,
+            watchedMasksStore = watchedMasksStore,
+            watchedMaskSyncScheduler = watchedMaskSyncScheduler,
+            watchedMaskAlertNotifier = watchedMaskAlertNotifier,
+            widgetSetting = widgetSetting,
+            ioDispatcher = dispatcher,
+        )
+        val initial = repository.currentSnapshot()
+        assertEquals(Session.ACCOUNT, initial.session)
+
+        val op1Entered = CompletableDeferred<Unit>()
+        val op2Entered = CompletableDeferred<Unit>()
+        val releaseOp1 = CompletableDeferred<Unit>()
+        val releaseOp2 = CompletableDeferred<Unit>()
+
+        val op1 = launch {
+            repository.withCurrentAccount(initial.accountGeneration) {
+                op1Entered.complete(Unit)
+                releaseOp1.await()
+            }
+        }
+        val op2 = launch {
+            repository.withCurrentAccount(initial.accountGeneration) {
+                op2Entered.complete(Unit)
+                releaseOp2.await()
+            }
+        }
+        runCurrent()
+
+        // Both shared leases are active simultaneously.
+        assertTrue(op1Entered.isCompleted)
+        assertTrue(op2Entered.isCompleted)
+
+        val signOutJob = launch {
+            repository.signOut()
+        }
+        runCurrent()
+
+        // signOut must wait for both active shared leases before clearing caches or advancing generation.
+        assertEquals(initial.accountGeneration, repository.accountGeneration)
+        verify(exactly = 0) { maskCache.clear() }
+        assertEquals(0, watchedMaskSyncScheduler.cancelCalls)
+
+        // A new withCurrentAccount arriving after signOut is queued must wait behind signOut
+        // and observe the new generation/SIGNED_OUT state (returning null).
+        val staleResult = async {
+            repository.withCurrentAccount(initial.accountGeneration) { "should-not-run" }
+        }
+        runCurrent()
+        assertFalse(staleResult.isCompleted)
+
+        releaseOp1.complete(Unit)
+        runCurrent()
+        // Still waiting for op2.
+        assertEquals(initial.accountGeneration, repository.accountGeneration)
+        verify(exactly = 0) { maskCache.clear() }
+
+        releaseOp2.complete(Unit)
+        runCurrent()
+
+        signOutJob.join()
+        op1.join()
+        op2.join()
+
+        assertNull(staleResult.await())
+        assertEquals(Session.SIGNED_OUT, repository.current())
+        assertTrue(repository.accountGeneration > initial.accountGeneration)
+        verify(exactly = 1) { maskCache.clear() }
+        assertEquals(1, watchedMaskSyncScheduler.cancelCalls)
+    }
+
+    @Test
+    fun `lock-free reads and shared leases eliminate cross-operation contention latency`() = runTest {
+        hasToken = true
+        val repository = repository()
+        val initial = repository.currentSnapshot()
+        val simulatedIoDelayMs = 40L
+        val parallelSharedOps = 4
+        val concurrentReads = 20
+
+        // Baseline: single global Mutex serializing both withCurrentAccount and current() calls.
+        val globalMutex = Mutex()
+        val baselineNs = measureNanoTime {
+            val ops = List(parallelSharedOps) {
+                async(Dispatchers.Default) {
+                    globalMutex.withLock {
+                        delay(simulatedIoDelayMs)
+                    }
+                }
+            }
+            val reads = List(concurrentReads) {
+                async(Dispatchers.Default) {
+                    globalMutex.withLock { Session.ACCOUNT }
+                }
+            }
+            ops.awaitAll()
+            reads.awaitAll()
+        }
+
+        // New design: lock-free current() + concurrent shared leases in withCurrentAccount().
+        val optimizedNs = measureNanoTime {
+            val ops = List(parallelSharedOps) {
+                async(Dispatchers.Default) {
+                    repository.withCurrentAccount(initial.accountGeneration) {
+                        delay(simulatedIoDelayMs)
+                    }
+                }
+            }
+            val reads = List(concurrentReads) {
+                async(Dispatchers.Default) {
+                    repository.current()
+                }
+            }
+            ops.awaitAll()
+            reads.awaitAll()
+        }
+
+        assertTrue(
+            "Expected shared-exclusive gate + lock-free reads (${optimizedNs / 1_000_000}ms) " +
+                "to be significantly faster than serialized global mutex (${baselineNs / 1_000_000}ms)",
+            optimizedNs * 2 < baselineNs,
+        )
     }
 }
