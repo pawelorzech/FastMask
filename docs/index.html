@@ -61,39 +61,38 @@ body {
   margin: 0; background: var(--bg); color: var(--ink);
   font: 400 1.0625rem/1.6 "Google Sans Flex", "Google Sans", system-ui, sans-serif;
   font-variation-settings: "ROND" 0;
-  overflow-x: hidden;
 }
-h1, h2, h3 { font-variation-settings: "ROND" 100, "opsz" 144; font-weight: 800; line-height: 1.06; letter-spacing: -.005em; margin: 0; }
+h1, h2, h3 { font-variation-settings: "ROND" 100, "opsz" 144; font-weight: 800; line-height: 1.06; letter-spacing: -.005em; margin: 0; overflow-wrap: anywhere; }
 h2 { font-size: clamp(2rem, 5vw, 3.25rem); }
 h3 { font-size: 1.25rem; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; font-variation-settings: "ROND" 100, "opsz" 24; }
 p { margin: 0 0 1em; max-width: 62ch; }
 a { color: var(--link); text-underline-offset: .2em; text-decoration-thickness: .08em; }
 a:hover { text-decoration-thickness: .16em; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
-.skip { position: absolute; left: 12px; top: -80px; background: var(--ink); color: var(--bg); padding: .6rem 1rem; border-radius: 999px; z-index: 10; }
-.skip:focus { top: 12px; }
+.skip { position: absolute; left: 12px; top: 12px; transform: translateY(-200%); background: var(--ink); color: var(--bg); padding: .6rem 1rem; border-radius: 999px; z-index: 10; }
+.skip:focus { transform: none; }
 .wrap { width: min(1120px, 100% - 40px); margin-inline: auto; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 svg.shape { display: block; fill: currentColor; }
 
 /* header */
-.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 0; }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; padding: 16px 0; }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 800; font-variation-settings: "ROND" 100, "opsz" 24; font-size: 1.2rem; }
 .brand img { width: 36px; height: 36px; border-radius: 10px; }
-.top nav { display: flex; gap: 4px; }
-.top nav a { color: var(--ink); text-decoration: none; padding: .5rem .8rem; border-radius: 999px; font-weight: 500; }
+.top nav { display: flex; flex-wrap: wrap; gap: 4px; }
+.top nav a { color: var(--ink); text-decoration: none; padding: .5rem .8rem; border-radius: 999px; font-weight: 500; overflow-wrap: anywhere; }
 .top nav a:hover { background: var(--surface); }
-@media (max-width: 640px) { .top nav a:not(.keep) { display: none; } }
 
 /* hero */
 .hero { display: grid; gap: 32px; align-items: center; padding: 24px 0 72px; }
+.hero > *, .split > *, .pro > * { min-width: 0; }
 @media (min-width: 900px) { .hero { grid-template-columns: 1.05fr .95fr; padding: 40px 0 96px; } }
 .hero .icon { width: 96px; height: 96px; border-radius: 28px; box-shadow: var(--shadow); margin-bottom: 24px; }
-.hero h1 { font-size: clamp(3.6rem, 13vw, 7.6rem); color: var(--ink); }
+.hero h1 { font-size: clamp(2.5rem, 11vw, 7.6rem); color: var(--ink); overflow-wrap: anywhere; }
 .hero .lead { font-size: clamp(1.35rem, 3.2vw, 1.8rem); line-height: 1.3; margin: 18px 0 8px; max-width: 22ch; font-weight: 500; font-variation-settings: "ROND" 100, "opsz" 36; }
 .hero .sub { color: var(--ink-soft); max-width: 44ch; }
 .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-top: 20px; }
-.cta img { height: 76px; width: auto; display: block; }
+.cta img { height: 76px; max-width: 100%; width: auto; display: block; }
 .cta .apk { font-weight: 600; }
 .stage { position: relative; aspect-ratio: 1 / 1.02; width: min(100%, 520px); margin-inline: auto; }
 .stage .big { position: absolute; inset: 0; color: #FFE6C8; }
@@ -158,6 +157,8 @@ section { padding: 72px 0; }
 .pill { justify-self: start; background: var(--accent); color: var(--accent-ink); padding: .65rem 1.4rem; border-radius: 999px; font-weight: 700; transition: background .3s; }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
 .sw { width: 46px; height: 46px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--c); border-radius: 50%; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sw { color: var(--c-dark, var(--c)); } }
+:root[data-theme="dark"] .sw { color: var(--c-dark, var(--c)); }
 .sw svg { width: 100%; height: 100%; }
 .sw[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 2px; }
 .sw:focus-visible { outline: 3px solid var(--focus); }
@@ -300,11 +301,11 @@ footer p { max-width: 80ch; margin-bottom: .7em; }
         <div>
           <p class="meta" style="margin:0 0 10px;color:var(--ink-soft)" id="sw-label">Try a theme</p>
           <ul class="swatches" aria-labelledby="sw-label">
-            <li><button class="sw" type="button" style="--c:#B05F00" data-a="#B05F00" data-s="#FFD9A8" data-i="#ffffff" aria-pressed="true" aria-label="Amber"><svg class="shape" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-cookie9"/></svg></button></li>
-            <li><button class="sw" type="button" style="--c:#6B6A3A" data-a="#6B6A3A" data-s="#E3E2B0" data-i="#ffffff" aria-pressed="false" aria-label="Olive"><svg class="shape" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-clover"/></svg></button></li>
-            <li><button class="sw" type="button" style="--c:#2F7D3C" data-a="#2F7D3C" data-s="#BFEAC3" data-i="#ffffff" aria-pressed="false" aria-label="Green"><svg class="shape" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-sunny"/></svg></button></li>
-            <li><button class="sw" type="button" style="--c:#A33C86" data-a="#A33C86" data-s="#F7CDE9" data-i="#ffffff" aria-pressed="false" aria-label="Plum"><svg class="shape" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-burst"/></svg></button></li>
-            <li><button class="sw" type="button" style="--c:#2D5FB4" data-a="#2D5FB4" data-s="#C9DAFF" data-i="#ffffff" aria-pressed="false" aria-label="Blue"><svg class="shape" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-flower"/></svg></button></li>
+            <li><button class="sw" type="button" style="--c:#B05F00;--c-dark:#E28A1F" data-a="#B05F00" data-s="#FFD9A8" data-i="#ffffff" aria-pressed="true" aria-label="Amber"><svg class="shape" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-cookie9"/></svg></button></li>
+            <li><button class="sw" type="button" style="--c:#6B6A3A;--c-dark:#A3A25D" data-a="#6B6A3A" data-s="#E3E2B0" data-i="#ffffff" aria-pressed="false" aria-label="Olive"><svg class="shape" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-clover"/></svg></button></li>
+            <li><button class="sw" type="button" style="--c:#2F7D3C;--c-dark:#52B362" data-a="#2F7D3C" data-s="#BFEAC3" data-i="#ffffff" aria-pressed="false" aria-label="Green"><svg class="shape" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-sunny"/></svg></button></li>
+            <li><button class="sw" type="button" style="--c:#A33C86;--c-dark:#DA70BA" data-a="#A33C86" data-s="#F7CDE9" data-i="#ffffff" aria-pressed="false" aria-label="Plum"><svg class="shape" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-burst"/></svg></button></li>
+            <li><button class="sw" type="button" style="--c:#2D5FB4;--c-dark:#6C9EFF" data-a="#2D5FB4" data-s="#C9DAFF" data-i="#ffffff" aria-pressed="false" aria-label="Blue"><svg class="shape" viewBox="0 0 100 100" aria-hidden="true"><use href="#s-flower"/></svg></button></li>
           </ul>
         </div>
       </div>
