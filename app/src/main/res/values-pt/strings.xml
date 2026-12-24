@@ -302,6 +302,10 @@
     <string name="settings_notifications_on">Ativadas · Desfazer máscara rápida e alertas de máscaras monitoradas</string>
     <string name="settings_notifications_on_watched">Ativadas · Desfazer máscara rápida e %1$d monitoradas</string>
     <string name="settings_notifications_off">Desativadas · Ative para Desfazer máscara rápida e alertas de máscaras monitoradas</string>
+    <string name="settings_notifications_quick_mask_only">Parciais · Desfazer máscara rápida ativado; alertas de máscaras monitoradas desativados nas configurações do sistema</string>
+    <string name="settings_notifications_watched_only">Parciais · Alertas de máscaras monitoradas ativados; Desfazer máscara rápida desativado nas configurações do sistema</string>
+    <string name="settings_notifications_watched_only_count">Parciais · %1$d monitoradas ativadas; Desfazer máscara rápida desativado nas configurações do sistema</string>
+    <string name="settings_notifications_channels_off">Desativadas · Categorias de notificação desativadas nas configurações do sistema</string>
     <string name="settings_notification_rationale_title">Ativar notificações?</string>
     <string name="settings_notification_rationale_message">O FastMask envia notificações para confirmar máscaras rápidas com o botão Desfazer e avisar quando máscaras monitoradas receberem e-mails. Seu endereço mascarado nunca aparece nas notificações.</string>
     <!-- Bulk selection -->

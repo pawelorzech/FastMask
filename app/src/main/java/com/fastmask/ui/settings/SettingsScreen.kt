@@ -215,7 +215,7 @@ internal fun SettingsContent(
             )
             SettingsNotificationsSection(
                 isDemo = state.isDemo,
-                notificationsEnabled = state.notificationsEnabled,
+                notificationStatus = state.notificationStatus,
                 watchInterval = state.watchInterval,
                 watchedCount = state.watchedCount,
                 onAction = onAction,

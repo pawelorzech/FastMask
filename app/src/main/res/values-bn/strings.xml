@@ -299,6 +299,10 @@
     <string name="settings_notifications_on">চালু · কুইক মাস্ক পূর্বাবস্থায় ফেরানো ও নজরদারি মাস্ক সতর্কতা</string>
     <string name="settings_notifications_on_watched">চালু · কুইক মাস্ক পূর্বাবস্থায় ফেরানো ও %1$dটি নজরদারিতে</string>
     <string name="settings_notifications_off">বন্ধ · কুইক মাস্ক পূর্বাবস্থায় ফেরানো ও নজরদারি মাস্ক সতর্কতার জন্য চালু করুন</string>
+    <string name="settings_notifications_quick_mask_only">আংশিক · কুইক মাস্ক পূর্বাবস্থায় ফেরানো চালু; নজরদারি মাস্ক সতর্কতা সিস্টেম সেটিংসে বন্ধ</string>
+    <string name="settings_notifications_watched_only">আংশিক · নজরদারি মাস্ক সতর্কতা চালু; কুইক মাস্ক পূর্বাবস্থায় ফেরানো সিস্টেম সেটিংসে বন্ধ</string>
+    <string name="settings_notifications_watched_only_count">আংশিক · %1$dটি নজরদারিতে চালু; কুইক মাস্ক পূর্বাবস্থায় ফেরানো সিস্টেম সেটিংসে বন্ধ</string>
+    <string name="settings_notifications_channels_off">বন্ধ · সিস্টেম সেটিংসে বিজ্ঞপ্তির বিভাগগুলো বন্ধ করা আছে</string>
     <string name="settings_notification_rationale_title">বিজ্ঞপ্তি চালু করবেন?</string>
     <string name="settings_notification_rationale_message">কুইক মাস্ক নিশ্চিত করে পূর্বাবস্থায় ফেরানোর সুযোগ দিতে এবং নজরদারি মাস্কে নতুন মেইল এলে সতর্ক করতে FastMask বিজ্ঞপ্তি পাঠায়। আপনার মাস্ক করা ঠিকানা কখনোই বিজ্ঞপ্তিতে দেখানো হয় না।</string>
     <!-- Bulk selection -->

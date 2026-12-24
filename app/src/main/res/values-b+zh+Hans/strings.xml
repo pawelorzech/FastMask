@@ -296,6 +296,10 @@
     <string name="settings_notifications_on">已开启 · 快速掩码撤销与已关注掩码提醒</string>
     <string name="settings_notifications_on_watched">已开启 · 快速掩码撤销与 %1$d 个已关注</string>
     <string name="settings_notifications_off">已关闭 · 开启以接收快速掩码撤销与已关注掩码提醒</string>
+    <string name="settings_notifications_quick_mask_only">部分开启 · 快速掩码撤销已开启；已关注掩码提醒在系统设置中已关闭</string>
+    <string name="settings_notifications_watched_only">部分开启 · 已关注掩码提醒已开启；快速掩码撤销在系统设置中已关闭</string>
+    <string name="settings_notifications_watched_only_count">部分开启 · %1$d 个已关注已开启；快速掩码撤销在系统设置中已关闭</string>
+    <string name="settings_notifications_channels_off">已关闭 · 通知类别已在系统设置中关闭</string>
     <string name="settings_notification_rationale_title">要开启通知吗？</string>
     <string name="settings_notification_rationale_message">FastMask 会发送通知以确认快速掩码并提供撤销操作，并在已关注的掩码收到新邮件时提醒你。你的掩码地址绝不会显示在通知中。</string>
     <!-- Bulk selection -->

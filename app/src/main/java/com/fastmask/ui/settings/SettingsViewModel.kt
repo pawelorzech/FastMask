@@ -72,7 +72,7 @@ class SettingsViewModel @Inject constructor(
         val showExportConfirmation: Boolean = false,
         val exportInFlight: Boolean = false,
         val pendingNotificationRationale: NotificationRationaleAction? = null,
-        val notificationsEnabled: Boolean = true,
+        val notificationStatus: SettingsNotificationStatus = SettingsNotificationStatus.ALL_ON,
     )
 
     private data class PreferencesSnapshot(
@@ -85,7 +85,7 @@ class SettingsViewModel @Inject constructor(
 
     private val _localState = MutableStateFlow(
         SettingsLocalState(
-            notificationsEnabled = notificationStatusProvider.currentStatus().canPost,
+            notificationStatus = notificationStatusProvider.currentStatus().toSettingsNotificationStatus(),
         ),
     )
 
@@ -152,7 +152,7 @@ class SettingsViewModel @Inject constructor(
             watchInterval = interactions.watchInterval,
             watchedCount = interactions.watchedCount,
             crashReportingEnabled = prefs.crashReportingEnabled,
-            notificationsEnabled = local.notificationsEnabled,
+            notificationStatus = local.notificationStatus,
             selectedLanguage = prefs.selectedLanguage,
             showExportConfirmation = local.showExportConfirmation,
             exportInFlight = local.exportInFlight,
@@ -164,7 +164,7 @@ class SettingsViewModel @Inject constructor(
         initialValue = SettingsUiState(
             isDemo = sessionRepository.session.value.isDemo,
             isPro = proRepository.proStatus.value.isPro,
-            notificationsEnabled = notificationStatusProvider.currentStatus().canPost,
+            notificationStatus = notificationStatusProvider.currentStatus().toSettingsNotificationStatus(),
         ),
     )
 
@@ -226,7 +226,7 @@ class SettingsViewModel @Inject constructor(
 
     private fun refreshNotifications() {
         _localState.update {
-            it.copy(notificationsEnabled = notificationStatusProvider.currentStatus().canPost)
+            it.copy(notificationStatus = notificationStatusProvider.currentStatus().toSettingsNotificationStatus())
         }
     }
 
@@ -234,7 +234,7 @@ class SettingsViewModel @Inject constructor(
         if (sessionRepository.session.value.isDemo) return
         viewModelScope.launch {
             val status = notificationStatusProvider.currentStatus()
-            _localState.update { it.copy(notificationsEnabled = status.canPost) }
+            _localState.update { it.copy(notificationStatus = status.toSettingsNotificationStatus()) }
             when (resolveNotificationAction(status, shouldShowRationale)) {
                 QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION -> {
                     _localState.update {
@@ -253,7 +253,7 @@ class SettingsViewModel @Inject constructor(
         if (isDemo) return
         viewModelScope.launch {
             val status = notificationStatusProvider.currentStatus()
-            _localState.update { it.copy(notificationsEnabled = status.canPost) }
+            _localState.update { it.copy(notificationStatus = status.toSettingsNotificationStatus()) }
             if (
                 !QuickMaskPolicy.shouldOfferPostPinNotificationRationale(
                     sdkInt = status.policySdkInt(),
@@ -292,6 +292,14 @@ class SettingsViewModel @Inject constructor(
     private fun NotificationStatus.policySdkInt(): Int =
         if (requiresRuntimePermission) QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK
         else QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK - 1
+
+    private fun NotificationStatus.toSettingsNotificationStatus(): SettingsNotificationStatus = when {
+        !canPost -> SettingsNotificationStatus.APP_OFF
+        quickMaskChannelEnabled && watchedMaskChannelEnabled -> SettingsNotificationStatus.ALL_ON
+        quickMaskChannelEnabled -> SettingsNotificationStatus.QUICK_MASK_ONLY
+        watchedMaskChannelEnabled -> SettingsNotificationStatus.WATCHED_ALERTS_ONLY
+        else -> SettingsNotificationStatus.CHANNELS_OFF
+    }
 
     private fun onNotificationRationaleConfirmed() {
         val action = _localState.value.pendingNotificationRationale ?: return

@@ -12,6 +12,14 @@ enum class NotificationRationaleAction {
     OPEN_SETTINGS,
 }
 
+enum class SettingsNotificationStatus {
+    ALL_ON,
+    QUICK_MASK_ONLY,
+    WATCHED_ALERTS_ONLY,
+    CHANNELS_OFF,
+    APP_OFF,
+}
+
 data class SettingsUiState(
     val isDemo: Boolean = false,
     val isPro: Boolean = false,
@@ -23,7 +31,7 @@ data class SettingsUiState(
     val watchInterval: WatchInterval = WatchInterval.DEFAULT,
     val watchedCount: Int = 0,
     val crashReportingEnabled: Boolean? = null,
-    val notificationsEnabled: Boolean = true,
+    val notificationStatus: SettingsNotificationStatus = SettingsNotificationStatus.ALL_ON,
     val selectedLanguage: Language? = null,
     val showExportConfirmation: Boolean = false,
     val exportInFlight: Boolean = false,

@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.NotificationsPaused
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +37,7 @@ import com.fastmask.ui.components.DialogTextButton
 @Composable
 internal fun SettingsNotificationsSection(
     isDemo: Boolean,
-    notificationsEnabled: Boolean,
+    notificationStatus: SettingsNotificationStatus,
     watchInterval: WatchInterval,
     watchedCount: Int,
     onAction: (SettingsAction) -> Unit,
@@ -49,20 +50,34 @@ internal fun SettingsNotificationsSection(
                 index = index,
                 count = count,
                 label = stringResource(R.string.settings_notifications_title),
-                supporting = when {
-                    !notificationsEnabled ->
+                supporting = when (notificationStatus) {
+                    SettingsNotificationStatus.APP_OFF ->
                         stringResource(R.string.settings_notifications_off)
-                    watchedCount == 0 ->
+                    SettingsNotificationStatus.CHANNELS_OFF ->
+                        stringResource(R.string.settings_notifications_channels_off)
+                    SettingsNotificationStatus.QUICK_MASK_ONLY ->
+                        stringResource(R.string.settings_notifications_quick_mask_only)
+                    SettingsNotificationStatus.WATCHED_ALERTS_ONLY -> if (watchedCount == 0) {
+                        stringResource(R.string.settings_notifications_watched_only)
+                    } else {
+                        stringResource(R.string.settings_notifications_watched_only_count, watchedCount)
+                    }
+                    SettingsNotificationStatus.ALL_ON -> if (watchedCount == 0) {
                         stringResource(R.string.settings_notifications_on)
-                    else ->
+                    } else {
                         stringResource(R.string.settings_notifications_on_watched, watchedCount)
+                    }
                 },
                 leading = {
                     Icon(
-                        imageVector = if (notificationsEnabled) {
-                            Icons.Outlined.Notifications
-                        } else {
-                            Icons.Outlined.NotificationsOff
+                        imageVector = when (notificationStatus) {
+                            SettingsNotificationStatus.ALL_ON -> Icons.Outlined.Notifications
+                            SettingsNotificationStatus.QUICK_MASK_ONLY,
+                            SettingsNotificationStatus.WATCHED_ALERTS_ONLY,
+                            -> Icons.Outlined.NotificationsPaused
+                            SettingsNotificationStatus.CHANNELS_OFF,
+                            SettingsNotificationStatus.APP_OFF,
+                            -> Icons.Outlined.NotificationsOff
                         },
                         contentDescription = null,
                     )

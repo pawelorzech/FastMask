@@ -296,6 +296,10 @@
     <string name="settings_notifications_on">켜짐 · 빠른 마스크 실행 취소 및 주시 중인 마스크 알림</string>
     <string name="settings_notifications_on_watched">켜짐 · 빠른 마스크 실행 취소 및 %1$d개 주시 중</string>
     <string name="settings_notifications_off">꺼짐 · 빠른 마스크 실행 취소 및 주시 중인 마스크 알림을 위해 켜기</string>
+    <string name="settings_notifications_quick_mask_only">일부 켜짐 · 빠른 마스크 실행 취소 켜짐, 주시 중인 마스크 알림 시스템 설정에서 꺼짐</string>
+    <string name="settings_notifications_watched_only">일부 켜짐 · 주시 중인 마스크 알림 켜짐, 빠른 마스크 실행 취소 시스템 설정에서 꺼짐</string>
+    <string name="settings_notifications_watched_only_count">일부 켜짐 · %1$d개 주시 중 켜짐, 빠른 마스크 실행 취소 시스템 설정에서 꺼짐</string>
+    <string name="settings_notifications_channels_off">꺼짐 · 시스템 설정에서 알림 카테고리가 꺼져 있습니다</string>
     <string name="settings_notification_rationale_title">알림을 켤까요?</string>
     <string name="settings_notification_rationale_message">FastMask는 빠른 마스크 확인과 실행 취소 버튼을 제공하고 주시 중인 마스크에 메일이 도착했을 때 알려주기 위해 알림을 보냅니다. 마스킹된 주소는 알림에 절대 표시되지 않습니다.</string>
     <!-- Bulk selection -->

@@ -299,6 +299,10 @@
     <string name="settings_notifications_on">चालू · क्विक मास्क पूर्ववत करें और निगरानी किए गए मास्क अलर्ट</string>
     <string name="settings_notifications_on_watched">चालू · क्विक मास्क पूर्ववत करें और %1$d निगरानी में</string>
     <string name="settings_notifications_off">बंद · क्विक मास्क पूर्ववत करें और निगरानी मास्क अलर्ट के लिए चालू करें</string>
+    <string name="settings_notifications_quick_mask_only">आंशिक · क्विक मास्क पूर्ववत करें चालू; निगरानी किए गए मास्क अलर्ट सिस्टम सेटिंग्स में बंद</string>
+    <string name="settings_notifications_watched_only">आंशिक · निगरानी किए गए मास्क अलर्ट चालू; क्विक मास्क पूर्ववत करें सिस्टम सेटिंग्स में बंद</string>
+    <string name="settings_notifications_watched_only_count">आंशिक · %1$d निगरानी में चालू; क्विक मास्क पूर्ववत करें सिस्टम सेटिंग्स में बंद</string>
+    <string name="settings_notifications_channels_off">बंद · सिस्टम सेटिंग्स में सूचना श्रेणियां बंद हैं</string>
     <string name="settings_notification_rationale_title">क्या सूचनाएं चालू करें?</string>
     <string name="settings_notification_rationale_message">FastMask क्विक मास्क की पुष्टि व पूर्ववत विकल्प दिखाने और निगरानी किए गए मास्क पर नया मेल आने पर अलर्ट करने के लिए सूचनाएं भेजता है। आपका मास्क किया गया पता कभी भी सूचनाओं में नहीं दिखाया जाता।</string>
     <!-- Bulk selection -->

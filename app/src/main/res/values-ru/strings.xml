@@ -305,6 +305,10 @@
     <string name="settings_notifications_on">Вкл. · Отмена быстрой маски и оповещения отслеживаемых масок</string>
     <string name="settings_notifications_on_watched">Вкл. · Отмена быстрой маски и отслеживается: %1$d</string>
     <string name="settings_notifications_off">Выкл. · Включите для отмены быстрой маски и оповещений отслеживаемых масок</string>
+    <string name="settings_notifications_quick_mask_only">Частично · Отмена быстрой маски вкл.; оповещения отслеживаемых масок выкл. в настройках системы</string>
+    <string name="settings_notifications_watched_only">Частично · Оповещения отслеживаемых масок вкл.; отмена быстрой маски выкл. в настройках системы</string>
+    <string name="settings_notifications_watched_only_count">Частично · Отслеживается %1$d вкл.; отмена быстрой маски выкл. в настройках системы</string>
+    <string name="settings_notifications_channels_off">Выкл. · Категории уведомлений отключены в настройках системы</string>
     <string name="settings_notification_rationale_title">Включить уведомления?</string>
     <string name="settings_notification_rationale_message">FastMask отправляет уведомления для подтверждения быстрой маски с кнопкой «Отменить» и оповещения о новых письмах на отслеживаемых масках. Ваш замаскированный адрес никогда не отображается в уведомлениях.</string>
     <!-- Bulk selection -->

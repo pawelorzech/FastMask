@@ -296,6 +296,10 @@
     <string name="settings_notifications_on">Bật · Hoàn tác Mặt nạ nhanh và cảnh báo mặt nạ đang theo dõi</string>
     <string name="settings_notifications_on_watched">Bật · Hoàn tác Mặt nạ nhanh và đang theo dõi %1$d</string>
     <string name="settings_notifications_off">Tắt · Bật để dùng Hoàn tác Mặt nạ nhanh và cảnh báo mặt nạ đang theo dõi</string>
+    <string name="settings_notifications_quick_mask_only">Một phần · Hoàn tác Mặt nạ nhanh bật; cảnh báo mặt nạ đang theo dõi tắt trong cài đặt hệ thống</string>
+    <string name="settings_notifications_watched_only">Một phần · Cảnh báo mặt nạ đang theo dõi bật; Hoàn tác Mặt nạ nhanh tắt trong cài đặt hệ thống</string>
+    <string name="settings_notifications_watched_only_count">Một phần · Đang theo dõi %1$d bật; Hoàn tác Mặt nạ nhanh tắt trong cài đặt hệ thống</string>
+    <string name="settings_notifications_channels_off">Tắt · Các danh mục thông báo đã bị tắt trong cài đặt hệ thống</string>
     <string name="settings_notification_rationale_title">Bật thông báo?</string>
     <string name="settings_notification_rationale_message">FastMask gửi thông báo để xác nhận Mặt nạ nhanh kèm nút Hoàn tác và cảnh báo khi mặt nạ đang theo dõi nhận được thư mới. Địa chỉ ẩn của bạn không bao giờ hiển thị trong thông báo.</string>
     <!-- Bulk selection -->

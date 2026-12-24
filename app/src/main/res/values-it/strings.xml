@@ -302,6 +302,10 @@
     <string name="settings_notifications_on">Attive · Annulla per maschera rapida e avvisi per maschere monitorate</string>
     <string name="settings_notifications_on_watched">Attive · Annulla per maschera rapida e %1$d monitorate</string>
     <string name="settings_notifications_off">Disattivate · Attiva per Annulla su maschera rapida e avvisi delle maschere monitorate</string>
+    <string name="settings_notifications_quick_mask_only">Parziali · Annulla per maschera rapida attivo; avvisi maschere monitorate disattivati nelle impostazioni di sistema</string>
+    <string name="settings_notifications_watched_only">Parziali · Avvisi maschere monitorate attivi; Annulla per maschera rapida disattivato nelle impostazioni di sistema</string>
+    <string name="settings_notifications_watched_only_count">Parziali · %1$d monitorate attive; Annulla per maschera rapida disattivato nelle impostazioni di sistema</string>
+    <string name="settings_notifications_channels_off">Disattivate · Categorie di notifica disattivate nelle impostazioni di sistema</string>
     <string name="settings_notification_rationale_title">Attivare le notifiche?</string>
     <string name="settings_notification_rationale_message">FastMask invia notifiche per confermare le maschere rapide con il pulsante Annulla e avvisarti quando le maschere monitorate ricevono email. Il tuo indirizzo mascherato non viene mai mostrato nelle notifiche.</string>
     <!-- Bulk selection -->

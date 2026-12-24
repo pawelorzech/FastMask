@@ -39,7 +39,7 @@ class SettingsQuickMaskNotificationsUiTest {
                 SettingsContent(
                     state = SettingsUiState(
                         isPro = false,
-                        notificationsEnabled = false,
+                        notificationStatus = SettingsNotificationStatus.APP_OFF,
                     ),
                     snackbarHostState = remember { SnackbarHostState() },
                     onAction = { action ->
@@ -71,7 +71,7 @@ class SettingsQuickMaskNotificationsUiTest {
                 SettingsContent(
                     state = SettingsUiState(
                         isPro = false,
-                        notificationsEnabled = true,
+                        notificationStatus = SettingsNotificationStatus.ALL_ON,
                         watchedCount = 0,
                     ),
                     snackbarHostState = remember { SnackbarHostState() },
@@ -94,7 +94,7 @@ class SettingsQuickMaskNotificationsUiTest {
                 SettingsContent(
                     state = SettingsUiState(
                         isPro = false,
-                        notificationsEnabled = true,
+                        notificationStatus = SettingsNotificationStatus.ALL_ON,
                         watchedCount = 3,
                     ),
                     snackbarHostState = remember { SnackbarHostState() },
@@ -108,6 +108,95 @@ class SettingsQuickMaskNotificationsUiTest {
 
         composeRule.onNodeWithText(title).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(watchedSummary).assertIsDisplayed()
+    }
+
+    @Test
+    fun showsPartialStatusWhenWatchedMaskChannelIsBlocked() {
+        var clicks = 0
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsUiState(
+                        isPro = false,
+                        notificationStatus = SettingsNotificationStatus.QUICK_MASK_ONLY,
+                        watchedCount = 2,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onAction = { action ->
+                        if (action is SettingsAction.NotificationsClicked) clicks++
+                    },
+                )
+            }
+        }
+
+        val title = composeRule.activity.getString(R.string.settings_notifications_title)
+        val partialSummary = composeRule.activity.getString(R.string.settings_notifications_quick_mask_only)
+
+        composeRule.onAllNodesWithText(title).assertCountEquals(1)
+        composeRule.onNodeWithText(title).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(partialSummary).assertIsDisplayed()
+        composeRule.onNodeWithText(title).performScrollTo().performClick()
+        assertEquals(1, clicks)
+    }
+
+    @Test
+    fun showsPartialStatusWhenQuickMaskChannelIsBlocked() {
+        var clicks = 0
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsUiState(
+                        isPro = false,
+                        notificationStatus = SettingsNotificationStatus.WATCHED_ALERTS_ONLY,
+                        watchedCount = 2,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onAction = { action ->
+                        if (action is SettingsAction.NotificationsClicked) clicks++
+                    },
+                )
+            }
+        }
+
+        val title = composeRule.activity.getString(R.string.settings_notifications_title)
+        val partialSummary = composeRule.activity.getString(
+            R.string.settings_notifications_watched_only_count,
+            2,
+        )
+
+        composeRule.onAllNodesWithText(title).assertCountEquals(1)
+        composeRule.onNodeWithText(title).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(partialSummary).assertIsDisplayed()
+        composeRule.onNodeWithText(title).performScrollTo().performClick()
+        assertEquals(1, clicks)
+    }
+
+    @Test
+    fun showsChannelsOffStatusWhenBothChannelsAreBlocked() {
+        var clicks = 0
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsUiState(
+                        isPro = false,
+                        notificationStatus = SettingsNotificationStatus.CHANNELS_OFF,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onAction = { action ->
+                        if (action is SettingsAction.NotificationsClicked) clicks++
+                    },
+                )
+            }
+        }
+
+        val title = composeRule.activity.getString(R.string.settings_notifications_title)
+        val channelsOffSummary = composeRule.activity.getString(R.string.settings_notifications_channels_off)
+
+        composeRule.onAllNodesWithText(title).assertCountEquals(1)
+        composeRule.onNodeWithText(title).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(channelsOffSummary).assertIsDisplayed()
+        composeRule.onNodeWithText(title).performScrollTo().performClick()
+        assertEquals(1, clicks)
     }
 
     @Test

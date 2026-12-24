@@ -302,6 +302,10 @@
     <string name="settings_notifications_on">Activadas · Deshacer en máscara rápida y alertas de máscaras vigiladas</string>
     <string name="settings_notifications_on_watched">Activadas · Deshacer en máscara rápida y %1$d vigiladas</string>
     <string name="settings_notifications_off">Desactivadas · Actívalas para Deshacer en máscara rápida y alertas de máscaras vigiladas</string>
+    <string name="settings_notifications_quick_mask_only">Parcial · Deshacer en máscara rápida activado; alertas de máscaras vigiladas desactivadas en ajustes del sistema</string>
+    <string name="settings_notifications_watched_only">Parcial · Alertas de máscaras vigiladas activadas; Deshacer en máscara rápida desactivado en ajustes del sistema</string>
+    <string name="settings_notifications_watched_only_count">Parcial · %1$d vigiladas activadas; Deshacer en máscara rápida desactivado en ajustes del sistema</string>
+    <string name="settings_notifications_channels_off">Desactivadas · Categorías de notificación desactivadas en ajustes del sistema</string>
     <string name="settings_notification_rationale_title">¿Activar notificaciones?</string>
     <string name="settings_notification_rationale_message">FastMask envía notificaciones para confirmar máscaras rápidas con la opción Deshacer y avisarte cuando las máscaras vigiladas reciban correo. Tu dirección enmascarada nunca se muestra en las notificaciones.</string>
     <!-- Bulk selection -->

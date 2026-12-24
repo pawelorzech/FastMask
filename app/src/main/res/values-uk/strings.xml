@@ -305,6 +305,10 @@
     <string name="settings_notifications_on">Увімкнено · Скасування швидкої маски та сповіщення відстежуваних масок</string>
     <string name="settings_notifications_on_watched">Увімкнено · Скасування швидкої маски та відстежується: %1$d</string>
     <string name="settings_notifications_off">Вимкнено · Увімкніть для скасування швидкої маски та сповіщень відстежуваних масок</string>
+    <string name="settings_notifications_quick_mask_only">Частково · Скасування швидкої маски увімк.; сповіщення відстежуваних масок вимк. у налаштуваннях системи</string>
+    <string name="settings_notifications_watched_only">Частково · Сповіщення відстежуваних масок увімк.; скасування швидкої маски вимк. у налаштуваннях системи</string>
+    <string name="settings_notifications_watched_only_count">Частково · Відстежується %1$d увімк.; скасування швидкої маски вимк. у налаштуваннях системи</string>
+    <string name="settings_notifications_channels_off">Вимкнено · Категорії сповіщень вимкнено в налаштуваннях системи</string>
     <string name="settings_notification_rationale_title">Увімкнути сповіщення?</string>
     <string name="settings_notification_rationale_message">FastMask надсилає сповіщення для підтвердження швидких масок із кнопкою «Скасувати» та попередження про нові листи на відстежуваних масках. Ваша замаскована адреса ніколи не показується у сповіщеннях.</string>
     <!-- Bulk selection -->

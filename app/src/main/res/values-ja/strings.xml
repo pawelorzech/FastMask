@@ -296,6 +296,10 @@
     <string name="settings_notifications_on">オン · クイックマスクの取り消しと監視中マスクの通知</string>
     <string name="settings_notifications_on_watched">オン · クイックマスクの取り消しと監視中 %1$d 件</string>
     <string name="settings_notifications_off">オフ · クイックマスクの取り消しと監視中マスクの通知を受け取るにはオンにします</string>
+    <string name="settings_notifications_quick_mask_only">一部オン · クイックマスクの取り消しはオン、監視中マスクの通知はシステム設定でオフ</string>
+    <string name="settings_notifications_watched_only">一部オン · 監視中マスクの通知はオン、クイックマスクの取り消しはシステム設定でオフ</string>
+    <string name="settings_notifications_watched_only_count">一部オン · 監視中 %1$d 件はオン、クイックマスクの取り消しはシステム設定でオフ</string>
+    <string name="settings_notifications_channels_off">オフ · 通知カテゴリがシステム設定でオフになっています</string>
     <string name="settings_notification_rationale_title">通知をオンにしますか？</string>
     <string name="settings_notification_rationale_message">FastMask はクイックマスクの確認と取り消しボタンの表示、および監視中のマスクがメールを受信した際の通知のために通知を送信します。マスクアドレスが通知に表示されることはありません。</string>
     <!-- Bulk selection -->

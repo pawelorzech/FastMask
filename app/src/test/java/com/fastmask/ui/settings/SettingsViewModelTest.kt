@@ -455,7 +455,7 @@ class SettingsViewModelTest {
             requiresRuntimePermission = true,
         )
         val vm = viewModel()
-        assertFalse(vm.uiState.value.notificationsEnabled)
+        assertEquals(SettingsNotificationStatus.APP_OFF, vm.uiState.value.notificationStatus)
 
         collectUiState(vm)
         notificationStatusProvider.status = NotificationStatus(
@@ -467,7 +467,85 @@ class SettingsViewModelTest {
         vm.onAction(SettingsAction.RefreshNotifications)
         advanceUntilIdle()
 
-        assertTrue(vm.uiState.value.notificationsEnabled)
+        assertEquals(SettingsNotificationStatus.ALL_ON, vm.uiState.value.notificationStatus)
+    }
+
+    @Test
+    fun `app permission granted with Quick Mask channel blocked reports watched-only status and opens system settings`() = runTest {
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = true,
+            notificationsEnabled = true,
+            postPermissionGranted = true,
+            requiresRuntimePermission = true,
+            quickMaskChannelEnabled = false,
+            watchedMaskChannelEnabled = true,
+        )
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+
+        assertEquals(SettingsNotificationStatus.WATCHED_ALERTS_ONLY, vm.uiState.value.notificationStatus)
+
+        vm.onAction(SettingsAction.NotificationsClicked(shouldShowRationale = false))
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.pendingNotificationRationale)
+        assertEquals(SettingsEvent.OpenNotificationSettings, vm.events.first())
+    }
+
+    @Test
+    fun `app permission granted with watched mask channel blocked reports Quick Mask-only status and opens system settings`() = runTest {
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = true,
+            notificationsEnabled = true,
+            postPermissionGranted = true,
+            requiresRuntimePermission = true,
+            quickMaskChannelEnabled = true,
+            watchedMaskChannelEnabled = false,
+        )
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+
+        assertEquals(SettingsNotificationStatus.QUICK_MASK_ONLY, vm.uiState.value.notificationStatus)
+
+        vm.onAction(SettingsAction.NotificationsClicked(shouldShowRationale = false))
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.pendingNotificationRationale)
+        assertEquals(SettingsEvent.OpenNotificationSettings, vm.events.first())
+    }
+
+    @Test
+    fun `app permission granted with both channels blocked reports channels-off status, opens system settings, and refreshes`() = runTest {
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = true,
+            notificationsEnabled = true,
+            postPermissionGranted = true,
+            requiresRuntimePermission = true,
+            quickMaskChannelEnabled = false,
+            watchedMaskChannelEnabled = false,
+        )
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+
+        assertEquals(SettingsNotificationStatus.CHANNELS_OFF, vm.uiState.value.notificationStatus)
+
+        vm.onAction(SettingsAction.NotificationsClicked(shouldShowRationale = false))
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.pendingNotificationRationale)
+        assertEquals(SettingsEvent.OpenNotificationSettings, vm.events.first())
+
+        notificationStatusProvider.status = notificationStatusProvider.status.copy(
+            quickMaskChannelEnabled = true,
+            watchedMaskChannelEnabled = true,
+        )
+        vm.onAction(SettingsAction.RefreshNotifications)
+        advanceUntilIdle()
+
+        assertEquals(SettingsNotificationStatus.ALL_ON, vm.uiState.value.notificationStatus)
     }
 
     @Test

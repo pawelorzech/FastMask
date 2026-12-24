@@ -302,6 +302,10 @@
     <string name="settings_notifications_on">Activées · Annulation de masque rapide et alertes de masques suivis</string>
     <string name="settings_notifications_on_watched">Activées · Annulation de masque rapide et %1$d suivis</string>
     <string name="settings_notifications_off">Désactivées · Activez pour l\'annulation de masque rapide et les alertes de masques suivis</string>
+    <string name="settings_notifications_quick_mask_only">Partielles · Annulation de masque rapide activée ; alertes de masques suivis désactivées dans les paramètres système</string>
+    <string name="settings_notifications_watched_only">Partielles · Alertes de masques suivis activées ; annulation de masque rapide désactivée dans les paramètres système</string>
+    <string name="settings_notifications_watched_only_count">Partielles · %1$d suivis activés ; annulation de masque rapide désactivée dans les paramètres système</string>
+    <string name="settings_notifications_channels_off">Désactivées · Catégories de notification désactivées dans les paramètres système</string>
     <string name="settings_notification_rationale_title">Activer les notifications ?</string>
     <string name="settings_notification_rationale_message">FastMask envoie des notifications pour confirmer les masques rapides avec l\'option Annuler et vous avertir lorsqu\'un masque suivi reçoit un e-mail. Votre adresse masquée n\'est jamais affichée dans les notifications.</string>
     <!-- Bulk selection -->

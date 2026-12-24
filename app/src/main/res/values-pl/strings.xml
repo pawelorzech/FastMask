@@ -307,6 +307,10 @@
     <string name="settings_notifications_on">Włączone · Cofanie szybkiej maski i alerty obserwowanych masek</string>
     <string name="settings_notifications_on_watched">Włączone · Cofanie szybkiej maski i %1$d obserwowane</string>
     <string name="settings_notifications_off">Wyłączone · Włącz, aby korzystać z Cofnij i alertów obserwowanych masek</string>
+    <string name="settings_notifications_quick_mask_only">Częściowo · Cofanie szybkiej maski włączone; alerty obserwowanych masek wyłączone w ustawieniach systemu</string>
+    <string name="settings_notifications_watched_only">Częściowo · Alerty obserwowanych masek włączone; cofanie szybkiej maski wyłączone w ustawieniach systemu</string>
+    <string name="settings_notifications_watched_only_count">Częściowo · %1$d obserwowane włączone; cofanie szybkiej maski wyłączone w ustawieniach systemu</string>
+    <string name="settings_notifications_channels_off">Wyłączone · Kategorie powiadomień wyłączone w ustawieniach systemu</string>
     <string name="settings_notification_rationale_title">Włączyć powiadomienia?</string>
     <string name="settings_notification_rationale_message">FastMask wysyła powiadomienia, aby potwierdzić szybkie maski z przyciskiem Cofnij i informować o nowych wiadomościach na obserwowanych maskach. Twój zamaskowany adres nigdy nie pojawia się w powiadomieniach.</string>
     <!-- Bulk selection -->
