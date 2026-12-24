@@ -276,7 +276,11 @@ fun MaskedEmailDetailScreen(
                     )
                     if (result == SnackbarResult.ActionPerformed) {
                         when {
-                            canUndo -> viewModel.undoRotatePause(notice.oldEmailId, notice.oldPreviousState)
+                            canUndo -> viewModel.undoRotatePause(
+                                notice.oldEmailId,
+                                notice.oldPreviousState,
+                                restoreWatch = notice.oldWasWatched,
+                            )
                             offerOpenSite -> currentOpenSite(siteUrl)
                         }
                     }
@@ -344,6 +348,7 @@ fun MaskedEmailDetailScreen(
                             oldMaskPaused = event.oldMaskPaused,
                             oldMaskPauseFailed = event.oldMaskPauseFailed,
                             copied = copied,
+                            oldWasWatched = event.oldWasWatched,
                         ),
                     )
                 }
@@ -369,7 +374,11 @@ fun MaskedEmailDetailScreen(
                             duration = if (canUndo) SnackbarDuration.Long else SnackbarDuration.Short,
                         )
                         if (canUndo && result == SnackbarResult.ActionPerformed) {
-                            viewModel.undoRotatePause(event.oldEmailId, event.previousState)
+                            viewModel.undoRotatePause(
+                                event.oldEmailId,
+                                event.previousState,
+                                restoreWatch = event.oldWasWatched,
+                            )
                         }
                     }
                 }

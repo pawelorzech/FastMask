@@ -2656,4 +2656,23 @@ class MaskedEmailListViewModelTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `a held mask cannot be archived until the hold is released`() = runTest {
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1))
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        val hold = launch { viewModel.holdWhile("m1") }
+        advanceUntilIdle()
+        viewModel.archiveMask(m1)
+        advanceUntilIdle()
+        assertEquals(setOf("m1"), viewModel.uiState.value.pendingMutationIds)
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.emails.single().state)
+
+        hold.cancel()
+        advanceUntilIdle()
+        assertEquals(emptySet<String>(), viewModel.uiState.value.pendingMutationIds)
+    }
 }

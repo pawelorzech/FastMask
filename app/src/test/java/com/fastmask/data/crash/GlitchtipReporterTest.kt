@@ -12,10 +12,11 @@ class GlitchtipReporterTest {
     @Test
     fun `GlitchTip runs only when the user allows reports and the build has a DSN`() {
         val dsn = "https://key@errors.orzech.me/1"
-        assertTrue(GlitchtipReporter.shouldRun(enabled = true, dsn = dsn))
-        assertFalse(GlitchtipReporter.shouldRun(enabled = false, dsn = dsn))
-        assertFalse(GlitchtipReporter.shouldRun(enabled = true, dsn = ""))
-        assertFalse(GlitchtipReporter.shouldRun(enabled = true, dsn = "  "))
+        assertTrue(GlitchtipReporter.shouldRun(enabled = true, dsn = dsn, debugBuild = false))
+        assertFalse(GlitchtipReporter.shouldRun(enabled = false, dsn = dsn, debugBuild = false))
+        assertFalse(GlitchtipReporter.shouldRun(enabled = true, dsn = "", debugBuild = false))
+        assertFalse(GlitchtipReporter.shouldRun(enabled = true, dsn = "  ", debugBuild = false))
+        assertFalse(GlitchtipReporter.shouldRun(enabled = true, dsn = dsn, debugBuild = true))
     }
 
     @Test

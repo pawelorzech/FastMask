@@ -1,21 +1,13 @@
 package com.fastmask.ui.settings
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,17 +15,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.domain.model.Language
-import androidx.compose.foundation.selection.selectableGroup
 import com.fastmask.ui.adaptive.HingeAwareAlertDialog
 import com.fastmask.ui.components.DialogTextButton
 import kotlinx.coroutines.delay
@@ -97,14 +85,14 @@ internal fun LanguagePickerDialog(
             Box(modifier = Modifier.heightIn(max = 360.dp)) {
                 LazyColumn(modifier = Modifier.selectableGroup()) {
                     item {
-                        LanguageRow(
+                        SettingsRadioOptionRow(
                             label = stringResource(R.string.settings_system_default),
                             isSelected = pending == null,
                             onClick = { choose(null) },
                         )
                     }
                     items(items = Language.entries.toList(), key = { it.code }) { lang ->
-                        LanguageRow(
+                        SettingsRadioOptionRow(
                             label = stringResource(lang.displayNameRes),
                             isSelected = pending == lang,
                             onClick = { choose(lang) },
@@ -120,31 +108,4 @@ internal fun LanguagePickerDialog(
             )
         },
     )
-}
-
-@Composable
-private fun LanguageRow(
-    label: String,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            // TalkBack must announce which language is active, not just a list
-            // of identically-labelled buttons.
-            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = isSelected, onClick = null)
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-    }
 }

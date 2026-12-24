@@ -39,6 +39,8 @@ enum class LabelOutcome { SAVED, FAILED, UNCONFIRMED }
  */
 enum class FailureRecovery { RETRY, SIGN_IN, OPEN_APP }
 
+private const val UNDO_TIMEOUT_MS = 10 * 60 * 1000L
+
 @Singleton
 class QuickMaskNotifier @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -68,6 +70,8 @@ class QuickMaskNotifier @Inject constructor(
         return postOrToast(createdNotificationId(id), fallbackMessage = body ?: title) {
             val openPendingIntent = createOpenDetailPendingIntent(context, id, nonceStore.issue())
             notification(title = title, text = body, contentIntent = openPendingIntent)
+                // Undo destroys the mask for good, so it must not stay reachable once the mask may be in use.
+                .setTimeoutAfter(UNDO_TIMEOUT_MS)
                 .addAction(labelAction(id = id, copied = copied))
                 .addAction(
                     R.drawable.ic_quick_mask,
@@ -104,6 +108,8 @@ class QuickMaskNotifier @Inject constructor(
         postOrToast(createdNotificationId(id), fallbackMessage = body) {
             val openPendingIntent = createOpenDetailPendingIntent(context, id, nonceStore.issue())
             notification(title = title, text = body, contentIntent = openPendingIntent)
+                // Undo destroys the mask for good, so it must not stay reachable once the mask may be in use.
+                .setTimeoutAfter(UNDO_TIMEOUT_MS)
                 .addAction(labelAction(id = id, copied = copied))
                 .addAction(
                     R.drawable.ic_quick_mask,
