@@ -2,6 +2,7 @@ package com.fastmask.ui.settings
 
 import androidx.annotation.StringRes
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.WatchInterval
@@ -22,6 +23,7 @@ data class SettingsUiState(
     val isPro: Boolean = false,
     val accent: Accent = Accent.DEFAULT,
     val appLockEnabled: Boolean? = null,
+    val appLockTimeout: AppLockTimeout = AppLockTimeout.DEFAULT,
     val widgetShowAddresses: Boolean? = null,
     val swipeStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
     val swipeEndToStart: SwipeAction = SwipeAction.DEFAULT_END_TO_START,
@@ -54,6 +56,7 @@ sealed interface SettingsAction {
     data class SelectAccent(val accent: Accent) : SettingsAction
     data object UnlockColors : SettingsAction
     data class ToggleAppLock(val enabled: Boolean) : SettingsAction
+    data class SelectAppLockTimeout(val timeout: AppLockTimeout) : SettingsAction
     data class ToggleCrashReporting(val enabled: Boolean) : SettingsAction
     data object RequestExport : SettingsAction
     data object ConfirmExport : SettingsAction

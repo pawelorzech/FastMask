@@ -2,6 +2,7 @@ package com.fastmask.testutil
 
 import com.fastmask.domain.crash.CrashReportingSetting
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
@@ -354,25 +355,43 @@ class FakeSessionRepository(
     }
 }
 
-class FakeAppLockSetting(enabled: Boolean = false) : AppLockSetting {
+class FakeAppLockSetting(
+    enabled: Boolean = false,
+    timeout: AppLockTimeout = AppLockTimeout.DEFAULT,
+) : AppLockSetting {
     private val state = MutableStateFlow(enabled)
+    private val timeoutState = MutableStateFlow(timeout)
     var enabled: Boolean
         get() = state.value
         set(value) {
             state.value = value
         }
+    var timeout: AppLockTimeout
+        get() = timeoutState.value
+        set(value) {
+            timeoutState.value = value
+        }
 
     val setCalls = mutableListOf<Boolean>()
+    val setTimeoutCalls = mutableListOf<AppLockTimeout>()
 
     override val appLockEnabled: Flow<Boolean> = state
+    override val appLockTimeout: Flow<AppLockTimeout> = timeoutState
 
     override suspend fun isAppLockEnabled(): Boolean = state.value
 
     override suspend fun lockAtLaunch(): Boolean = state.value
 
+    override suspend fun timeoutAtLaunch(): AppLockTimeout = timeoutState.value
+
     override suspend fun setAppLockEnabled(enabled: Boolean) {
         setCalls += enabled
         state.value = enabled
+    }
+
+    override suspend fun setAppLockTimeout(timeout: AppLockTimeout) {
+        setTimeoutCalls += timeout
+        timeoutState.value = timeout
     }
 }
 

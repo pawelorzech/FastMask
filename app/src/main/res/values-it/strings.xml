@@ -212,6 +212,13 @@
     <string name="settings_app_lock">Blocco app</string>
     <string name="settings_app_lock_description">Richiedi sblocco all\'apertura dell\'app</string>
     <string name="settings_app_lock_unavailable">Configura prima un blocco dello schermo o un\'impronta digitale nelle impostazioni di sistema.</string>
+    <string name="settings_app_lock_timeout">Timeout blocco automatico</string>
+    <string name="app_lock_timeout_immediate">Immediatamente</string>
+    <string name="app_lock_timeout_1m">1 minuto</string>
+    <string name="app_lock_timeout_2m">2 minuti</string>
+    <string name="app_lock_timeout_5m">5 minuti</string>
+    <string name="app_lock_timeout_10m">10 minuti</string>
+    <string name="app_lock_timeout_1h">1 ora</string>
     <string name="settings_crash_reporting">Rapporti di arresto anomalo</string>
     <string name="settings_crash_reporting_description">Invia i rapporti di arresto anomalo a Google Firebase e al tracker di errori del developer per correggere i bug. Non includono mai le tue maschere, la tua e-mail o le credenziali di accesso. Disattivabile in qualsiasi momento.</string>
     <string name="settings_export_title">Esporta maschere</string>

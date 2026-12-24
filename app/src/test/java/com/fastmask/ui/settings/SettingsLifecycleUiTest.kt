@@ -11,6 +11,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.fastmask.domain.crash.CrashReportingSetting
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.testutil.FakeLanguageSetting
@@ -151,6 +152,7 @@ class SettingsLifecycleUiTest {
 
     private class TrackingAppLockSetting(enabled: Boolean) : AppLockSetting {
         private val state = MutableStateFlow(enabled)
+        private val timeoutState = MutableStateFlow(AppLockTimeout.DEFAULT)
         var activeCollectors = 0
             private set
 
@@ -158,12 +160,18 @@ class SettingsLifecycleUiTest {
             .onStart { activeCollectors++ }
             .onCompletion { activeCollectors-- }
 
+        override val appLockTimeout: Flow<AppLockTimeout> = timeoutState
+
         override suspend fun isAppLockEnabled(): Boolean = state.value
 
         override suspend fun lockAtLaunch(): Boolean = state.value
 
         override suspend fun setAppLockEnabled(enabled: Boolean) {
             state.value = enabled
+        }
+
+        override suspend fun setAppLockTimeout(timeout: AppLockTimeout) {
+            timeoutState.value = timeout
         }
     }
 

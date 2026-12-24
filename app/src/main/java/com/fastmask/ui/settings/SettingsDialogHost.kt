@@ -1,23 +1,45 @@
 package com.fastmask.ui.settings
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.outlined.AddToHomeScreen
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.fastmask.R
+import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.ProFeature
 import com.fastmask.ui.adaptive.HingeAwareAlertDialog
+import com.fastmask.ui.common.labelRes
 import com.fastmask.ui.components.ConfirmDialog
 import com.fastmask.ui.components.DialogTextButton
 import com.fastmask.ui.pro.style
@@ -28,6 +50,7 @@ internal enum class SettingsDialog {
     SWIPE_START_TO_END,
     SWIPE_END_TO_START,
     WATCH_INTERVAL,
+    APP_LOCK_TIMEOUT,
     LOCK_UNAVAILABLE,
     LOGOUT,
     LICENSES,
@@ -94,6 +117,16 @@ internal fun SettingsDialogHost(
                 selected = state.watchInterval,
                 onSelect = {
                     onAction(SettingsAction.SelectWatchInterval(it))
+                    onDismissDialog()
+                },
+                onDismiss = onDismissDialog,
+            )
+        }
+        SettingsDialog.APP_LOCK_TIMEOUT -> {
+            AppLockTimeoutPickerDialog(
+                selected = state.appLockTimeout,
+                onSelect = {
+                    onAction(SettingsAction.SelectAppLockTimeout(it))
                     onDismissDialog()
                 },
                 onDismiss = onDismissDialog,
@@ -255,4 +288,55 @@ internal fun SettingsDialogHost(
             icon = Icons.Outlined.Notifications,
         )
     }
+}
+
+@Composable
+internal fun AppLockTimeoutPickerDialog(
+    selected: AppLockTimeout,
+    onSelect: (AppLockTimeout) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    HingeAwareAlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.Timer, contentDescription = null) },
+        title = { Text(stringResource(R.string.settings_app_lock_timeout)) },
+        text = {
+            Column(modifier = Modifier.selectableGroup()) {
+                AppLockTimeout.entries.forEach { timeout ->
+                    val isSelected = timeout == selected
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .selectable(
+                                selected = isSelected,
+                                role = Role.RadioButton,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                                    onSelect(timeout)
+                                },
+                            )
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = isSelected, onClick = null)
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = stringResource(timeout.labelRes),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            DialogTextButton(
+                text = stringResource(R.string.action_cancel),
+                onClick = onDismiss,
+            )
+        },
+    )
 }

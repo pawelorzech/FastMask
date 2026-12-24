@@ -42,6 +42,8 @@ internal fun rememberListSnackbarCoordinator(
     viewModel: MaskedEmailListViewModel,
     uiState: MaskedEmailListUiState,
     snackbarHostState: SnackbarHostState,
+    hygieneSnackbarHostState: SnackbarHostState,
+    hygieneSheetVisible: Boolean,
     listState: LazyListState,
     pendingResult: ListResult?,
     onResultConsumed: (ListResult) -> Unit,
@@ -76,11 +78,12 @@ internal fun rememberListSnackbarCoordinator(
             pendingUndo = pendingResult
         }
     }
-    LaunchedEffect(pendingUndo) {
+    LaunchedEffect(pendingUndo, hygieneSheetVisible) {
         val undo = pendingUndo ?: return@LaunchedEffect
+        val targetHostState = if (hygieneSheetVisible) hygieneSnackbarHostState else snackbarHostState
         // Long, not Short: this snackbar is an undo affordance — 4 s is a tight
         // window to notice it mid screen transition and reach the action.
-        val result = snackbarHostState.showSnackbar(
+        val result = targetHostState.showSnackbar(
             message = archivedMessage,
             actionLabel = undoLabel,
             duration = SnackbarDuration.Long,
@@ -131,8 +134,9 @@ internal fun rememberListSnackbarCoordinator(
         }
         pendingStateUndo = null
     }
-    LaunchedEffect(pendingBulkUndo) {
+    LaunchedEffect(pendingBulkUndo, hygieneSheetVisible) {
         val undo = pendingBulkUndo ?: return@LaunchedEffect
+        val targetHostState = if (hygieneSheetVisible) hygieneSnackbarHostState else snackbarHostState
         val (pluralsRes, count) = when (undo.kind) {
             BulkUndoKind.ARCHIVED -> R.plurals.list_bulk_archived_snackbar to undo.previousStates.size
             BulkUndoKind.ENABLED -> R.plurals.list_bulk_enabled_snackbar to undo.previousStates.size
@@ -141,7 +145,7 @@ internal fun rememberListSnackbarCoordinator(
             BulkUndoKind.UNPINNED -> R.plurals.list_bulk_unpinned_snackbar to undo.pinnedIds.size
         }
         val message = resources.getQuantityString(pluralsRes, count, count)
-        val result = snackbarHostState.showSnackbar(
+        val result = targetHostState.showSnackbar(
             message = message,
             actionLabel = undoLabel,
             duration = SnackbarDuration.Long,
@@ -219,6 +223,23 @@ internal fun rememberListSnackbarCoordinator(
                 }
                 currentOnQuickMaskPostUnlockStateConsumed(state)
             }
+        }
+    }
+    val inlineError = uiState.inlineError
+    var previousInlineError by remember { mutableStateOf(inlineError) }
+    LaunchedEffect(inlineError, hygieneSheetVisible) {
+        val prev = previousInlineError
+        previousInlineError = inlineError
+        if (hygieneSheetVisible && inlineError != null && inlineError !== prev) {
+            val message = if (inlineError.formatArgs.isEmpty()) {
+                resources.getString(inlineError.message)
+            } else {
+                resources.getString(inlineError.message, *inlineError.formatArgs.toTypedArray())
+            }
+            hygieneSnackbarHostState.showSnackbar(
+                message = message,
+                duration = SnackbarDuration.Short,
+            )
         }
     }
     val pruningSnackbar = remember { mutableStateOf<Job?>(null) }
