@@ -212,6 +212,13 @@
     <string name="settings_app_lock">Verrouillage de l\'app</string>
     <string name="settings_app_lock_description">Exiger un déverrouillage à l\'ouverture de l\'app</string>
     <string name="settings_app_lock_unavailable">Configurez d\'abord un verrouillage d\'écran ou une empreinte dans les paramètres système.</string>
+    <string name="settings_app_lock_timeout">Délai de verrouillage automatique</string>
+    <string name="app_lock_timeout_immediate">Immédiatement</string>
+    <string name="app_lock_timeout_1m">1 minute</string>
+    <string name="app_lock_timeout_2m">2 minutes</string>
+    <string name="app_lock_timeout_5m">5 minutes</string>
+    <string name="app_lock_timeout_10m">10 minutes</string>
+    <string name="app_lock_timeout_1h">1 heure</string>
     <string name="settings_crash_reporting">Rapports de plantage</string>
     <string name="settings_crash_reporting_description">Envoyer les rapports de plantage à Google Firebase et au suivi d\'erreurs du développeur pour corriger les bugs. Ils n\'incluent jamais vos masques, votre e-mail ni vos identifiants. Désactivable à tout moment.</string>
     <string name="settings_export_title">Exporter les masques</string>
@@ -269,7 +276,8 @@
     <string name="quick_mask_undone">Masque supprimé</string>
     <string name="quick_mask_undo_failed">Impossible de supprimer le masque. Ouvrez FastMask et réessayez.</string>
     <string name="quick_mask_undo_unconfirmed">Suppression non confirmée. Le masque a peut-être déjà disparu — vérifiez dans FastMask.</string>
-    <string name="share_requires_sign_in">Connectez-vous à FastMask pour créer un masque pour ce lien.</string>
+    <string name="process_text_label">Ouvrir dans FastMask</string>
+    <string name="share_requires_sign_in">Connectez-vous à FastMask pour rechercher ou créer un masque.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Traitement…</string>
     <string name="state_expanded">Développé</string>

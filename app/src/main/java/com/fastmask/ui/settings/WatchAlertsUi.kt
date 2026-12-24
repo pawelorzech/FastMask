@@ -50,34 +50,42 @@ internal fun SettingsNotificationsSection(
                 index = index,
                 count = count,
                 label = stringResource(R.string.settings_notifications_title),
-                supporting = when (notificationStatus) {
-                    SettingsNotificationStatus.APP_OFF ->
-                        stringResource(R.string.settings_notifications_off)
-                    SettingsNotificationStatus.CHANNELS_OFF ->
-                        stringResource(R.string.settings_notifications_channels_off)
-                    SettingsNotificationStatus.QUICK_MASK_ONLY ->
-                        stringResource(R.string.settings_notifications_quick_mask_only)
-                    SettingsNotificationStatus.WATCHED_ALERTS_ONLY -> if (watchedCount == 0) {
-                        stringResource(R.string.settings_notifications_watched_only)
-                    } else {
-                        stringResource(R.string.settings_notifications_watched_only_count, watchedCount)
-                    }
-                    SettingsNotificationStatus.ALL_ON -> if (watchedCount == 0) {
-                        stringResource(R.string.settings_notifications_on)
-                    } else {
-                        stringResource(R.string.settings_notifications_on_watched, watchedCount)
+                supporting = if (isDemo) {
+                    stringResource(R.string.settings_watch_alerts_demo)
+                } else {
+                    when (notificationStatus) {
+                        SettingsNotificationStatus.APP_OFF ->
+                            stringResource(R.string.settings_notifications_off)
+                        SettingsNotificationStatus.CHANNELS_OFF ->
+                            stringResource(R.string.settings_notifications_channels_off)
+                        SettingsNotificationStatus.QUICK_MASK_ONLY ->
+                            stringResource(R.string.settings_notifications_quick_mask_only)
+                        SettingsNotificationStatus.WATCHED_ALERTS_ONLY -> if (watchedCount == 0) {
+                            stringResource(R.string.settings_notifications_watched_only)
+                        } else {
+                            stringResource(R.string.settings_notifications_watched_only_count, watchedCount)
+                        }
+                        SettingsNotificationStatus.ALL_ON -> if (watchedCount == 0) {
+                            stringResource(R.string.settings_notifications_on)
+                        } else {
+                            stringResource(R.string.settings_notifications_on_watched, watchedCount)
+                        }
                     }
                 },
                 leading = {
                     Icon(
-                        imageVector = when (notificationStatus) {
-                            SettingsNotificationStatus.ALL_ON -> Icons.Outlined.Notifications
-                            SettingsNotificationStatus.QUICK_MASK_ONLY,
-                            SettingsNotificationStatus.WATCHED_ALERTS_ONLY,
-                            -> Icons.Outlined.NotificationsPaused
-                            SettingsNotificationStatus.CHANNELS_OFF,
-                            SettingsNotificationStatus.APP_OFF,
-                            -> Icons.Outlined.NotificationsOff
+                        imageVector = if (isDemo) {
+                            Icons.Outlined.NotificationsOff
+                        } else {
+                            when (notificationStatus) {
+                                SettingsNotificationStatus.ALL_ON -> Icons.Outlined.Notifications
+                                SettingsNotificationStatus.QUICK_MASK_ONLY,
+                                SettingsNotificationStatus.WATCHED_ALERTS_ONLY,
+                                -> Icons.Outlined.NotificationsPaused
+                                SettingsNotificationStatus.CHANNELS_OFF,
+                                SettingsNotificationStatus.APP_OFF,
+                                -> Icons.Outlined.NotificationsOff
+                            }
                         },
                         contentDescription = null,
                     )
@@ -92,7 +100,11 @@ internal fun SettingsNotificationsSection(
                 index = index,
                 count = count,
                 label = stringResource(R.string.settings_watch_interval_title),
-                supporting = stringResource(watchInterval.labelRes),
+                supporting = if (isDemo) {
+                    stringResource(R.string.settings_watch_alerts_demo)
+                } else {
+                    stringResource(watchInterval.labelRes)
+                },
                 leading = { Icon(Icons.Outlined.Schedule, contentDescription = null) },
                 trailing = { ChevronIcon() },
                 enabled = !isDemo,

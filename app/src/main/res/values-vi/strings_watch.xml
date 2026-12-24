@@ -27,4 +27,8 @@
     <string name="watch_notification_rationale_title">Bật cảnh báo theo dõi</string>
     <string name="watch_notification_rationale_message">Cho phép thông báo để FastMask có thể cảnh báo bạn khi mặt nạ đang theo dõi nhận được thư mới.</string>
     <string name="settings_watch_interval_title">Khoảng thời gian kiểm tra</string>
+    <string name="watch_detail_notifications_paused_caption">Cảnh báo theo dõi đã tạm dừng · Thông báo đang tắt · Chạm để bật</string>
+    <string name="watch_detail_channel_muted_caption">Cảnh báo theo dõi đã tạm dừng · Kênh đã tắt tiếng · Chạm để bật</string>
+    <string name="watch_detail_demo_caption">Cảnh báo theo dõi cần tài khoản Fastmail</string>
+    <string name="settings_watch_alerts_demo">Cần tài khoản Fastmail</string>
 </resources>

@@ -27,4 +27,8 @@
     <string name="watch_notification_rationale_title">নজরদারি সতর্কতা চালু করুন</string>
     <string name="watch_notification_rationale_message">নজরদারিতে থাকা মাস্কে নতুন মেইল এলে FastMask যেন আপনাকে সতর্ক করতে পারে সেজন্য বিজ্ঞপ্তির অনুমতি দিন।</string>
     <string name="settings_watch_interval_title">যাচাইয়ের ব্যবধান</string>
+    <string name="watch_detail_notifications_paused_caption">নজরদারি সতর্কতা স্থগিত · বিজ্ঞপ্তি বন্ধ · চালু করতে ট্যাপ করুন</string>
+    <string name="watch_detail_channel_muted_caption">নজরদারি সতর্কতা স্থগিত · চ্যানেল নিঃশব্দ · চালু করতে ট্যাপ করুন</string>
+    <string name="watch_detail_demo_caption">নজরদারি সতর্কতার জন্য Fastmail অ্যাকাউন্ট প্রয়োজন</string>
+    <string name="settings_watch_alerts_demo">Fastmail অ্যাকাউন্ট প্রয়োজন</string>
 </resources>

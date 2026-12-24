@@ -212,6 +212,13 @@
     <string name="settings_app_lock">Bloqueio do app</string>
     <string name="settings_app_lock_description">Exigir desbloqueio ao abrir o app</string>
     <string name="settings_app_lock_unavailable">Configure um bloqueio de tela ou impressão digital nas configurações do sistema primeiro.</string>
+    <string name="settings_app_lock_timeout">Tempo de bloqueio automático</string>
+    <string name="app_lock_timeout_immediate">Imediatamente</string>
+    <string name="app_lock_timeout_1m">1 minuto</string>
+    <string name="app_lock_timeout_2m">2 minutos</string>
+    <string name="app_lock_timeout_5m">5 minutos</string>
+    <string name="app_lock_timeout_10m">10 minutos</string>
+    <string name="app_lock_timeout_1h">1 hora</string>
     <string name="settings_crash_reporting">Relatórios de falhas</string>
     <string name="settings_crash_reporting_description">Envie relatórios de falhas ao Google Firebase e ao rastreador de erros do próprio desenvolvedor para que os bugs sejam corrigidos. Nunca incluem seus endereços, e-mail ou dados de login. Pode ser desativado quando quiser.</string>
     <string name="settings_export_title">Exportar endereços</string>
@@ -269,7 +276,8 @@
     <string name="quick_mask_undone">Máscara eliminada</string>
     <string name="quick_mask_undo_failed">Não foi possível eliminar a máscara. Abra o FastMask e tente novamente.</string>
     <string name="quick_mask_undo_unconfirmed">Não foi possível confirmar a exclusão. A máscara pode já ter sumido — confira no FastMask.</string>
-    <string name="share_requires_sign_in">Entre no FastMask para criar uma máscara para este link.</string>
+    <string name="process_text_label">Abrir no FastMask</string>
+    <string name="share_requires_sign_in">Entre no FastMask para procurar ou criar uma máscara.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Processando…</string>
     <string name="state_expanded">Expandido</string>

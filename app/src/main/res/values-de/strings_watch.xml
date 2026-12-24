@@ -27,4 +27,8 @@
     <string name="watch_notification_rationale_title">Beobachtungshinweise aktivieren</string>
     <string name="watch_notification_rationale_message">Erlaube Benachrichtigungen, damit FastMask dich informiert, wenn eine beobachtete Maske neue E-Mails erhält.</string>
     <string name="settings_watch_interval_title">Prüfintervall</string>
+    <string name="watch_detail_notifications_paused_caption">Überwachungswarnungen pausiert · Benachrichtigungen aus · Zum Aktivieren tippen</string>
+    <string name="watch_detail_channel_muted_caption">Überwachungswarnungen pausiert · Kanal stummgeschaltet · Zum Aktivieren tippen</string>
+    <string name="watch_detail_demo_caption">Überwachungswarnungen erfordern ein Fastmail-Konto</string>
+    <string name="settings_watch_alerts_demo">Erfordert ein Fastmail-Konto</string>
 </resources>

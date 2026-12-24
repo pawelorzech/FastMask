@@ -4,6 +4,9 @@
     <string name="action_watch">Watch</string>
     <string name="action_watching">Watching</string>
     <string name="watch_detail_cadence_caption">Checking every %1$s in background · Change in Settings</string>
+    <string name="watch_detail_notifications_paused_caption">Watch alerts paused · Notifications off · Tap to enable</string>
+    <string name="watch_detail_channel_muted_caption">Watch alerts paused · Channel muted · Tap to enable</string>
+    <string name="watch_detail_demo_caption">Watch alerts require a Fastmail account</string>
     <string name="watch_interval_15m">15 minutes</string>
     <string name="watch_interval_30m">30 minutes</string>
     <string name="watch_interval_1h">1 hour</string>
@@ -26,5 +29,6 @@
     <string name="watch_disable_locked_title">Unlock FastMask to disable mask</string>
     <string name="watch_notification_rationale_title">Turn on watch alerts</string>
     <string name="watch_notification_rationale_message">Allow notifications so FastMask can alert you when a watched mask receives new mail.</string>
+    <string name="settings_watch_alerts_demo">Requires a Fastmail account</string>
     <string name="settings_watch_interval_title">Check interval</string>
 </resources>

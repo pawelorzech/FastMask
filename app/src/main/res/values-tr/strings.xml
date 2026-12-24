@@ -212,6 +212,13 @@
     <string name="settings_app_lock">Uygulama kilidi</string>
     <string name="settings_app_lock_description">Uygulamayı açarken kilit açma gerektir</string>
     <string name="settings_app_lock_unavailable">Önce sistem ayarlarında bir ekran kilidi veya parmak izi ayarlayın.</string>
+    <string name="settings_app_lock_timeout">Otomatik kilit zaman aşımı</string>
+    <string name="app_lock_timeout_immediate">Hemen</string>
+    <string name="app_lock_timeout_1m">1 dakika</string>
+    <string name="app_lock_timeout_2m">2 dakika</string>
+    <string name="app_lock_timeout_5m">5 dakika</string>
+    <string name="app_lock_timeout_10m">10 dakika</string>
+    <string name="app_lock_timeout_1h">1 saat</string>
     <string name="settings_crash_reporting">Çökme raporları</string>
     <string name="settings_crash_reporting_description">Hataların düzeltilebilmesi için çökme raporlarını Google Firebase\'e ve geliştiricinin kendi hata izleyicisine gönderin. Maskalarınız, e-postanız veya giriş bilgileriniz asla yer almaz. İstediğiniz zaman kapatabilirsiniz.</string>
     <string name="settings_export_title">Maskaları dışa aktar</string>
@@ -267,7 +274,8 @@
     <string name="quick_mask_undone">Maske silindi</string>
     <string name="quick_mask_undo_failed">Maske silinemedi. FastMask uygulamasını açıp tekrar deneyin.</string>
     <string name="quick_mask_undo_unconfirmed">Silme işlemi doğrulanamadı. Maske zaten silinmiş olabilir — FastMask\'te kontrol edin.</string>
-    <string name="share_requires_sign_in">Bu bağlantı için maske oluşturmak üzere FastMask hesabınıza giriş yapın.</string>
+    <string name="process_text_label">FastMask ile aç</string>
+    <string name="share_requires_sign_in">Maske aramak veya oluşturmak için FastMask hesabınıza giriş yapın.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">İşleniyor…</string>
     <string name="state_expanded">Genişletildi</string>

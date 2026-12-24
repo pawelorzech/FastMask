@@ -27,4 +27,8 @@
     <string name="watch_notification_rationale_title">تفعيل تنبيهات المراقبة</string>
     <string name="watch_notification_rationale_message">اسمح بالإشعارات ليتمكن FastMask من تنبيهك عند وصول بريد جديد إلى قناع مراقَب.</string>
     <string name="settings_watch_interval_title">فترة الفحص</string>
+    <string name="watch_detail_notifications_paused_caption">تنبيهات المراقبة متوقفة مؤقتًا · الإشعارات مغلقة · اضغط للتفعيل</string>
+    <string name="watch_detail_channel_muted_caption">تنبيهات المراقبة متوقفة مؤقتًا · القناة مكتومة · اضغط للتفعيل</string>
+    <string name="watch_detail_demo_caption">تتطلب تنبيهات المراقبة حساب Fastmail</string>
+    <string name="settings_watch_alerts_demo">يتطلب حساب Fastmail</string>
 </resources>

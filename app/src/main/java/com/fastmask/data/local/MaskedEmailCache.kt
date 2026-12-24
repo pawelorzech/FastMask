@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.security.MessageDigest
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -57,6 +58,8 @@ class MaskedEmailCache internal constructor(
 
     private val file: File get() = File(filesDirProvider(), FILE_NAME)
     private val tempFile: File get() = File(filesDirProvider(), TEMP_FILE_NAME)
+    private val freshnessFile: File get() = File(filesDirProvider(), FRESHNESS_FILE_NAME)
+    private val freshnessTempFile: File get() = File(filesDirProvider(), FRESHNESS_TEMP_FILE_NAME)
     private val legacyStagingDir: File get() = File(filesDirProvider(), LEGACY_STAGING_DIR)
 
     // Guards in-memory state transitions (generation/ticket checks, memoryCache updates,
@@ -82,12 +85,15 @@ class MaskedEmailCache internal constructor(
         val masksById: Map<String, MaskedEmail>,
         val generation: Long,
         val ticket: Long,
+        val snapshotTicket: Long,
+        val persistedSnapshotSha256: String?,
     )
 
     private class PendingWrite(
         val masks: List<MaskedEmail>,
         val owner: String,
-        val now: Instant,
+        val cachedAt: Instant,
+        val contentUpdatedAt: Instant,
         val generation: Long,
         val ticket: Long,
         val cachedMasks: CachedMasks,
@@ -95,10 +101,25 @@ class MaskedEmailCache internal constructor(
         val masksById: Map<String, MaskedEmail>,
     )
 
+    private class PendingFreshnessWrite(
+        val owner: String,
+        val validatedAt: Instant,
+        val jmapState: String?,
+        val snapshotTicket: Long,
+        val generation: Long,
+        val ticket: Long,
+    )
+
+    private sealed interface PendingDiskWork {
+        class Snapshot(val write: PendingWrite) : PendingDiskWork
+        class Freshness(val write: PendingFreshnessWrite) : PendingDiskWork
+    }
+
     @Volatile
     private var memoryCache: MemoryEntry? = null
 
     private var pendingWrite: PendingWrite? = null
+    private var pendingFreshnessWrite: PendingFreshnessWrite? = null
     private var writerJob: Job? = null
 
     private val _snapshotUpdates = MutableSharedFlow<Unit>(
@@ -131,9 +152,64 @@ class MaskedEmailCache internal constructor(
         val current = readWithState(owner)
         return fetch(current)
             .onSuccess { synced ->
-                publishAndEnqueue(synced.masks, owner, now, generation, ticket, synced.jmapState)
+                if (!synced.unchanged || current == null) {
+                    publishAndEnqueue(synced.masks, owner, now, generation, ticket, synced.jmapState)
+                } else {
+                    recordValidated(owner, now, generation, ticket)
+                }
             }
             .map { it.masks }
+    }
+
+    private fun recordValidated(
+        owner: String,
+        now: Instant,
+        generation: Long,
+        ticket: Long,
+    ) {
+        if (!guard.isCurrent(generation)) return
+        val updated = synchronized(stateLock) {
+            if (!guard.isCurrent(generation)) return@synchronized false
+            val current = memoryCache
+            if (current == null || current.owner != owner || current.generation != generation) {
+                return@synchronized false
+            }
+            if (!guard.claimWrite(ticket)) return@synchronized false
+            val nextValidatedAt = maxOf(current.masks.cachedAt, now)
+            val updatedMasks = current.masks.copy(cachedAt = nextValidatedAt)
+            memoryCache = MemoryEntry(
+                owner = current.owner,
+                fileLength = current.fileLength,
+                lastModified = current.lastModified,
+                masks = updatedMasks,
+                jmapState = current.jmapState,
+                masksById = current.masksById,
+                generation = generation,
+                ticket = ticket,
+                snapshotTicket = current.snapshotTicket,
+                persistedSnapshotSha256 = current.persistedSnapshotSha256,
+            )
+            // Only queue a freshness sidecar write when this snapshot is already persisted on disk
+            // or has a matching full snapshot write in flight that may persist it first.
+            val canPersistFreshness = current.persistedSnapshotSha256 != null ||
+                (pendingWrite != null && pendingWrite!!.ticket == current.snapshotTicket) ||
+                writerJob != null
+            if (canPersistFreshness) {
+                pendingFreshnessWrite = PendingFreshnessWrite(
+                    owner = owner,
+                    validatedAt = nextValidatedAt,
+                    jmapState = current.jmapState,
+                    snapshotTicket = current.snapshotTicket,
+                    generation = generation,
+                    ticket = ticket,
+                )
+                ensureWriterScheduledLocked()
+            }
+            true
+        }
+        if (updated) {
+            _snapshotUpdates.tryEmit(Unit)
+        }
     }
 
     private fun publishAndEnqueue(
@@ -145,23 +221,38 @@ class MaskedEmailCache internal constructor(
         jmapState: String?,
     ) {
         if (!guard.isCurrent(generation)) return
-        val cachedMasks = CachedMasks(masks = masks, cachedAt = now)
+        val cachedMasks = CachedMasks(masks = masks, cachedAt = now, contentUpdatedAt = now)
         val masksById = masks.associateBy { it.id }
         synchronized(stateLock) {
             if (!guard.isCurrent(generation)) return
             if (!guard.claimWrite(ticket)) return
-            enqueueLocked(masks, owner, now, generation, ticket, jmapState, cachedMasks, masksById)
+            enqueueLocked(
+                masks = masks,
+                owner = owner,
+                cachedAt = now,
+                contentUpdatedAt = now,
+                generation = generation,
+                ticket = ticket,
+                jmapState = jmapState,
+                cachedMasks = cachedMasks,
+                masksById = masksById,
+            )
         }
     }
 
     private fun enqueueLocked(
         masks: List<MaskedEmail>,
         owner: String,
-        now: Instant,
+        cachedAt: Instant,
+        contentUpdatedAt: Instant = cachedAt,
         generation: Long,
         ticket: Long,
         jmapState: String?,
-        cachedMasks: CachedMasks = CachedMasks(masks = masks, cachedAt = now),
+        cachedMasks: CachedMasks = CachedMasks(
+            masks = masks,
+            cachedAt = cachedAt,
+            contentUpdatedAt = contentUpdatedAt,
+        ),
         masksById: Map<String, MaskedEmail> = masks.associateBy { it.id },
     ) {
         memoryCache = MemoryEntry(
@@ -173,17 +264,21 @@ class MaskedEmailCache internal constructor(
             masksById = masksById,
             generation = generation,
             ticket = ticket,
+            snapshotTicket = ticket,
+            persistedSnapshotSha256 = null,
         )
         pendingWrite = PendingWrite(
             masks = masks,
             owner = owner,
-            now = now,
+            cachedAt = cachedAt,
+            contentUpdatedAt = contentUpdatedAt,
             generation = generation,
             ticket = ticket,
             cachedMasks = cachedMasks,
             jmapState = jmapState,
             masksById = masksById,
         )
+        pendingFreshnessWrite = null
         ensureWriterScheduledLocked()
         _snapshotUpdates.tryEmit(Unit)
     }
@@ -257,7 +352,15 @@ class MaskedEmailCache internal constructor(
                 val updated = transform(current.masks.masks) ?: return false
                 val ticket = guard.nextTicket()
                 if (!guard.claimWrite(ticket)) return false
-                enqueueLocked(updated, owner, current.masks.cachedAt, generation, ticket, current.jmapState)
+                enqueueLocked(
+                    masks = updated,
+                    owner = owner,
+                    cachedAt = current.masks.cachedAt,
+                    contentUpdatedAt = current.masks.contentUpdatedAt,
+                    generation = generation,
+                    ticket = ticket,
+                    jmapState = current.jmapState,
+                )
                 return true
             }
         }
@@ -270,7 +373,15 @@ class MaskedEmailCache internal constructor(
                     val updated = transform(current.masks.masks) ?: return false
                     val ticket = guard.nextTicket()
                     if (!guard.claimWrite(ticket)) return false
-                    enqueueLocked(updated, owner, current.masks.cachedAt, gen, ticket, current.jmapState)
+                    enqueueLocked(
+                        masks = updated,
+                        owner = owner,
+                        cachedAt = current.masks.cachedAt,
+                        contentUpdatedAt = current.masks.contentUpdatedAt,
+                        generation = gen,
+                        ticket = ticket,
+                        jmapState = current.jmapState,
+                    )
                     return true
                 }
                 gen
@@ -293,7 +404,15 @@ class MaskedEmailCache internal constructor(
                 val updated = transform(baseMasks.masks) ?: return false
                 val ticket = guard.nextTicket()
                 if (!guard.claimWrite(ticket)) return false
-                enqueueLocked(updated, owner, baseMasks.cachedAt, generation, ticket, baseJmapState)
+                enqueueLocked(
+                    masks = updated,
+                    owner = owner,
+                    cachedAt = baseMasks.cachedAt,
+                    contentUpdatedAt = baseMasks.contentUpdatedAt,
+                    generation = generation,
+                    ticket = ticket,
+                    jmapState = baseJmapState,
+                )
                 return true
             }
         }
@@ -312,23 +431,81 @@ class MaskedEmailCache internal constructor(
         val myJob = currentCoroutineContext()[Job]
         try {
             while (true) {
-                val next = synchronized(stateLock) {
+                val next: PendingDiskWork = synchronized(stateLock) {
                     if (writerJob !== myJob) return
-                    val candidate = pendingWrite
-                    if (candidate == null) {
-                        writerJob = null
-                        return
+                    val snapshot = pendingWrite
+                    if (snapshot != null) {
+                        pendingWrite = null
+                        PendingDiskWork.Snapshot(snapshot)
+                    } else {
+                        val freshness = pendingFreshnessWrite
+                        if (freshness != null) {
+                            pendingFreshnessWrite = null
+                            PendingDiskWork.Freshness(freshness)
+                        } else {
+                            writerJob = null
+                            return
+                        }
                     }
-                    pendingWrite = null
-                    candidate
                 }
-                writeToDisk(next)
+                when (next) {
+                    is PendingDiskWork.Snapshot -> writeToDisk(next.write)
+                    is PendingDiskWork.Freshness -> writeFreshnessToDisk(next.write)
+                }
             }
         } finally {
             synchronized(stateLock) {
                 if (writerJob === myJob) {
                     writerJob = null
                 }
+            }
+        }
+    }
+
+    private fun writeFreshnessToDisk(pending: PendingFreshnessWrite) {
+        synchronized(diskLock) {
+            val targetEntry = synchronized(stateLock) {
+                val superseded = !guard.isCurrent(pending.generation) ||
+                    (pendingWrite != null && pendingWrite!!.ticket > pending.ticket) ||
+                    (pendingFreshnessWrite != null && pendingFreshnessWrite!!.ticket > pending.ticket)
+                if (superseded) return@synchronized null
+                val current = memoryCache ?: return@synchronized null
+                if (
+                    current.generation != pending.generation ||
+                    current.owner != pending.owner ||
+                    current.snapshotTicket != pending.snapshotTicket ||
+                    current.jmapState != pending.jmapState ||
+                    current.persistedSnapshotSha256 == null
+                ) {
+                    return@synchronized null
+                }
+                current
+            } ?: return
+
+            val snapshotSha256 = targetEntry.persistedSnapshotSha256 ?: return
+            val target = file
+            if (
+                !target.exists() ||
+                target.length() != targetEntry.fileLength ||
+                target.lastModified() != targetEntry.lastModified
+            ) {
+                return
+            }
+
+            runCatching {
+                val bytes = MaskedEmailSnapshotCodec.encodeFreshness(
+                    CachedFreshness(
+                        owner = pending.owner,
+                        validatedAtEpochMs = pending.validatedAt.toEpochMilli(),
+                        snapshotSha256 = snapshotSha256,
+                        jmapState = pending.jmapState,
+                    ),
+                ).toByteArray(Charsets.UTF_8)
+                if (!guard.isCurrent(pending.generation)) {
+                    freshnessTempFile.delete()
+                    return
+                }
+                writeFileAtomically(freshnessFile, freshnessTempFile, bytes)
             }
         }
     }
@@ -343,10 +520,11 @@ class MaskedEmailCache internal constructor(
 
             runCatching {
                 val payload = MaskedEmailSnapshotCodec.payload(
-                    pending.masks,
-                    pending.owner,
-                    pending.now,
-                    pending.jmapState,
+                    masks = pending.masks,
+                    owner = pending.owner,
+                    now = pending.cachedAt,
+                    jmapState = pending.jmapState,
+                    contentUpdatedAt = pending.contentUpdatedAt,
                 )
                 val plaintext = MaskedEmailSnapshotCodec.encode(payload).toByteArray(Charsets.UTF_8)
                 val encrypted = crypto.encrypt(plaintext, AAD)
@@ -362,24 +540,35 @@ class MaskedEmailCache internal constructor(
                     val target = file
                     val length = target.length()
                     val modified = target.lastModified()
-                    synchronized(stateLock) {
+                    val snapshotSha256 = sha256Hex(encrypted)
+                    val shouldClearFreshness = synchronized(stateLock) {
                         val current = memoryCache
                         if (
                             guard.isCurrent(pending.generation) &&
                             current != null &&
                             current.generation == pending.generation &&
-                            current.ticket == pending.ticket
+                            current.snapshotTicket == pending.ticket
                         ) {
                             memoryCache = MemoryEntry(
                                 owner = pending.owner,
                                 fileLength = length,
                                 lastModified = modified,
-                                masks = pending.cachedMasks,
+                                masks = current.masks,
                                 jmapState = pending.jmapState,
                                 masksById = pending.masksById,
                                 generation = pending.generation,
-                                ticket = pending.ticket,
+                                ticket = current.ticket,
+                                snapshotTicket = current.snapshotTicket,
+                                persistedSnapshotSha256 = snapshotSha256,
                             )
+                        }
+                        pendingFreshnessWrite == null &&
+                            (current == null || current.ticket <= pending.ticket)
+                    }
+                    if (shouldClearFreshness) {
+                        runCatching {
+                            freshnessFile.delete()
+                            freshnessTempFile.delete()
                         }
                     }
                 }
@@ -444,8 +633,9 @@ class MaskedEmailCache internal constructor(
                 if (snapshot.owner != owner) {
                     return@synchronized null
                 }
+                val snapshotSha256 = sha256Hex(rawBytes)
                 val result = CachedSnapshotState(
-                    masks = snapshot.masks,
+                    masks = applyFreshnessLocked(snapshot.masks, owner, snapshotSha256, snapshot.jmapState),
                     jmapState = snapshot.jmapState,
                 )
                 val masksById = result.masks.masks.associateBy { it.id }
@@ -460,6 +650,8 @@ class MaskedEmailCache internal constructor(
                             masksById = masksById,
                             generation = generation,
                             ticket = READ_TICKET,
+                            snapshotTicket = READ_TICKET,
+                            persistedSnapshotSha256 = snapshotSha256,
                         )
                     }
                 }
@@ -486,21 +678,22 @@ class MaskedEmailCache internal constructor(
                 }
                 return@synchronized null
             }
-            val migrated = runCatching {
+            val migratedEncrypted = runCatching {
                 val encrypted = crypto.encrypt(legacyBytes, AAD)
-                if (!writeFileAtomically(target, tempFile, encrypted)) return@runCatching false
+                if (!writeFileAtomically(target, tempFile, encrypted)) return@runCatching null
                 val verified = crypto.decrypt(target.readBytes(), AAD)
-                verified.contentEquals(legacyBytes)
-            }.getOrDefault(false)
+                if (verified.contentEquals(legacyBytes)) encrypted else null
+            }.getOrNull()
 
             val result = CachedSnapshotState(
-                masks = snapshot.masks,
+                masks = applyFreshnessLocked(snapshot.masks, owner, sha256Hex(rawBytes), snapshot.jmapState),
                 jmapState = snapshot.jmapState,
             )
-            if (migrated) {
+            if (migratedEncrypted != null) {
                 runCatching { legacyStagingDir.deleteRecursively() }
                 val newLength = target.length()
                 val newModified = target.lastModified()
+                val migratedSha256 = sha256Hex(migratedEncrypted)
                 val masksById = result.masks.masks.associateBy { it.id }
                 synchronized(stateLock) {
                     if (guard.isCurrent(generation) && memoryCache === entryBeforeRead) {
@@ -513,6 +706,8 @@ class MaskedEmailCache internal constructor(
                             masksById = masksById,
                             generation = generation,
                             ticket = READ_TICKET,
+                            snapshotTicket = READ_TICKET,
+                            persistedSnapshotSha256 = migratedSha256,
                         )
                     }
                 }
@@ -520,6 +715,38 @@ class MaskedEmailCache internal constructor(
             result
         }.getOrNull()
     }
+
+    private fun applyFreshnessLocked(
+        masks: CachedMasks,
+        owner: String,
+        snapshotSha256: String,
+        jmapState: String?,
+    ): CachedMasks {
+        val validatedAt = readFreshnessLocked(owner, snapshotSha256, jmapState) ?: return masks
+        return if (validatedAt.isAfter(masks.cachedAt)) {
+            masks.copy(cachedAt = validatedAt)
+        } else {
+            masks
+        }
+    }
+
+    private fun readFreshnessLocked(
+        owner: String,
+        snapshotSha256: String,
+        jmapState: String?,
+    ): Instant? = runCatching {
+        val target = freshnessFile
+        if (!target.exists()) return@runCatching null
+        val decoded = MaskedEmailSnapshotCodec.decodeFreshness(target.readText(Charsets.UTF_8))
+        if (
+            decoded.owner != owner ||
+            decoded.snapshotSha256 != snapshotSha256 ||
+            decoded.jmapState != jmapState
+        ) {
+            return@runCatching null
+        }
+        Instant.ofEpochMilli(decoded.validatedAtEpochMs)
+    }.getOrNull()
 
     fun peekMemory(id: String): MaskedEmail? = memoryCache?.masksById?.get(id)
 
@@ -530,12 +757,15 @@ class MaskedEmailCache internal constructor(
                 guard.advance()
                 memoryCache = null
                 pendingWrite = null
+                pendingFreshnessWrite = null
                 jobToCancel = writerJob
                 writerJob = null
             }
             runCatching {
                 file.delete()
                 tempFile.delete()
+                freshnessFile.delete()
+                freshnessTempFile.delete()
                 legacyStagingDir.deleteRecursively()
             }
         }
@@ -557,10 +787,24 @@ class MaskedEmailCache internal constructor(
     internal companion object {
         const val FILE_NAME = "masked_emails_cache.bin"
         const val TEMP_FILE_NAME = "masked_emails_cache.bin.tmp"
+        const val FRESHNESS_FILE_NAME = "masked_emails_cache.freshness.json"
+        const val FRESHNESS_TEMP_FILE_NAME = "masked_emails_cache.freshness.json.tmp"
         const val LEGACY_STAGING_DIR = "cache_staging"
         private const val UNWRITTEN_FILE_STAT = -1L
         private const val READ_TICKET = 0L
         private val AAD = "com.fastmask.masked_email_cache.v1".toByteArray(Charsets.UTF_8)
+        private val HEX_CHARS = "0123456789abcdef".toCharArray()
+
+        private fun sha256Hex(bytes: ByteArray): String {
+            val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+            val chars = CharArray(digest.size * 2)
+            for (i in digest.indices) {
+                val value = digest[i].toInt() and 0xFF
+                chars[i * 2] = HEX_CHARS[value ushr 4]
+                chars[i * 2 + 1] = HEX_CHARS[value and 0x0F]
+            }
+            return String(chars)
+        }
     }
 }
 
@@ -572,6 +816,7 @@ internal data class CachedSnapshotState(
 internal data class SyncedMasks(
     val masks: List<MaskedEmail>,
     val jmapState: String?,
+    val unchanged: Boolean = false,
 )
 
 internal class DecodedSnapshot(
@@ -593,12 +838,14 @@ internal object MaskedEmailSnapshotCodec {
         owner: String?,
         now: Instant,
         jmapState: String? = null,
+        contentUpdatedAt: Instant = now,
     ): CachedSnapshot =
         CachedSnapshot(
             cachedAtEpochMs = now.toEpochMilli(),
             owner = owner,
             masks = masks.map { it.toCached() },
             jmapState = jmapState,
+            contentUpdatedAtEpochMs = contentUpdatedAt.takeIf { it != now }?.toEpochMilli(),
         )
 
     fun encode(payload: CachedSnapshot): String =
@@ -607,22 +854,42 @@ internal object MaskedEmailSnapshotCodec {
     fun decode(text: String): DecodedSnapshot =
         decoded(json.decodeFromString(CachedSnapshot.serializer(), text))
 
-    private fun decoded(payload: CachedSnapshot): DecodedSnapshot = DecodedSnapshot(
-        owner = payload.owner,
-        masks = CachedMasks(
-            masks = payload.masks.map { it.toDomain() },
-            cachedAt = Instant.ofEpochMilli(payload.cachedAtEpochMs),
-        ),
-        jmapState = payload.jmapState,
-    )
+    fun encodeFreshness(freshness: CachedFreshness): String =
+        json.encodeToString(CachedFreshness.serializer(), freshness)
+
+    fun decodeFreshness(text: String): CachedFreshness =
+        json.decodeFromString(CachedFreshness.serializer(), text)
+
+    private fun decoded(payload: CachedSnapshot): DecodedSnapshot {
+        val cachedAt = Instant.ofEpochMilli(payload.cachedAtEpochMs)
+        val contentUpdatedAt = payload.contentUpdatedAtEpochMs?.let(Instant::ofEpochMilli) ?: cachedAt
+        return DecodedSnapshot(
+            owner = payload.owner,
+            masks = CachedMasks(
+                masks = payload.masks.map { it.toDomain() },
+                cachedAt = cachedAt,
+                contentUpdatedAt = contentUpdatedAt,
+            ),
+            jmapState = payload.jmapState,
+        )
+    }
 }
 
-// `owner` and `jmapState` are optional so snapshots written by older builds still deserialize.
+// `owner`, `jmapState`, and `contentUpdatedAtEpochMs` are optional so snapshots written by older builds still deserialize.
 @Serializable
 internal data class CachedSnapshot(
     val cachedAtEpochMs: Long,
     val owner: String? = null,
     val masks: List<CachedMask>,
+    val jmapState: String? = null,
+    val contentUpdatedAtEpochMs: Long? = null,
+)
+
+@Serializable
+internal data class CachedFreshness(
+    val owner: String,
+    val validatedAtEpochMs: Long,
+    val snapshotSha256: String,
     val jmapState: String? = null,
 )
 

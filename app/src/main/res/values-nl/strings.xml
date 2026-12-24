@@ -212,6 +212,13 @@
     <string name="settings_app_lock">App-vergrendeling</string>
     <string name="settings_app_lock_description">Vereist ontgrendeling bij openen van de app</string>
     <string name="settings_app_lock_unavailable">Stel eerst een schermvergrendeling of vingerafdruk in via systeeminstellingen.</string>
+    <string name="settings_app_lock_timeout">Time-out automatisch vergrendelen</string>
+    <string name="app_lock_timeout_immediate">Direct</string>
+    <string name="app_lock_timeout_1m">1 minuut</string>
+    <string name="app_lock_timeout_2m">2 minuten</string>
+    <string name="app_lock_timeout_5m">5 minuten</string>
+    <string name="app_lock_timeout_10m">10 minuten</string>
+    <string name="app_lock_timeout_1h">1 uur</string>
     <string name="settings_crash_reporting">Crashrapporten</string>
     <string name="settings_crash_reporting_description">Stuur crashrapporten naar Google Firebase en naar de eigen foutentracker van de ontwikkelaar zodat bugs worden opgelost. Bevat nooit je maskers, e-mailadres of inloggegevens. Altijd uit te zetten.</string>
     <string name="settings_export_title">Maskers exporteren</string>
@@ -267,7 +274,8 @@
     <string name="quick_mask_undone">Masker verwijderd</string>
     <string name="quick_mask_undo_failed">Kan het masker niet verwijderen. Open FastMask en probeer het opnieuw.</string>
     <string name="quick_mask_undo_unconfirmed">Verwijderen kon niet worden bevestigd. Het masker is mogelijk al weg — controleer het in FastMask.</string>
-    <string name="share_requires_sign_in">Meld u aan bij FastMask om een masker voor deze link te maken.</string>
+    <string name="process_text_label">Openen in FastMask</string>
+    <string name="share_requires_sign_in">Meld u aan bij FastMask om een masker te zoeken of te maken.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Bezig…</string>
     <string name="state_expanded">Uitgevouwen</string>

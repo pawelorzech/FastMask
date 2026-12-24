@@ -27,4 +27,8 @@
     <string name="watch_notification_rationale_title">Włącz powiadomienia obserwowania</string>
     <string name="watch_notification_rationale_message">Zezwól na powiadomienia, aby FastMask mógł informować Cię o nowych wiadomościach na obserwowanych maskach.</string>
     <string name="settings_watch_interval_title">Częstotliwość sprawdzania</string>
+    <string name="watch_detail_notifications_paused_caption">Alerty obserwowania wstrzymane · Powiadomienia wyłączone · Dotknij, aby włączyć</string>
+    <string name="watch_detail_channel_muted_caption">Alerty obserwowania wstrzymane · Kanał wyciszony · Dotknij, aby włączyć</string>
+    <string name="watch_detail_demo_caption">Alerty obserwowania wymagają konta Fastmail</string>
+    <string name="settings_watch_alerts_demo">Wymaga konta Fastmail</string>
 </resources>

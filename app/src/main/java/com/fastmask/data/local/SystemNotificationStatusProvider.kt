@@ -37,14 +37,14 @@ class SystemNotificationStatusProvider @Inject constructor(
         )
         val systemManager = context.getSystemService(NotificationManager::class.java)
         val quickMaskChannelEnabled = systemManager.isChannelEnabled(QuickMaskChannel.id)
-        val watchedMaskChannelEnabled = systemManager.isChannelEnabled(WATCH_ACTIVITY_CHANNEL_ID)
+        val watchChannelEnabled = systemManager.isChannelEnabled(WATCH_ACTIVITY_CHANNEL_ID)
         return NotificationStatus(
             canPost = canPost,
             notificationsEnabled = notificationsEnabled,
             postPermissionGranted = postPermissionGranted,
             requiresRuntimePermission = requiresRuntimePermission,
             quickMaskChannelEnabled = quickMaskChannelEnabled,
-            watchedMaskChannelEnabled = watchedMaskChannelEnabled,
+            watchChannelEnabled = watchChannelEnabled,
         )
     }
 

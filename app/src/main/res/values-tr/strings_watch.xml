@@ -27,4 +27,8 @@
     <string name="watch_notification_rationale_title">İzleme uyarılarını aç</string>
     <string name="watch_notification_rationale_message">İzlenen bir maskeye yeni e-posta geldiğinde FastMask uygulamasının sizi uyarabilmesi için bildirimlere izin verin.</string>
     <string name="settings_watch_interval_title">Kontrol aralığı</string>
+    <string name="watch_detail_notifications_paused_caption">İzleme uyarıları duraklatıldı · Bildirimler kapalı · Etkinleştirmek için dokunun</string>
+    <string name="watch_detail_channel_muted_caption">İzleme uyarıları duraklatıldı · Kanal sessize alındı · Etkinleştirmek için dokunun</string>
+    <string name="watch_detail_demo_caption">İzleme uyarıları için Fastmail hesabı gerekir</string>
+    <string name="settings_watch_alerts_demo">Fastmail hesabı gerekir</string>
 </resources>

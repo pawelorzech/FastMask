@@ -27,4 +27,8 @@
     <string name="watch_notification_rationale_title">Attiva gli avvisi di monitoraggio</string>
     <string name="watch_notification_rationale_message">Consenti le notifiche affinché FastMask possa avvisarti quando una maschera monitorata riceve nuove email.</string>
     <string name="settings_watch_interval_title">Intervallo di controllo</string>
+    <string name="watch_detail_notifications_paused_caption">Avvisi di monitoraggio in pausa · Notifiche disattivate · Tocca per attivare</string>
+    <string name="watch_detail_channel_muted_caption">Avvisi di monitoraggio in pausa · Canale silenziato · Tocca per attivare</string>
+    <string name="watch_detail_demo_caption">Gli avvisi di monitoraggio richiedono un account Fastmail</string>
+    <string name="settings_watch_alerts_demo">Richiede un account Fastmail</string>
 </resources>

@@ -3,6 +3,7 @@ package com.fastmask.ui.settings
 import com.fastmask.R
 import com.fastmask.domain.analytics.MonetizationEvent
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.ProStatus
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.NotificationStatus
@@ -478,7 +479,7 @@ class SettingsViewModelTest {
             postPermissionGranted = true,
             requiresRuntimePermission = true,
             quickMaskChannelEnabled = false,
-            watchedMaskChannelEnabled = true,
+            watchChannelEnabled = true,
         )
         val vm = viewModel()
         collectUiState(vm)
@@ -501,7 +502,7 @@ class SettingsViewModelTest {
             postPermissionGranted = true,
             requiresRuntimePermission = true,
             quickMaskChannelEnabled = true,
-            watchedMaskChannelEnabled = false,
+            watchChannelEnabled = false,
         )
         val vm = viewModel()
         collectUiState(vm)
@@ -524,7 +525,7 @@ class SettingsViewModelTest {
             postPermissionGranted = true,
             requiresRuntimePermission = true,
             quickMaskChannelEnabled = false,
-            watchedMaskChannelEnabled = false,
+            watchChannelEnabled = false,
         )
         val vm = viewModel()
         collectUiState(vm)
@@ -540,7 +541,7 @@ class SettingsViewModelTest {
 
         notificationStatusProvider.status = notificationStatusProvider.status.copy(
             quickMaskChannelEnabled = true,
-            watchedMaskChannelEnabled = true,
+            watchChannelEnabled = true,
         )
         vm.onAction(SettingsAction.RefreshNotifications)
         advanceUntilIdle()
@@ -811,5 +812,39 @@ class SettingsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(true), widgetSetting.setCalls)
+    }
+
+    @Test
+    fun `demo mode ignores NotificationsClicked when watch channel is muted`() = runTest {
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = true,
+            notificationsEnabled = true,
+            postPermissionGranted = true,
+            requiresRuntimePermission = true,
+            watchChannelEnabled = false,
+        )
+        val demoVm = viewModel(FakeSessionRepository(initial = Session.DEMO))
+        collectUiState(demoVm)
+        advanceUntilIdle()
+
+        demoVm.onAction(SettingsAction.NotificationsClicked(shouldShowRationale = false))
+        advanceUntilIdle()
+
+        assertNull(withTimeoutOrNull(1) { demoVm.events.first() })
+    }
+
+    @Test
+    fun `selecting app lock timeout persists and updates ui state`() = runTest {
+        appLockSetting.enabled = true
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+        assertEquals(AppLockTimeout.IMMEDIATE, vm.uiState.value.appLockTimeout)
+
+        vm.onAction(SettingsAction.SelectAppLockTimeout(AppLockTimeout.FIVE_MINUTES))
+        advanceUntilIdle()
+
+        assertEquals(listOf(AppLockTimeout.FIVE_MINUTES), appLockSetting.setTimeoutCalls)
+        assertEquals(AppLockTimeout.FIVE_MINUTES, vm.uiState.value.appLockTimeout)
     }
 }

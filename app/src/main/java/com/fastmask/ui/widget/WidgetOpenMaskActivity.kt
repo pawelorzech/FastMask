@@ -11,13 +11,12 @@ import com.fastmask.quickmask.QuickMaskNonceStore
 import com.fastmask.quickmask.createAppLaunchIntent
 import com.fastmask.quickmask.createOpenCreateLaunchIntent
 import com.fastmask.quickmask.createOpenDetailLaunchIntent
-import com.fastmask.quickmask.createOpenSettingsLaunchIntent
 import com.fastmask.quickmask.createOpenSignInLaunchIntent
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
 /**
- * Invisible, unexported hop from the widget into the app, custom mask creation, Settings, sign-in,
+ * Invisible, unexported hop from the widget into the app, custom mask creation, sign-in,
  * or a row's detail screen. The one-time nonce is issued at tap time from the store
  * [com.fastmask.MainActivity] validates against, and an activity started by the tap may start the
  * next one (a broadcast callback may not reliably).
@@ -36,7 +35,6 @@ class WidgetOpenMaskActivity : ComponentActivity() {
     }
 
     internal companion object {
-        private const val EXTRA_OPEN_SETTINGS = "open_settings"
         private const val EXTRA_OPEN_CREATE = "open_create"
         private const val EXTRA_OPEN_SIGN_IN = "open_sign_in"
 
@@ -47,9 +45,6 @@ class WidgetOpenMaskActivity : ComponentActivity() {
         ): Intent {
             if (incoming?.getBooleanExtra(EXTRA_OPEN_CREATE, false) == true) {
                 return createOpenCreateLaunchIntent(context, nonceStore.issue())
-            }
-            if (incoming?.getBooleanExtra(EXTRA_OPEN_SETTINGS, false) == true) {
-                return createOpenSettingsLaunchIntent(context, nonceStore.issue())
             }
             if (incoming?.getBooleanExtra(EXTRA_OPEN_SIGN_IN, false) == true) {
                 return createOpenSignInLaunchIntent(context, nonceStore.issue())
@@ -67,12 +62,6 @@ class WidgetOpenMaskActivity : ComponentActivity() {
             Intent(context, WidgetOpenMaskActivity::class.java)
                 .setData(Uri.Builder().scheme("fastmask").authority("widget-mask").appendPath(maskId.orEmpty()).build())
                 .putExtra(EXTRA_QUICK_MASK_ID, maskId)
-
-        /** Distinct hop intent that issues a one-time nonce to open FastMask Settings. */
-        fun settingsIntent(context: Context): Intent =
-            Intent(context, WidgetOpenMaskActivity::class.java)
-                .setData(Uri.Builder().scheme("fastmask").authority("widget-settings").build())
-                .putExtra(EXTRA_OPEN_SETTINGS, true)
 
         /** Distinct hop intent that issues a one-time nonce to open the expanded custom mask form. */
         fun createMaskIntent(context: Context): Intent =

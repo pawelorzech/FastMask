@@ -27,4 +27,8 @@
     <string name="watch_notification_rationale_title">監視通知をオンにする</string>
     <string name="watch_notification_rationale_message">監視中のマスクに新しいメールが届いたときに FastMask が通知できるよう、通知を許可してください。</string>
     <string name="settings_watch_interval_title">確認間隔</string>
+    <string name="watch_detail_notifications_paused_caption">監視アラート一時停止中 · 通知オフ · タップして有効化</string>
+    <string name="watch_detail_channel_muted_caption">監視アラート一時停止中 · チャンネルがミュート中 · タップして有効化</string>
+    <string name="watch_detail_demo_caption">監視アラートには Fastmail アカウントが必要です</string>
+    <string name="settings_watch_alerts_demo">Fastmail アカウントが必要です</string>
 </resources>

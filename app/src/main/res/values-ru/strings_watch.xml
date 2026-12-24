@@ -27,4 +27,8 @@
     <string name="watch_notification_rationale_title">Включить оповещения отслеживания</string>
     <string name="watch_notification_rationale_message">Разрешите уведомления, чтобы FastMask мог сообщать о новых письмах на отслеживаемых масках.</string>
     <string name="settings_watch_interval_title">Интервал проверки</string>
+    <string name="watch_detail_notifications_paused_caption">Оповещения отслеживания приостановлены · Уведомления выключены · Нажмите, чтобы включить</string>
+    <string name="watch_detail_channel_muted_caption">Оповещения отслеживания приостановлены · Канал отключён · Нажмите, чтобы включить</string>
+    <string name="watch_detail_demo_caption">Для оповещений отслеживания требуется аккаунт Fastmail</string>
+    <string name="settings_watch_alerts_demo">Требуется аккаунт Fastmail</string>
 </resources>

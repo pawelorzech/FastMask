@@ -9,6 +9,7 @@ import com.fastmask.domain.analytics.MonetizationAnalytics
 import com.fastmask.domain.analytics.MonetizationEvent
 import com.fastmask.domain.crash.CrashReportingSetting
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.ProFeature
 import com.fastmask.domain.model.Session
@@ -83,10 +84,10 @@ class SettingsViewModel @Inject constructor(
         val selectedLanguage: Language?,
     )
 
+    private val initialNotificationStatus = notificationStatusProvider.currentStatus().toSettingsNotificationStatus()
+
     private val _localState = MutableStateFlow(
-        SettingsLocalState(
-            notificationStatus = notificationStatusProvider.currentStatus().toSettingsNotificationStatus(),
-        ),
+        SettingsLocalState(notificationStatus = initialNotificationStatus),
     )
 
     private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
@@ -103,17 +104,11 @@ class SettingsViewModel @Inject constructor(
         widgetSetting.showAddresses.map<Boolean, Boolean?> { it }.onStart { emit(null) },
         crashReportingSetting.enabled.map<Boolean, Boolean?> { it }.onStart { emit(null) },
         languageSetting.language.onStart { emit(null) },
-    ) { accent, appLockEnabled, widgetShowAddresses, crashReportingEnabled, selectedLanguage ->
-        PreferencesSnapshot(
-            accent = accent,
-            appLockEnabled = appLockEnabled,
-            widgetShowAddresses = widgetShowAddresses,
-            crashReportingEnabled = crashReportingEnabled,
-            selectedLanguage = selectedLanguage,
-        )
-    }
+        ::PreferencesSnapshot,
+    )
 
     private data class InteractionsSnapshot(
+        val appLockTimeout: AppLockTimeout,
         val swipeStartToEnd: SwipeAction,
         val swipeEndToStart: SwipeAction,
         val watchInterval: WatchInterval,
@@ -121,18 +116,13 @@ class SettingsViewModel @Inject constructor(
     )
 
     private val interactionsFlow: Flow<InteractionsSnapshot> = combine(
+        appLockSetting.appLockTimeout.onStart { emit(AppLockTimeout.DEFAULT) },
         swipeActionSetting.swipeStartToEnd.onStart { emit(SwipeAction.DEFAULT_START_TO_END) },
         swipeActionSetting.swipeEndToStart.onStart { emit(SwipeAction.DEFAULT_END_TO_START) },
         watchSettings.checkInterval.onStart { emit(WatchInterval.DEFAULT) },
         watchedMasksRepository.watchedIds.map { it.size }.onStart { emit(0) },
-    ) { startToEnd, endToStart, watchInterval, watchedCount ->
-        InteractionsSnapshot(
-            swipeStartToEnd = startToEnd,
-            swipeEndToStart = endToStart,
-            watchInterval = watchInterval,
-            watchedCount = watchedCount,
-        )
-    }
+        ::InteractionsSnapshot,
+    )
 
     val uiState: StateFlow<SettingsUiState> = combine(
         sessionRepository.session,
@@ -146,6 +136,7 @@ class SettingsViewModel @Inject constructor(
             isPro = proStatus.isPro,
             accent = prefs.accent.shownFor(proStatus),
             appLockEnabled = prefs.appLockEnabled,
+            appLockTimeout = interactions.appLockTimeout,
             widgetShowAddresses = prefs.widgetShowAddresses,
             swipeStartToEnd = interactions.swipeStartToEnd,
             swipeEndToStart = interactions.swipeEndToStart,
@@ -164,7 +155,7 @@ class SettingsViewModel @Inject constructor(
         initialValue = SettingsUiState(
             isDemo = sessionRepository.session.value.isDemo,
             isPro = proRepository.proStatus.value.isPro,
-            notificationStatus = notificationStatusProvider.currentStatus().toSettingsNotificationStatus(),
+            notificationStatus = initialNotificationStatus,
         ),
     )
 
@@ -176,6 +167,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsAction.SelectAccent -> onAccentSelected(action.accent)
             SettingsAction.UnlockColors -> hasPro(ProFeature.ACCENT)
             is SettingsAction.ToggleAppLock -> onAppLockToggled(action.enabled)
+            is SettingsAction.SelectAppLockTimeout -> writeSetting { appLockSetting.setAppLockTimeout(action.timeout) }
             is SettingsAction.ToggleCrashReporting -> writeSetting { crashReportingSetting.setEnabled(action.enabled) }
             SettingsAction.RequestExport -> onExportClick()
             SettingsAction.ConfirmExport -> onExportConfirmed()
@@ -236,14 +228,10 @@ class SettingsViewModel @Inject constructor(
             val status = notificationStatusProvider.currentStatus()
             _localState.update { it.copy(notificationStatus = status.toSettingsNotificationStatus()) }
             when (resolveNotificationAction(status, shouldShowRationale)) {
-                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION -> {
-                    _localState.update {
-                        it.copy(pendingNotificationRationale = NotificationRationaleAction.REQUEST_PERMISSION)
-                    }
-                }
-                QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS -> {
+                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION ->
+                    _localState.update { it.copy(pendingNotificationRationale = NotificationRationaleAction.REQUEST_PERMISSION) }
+                QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
                     _events.send(SettingsEvent.OpenNotificationSettings)
-                }
             }
         }
     }
@@ -295,9 +283,9 @@ class SettingsViewModel @Inject constructor(
 
     private fun NotificationStatus.toSettingsNotificationStatus(): SettingsNotificationStatus = when {
         !canPost -> SettingsNotificationStatus.APP_OFF
-        quickMaskChannelEnabled && watchedMaskChannelEnabled -> SettingsNotificationStatus.ALL_ON
+        quickMaskChannelEnabled && watchChannelEnabled -> SettingsNotificationStatus.ALL_ON
         quickMaskChannelEnabled -> SettingsNotificationStatus.QUICK_MASK_ONLY
-        watchedMaskChannelEnabled -> SettingsNotificationStatus.WATCHED_ALERTS_ONLY
+        watchChannelEnabled -> SettingsNotificationStatus.WATCHED_ALERTS_ONLY
         else -> SettingsNotificationStatus.CHANNELS_OFF
     }
 

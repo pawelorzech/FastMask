@@ -10,6 +10,7 @@ import com.fastmask.testutil.FakeSessionRepository
 import java.io.IOException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -137,6 +138,17 @@ class QuickMaskCreatorTest {
 
         assertEquals(false, creator(repo = repo).undo("created"))
         assertEquals(1, repo.destroyCalls)
+    }
+
+    @Test
+    fun `undo refuses signed out and demo sessions without destroying any mask`() = runTest {
+        val signedOutRepo = FakeMaskedEmailRepository()
+        val demoRepo = FakeMaskedEmailRepository()
+
+        assertFalse(creator(repo = signedOutRepo, session = Session.SIGNED_OUT).undo("created"))
+        assertFalse(creator(repo = demoRepo, session = Session.DEMO).undo("created"))
+        assertEquals(0, signedOutRepo.destroyCalls)
+        assertEquals(0, demoRepo.destroyCalls)
     }
 
     // --- post-unlock creation -----------------------------------------------

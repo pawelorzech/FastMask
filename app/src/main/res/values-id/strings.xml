@@ -212,6 +212,13 @@
     <string name="settings_app_lock">Kunci aplikasi</string>
     <string name="settings_app_lock_description">Perlu dibuka saat membuka aplikasi</string>
     <string name="settings_app_lock_unavailable">Atur kunci layar atau sidik jari di pengaturan sistem terlebih dahulu.</string>
+    <string name="settings_app_lock_timeout">Batas waktu kunci otomatis</string>
+    <string name="app_lock_timeout_immediate">Segera</string>
+    <string name="app_lock_timeout_1m">1 menit</string>
+    <string name="app_lock_timeout_2m">2 menit</string>
+    <string name="app_lock_timeout_5m">5 menit</string>
+    <string name="app_lock_timeout_10m">10 menit</string>
+    <string name="app_lock_timeout_1h">1 jam</string>
     <string name="settings_crash_reporting">Laporan kerusakan</string>
     <string name="settings_crash_reporting_description">Kirim laporan kerusakan ke Google Firebase dan pelacak error milik pengembang agar bug bisa diperbaiki. Tidak pernah memuat topeng, e-mail, atau data login Anda. Bisa dimatikan kapan saja.</string>
     <string name="settings_export_title">Ekspor topeng</string>
@@ -265,7 +272,8 @@
     <string name="quick_mask_undone">Email tersamar dihapus</string>
     <string name="quick_mask_undo_failed">Tidak dapat menghapus email tersamar. Buka FastMask lalu coba lagi.</string>
     <string name="quick_mask_undo_unconfirmed">Penghapusan tidak dapat dikonfirmasi. Masker mungkin sudah terhapus — periksa di FastMask.</string>
-    <string name="share_requires_sign_in">Masuk ke FastMask untuk membuat alamat tersamar bagi tautan ini.</string>
+    <string name="process_text_label">Buka di FastMask</string>
+    <string name="share_requires_sign_in">Masuk ke FastMask untuk mencari atau membuat alamat tersamar.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Memproses…</string>
     <string name="state_expanded">Diperluas</string>

@@ -124,11 +124,16 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Keep MainActivity standard: a share must start a fresh instance
-                 so the biometric gate is re-evaluated; singleTop/singleTask
-                 could deliver into an Activity whose lock state was decided earlier. -->
+            <!-- Keep MainActivity standard: a share or text-selection action must start a fresh
+                 instance so the biometric gate is re-evaluated; singleTop/singleTask could deliver
+                 into an Activity whose lock state was decided earlier. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter android:label="@string/process_text_label">
+                <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>

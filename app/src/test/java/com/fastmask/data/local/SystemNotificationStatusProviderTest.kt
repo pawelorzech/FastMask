@@ -13,7 +13,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -27,9 +27,9 @@ class SystemNotificationStatusProviderTest {
     @Before
     fun setUp() {
         app = ApplicationProvider.getApplicationContext()
-        manager = app.getSystemService(NotificationManager::class.java)
-        Shadows.shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        Shadows.shadowOf(manager).setNotificationsEnabled(true)
+        manager = app.getSystemService(NotificationManager::class.java)!!
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        shadowOf(manager).setNotificationsEnabled(true)
         manager.deleteNotificationChannel(QuickMaskChannel.id)
         manager.deleteNotificationChannel(WATCH_ACTIVITY_CHANNEL_ID)
         provider = SystemNotificationStatusProvider(app)
@@ -41,7 +41,8 @@ class SystemNotificationStatusProviderTest {
 
         assertTrue(status.canPost)
         assertTrue(status.quickMaskChannelEnabled)
-        assertTrue(status.watchedMaskChannelEnabled)
+        assertTrue(status.watchChannelEnabled)
+        assertTrue(status.canPostWatchAlerts)
     }
 
     @Test
@@ -57,23 +58,25 @@ class SystemNotificationStatusProviderTest {
 
         assertTrue(status.canPost)
         assertFalse(status.quickMaskChannelEnabled)
-        assertTrue(status.watchedMaskChannelEnabled)
+        assertTrue(status.watchChannelEnabled)
+        assertTrue(status.canPostWatchAlerts)
     }
 
     @Test
-    fun `blocking watched mask channel is reported while app permission stays granted`() {
+    fun `IMPORTANCE_NONE on watch channel disables watch alerts while keeping Quick Mask canPost true`() {
         manager.createNotificationChannel(
             NotificationChannel(QuickMaskChannel.id, "Quick Mask", NotificationManager.IMPORTANCE_HIGH),
         )
         manager.createNotificationChannel(
-            NotificationChannel(WATCH_ACTIVITY_CHANNEL_ID, "Watched alerts", NotificationManager.IMPORTANCE_NONE),
+            NotificationChannel(WATCH_ACTIVITY_CHANNEL_ID, "Watched mask alerts", NotificationManager.IMPORTANCE_NONE),
         )
 
         val status = provider.currentStatus()
 
-        assertTrue(status.canPost)
+        assertTrue("App-level Quick Mask canPost must stay isolated", status.canPost)
         assertTrue(status.quickMaskChannelEnabled)
-        assertFalse(status.watchedMaskChannelEnabled)
+        assertFalse(status.watchChannelEnabled)
+        assertFalse(status.canPostWatchAlerts)
     }
 
     @Test
@@ -89,6 +92,35 @@ class SystemNotificationStatusProviderTest {
 
         assertTrue(status.canPost)
         assertFalse(status.quickMaskChannelEnabled)
-        assertFalse(status.watchedMaskChannelEnabled)
+        assertFalse(status.watchChannelEnabled)
+        assertFalse(status.canPostWatchAlerts)
+    }
+
+    @Test
+    fun `IMPORTANCE_HIGH on watch channel keeps watchChannelEnabled and canPostWatchAlerts true`() {
+        manager.createNotificationChannel(
+            NotificationChannel(
+                WATCH_ACTIVITY_CHANNEL_ID,
+                "Watched mask alerts",
+                NotificationManager.IMPORTANCE_HIGH,
+            ),
+        )
+
+        val status = provider.currentStatus()
+
+        assertTrue(status.canPost)
+        assertTrue(status.watchChannelEnabled)
+        assertTrue(status.canPostWatchAlerts)
+    }
+
+    @Test
+    fun `missing POST_NOTIFICATIONS sets both canPost and canPostWatchAlerts to false`() {
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+
+        val status = provider.currentStatus()
+
+        assertFalse(status.canPost)
+        assertTrue(status.watchChannelEnabled)
+        assertFalse(status.canPostWatchAlerts)
     }
 }
