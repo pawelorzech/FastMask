@@ -265,4 +265,71 @@ class SettingsQuickMaskNotificationsUiTest {
         assertEquals(0, widgetClicks)
         assertEquals(0, notificationClicks)
     }
+
+    @Test
+    fun watchAlertsRowReflectsWatchAlertsEnabledAndDispatchesWatchAlertsClicked() {
+        var watchClicks = 0
+        var quickMaskClicks = 0
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsUiState(
+                        quickMaskNotificationsEnabled = true,
+                        watchAlertsEnabled = false,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onAction = { action ->
+                        when (action) {
+                            is SettingsAction.WatchAlertsClicked -> watchClicks++
+                            is SettingsAction.QuickMaskNotificationsClicked -> quickMaskClicks++
+                            else -> Unit
+                        }
+                    },
+                )
+            }
+        }
+
+        val watchOffSummary = composeRule.activity.getString(R.string.settings_watch_alerts_off)
+        composeRule.onNodeWithText(watchOffSummary).performScrollTo().assertIsDisplayed().performClick()
+
+        assertEquals(1, watchClicks)
+        assertEquals(0, quickMaskClicks)
+    }
+
+    @Test
+    fun showsWatchNotificationRationaleCopyWhenSourceIsWatchAlerts() {
+        var confirmed = 0
+        var dismissed = 0
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsUiState(
+                        pendingNotificationRationale = NotificationRationaleAction.REQUEST_PERMISSION,
+                        pendingNotificationRationaleSource = NotificationRationaleSource.WATCH_ALERTS,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onAction = { action ->
+                        when (action) {
+                            SettingsAction.ConfirmNotificationRationale -> confirmed++
+                            SettingsAction.DismissNotificationRationale -> dismissed++
+                            else -> Unit
+                        }
+                    },
+                )
+            }
+        }
+
+        val watchTitle = composeRule.activity.getString(R.string.watch_notification_rationale_title)
+        val watchMessage = composeRule.activity.getString(R.string.watch_notification_rationale_message)
+        val confirm = composeRule.activity.getString(R.string.quick_mask_notification_rationale_confirm)
+        val dismiss = composeRule.activity.getString(R.string.quick_mask_notification_rationale_dismiss)
+
+        composeRule.onNodeWithText(watchTitle).assertIsDisplayed()
+        composeRule.onNodeWithText(watchMessage).assertIsDisplayed()
+        composeRule.onNodeWithText(confirm).performClick()
+        composeRule.onNodeWithText(dismiss).performClick()
+
+        assertEquals(1, confirmed)
+        assertEquals(1, dismissed)
+    }
 }

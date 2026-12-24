@@ -27,6 +27,8 @@ class FakeWatchedMasksRepository(
 
     var toggleCalls = 0
     var setCalls = 0
+    var unwatchAllCalls = 0
+    var lastUnwatchedIds: Set<String>? = null
     var clearCalls = 0
     var pruneCalls = 0
     var updateWatermarksAndPruneCalls = 0
@@ -69,6 +71,17 @@ class FakeWatchedMasksRepository(
             if (watched) current + (id to (lastMessageAt?.toEpochMilli() ?: -1L))
             else current - id
         }
+    }
+
+    override suspend fun unwatchAll(
+        ids: Set<String>,
+        expectedGeneration: Long?,
+    ) {
+        if (ids.isEmpty()) return
+        if (expectedGeneration != null && expectedGeneration != currentGeneration) return
+        unwatchAllCalls++
+        lastUnwatchedIds = ids
+        state.update { current -> current - ids }
     }
 
     override suspend fun toggleWatched(

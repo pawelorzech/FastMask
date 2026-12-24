@@ -145,6 +145,34 @@ class WatchedMasksRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun unwatchAll(
+        ids: Set<String>,
+        expectedGeneration: Long?,
+    ) {
+        if (ids.isEmpty()) return
+        when (sessionRepository.current()) {
+            Session.DEMO -> {
+                if (expectedGeneration != null && sessionRepository.accountGeneration != expectedGeneration) {
+                    return
+                }
+                demoWatched.update { current ->
+                    if (current.isEmpty()) current else current - ids
+                }
+            }
+            Session.ACCOUNT -> {
+                val generation = expectedGeneration ?: sessionRepository.accountGeneration
+                val owner = withContext(ioDispatcher) { currentOwner() } ?: return
+                runIfCurrentAccount(owner, generation) {
+                    val updated = withContext(ioDispatcher) {
+                        store.removeWatched(owner, ids)
+                    }
+                    reconcileSchedule(updated.isNotEmpty())
+                }
+            }
+            Session.SIGNED_OUT -> Unit
+        }
+    }
+
     override suspend fun toggleWatched(
         id: String,
         lastMessageAt: Instant?,

@@ -90,6 +90,33 @@ class WatchedMasksStore internal constructor(
         return result
     }
 
+    suspend fun removeWatched(
+        owner: String,
+        ids: Set<String>,
+    ): Map<String, Long> {
+        if (ids.isEmpty()) return readWatchedMasks(owner)
+        var result: Map<String, Long> = emptyMap()
+        dataStore.edit { prefs ->
+            val existing = existingForOwner(prefs, owner)
+            if (existing.isEmpty()) {
+                result = emptyMap()
+                return@edit
+            }
+            val updated = LinkedHashMap(existing)
+            var changed = false
+            for (id in ids) {
+                if (updated.remove(id) != null) {
+                    changed = true
+                }
+            }
+            if (changed) {
+                writeOwnerMap(prefs, owner, updated)
+            }
+            result = updated.toMap()
+        }
+        return result
+    }
+
     suspend fun toggleWatched(
         owner: String,
         id: String,

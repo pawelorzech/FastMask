@@ -437,7 +437,13 @@ class MaskedEmailDetailViewModel @Inject constructor(
     private suspend fun maybeOfferNotificationRationale(shouldShowRationale: Boolean) {
         if (sessionRepository.current() != Session.ACCOUNT) return
         val status = notificationStatusProvider.currentStatus()
-        if (status.canPost) return
+        if (status.canPostWatchAlerts) return
+        if (status.canPost && !status.watchChannelEnabled) {
+            _uiState.update {
+                it.copy(pendingNotificationRationale = WatchNotificationRationaleAction.OPEN_CHANNEL_SETTINGS)
+            }
+            return
+        }
         val sdkInt = if (status.requiresRuntimePermission) {
             QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK
         } else {
@@ -471,6 +477,8 @@ class MaskedEmailDetailViewModel @Inject constructor(
                     _events.send(MaskedEmailDetailEvent.RequestNotificationPermission)
                 WatchNotificationRationaleAction.OPEN_SETTINGS ->
                     _events.send(MaskedEmailDetailEvent.OpenNotificationSettings)
+                WatchNotificationRationaleAction.OPEN_CHANNEL_SETTINGS ->
+                    _events.send(MaskedEmailDetailEvent.OpenWatchChannelNotificationSettings)
             }
         }
     }
@@ -703,9 +711,11 @@ class MaskedEmailDetailViewModel @Inject constructor(
             return
         }
         val requestGeneration = generation
+        val accountGeneration = sessionRepository.accountGeneration
         val oldId = sourceEmail.id
         val oldPreviousState = sourceEmail.state
         val wasPinned = state.isPinned
+        val wasWatched = state.isWatched
         val mode = state.rotation.mode
         val createParams = CreateMaskedEmailParams(
             state = EmailState.ENABLED,
@@ -736,6 +746,26 @@ class MaskedEmailDetailViewModel @Inject constructor(
                         )
                         oldMaskPaused = pauseResult.isSuccess
                         oldMaskPauseFailed = pauseResult.isFailure
+                    }
+
+                    if (wasWatched) {
+                        runSuspendCatching {
+                            watchedMasksRepository.setWatched(
+                                id = created.id,
+                                watched = true,
+                                lastMessageAt = created.lastMessageAt,
+                                expectedGeneration = accountGeneration,
+                            )
+                        }
+                        if (oldMaskPaused) {
+                            runSuspendCatching {
+                                watchedMasksRepository.setWatched(
+                                    id = oldId,
+                                    watched = false,
+                                    expectedGeneration = accountGeneration,
+                                )
+                            }
+                        }
                     }
 
                     if (targetId == currentEmailId && requestGeneration == generation) {
@@ -872,6 +902,7 @@ enum class MaskedEmailDetailUpdate {
 enum class WatchNotificationRationaleAction {
     REQUEST_PERMISSION,
     OPEN_SETTINGS,
+    OPEN_CHANNEL_SETTINGS,
 }
 
 enum class RotateOldMaskMode {
@@ -892,6 +923,7 @@ sealed class MaskedEmailDetailEvent {
     data class Deleted(val id: String, val previousState: EmailState) : MaskedEmailDetailEvent()
     data object RequestNotificationPermission : MaskedEmailDetailEvent()
     data object OpenNotificationSettings : MaskedEmailDetailEvent()
+    data object OpenWatchChannelNotificationSettings : MaskedEmailDetailEvent()
     data class Rotated(
         val newEmailId: String,
         val newEmailAddress: String,

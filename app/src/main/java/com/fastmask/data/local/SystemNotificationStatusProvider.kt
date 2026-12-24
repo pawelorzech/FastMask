@@ -9,6 +9,7 @@ import androidx.core.content.ContextCompat
 import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.quickmask.QuickMaskPolicy
+import com.fastmask.watch.isWatchChannelEnabled
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -37,6 +38,7 @@ class SystemNotificationStatusProvider @Inject constructor(
             notificationsEnabled = notificationsEnabled,
             postPermissionGranted = postPermissionGranted,
             requiresRuntimePermission = requiresRuntimePermission,
+            watchChannelEnabled = isWatchChannelEnabled(context),
         )
     }
 }

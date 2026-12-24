@@ -9,6 +9,7 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.PinnedMasksRepository
+import com.fastmask.domain.repository.WatchedMasksRepository
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.ui.common.UiErrors
@@ -24,6 +25,8 @@ internal class ListSelectionBulkCoordinator(
     private val uiState: MutableStateFlow<MaskedEmailListUiState>,
     private val emitEvent: suspend (MaskedEmailListEvent) -> Unit,
     private val clearMutationError: () -> Unit,
+    private val watchedMasksRepository: WatchedMasksRepository? = null,
+    private val currentAccountGeneration: () -> Long = { 0L },
     private val pendingMutations: PendingMutationLock = PendingMutationLock(uiState),
     private val onHandoffRestores: (Map<String, EmailState>) -> Unit = {},
 ) {
@@ -161,6 +164,7 @@ internal class ListSelectionBulkCoordinator(
     }
 
     private fun runBulkArchive(targetIds: Set<String>?) {
+        val accountGeneration = currentAccountGeneration()
         runBulkMutation(
             targetIds = targetIds,
             targetPredicate = { it.state != EmailState.DELETED },
@@ -168,6 +172,14 @@ internal class ListSelectionBulkCoordinator(
             fallbackErrorRes = R.string.email_detail_error_delete,
             mutate = { targets -> maskedEmailRepository.archiveMaskedEmails(targets.map { it.id }) },
             onSuccess = { targets, batch ->
+                if (batch.succeededIds.isNotEmpty() && watchedMasksRepository != null) {
+                    runSuspendCatching {
+                        watchedMasksRepository.unwatchAll(
+                            ids = batch.succeededIds,
+                            expectedGeneration = accountGeneration,
+                        )
+                    }
+                }
                 val archivedPrevious = targets
                     .asSequence()
                     .filter { it.id in batch.succeededIds }

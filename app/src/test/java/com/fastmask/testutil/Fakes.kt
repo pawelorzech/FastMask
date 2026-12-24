@@ -139,6 +139,7 @@ class FakeMaskedEmailRepository(
     var beforeBatchUpdate: (suspend () -> Unit)? = null
     var createFailure: Throwable? = null
     var updateFailure: Throwable? = null
+    var nextCreated: MaskedEmail? = null
 
     override suspend fun getMaskedEmails(): Result<List<MaskedEmail>> {
         getCalls++
@@ -161,7 +162,7 @@ class FakeMaskedEmailRepository(
         lastCreateParams = params
         beforeCreate?.invoke()
         (createFailure ?: failure)?.let { return Result.failure(it) }
-        val created = mask(
+        val created = nextCreated ?: mask(
             id = "created",
             state = params.state,
             description = params.description,

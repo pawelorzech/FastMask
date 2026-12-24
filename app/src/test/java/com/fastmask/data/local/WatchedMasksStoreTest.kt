@@ -332,4 +332,42 @@ class WatchedMasksStoreTest {
             scheduler.scheduledIntervals.size,
         )
     }
+
+    @Test
+    fun `unwatchAll removes all ids in one write, cancels sync when empty, and rejects stale generation`() = runTest(UnconfinedTestDispatcher()) {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val store = newStore(this, "unwatch-all")
+        val settings = FakeWatchSettings(WatchInterval.ONE_HOUR)
+        val scheduler = FakeWatchedMaskSyncScheduler()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val currentGen = sessionRepo.accountGeneration
+        val repo = WatchedMasksRepositoryImpl(
+            store = store,
+            tokenStorage = fakeTokenStorage(),
+            sessionRepository = sessionRepo,
+            watchSettings = settings,
+            syncScheduler = scheduler,
+            ioDispatcher = dispatcher,
+        )
+
+        repo.setWatched("m1", true, Instant.ofEpochMilli(100L))
+        repo.setWatched("m2", true, Instant.ofEpochMilli(200L))
+        repo.setWatched("m3", true, Instant.ofEpochMilli(300L))
+        assertEquals(0, scheduler.cancelCalls)
+
+        // Stale generation is ignored.
+        repo.unwatchAll(setOf("m1", "m2"), expectedGeneration = currentGen + 99L)
+        assertEquals(setOf("m1", "m2", "m3"), repo.currentWatermarks().keys)
+        assertEquals(0, scheduler.cancelCalls)
+
+        // Removing a subset keeps periodic sync scheduled.
+        repo.unwatchAll(setOf("m1", "m2"), expectedGeneration = currentGen)
+        assertEquals(mapOf("m3" to 300L), repo.currentWatermarks())
+        assertEquals(0, scheduler.cancelCalls)
+
+        // Removing the last remaining watched mask cancels periodic sync.
+        repo.unwatchAll(setOf("m3"), expectedGeneration = currentGen)
+        assertTrue(repo.currentWatermarks().isEmpty())
+        assertEquals(1, scheduler.cancelCalls)
+    }
 }

@@ -99,6 +99,7 @@ import com.fastmask.ui.components.ScrollRaisedTopBar
 import com.fastmask.ui.components.expressive.SectionHeader
 import com.fastmask.ui.components.rememberDiscardChangesGuard
 import com.fastmask.ui.list.MiddleTruncatedText
+import com.fastmask.watch.WATCH_ACTIVITY_CHANNEL_ID
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -266,6 +267,11 @@ fun MaskedEmailDetailScreen(
                 }
                 is MaskedEmailDetailEvent.OpenNotificationSettings -> {
                     if (!openDetailNotificationSettings(context)) {
+                        launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
+                    }
+                }
+                is MaskedEmailDetailEvent.OpenWatchChannelNotificationSettings -> {
+                    if (!openWatchChannelNotificationSettings(context)) {
                         launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
                     }
                 }
@@ -767,6 +773,15 @@ private fun DetailBody(
 }
 
 private enum class DetailLoadMode { LOADING, ERROR, READY }
+
+private fun openWatchChannelNotificationSettings(context: Context): Boolean {
+    val channelSettings = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        putExtra(Settings.EXTRA_CHANNEL_ID, WATCH_ACTIVITY_CHANNEL_ID)
+    }
+    if (openExternalIntent(context, channelSettings)) return true
+    return openDetailNotificationSettings(context)
+}
 
 private fun openDetailNotificationSettings(context: Context): Boolean {
     val notificationSettings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {

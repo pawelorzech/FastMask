@@ -3,11 +3,13 @@ package com.fastmask.watch
 import android.Manifest
 import android.app.Application
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
+import com.fastmask.data.local.SystemNotificationStatusProvider
 import com.fastmask.domain.model.EmailState
 import com.fastmask.quickmask.EXTRA_QUICK_MASK_ID
 import com.fastmask.quickmask.QuickMaskNonceStore
@@ -180,5 +182,36 @@ class WatchedMaskNotifierTest {
         assertEquals(1, remaining.size)
         val remainingText = remaining.single().extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
         assertTrue("Account B's notification must remain intact", remainingText.contains("b.example"))
+    }
+
+    @Test
+    fun `muted watch channel disables canPost, skips alert posting, and reports watchChannelEnabled false`() {
+        val statusProvider = SystemNotificationStatusProvider(app)
+
+        // Before the channel is created, watch alerts are treated as enabled when app notifications are allowed.
+        val beforeChannel = statusProvider.currentStatus()
+        assertTrue(beforeChannel.canPost)
+        assertTrue(beforeChannel.watchChannelEnabled)
+        assertTrue(beforeChannel.canPostWatchAlerts)
+        assertTrue(notifier.canPost())
+
+        // Create and mute the dedicated watch activity channel.
+        notificationManager.createNotificationChannel(
+            NotificationChannel(
+                WATCH_ACTIVITY_CHANNEL_ID,
+                "Watched mask alerts",
+                NotificationManager.IMPORTANCE_NONE,
+            ),
+        )
+
+        val mutedStatus = statusProvider.currentStatus()
+        assertTrue("App-level notifications remain enabled", mutedStatus.canPost)
+        assertFalse("Muted watch channel must report disabled", mutedStatus.watchChannelEnabled)
+        assertFalse("canPostWatchAlerts must be false when watch channel is muted", mutedStatus.canPostWatchAlerts)
+        assertFalse("WatchedMaskNotifier.canPost() must return false when channel is muted", notifier.canPost())
+
+        val m = mask("mask-muted", state = EmailState.ENABLED, forDomain = "muted.example")
+        assertFalse(notifier.showActivityAlert(m, appLockEnabled = false, accountOwner = "owner-a"))
+        assertTrue(shadowOf(notificationManager).allNotifications.isEmpty())
     }
 }

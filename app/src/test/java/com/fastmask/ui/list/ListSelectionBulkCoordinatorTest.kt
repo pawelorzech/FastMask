@@ -539,4 +539,90 @@ class ListSelectionBulkCoordinatorTest {
             assertEquals(R.string.error_network, uiState.value.error?.message)
         }
     }
+
+    @Test
+    fun `bulkArchiveSelected unwatches all succeeded ids in one batch and keeps failed ids watched`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.DISABLED)
+            val m3 = mask("m3", state = EmailState.ENABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2, m3))
+            repo.batchResult = Result.success(
+                BatchMutationResult(succeededIds = setOf("m1", "m2"), failedIds = setOf("m3")),
+            )
+            val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+                initial = mapOf("m1" to 100L, "m2" to 200L, "m3" to 300L),
+                currentGeneration = 5L,
+            )
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1, m2, m3),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1", "m2", "m3"),
+                ),
+            )
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = watchedRepo,
+                currentAccountGeneration = { 5L },
+                uiState = uiState,
+                emitEvent = {},
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.bulkArchiveSelected()
+            advanceUntilIdle()
+
+            assertEquals(1, watchedRepo.unwatchAllCalls)
+            assertEquals(setOf("m1", "m2"), watchedRepo.lastUnwatchedIds)
+            assertEquals(mapOf("m3" to 300L), watchedRepo.currentWatermarks())
+        }
+    }
+
+    @Test
+    fun `bulkArchiveSelected does not unwatch new account masks when account switches in flight`() = runTest {
+        withScope { scope ->
+            val gate = CompletableDeferred<Unit>()
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1))
+            repo.beforeBatchUpdate = { gate.await() }
+            var currentGen = 1L
+            val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+                initial = mapOf("m1" to 100L),
+                currentGeneration = 1L,
+            )
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1"),
+                ),
+            )
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = watchedRepo,
+                currentAccountGeneration = { currentGen },
+                uiState = uiState,
+                emitEvent = {},
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.bulkArchiveSelected()
+            runCurrent()
+
+            // Switch accounts while bulk archive is in flight.
+            currentGen = 2L
+            watchedRepo.switchAccount("owner-b", newGeneration = 2L, initialWatermarks = mapOf("m1" to 999L))
+
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(0, watchedRepo.unwatchAllCalls)
+            assertEquals(mapOf("m1" to 999L), watchedRepo.currentWatermarks())
+        }
+    }
 }

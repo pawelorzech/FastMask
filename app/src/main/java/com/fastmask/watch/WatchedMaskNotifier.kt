@@ -29,6 +29,17 @@ internal const val EXTRA_WATCH_MASK_ID: String = "com.fastmask.extra.WATCH_MASK_
 internal const val EXTRA_WATCH_OWNER: String = "com.fastmask.extra.WATCH_OWNER"
 internal const val EXTRA_WATCH_DISABLE_NONCE: String = "com.fastmask.extra.WATCH_DISABLE_NONCE"
 
+/**
+ * Returns `false` when the dedicated watch activity channel exists and has been muted
+ * (`IMPORTANCE_NONE`) by the user. A not-yet-created channel is treated as enabled so
+ * fresh installs are not flagged as muted before the first alert creates the channel.
+ */
+internal fun isWatchChannelEnabled(context: Context): Boolean {
+    val systemManager = context.getSystemService(NotificationManager::class.java) ?: return true
+    val channel = systemManager.getNotificationChannel(WATCH_ACTIVITY_CHANNEL_ID) ?: return true
+    return channel.importance != NotificationManager.IMPORTANCE_NONE
+}
+
 private const val WATCH_NOTIFICATION_ID_BASE: Int = 2_100_000_000
 private const val WATCH_DISABLE_REQUEST_CODE_BASE: Int = 2_120_000_000
 private const val WATCH_ID_SPAN: Int = 20_000_000
@@ -228,16 +239,20 @@ class WatchedMaskNotifier @Inject constructor(
         }
     }
 
+    internal fun canPost(): Boolean = canPost(NotificationManagerCompat.from(context))
+
     private fun canPost(manager: NotificationManagerCompat): Boolean {
         val postPermissionGranted = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.POST_NOTIFICATIONS,
         ) == PackageManager.PERMISSION_GRANTED
-        return QuickMaskPolicy.canPostNotification(
+        val appCanPost = QuickMaskPolicy.canPostNotification(
             sdkInt = Build.VERSION.SDK_INT,
             notificationsEnabled = manager.areNotificationsEnabled(),
             postPermissionGranted = postPermissionGranted,
         )
+        if (!appCanPost) return false
+        return isWatchChannelEnabled(context)
     }
 
     private fun ensureChannel() {

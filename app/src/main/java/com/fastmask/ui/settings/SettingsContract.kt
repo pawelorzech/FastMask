@@ -12,6 +12,11 @@ enum class NotificationRationaleAction {
     OPEN_SETTINGS,
 }
 
+enum class NotificationRationaleSource {
+    QUICK_MASK,
+    WATCH_ALERTS,
+}
+
 data class SettingsUiState(
     val isDemo: Boolean = false,
     val isPro: Boolean = false,
@@ -24,10 +29,12 @@ data class SettingsUiState(
     val watchedCount: Int = 0,
     val crashReportingEnabled: Boolean? = null,
     val quickMaskNotificationsEnabled: Boolean = true,
+    val watchAlertsEnabled: Boolean = true,
     val selectedLanguage: Language? = null,
     val showExportConfirmation: Boolean = false,
     val exportInFlight: Boolean = false,
     val pendingNotificationRationale: NotificationRationaleAction? = null,
+    val pendingNotificationRationaleSource: NotificationRationaleSource = NotificationRationaleSource.QUICK_MASK,
 ) {
     val showNotificationRationale: Boolean
         get() = pendingNotificationRationale != null
@@ -62,6 +69,7 @@ sealed interface SettingsAction {
     data class SelectSwipeEndToStart(val action: SwipeAction) : SettingsAction
     data class SelectWatchInterval(val interval: WatchInterval) : SettingsAction
     data class QuickMaskNotificationsClicked(val shouldShowRationale: Boolean = false) : SettingsAction
+    data class WatchAlertsClicked(val shouldShowRationale: Boolean = false) : SettingsAction
     data class QuickAccessPinned(val shouldShowRationale: Boolean = false) : SettingsAction
     data object ConfirmNotificationRationale : SettingsAction
     data object DismissNotificationRationale : SettingsAction
@@ -78,4 +86,5 @@ sealed class SettingsEvent {
     data class ExportFailed(@StringRes val messageRes: Int) : SettingsEvent()
     data object RequestNotificationPermission : SettingsEvent()
     data object OpenNotificationSettings : SettingsEvent()
+    data object OpenWatchChannelNotificationSettings : SettingsEvent()
 }

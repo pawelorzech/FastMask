@@ -15,13 +15,44 @@ import androidx.core.app.ActivityCompat
 import com.fastmask.R
 import com.fastmask.core.platform.csvShareIntent
 import com.fastmask.core.platform.openExternalIntent
+import com.fastmask.core.runSuspendCatching
+import com.fastmask.domain.repository.NotificationPromptSetting
+import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.quickmask.QuickAccessPinning
+import com.fastmask.quickmask.QuickMaskPolicy
 import com.fastmask.quickmask.ShortcutPinResult
 import com.fastmask.quickmask.TileAddResult
 import com.fastmask.quickmask.WidgetPinResult
 import com.fastmask.ui.widget.FastMaskWidgetReceiver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+
+internal fun NotificationStatus.policySdkInt(): Int =
+    if (requiresRuntimePermission) QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK
+    else QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK - 1
+
+internal suspend fun resolveSettingsNotificationAction(
+    notificationPromptSetting: NotificationPromptSetting,
+    status: NotificationStatus,
+    shouldShowRationale: Boolean,
+): NotificationRationaleAction {
+    val alreadyAsked = runSuspendCatching { notificationPromptSetting.notificationPromptShown() }
+        .getOrDefault(true)
+    return when (
+        QuickMaskPolicy.resolveSettingsNotificationAction(
+            sdkInt = status.policySdkInt(),
+            canPost = status.canPost,
+            postPermissionGranted = status.postPermissionGranted,
+            alreadyAsked = alreadyAsked,
+            shouldShowRationale = shouldShowRationale,
+        )
+    ) {
+        QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION ->
+            NotificationRationaleAction.REQUEST_PERMISSION
+        QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
+            NotificationRationaleAction.OPEN_SETTINGS
+    }
+}
 
 internal fun dispatchSettingsAction(
     action: SettingsAction,
@@ -50,6 +81,9 @@ internal fun dispatchSettingsAction(
         ) { onViewModelAction(SettingsAction.QuickAccessPinned(it)) }
         is SettingsAction.QuickMaskNotificationsClicked -> onViewModelAction(
             SettingsAction.QuickMaskNotificationsClicked(shouldShowNotificationRationale(context)),
+        )
+        is SettingsAction.WatchAlertsClicked -> onViewModelAction(
+            SettingsAction.WatchAlertsClicked(shouldShowNotificationRationale(context)),
         )
         else -> onViewModelAction(action)
     }
@@ -197,6 +231,15 @@ internal fun shareExportedCsv(
     }.onFailure {
         scope.launch { snackbarHostState.showSnackbar(writeFailedMessage) }
     }
+}
+
+internal fun openChannelNotificationSettings(context: Context, channelId: String): Boolean {
+    val channelSettings = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+    }
+    if (openExternalIntent(context, channelSettings)) return true
+    return openAppNotificationSettings(context)
 }
 
 internal fun openAppNotificationSettings(context: Context): Boolean {

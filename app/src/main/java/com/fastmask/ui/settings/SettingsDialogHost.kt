@@ -229,9 +229,23 @@ internal fun SettingsDialogHost(
     }
 
     if (state.showNotificationRationale) {
+        val isWatchRationale =
+            state.pendingNotificationRationaleSource == NotificationRationaleSource.WATCH_ALERTS
         ConfirmDialog(
-            title = stringResource(R.string.quick_mask_notification_rationale_title),
-            message = stringResource(R.string.quick_mask_notification_rationale_message),
+            title = stringResource(
+                if (isWatchRationale) {
+                    R.string.watch_notification_rationale_title
+                } else {
+                    R.string.quick_mask_notification_rationale_title
+                },
+            ),
+            message = stringResource(
+                if (isWatchRationale) {
+                    R.string.watch_notification_rationale_message
+                } else {
+                    R.string.quick_mask_notification_rationale_message
+                },
+            ),
             confirmText = stringResource(R.string.quick_mask_notification_rationale_confirm),
             dismissText = stringResource(R.string.quick_mask_notification_rationale_dismiss),
             onConfirm = { onAction(SettingsAction.ConfirmNotificationRationale) },
