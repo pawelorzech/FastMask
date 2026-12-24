@@ -229,6 +229,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             // Its own read: a failure of the reads below must not change the lock decision.
             val lockRead = async(Dispatchers.IO) { appLockStore.lockAtLaunch() }
+            val timeoutRead = async(Dispatchers.IO) { appLockStore.timeoutAtLaunch() }
             var cachedAccent = Accent.DEFAULT
             var cachedQuickMaskUsed = false
             val startDestination = runSuspendCatching {
@@ -256,7 +257,13 @@ class MainActivity : AppCompatActivity() {
             // Pro gates turning it on, so a lapsed purchase cannot disarm a lock
             // the user chose, and turning it off is always allowed.
             val lockAtLaunch = lockRead.await()
-            lockGate.restore(savedInstanceState, lockAtLaunch)
+            val timeoutAtLaunch = timeoutRead.await()
+            appLockTimeoutNow = timeoutAtLaunch
+            lockGate.restore(
+                savedInstanceState = savedInstanceState,
+                lockAtLaunch = lockAtLaunch,
+                timeoutMillis = timeoutAtLaunch.durationMillis,
+            )
             isReady = true
 
             setContent {
@@ -267,7 +274,7 @@ class MainActivity : AppCompatActivity() {
                 val appLockEnabled by appLockStore.appLockEnabled
                     .collectAsStateWithLifecycle(initialValue = lockAtLaunch)
                 val appLockTimeout by appLockStore.appLockTimeout
-                    .collectAsStateWithLifecycle(initialValue = AppLockTimeout.IMMEDIATE)
+                    .collectAsStateWithLifecycle(initialValue = timeoutAtLaunch)
                 val isLocked = lockGate.locked && appLockEnabled
                 SideEffect {
                     appLockEnabledNow = appLockEnabled
@@ -466,7 +473,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        lockGate.save(outState)
+        lockGate.save(outState, isChangingConfigurations)
         pendingShare.save(outState)
         pendingQuickMask.save(outState)
     }

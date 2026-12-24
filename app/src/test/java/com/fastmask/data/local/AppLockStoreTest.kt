@@ -242,4 +242,16 @@ class AppLockStoreTest {
 
         assertEquals(AppLockTimeout.FIVE_MINUTES, seen.last())
     }
+
+    @Test
+    fun `timeoutAtLaunch returns stored timeout and fails closed on error`() = runBlocking {
+        val backing = FakePreferencesDataStore(
+            preferencesOf(stringPreferencesKey("app_lock_timeout") to AppLockTimeout.TEN_MINUTES.name),
+        )
+        val store = AppLockStore(backing)
+        assertEquals(AppLockTimeout.TEN_MINUTES, store.timeoutAtLaunch())
+
+        backing.readFailure = IllegalStateException("unexpected")
+        assertEquals(AppLockTimeout.IMMEDIATE, store.timeoutAtLaunch())
+    }
 }

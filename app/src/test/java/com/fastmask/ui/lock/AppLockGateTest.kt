@@ -7,11 +7,17 @@ import io.mockk.mockk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class AppLockGateTest {
 
     private val activity = mockk<FragmentActivity>(relaxed = true)
+
+    @Before
+    fun setUp() {
+        AppLockGate.resetDefaultProcessStateForTest()
+    }
 
     private fun fakeBundle(): Bundle {
         val values = mutableMapOf<String, Any?>()
@@ -134,7 +140,7 @@ class AppLockGateTest {
         assertTrue(gate.unlocked)
 
         val bundle = fakeBundle()
-        gate.save(bundle)
+        gate.save(bundle, isChangingConfigurations = true)
 
         val restored = AppLockGate { _, _, _, _, _ -> true }
         restored.restore(bundle, lockAtLaunch = true)
@@ -205,7 +211,7 @@ class AppLockGateTest {
         val first = AppLockGate { _, _, _, _, _ -> true }
         first.restore(savedInstanceState = null, lockAtLaunch = false)
         val bundle = fakeBundle()
-        first.save(bundle)
+        first.save(bundle, isChangingConfigurations = true)
 
         val second = AppLockGate { _, _, _, _, _ -> true }
         second.restore(savedInstanceState = bundle, lockAtLaunch = true)
@@ -323,15 +329,256 @@ class AppLockGateTest {
         val staleBundle = fakeBundle().apply {
             putBoolean("fastmask_locked", false)
             putString("fastmask_process_token", "previous-process-token")
+            putBoolean("fastmask_config_change", true)
         }
         val gate = AppLockGate(
             launcher = { _, _, _, _, _ -> true },
             nowMillis = { 10_000L },
         )
 
-        gate.restore(savedInstanceState = staleBundle, lockAtLaunch = true)
+        gate.restore(savedInstanceState = staleBundle, lockAtLaunch = true, timeoutMillis = 300_000L)
 
         assertTrue(gate.locked)
         assertTrue(gate.autoPromptPending)
+    }
+
+    @Test
+    fun `same-process Activity destruction while stopped stays unlocked when reopened below timeout`() {
+        var now = 10_000L
+        val processState = ProcessLockState()
+        val first = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        first.restore(savedInstanceState = null, lockAtLaunch = false, timeoutMillis = 60_000L)
+
+        // User backgrounds the app; OS saves state and stops, then destroys Activity while keeping process alive.
+        val bundle = fakeBundle()
+        first.onStopped(timeoutMillis = 60_000L)
+        first.save(bundle, isChangingConfigurations = false)
+        assertFalse(first.locked)
+
+        // Reopen below grace period; ON_START may fire before async restore() completes.
+        now += 59_999L
+        val recreated = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        recreated.onStarted(timeoutMillis = 0L) // pre-restore ON_START must not consume marker
+        recreated.restore(savedInstanceState = bundle, lockAtLaunch = true, timeoutMillis = 60_000L)
+
+        assertFalse(recreated.locked)
+        assertFalse(recreated.autoPromptPending)
+    }
+
+    @Test
+    fun `same-process Activity destruction while stopped relocks when reopened at or above timeout`() {
+        var now = 10_000L
+        val processState = ProcessLockState()
+        val first = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        first.restore(savedInstanceState = null, lockAtLaunch = false, timeoutMillis = 60_000L)
+
+        // Both API >= 28 (onStop before save) and API < 28 (save before onStop) produce an unlocked bundle.
+        val bundle = fakeBundle()
+        first.save(bundle, isChangingConfigurations = false)
+        first.onStopped(timeoutMillis = 60_000L)
+        assertFalse(first.locked)
+
+        now += 60_000L
+        val recreated = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        recreated.onStarted(timeoutMillis = 0L)
+        recreated.restore(savedInstanceState = bundle, lockAtLaunch = true, timeoutMillis = 60_000L)
+
+        assertTrue(recreated.locked)
+        assertTrue(recreated.autoPromptPending)
+    }
+
+    @Test
+    fun `same-process Activity destruction while stopped fails closed on negative clock delta`() {
+        var now = 50_000L
+        val processState = ProcessLockState()
+        val first = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        first.restore(savedInstanceState = null, lockAtLaunch = false, timeoutMillis = 300_000L)
+
+        val bundle = fakeBundle()
+        first.onStopped(timeoutMillis = 300_000L)
+        first.save(bundle, isChangingConfigurations = false)
+
+        now = 49_999L
+        val recreated = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        recreated.restore(savedInstanceState = bundle, lockAtLaunch = true, timeoutMillis = 300_000L)
+
+        assertTrue(recreated.locked)
+        assertTrue(recreated.autoPromptPending)
+    }
+
+    @Test
+    fun `same-process Activity destruction with immediate timeout relocks even if bundle was saved before onStop`() {
+        var now = 10_000L
+        val processState = ProcessLockState()
+        val first = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        first.restore(savedInstanceState = null, lockAtLaunch = false, timeoutMillis = 0L)
+
+        // API < 28 order: onSaveInstanceState runs while unlocked, then onStop relocks.
+        val bundle = fakeBundle()
+        first.save(bundle, isChangingConfigurations = false)
+        first.onStopped(timeoutMillis = 0L)
+        assertTrue(first.locked)
+
+        now += 1_000L
+        val recreated = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        recreated.restore(savedInstanceState = bundle, lockAtLaunch = true, timeoutMillis = 0L)
+
+        assertTrue(recreated.locked)
+        assertTrue(recreated.autoPromptPending)
+    }
+
+    @Test
+    fun `same-process non-rotation recreation without background marker fails closed`() {
+        val processState = ProcessLockState()
+        val first = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { 10_000L },
+            processState = processState,
+        )
+        first.restore(savedInstanceState = null, lockAtLaunch = false, timeoutMillis = 300_000L)
+
+        // Saved without isChangingConfigurations and without a background marker: uncertain -> fail closed.
+        val bundle = fakeBundle()
+        first.save(bundle, isChangingConfigurations = false)
+
+        val recreated = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { 10_500L },
+            processState = processState,
+        )
+        recreated.restore(savedInstanceState = bundle, lockAtLaunch = true, timeoutMillis = 300_000L)
+
+        assertTrue(recreated.locked)
+        assertTrue(recreated.autoPromptPending)
+    }
+
+    @Test
+    fun `genuine rotation stays unlocked even with immediate timeout and after prior background resume`() {
+        var now = 10_000L
+        val processState = ProcessLockState()
+        val first = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        first.restore(savedInstanceState = null, lockAtLaunch = false, timeoutMillis = 60_000L)
+
+        // Brief background + resume clears the background marker.
+        first.onStopped(timeoutMillis = 60_000L)
+        now += 5_000L
+        first.onStarted(timeoutMillis = 60_000L)
+        assertFalse(first.locked)
+
+        // Genuine foreground rotation does not call onStopped.
+        now += 120_000L
+        val bundle = fakeBundle()
+        first.save(bundle, isChangingConfigurations = true)
+
+        val rotated = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        rotated.restore(savedInstanceState = bundle, lockAtLaunch = true, timeoutMillis = 0L)
+
+        assertFalse(rotated.locked)
+        assertFalse(rotated.autoPromptPending)
+    }
+
+    @Test
+    fun `config change after backgrounding still enforces expired timeout`() {
+        var now = 10_000L
+        val processState = ProcessLockState()
+        val first = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        first.restore(savedInstanceState = null, lockAtLaunch = false, timeoutMillis = 60_000L)
+
+        first.onStopped(timeoutMillis = 60_000L)
+        val bundle = fakeBundle()
+        first.save(bundle, isChangingConfigurations = true)
+
+        now += 65_000L
+        val recreated = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        recreated.restore(savedInstanceState = bundle, lockAtLaunch = true, timeoutMillis = 60_000L)
+
+        assertTrue(recreated.locked)
+        assertTrue(recreated.autoPromptPending)
+    }
+
+    @Test
+    fun `process death relocks both below and above timeout`() {
+        var now = 10_000L
+        val oldProcess = ProcessLockState()
+        val first = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = oldProcess,
+        )
+        first.restore(savedInstanceState = null, lockAtLaunch = false, timeoutMillis = 300_000L)
+
+        val bundle = fakeBundle()
+        first.onStopped(timeoutMillis = 300_000L)
+        first.save(bundle, isChangingConfigurations = false)
+
+        // Process killed and relaunched below timeout (10s < 300s).
+        now += 10_000L
+        val belowTimeoutNewProcess = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = ProcessLockState(),
+        )
+        belowTimeoutNewProcess.restore(savedInstanceState = bundle, lockAtLaunch = true, timeoutMillis = 300_000L)
+        assertTrue(belowTimeoutNewProcess.locked)
+        assertTrue(belowTimeoutNewProcess.autoPromptPending)
+
+        // Process killed and relaunched above timeout (350s > 300s).
+        now += 340_000L
+        val aboveTimeoutNewProcess = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = ProcessLockState(),
+        )
+        aboveTimeoutNewProcess.restore(savedInstanceState = bundle, lockAtLaunch = true, timeoutMillis = 300_000L)
+        assertTrue(aboveTimeoutNewProcess.locked)
+        assertTrue(aboveTimeoutNewProcess.autoPromptPending)
     }
 }

@@ -18,13 +18,27 @@ internal fun interface UnlockPromptLauncher {
     ): Boolean
 }
 
+internal class ProcessLockState(
+    val processToken: String = UUID.randomUUID().toString(),
+) {
+    sealed interface BackgroundMarker {
+        data class Backgrounded(val atMillis: Long) : BackgroundMarker
+        data object Relocked : BackgroundMarker
+    }
+
+    @Volatile
+    var backgroundMarker: BackgroundMarker? = null
+}
+
 class AppLockGate internal constructor(
     private val launcher: UnlockPromptLauncher,
-    private val nowMillis: () -> Long,
+    private val nowMillis: () -> Long = { SystemClock.elapsedRealtime() },
+    private val processState: ProcessLockState = defaultProcessState,
 ) {
     internal constructor(launcher: UnlockPromptLauncher) : this(
         launcher = launcher,
         nowMillis = { SystemClock.elapsedRealtime() },
+        processState = defaultProcessState,
     )
 
     constructor() : this(UnlockPromptLauncher(::showUnlockPrompt))
@@ -47,29 +61,53 @@ class AppLockGate internal constructor(
     /** The app was backgrounded before [restore] ran: no saved bundle can be trusted. */
     private var stoppedBeforeRestore = false
 
-    /** Monotonic timestamp recorded on [onStopped] when a positive grace period is active. */
-    private var backgroundedAtMillis: Long? = null
-
     /**
      * Only a bundle from this process is trusted: below API 28 onSaveInstanceState runs
      * before onStop, so a bundle from a process that later died in the background still
      * says "unlocked" from before the ON_STOP re-lock.
+     *
+     * Within the same process, a stopped Activity destroyed by the OS also carries an
+     * unlocked bundle when a positive timeout is active. An authoritative process-scoped
+     * monotonic background marker is checked here against [timeoutMillis]; without that
+     * marker, only a genuine configuration change (rotation/fold) may trust an unlocked
+     * bundle — any uncertain recreation fails closed.
      */
-    fun restore(savedInstanceState: Bundle?, lockAtLaunch: Boolean) {
+    fun restore(
+        savedInstanceState: Bundle?,
+        lockAtLaunch: Boolean,
+        timeoutMillis: Long = 0L,
+    ) {
         restored = true
-        backgroundedAtMillis = null
-        val sameProcess = savedInstanceState?.getString(KEY_PROCESS_TOKEN) == processToken
+        val sameProcess = savedInstanceState?.getString(KEY_PROCESS_TOKEN) == processState.processToken
         // A real backgrounding already happened while startup was still running, and the
-        // bundle (written while unlocked) predates it: fail closed to the launch decision.
-        locked = if (savedInstanceState != null && sameProcess && !stoppedBeforeRestore) {
-            savedInstanceState.getBoolean(KEY_LOCKED, lockAtLaunch)
-        } else {
-            lockAtLaunch
+        // bundle (written while unlocked) predates it: fail closed to the launch decision
+        // and preserve the process marker while this Activity remains stopped.
+        if (savedInstanceState == null || !sameProcess || stoppedBeforeRestore) {
+            if (!stoppedBeforeRestore) {
+                processState.backgroundMarker = null
+            }
+            locked = lockAtLaunch
+            autoPromptPending = locked
+            return
         }
+
+        val marker = processState.backgroundMarker
+        processState.backgroundMarker = null
+
+        val savedLocked = savedInstanceState.getBoolean(KEY_LOCKED, lockAtLaunch)
+        val isConfigChange = savedInstanceState.getBoolean(KEY_CONFIG_CHANGE, false)
+
+        val canStayUnlocked = when (marker) {
+            is ProcessLockState.BackgroundMarker.Backgrounded -> !isExpired(marker.atMillis, timeoutMillis)
+            ProcessLockState.BackgroundMarker.Relocked -> false
+            null -> isConfigChange
+        }
+
+        locked = if (canStayUnlocked) savedLocked else (savedLocked || lockAtLaunch)
         autoPromptPending = locked
     }
 
-    fun save(outState: Bundle) {
+    fun save(outState: Bundle, isChangingConfigurations: Boolean = false) {
         // Startup is async: until restore() has run, `locked` is only its initial false, not a
         // decision. Writing it (with this process's token) would let a rotation during the splash
         // come back trusted and unlocked. Writing nothing makes the next launch fall back to
@@ -77,7 +115,8 @@ class AppLockGate internal constructor(
         if (!restored) return
         // Rotating during the unlock success animation must not re-lock the user.
         outState.putBoolean(KEY_LOCKED, locked && !unlocked)
-        outState.putString(KEY_PROCESS_TOKEN, processToken)
+        outState.putString(KEY_PROCESS_TOKEN, processState.processToken)
+        outState.putBoolean(KEY_CONFIG_CHANGE, isChangingConfigurations)
     }
 
     /**
@@ -88,14 +127,18 @@ class AppLockGate internal constructor(
     fun onStopped(timeoutMillis: Long = 0L) {
         if (!restored) {
             stoppedBeforeRestore = true
+            processState.backgroundMarker = ProcessLockState.BackgroundMarker.Relocked
             return
         }
-        if (timeoutMillis <= 0L) {
+        if (!locked || unlocked) {
+            if (timeoutMillis <= 0L) {
+                relock()
+                processState.backgroundMarker = ProcessLockState.BackgroundMarker.Relocked
+            } else if (processState.backgroundMarker == null) {
+                processState.backgroundMarker = ProcessLockState.BackgroundMarker.Backgrounded(nowMillis())
+            }
+        } else if (timeoutMillis <= 0L) {
             relock()
-            return
-        }
-        if ((!locked || unlocked) && backgroundedAtMillis == null) {
-            backgroundedAtMillis = nowMillis()
         }
     }
 
@@ -105,16 +148,20 @@ class AppLockGate internal constructor(
      */
     fun onStarted(timeoutMillis: Long) {
         if (!restored) return
-        val stoppedAt = backgroundedAtMillis ?: return
-        backgroundedAtMillis = null
-        val elapsed = nowMillis() - stoppedAt
-        if (timeoutMillis <= 0L || elapsed < 0L || elapsed >= timeoutMillis) {
+        val marker = processState.backgroundMarker ?: return
+        processState.backgroundMarker = null
+        if (locked && !unlocked) return
+        val shouldRelock = when (marker) {
+            ProcessLockState.BackgroundMarker.Relocked -> true
+            is ProcessLockState.BackgroundMarker.Backgrounded -> isExpired(marker.atMillis, timeoutMillis)
+        }
+        if (shouldRelock) {
             relock()
         }
     }
 
     fun relock() {
-        backgroundedAtMillis = null
+        processState.backgroundMarker = null
         unlocked = false
         locked = true
         // System credential UI (e.g. device PIN) triggers ON_STOP; do not re-arm while
@@ -139,10 +186,16 @@ class AppLockGate internal constructor(
         val launched = launcher.show(
             activity = activity,
             title = title,
-            onSuccess = { unlocked = true },
+            onSuccess = {
+                processState.backgroundMarker = null
+                unlocked = true
+            },
             // The device can no longer authenticate at all (screen lock
             // removed): open rather than brick, as on a device without a lock.
-            onUnavailable = { locked = false },
+            onUnavailable = {
+                processState.backgroundMarker = null
+                locked = false
+            },
             onFinished = { promptShowing = false },
         )
         if (launched) {
@@ -157,10 +210,21 @@ class AppLockGate internal constructor(
         }
     }
 
-    private companion object {
+    private fun isExpired(stoppedAtMillis: Long, timeoutMillis: Long): Boolean {
+        if (timeoutMillis <= 0L) return true
+        val elapsed = nowMillis() - stoppedAtMillis
+        return elapsed < 0L || elapsed >= timeoutMillis
+    }
+
+    internal companion object {
         const val KEY_LOCKED = "fastmask_locked"
         const val KEY_PROCESS_TOKEN = "fastmask_process_token"
+        const val KEY_CONFIG_CHANGE = "fastmask_config_change"
 
-        val processToken: String = UUID.randomUUID().toString()
+        val defaultProcessState = ProcessLockState()
+
+        fun resetDefaultProcessStateForTest() {
+            defaultProcessState.backgroundMarker = null
+        }
     }
 }

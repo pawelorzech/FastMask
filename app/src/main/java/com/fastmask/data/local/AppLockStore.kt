@@ -102,6 +102,10 @@ class AppLockStore(
 
     /** The startup decision: a lock value that cannot be determined starts the gate locked. */
     override suspend fun lockAtLaunch(): Boolean = runSuspendCatching { appLockEnabled.first() }.getOrElse { true }
+
+    /** Startup timeout decision: an unreadable timeout fails closed to IMMEDIATE. */
+    override suspend fun timeoutAtLaunch(): AppLockTimeout =
+        runSuspendCatching { appLockTimeout.first() }.getOrElse { AppLockTimeout.IMMEDIATE }
 }
 
 /**
