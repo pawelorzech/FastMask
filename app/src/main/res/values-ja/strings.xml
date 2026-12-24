@@ -265,7 +265,8 @@
     <string name="quick_mask_undone">マスクを削除しました</string>
     <string name="quick_mask_undo_failed">マスクを削除できませんでした。FastMask を開いてもう一度お試しください。</string>
     <string name="quick_mask_undo_unconfirmed">削除を確認できませんでした。マスクはすでに削除されている可能性があります。FastMaskで確認してください。</string>
-    <string name="share_requires_sign_in">このリンク用のマスクを作成するには FastMask にサインインしてください。</string>
+    <string name="process_text_label">FastMask で開く</string>
+    <string name="share_requires_sign_in">マスクを検索または作成するには FastMask にサインインしてください。</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">処理中…</string>
     <string name="state_expanded">展開済み</string>

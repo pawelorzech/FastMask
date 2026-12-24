@@ -195,8 +195,11 @@ internal fun MaskHygieneSheetContent(
         selectedMasks.any { it.state != EmailState.DELETED } &&
             selectedMasks.none { it.state != EmailState.DELETED && it.id in pendingMutationIds }
     }
-    LaunchedEffect(canArchive) {
-        if (!canArchive) showArchiveConfirm = false
+    val hasActiveArchivable = remember(selectedMasks) {
+        selectedMasks.any { it.state.isActive }
+    }
+    LaunchedEffect(canArchive, hasActiveArchivable, isOffline) {
+        if (!canArchive || !hasActiveArchivable || isOffline) showArchiveConfirm = false
     }
 
     val closeLabel = stringResource(R.string.action_close)
@@ -487,15 +490,20 @@ internal fun MaskHygieneSheetContent(
                     }
                 },
                 onRequestArchive = {
-                    if (activeSelectedIds.isNotEmpty()) {
-                        showArchiveConfirm = true
+                    val targetIds = selectedIds.filterTo(LinkedHashSet()) { it in activeBucketIds }
+                    if (targetIds.isNotEmpty()) {
+                        if (hasActiveArchivable) {
+                            showArchiveConfirm = true
+                        } else {
+                            onBulkArchive(targetIds)
+                        }
                     }
                 },
             )
         }
     }
 
-    if (showArchiveConfirm && activeSelectedIds.isNotEmpty()) {
+    if (showArchiveConfirm && activeSelectedIds.isNotEmpty() && hasActiveArchivable) {
         val archiveCount = selectedMasks.count { it.state != EmailState.DELETED }
         if (archiveCount > 0) {
             ConfirmDialog(

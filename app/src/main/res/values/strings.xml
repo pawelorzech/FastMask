@@ -309,7 +309,8 @@
     <string name="quick_mask_undone">Mask deleted</string>
     <string name="quick_mask_undo_failed">Could not delete the mask. Open FastMask and try again.</string>
     <string name="quick_mask_undo_unconfirmed">Could not confirm the deletion. The mask may already be gone — check in FastMask.</string>
-    <string name="share_requires_sign_in">Sign in to FastMask to create a mask for this link.</string>
+    <string name="process_text_label">Open in FastMask</string>
+    <string name="share_requires_sign_in">Sign in to FastMask to look up or create a mask.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Working…</string>
     <!-- Announced by a screen reader for expandable controls. -->

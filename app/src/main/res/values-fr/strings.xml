@@ -269,7 +269,8 @@
     <string name="quick_mask_undone">Masque supprimé</string>
     <string name="quick_mask_undo_failed">Impossible de supprimer le masque. Ouvrez FastMask et réessayez.</string>
     <string name="quick_mask_undo_unconfirmed">Suppression non confirmée. Le masque a peut-être déjà disparu — vérifiez dans FastMask.</string>
-    <string name="share_requires_sign_in">Connectez-vous à FastMask pour créer un masque pour ce lien.</string>
+    <string name="process_text_label">Ouvrir dans FastMask</string>
+    <string name="share_requires_sign_in">Connectez-vous à FastMask pour rechercher ou créer un masque.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Traitement…</string>
     <string name="state_expanded">Développé</string>
