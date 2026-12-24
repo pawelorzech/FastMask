@@ -381,6 +381,8 @@ class FakeAppLockSetting(
 
     override suspend fun lockAtLaunch(): Boolean = state.value
 
+    override suspend fun timeoutAtLaunch(): AppLockTimeout = timeoutState.value
+
     override suspend fun setAppLockEnabled(enabled: Boolean) {
         setCalls += enabled
         state.value = enabled

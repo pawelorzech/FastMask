@@ -744,4 +744,58 @@ class AppLockGateTest {
         assertTrue(gate.locked)
         assertTrue(gate.autoPromptPending)
     }
+
+    @Test
+    fun `beginResumeCheck holds marker until completeResumeCheck and ignores stale tokens`() {
+        var now = 10_000L
+        val processState = ProcessLockState()
+        val gate = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        gate.restore(savedInstanceState = null, lockAtLaunch = false, timeoutMillis = 300_000L)
+        gate.onStopped(timeoutMillis = 300_000L)
+
+        now += 5_000L
+        val token = gate.beginResumeCheck()
+        assertTrue(token != null)
+        assertTrue(gate.checkingResume)
+        assertFalse(gate.locked)
+
+        // Calling beginResumeCheck again while checking is a no-op returning null.
+        assertEquals(null, gate.beginResumeCheck())
+
+        // A superseding stop fails closed and invalidates the pending token.
+        gate.onStopped(timeoutMillis = 300_000L)
+        assertFalse(gate.checkingResume)
+        assertTrue(gate.locked)
+
+        // Completing with the stale token must not clear the lock.
+        gate.completeResumeCheck(token!!, timeoutMillis = 300_000L)
+        assertTrue(gate.locked)
+        assertFalse(gate.checkingResume)
+    }
+
+    @Test
+    fun `failResumeCheck locks and marks relocked`() {
+        var now = 10_000L
+        val processState = ProcessLockState()
+        val gate = AppLockGate(
+            launcher = { _, _, _, _, _ -> true },
+            nowMillis = { now },
+            processState = processState,
+        )
+        gate.restore(savedInstanceState = null, lockAtLaunch = false, timeoutMillis = 300_000L)
+        gate.onStopped(timeoutMillis = 300_000L)
+
+        now += 5_000L
+        val token = gate.beginResumeCheck()!!
+        assertTrue(gate.checkingResume)
+
+        gate.failResumeCheck(token)
+        assertFalse(gate.checkingResume)
+        assertTrue(gate.locked)
+        assertTrue(gate.autoPromptPending)
+    }
 }

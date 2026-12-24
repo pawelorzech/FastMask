@@ -37,6 +37,8 @@ internal class ProcessLockState(
         markers[instanceId] = BackgroundMarker.Relocked
     }
 
+    fun hasMarker(instanceId: String): Boolean = markers.containsKey(instanceId)
+
     fun consumeMarker(instanceId: String): BackgroundMarker? = markers.remove(instanceId)
 
     fun clearMarker(instanceId: String) {
@@ -74,6 +76,15 @@ class AppLockGate internal constructor(
     var autoPromptPending by mutableStateOf(false)
         private set
 
+    /**
+     * True while ON_START is reading the authoritative timeout from storage before consuming
+     * a pending background marker. UI must hide unlocked content while this is true.
+     */
+    var checkingResume by mutableStateOf(false)
+        private set
+
+    private var resumeCheckEpoch: Long = 0L
+
     private var restored = false
 
     /** The app was backgrounded before [restore] ran: no saved bundle can be trusted. */
@@ -103,6 +114,8 @@ class AppLockGate internal constructor(
         timeoutMillis: Long = 0L,
     ) {
         restored = true
+        resumeCheckEpoch += 1L
+        checkingResume = false
         val sameProcess = savedInstanceState?.getString(KEY_PROCESS_TOKEN) == processState.processToken
         val savedInstanceId = if (sameProcess) {
             savedInstanceState?.getString(KEY_INSTANCE_ID)
@@ -167,6 +180,15 @@ class AppLockGate internal constructor(
             processState.markRelocked(instanceId)
             return
         }
+        if (checkingResume) {
+            // A new stop superseded an in-flight resume check before the authoritative
+            // timeout could be verified: fail closed.
+            resumeCheckEpoch += 1L
+            checkingResume = false
+            relock()
+            processState.markRelocked(instanceId)
+            return
+        }
         if (!locked || unlocked) {
             if (timeoutMillis <= 0L) {
                 relock()
@@ -180,14 +202,32 @@ class AppLockGate internal constructor(
     }
 
     /**
-     * Called on ON_START (before RESUMED) so an expired grace period re-locks before the
-     * unlocked UI can render. Negative clock deltas fail closed.
+     * Starts an authoritative resume check on ON_START before consuming the background
+     * marker or allowing unlocked content to render. Returns a non-null token when an
+     * async timeout read is required; returns null when no check is needed.
      */
-    fun onStarted(timeoutMillis: Long) {
-        if (!restored) return
-        val marker = processState.consumeMarker(instanceId) ?: return
+    fun beginResumeCheck(): Long? {
+        if (!restored) return null
+        if (locked && !unlocked) return null
+        if (checkingResume) return null
+        if (!processState.hasMarker(instanceId)) return null
+        checkingResume = true
+        resumeCheckEpoch += 1L
+        return resumeCheckEpoch
+    }
+
+    /**
+     * Completes a pending resume check started by [beginResumeCheck] using the
+     * authoritative [timeoutMillis]. If a newer stop or relock has superseded [token],
+     * this call is ignored without consuming any newer marker.
+     */
+    fun completeResumeCheck(token: Long, timeoutMillis: Long) {
+        if (!checkingResume || token != resumeCheckEpoch) return
+        checkingResume = false
+        val marker = processState.consumeMarker(instanceId)
         if (locked && !unlocked) return
         val shouldRelock = when (marker) {
+            null -> true
             ProcessLockState.BackgroundMarker.Relocked -> true
             is ProcessLockState.BackgroundMarker.Backgrounded -> isExpired(marker.atMillis, timeoutMillis)
         }
@@ -197,14 +237,38 @@ class AppLockGate internal constructor(
     }
 
     /**
+     * Fails closed when the authoritative timeout read fails for [token].
+     * Ignored if [token] has already been superseded.
+     */
+    fun failResumeCheck(token: Long) {
+        if (!checkingResume || token != resumeCheckEpoch) return
+        checkingResume = false
+        relock()
+        processState.markRelocked(instanceId)
+    }
+
+    /**
+     * Called on ON_START (before RESUMED) so an expired grace period re-locks before the
+     * unlocked UI can render. Negative clock deltas fail closed.
+     */
+    fun onStarted(timeoutMillis: Long) {
+        val token = beginResumeCheck() ?: return
+        completeResumeCheck(token, timeoutMillis)
+    }
+
+    /**
      * Clears this instance's marker when the Activity is permanently finishing so abandoned
      * instances do not accumulate entries in [ProcessLockState].
      */
     fun onDestroyed() {
+        resumeCheckEpoch += 1L
+        checkingResume = false
         processState.clearMarker(instanceId)
     }
 
     fun relock() {
+        resumeCheckEpoch += 1L
+        checkingResume = false
         processState.clearMarker(instanceId)
         unlocked = false
         locked = true
