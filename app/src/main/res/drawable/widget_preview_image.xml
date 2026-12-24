@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Privacy-safe static vector fallback preview for Android 8–11 (API 26–30) widget pickers.
+    Depicts the compact 2x1 FastMask quick-create pill in the warm Amber fallback palette.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="180dp"
+    android:height="52dp"
+    android:viewportWidth="180"
+    android:viewportHeight="52">
+
+    <!-- Outer widget surface pill (28dp corner radius scaled to 52px height -> 26px) -->
+    <path
+        android:fillColor="#FFF8F5"
+        android:pathData="M26,2 L154,2 A24,24 0 0,1 178,26 A24,24 0 0,1 154,50 L26,50 A24,24 0 0,1 2,26 A24,24 0 0,1 26,2 Z"
+        android:strokeWidth="1"
+        android:strokeColor="#D7C2B8" />
+
+    <!-- Left circular secondaryContainer badge (center 26,26; radius 18) -->
+    <path
+        android:fillColor="#FFDBC8"
+        android:pathData="M26,8 A18,18 0 1,0 26,44 A18,18 0 1,0 26,8 Z" />
+
+    <!-- FastMask domino mark centered inside left badge (20x20 scaled from 24x24 viewport) -->
+    <group
+        android:scaleX="0.8333"
+        android:scaleY="0.8333"
+        android:translateX="16"
+        android:translateY="16">
+        <path
+            android:fillColor="#8B4F26"
+            android:fillType="evenOdd"
+            android:pathData="M2,11.474C2.972,8.64 6.696,7.992 12,7.992C17.304,7.992 21.028,8.64 22,11.474C21.595,13.903 19.085,16.008 15.684,16.008C13.984,16.008 13.012,15.441 12,14.874C10.988,15.441 10.016,16.008 8.316,16.008C4.915,16.008 2.405,13.903 2,11.474ZM4.753,11.514C5.077,10.664 6.049,10.259 7.304,10.259C8.559,10.259 9.53,10.704 9.854,11.514C9.53,12.486 8.559,13.174 7.304,13.174C6.049,13.174 5.077,12.445 4.753,11.514ZM19.247,11.514C18.923,10.664 17.951,10.259 16.696,10.259C15.441,10.259 14.47,10.704 14.146,11.514C14.47,12.486 15.441,13.174 16.696,13.174C17.951,13.174 18.923,12.445 19.247,11.514Z" />
+    </group>
+
+    <!-- Right primary quick-create pill (x=52..172, y=8..44, radius 18) -->
+    <path
+        android:fillColor="#8B4F26"
+        android:pathData="M70,8 L154,8 A18,18 0 0,1 172,26 A18,18 0 0,1 154,44 L70,44 A18,18 0 0,1 52,26 A18,18 0 0,1 70,8 Z" />
+
+    <!-- Plus glyph inside primary pill (16x16 scaled from 24x24 viewport at x=72, y=18) -->
+    <group
+        android:scaleX="0.6667"
+        android:scaleY="0.6667"
+        android:translateX="72"
+        android:translateY="18">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z" />
+    </group>
+
+    <!-- Synthetic pill label placeholder bar (locale-independent, never exposes user data) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.92"
+        android:pathData="M96,23 L148,23 A3,3 0 0,1 151,26 A3,3 0 0,1 148,29 L96,29 A3,3 0 0,1 93,26 A3,3 0 0,1 96,23 Z" />
+
+</vector>

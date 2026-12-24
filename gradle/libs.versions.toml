@@ -16,7 +16,7 @@ appcompat = "1.8.0"
 # BOM 2026.11.01 = Compose 1.13 + material3 1.5.0 stable (Expressive components
 # public), so material3 comes from the BOM with no pin.
 composeBom = "2026.11.01"
-glance = "1.1.1"
+glance = "1.2.0"
 graphicsShapes = "1.0.1"
 window = "1.5.1"
 navigationCompose = "2.10.2"
