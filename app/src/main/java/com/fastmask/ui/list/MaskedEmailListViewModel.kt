@@ -126,16 +126,14 @@ class MaskedEmailListViewModel @Inject constructor(
         scope = viewModelScope,
         maskedEmailRepository = maskedEmailRepository,
         pinnedMasksRepository = pinnedMasksRepository,
+        watchedMasksRepository = watchedMasksRepository,
         uiState = _uiState,
         pendingMutations = pendingMutations,
+        currentAccountGeneration = { sessionRepository.accountGeneration },
         emitEvent = _events::send,
         clearMutationError = ::clearMutationError,
-        onHandoffRestores = { restores ->
-            restores.forEach { (id, targetState) ->
-                viewModelScope.launch {
-                    runRestoreMutation(id, targetState)
-                }
-            }
+        onHandoffRestore = { id, targetState ->
+            runRestoreMutation(id, targetState)
         },
     )
 
@@ -252,25 +250,33 @@ class MaskedEmailListViewModel @Inject constructor(
         }
     }
 
-    private suspend fun runRestoreMutation(id: String, initialRestoreTo: EmailState) {
+    private suspend fun runRestoreMutation(id: String, initialRestoreTo: EmailState): Boolean {
         var restoreTo: EmailState? = initialRestoreTo
+        var isArchived = true
         while (restoreTo != null) {
             val target = restoreTo
             clearMutationError()
             var nextRestore: EmailState? = null
             var finished = false
             val result = try {
-                maskedEmailRepository.updateMaskedEmail(id, UpdateMaskedEmailParams(state = target))
-                    .also {
-                        nextRestore = pendingMutations.finishOrHandoff(id) { queued ->
-                            queued != target
-                        }
-                        finished = true
-                    }
+                val callResult = runSuspendCatching {
+                    maskedEmailRepository.updateMaskedEmail(id, UpdateMaskedEmailParams(state = target))
+                }.fold(
+                    onSuccess = { it },
+                    onFailure = { Result.failure(it) },
+                )
+                nextRestore = pendingMutations.finishOrHandoff(id) { queued ->
+                    queued != target
+                }
+                finished = true
+                callResult
             } finally {
                 if (!finished) {
                     pendingMutations.clear(id)
                 }
+            }
+            if (result.isSuccess) {
+                isArchived = target == EmailState.DELETED
             }
             if (nextRestore == null) {
                 result.onFailure { error ->
@@ -282,6 +288,7 @@ class MaskedEmailListViewModel @Inject constructor(
             }
             restoreTo = nextRestore
         }
+        return !isArchived
     }
 
     fun archiveMask(email: MaskedEmail) {
@@ -308,7 +315,17 @@ class MaskedEmailListViewModel @Inject constructor(
             }
             val restoreTo = handoffRestoreTo
             if (restoreTo != null) {
-                runRestoreMutation(email.id, restoreTo)
+                val restored = runRestoreMutation(email.id, restoreTo)
+                if (result?.isSuccess == true && !restored) {
+                    viewModelScope.launch(QuietWriteFailure) {
+                        if (sessionRepository.accountGeneration != generation) return@launch
+                        watchedMasksRepository.setWatched(
+                            id = email.id,
+                            watched = false,
+                            expectedGeneration = generation,
+                        )
+                    }
+                }
             } else if (!consumedByQueuedRestore) {
                 result?.fold(
                     onSuccess = {
