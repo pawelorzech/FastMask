@@ -156,3 +156,16 @@ jobs:
           else
             "$GITLEAKS_BIN" git --no-banner --redact --config .gitleaks.toml
           fi
+
+  tools-tests:
+    name: tools-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run Python tools tests
+        run: python3 -m unittest discover -s tools/tests -p 'test_*.py' -v
