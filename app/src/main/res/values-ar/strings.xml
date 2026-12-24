@@ -212,6 +212,13 @@
     <string name="settings_app_lock">قفل التطبيق</string>
     <string name="settings_app_lock_description">أطلب فتح عند فتح التطبيق</string>
     <string name="settings_app_lock_unavailable">جهز قفل شاشة أو بصمة في إعدادات النظام أولاً.</string>
+    <string name="settings_app_lock_timeout">مهلة القفل التلقائي</string>
+    <string name="app_lock_timeout_immediate">فوراً</string>
+    <string name="app_lock_timeout_1m">دقيقة واحدة</string>
+    <string name="app_lock_timeout_2m">دقيقتان</string>
+    <string name="app_lock_timeout_5m">5 دقائق</string>
+    <string name="app_lock_timeout_10m">10 دقائق</string>
+    <string name="app_lock_timeout_1h">ساعة واحدة</string>
     <string name="settings_crash_reporting">تقارير الأعطال</string>
     <string name="settings_crash_reporting_description">إرسال تقارير الأعطال إلى Google Firebase وإلى متتبّع الأخطاء الخاص بالمطوّر لإصلاح الأخطاء. لا تحتوي أبداً على أقنعتك أو بريدك الإلكتروني أو بيانات تسجيل دخولك. يمكن إيقافها في أي وقت.</string>
     <string name="settings_export_title">تصدير الأقنعة</string>
