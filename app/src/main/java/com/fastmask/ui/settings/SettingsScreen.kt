@@ -111,6 +111,11 @@ fun SettingsScreen(
                         launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
                     }
                 }
+                is SettingsEvent.OpenWatchChannelSettings -> {
+                    if (!openWatchChannelSettings(context)) {
+                        launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
+                    }
+                }
             }
         }
     }
@@ -217,7 +222,8 @@ internal fun SettingsContent(
             )
             SettingsWatchAlertsSection(
                 isDemo = state.isDemo,
-                quickMaskNotificationsEnabled = state.quickMaskNotificationsEnabled,
+                canPostWatchAlerts = state.canPostWatchAlerts,
+                watchChannelMuted = state.watchChannelMuted,
                 watchInterval = state.watchInterval,
                 watchedCount = state.watchedCount,
                 onAction = onAction,
@@ -227,6 +233,7 @@ internal fun SettingsContent(
                 monetizationEnabled = monetizationEnabled,
                 isPro = state.isPro,
                 appLockEnabled = state.appLockEnabled,
+                appLockTimeout = state.appLockTimeout,
                 crashReportingEnabled = state.crashReportingEnabled,
                 exportInFlight = state.exportInFlight,
                 onAction = onAction,

@@ -3,4 +3,10 @@
     <string name="email_detail_edit_action">विवरण संपादित करें</string>
     <string name="email_detail_edit_stop">संपादन बंद करें</string>
     <string name="email_detail_no_domain">कोई डोमेन नहीं</string>
+    <string name="email_detail_open_site">साइट खोलें</string>
+    <string name="email_detail_open_site_cd">%1$s खोलें</string>
+    <string name="email_detail_open_domain">डोमेन खोलें</string>
+    <string name="email_detail_open_url">URL खोलें</string>
+    <string name="action_share">साझा करें</string>
+    <string name="email_detail_share_chooser_title">मास्क किया गया ईमेल साझा करें</string>
 </resources>

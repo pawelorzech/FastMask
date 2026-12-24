@@ -36,7 +36,8 @@ import com.fastmask.ui.components.DialogTextButton
 @Composable
 internal fun SettingsWatchAlertsSection(
     isDemo: Boolean,
-    quickMaskNotificationsEnabled: Boolean,
+    canPostWatchAlerts: Boolean,
+    watchChannelMuted: Boolean,
     watchInterval: WatchInterval,
     watchedCount: Int,
     onAction: (SettingsAction) -> Unit,
@@ -49,7 +50,11 @@ internal fun SettingsWatchAlertsSection(
                 count = count,
                 label = stringResource(R.string.settings_watch_alerts_title),
                 supporting = when {
-                    !quickMaskNotificationsEnabled ->
+                    isDemo ->
+                        stringResource(R.string.settings_watch_alerts_demo)
+                    watchChannelMuted ->
+                        stringResource(R.string.settings_watch_alerts_channel_muted)
+                    !canPostWatchAlerts ->
                         stringResource(R.string.settings_watch_alerts_off)
                     watchedCount == 0 ->
                         stringResource(R.string.settings_watch_alerts_on_none)
@@ -58,7 +63,7 @@ internal fun SettingsWatchAlertsSection(
                 },
                 leading = {
                     Icon(
-                        imageVector = if (quickMaskNotificationsEnabled) {
+                        imageVector = if (!isDemo && canPostWatchAlerts) {
                             Icons.Outlined.Notifications
                         } else {
                             Icons.Outlined.NotificationsOff
@@ -68,7 +73,7 @@ internal fun SettingsWatchAlertsSection(
                 },
                 trailing = { ChevronIcon() },
                 enabled = !isDemo,
-                onClick = { onAction(SettingsAction.QuickMaskNotificationsClicked()) },
+                onClick = { onAction(SettingsAction.WatchAlertsNotificationsClicked()) },
             )
         }
         add { index, count ->
@@ -76,7 +81,11 @@ internal fun SettingsWatchAlertsSection(
                 index = index,
                 count = count,
                 label = stringResource(R.string.settings_watch_interval_title),
-                supporting = stringResource(watchInterval.labelRes),
+                supporting = if (isDemo) {
+                    stringResource(R.string.settings_watch_alerts_demo)
+                } else {
+                    stringResource(watchInterval.labelRes)
+                },
                 leading = { Icon(Icons.Outlined.Schedule, contentDescription = null) },
                 trailing = { ChevronIcon() },
                 enabled = !isDemo,

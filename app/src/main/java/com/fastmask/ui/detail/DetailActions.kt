@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
@@ -39,6 +40,7 @@ import com.fastmask.ui.components.MediumActionButtonStyle
 internal fun PresentButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    fillMaxWidth: Boolean = true,
 ) {
     MediumActionButton(
         text = stringResource(R.string.action_show_full_screen),
@@ -46,6 +48,25 @@ internal fun PresentButton(
         onClick = onClick,
         modifier = modifier,
         style = MediumActionButtonStyle.Tonal,
+        fillMaxWidth = fillMaxWidth,
+    )
+}
+
+@Composable
+internal fun ShareButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    fillMaxWidth: Boolean = false,
+) {
+    MediumActionButton(
+        text = stringResource(R.string.action_share),
+        icon = Icons.Outlined.Share,
+        onClick = onClick,
+        modifier = modifier,
+        style = MediumActionButtonStyle.Tonal,
+        enabled = enabled,
+        fillMaxWidth = fillMaxWidth,
     )
 }
 

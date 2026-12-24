@@ -2,6 +2,7 @@ package com.fastmask.ui.settings
 
 import androidx.annotation.StringRes
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.WatchInterval
@@ -17,6 +18,7 @@ data class SettingsUiState(
     val isPro: Boolean = false,
     val accent: Accent = Accent.DEFAULT,
     val appLockEnabled: Boolean? = null,
+    val appLockTimeout: AppLockTimeout = AppLockTimeout.DEFAULT,
     val widgetShowAddresses: Boolean? = null,
     val swipeStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
     val swipeEndToStart: SwipeAction = SwipeAction.DEFAULT_END_TO_START,
@@ -24,6 +26,8 @@ data class SettingsUiState(
     val watchedCount: Int = 0,
     val crashReportingEnabled: Boolean? = null,
     val quickMaskNotificationsEnabled: Boolean = true,
+    val canPostWatchAlerts: Boolean = true,
+    val watchChannelMuted: Boolean = false,
     val selectedLanguage: Language? = null,
     val showExportConfirmation: Boolean = false,
     val exportInFlight: Boolean = false,
@@ -47,6 +51,7 @@ sealed interface SettingsAction {
     data class SelectAccent(val accent: Accent) : SettingsAction
     data object UnlockColors : SettingsAction
     data class ToggleAppLock(val enabled: Boolean) : SettingsAction
+    data class SelectAppLockTimeout(val timeout: AppLockTimeout) : SettingsAction
     data class ToggleCrashReporting(val enabled: Boolean) : SettingsAction
     data object RequestExport : SettingsAction
     data object ConfirmExport : SettingsAction
@@ -62,6 +67,7 @@ sealed interface SettingsAction {
     data class SelectSwipeEndToStart(val action: SwipeAction) : SettingsAction
     data class SelectWatchInterval(val interval: WatchInterval) : SettingsAction
     data class QuickMaskNotificationsClicked(val shouldShowRationale: Boolean = false) : SettingsAction
+    data class WatchAlertsNotificationsClicked(val shouldShowRationale: Boolean = false) : SettingsAction
     data class QuickAccessPinned(val shouldShowRationale: Boolean = false) : SettingsAction
     data object ConfirmNotificationRationale : SettingsAction
     data object DismissNotificationRationale : SettingsAction
@@ -78,4 +84,5 @@ sealed class SettingsEvent {
     data class ExportFailed(@StringRes val messageRes: Int) : SettingsEvent()
     data object RequestNotificationPermission : SettingsEvent()
     data object OpenNotificationSettings : SettingsEvent()
+    data object OpenWatchChannelSettings : SettingsEvent()
 }

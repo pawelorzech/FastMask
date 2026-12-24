@@ -53,14 +53,14 @@ class WatchedMaskNotifier @Inject constructor(
     private val disableTokenStore: WatchDisableTokenStore,
 ) : WatchedMaskAlertNotifier {
 
-    @SuppressLint("MissingPermission") // guarded by canPostNotification()
+    @SuppressLint("MissingPermission") // guarded by canPost()
     override fun showActivityAlert(
         mask: MaskedEmail,
         appLockEnabled: Boolean,
         accountOwner: String?,
     ): Boolean {
         val manager = NotificationManagerCompat.from(context)
-        if (!canPostNotification(context, manager)) return false
+        if (!canPost(manager)) return false
 
         ensureChannel()
 
@@ -96,10 +96,10 @@ class WatchedMaskNotifier @Inject constructor(
         return true
     }
 
-    @SuppressLint("MissingPermission") // guarded by canPostNotification()
+    @SuppressLint("MissingPermission") // guarded by canPost()
     override fun showDisablePending(maskId: String, accountOwner: String?) {
         val manager = NotificationManagerCompat.from(context)
-        if (!canPostNotification(context, manager)) return
+        if (!canPost(manager)) return
 
         ensureChannel()
 
@@ -122,14 +122,14 @@ class WatchedMaskNotifier @Inject constructor(
         manager.notify(accountOwner, watchNotificationId(maskId), notification)
     }
 
-    @SuppressLint("MissingPermission") // guarded by canPostNotification()
+    @SuppressLint("MissingPermission") // guarded by canPost()
     override fun showDisableFailure(
         maskId: String,
         accountOwner: String,
         unconfirmed: Boolean,
     ) {
         val manager = NotificationManagerCompat.from(context)
-        if (!canPostNotification(context, manager)) return
+        if (!canPost(manager)) return
 
         ensureChannel()
 
@@ -167,10 +167,10 @@ class WatchedMaskNotifier @Inject constructor(
         manager.notify(accountOwner, watchNotificationId(maskId), notification)
     }
 
-    @SuppressLint("MissingPermission") // guarded by canPostNotification()
+    @SuppressLint("MissingPermission") // guarded by canPost()
     override fun showDisableRequiresUnlock(maskId: String, accountOwner: String?) {
         val manager = NotificationManagerCompat.from(context)
-        if (!canPostNotification(context, manager)) return
+        if (!canPost(manager)) return
 
         ensureChannel()
 
@@ -222,6 +222,13 @@ class WatchedMaskNotifier @Inject constructor(
         } else {
             context.getString(R.string.watch_alert_body_locked)
         }
+    }
+
+    private fun canPost(manager: NotificationManagerCompat): Boolean {
+        if (!canPostNotification(context, manager)) return false
+        val systemManager = context.getSystemService(NotificationManager::class.java)
+        val channel = systemManager?.getNotificationChannel(WATCH_ACTIVITY_CHANNEL_ID)
+        return channel?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
     private fun ensureChannel() {

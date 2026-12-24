@@ -3,4 +3,10 @@
     <string name="email_detail_edit_action">Редагувати відомості</string>
     <string name="email_detail_edit_stop">Завершити редагування</string>
     <string name="email_detail_no_domain">Немає домену</string>
+    <string name="email_detail_open_site">Відкрити сайт</string>
+    <string name="email_detail_open_site_cd">Відкрити %1$s</string>
+    <string name="email_detail_open_domain">Відкрити домен</string>
+    <string name="email_detail_open_url">Відкрити URL</string>
+    <string name="action_share">Поділитися</string>
+    <string name="email_detail_share_chooser_title">Поділитися маскованою адресою</string>
 </resources>

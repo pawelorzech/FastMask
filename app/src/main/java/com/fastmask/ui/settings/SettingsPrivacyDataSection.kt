@@ -3,12 +3,15 @@ package com.fastmask.ui.settings
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.fastmask.R
+import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.ProFeature
+import com.fastmask.ui.common.labelRes
 import com.fastmask.ui.lock.canUseAppLock
 import com.fastmask.ui.pro.style
 
@@ -17,6 +20,7 @@ internal fun SettingsPrivacyDataSection(
     monetizationEnabled: Boolean,
     isPro: Boolean,
     appLockEnabled: Boolean?,
+    appLockTimeout: AppLockTimeout,
     crashReportingEnabled: Boolean?,
     exportInFlight: Boolean,
     onAction: (SettingsAction) -> Unit,
@@ -72,6 +76,19 @@ internal fun SettingsPrivacyDataSection(
                             onCheckedChange = {},
                         )
                     }
+                }
+            }
+            if (appLockEnabled == true) {
+                add { index, count ->
+                    SettingsRow(
+                        index = index,
+                        count = count,
+                        label = stringResource(R.string.settings_app_lock_timeout),
+                        supporting = stringResource(appLockTimeout.labelRes),
+                        leading = { Icon(Icons.Outlined.Timer, contentDescription = null) },
+                        trailing = { ChevronIcon() },
+                        onClick = { onOpenDialog(SettingsDialog.APP_LOCK_TIMEOUT) },
+                    )
                 }
             }
         }

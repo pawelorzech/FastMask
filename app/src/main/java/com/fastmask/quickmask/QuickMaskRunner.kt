@@ -134,7 +134,7 @@ class QuickMaskRunner internal constructor(
     private val undoneLock = Any()
     private val undoneIds = LinkedHashMap<String, Unit>(64)
 
-    private fun latchUndone(id: String): Boolean = synchronized(undoneLock) {
+    private fun latchUndoneLocked(id: String): Boolean {
         if (undoneIds.containsKey(id)) return false
         undoneIds[id] = Unit
         if (undoneIds.size > UNDONE_LATCH_LIMIT) {
@@ -142,11 +142,27 @@ class QuickMaskRunner internal constructor(
             eldest.next()
             eldest.remove()
         }
-        true
+        return true
     }
 
     private fun unlatchUndone(id: String) {
         synchronized(undoneLock) { undoneIds.remove(id) }
+    }
+
+    private fun cancelIfUndone(id: String): Boolean = synchronized(undoneLock) {
+        if (!undoneIds.containsKey(id)) return false
+        notifier.cancelCreated(id)
+        true
+    }
+
+    private inline fun publishCreatedIfNotUndone(id: String, publish: () -> Unit) {
+        synchronized(undoneLock) {
+            if (undoneIds.containsKey(id)) {
+                notifier.cancelCreated(id)
+            } else {
+                publish()
+            }
+        }
     }
 
     fun createFromTile(handOff: AppHandOff) {
@@ -348,15 +364,16 @@ class QuickMaskRunner internal constructor(
      * a live component and the delete is not racing the low-memory killer.
      */
     fun undo(id: String): Job {
-        if (!latchUndone(id)) {
+        val newlyLatched = synchronized(undoneLock) {
+            // Dismiss FIRST and atomically with the latch so a concurrent label
+            // publication on the IO dispatcher can never resurrect the notification.
             notifier.cancelCreated(id)
+            latchUndoneLocked(id)
+        }
+        if (!newlyLatched) {
             return Job().apply { complete() }
         }
         return scope.launch {
-            // Dismiss FIRST. The tap is the user's decision; leaving the
-            // notification up until the network round-trip returns (or
-            // forever, when it fails) reads as "the button did nothing".
-            notifier.cancelCreated(id)
             val outcome = try {
                 withTimeout(QuickMaskUndoReceiver.UNDO_TIMEOUT_MS) {
                     if (quickMaskCreator.undo(id)) UndoOutcome.DONE else UndoOutcome.FAILED
@@ -381,11 +398,19 @@ class QuickMaskRunner internal constructor(
      * notification restore) has finished; [QuickMaskLabelReceiver] finishes its
      * `BroadcastReceiver.goAsync` result from it.
      */
-    fun label(id: String, rawInput: CharSequence?, copied: Boolean): Job =
-        scope.launch {
+    fun label(id: String, rawInput: CharSequence?, copied: Boolean): Job {
+        if (cancelIfUndone(id)) {
+            return Job().apply { complete() }
+        }
+        return scope.launch {
             val parsed = QuickMaskLabelParser.parse(rawInput)
             if (parsed == null) {
-                notifier.showCreated(id = id, copied = copied)
+                publishCreatedIfNotUndone(id) {
+                    notifier.showCreated(id = id, copied = copied)
+                }
+                return@launch
+            }
+            if (cancelIfUndone(id)) {
                 return@launch
             }
             val outcome = try {
@@ -404,8 +429,11 @@ class QuickMaskRunner internal constructor(
                 if (BuildConfig.DEBUG) Log.w(TAG, "label failed", throwable)
                 LabelOutcome.FAILED
             }
-            notifier.showLabelResult(id = id, outcome = outcome, copied = copied)
+            publishCreatedIfNotUndone(id) {
+                notifier.showLabelResult(id = id, outcome = outcome, copied = copied)
+            }
         }
+    }
 
     private suspend fun handOffToApp(handOff: AppHandOff, target: AppHandOffTarget) {
         withContext(Dispatchers.Main) {
