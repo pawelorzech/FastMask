@@ -45,6 +45,7 @@ class FakeWatchedMasksRepository(
     var lastUpdatedWatermarks: Map<String, Long>? = null
     var lastPrunedValidIds: Set<String>? = null
     var beforeSetWatched: (suspend (id: String, watched: Boolean) -> Unit)? = null
+    var beforeUnwatchAll: (suspend (ids: Set<String>) -> Unit)? = null
     var beforeRestoreWatched: (suspend (watermarks: Map<String, Long>) -> Unit)? = null
 
     fun switchAccount(
@@ -96,13 +97,14 @@ class FakeWatchedMasksRepository(
         if (ids.isEmpty()) return null
         val generation = expectedGeneration ?: currentGeneration
         if (generation != currentGeneration) return null
+        beforeUnwatchAll?.invoke(ids)
         unwatchAllCalls++
         lastUnwatchedIds = ids
         var removed: Map<String, Long> = emptyMap()
         synchronized(maskMutationLock) {
             state.update { current ->
                 removed = current.filterKeys { it in ids }
-                current - ids
+                if (removed.isEmpty()) current else current - ids
             }
             bumpMaskVersionsLocked(ids)
         }
@@ -151,7 +153,6 @@ class FakeWatchedMasksRepository(
         restoreWatchedCalls++
         lastRestoredWatermarks = eligible
     }
-
     override suspend fun toggleWatched(
         id: String,
         lastMessageAt: Instant?,

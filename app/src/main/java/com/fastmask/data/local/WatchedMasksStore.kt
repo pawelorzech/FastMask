@@ -77,13 +77,25 @@ class WatchedMasksStore internal constructor(
     ): Map<String, Long> {
         var result: Map<String, Long> = emptyMap()
         dataStore.edit { prefs ->
+            if (!watched) {
+                if (prefs[ownerKey] != owner) {
+                    result = emptyMap()
+                    return@edit
+                }
+                val existing = decodeWatermarks(prefs[watermarksJsonKey])
+                if (existing.isEmpty() || id !in existing) {
+                    result = existing
+                    return@edit
+                }
+                val updated = LinkedHashMap(existing)
+                updated.remove(id)
+                writeOwnerMap(prefs, owner, updated)
+                result = updated.toMap()
+                return@edit
+            }
             val existing = existingForOwner(prefs, owner)
             val updated = LinkedHashMap(existing)
-            if (watched) {
-                updated[id] = existing[id]?.let { maxOf(it, watermarkEpochMs) } ?: watermarkEpochMs
-            } else {
-                updated.remove(id)
-            }
+            updated[id] = existing[id]?.let { maxOf(it, watermarkEpochMs) } ?: watermarkEpochMs
             writeOwnerMap(prefs, owner, updated)
             result = updated.toMap()
         }

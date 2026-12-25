@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -594,6 +595,7 @@ class ListSelectionBulkCoordinatorTest {
             advanceUntilIdle()
 
             assertEquals(1, watchedRepo.unwatchAllCalls)
+            assertEquals(0, watchedRepo.setCalls)
             assertEquals(setOf("m1", "m2"), watchedRepo.lastUnwatchedIds)
             assertEquals(mapOf("m3" to 300L), watchedRepo.currentWatermarks())
         }
@@ -624,6 +626,9 @@ class ListSelectionBulkCoordinatorTest {
             advanceUntilIdle()
 
             assertEquals(mapOf("m3" to 30L), watchedRepo.currentWatermarks())
+            assertEquals(1, watchedRepo.unwatchAllCalls)
+            assertEquals(0, watchedRepo.setCalls)
+            assertEquals(setOf("m1", "m2"), watchedRepo.lastUnwatchedIds)
         }
     }
 
@@ -791,8 +796,52 @@ class ListSelectionBulkCoordinatorTest {
             advanceUntilIdle()
 
             assertEquals(mapOf("m1" to 99L), watchedRepo.currentWatermarks())
-            assertEquals(0, watchedRepo.setCalls)
             assertEquals(0, watchedRepo.unwatchAllCalls)
+            assertEquals(0, watchedRepo.setCalls)
+        }
+    }
+
+    @Test
+    fun `bulkArchiveSelected swallows unwatchAll failure without failing bulk archive`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.ENABLED)
+            val m3 = mask("m3", state = EmailState.ENABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2, m3))
+            var attemptedIds: Set<String>? = null
+            val watchedRepo = FakeWatchedMasksRepository(
+                initial = mapOf("m1" to 10L, "m2" to 20L, "m3" to 30L),
+            ).apply {
+                beforeUnwatchAll = { ids ->
+                    attemptedIds = ids
+                    throw IllegalStateException("WorkManager/DataStore failure")
+                }
+            }
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1, m2, m3),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1", "m2", "m3"),
+                ),
+            )
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = watchedRepo,
+                uiState = uiState,
+                emitEvent = {},
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.bulkArchiveSelected()
+            advanceUntilIdle()
+
+            assertEquals(setOf("m1", "m2", "m3"), attemptedIds)
+            assertEquals(mapOf("m1" to 10L, "m2" to 20L, "m3" to 30L), watchedRepo.currentWatermarks())
+            assertEquals(0, watchedRepo.setCalls)
+            assertFalse(uiState.value.isSelectionMode)
+            assertNull(uiState.value.error)
         }
     }
 
@@ -843,6 +892,7 @@ class ListSelectionBulkCoordinatorTest {
             advanceUntilIdle()
 
             assertEquals(0, watchedRepo.unwatchAllCalls)
+            assertEquals(0, watchedRepo.setCalls)
             assertEquals(mapOf("m1" to 999L), watchedRepo.currentWatermarks())
         }
     }

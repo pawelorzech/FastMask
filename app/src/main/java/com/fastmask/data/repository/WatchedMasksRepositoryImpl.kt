@@ -190,12 +190,16 @@ class WatchedMasksRepositoryImpl @Inject constructor(
             }
             Session.ACCOUNT -> {
                 val generation = expectedGeneration ?: sessionRepository.accountGeneration
-                val owner = withContext(ioDispatcher) { currentOwner() } ?: return null
-                runIfCurrentAccount(owner, generation) {
+                sessionRepository.withCurrentAccount(generation) {
+                    val owner = withContext(ioDispatcher) { currentOwner() }
+                        ?: return@withCurrentAccount null
                     val storeResult = withContext(ioDispatcher) {
                         store.removeWatched(owner, ids)
                     }
                     bumpMaskVersions(ids)
+                    // Always reconcile WorkManager once per non-empty batch (including DataStore
+                    // no-ops) so partial removals and remaining watches recover a missing worker
+                    // and already-empty stores cancel any orphaned periodic job.
                     reconcileSchedule(storeResult.remaining.isNotEmpty())
                     if (storeResult.removed.isEmpty()) {
                         null
