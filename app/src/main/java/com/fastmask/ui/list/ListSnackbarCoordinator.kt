@@ -60,6 +60,7 @@ internal fun rememberListSnackbarCoordinator(
 
     val copiedFormat = stringResource(R.string.list_copied_value)
     val archivedMessage = stringResource(R.string.list_archived_snackbar)
+    val destroyedMessage = stringResource(R.string.list_destroyed_snackbar)
     val disabledMessage = stringResource(R.string.list_disabled_snackbar)
     val enabledMessage = stringResource(R.string.list_enabled_snackbar)
     val undoLabel = stringResource(R.string.list_undo)
@@ -202,6 +203,7 @@ internal fun rememberListSnackbarCoordinator(
     val currentOnResultConsumed by rememberUpdatedState(onResultConsumed)
     val currentOnMaskArchived by rememberUpdatedState(onMaskArchived)
     val currentOnMasksArchived by rememberUpdatedState(onMasksArchived)
+    val currentHygieneSheetVisible by rememberUpdatedState(hygieneSheetVisible)
     val currentOnQuickMaskPostUnlockStateConsumed by rememberUpdatedState(onQuickMaskPostUnlockStateConsumed)
     LaunchedEffect(quickMaskPostUnlockState) {
         when (val state = quickMaskPostUnlockState) {
@@ -244,6 +246,28 @@ internal fun rememberListSnackbarCoordinator(
     }
     val pruningSnackbar = remember { mutableStateOf<Job?>(null) }
     val copySnackbar = remember { mutableStateOf<Job?>(null) }
+    LaunchedEffect(pendingResult) {
+        if (pendingResult is ListResult.PermanentlyDeleted) {
+            pruningSnackbar.value?.cancel()
+            copySnackbar.value?.cancel()
+            pendingStateUndo = null
+            pendingBulkUndo = null
+            pendingUndo?.let { superseded ->
+                handledUndo = superseded
+                currentOnResultConsumed(superseded)
+                pendingUndo = null
+            }
+            val targetHostState = if (currentHygieneSheetVisible) hygieneSnackbarHostState else snackbarHostState
+            scope.launch {
+                targetHostState.showSnackbar(
+                    message = destroyedMessage,
+                    actionLabel = null,
+                    duration = SnackbarDuration.Short,
+                )
+            }
+            currentOnResultConsumed(pendingResult)
+        }
+    }
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
@@ -310,6 +334,38 @@ internal fun rememberListSnackbarCoordinator(
                         removedWatchGeneration = event.removedWatches?.generation,
                     )
                     currentOnMasksArchived?.invoke(event.previousStates.keys)
+                }
+                is MaskedEmailListEvent.MasksBulkDestroyed -> {
+                    pruningSnackbar.value?.cancel()
+                    copySnackbar.value?.cancel()
+                    pendingStateUndo = null
+                    pendingBulkUndo = null
+                    pendingUndo?.let { superseded ->
+                        handledUndo = superseded
+                        currentOnResultConsumed(superseded)
+                        pendingUndo = null
+                    }
+                    currentOnMasksArchived?.invoke(event.ids)
+                    if (event.failedCount == 0) {
+                        val targetHostState = if (currentHygieneSheetVisible) {
+                            hygieneSnackbarHostState
+                        } else {
+                            snackbarHostState
+                        }
+                        val count = event.ids.size
+                        val message = resources.getQuantityString(
+                            R.plurals.list_bulk_destroyed_snackbar,
+                            count,
+                            count,
+                        )
+                        scope.launch {
+                            targetHostState.showSnackbar(
+                                message = message,
+                                actionLabel = null,
+                                duration = SnackbarDuration.Short,
+                            )
+                        }
+                    }
                 }
                 is MaskedEmailListEvent.MasksBulkStateUpdated -> {
                     pruningSnackbar.value?.cancel()

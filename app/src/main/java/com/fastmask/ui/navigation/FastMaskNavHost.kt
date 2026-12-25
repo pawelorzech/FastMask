@@ -366,6 +366,10 @@ fun FastMaskNavHost(
                     navController.postToList(removedWatch.toArchivedResult(id, previousState))
                     navController.popBackStack()
                 },
+                onPermanentlyDeleted = { id ->
+                    navController.postToList(ListResult.PermanentlyDeleted(id))
+                    navController.popBackStack()
+                },
                 onNavigateToSettings = {
                     navController.navigate(NavRoutes.SETTINGS) { launchSingleTop = true }
                 },
