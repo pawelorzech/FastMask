@@ -46,4 +46,26 @@
     <string name="list_hygiene_open_mask_cd">%1$s खोलें</string>
     <string name="list_hygiene_selected_state">चयनित</string>
     <string name="list_hygiene_not_selected_state">चयनित नहीं</string>
+    <string name="list_quick_access_action">त्वरित पहुँच</string>
+    <string name="list_tip_next">अगला सुझाव</string>
+    <string name="list_tip_dismiss_cd">सुझाव छिपाएँ</string>
+    <string name="list_tip_step_indicator">%1$d / %2$d</string>
+    <string name="list_tip_quick_access_title">तेज़ी से मास्क बनाएँ</string>
+    <string name="list_tip_quick_access_body">एक टैप में मास्क बनाने के लिए क्विक सेटिंग्स टाइल, शॉर्टकट या होम-स्क्रीन विजेट जोड़ें।</string>
+    <string name="list_tip_quick_access_action">सेट करें</string>
+    <string name="list_tip_share_title">साइट को FastMask पर शेयर करें</string>
+    <string name="list_tip_share_body">किसी भी ब्राउज़र या ऐप से Android की शेयर शीट का उपयोग करके उस साइट का मास्क पहले से भरें।</string>
+    <string name="list_tip_share_action">और जानें</string>
+    <string name="list_tip_swipe_title">तेज़ कार्रवाई के लिए स्वाइप करें</string>
+    <string name="list_tip_swipe_body">किसी भी मास्क को टॉगल, पिन या आर्काइव करने के लिए बाएँ या दाएँ स्वाइप करें। सेटिंग्स में दिशाएँ बदलें।</string>
+    <string name="list_tip_swipe_action">अनुकूलित करें</string>
+    <string name="list_tip_hygiene_title">अप्रयुक्त मास्क की समीक्षा करें</string>
+    <string name="list_tip_hygiene_body">लंबित, बिना लेबल, डुप्लिकेट या निष्क्रिय मास्क खोजने के लिए मास्क हाइजीन चलाएँ।</string>
+    <string name="list_tip_hygiene_action">समीक्षा करें</string>
+    <string name="list_tip_watch_title">पहले मेल पर नज़र रखें</string>
+    <string name="list_tip_watch_body">नए संदेश आने पर अलर्ट पाने के लिए किसी मास्क की विवरण स्क्रीन से वॉच चालू करें।</string>
+    <string name="list_tip_watch_action">कॉन्फ़िगर करें</string>
+    <string name="list_tip_qr_title">आमने-सामने साझा करें</string>
+    <string name="list_tip_qr_body">स्कैन करने योग्य QR कोड या NATO फ़ोनेटिक वर्तनी दिखाने के लिए मास्क का मेनू खोलें।</string>
+    <string name="list_tip_qr_action">अभी आज़माएँ</string>
 </resources>

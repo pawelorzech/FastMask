@@ -11,6 +11,7 @@ import com.fastmask.domain.hygiene.MaskHygieneAnalyzer
 import com.fastmask.domain.hygiene.MaskHygieneBucket
 import com.fastmask.domain.hygiene.MaskHygieneReport
 import com.fastmask.domain.hygiene.MaskHygieneSummary
+import com.fastmask.domain.model.AccountOnboardingState
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskSort
@@ -64,6 +65,8 @@ class MaskedEmailListViewModel @Inject constructor(
     val session: StateFlow<Session> = sessionRepository.session
 
     val tutorialCompleted: StateFlow<Boolean> = sessionRepository.tutorialCompleted
+
+    val accountOnboarding: StateFlow<AccountOnboardingState> = sessionRepository.accountOnboarding
 
     internal var clockMillis: () -> Long = System::currentTimeMillis
 
@@ -199,6 +202,32 @@ class MaskedEmailListViewModel @Inject constructor(
     fun markTutorialCompleted() {
         viewModelScope.launch(QuietWriteFailure) {
             sessionRepository.completeTutorial()
+        }
+    }
+
+    fun markQuickAccessPromptShown() {
+        val generation = sessionRepository.accountGeneration
+        if (sessionRepository.session.value != Session.ACCOUNT) return
+        viewModelScope.launch(QuietWriteFailure) {
+            sessionRepository.markQuickAccessPromptShown(expectedGeneration = generation)
+        }
+    }
+
+    fun nextWorkflowTip(totalTips: Int = WorkflowTip.entries.size) {
+        if (totalTips <= 0) return
+        val generation = sessionRepository.accountGeneration
+        if (sessionRepository.session.value != Session.ACCOUNT) return
+        val nextIndex = (accountOnboarding.value.tipIndex + 1) % totalTips
+        viewModelScope.launch(QuietWriteFailure) {
+            sessionRepository.setWorkflowTipIndex(nextIndex, expectedGeneration = generation)
+        }
+    }
+
+    fun dismissWorkflowTips() {
+        val generation = sessionRepository.accountGeneration
+        if (sessionRepository.session.value != Session.ACCOUNT) return
+        viewModelScope.launch(QuietWriteFailure) {
+            sessionRepository.dismissWorkflowTips(expectedGeneration = generation)
         }
     }
 

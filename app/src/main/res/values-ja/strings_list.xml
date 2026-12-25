@@ -46,4 +46,26 @@
     <string name="list_hygiene_open_mask_cd">%1$s を開く</string>
     <string name="list_hygiene_selected_state">選択済み</string>
     <string name="list_hygiene_not_selected_state">未選択</string>
+    <string name="list_quick_access_action">クイックアクセス</string>
+    <string name="list_tip_next">次のヒント</string>
+    <string name="list_tip_dismiss_cd">ヒントを閉じる</string>
+    <string name="list_tip_step_indicator">%1$d / %2$d</string>
+    <string name="list_tip_quick_access_title">マスクをもっと素早く作成</string>
+    <string name="list_tip_quick_access_body">クイック設定タイル、ショートカット、ホーム画面ウィジェットを追加して1タップで作成できます。</string>
+    <string name="list_tip_quick_access_action">設定する</string>
+    <string name="list_tip_share_title">サイトをFastMaskへ共有</string>
+    <string name="list_tip_share_body">ブラウザやアプリのAndroid共有シートから、そのサイト用のマスクを自動入力できます。</string>
+    <string name="list_tip_share_action">詳しく見る</string>
+    <string name="list_tip_swipe_title">スワイプですぐに操作</string>
+    <string name="list_tip_swipe_body">マスクを左右にスワイプして切替・ピン留め・アーカイブできます。方向は設定で変更可能です。</string>
+    <string name="list_tip_swipe_action">カスタマイズ</string>
+    <string name="list_tip_hygiene_title">未使用マスクを確認</string>
+    <string name="list_tip_hygiene_body">マスク整理を実行して、保留中・未ラベル・重複・休眠中のマスクを見つけましょう。</string>
+    <string name="list_tip_hygiene_action">確認する</string>
+    <string name="list_tip_watch_title">最初のメールを監視</string>
+    <string name="list_tip_watch_body">詳細画面でマスクを監視すると、新しいメッセージが届いたときに通知を受け取れます。</string>
+    <string name="list_tip_watch_action">設定する</string>
+    <string name="list_tip_qr_title">対面で共有する</string>
+    <string name="list_tip_qr_body">マスクのメニューを開いて、スキャン可能なQRコードやNATOフォネティックコードを表示できます。</string>
+    <string name="list_tip_qr_action">今すぐ試す</string>
 </resources>

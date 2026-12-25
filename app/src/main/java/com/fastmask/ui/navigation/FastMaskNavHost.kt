@@ -33,6 +33,7 @@ import com.fastmask.ui.list.toArchivedResult
 import com.fastmask.ui.pro.PRO_SOURCE_SETTINGS
 import com.fastmask.ui.pro.ProScreen
 import com.fastmask.ui.routes.NavRoutes
+import com.fastmask.ui.routes.SettingsSectionFocus
 import com.fastmask.ui.routes.resetTo
 import com.fastmask.ui.settings.SettingsScreen
 import com.fastmask.ui.welcome.WelcomeScreen
@@ -240,7 +241,10 @@ fun FastMaskNavHost(
             if (FastMaskAdaptiveRules.usesWorkspace(adaptiveInfo)) {
                 MasksWorkspace(
                     onNavigateToSettings = {
-                        navController.navigate(NavRoutes.SETTINGS) { launchSingleTop = true }
+                        navController.navigate(NavRoutes.settings()) { launchSingleTop = true }
+                    },
+                    onNavigateToSettingsSection = { section ->
+                        navController.navigate(NavRoutes.settings(section)) { launchSingleTop = true }
                     },
                     onSignInFromBanner = {
                         navController.resetTo(NavRoutes.login(modal = false))
@@ -269,7 +273,10 @@ fun FastMaskNavHost(
                         navController.navigate(NavRoutes.emailDetail(emailId)) { launchSingleTop = true }
                     },
                     onNavigateToSettings = {
-                        navController.navigate(NavRoutes.SETTINGS) { launchSingleTop = true }
+                        navController.navigate(NavRoutes.settings()) { launchSingleTop = true }
+                    },
+                    onNavigateToSettingsSection = { section ->
+                        navController.navigate(NavRoutes.settings(section)) { launchSingleTop = true }
                     },
                     onSignInFromBanner = {
                         navController.resetTo(NavRoutes.login(modal = false))
@@ -283,7 +290,19 @@ fun FastMaskNavHost(
             }
         }
 
-        appScreen(route = NavRoutes.SETTINGS, layerRoles = layerRoles) {
+        appScreen(
+            route = NavRoutes.SETTINGS,
+            layerRoles = layerRoles,
+            arguments = listOf(
+                navArgument(NavRoutes.ARG_SETTINGS_SECTION) {
+                    type = NavType.StringType
+                    defaultValue = ""
+                },
+            ),
+        ) { entry ->
+            val focusSection = SettingsSectionFocus.fromRouteValue(
+                entry.arguments?.getString(NavRoutes.ARG_SETTINGS_SECTION),
+            )
             SettingsScreen(
                 onNavigateBack = {
                     navController.popBackStack()
@@ -297,6 +316,7 @@ fun FastMaskNavHost(
                 onNavigateToPro = { source ->
                     navController.navigate(NavRoutes.pro(source)) { launchSingleTop = true }
                 },
+                focusSection = focusSection,
             )
         }
 
@@ -375,7 +395,7 @@ fun FastMaskNavHost(
                     navController.popBackStack()
                 },
                 onNavigateToSettings = {
-                    navController.navigate(NavRoutes.SETTINGS) { launchSingleTop = true }
+                    navController.navigate(NavRoutes.settings()) { launchSingleTop = true }
                 },
                 onRotated = { notice ->
                     navController.navigate(NavRoutes.emailDetail(notice.newEmailId)) {

@@ -11,6 +11,7 @@ import com.fastmask.data.local.PinnedMasksStore
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.local.WatchedMasksStore
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
+import com.fastmask.domain.model.AccountOnboardingState
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SessionSnapshot
@@ -63,6 +64,9 @@ class SessionRepositoryImpl @Inject constructor(
 
     private val _tutorialCompleted = MutableStateFlow(true)
     override val tutorialCompleted: StateFlow<Boolean> = _tutorialCompleted.asStateFlow()
+
+    private val _accountOnboarding = MutableStateFlow(AccountOnboardingState())
+    override val accountOnboarding: StateFlow<AccountOnboardingState> = _accountOnboarding.asStateFlow()
 
     override suspend fun current(): Session = currentSnapshot().session
 
@@ -118,6 +122,8 @@ class SessionRepositoryImpl @Inject constructor(
             } else {
                 null
             }
+            _accountOnboarding.value = runSuspendCatching { store.accountOnboarding.first() }
+                .getOrDefault(AccountOnboardingState())
             Session.ACCOUNT
         }
         else -> {
@@ -177,6 +183,8 @@ class SessionRepositoryImpl @Inject constructor(
                     store.setAccountBinding(newBinding)
                 }
                 _accountBinding = newBinding
+                _accountOnboarding.value = runSuspendCatching { store.accountOnboarding.first() }
+                    .getOrDefault(AccountOnboardingState())
                 publish(Session.ACCOUNT)
             }
         }.onFailure { if (it is CancellationException) throw it }
@@ -205,7 +213,9 @@ class SessionRepositoryImpl @Inject constructor(
             tokenStorage.clearToken()
             clearAccountData()
             store.endDemo()
+            runSuspendCatching { store.resetAccountOnboarding() }
             _tutorialCompleted.value = false
+            _accountOnboarding.value = AccountOnboardingState()
             publish(Session.SIGNED_OUT)
         }
     }
@@ -214,6 +224,25 @@ class SessionRepositoryImpl @Inject constructor(
         store.completeTutorial()
         _tutorialCompleted.value = true
     }
+
+    override suspend fun markQuickAccessPromptShown(expectedGeneration: Long): Boolean =
+        runIfCurrentAccount(expectedGeneration) {
+            store.markQuickAccessPromptShown()
+            _accountOnboarding.value = _accountOnboarding.value.copy(quickAccessPromptShown = true)
+        }
+
+    override suspend fun setWorkflowTipIndex(index: Int, expectedGeneration: Long): Boolean =
+        runIfCurrentAccount(expectedGeneration) {
+            val clamped = index.coerceAtLeast(0)
+            store.setWorkflowTipIndex(clamped)
+            _accountOnboarding.value = _accountOnboarding.value.copy(tipIndex = clamped)
+        }
+
+    override suspend fun dismissWorkflowTips(expectedGeneration: Long): Boolean =
+        runIfCurrentAccount(expectedGeneration) {
+            store.dismissWorkflowTips()
+            _accountOnboarding.value = _accountOnboarding.value.copy(tipsDismissed = true)
+        }
 
     // The offline snapshot, CSV exports, and pinned IDs belong to the account
     // they came from and must not outlive it. Showing addresses in the widget is a choice

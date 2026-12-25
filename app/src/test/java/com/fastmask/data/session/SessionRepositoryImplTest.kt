@@ -22,6 +22,7 @@ import com.fastmask.data.repository.MaskedEmailRepositoryImpl
 import com.fastmask.data.repository.PinnedMasksRepositoryImpl
 import com.fastmask.data.repository.WatchedMasksRepositoryImpl
 import com.fastmask.domain.error.AuthRejectedException
+import com.fastmask.domain.model.AccountOnboardingState
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.Session
@@ -70,6 +71,7 @@ class SessionRepositoryImplTest {
         }
     private var storedDemo = false
     private var storedAccountBinding: AccountOwnerBinding? = null
+    private var storedOnboarding = AccountOnboardingState()
 
     private val tokenStorage = mockk<TokenStorage> {
         every { hasToken() } answers { storedToken != null }
@@ -95,6 +97,19 @@ class SessionRepositoryImplTest {
         }
         every { tutorialCompleted } returns flowOf(false)
         coJustRun { completeTutorial() }
+        every { accountOnboarding } answers { flowOf(storedOnboarding) }
+        coEvery { markQuickAccessPromptShown() } answers {
+            storedOnboarding = storedOnboarding.copy(quickAccessPromptShown = true)
+        }
+        coEvery { setWorkflowTipIndex(any()) } answers {
+            storedOnboarding = storedOnboarding.copy(tipIndex = firstArg<Int>().coerceAtLeast(0))
+        }
+        coEvery { dismissWorkflowTips() } answers {
+            storedOnboarding = storedOnboarding.copy(tipsDismissed = true)
+        }
+        coEvery { resetAccountOnboarding() } answers {
+            storedOnboarding = AccountOnboardingState()
+        }
     }
     private val maskCache = mockk<MaskedEmailCache>(relaxed = true)
     private val pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true)
@@ -974,5 +989,118 @@ class SessionRepositoryImplTest {
         } finally {
             appScope.cancel()
         }
+    }
+
+    @Test
+    fun `loads persisted account onboarding state when signed in`() = runTest {
+        hasToken = true
+        storedOnboarding = AccountOnboardingState(
+            quickAccessPromptShown = true,
+            tipIndex = 2,
+            tipsDismissed = true,
+        )
+        val repository = repository()
+
+        assertEquals(Session.ACCOUNT, repository.current())
+        assertEquals(storedOnboarding, repository.accountOnboarding.value)
+    }
+
+    @Test
+    fun `updates persist account onboarding state and only explicit sign out resets it`() = runTest {
+        hasToken = true
+        val repository = repository()
+        assertEquals(Session.ACCOUNT, repository.current())
+        val genA = repository.accountGeneration
+
+        assertTrue(repository.markQuickAccessPromptShown(genA))
+        assertTrue(repository.setWorkflowTipIndex(4, genA))
+        assertTrue(repository.dismissWorkflowTips(genA))
+
+        val expected = AccountOnboardingState(
+            quickAccessPromptShown = true,
+            tipIndex = 4,
+            tipsDismissed = true,
+        )
+        assertEquals(expected, repository.accountOnboarding.value)
+        assertEquals(expected, storedOnboarding)
+
+        // Entering demo does not reset persisted signed-in onboarding flags.
+        repository.enterDemo()
+        assertEquals(expected, storedOnboarding)
+
+        // Re-signing in preserves persisted onboarding flags.
+        assertTrue(repository.signIn("fmu1-account-a").isSuccess)
+        assertEquals(expected, repository.accountOnboarding.value)
+
+        // Explicit sign-out resets onboarding flags.
+        repository.signOut()
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+        assertEquals(AccountOnboardingState(), storedOnboarding)
+    }
+
+    @Test
+    fun `rejects onboarding mutations while signed out or in demo mode`() = runTest {
+        val repository = repository()
+        assertEquals(Session.SIGNED_OUT, repository.current())
+        val signedOutGen = repository.accountGeneration
+
+        assertFalse(repository.markQuickAccessPromptShown(signedOutGen))
+        assertFalse(repository.setWorkflowTipIndex(2, signedOutGen))
+        assertFalse(repository.dismissWorkflowTips(signedOutGen))
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+        assertEquals(AccountOnboardingState(), storedOnboarding)
+
+        repository.enterDemo()
+        val demoGen = repository.accountGeneration
+        assertFalse(repository.markQuickAccessPromptShown(demoGen))
+        assertFalse(repository.setWorkflowTipIndex(2, demoGen))
+        assertFalse(repository.dismissWorkflowTips(demoGen))
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+        assertEquals(AccountOnboardingState(), storedOnboarding)
+    }
+
+    @Test
+    fun `blocks stale account A onboarding mutations after sign-out and account B sign-in`() = runTest {
+        hasToken = true
+        val repository = repository()
+        assertEquals(Session.ACCOUNT, repository.current())
+        val genA = repository.accountGeneration
+
+        // Explicit sign-out resets onboarding storage and advances generation.
+        repository.signOut()
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+        assertEquals(AccountOnboardingState(), storedOnboarding)
+
+        // Queued Account A mutations arriving while signed out must be rejected.
+        assertFalse(repository.markQuickAccessPromptShown(genA))
+        assertFalse(repository.setWorkflowTipIndex(3, genA))
+        assertFalse(repository.dismissWorkflowTips(genA))
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+        assertEquals(AccountOnboardingState(), storedOnboarding)
+
+        // Account B signs in and starts with clean onboarding state.
+        assertTrue(repository.signIn("fmu1-account-b").isSuccess)
+        val genB = repository.accountGeneration
+        assertTrue(genB > genA)
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+
+        // Queued Account A mutations arriving after Account B sign-in must be rejected.
+        assertFalse(repository.markQuickAccessPromptShown(genA))
+        assertFalse(repository.setWorkflowTipIndex(3, genA))
+        assertFalse(repository.dismissWorkflowTips(genA))
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+        assertEquals(AccountOnboardingState(), storedOnboarding)
+
+        // Account B's own mutations with genB succeed.
+        assertTrue(repository.markQuickAccessPromptShown(genB))
+        assertTrue(repository.setWorkflowTipIndex(2, genB))
+        assertTrue(repository.dismissWorkflowTips(genB))
+        val expectedB = AccountOnboardingState(
+            quickAccessPromptShown = true,
+            tipIndex = 2,
+            tipsDismissed = true,
+        )
+        assertEquals(expectedB, repository.accountOnboarding.value)
+        assertEquals(expectedB, storedOnboarding)
     }
 }

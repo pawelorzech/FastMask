@@ -46,4 +46,26 @@
     <string name="list_hygiene_open_mask_cd">เปิด %1$s</string>
     <string name="list_hygiene_selected_state">เลือกแล้ว</string>
     <string name="list_hygiene_not_selected_state">ไม่ได้เลือก</string>
+    <string name="list_quick_access_action">เข้าถึงด่วน</string>
+    <string name="list_tip_next">เคล็ดลับถัดไป</string>
+    <string name="list_tip_dismiss_cd">ปิดเคล็ดลับ</string>
+    <string name="list_tip_step_indicator">%1$d / %2$d</string>
+    <string name="list_tip_quick_access_title">สร้างมาสก์ได้เร็วขึ้น</string>
+    <string name="list_tip_quick_access_body">เพิ่มไทล์การตั้งค่าด่วน ทางลัด หรือวิดเจ็ตหน้าจอหลักเพื่อสร้างมาสก์ได้ในแตะเดียว</string>
+    <string name="list_tip_quick_access_action">ตั้งค่า</string>
+    <string name="list_tip_share_title">แชร์เว็บไซต์ไปยัง FastMask</string>
+    <string name="list_tip_share_body">ใช้หน้าแชร์ของ Android จากเบราว์เซอร์หรือแอปใดก็ได้เพื่อกรอกมาสก์สำหรับเว็บไซต์นั้นล่วงหน้า</string>
+    <string name="list_tip_share_action">เรียนรู้เพิ่มเติม</string>
+    <string name="list_tip_swipe_title">ปัดแถวเพื่อดำเนินการอย่างรวดเร็ว</string>
+    <string name="list_tip_swipe_body">ปัดมาสก์ไปทางซ้ายหรือขวาเพื่อสลับสถานะ ปักหมุด หรือเก็บถาวร และปรับทิศทางได้ในการตั้งค่า</string>
+    <string name="list_tip_swipe_action">ปรับแต่ง</string>
+    <string name="list_tip_hygiene_title">ตรวจสอบมาสก์ที่ไม่ได้ใช้</string>
+    <string name="list_tip_hygiene_body">เรียกใช้การตรวจสอบความเรียบร้อยของมาสก์เพื่อค้นหามาสก์ที่รอดำเนินการ ไม่มีป้าย ซ้ำซ้อน หรือไม่เคลื่อนไหว</string>
+    <string name="list_tip_hygiene_action">ตรวจสอบ</string>
+    <string name="list_tip_watch_title">ติดตามอีเมลฉบับแรก</string>
+    <string name="list_tip_watch_body">ติดตามมาสก์จากหน้ารายละเอียดเพื่อรับการแจ้งเตือนเมื่อมีข้อความใหม่เข้ามา</string>
+    <string name="list_tip_watch_action">กำหนดค่า</string>
+    <string name="list_tip_qr_title">แชร์แบบต่อหน้า</string>
+    <string name="list_tip_qr_body">เปิดเมนูของมาสก์เพื่อแสดงคิวอาร์โค้ดที่สแกนได้หรือการสะกดคำแบบโฟเนติก NATO</string>
+    <string name="list_tip_qr_action">ลองเลย</string>
 </resources>

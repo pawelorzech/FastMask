@@ -3,6 +3,7 @@ package com.fastmask.testutil
 import com.fastmask.core.sha256Hex
 import com.fastmask.domain.crash.CrashReportingSetting
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.model.AccountOnboardingState
 import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.CreateMaskedEmailParams
@@ -310,6 +311,7 @@ class FakeSessionRepository(
     var signInResult: Result<Unit> = Result.success(Unit),
     /** Thrown by [enterDemo], to simulate a failed DataStore write. */
     var enterDemoFailure: Throwable? = null,
+    initialOnboarding: AccountOnboardingState = AccountOnboardingState(),
 ) : SessionRepository {
     private val mutex = Mutex()
     @Volatile
@@ -329,6 +331,8 @@ class FakeSessionRepository(
     override val session: StateFlow<Session> = _session
     private val tutorial = MutableStateFlow(false)
     override val tutorialCompleted: StateFlow<Boolean> = tutorial
+    private val onboarding = MutableStateFlow(initialOnboarding)
+    override val accountOnboarding: StateFlow<AccountOnboardingState> = onboarding
 
     var signInCalls = 0
     var lastToken: String? = null
@@ -385,12 +389,28 @@ class FakeSessionRepository(
     override suspend fun signOut() = mutex.withLock {
         _accountGeneration++
         tutorial.value = false
+        onboarding.value = AccountOnboardingState()
         _session.value = Session.SIGNED_OUT
     }
 
     override suspend fun completeTutorial() {
         tutorial.value = true
     }
+
+    override suspend fun markQuickAccessPromptShown(expectedGeneration: Long): Boolean =
+        runIfCurrentAccount(expectedGeneration) {
+            onboarding.value = onboarding.value.copy(quickAccessPromptShown = true)
+        }
+
+    override suspend fun setWorkflowTipIndex(index: Int, expectedGeneration: Long): Boolean =
+        runIfCurrentAccount(expectedGeneration) {
+            onboarding.value = onboarding.value.copy(tipIndex = index.coerceAtLeast(0))
+        }
+
+    override suspend fun dismissWorkflowTips(expectedGeneration: Long): Boolean =
+        runIfCurrentAccount(expectedGeneration) {
+            onboarding.value = onboarding.value.copy(tipsDismissed = true)
+        }
 }
 
 class FakeAppLockSetting(

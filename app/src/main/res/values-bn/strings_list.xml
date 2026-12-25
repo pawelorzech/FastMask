@@ -46,4 +46,26 @@
     <string name="list_hygiene_open_mask_cd">%1$s খুলুন</string>
     <string name="list_hygiene_selected_state">নির্বাচিত</string>
     <string name="list_hygiene_not_selected_state">নির্বাচিত নয়</string>
+    <string name="list_quick_access_action">দ্রুত অ্যাক্সেস</string>
+    <string name="list_tip_next">পরবর্তী টিপ</string>
+    <string name="list_tip_dismiss_cd">টিপস বন্ধ করুন</string>
+    <string name="list_tip_step_indicator">%1$d / %2$d</string>
+    <string name="list_tip_quick_access_title">আরও দ্রুত মাস্ক তৈরি করুন</string>
+    <string name="list_tip_quick_access_body">এক ট্যাপে মাস্ক তৈরি করতে কুইক সেটিংস টাইল, শর্টকাট বা হোম-স্ক্রিন উইজেট যোগ করুন।</string>
+    <string name="list_tip_quick_access_action">সেট আপ</string>
+    <string name="list_tip_share_title">FastMask-এ সাইট শেয়ার করুন</string>
+    <string name="list_tip_share_body">যেকোনো ব্রাউজার বা অ্যাপ থেকে Android-এর শেয়ার শিট ব্যবহার করে ওই সাইটের মাস্ক প্রিফিল করুন।</string>
+    <string name="list_tip_share_action">আরও জানুন</string>
+    <string name="list_tip_swipe_title">দ্রুত কাজের জন্য সোয়াইপ করুন</string>
+    <string name="list_tip_swipe_body">যেকোনো মাস্ক বামে বা ডানে সোয়াইপ করে টগল, পিন বা আর্কাইভ করুন। সেটিংসে দিক কাস্টমাইজ করুন।</string>
+    <string name="list_tip_swipe_action">কাস্টমাইজ</string>
+    <string name="list_tip_hygiene_title">অব্যবহৃত মাস্ক পর্যালোচনা করুন</string>
+    <string name="list_tip_hygiene_body">মুলতুবি, লেবেলবিহীন, ডুপ্লিকেট বা নিষ্ক্রিয় মাস্ক খুঁজে পেতে মাস্ক হাইজিন চালান।</string>
+    <string name="list_tip_hygiene_action">পর্যালোচনা</string>
+    <string name="list_tip_watch_title">প্রথম মেইলের জন্য নজর রাখুন</string>
+    <string name="list_tip_watch_body">নতুন বার্তা এলে সতর্কতা পেতে বিস্তারিত স্ক্রিন থেকে যেকোনো মাস্ক ওয়াচ করুন।</string>
+    <string name="list_tip_watch_action">কনফিগার</string>
+    <string name="list_tip_qr_title">সামনাসামনি শেয়ার করুন</string>
+    <string name="list_tip_qr_body">স্ক্যানযোগ্য QR কোড বা NATO ফোনেটিক বানান দেখতে মাস্কের মেনু খুলুন।</string>
+    <string name="list_tip_qr_action">এখনই দেখুন</string>
 </resources>

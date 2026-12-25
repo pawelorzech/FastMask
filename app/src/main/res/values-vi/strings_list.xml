@@ -46,4 +46,26 @@
     <string name="list_hygiene_open_mask_cd">Mở %1$s</string>
     <string name="list_hygiene_selected_state">Đã chọn</string>
     <string name="list_hygiene_not_selected_state">Chưa chọn</string>
+    <string name="list_quick_access_action">Truy cập nhanh</string>
+    <string name="list_tip_next">Mẹo tiếp theo</string>
+    <string name="list_tip_dismiss_cd">Ẩn mẹo</string>
+    <string name="list_tip_step_indicator">%1$d / %2$d</string>
+    <string name="list_tip_quick_access_title">Tạo mặt nạ nhanh hơn</string>
+    <string name="list_tip_quick_access_body">Thêm ô Cài đặt nhanh, lối tắt hoặc tiện ích màn hình chính để tạo mặt nạ chỉ với một chạm.</string>
+    <string name="list_tip_quick_access_action">Thiết lập</string>
+    <string name="list_tip_share_title">Chia sẻ trang web tới FastMask</string>
+    <string name="list_tip_share_body">Dùng bảng Chia sẻ của Android từ bất kỳ trình duyệt hay ứng dụng nào để điền sẵn mặt nạ cho trang đó.</string>
+    <string name="list_tip_share_action">Tìm hiểu thêm</string>
+    <string name="list_tip_swipe_title">Vuốt hàng để thao tác nhanh</string>
+    <string name="list_tip_swipe_body">Vuốt mặt nạ sang trái hoặc phải để bật/tắt, ghim hoặc lưu trữ. Tùy chỉnh hướng trong Cài đặt.</string>
+    <string name="list_tip_swipe_action">Tùy chỉnh</string>
+    <string name="list_tip_hygiene_title">Xem lại mặt nạ chưa dùng</string>
+    <string name="list_tip_hygiene_body">Chạy Vệ sinh mặt nạ để tìm các mặt nạ đang chờ, chưa gắn nhãn, trùng lặp hoặc không hoạt động.</string>
+    <string name="list_tip_hygiene_action">Xem lại</string>
+    <string name="list_tip_watch_title">Theo dõi thư đầu tiên</string>
+    <string name="list_tip_watch_body">Bật theo dõi trên màn hình chi tiết mặt nạ để nhận thông báo khi có thư mới đến.</string>
+    <string name="list_tip_watch_action">Cấu hình</string>
+    <string name="list_tip_qr_title">Chia sẻ trực tiếp</string>
+    <string name="list_tip_qr_body">Mở menu của mặt nạ để hiển thị mã QR có thể quét hoặc cách đánh vần ngữ âm NATO.</string>
+    <string name="list_tip_qr_action">Thử ngay</string>
 </resources>

@@ -46,4 +46,26 @@
     <string name="list_hygiene_open_mask_cd">Otwórz %1$s</string>
     <string name="list_hygiene_selected_state">Zaznaczone</string>
     <string name="list_hygiene_not_selected_state">Niezaznaczone</string>
+    <string name="list_quick_access_action">Szybki dostęp</string>
+    <string name="list_tip_next">Następna wskazówka</string>
+    <string name="list_tip_dismiss_cd">Ukryj wskazówki</string>
+    <string name="list_tip_step_indicator">%1$d / %2$d</string>
+    <string name="list_tip_quick_access_title">Twórz maski szybciej</string>
+    <string name="list_tip_quick_access_body">Dodaj kafelek Szybkich ustawień, skrót lub widżet ekranu głównego, aby tworzyć maski jednym stuknięciem.</string>
+    <string name="list_tip_quick_access_action">Skonfiguruj</string>
+    <string name="list_tip_share_title">Udostępnij stronę do FastMask</string>
+    <string name="list_tip_share_body">Użyj arkusza udostępniania Androida w dowolnej przeglądarce lub aplikacji, aby wstępnie wypełnić maskę.</string>
+    <string name="list_tip_share_action">Dowiedz się więcej</string>
+    <string name="list_tip_swipe_title">Przesuwaj wiersze, by działać szybciej</string>
+    <string name="list_tip_swipe_body">Przesuń maskę w lewo lub w prawo, aby ją przełączyć, przypiąć lub zarchiwizować. Zmień kierunki w Ustawieniach.</string>
+    <string name="list_tip_swipe_action">Dostosuj</string>
+    <string name="list_tip_hygiene_title">Przejrzyj nieużywane maski</string>
+    <string name="list_tip_hygiene_body">Uruchom higienę masek, aby znaleźć adresy oczekujące, nieopisane, zduplikowane lub uśpione.</string>
+    <string name="list_tip_hygiene_action">Przejrzyj</string>
+    <string name="list_tip_watch_title">Obserwuj pierwszą wiadomość</string>
+    <string name="list_tip_watch_body">Włącz obserwowanie na ekranie szczegółów maski, aby dostać powiadomienie o nowych wiadomościach.</string>
+    <string name="list_tip_watch_action">Konfiguruj</string>
+    <string name="list_tip_qr_title">Udostępnij osobiście</string>
+    <string name="list_tip_qr_body">Otwórz menu maski, aby pokazać kod QR do zeskanowania lub literowanie fonetyczne NATO.</string>
+    <string name="list_tip_qr_action">Wypróbuj</string>
 </resources>

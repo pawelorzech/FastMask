@@ -1,6 +1,8 @@
 package com.fastmask.domain.repository
 
+import com.fastmask.domain.model.AccountOnboardingState
 import com.fastmask.domain.model.Session
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 data class SessionSnapshot(
@@ -92,4 +94,13 @@ interface SessionRepository {
     val tutorialCompleted: StateFlow<Boolean>
 
     suspend fun completeTutorial()
+
+    val accountOnboarding: StateFlow<AccountOnboardingState>
+        get() = MutableStateFlow(AccountOnboardingState())
+
+    suspend fun markQuickAccessPromptShown(expectedGeneration: Long): Boolean = false
+
+    suspend fun setWorkflowTipIndex(index: Int, expectedGeneration: Long): Boolean = false
+
+    suspend fun dismissWorkflowTips(expectedGeneration: Long): Boolean = false
 }
