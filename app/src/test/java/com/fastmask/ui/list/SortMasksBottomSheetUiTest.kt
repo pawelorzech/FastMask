@@ -161,4 +161,49 @@ class SortMasksBottomSheetUiTest {
         composeRule.onNodeWithText(string(R.string.list_sort_last_message)).performClick()
         composeRule.onNodeWithText(string(R.string.list_section_never_used)).assertIsDisplayed()
     }
+
+    @Test
+    fun enteringSelectionModeSlidesOutSortSheetBeforeUnmounting() {
+        val masks = listOf(
+            mask(id = "1", email = "alpha@fastmail.com", domain = "alpha.com"),
+        )
+        var selectionMode by mutableStateOf(false)
+
+        composeRule.setContent {
+            val uiState = remember(selectionMode) {
+                MaskedEmailListUiState(
+                    emails = masks,
+                    isSelectionMode = selectionMode,
+                    selectedIds = if (selectionMode) setOf("1") else emptySet(),
+                )
+            }
+            FastMaskTheme {
+                MaskedEmailListContent(uiState = uiState)
+            }
+        }
+
+        val initialDesc = string(
+            R.string.list_sort_action_description,
+            string(R.string.list_sort_last_activity),
+            string(R.string.list_sort_direction_newest),
+        )
+        composeRule.onNodeWithContentDescription(initialDesc).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.list_sort_title)).assertIsDisplayed()
+
+        try {
+            composeRule.mainClock.autoAdvance = false
+            composeRule.runOnIdle { selectionMode = true }
+            composeRule.mainClock.advanceTimeByFrame()
+
+            // Sort sheet stays mounted while sliding out rather than hard-unmounting.
+            composeRule.onNodeWithText(string(R.string.list_sort_title)).assertExists()
+
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+            composeRule.onNodeWithText(string(R.string.list_sort_title)).assertDoesNotExist()
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
 }

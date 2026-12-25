@@ -15,17 +15,13 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -44,6 +40,7 @@ import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.SortDirection
 import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.components.expressive.AdaptiveToggleGroup
+import com.fastmask.ui.components.expressive.ExpressiveModalBottomSheet
 import com.fastmask.ui.components.expressive.SegmentedGroup
 import com.fastmask.ui.components.expressive.SegmentedRow
 import com.fastmask.ui.components.expressive.connectedToggleShapes
@@ -83,18 +80,17 @@ internal fun MaskSortField.directionOptions(): Pair<SortDirection, SortDirection
         MaskSortDirectionGroup.STATUS -> SortDirection.ASCENDING to SortDirection.DESCENDING
     }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SortMasksBottomSheet(
+    visible: Boolean,
     sort: MaskSort,
     onSelectField: (MaskSortField) -> Unit,
     onSelectDirection: (SortDirection) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
-    ModalBottomSheet(
+    ExpressiveModalBottomSheet(
+        visible = visible,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
         SortMasksSheetContent(

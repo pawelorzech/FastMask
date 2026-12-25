@@ -511,17 +511,16 @@ internal fun MaskedEmailDetailContent(
         )
     }
 
-    if (uiState.rotation.isOpen && email != null) {
-        RotateMaskBottomSheet(
-            email = email,
-            rotationState = uiState.rotation,
-            onSelectMode = onSelectRotateMode,
-            onConfirm = onConfirmRotate,
-            onDismiss = onDismissRotate,
-            onDismissError = onDismissRotateError,
-            onReauthenticate = onReauthenticate,
-        )
-    }
+    RotateMaskBottomSheet(
+        visible = uiState.rotation.isOpen && email != null,
+        email = email,
+        rotationState = uiState.rotation,
+        onSelectMode = onSelectRotateMode,
+        onConfirm = onConfirmRotate,
+        onDismiss = onDismissRotate,
+        onDismissError = onDismissRotateError,
+        onReauthenticate = onReauthenticate,
+    )
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),

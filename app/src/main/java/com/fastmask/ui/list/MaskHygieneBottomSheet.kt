@@ -36,7 +36,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -44,14 +43,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,6 +79,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.components.ConfirmDialog
+import com.fastmask.ui.components.expressive.ExpressiveModalBottomSheet
 import com.fastmask.ui.components.expressive.labelRes
 
 @get:StringRes
@@ -103,9 +100,9 @@ internal val MaskHygieneBucket.descriptionRes: Int
         MaskHygieneBucket.DORMANT -> R.string.list_hygiene_bucket_dormant_desc
     }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MaskHygieneBottomSheet(
+    visible: Boolean,
     report: MaskHygieneReport,
     isBulkUpdating: Boolean,
     isOffline: Boolean,
@@ -118,10 +115,9 @@ internal fun MaskHygieneBottomSheet(
     onBulkArchive: (Set<String>) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
-    ModalBottomSheet(
+    ExpressiveModalBottomSheet(
+        visible = visible,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
         MaskHygieneSheetContent(
@@ -135,7 +131,7 @@ internal fun MaskHygieneBottomSheet(
             onOpenMask = onOpenMask,
             onBulkDisable = onBulkDisable,
             onBulkArchive = onBulkArchive,
-            onClose = onDismiss,
+            onClose = requestDismiss,
         )
     }
 }
