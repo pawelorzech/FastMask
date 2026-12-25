@@ -231,9 +231,11 @@ internal fun rememberListSnackbarCoordinator(
         }
     }
     val pruningSnackbar = remember { mutableStateOf<Job?>(null) }
+    val copySnackbar = remember { mutableStateOf<Job?>(null) }
     LaunchedEffect(pendingResult) {
         if (pendingResult is ListResult.PermanentlyDeleted) {
             pruningSnackbar.value?.cancel()
+            copySnackbar.value?.cancel()
             pendingStateUndo = null
             pendingBulkUndo = null
             pendingUndo?.let { superseded ->
@@ -276,6 +278,7 @@ internal fun rememberListSnackbarCoordinator(
                     // to be cancelled before it can consume the result, and an unconsumed
                     // navigation result would bring that snackbar back after this one.
                     pruningSnackbar.value?.cancel()
+                    copySnackbar.value?.cancel()
                     pendingStateUndo = null
                     pendingBulkUndo = null
                     pendingUndo?.let { superseded ->
@@ -287,6 +290,7 @@ internal fun rememberListSnackbarCoordinator(
                 }
                 is MaskedEmailListEvent.MaskStateUpdated -> {
                     pruningSnackbar.value?.cancel()
+                    copySnackbar.value?.cancel()
                     pendingBulkUndo = null
                     pendingUndo?.let { superseded ->
                         handledUndo = superseded
@@ -301,6 +305,7 @@ internal fun rememberListSnackbarCoordinator(
                 }
                 is MaskedEmailListEvent.MasksBulkArchived -> {
                     pruningSnackbar.value?.cancel()
+                    copySnackbar.value?.cancel()
                     pendingStateUndo = null
                     pendingUndo?.let { superseded ->
                         handledUndo = superseded
@@ -315,6 +320,7 @@ internal fun rememberListSnackbarCoordinator(
                 }
                 is MaskedEmailListEvent.MasksBulkDestroyed -> {
                     pruningSnackbar.value?.cancel()
+                    copySnackbar.value?.cancel()
                     pendingStateUndo = null
                     pendingBulkUndo = null
                     pendingUndo?.let { superseded ->
@@ -346,6 +352,7 @@ internal fun rememberListSnackbarCoordinator(
                 }
                 is MaskedEmailListEvent.MasksBulkStateUpdated -> {
                     pruningSnackbar.value?.cancel()
+                    copySnackbar.value?.cancel()
                     pendingStateUndo = null
                     pendingUndo?.let { superseded ->
                         handledUndo = superseded
@@ -364,6 +371,7 @@ internal fun rememberListSnackbarCoordinator(
                 }
                 is MaskedEmailListEvent.MasksBulkPinUpdated -> {
                     pruningSnackbar.value?.cancel()
+                    copySnackbar.value?.cancel()
                     pendingStateUndo = null
                     pendingUndo?.let { superseded ->
                         handledUndo = superseded
@@ -473,7 +481,6 @@ internal fun rememberListSnackbarCoordinator(
         highlightEmail = null
     }
 
-    val copySnackbar = remember { mutableStateOf<Job?>(null) }
     val onRowCopy = remember(copiedFormat) {
         copyRow@{ email: MaskedEmail ->
             // A clipboard that refuses (some OEMs) is not confirmed with a haptic and a "copied" snackbar.

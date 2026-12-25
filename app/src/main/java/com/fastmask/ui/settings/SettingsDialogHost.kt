@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.ProFeature
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.ui.adaptive.HingeAwareAlertDialog
@@ -52,6 +54,7 @@ import kotlinx.coroutines.launch
 
 internal enum class SettingsDialog {
     LANGUAGE,
+    ROW_TAP_ACTION,
     SWIPE_START_TO_END,
     SWIPE_END_TO_START,
     WATCH_INTERVAL,
@@ -88,6 +91,20 @@ internal fun SettingsDialogHost(
                 selected = state.selectedLanguage,
                 onSelect = {
                     onAction(SettingsAction.SelectLanguage(it))
+                    onDismissDialog()
+                },
+                onDismiss = onDismissDialog,
+            )
+        }
+        SettingsDialog.ROW_TAP_ACTION -> {
+            SettingsRadioPickerDialog(
+                title = stringResource(R.string.settings_tap_mask),
+                icon = Icons.Outlined.TouchApp,
+                options = RowTapAction.entries,
+                selected = state.rowTapAction,
+                labelOf = { stringResource(it.labelRes) },
+                onSelect = {
+                    onAction(SettingsAction.SelectRowTapAction(it))
                     onDismissDialog()
                 },
                 onDismiss = onDismissDialog,
