@@ -1,7 +1,10 @@
 package com.fastmask.data.session
 
 import android.content.Context
+import com.fastmask.core.sha256Hex
+import com.fastmask.data.api.FastmailEndpoints
 import com.fastmask.data.api.JmapApi
+import com.fastmask.data.api.JmapSession
 import com.fastmask.data.local.ExportCache
 import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.PinnedMasksStore
@@ -26,6 +29,8 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -39,6 +44,7 @@ class SessionRepositoryImplTest {
 
     private var hasToken = false
     private var storedDemo = false
+    private var storedAccountOwner: String? = null
 
     private val tokenStorage = mockk<TokenStorage> {
         every { hasToken() } answers { hasToken }
@@ -51,8 +57,16 @@ class SessionRepositoryImplTest {
     }
     private val store = mockk<SessionStore> {
         coEvery { isDemo() } answers { storedDemo }
-        coEvery { startDemo() } answers { storedDemo = true }
-        coEvery { endDemo() } answers { storedDemo = false }
+        coEvery { accountOwner() } answers { storedAccountOwner }
+        coEvery { setAccountOwner(any()) } answers { storedAccountOwner = firstArg() }
+        coEvery { startDemo() } answers {
+            storedDemo = true
+            storedAccountOwner = null
+        }
+        coEvery { endDemo() } answers {
+            storedDemo = false
+            storedAccountOwner = null
+        }
         every { tutorialCompleted } returns flowOf(false)
         coJustRun { completeTutorial() }
     }
@@ -71,6 +85,12 @@ class SessionRepositoryImplTest {
     /** An export of the previous account's masks, written the way the app writes one. */
     private suspend fun writeExport(): File =
         (exportCache.export { Result.success(emptyList()) } as ExportOutcome.Written).file
+
+    private fun jmapSession(accountId: String) = JmapSession(
+        apiUrl = "https://api.fastmail.com/jmap/api/",
+        primaryAccounts = mapOf(FastmailEndpoints.MASKED_EMAIL_CAPABILITY to accountId),
+        accounts = emptyMap(),
+    )
 
     private fun repository() = SessionRepositoryImpl(
         tokenStorage = tokenStorage,
@@ -391,5 +411,202 @@ class SessionRepositoryImplTest {
         assertEquals(1, watchedMaskSyncScheduler.cancelCalls)
         assertEquals(1, watchedMaskAlertNotifier.cancelAllCalls)
         assertTrue(repository.accountGeneration > genBefore)
+    }
+
+    @Test
+    fun `same-account token rotation preserves caches, pins, watch state, widget choice, and generation`() = runTest {
+        val accountId = "u12345678"
+        val expectedOwner = "account:${accountId.sha256Hex()}"
+        coEvery { jmapApi.getSession(any()) } returns Result.success(jmapSession(accountId))
+        val repository = repository()
+
+        // Initial sign-in establishes the persisted hashed account owner.
+        assertTrue(repository.signIn("fmu1-token-old").isSuccess)
+        assertEquals(expectedOwner, storedAccountOwner)
+        assertEquals(expectedOwner, repository.accountOwner)
+        assertFalse(storedAccountOwner.orEmpty().contains(accountId))
+
+        // Simulate user state accumulated in this account.
+        val export = writeExport()
+        widgetSetting.setShowAddresses(true)
+        val genBefore = repository.accountGeneration
+
+        // Rotate token for the same Fastmail account.
+        assertTrue(repository.signIn("fmu1-token-new").isSuccess)
+
+        assertTrue(export.exists())
+        verify(exactly = 1) { maskCache.clear() } // only from initial sign-in
+        coVerify(exactly = 1) { pinnedMasksStore.clear() }
+        coVerify(exactly = 1) { watchedMasksStore.clear() }
+        assertEquals(1, watchedMaskSyncScheduler.cancelCalls)
+        assertEquals(1, watchedMaskAlertNotifier.cancelAllCalls)
+        assertTrue(widgetSetting.showAddresses.first())
+        assertEquals(genBefore, repository.accountGeneration)
+        assertEquals(expectedOwner, repository.accountOwner)
+        assertEquals(Session.ACCOUNT, repository.session.value)
+    }
+
+    @Test
+    fun `switching to a different account clears caches, watch state, widget choice, and advances generation`() = runTest {
+        val accountA = "u-account-a"
+        val accountB = "u-account-b"
+        coEvery { jmapApi.getSession("fmu1-token-a") } returns Result.success(jmapSession(accountA))
+        coEvery { jmapApi.getSession("fmu1-token-b") } returns Result.success(jmapSession(accountB))
+        val repository = repository()
+
+        assertTrue(repository.signIn("fmu1-token-a").isSuccess)
+        val export = writeExport()
+        widgetSetting.setShowAddresses(true)
+        val genBefore = repository.accountGeneration
+
+        assertTrue(repository.signIn("fmu1-token-b").isSuccess)
+
+        assertFalse(export.exists())
+        verify(exactly = 2) { maskCache.clear() }
+        coVerify(exactly = 2) { pinnedMasksStore.clear() }
+        coVerify(exactly = 2) { watchedMasksStore.clear() }
+        assertEquals(2, watchedMaskSyncScheduler.cancelCalls)
+        assertEquals(2, watchedMaskAlertNotifier.cancelAllCalls)
+        assertFalse(widgetSetting.showAddresses.first())
+        assertTrue(repository.accountGeneration > genBefore)
+        assertEquals("account:${accountB.sha256Hex()}", storedAccountOwner)
+        assertEquals("account:${accountB.sha256Hex()}", repository.accountOwner)
+    }
+
+    @Test
+    fun `legacy install without persisted account owner fails closed and clears caches on sign in`() = runTest {
+        hasToken = true
+        storedAccountOwner = null
+        val accountId = "u-legacy-account"
+        coEvery { jmapApi.getSession(any()) } returns Result.success(jmapSession(accountId))
+        val repository = repository()
+        assertEquals(Session.ACCOUNT, repository.current())
+        assertNull(repository.accountOwner)
+        val export = writeExport()
+        val genBefore = repository.accountGeneration
+
+        assertTrue(repository.signIn("fmu1-rotated").isSuccess)
+
+        assertFalse(export.exists())
+        verify(exactly = 1) { maskCache.clear() }
+        coVerify(exactly = 1) { pinnedMasksStore.clear() }
+        coVerify(exactly = 1) { watchedMasksStore.clear() }
+        assertFalse(widgetSetting.showAddresses.first())
+        assertTrue(repository.accountGeneration > genBefore)
+        assertEquals("account:${accountId.sha256Hex()}", repository.accountOwner)
+    }
+
+    @Test
+    fun `unreadable account owner preference fails closed and clears caches on sign in`() = runTest {
+        hasToken = true
+        coEvery { store.accountOwner() } throws java.io.IOException("corrupt prefs")
+        coEvery { jmapApi.getSession(any()) } returns Result.success(jmapSession("u-account-a"))
+        val repository = repository()
+        val export = writeExport()
+
+        assertTrue(repository.signIn("fmu1-rotated").isSuccess)
+
+        assertFalse(export.exists())
+        verify(exactly = 1) { maskCache.clear() }
+        coVerify(exactly = 1) { pinnedMasksStore.clear() }
+        coVerify(exactly = 1) { watchedMasksStore.clear() }
+        assertFalse(widgetSetting.showAddresses.first())
+    }
+
+    @Test
+    fun `explicit sign out clears persisted account owner so re-signing into same account starts clean`() = runTest {
+        val accountId = "u-account-a"
+        coEvery { jmapApi.getSession(any()) } returns Result.success(jmapSession(accountId))
+        val repository = repository()
+
+        assertTrue(repository.signIn("fmu1-token-1").isSuccess)
+        assertNotNull(storedAccountOwner)
+
+        repository.signOut()
+        assertNull(storedAccountOwner)
+        assertNull(repository.accountOwner)
+
+        val export = writeExport()
+        widgetSetting.setShowAddresses(true)
+        val genAfterSignOut = repository.accountGeneration
+
+        assertTrue(repository.signIn("fmu1-token-2").isSuccess)
+
+        assertFalse(export.exists())
+        assertFalse(widgetSetting.showAddresses.first())
+        assertTrue(repository.accountGeneration > genAfterSignOut)
+    }
+
+    @Test
+    fun `demo to account sign in clears caches and does not treat demo as same account`() = runTest {
+        val accountId = "u-account-a"
+        coEvery { jmapApi.getSession(any()) } returns Result.success(jmapSession(accountId))
+        val repository = repository()
+
+        assertTrue(repository.signIn("fmu1-token-1").isSuccess)
+        repository.enterDemo()
+        assertNull(storedAccountOwner)
+        assertNull(repository.accountOwner)
+
+        // Even if a stale owner somehow existed while in demo mode, leaving demo must still clear.
+        storedAccountOwner = "account:${accountId.sha256Hex()}"
+        val export = writeExport()
+        widgetSetting.setShowAddresses(true)
+        val genBefore = repository.accountGeneration
+
+        assertTrue(repository.signIn("fmu1-token-2").isSuccess)
+
+        assertFalse(export.exists())
+        assertFalse(widgetSetting.showAddresses.first())
+        assertTrue(repository.accountGeneration > genBefore)
+        assertEquals("account:${accountId.sha256Hex()}", repository.accountOwner)
+    }
+
+    @Test
+    fun `keystore invalidation preserves caches on same-account re-sign-in and wipes on another account`() = runTest {
+        val accountA = "u-account-a"
+        val accountB = "u-account-b"
+        storedAccountOwner = "account:${accountA.sha256Hex()}"
+        hasToken = false // TokenStorage lost due to keystore invalidation without signOut()
+        coEvery { jmapApi.getSession("fmu1-a-new") } returns Result.success(jmapSession(accountA))
+        coEvery { jmapApi.getSession("fmu1-b-new") } returns Result.success(jmapSession(accountB))
+
+        val repoSame = repository()
+        assertEquals(Session.SIGNED_OUT, repoSame.current())
+        val exportSame = writeExport()
+        widgetSetting.setShowAddresses(true)
+        val genSameBefore = repoSame.accountGeneration
+
+        assertTrue(repoSame.signIn("fmu1-a-new").isSuccess)
+        assertTrue(exportSame.exists())
+        assertTrue(widgetSetting.showAddresses.first())
+        assertEquals(genSameBefore, repoSame.accountGeneration)
+        verify(exactly = 0) { maskCache.clear() }
+        coVerify(exactly = 0) { pinnedMasksStore.clear() }
+        coVerify(exactly = 0) { watchedMasksStore.clear() }
+
+        // Now simulate keystore invalidation followed by signing into a different account.
+        hasToken = false
+        val repoOther = repository()
+        assertEquals(Session.SIGNED_OUT, repoOther.current())
+        val exportOther = writeExport()
+        widgetSetting.setShowAddresses(true)
+
+        assertTrue(repoOther.signIn("fmu1-b-new").isSuccess)
+        assertFalse(exportOther.exists())
+        assertFalse(widgetSetting.showAddresses.first())
+        verify(exactly = 1) { maskCache.clear() }
+        coVerify(exactly = 1) { pinnedMasksStore.clear() }
+        coVerify(exactly = 1) { watchedMasksStore.clear() }
+    }
+
+    @Test
+    fun `cold start loads persisted accountOwner for signed-in account`() = runTest {
+        hasToken = true
+        storedAccountOwner = "account:${"u-account-a".sha256Hex()}"
+        val repository = repository()
+
+        assertEquals(Session.ACCOUNT, repository.current())
+        assertEquals(storedAccountOwner, repository.accountOwner)
     }
 }

@@ -268,6 +268,27 @@ class MaskedEmailRepositoryImplTest {
         assertTrue("two accounts must not share an owner marker", owners[0] != owners[1])
     }
 
+    @Test
+    fun `rotating token keeps the same cache owner when accountOwner is set`() = runTest {
+        sessionRepository.accountOwner = "account:stable-owner-hash"
+        val written = slot<String>()
+        coEvery { cache.refreshWithState(capture(written), any(), any()) } coAnswers {
+            thirdArg<FetchMasksWithState>().invoke(null).map { it.masks }
+        }
+        coEvery { jmapApi.getMaskedEmailsWithState(any()) } returns Result.success(getResponse(dto()))
+        val readWith = slot<String>()
+        every { cache.read(capture(readWith)) } returns null
+
+        every { tokenStorage.getToken() } returns "account-a-old-token"
+        repo.getMaskedEmails()
+
+        every { tokenStorage.getToken() } returns "account-a-new-token"
+        repo.cachedMaskedEmails()
+
+        assertEquals("account:stable-owner-hash", written.captured)
+        assertEquals("account:stable-owner-hash", readWith.captured)
+    }
+
     /*
      * Audit 2026-07-27. "Archive mask" promises, in its own confirmation dialog,
      * that "Mail sent here will bounce. You can restore it later", and the list

@@ -286,6 +286,8 @@ class FakeSessionRepository(
     @Volatile
     private var _accountGeneration = 0L
     override val accountGeneration: Long get() = _accountGeneration
+    @Volatile
+    override var accountOwner: String? = null
     private val _session = MutableStateFlow(initial)
     override val session: StateFlow<Session> = _session
     private val tutorial = MutableStateFlow(false)

@@ -48,6 +48,30 @@ class PinnedMasksRepositoryImplTest {
     }
 
     @Test
+    fun `rotating token keeps the same owner key and preserves pins when accountOwner is set`() = runTest {
+        var token: String? = "fmu1-token-old"
+        val tokenStorage = mockk<TokenStorage> {
+            every { getToken() } answers { token }
+        }
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:stable-owner-hash"
+        }
+        val store = createStore()
+        val repo = PinnedMasksRepositoryImpl(store, tokenStorage, sessionRepo, UnconfinedTestDispatcher())
+
+        assertTrue(repo.togglePinned("m1"))
+        assertEquals(setOf("m1"), repo.pinnedIds.first())
+
+        // Rotating the token for the same account preserves pinned masks.
+        token = "fmu1-token-new"
+        assertEquals(setOf("m1"), repo.pinnedIds.first())
+
+        // Switching to a different account owner hides the previous account's pins.
+        sessionRepo.accountOwner = "account:other-owner-hash"
+        assertEquals(emptySet<String>(), repo.pinnedIds.first())
+    }
+
+    @Test
     fun `demo mode keeps pins strictly in memory and resets on sign out`() = runTest {
         val tokenStorage = mockk<TokenStorage> {
             every { getToken() } returns "fmu1-account-a"

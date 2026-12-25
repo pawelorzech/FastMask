@@ -19,6 +19,13 @@ interface SessionRepository {
      */
     val accountGeneration: Long get() = 0L
 
+    /**
+     * Stable, hashed identifier for the signed-in Fastmail account, or `null` when
+     * signed out, in demo mode, or on a pre-upgrade install that has not signed in
+     * since account identity persistence was added.
+     */
+    val accountOwner: String? get() = null
+
     suspend fun current(): Session
 
     suspend fun currentSnapshot(): SessionSnapshot

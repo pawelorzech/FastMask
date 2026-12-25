@@ -19,6 +19,18 @@ class SessionStore @Inject constructor(
 ) {
     suspend fun isDemo(): Boolean = context.settingsDataStore.data.first()[APP_MODE] == DEMO
 
+    suspend fun accountOwner(): String? = context.settingsDataStore.data.first()[ACCOUNT_OWNER]
+
+    suspend fun setAccountOwner(owner: String?) {
+        context.settingsDataStore.edit { prefs ->
+            if (owner.isNullOrBlank()) {
+                prefs.remove(ACCOUNT_OWNER)
+            } else {
+                prefs[ACCOUNT_OWNER] = owner
+            }
+        }
+    }
+
     val tutorialCompleted: Flow<Boolean> =
         context.settingsDataStore.data.map { it[TUTORIAL_COMPLETED] ?: false }
 
@@ -30,6 +42,7 @@ class SessionStore @Inject constructor(
         context.settingsDataStore.edit {
             it[APP_MODE] = mode
             it[TUTORIAL_COMPLETED] = false
+            it.remove(ACCOUNT_OWNER)
         }
     }
 
@@ -40,6 +53,7 @@ class SessionStore @Inject constructor(
     private companion object {
         val APP_MODE = stringPreferencesKey("app_mode")
         val TUTORIAL_COMPLETED = booleanPreferencesKey("tutorial_completed")
+        val ACCOUNT_OWNER = stringPreferencesKey("account_owner")
         const val DEMO = "DEMO"
         const val REAL = "REAL"
     }
