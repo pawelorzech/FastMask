@@ -21,7 +21,7 @@ Versions follow [Semantic Versioning](https://semver.org/).
 ### Changed
 - One notification row in Settings covers Quick Mask Undo and watched mask alerts.
 - Larger touch targets and better screen reader states in the widget and dialogs.
-- Bulk archive runs straight away and offers Undo.
+- Bulk archive skips the confirmation when no active mask is selected, and offers Undo.
 
 ### Fixed
 - Watch alerts: delivery, muted channel detection, and watches carried over when a mask is rotated.
