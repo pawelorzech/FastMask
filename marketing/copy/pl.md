@@ -17,15 +17,18 @@ Maskowany email to adres przekierowujący, czyli alias, który chroni Twoją pra
 FastMask przenosi maskowane adresy Fastmaila na telefon w spokojnej, natywnej aplikacji zrobionej do jednego zadania: wejść, skopiować albo utworzyć adres i wrócić do tego, co robisz.
 
 CO MOŻESZ ZROBIĆ
-• Zobaczyć wszystkie maski naraz, od ostatniej aktywności, z wyszukiwarką i filtrami Aktywne / Wyłączone / Archiwum, które pokazują liczbę masek
+• Zobaczyć wszystkie maski naraz, od ostatniej aktywności, z wyszukiwarką i filtrami Przypięte / Aktywne / Wyłączone / Archiwum z licznikami
+• Przypinać często używane maski na górze listy i filtrować po Przypiętych
 • Posortować maski po aktywności, ostatniej wiadomości, dacie utworzenia, stronie albo adresie; wybór zostaje zapamiętany
+• Przesuwać wiersze w lewo lub w prawo, by włączyć/wyłączyć, przypiąć albo zarchiwizować maskę — kierunki ustawisz w Ustawieniach
 • Zaznaczyć kilka masek i włączyć, wyłączyć albo zarchiwizować je naraz, z możliwością cofnięcia
 • Zobaczyć w wyszukiwarce, ile wyników jest w każdym filtrze, i jednym dotknięciem utworzyć maskę dla wpisanej frazy
-• Skopiować adres jednym dotknięciem
+• Skopiować adres jednym dotknięciem albo otworzyć pełny ekran offline z dużym tekstem, alfabetem fonetycznym NATO i kodem QR
 • Utworzyć maskę z prefiksem, domeną, notatką i linkiem albo dotknąć „Losowa maska” i od razu mieć nowy adres. Jeśli maska dla tej strony już istnieje, dostaniesz ostrzeżenie, a nowy adres trafi do schowka
 • Włączać i wyłączać maski, archiwizować je i cofać archiwizację
 • Edytować notatkę, domenę i link maski
-• Tworzyć maskę z kafelka Szybkich ustawień, skrótu aplikacji albo udostępniając link do FastMask, a Szybką maskę nazwać od razu z powiadomienia
+• Tworzyć maskę z widżetu ekranu głównego, kafelka Szybkich ustawień, skrótu aplikacji albo udostępniając link do FastMask, a Szybką maskę nazwać z powiadomienia. Widżet ukrywa adresy domyślnie, dopóki nie włączysz listy w Ustawieniach albo z samego widżetu
+• Alerty masek i zaszyfrowana kopia
 • Wypróbować wszystko w trybie demo, bez konta
 
 WYGLĄD
@@ -63,27 +66,19 @@ FastMask to nieoficjalny, niezależny klient. Nie jest powiązany z Fastmail Pty
 OPEN SOURCE
 Kod źródłowy i zgłoszenia błędów: https://github.com/pawelorzech/FastMask
 
-## Co nowego (max 500 znaków) — v1.5.1
-**v1.5.1 — debiut na Play Store**
+## Co nowego (max 500 znaków) — v1.22.0
+Nowości w 1.22.0
 
-• Zupełnie nowa ikona i splash — paleta warm‑ink
-• Zaostrzone reguły R8 — nieco mniejszy rozmiar instalacji
-• Stabilny artefakt release, gotowy do produkcji
-• Ta sama spokojna, prywatna aplikacja bez śledzenia
+• Kopia ustawień, przypiętych i obserwowanych masek w zaszyfrowanym pliku, do przywrócenia później
+• Maskę, na którą nic nie przyszło, usuniesz na stałe
+• Sam ustawiasz, po jakim czasie włącza się blokada apki
+• Dotknięcie maski otwiera ją albo kopiuje adres, jak wolisz
+• Z ekranu maski otworzysz jej stronę lub udostępnisz adres
+• Zaznaczony tekst z innej apki otworzysz w FastMask
+• Powiadomienia ustawiasz w jednym miejscu
+• Poprawki alertów i widżetu
 
-(252 znaki)
-
-## Co nowego (max 500 znaków) — wydanie z raportami o awariach
-
-**Raporty o awariach — domyślnie włączone, wyłączasz jednym dotknięciem**
-
-• Nowość: gdy aplikacja się wywali, może wysłać diagnostykę techniczną aplikacji i urządzenia do Firebase Crashlytics, żeby błąd dało się naprawić
-• Nigdy nie wysyła Twoich masek, opisów, domen, tokenu ani e‑maila
-• Nadal bez analityki i bez śledzenia reklamowego
-• Nie chcesz? Wyłącz w ustawieniach, a następnie uruchom aplikację ponownie, aby Firebase zastosował wyłączenie zbierania
-• Szczegóły w zaktualizowanej polityce prywatności
-
-(459 znaków, całe pole)
+(473 chars)
 
 ## Kategoria, tagi, kontakt
 

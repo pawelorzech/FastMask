@@ -37,15 +37,18 @@ FastMask talks directly to Fastmail's JMAP API using a token limited to the **Ma
 
 - Browse masks in a searchable list, sorted by latest activity.
 - Sort by last activity, last message, date created, site or address; the choice is remembered.
-- Filter by **All**, **Active**, **Off**, or **Archived**, with live counts.
+- Filter by **All**, **Pinned**, **Active**, **Off**, or **Archived**, with live counts, and pin frequently used masks to the top of the list.
+- Swipe mask rows left or right to toggle active/off, pin/unpin, or archive; configure both directions in Settings.
 - Select several masks to enable, disable or archive them together, with undo.
 - Create a random address or choose an optional prefix, site/domain, note, URL, and initial state.
-- Copy an address from the list or detail screen.
+- Copy an address from the list or detail screen, or open a full-screen offline presentation view with adjustable large text, NATO phonetic spelling, and a QR code (with optional `mailto:`).
 - Edit metadata and switch a mask between Active and Off.
 - Archive a mask so new mail bounces, then restore it with Undo.
-- Keep reading the last successful, encrypted account snapshot while offline.
+- Keep reading the last successful, encrypted account snapshot while offline, including full-screen phonetic and QR display.
 - Share a link or text to FastMask to open a pre-filled creation form.
-- Create a mask from a Quick Settings tile or long-press launcher shortcut; the address is copied to the clipboard and the confirmation notification offers Undo.
+- Watch a mask and get a notification when new mail arrives on it; the app checks Fastmail in the background.
+- Back up preferences, pinned and watched masks to a file encrypted with your passphrase, and restore them from it (passphrase of at least 8 characters; the file holds no API token and no addresses).
+- Create a mask from a home screen widget, Quick Settings tile, or long-press launcher shortcut; the address is copied to the clipboard and the confirmation notification offers Undo. The home screen widget hides mask addresses by default until you switch the list on, in Settings or from the widget itself (where pinned masks appear first, and app lock or sign-out hides them again).
 - Explore the complete UI in a local demo mode without a Fastmail token. Demo changes are never saved.
 - Use the app in 20 languages, including RTL support, with an in-app language picker.
 - Follow the system light/dark theme with an accessible warm-ink design system.

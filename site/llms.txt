@@ -4,9 +4,11 @@
 
 ## What it is
 - Native Android client for Fastmail Masked Email, talking to Fastmail's JMAP API directly (no FastMask server).
-- Browse and search masks sorted by latest activity (or last message, date created, site, address); filter Active, Off, Archived with counts; select several for bulk enable, disable or archive; create (random or with prefix, domain, note, URL); edit; switch off; archive with undo.
-- Create from a Quick Settings tile, a launcher shortcut or by sharing a link to the app. Demo mode needs no account. 20 languages.
-- Encrypted offline snapshot of the last downloaded list.
+- Browse and search masks sorted by latest activity (or last message, date created, site, address); pin frequent masks to the top and filter by Pinned, Active, Off, Archived with counts; swipe rows left or right (toggle active/off, pin/unpin, or archive, configurable in Settings); select several for bulk enable, disable or archive; create (random or with prefix, domain, note, URL); edit; switch off; archive with undo.
+- Create from a home screen widget (hides addresses by default until the list is switched on, in Settings or from the widget itself, prioritizes pinned masks, hides addresses when locked or signed out), a Quick Settings tile, a launcher shortcut or by sharing a link to the app. Demo mode needs no account. 20 languages.
+- Encrypted offline snapshot of the last downloaded list, plus offline full-screen display with adjustable large text, NATO phonetic spelling, and QR code (optional mailto:).
+- Watch a mask and get a notification when new mail arrives on it; the app checks Fastmail in the background.
+- Back up preferences, pinned and watched masks to a file encrypted with your passphrase, and restore them from it.
 
 ## Who it is for
 Fastmail users on Android (a paid Fastmail plan is needed for masked email) who want to manage masks without opening the Fastmail website.

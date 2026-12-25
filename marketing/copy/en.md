@@ -17,15 +17,18 @@ Masked emails are forwarding addresses that keep your real inbox private. Email 
 FastMask brings Fastmail's masked email to your phone in a calm, native app built for one job: get in, copy or create an address, get back to what you were doing.
 
 WHAT YOU CAN DO
-• See every mask at a glance, latest activity first, with search and Active / Off / Archived filters that show their counts
+• See every mask at a glance, latest activity first, with search and Pinned / Active / Off / Archived filters that show their counts
+• Pin frequently used masks to the top of the list and filter by Pinned
 • Sort by activity, last message, date created, site or address; FastMask remembers your choice
+• Swipe rows left or right to toggle active/off, pin/unpin or archive — configure both directions in Settings
 • Select several masks and turn them on or off or archive them together, with undo
 • Search shows how many matches sit in each filter and offers to create a mask for what you typed
-• Copy an address with one tap
+• Copy an address with one tap, or open a full-screen offline view with adjustable large text, NATO phonetic spelling and a QR code
 • Create a mask with a prefix, domain, note and link, or tap "Random mask" for a fresh address instantly. If you already have a mask for that site you get a warning, and the new address is copied for you
 • Turn masks on or off, archive them, and undo an archive
 • Edit a mask's note, domain and link
-• Create a mask from the Quick Settings tile, the app shortcut, or by sharing a link to FastMask, and name a Quick Mask right from its notification
+• Create a mask from the home screen widget, Quick Settings tile, app shortcut, or by sharing a link to FastMask, and name a Quick Mask right from its notification. The widget hides addresses by default until you turn the list on, in Settings or from the widget itself
+• Alerts for watched masks, and an encrypted settings backup
 • Try everything first in demo mode, no account needed
 
 DESIGN
@@ -63,27 +66,19 @@ FastMask is an unofficial, independent client. It is not affiliated with or endo
 OPEN SOURCE
 Source code and issue tracker: https://github.com/pawelorzech/FastMask
 
-## What's new (max 500 chars) — v1.5.1
-**v1.5.1 — Play Store launch**
+## What's new (max 500 chars) — v1.22.0
+What's new in 1.22.0
 
-• Brand new icon and splash screen — warm-ink palette
-• Tightened R8 rules — slightly smaller install size
-• Stable release artifact, suitable for production
-• Same calm, private, zero-tracking app you'd expect
+• Back up settings, pins and watched masks to an encrypted file and restore them later
+• Delete a mask for good if it never got mail
+• Choose how long before app lock kicks in
+• Choose whether tapping a mask opens it or copies the address
+• Open a mask's website or share the address from its screen
+• Select text in another app and open it in FastMask
+• Notification settings are now in one place
+• Fixes for watch alerts and the widget
 
-(287 chars)
-
-## What's new (max 500 chars) — crash reporting release
-
-**Crash reports — on by default, off in one tap**
-
-• New: if the app crashes, it can send technical diagnostics about the app and the device to Firebase Crashlytics so the bug gets fixed
-• Never sends your masks, descriptions, domains, token or email
-• Still no analytics and no ad tracking
-• Don't want it? Turn it off in Settings, then restart the app so Firebase applies the collection setting
-• Full detail in the updated privacy policy
-
-(392 chars, full field)
+(459 chars)
 
 ## Category, tags, contact
 
