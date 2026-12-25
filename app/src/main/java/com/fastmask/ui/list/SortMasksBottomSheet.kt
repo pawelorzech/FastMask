@@ -95,8 +95,9 @@ internal fun SortMasksBottomSheet(
     ) {
         SortMasksSheetContent(
             sort = sort,
-            onSelectField = onSelectField,
-            onSelectDirection = onSelectDirection,
+            onSelectField = { field -> if (isActive) onSelectField(field) },
+            onSelectDirection = { direction -> if (isActive) onSelectDirection(direction) },
+            interactive = isActive,
         )
     }
 }
@@ -108,6 +109,7 @@ internal fun SortMasksSheetContent(
     onSelectField: (MaskSortField) -> Unit,
     onSelectDirection: (SortDirection) -> Unit,
     modifier: Modifier = Modifier,
+    interactive: Boolean = true,
 ) {
     val haptic = LocalHapticFeedback.current
     val (firstDirection, secondDirection) = sort.field.directionOptions()
@@ -140,6 +142,7 @@ internal fun SortMasksSheetContent(
                     selected = sort.direction == firstDirection,
                     index = 0,
                     stacked = stacked,
+                    enabled = interactive,
                     onSelect = {
                         haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
                         onSelectDirection(firstDirection)
@@ -153,6 +156,7 @@ internal fun SortMasksSheetContent(
                     selected = sort.direction == secondDirection,
                     index = 1,
                     stacked = stacked,
+                    enabled = interactive,
                     onSelect = {
                         haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
                         onSelectDirection(secondDirection)
@@ -174,9 +178,13 @@ internal fun SortMasksSheetContent(
                 index = index,
                 count = fields.size,
                 selected = selected,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                    onSelectField(field)
+                onClick = if (interactive) {
+                    {
+                        haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                        onSelectField(field)
+                    }
+                } else {
+                    null
                 },
                 containerColor = if (selected) {
                     MaterialTheme.colorScheme.secondaryContainer
@@ -187,6 +195,7 @@ internal fun SortMasksSheetContent(
                     RadioButton(
                         selected = selected,
                         onClick = null,
+                        enabled = interactive,
                     )
                 },
             ) {
@@ -206,12 +215,14 @@ private fun DirectionToggleSegment(
     selected: Boolean,
     index: Int,
     stacked: Boolean,
+    enabled: Boolean,
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     ToggleButton(
         checked = selected,
         onCheckedChange = { checked -> if (checked) onSelect() },
+        enabled = enabled,
         shapes = connectedToggleShapes(index = index, count = 2, vertical = stacked),
         colors = ToggleButtonDefaults.colors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,

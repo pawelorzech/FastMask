@@ -11,6 +11,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -282,6 +284,93 @@ class ExpressiveModalBottomSheetUiTest {
 
             composeRule.onNodeWithText("old@fastmail.com").assertDoesNotExist()
             assertEquals(1, hiddenCalls)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun outgoingControlsDisableAndIgnoreTapsDuringHideAndRestoreOnReopen() {
+        var visible by mutableStateOf(true)
+        var actionCalls = 0
+        var dismissCalls = 0
+
+        composeRule.setContent {
+            FastMaskTheme {
+                ExpressiveModalBottomSheet(
+                    visible = visible,
+                    onDismissRequest = {
+                        dismissCalls++
+                        visible = false
+                    },
+                ) {
+                    val sheetScope = this
+                    val dismissSheet = requestDismiss
+                    val active = isActive
+                    Column {
+                        Button(
+                            onClick = dismissSheet,
+                            enabled = active,
+                            modifier = Modifier.testTag("sheet_cancel"),
+                        ) {
+                            Text("Cancel")
+                        }
+                        Button(
+                            onClick = { if (sheetScope.isActive) actionCalls++ },
+                            enabled = active,
+                            modifier = Modifier.testTag("sheet_action"),
+                        ) {
+                            Text("Confirm")
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("sheet_action").assertIsEnabled()
+
+        try {
+            composeRule.mainClock.autoAdvance = false
+            composeRule.onNodeWithTag("sheet_cancel").performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            // Mid-hide after Cancel: controls are disabled and stale clicks do not fire.
+            composeRule.onNodeWithTag("sheet_action").assertIsNotEnabled()
+            composeRule.onNodeWithTag("sheet_action").performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+            assertEquals(0, actionCalls)
+
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+            assertEquals(0, actionCalls)
+            assertEquals(1, dismissCalls)
+
+            // Reopen and verify programmatic hide -> mid-exit reopen restores active ownership.
+            composeRule.runOnIdle { visible = true }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("sheet_action").assertIsEnabled()
+
+            composeRule.mainClock.autoAdvance = false
+            composeRule.runOnIdle { visible = false }
+            composeRule.mainClock.advanceTimeByFrame()
+
+            // Even on the first frame before the dialog subcomposition settles, live isActive blocks clicks.
+            composeRule.onNodeWithTag("sheet_action").performClick()
+            assertEquals(0, actionCalls)
+
+            // Next frame: dialog subcomposition has updated and the control is also semantically disabled.
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.onNodeWithTag("sheet_action").assertIsNotEnabled()
+            composeRule.onNodeWithTag("sheet_action").performClick()
+            assertEquals(0, actionCalls)
+
+            composeRule.runOnIdle { visible = true }
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithTag("sheet_action").assertIsEnabled().performClick()
+            composeRule.waitForIdle()
+            assertEquals(1, actionCalls)
         } finally {
             composeRule.mainClock.autoAdvance = true
         }

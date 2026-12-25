@@ -1902,6 +1902,31 @@ class MaskedEmailDetailViewModelTest {
     }
 
     @Test
+    fun `confirmRotate and selectRotateMode are ignored when rotation sheet is closed`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val viewModel = vm(repo = repo, emailId = "m1")
+        advanceUntilIdle()
+
+        // Before opening the rotation sheet.
+        viewModel.selectRotateMode(RotateOldMaskMode.KEEP_ACTIVE)
+        viewModel.confirmRotate()
+        advanceUntilIdle()
+        assertEquals(0, repo.createCalls)
+        assertEquals(0, repo.updateCalls)
+        assertEquals(RotateOldMaskMode.PAUSE_NOW, viewModel.uiState.value.rotation.mode)
+
+        // After opening and dismissing the rotation sheet.
+        viewModel.openRotateSheet()
+        viewModel.dismissRotateSheet()
+        viewModel.selectRotateMode(RotateOldMaskMode.KEEP_ACTIVE)
+        viewModel.confirmRotate()
+        advanceUntilIdle()
+        assertEquals(0, repo.createCalls)
+        assertEquals(0, repo.updateCalls)
+        assertEquals(false, viewModel.uiState.value.rotation.isOpen)
+    }
+
+    @Test
     fun `demo mode exposes isDemo and ignores toggleWatch`() = runTest {
         val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
         val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository()

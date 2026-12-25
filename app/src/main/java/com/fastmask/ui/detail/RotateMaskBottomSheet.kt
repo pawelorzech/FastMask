@@ -78,11 +78,12 @@ internal fun RotateMaskBottomSheet(
         RotateMaskSheetContent(
             email = current.email,
             rotationState = current.rotationState,
-            onSelectMode = onSelectMode,
-            onConfirm = onConfirm,
+            onSelectMode = { mode -> if (isActive) onSelectMode(mode) },
+            onConfirm = { if (isActive) onConfirm() },
             onDismiss = requestDismiss,
-            onDismissError = onDismissError,
-            onReauthenticate = onReauthenticate,
+            onDismissError = { if (isActive) onDismissError() },
+            onReauthenticate = { if (isActive) onReauthenticate() },
+            interactive = isActive,
         )
     }
 }
@@ -98,6 +99,7 @@ internal fun RotateMaskSheetContent(
     onDismissError: () -> Unit,
     onReauthenticate: () -> Unit,
     modifier: Modifier = Modifier,
+    interactive: Boolean = true,
 ) {
     val haptic = LocalHapticFeedback.current
     val dash = "—"
@@ -207,7 +209,7 @@ internal fun RotateMaskSheetContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 8.dp),
         )
-        val controlsEnabled = !rotationState.isRotating && !rotationState.creationOutcomeUnknown
+        val controlsEnabled = interactive && !rotationState.isRotating && !rotationState.creationOutcomeUnknown
         SegmentedGroup(
             count = options.size,
             modifier = Modifier.selectableGroup(),
@@ -275,8 +277,8 @@ internal fun RotateMaskSheetContent(
                     InlineErrorBanner(
                         error = error,
                         onRetry = { if (controlsEnabled) onConfirm() },
-                        onReauthenticate = onReauthenticate,
-                        onDismiss = if (rotationState.creationOutcomeUnknown) null else onDismissError,
+                        onReauthenticate = { if (interactive) onReauthenticate() },
+                        onDismiss = if (!interactive || rotationState.creationOutcomeUnknown) null else onDismissError,
                     )
                 }
             }
@@ -291,7 +293,7 @@ internal fun RotateMaskSheetContent(
         ) {
             OutlinedButton(
                 onClick = onDismiss,
-                enabled = !rotationState.isRotating,
+                enabled = interactive && !rotationState.isRotating,
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = buttonHeight),

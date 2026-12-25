@@ -173,4 +173,46 @@ class WidgetOptInSheetUiTest {
             composeRule.mainClock.autoAdvance = true
         }
     }
+
+    @Test
+    fun pausedCancelBlocksStaleConfirmDuringHideAnimation() {
+        var visible by mutableStateOf(true)
+        var confirms = 0
+        var dismisses = 0
+
+        composeRule.setContent {
+            FastMaskTheme {
+                WidgetOptInSheet(
+                    visible = visible,
+                    confirming = false,
+                    onConfirm = { confirms++ },
+                    onDismiss = {
+                        dismisses++
+                        visible = false
+                    },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        try {
+            composeRule.mainClock.autoAdvance = false
+            composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            // Mid-hide: Confirm is disabled and ignores stale taps.
+            composeRule.onNodeWithText(string(R.string.widget_show_addresses_action))
+                .assertIsNotEnabled()
+                .performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+
+            assertEquals(0, confirms)
+            assertEquals(1, dismisses)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
 }

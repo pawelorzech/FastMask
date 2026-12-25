@@ -773,13 +773,13 @@ class MaskedEmailDetailViewModel @Inject constructor(
 
     fun selectRotateMode(mode: RotateOldMaskMode) {
         val rotation = _uiState.value.rotation
-        if (rotation.isRotating || rotation.creationOutcomeUnknown) return
+        if (!rotation.isOpen || rotation.isRotating || rotation.creationOutcomeUnknown) return
         _uiState.update { it.copy(rotation = it.rotation.copy(mode = mode)) }
     }
 
     fun dismissRotateError() {
         _uiState.update {
-            if (it.rotation.error == null || it.rotation.creationOutcomeUnknown) {
+            if (!it.rotation.isOpen || it.rotation.error == null || it.rotation.creationOutcomeUnknown) {
                 it
             } else {
                 it.copy(rotation = it.rotation.copy(error = null))
@@ -793,6 +793,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
         val sourceEmail = state.email ?: return
         if (
             targetId.isEmpty() ||
+            !state.rotation.isOpen ||
             sourceEmail.state == EmailState.DELETED ||
             state.isUpdating ||
             state.isDeleting ||

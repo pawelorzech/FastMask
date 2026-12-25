@@ -16,6 +16,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import com.fastmask.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
@@ -29,7 +31,17 @@ import kotlinx.coroutines.yield
 class ExpressiveModalBottomSheetScope internal constructor(
     private val columnScope: ColumnScope,
     val requestDismiss: () -> Unit,
-) : ColumnScope by columnScope
+    private val activeSnapshot: Boolean,
+    private val isActiveProvider: () -> Boolean,
+) : ColumnScope by columnScope {
+    /**
+     * `true` only while this sheet is actively owned (`visible` and not dismissing/hiding).
+     * Outgoing controls and callbacks should gate on this so retained content cannot trigger
+     * actions while sliding out.
+     */
+    val isActive: Boolean
+        get() = activeSnapshot && isActiveProvider()
+}
 
 /**
  * Visibility-driven [ModalBottomSheet] host that keeps the sheet mounted until
@@ -86,6 +98,10 @@ fun ExpressiveModalBottomSheet(
     )
 
     val shouldBeOpen = visible && !dismissRequested
+    val isActive = mounted && shouldBeOpen && !dismissNotified && !hiddenNotified
+    val isActiveProvider = remember {
+        { mounted && currentVisible && !dismissRequested && !dismissNotified && !hiddenNotified }
+    }
 
     LaunchedEffect(shouldBeOpen, reducedMotion) {
         if (shouldBeOpen) {
@@ -155,7 +171,15 @@ fun ExpressiveModalBottomSheet(
                 currentOnHidden?.invoke()
             }
         },
-        modifier = modifier,
+        modifier = modifier.pointerInput(isActive) {
+            if (!isActive) {
+                awaitPointerEventScope {
+                    while (true) {
+                        awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                    }
+                }
+            }
+        },
         sheetState = sheetState,
         containerColor = containerColor,
         properties = ModalBottomSheetProperties(
@@ -163,10 +187,12 @@ fun ExpressiveModalBottomSheet(
             shouldDismissOnClickOutside = dismissEnabled,
         ),
     ) {
-        val scope = remember(this, requestDismiss) {
+        val scope = remember(this, requestDismiss, isActive, isActiveProvider) {
             ExpressiveModalBottomSheetScope(
                 columnScope = this,
                 requestDismiss = requestDismiss,
+                activeSnapshot = isActive,
+                isActiveProvider = isActiveProvider,
             )
         }
         scope.content()

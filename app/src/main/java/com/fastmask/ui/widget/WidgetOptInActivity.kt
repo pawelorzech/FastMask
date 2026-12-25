@@ -274,7 +274,9 @@ internal fun WidgetOptInSheet(
         containerColor = MaterialTheme.colorScheme.surface,
         onHidden = onHidden,
     ) {
+        val sheetScope = this
         val dismissSheet = requestDismiss
+        val interactive = isActive
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -316,14 +318,14 @@ internal fun WidgetOptInSheet(
             ) {
                 OutlinedButton(
                     onClick = dismissSheet,
-                    enabled = !confirming,
+                    enabled = interactive && !confirming,
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(text = stringResource(R.string.action_cancel))
                 }
                 Button(
-                    onClick = onConfirm,
-                    enabled = !confirming,
+                    onClick = { if (sheetScope.isActive) onConfirm() },
+                    enabled = interactive && !confirming,
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(

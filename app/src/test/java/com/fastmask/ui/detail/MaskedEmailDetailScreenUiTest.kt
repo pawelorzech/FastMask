@@ -1130,4 +1130,49 @@ class MaskedEmailDetailScreenUiTest {
             composeRule.mainClock.autoAdvance = true
         }
     }
+
+    @Test
+    fun rotateSheetPausedCancelThenStaleConfirmDoesNotCreateMask() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask(
+                    id = "m1",
+                    email = "old.1@fastmail.com",
+                    forDomain = "https://news.example",
+                    description = "Newsletter",
+                ),
+            ),
+        )
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel = viewModel)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertTrue(viewModel.uiState.value.rotation.isOpen)
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performScrollTo()
+
+        try {
+            composeRule.mainClock.autoAdvance = false
+            composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            // Mid-hide animation: sheet is still mounted, but Confirm is disabled and ignores stale taps.
+            composeRule.onAllNodesWithText(string(R.string.email_detail_rotate_confirm)).let { nodes ->
+                val confirmButton = nodes[nodes.fetchSemanticsNodes().lastIndex]
+                confirmButton.assertIsNotEnabled()
+                confirmButton.performClick()
+            }
+            composeRule.mainClock.advanceTimeByFrame()
+
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+
+            assertFalse(viewModel.uiState.value.rotation.isOpen)
+            assertEquals(0, repo.createCalls)
+            assertEquals(0, repo.updateCalls)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
 }
