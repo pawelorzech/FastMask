@@ -94,7 +94,11 @@ class MaskedEmailListViewModel @Inject constructor(
         onDestroyed = { id ->
             val generation = sessionRepository.accountGeneration
             viewModelScope.launch(QuietWriteFailure) {
-                pinnedMasksRepository.setPinned(id, pinned = false)
+                pinnedMasksRepository.setPinned(
+                    id = id,
+                    pinned = false,
+                    expectedGeneration = generation,
+                )
                 watchedMasksRepository.setWatched(
                     id = id,
                     watched = false,

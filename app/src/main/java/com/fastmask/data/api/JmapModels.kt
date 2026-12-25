@@ -33,6 +33,7 @@ data class JmapResponse(
 data class MaskedEmailGetResponse(
     val state: String = "",
     val list: List<MaskedEmailDto>,
+    val notFound: List<String> = emptyList(),
 )
 
 @Serializable

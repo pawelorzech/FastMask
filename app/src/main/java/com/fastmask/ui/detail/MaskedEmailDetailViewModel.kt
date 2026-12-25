@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fastmask.R
 import com.fastmask.domain.error.RequestRejectedException
+import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.error.isDefinitiveRejection
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
@@ -769,9 +770,18 @@ class MaskedEmailDetailViewModel @Inject constructor(
         lastFailedOperation = null
         _uiState.update { it.copy(isDestroying = true, error = null) }
         viewModelScope.launch {
-            maskedEmailRepository.destroyMaskedEmail(targetId).fold(
+            maskedEmailRepository.destroyMaskedEmail(
+                id = targetId,
+                expectedGeneration = accountGeneration,
+            ).fold(
                 onSuccess = {
-                    if (targetId != currentEmailId || requestGeneration != generation) return@fold
+                    if (
+                        targetId != currentEmailId ||
+                        requestGeneration != generation ||
+                        sessionRepository.accountGeneration != accountGeneration
+                    ) {
+                        return@fold
+                    }
                     lastFailedOperation = null
                     viewModelScope.launch(QuietWriteFailure) {
                         watchedMasksRepository.setWatched(
@@ -784,7 +794,15 @@ class MaskedEmailDetailViewModel @Inject constructor(
                     _uiState.update { it.copy(isDestroying = false, isOffline = false) }
                 },
                 onFailure = { error ->
-                    if (targetId != currentEmailId || requestGeneration != generation) return@fold
+                    if (
+                        targetId != currentEmailId ||
+                        requestGeneration != generation ||
+                        sessionRepository.accountGeneration != accountGeneration ||
+                        error is StaleAccountException
+                    ) {
+                        _uiState.update { it.copy(isDestroying = false) }
+                        return@fold
+                    }
                     val currentState = _uiState.value.email?.state
                     val uiError = if (error is RequestRejectedException) {
                         UiError(

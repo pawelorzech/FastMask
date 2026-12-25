@@ -139,6 +139,7 @@ internal class ListSyncCoordinator(
             }
             is MaskedEmailChange.BatchDestroyed -> {
                 if (change.ids.isEmpty()) return
+                if (change.accountGeneration != null && change.accountGeneration != currentAccountGeneration()) return
                 if (fetchInFlight) pendingDeltas.add(PendingDelta(change))
                 _emailsFlow.update { current ->
                     val updated = current.emails.applyDelta(change)

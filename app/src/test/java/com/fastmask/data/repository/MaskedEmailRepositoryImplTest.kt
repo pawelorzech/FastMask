@@ -32,6 +32,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.KeyGenerator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.EmailState
@@ -1446,7 +1447,7 @@ class MaskedEmailRepositoryImplTest {
     @Test
     fun `destroyMaskedEmails removes succeeded ids from cache and emits BatchDestroyed`() = runTest {
         every { tokenStorage.getToken() } returns "tok"
-        coEvery { jmapApi.deleteMaskedEmails("tok", any(), any()) } returns Result.success(
+        coEvery { jmapApi.deleteMaskedEmails("tok", any(), any(), any()) } returns Result.success(
             BatchMutationResult(succeededIds = setOf("m1"), failedIds = setOf("m2")),
         )
         val changes = mutableListOf<MaskedEmailChange>()
@@ -1456,8 +1457,114 @@ class MaskedEmailRepositoryImplTest {
 
         assertEquals(setOf("m1"), result.succeededIds)
         assertEquals(setOf("m2"), result.failedIds)
-        coVerify(exactly = 1) { cache.removeAll(any(), setOf("m1")) }
-        assertEquals(listOf(MaskedEmailChange.BatchDestroyed(setOf("m1"))), changes)
+        coVerify(exactly = 1) { cache.removeAll("tok".sha256Hex(), setOf("m1")) }
+        assertEquals(
+            listOf(MaskedEmailChange.BatchDestroyed(setOf("m1"), accountGeneration = 0L)),
+            changes,
+        )
+    }
+
+    @Test
+    fun `blocked account A destroy rejected after sign-out and account B sign-in with colliding IDs`() = runTest {
+        var currentToken: String? = "token-account-a"
+        every { tokenStorage.getToken() } answers { currentToken }
+        val delayedIo = StandardTestDispatcher(testScheduler)
+        val delayedScope = CoroutineScope(SupervisorJob() + delayedIo)
+        val delayedRepo = MaskedEmailRepositoryImpl(
+            jmapApi = jmapApi,
+            tokenStorage = tokenStorage,
+            cache = cache,
+            ioDispatcher = delayedIo,
+            appScope = delayedScope,
+            reviewTrigger = reviewTrigger,
+            sessionRepository = sessionRepository,
+        )
+        val changes = mutableListOf<MaskedEmailChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { delayedRepo.changes.collect { changes += it } }
+
+        // Start A's destroy while delayedIo has not dispatched the appScope worker yet.
+        val deferredBulk = launch(UnconfinedTestDispatcher(testScheduler)) {
+            val result = delayedRepo.destroyMaskedEmails(listOf("m1", "m2"))
+            assertTrue(result.isFailure)
+            assertTrue(result.exceptionOrNull() is StaleAccountException)
+        }
+        val deferredSingle = launch(UnconfinedTestDispatcher(testScheduler)) {
+            val result = delayedRepo.destroyMaskedEmail("m1")
+            assertTrue(result.isFailure)
+            assertTrue(result.exceptionOrNull() is StaleAccountException)
+        }
+
+        // Before the delayed worker runs, A signs out and B signs in with colliding IDs.
+        sessionRepository.signOut()
+        currentToken = "token-account-b"
+        sessionRepository.signIn("token-account-b")
+
+        testScheduler.advanceUntilIdle()
+        deferredBulk.join()
+        deferredSingle.join()
+        delayedScope.cancel()
+
+        // Neither B's token nor A's token may invoke remote destroy, and B's cache/events stay untouched.
+        coVerify(exactly = 0) { jmapApi.deleteMaskedEmails(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { jmapApi.deleteMaskedEmail(any(), any(), any()) }
+        coVerify(exactly = 0) { cache.removeAll(any(), any()) }
+        coVerify(exactly = 0) { cache.remove(any(), any()) }
+        assertTrue(changes.isEmpty())
+    }
+
+    @Test
+    fun `in-flight account A destroy completing after account B sign-in does not mutate B cache or emit BatchDestroyed`() = runTest {
+        var currentToken: String? = "token-account-a"
+        every { tokenStorage.getToken() } answers { currentToken }
+        val gate = CompletableDeferred<Unit>()
+        coEvery { jmapApi.deleteMaskedEmails("token-account-a", any(), any(), any()) } coAnswers {
+            gate.await()
+            Result.success(BatchMutationResult(succeededIds = setOf("m1"), failedIds = emptySet()))
+        }
+        val changes = mutableListOf<MaskedEmailChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.changes.collect { changes += it } }
+
+        val job = launch { repo.destroyMaskedEmails(listOf("m1")) }
+        runCurrent()
+
+        // Account switches from A to B while A's destroy is in flight.
+        sessionRepository.signOut()
+        currentToken = "token-account-b"
+        sessionRepository.signIn("token-account-b")
+
+        gate.complete(Unit)
+        job.join()
+
+        coVerify(exactly = 0) { cache.removeAll(any(), any()) }
+        assertTrue(changes.isEmpty())
+    }
+
+    @Test
+    fun `destroyMaskedEmails emits FullRefresh when batch has unknown outcomes`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        coEvery { jmapApi.deleteMaskedEmails("tok", any(), any(), any()) } returns Result.success(
+            BatchMutationResult(
+                succeededIds = setOf("m1"),
+                failedIds = setOf("m3"),
+                unknownIds = setOf("m2"),
+            ),
+        )
+        val changes = mutableListOf<MaskedEmailChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.changes.collect { changes += it } }
+
+        val result = repo.destroyMaskedEmails(listOf("m1", "m2", "m3")).getOrThrow()
+
+        assertEquals(setOf("m1"), result.succeededIds)
+        assertEquals(setOf("m3"), result.failedIds)
+        assertEquals(setOf("m2"), result.unknownIds)
+        coVerify(exactly = 1) { cache.removeAll("tok".sha256Hex(), setOf("m1")) }
+        assertEquals(
+            listOf(
+                MaskedEmailChange.BatchDestroyed(setOf("m1"), accountGeneration = 0L),
+                MaskedEmailChange.FullRefresh,
+            ),
+            changes,
+        )
     }
 }
 

@@ -1345,4 +1345,125 @@ class JmapApiTest {
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is RateLimitedException)
     }
+
+    @Test
+    fun `deleteMaskedEmails reconciles timed-out chunk via MaskedEmail get instead of asserting all failed`() = runTest {
+        var callIndex = 0
+        val service = object : JmapService {
+            override suspend fun getSession(url: String, authHeader: String): JmapSession =
+                session("https://api.fastmail.com/jmap/api/")
+
+            override suspend fun executeMethod(
+                url: String,
+                authHeader: String,
+                request: JmapRequest,
+            ): JmapResponse {
+                return when (callIndex++) {
+                    // Chunk 0 (m1, m2) succeeds.
+                    0 -> methodResponse(
+                        "MaskedEmail/set",
+                        buildJsonObject {
+                            put("destroyed", buildJsonArray {
+                                add(JsonPrimitive("m1"))
+                                add(JsonPrimitive("m2"))
+                            })
+                        },
+                    )
+                    // Chunk 1 (m3, m4) times out after server actually destroyed m3.
+                    1 -> throw java.net.SocketTimeoutException("read timed out")
+                    // Reconciliation MaskedEmail/get returns only m4 (m3 is gone).
+                    2 -> methodResponse("MaskedEmail/get", singleGetPayload("m4"))
+                    else -> error("unexpected call $callIndex")
+                }
+            }
+        }
+        val api = JmapApi(service, json)
+
+        val result = api.deleteMaskedEmails(
+            token = "tok",
+            ids = listOf("m1", "m2", "m3", "m4", "m5"),
+            chunkSize = 2,
+        ).getOrThrow()
+
+        assertEquals(setOf("m1", "m2", "m3"), result.succeededIds)
+        assertEquals(setOf("m4", "m5"), result.failedIds)
+        assertTrue(result.unknownIds.isEmpty())
+    }
+
+    @Test
+    fun `deleteMaskedEmails records timed-out chunk as unknownIds when reconciliation also fails`() = runTest {
+        var callIndex = 0
+        val service = object : JmapService {
+            override suspend fun getSession(url: String, authHeader: String): JmapSession =
+                session("https://api.fastmail.com/jmap/api/")
+
+            override suspend fun executeMethod(
+                url: String,
+                authHeader: String,
+                request: JmapRequest,
+            ): JmapResponse {
+                return when (callIndex++) {
+                    // Chunk 0 (m1, m2) succeeds.
+                    0 -> methodResponse(
+                        "MaskedEmail/set",
+                        buildJsonObject {
+                            put("destroyed", buildJsonArray {
+                                add(JsonPrimitive("m1"))
+                                add(JsonPrimitive("m2"))
+                            })
+                        },
+                    )
+                    // Chunk 1 (m3, m4) times out.
+                    1 -> throw java.net.SocketTimeoutException("read timed out")
+                    // Reconciliation MaskedEmail/get also times out.
+                    2 -> throw java.net.SocketTimeoutException("reconcile timed out")
+                    else -> error("unexpected call $callIndex")
+                }
+            }
+        }
+        val api = JmapApi(service, json)
+
+        val result = api.deleteMaskedEmails(
+            token = "tok",
+            ids = listOf("m1", "m2", "m3", "m4", "m5"),
+            chunkSize = 2,
+        ).getOrThrow()
+
+        assertEquals(setOf("m1", "m2"), result.succeededIds)
+        // Unsent chunk 2 (m5) is known not to have run; timed-out chunk 1 (m3, m4) is unknown, not failed.
+        assertEquals(setOf("m5"), result.failedIds)
+        assertEquals(setOf("m3", "m4"), result.unknownIds)
+        assertTrue(result.hasUnknowns)
+    }
+
+    @Test
+    fun `deleteMaskedEmail reconciles timed-out response when server already destroyed mask`() = runTest {
+        var callIndex = 0
+        val service = object : JmapService {
+            override suspend fun getSession(url: String, authHeader: String): JmapSession =
+                session("https://api.fastmail.com/jmap/api/")
+
+            override suspend fun executeMethod(
+                url: String,
+                authHeader: String,
+                request: JmapRequest,
+            ): JmapResponse {
+                return when (callIndex++) {
+                    0 -> throw java.net.SocketTimeoutException("read timed out")
+                    1 -> methodResponse(
+                        "MaskedEmail/get",
+                        buildJsonObject {
+                            put("state", "s3")
+                            put("list", buildJsonArray {})
+                            put("notFound", buildJsonArray { add(JsonPrimitive("m1")) })
+                        },
+                    )
+                    else -> error("unexpected call $callIndex")
+                }
+            }
+        }
+        val api = JmapApi(service, json)
+
+        assertTrue(api.deleteMaskedEmail("tok", "m1").isSuccess)
+    }
 }
