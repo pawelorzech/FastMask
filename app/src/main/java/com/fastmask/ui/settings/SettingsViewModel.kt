@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fastmask.R
 import com.fastmask.core.QuietWriteFailure
-import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.analytics.MonetizationAnalytics
 import com.fastmask.domain.analytics.MonetizationEvent
 import com.fastmask.domain.crash.CrashReportingSetting
@@ -33,6 +32,8 @@ import com.fastmask.domain.repository.WatchedMasksRepository
 import com.fastmask.domain.repository.WidgetSetting
 import com.fastmask.quickmask.QuickMaskPolicy
 import com.fastmask.ui.common.UiErrors
+import com.fastmask.ui.common.policySdkInt
+import com.fastmask.ui.common.resolveNotificationPermissionAction
 import com.fastmask.ui.pro.PRO_SOURCE_SETTINGS
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
@@ -145,7 +146,7 @@ class SettingsViewModel @Inject constructor(
             crashReportingEnabled = prefs.crashReportingEnabled,
             quickMaskNotificationsEnabled = local.notificationStatus.canPost,
             canPostWatchAlerts = local.notificationStatus.canPostWatchAlerts,
-            watchChannelMuted = local.notificationStatus.canPost && !local.notificationStatus.watchChannelEnabled,
+            watchChannelMuted = local.notificationStatus.watchChannelMuted,
             selectedLanguage = prefs.selectedLanguage,
             showExportConfirmation = local.showExportConfirmation,
             exportInFlight = local.exportInFlight,
@@ -159,7 +160,7 @@ class SettingsViewModel @Inject constructor(
             isPro = proRepository.proStatus.value.isPro,
             quickMaskNotificationsEnabled = initialNotificationStatus.canPost,
             canPostWatchAlerts = initialNotificationStatus.canPostWatchAlerts,
-            watchChannelMuted = initialNotificationStatus.canPost && !initialNotificationStatus.watchChannelEnabled,
+            watchChannelMuted = initialNotificationStatus.watchChannelMuted,
         ),
     )
 
@@ -233,11 +234,17 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             val status = notificationStatusProvider.currentStatus()
             applyNotificationStatus(status)
-            if (preferWatchChannel && status.canPost && !status.watchChannelEnabled) {
+            if (preferWatchChannel && status.watchChannelMuted) {
                 _events.send(SettingsEvent.OpenWatchChannelSettings)
                 return@launch
             }
-            when (resolveNotificationAction(status, shouldShowRationale)) {
+            when (
+                resolveNotificationPermissionAction(
+                    status = status,
+                    notificationPromptSetting = notificationPromptSetting,
+                    shouldShowRationale = shouldShowRationale,
+                )
+            ) {
                 QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION ->
                     _localState.update { it.copy(pendingNotificationRationale = NotificationRationaleAction.REQUEST_PERMISSION) }
                 QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
@@ -262,7 +269,13 @@ class SettingsViewModel @Inject constructor(
             ) {
                 return@launch
             }
-            val action = when (resolveNotificationAction(status, shouldShowRationale)) {
+            val action = when (
+                resolveNotificationPermissionAction(
+                    status = status,
+                    notificationPromptSetting = notificationPromptSetting,
+                    shouldShowRationale = shouldShowRationale,
+                )
+            ) {
                 QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION ->
                     NotificationRationaleAction.REQUEST_PERMISSION
                 QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
@@ -271,25 +284,6 @@ class SettingsViewModel @Inject constructor(
             _localState.update { it.copy(pendingNotificationRationale = action) }
         }
     }
-
-    private suspend fun resolveNotificationAction(
-        status: NotificationStatus,
-        shouldShowRationale: Boolean,
-    ): QuickMaskPolicy.SettingsNotificationAction {
-        val alreadyAsked = runSuspendCatching { notificationPromptSetting.notificationPromptShown() }
-            .getOrDefault(true)
-        return QuickMaskPolicy.resolveSettingsNotificationAction(
-            sdkInt = status.policySdkInt(),
-            canPost = status.canPost,
-            postPermissionGranted = status.postPermissionGranted,
-            alreadyAsked = alreadyAsked,
-            shouldShowRationale = shouldShowRationale,
-        )
-    }
-
-    private fun NotificationStatus.policySdkInt(): Int =
-        if (requiresRuntimePermission) QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK
-        else QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK - 1
 
     private fun onNotificationRationaleConfirmed() {
         val action = _localState.value.pendingNotificationRationale ?: return
