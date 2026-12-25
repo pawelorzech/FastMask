@@ -260,9 +260,23 @@ internal fun SettingsDialogHost(
     }
 
     if (state.showNotificationRationale) {
+        val isWatchRationale =
+            state.pendingNotificationRationaleSource == NotificationRationaleSource.WATCH_ALERTS
         ConfirmDialog(
-            title = stringResource(R.string.quick_mask_notification_rationale_title),
-            message = stringResource(R.string.quick_mask_notification_rationale_message),
+            title = stringResource(
+                if (isWatchRationale) {
+                    R.string.watch_notification_rationale_title
+                } else {
+                    R.string.quick_mask_notification_rationale_title
+                },
+            ),
+            message = stringResource(
+                if (isWatchRationale) {
+                    R.string.watch_notification_rationale_message
+                } else {
+                    R.string.quick_mask_notification_rationale_message
+                },
+            ),
             confirmText = stringResource(R.string.quick_mask_notification_rationale_confirm),
             dismissText = stringResource(R.string.quick_mask_notification_rationale_dismiss),
             onConfirm = { onAction(SettingsAction.ConfirmNotificationRationale) },
@@ -273,38 +287,10 @@ internal fun SettingsDialogHost(
         )
     }
 
-    val backupState = state.backupRestore
-    if (backupState.showBackupPassphraseDialog) {
-        BackupPassphraseDialog(
-            onConfirm = { onAction(SettingsAction.SubmitBackupPassphrase(it)) },
-            onDismiss = { onAction(SettingsAction.DismissBackupPassphraseDialog) },
-        )
-    }
-
-    val restoreFileName = backupState.restorePassphraseFileName
-    if (restoreFileName != null) {
-        RestorePassphraseDialog(
-            fileName = restoreFileName,
-            errorRes = backupState.restorePassphraseErrorRes,
-            isDecrypting = backupState.restoreDecrypting,
-            onConfirm = { onAction(SettingsAction.SubmitRestorePassphrase(it)) },
-            onDismiss = { onAction(SettingsAction.DismissRestorePassphraseDialog) },
-        )
-    }
-
-    val previewSummary = backupState.restorePreviewSummary
-    val previewFileName = backupState.restorePreviewFileName
-    if (previewSummary != null && previewFileName != null) {
-        RestoreBackupBottomSheet(
-            fileName = previewFileName,
-            summary = previewSummary,
-            selectedMode = backupState.restoreSelectedMode,
-            isApplying = backupState.restoreApplying,
-            onSelectMode = { onAction(SettingsAction.SelectRestoreMode(it)) },
-            onConfirm = { onAction(SettingsAction.ConfirmRestore) },
-            onDismiss = { onAction(SettingsAction.DismissRestorePreview) },
-        )
-    }
+    SettingsBackupDialogHost(
+        backupState = state.backupRestore,
+        onAction = onAction,
+    )
 }
 
 @Composable

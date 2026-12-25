@@ -16,6 +16,11 @@ enum class NotificationRationaleAction {
     OPEN_SETTINGS,
 }
 
+enum class NotificationRationaleSource {
+    QUICK_MASK,
+    WATCH_ALERTS,
+}
+
 data class BackupRestoreUiState(
     val showBackupPassphraseDialog: Boolean = false,
     val backupInFlight: Boolean = false,
@@ -55,6 +60,7 @@ data class SettingsUiState(
     val showExportConfirmation: Boolean = false,
     val exportInFlight: Boolean = false,
     val pendingNotificationRationale: NotificationRationaleAction? = null,
+    val pendingNotificationRationaleSource: NotificationRationaleSource = NotificationRationaleSource.QUICK_MASK,
     val backupRestore: BackupRestoreUiState = BackupRestoreUiState(),
 ) {
     val showNotificationRationale: Boolean

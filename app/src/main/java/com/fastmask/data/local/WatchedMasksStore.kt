@@ -90,6 +90,67 @@ class WatchedMasksStore internal constructor(
         return result
     }
 
+    suspend fun removeWatched(
+        owner: String,
+        ids: Set<String>,
+    ): WatchStoreRemoveResult {
+        if (ids.isEmpty()) {
+            return WatchStoreRemoveResult(
+                remaining = readWatchedMasks(owner),
+                removed = emptyMap(),
+            )
+        }
+        var result = WatchStoreRemoveResult(remaining = emptyMap(), removed = emptyMap())
+        dataStore.edit { prefs ->
+            val existing = existingForOwner(prefs, owner)
+            if (existing.isEmpty()) {
+                result = WatchStoreRemoveResult(remaining = emptyMap(), removed = emptyMap())
+                return@edit
+            }
+            val updated = LinkedHashMap(existing)
+            val removed = LinkedHashMap<String, Long>()
+            for (id in ids) {
+                val previous = updated.remove(id)
+                if (previous != null) {
+                    removed[id] = previous
+                }
+            }
+            if (removed.isNotEmpty()) {
+                writeOwnerMap(prefs, owner, updated)
+            }
+            result = WatchStoreRemoveResult(
+                remaining = updated.toMap(),
+                removed = removed.toMap(),
+            )
+        }
+        return result
+    }
+
+    suspend fun restoreWatched(
+        owner: String,
+        watermarks: Map<String, Long>,
+    ): Map<String, Long> {
+        if (watermarks.isEmpty()) return readWatchedMasks(owner)
+        var result: Map<String, Long> = emptyMap()
+        dataStore.edit { prefs ->
+            val existing = existingForOwner(prefs, owner)
+            val updated = LinkedHashMap(existing)
+            var changed = false
+            for ((id, watermark) in watermarks) {
+                val next = existing[id]?.let { maxOf(it, watermark) } ?: watermark
+                if (updated[id] != next) {
+                    updated[id] = next
+                    changed = true
+                }
+            }
+            if (changed) {
+                writeOwnerMap(prefs, owner, updated)
+            }
+            result = updated.toMap()
+        }
+        return result
+    }
+
     suspend fun toggleWatched(
         owner: String,
         id: String,
@@ -242,4 +303,9 @@ data class WatchStoreUpdateResult(
     val applied: Boolean,
     val remaining: Map<String, Long>,
     val claimedIds: Set<String>,
+)
+
+data class WatchStoreRemoveResult(
+    val remaining: Map<String, Long>,
+    val removed: Map<String, Long>,
 )

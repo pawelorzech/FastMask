@@ -793,4 +793,42 @@ class SettingsViewModelTest {
         assertEquals(listOf(AppLockTimeout.FIVE_MINUTES), appLockSetting.setTimeoutCalls)
         assertEquals(AppLockTimeout.FIVE_MINUTES, vm.uiState.value.appLockTimeout)
     }
+
+    @Test
+    fun `tapping watch alerts when permission denied sets WATCH_ALERTS rationale source and quick mask keeps QUICK_MASK`() = runTest {
+        notificationPromptSetting = FakeNotificationPromptSetting(shown = false)
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = false,
+            notificationsEnabled = true,
+            postPermissionGranted = false,
+            requiresRuntimePermission = true,
+        )
+        val vm = viewModel()
+        collectUiState(vm)
+
+        vm.onAction(SettingsAction.WatchAlertsNotificationsClicked(shouldShowRationale = false))
+        advanceUntilIdle()
+        assertEquals(
+            NotificationRationaleAction.REQUEST_PERMISSION,
+            vm.uiState.value.pendingNotificationRationale,
+        )
+        assertEquals(
+            NotificationRationaleSource.WATCH_ALERTS,
+            vm.uiState.value.pendingNotificationRationaleSource,
+        )
+
+        vm.onAction(SettingsAction.DismissNotificationRationale)
+        advanceUntilIdle()
+
+        vm.onAction(SettingsAction.QuickMaskNotificationsClicked(shouldShowRationale = false))
+        advanceUntilIdle()
+        assertEquals(
+            NotificationRationaleAction.REQUEST_PERMISSION,
+            vm.uiState.value.pendingNotificationRationale,
+        )
+        assertEquals(
+            NotificationRationaleSource.QUICK_MASK,
+            vm.uiState.value.pendingNotificationRationaleSource,
+        )
+    }
 }

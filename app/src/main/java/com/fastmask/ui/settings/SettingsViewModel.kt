@@ -77,6 +77,7 @@ class SettingsViewModel @Inject constructor(
         val showExportConfirmation: Boolean = false,
         val exportInFlight: Boolean = false,
         val pendingNotificationRationale: NotificationRationaleAction? = null,
+        val pendingNotificationRationaleSource: NotificationRationaleSource = NotificationRationaleSource.QUICK_MASK,
         val notificationStatus: NotificationStatus,
     )
 
@@ -172,6 +173,7 @@ class SettingsViewModel @Inject constructor(
             showExportConfirmation = local.showExportConfirmation,
             exportInFlight = local.exportInFlight,
             pendingNotificationRationale = local.pendingNotificationRationale,
+            pendingNotificationRationaleSource = local.pendingNotificationRationaleSource,
             backupRestore = backup,
         )
     }.stateIn(
@@ -207,9 +209,9 @@ class SettingsViewModel @Inject constructor(
             is SettingsAction.SelectSwipeEndToStart -> writeSetting { swipeActionSetting.setSwipeEndToStart(action.action) }
             is SettingsAction.SelectWatchInterval -> onWatchIntervalSelected(action.interval)
             is SettingsAction.QuickMaskNotificationsClicked ->
-                onNotificationsClick(action.shouldShowRationale, preferWatchChannel = false)
+                onNotificationsClick(NotificationRationaleSource.QUICK_MASK, action.shouldShowRationale, preferWatchChannel = false)
             is SettingsAction.WatchAlertsNotificationsClicked ->
-                onNotificationsClick(action.shouldShowRationale, preferWatchChannel = true)
+                onNotificationsClick(NotificationRationaleSource.WATCH_ALERTS, action.shouldShowRationale, preferWatchChannel = true)
             is SettingsAction.QuickAccessPinned -> onQuickAccessPinned(action.shouldShowRationale)
             SettingsAction.ConfirmNotificationRationale -> onNotificationRationaleConfirmed()
             SettingsAction.DismissNotificationRationale -> onNotificationRationaleDismissed()
@@ -224,18 +226,15 @@ class SettingsViewModel @Inject constructor(
     private fun writeSetting(block: suspend () -> Unit) { viewModelScope.launch(QuietWriteFailure) { block() } }
 
     private fun onWidgetShowAddressesToggled(show: Boolean) {
-        if (uiState.value.appLockEnabled != false) return
-        writeSetting { widgetSetting.setShowAddresses(show) }
+        if (uiState.value.appLockEnabled == false) writeSetting { widgetSetting.setShowAddresses(show) }
     }
 
-    private fun onWatchIntervalSelected(interval: WatchInterval) {
-        viewModelScope.launch(QuietWriteFailure) {
-            watchSettings.setCheckInterval(interval)
-            if (sessionRepository.session.value == Session.ACCOUNT &&
-                watchedMasksRepository.currentWatermarks().isNotEmpty()
-            ) {
-                watchedMaskSyncScheduler.schedule(interval)
-            }
+    private fun onWatchIntervalSelected(interval: WatchInterval) = writeSetting {
+        watchSettings.setCheckInterval(interval)
+        if (sessionRepository.session.value == Session.ACCOUNT &&
+            watchedMasksRepository.currentWatermarks().isNotEmpty()
+        ) {
+            watchedMaskSyncScheduler.schedule(interval)
         }
     }
 
@@ -244,7 +243,11 @@ class SettingsViewModel @Inject constructor(
 
     private fun refreshQuickMaskNotifications() = applyNotificationStatus(notificationStatusProvider.currentStatus())
 
-    private fun onNotificationsClick(shouldShowRationale: Boolean, preferWatchChannel: Boolean) {
+    private fun onNotificationsClick(
+        source: NotificationRationaleSource,
+        shouldShowRationale: Boolean,
+        preferWatchChannel: Boolean,
+    ) {
         if (sessionRepository.session.value.isDemo) return
         viewModelScope.launch {
             val status = notificationStatusProvider.currentStatus()
@@ -260,8 +263,12 @@ class SettingsViewModel @Inject constructor(
                     shouldShowRationale = shouldShowRationale,
                 )
             ) {
-                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION ->
-                    _localState.update { it.copy(pendingNotificationRationale = NotificationRationaleAction.REQUEST_PERMISSION) }
+                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION -> _localState.update {
+                    it.copy(
+                        pendingNotificationRationale = NotificationRationaleAction.REQUEST_PERMISSION,
+                        pendingNotificationRationaleSource = source,
+                    )
+                }
                 QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
                     _events.send(SettingsEvent.OpenNotificationSettings)
             }
@@ -296,7 +303,9 @@ class SettingsViewModel @Inject constructor(
                 QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
                     NotificationRationaleAction.OPEN_SETTINGS
             }
-            _localState.update { it.copy(pendingNotificationRationale = action) }
+            _localState.update {
+                it.copy(pendingNotificationRationale = action, pendingNotificationRationaleSource = NotificationRationaleSource.QUICK_MASK)
+            }
         }
     }
 
@@ -342,13 +351,11 @@ class SettingsViewModel @Inject constructor(
 
     private fun onAccentSelected(accent: Accent) {
         // The picker locks Pro seeds, so a tap on one never reaches here without Pro.
-        if (accent.isLockedFor(proRepository.proStatus.value.isPro)) return
-        writeSetting { accentSetting.setAccent(accent) }
+        if (!accent.isLockedFor(proRepository.proStatus.value.isPro)) writeSetting { accentSetting.setAccent(accent) }
     }
 
     private fun onAppLockToggled(enabled: Boolean) {
-        if (enabled && !hasPro(ProFeature.APP_LOCK)) return
-        writeSetting { appLockSetting.setAppLockEnabled(enabled) }
+        if (!enabled || hasPro(ProFeature.APP_LOCK)) writeSetting { appLockSetting.setAppLockEnabled(enabled) }
     }
 
     private fun onExportClick() {
