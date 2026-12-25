@@ -1,5 +1,6 @@
 package com.fastmask.testutil
 
+import com.fastmask.core.sha256Hex
 import com.fastmask.domain.crash.CrashReportingSetting
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.AppLockTimeout
@@ -288,6 +289,14 @@ class FakeSessionRepository(
     override val accountGeneration: Long get() = _accountGeneration
     @Volatile
     override var accountOwner: String? = null
+    @Volatile
+    var accountTokenFingerprint: String? = null
+
+    override fun accountOwnerFor(token: String): String? {
+        val owner = accountOwner ?: return null
+        val expected = accountTokenFingerprint ?: return owner
+        return owner.takeIf { expected == token.sha256Hex() }
+    }
     private val _session = MutableStateFlow(initial)
     override val session: StateFlow<Session> = _session
     private val tutorial = MutableStateFlow(false)

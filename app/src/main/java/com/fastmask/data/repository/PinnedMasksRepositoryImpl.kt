@@ -101,6 +101,6 @@ class PinnedMasksRepositoryImpl @Inject constructor(
 
     private fun currentOwner(): String? {
         val token = tokenStorage.getToken() ?: return null
-        return sessionRepository.accountOwner ?: token.sha256Hex()
+        return sessionRepository.accountOwnerFor(token) ?: token.sha256Hex()
     }
 }

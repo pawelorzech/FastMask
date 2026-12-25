@@ -21,10 +21,16 @@ interface SessionRepository {
 
     /**
      * Stable, hashed identifier for the signed-in Fastmail account, or `null` when
-     * signed out, in demo mode, or on a pre-upgrade install that has not signed in
-     * since account identity persistence was added.
+     * signed out, in demo mode, on a pre-upgrade install, or when the persisted
+     * account binding does not match the currently stored token.
      */
     val accountOwner: String? get() = null
+
+    /**
+     * Returns the stable hashed account identifier only when it is bound to [token],
+     * or `null` otherwise so local stores fail closed on token/owner mismatches.
+     */
+    fun accountOwnerFor(token: String): String? = accountOwner
 
     suspend fun current(): Session
 

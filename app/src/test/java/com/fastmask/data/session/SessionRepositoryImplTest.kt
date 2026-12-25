@@ -1,19 +1,34 @@
 package com.fastmask.data.session
 
 import android.content.Context
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.fastmask.core.sha256Hex
 import com.fastmask.data.api.FastmailEndpoints
 import com.fastmask.data.api.JmapApi
 import com.fastmask.data.api.JmapSession
+import com.fastmask.data.api.MaskedEmailDto
+import com.fastmask.data.api.MaskedEmailGetResponse
+import com.fastmask.data.local.AesGcmEnvelopeCipher
 import com.fastmask.data.local.ExportCache
+import com.fastmask.data.local.LegacyCacheReader
 import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.PinnedMasksStore
 import com.fastmask.data.local.TokenStorage
+import com.fastmask.data.local.WatchedMasksStore
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
+import com.fastmask.data.repository.MaskedEmailRepositoryImpl
+import com.fastmask.data.repository.PinnedMasksRepositoryImpl
+import com.fastmask.data.repository.WatchedMasksRepositoryImpl
 import com.fastmask.domain.error.AuthRejectedException
 import com.fastmask.domain.model.CreateMaskedEmailParams
+import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.ExportOutcome
+import com.fastmask.domain.review.ReviewTrigger
+import com.fastmask.testutil.FakeWatchSettings
 import com.fastmask.testutil.FakeWidgetSetting
 import io.mockk.coEvery
 import io.mockk.coJustRun
@@ -22,7 +37,10 @@ import io.mockk.every
 import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -36,20 +54,28 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.security.GeneralSecurityException
+import javax.crypto.KeyGenerator
 
 class SessionRepositoryImplTest {
 
     @get:Rule
     val temp = TemporaryFolder()
 
-    private var hasToken = false
+    private var storedToken: String? = null
+    private var hasToken: Boolean
+        get() = storedToken != null
+        set(value) {
+            storedToken = if (value) storedToken ?: "fmu1-existing-token" else null
+        }
     private var storedDemo = false
-    private var storedAccountOwner: String? = null
+    private var storedAccountBinding: AccountOwnerBinding? = null
 
     private val tokenStorage = mockk<TokenStorage> {
-        every { hasToken() } answers { hasToken }
-        every { saveToken(any()) } answers { hasToken = true }
-        every { clearToken() } answers { hasToken = false }
+        every { hasToken() } answers { storedToken != null }
+        every { getToken() } answers { storedToken }
+        every { saveToken(any()) } answers { storedToken = firstArg() }
+        every { clearToken() } answers { storedToken = null }
     }
     private val jmapApi = mockk<JmapApi> {
         justRun { clearSession() }
@@ -57,15 +83,15 @@ class SessionRepositoryImplTest {
     }
     private val store = mockk<SessionStore> {
         coEvery { isDemo() } answers { storedDemo }
-        coEvery { accountOwner() } answers { storedAccountOwner }
-        coEvery { setAccountOwner(any()) } answers { storedAccountOwner = firstArg() }
+        coEvery { accountBinding() } answers { storedAccountBinding }
+        coEvery { setAccountBinding(any()) } answers { storedAccountBinding = firstArg() }
         coEvery { startDemo() } answers {
             storedDemo = true
-            storedAccountOwner = null
+            storedAccountBinding = null
         }
         coEvery { endDemo() } answers {
             storedDemo = false
-            storedAccountOwner = null
+            storedAccountBinding = null
         }
         every { tutorialCompleted } returns flowOf(false)
         coJustRun { completeTutorial() }
@@ -420,11 +446,16 @@ class SessionRepositoryImplTest {
         coEvery { jmapApi.getSession(any()) } returns Result.success(jmapSession(accountId))
         val repository = repository()
 
-        // Initial sign-in establishes the persisted hashed account owner.
+        // Initial sign-in establishes the persisted hashed account owner bound to the old token.
         assertTrue(repository.signIn("fmu1-token-old").isSuccess)
-        assertEquals(expectedOwner, storedAccountOwner)
+        assertEquals(
+            AccountOwnerBinding(expectedOwner, "fmu1-token-old".sha256Hex()),
+            storedAccountBinding,
+        )
         assertEquals(expectedOwner, repository.accountOwner)
-        assertFalse(storedAccountOwner.orEmpty().contains(accountId))
+        assertEquals(expectedOwner, repository.accountOwnerFor("fmu1-token-old"))
+        assertNull(repository.accountOwnerFor("fmu1-token-new"))
+        assertFalse(storedAccountBinding?.owner.orEmpty().contains(accountId))
 
         // Simulate user state accumulated in this account.
         val export = writeExport()
@@ -442,7 +473,13 @@ class SessionRepositoryImplTest {
         assertEquals(1, watchedMaskAlertNotifier.cancelAllCalls)
         assertTrue(widgetSetting.showAddresses.first())
         assertEquals(genBefore, repository.accountGeneration)
+        assertEquals(
+            AccountOwnerBinding(expectedOwner, "fmu1-token-new".sha256Hex()),
+            storedAccountBinding,
+        )
         assertEquals(expectedOwner, repository.accountOwner)
+        assertEquals(expectedOwner, repository.accountOwnerFor("fmu1-token-new"))
+        assertNull(repository.accountOwnerFor("fmu1-token-old"))
         assertEquals(Session.ACCOUNT, repository.session.value)
     }
 
@@ -469,14 +506,72 @@ class SessionRepositoryImplTest {
         assertEquals(2, watchedMaskAlertNotifier.cancelAllCalls)
         assertFalse(widgetSetting.showAddresses.first())
         assertTrue(repository.accountGeneration > genBefore)
-        assertEquals("account:${accountB.sha256Hex()}", storedAccountOwner)
+        assertEquals(
+            AccountOwnerBinding("account:${accountB.sha256Hex()}", "fmu1-token-b".sha256Hex()),
+            storedAccountBinding,
+        )
         assertEquals("account:${accountB.sha256Hex()}", repository.accountOwner)
+    }
+
+    @Test
+    fun `switching accounts invalidates previous persisted owner before saving new token`() = runTest {
+        val accountA = "u-account-a"
+        val accountB = "u-account-b"
+        coEvery { jmapApi.getSession("fmu1-token-a") } returns Result.success(jmapSession(accountA))
+        coEvery { jmapApi.getSession("fmu1-token-b") } returns Result.success(jmapSession(accountB))
+        val repository = repository()
+        assertTrue(repository.signIn("fmu1-token-a").isSuccess)
+
+        val order = mutableListOf<String>()
+        coEvery { store.setAccountBinding(any()) } answers {
+            val binding = firstArg<AccountOwnerBinding?>()
+            order += if (binding == null) "invalidateOwner" else "saveNewOwner"
+            storedAccountBinding = binding
+        }
+        every { tokenStorage.saveToken(any()) } answers {
+            order += "saveToken"
+            storedToken = firstArg()
+        }
+        every { maskCache.clear() } answers {
+            order += "clearCache"
+        }
+        coEvery { store.endDemo() } answers {
+            order += "endDemo"
+            storedDemo = false
+            storedAccountBinding = null
+        }
+
+        assertTrue(repository.signIn("fmu1-token-b").isSuccess)
+
+        assertEquals(
+            listOf("invalidateOwner", "saveToken", "clearCache", "endDemo", "saveNewOwner"),
+            order,
+        )
+    }
+
+    @Test
+    fun `failing to invalidate previous owner aborts before saving new token`() = runTest {
+        val accountA = "u-account-a"
+        val accountB = "u-account-b"
+        coEvery { jmapApi.getSession("fmu1-token-a") } returns Result.success(jmapSession(accountA))
+        coEvery { jmapApi.getSession("fmu1-token-b") } returns Result.success(jmapSession(accountB))
+        val repository = repository()
+        assertTrue(repository.signIn("fmu1-token-a").isSuccess)
+
+        coEvery { store.setAccountBinding(null) } throws java.io.IOException("disk full")
+
+        assertTrue(repository.signIn("fmu1-token-b").isFailure)
+        assertEquals("fmu1-token-a", storedToken)
+        assertEquals(
+            AccountOwnerBinding("account:${accountA.sha256Hex()}", "fmu1-token-a".sha256Hex()),
+            storedAccountBinding,
+        )
     }
 
     @Test
     fun `legacy install without persisted account owner fails closed and clears caches on sign in`() = runTest {
         hasToken = true
-        storedAccountOwner = null
+        storedAccountBinding = null
         val accountId = "u-legacy-account"
         coEvery { jmapApi.getSession(any()) } returns Result.success(jmapSession(accountId))
         val repository = repository()
@@ -499,7 +594,7 @@ class SessionRepositoryImplTest {
     @Test
     fun `unreadable account owner preference fails closed and clears caches on sign in`() = runTest {
         hasToken = true
-        coEvery { store.accountOwner() } throws java.io.IOException("corrupt prefs")
+        coEvery { store.accountBinding() } throws java.io.IOException("corrupt prefs")
         coEvery { jmapApi.getSession(any()) } returns Result.success(jmapSession("u-account-a"))
         val repository = repository()
         val export = writeExport()
@@ -520,10 +615,10 @@ class SessionRepositoryImplTest {
         val repository = repository()
 
         assertTrue(repository.signIn("fmu1-token-1").isSuccess)
-        assertNotNull(storedAccountOwner)
+        assertNotNull(storedAccountBinding)
 
         repository.signOut()
-        assertNull(storedAccountOwner)
+        assertNull(storedAccountBinding)
         assertNull(repository.accountOwner)
 
         val export = writeExport()
@@ -545,11 +640,11 @@ class SessionRepositoryImplTest {
 
         assertTrue(repository.signIn("fmu1-token-1").isSuccess)
         repository.enterDemo()
-        assertNull(storedAccountOwner)
+        assertNull(storedAccountBinding)
         assertNull(repository.accountOwner)
 
-        // Even if a stale owner somehow existed while in demo mode, leaving demo must still clear.
-        storedAccountOwner = "account:${accountId.sha256Hex()}"
+        // Even if a stale binding somehow existed while in demo mode, leaving demo must still clear.
+        storedAccountBinding = AccountOwnerBinding("account:${accountId.sha256Hex()}", "fmu1-token-1".sha256Hex())
         val export = writeExport()
         widgetSetting.setShowAddresses(true)
         val genBefore = repository.accountGeneration
@@ -563,50 +658,321 @@ class SessionRepositoryImplTest {
     }
 
     @Test
-    fun `keystore invalidation preserves caches on same-account re-sign-in and wipes on another account`() = runTest {
+    fun `missing token fails closed on sign in even when a stale binding exists`() = runTest {
         val accountA = "u-account-a"
-        val accountB = "u-account-b"
-        storedAccountOwner = "account:${accountA.sha256Hex()}"
-        hasToken = false // TokenStorage lost due to keystore invalidation without signOut()
+        storedAccountBinding = AccountOwnerBinding("account:${accountA.sha256Hex()}", "fmu1-old".sha256Hex())
+        storedToken = null // Token missing (e.g. keystore invalidation or interrupted sign-out)
         coEvery { jmapApi.getSession("fmu1-a-new") } returns Result.success(jmapSession(accountA))
-        coEvery { jmapApi.getSession("fmu1-b-new") } returns Result.success(jmapSession(accountB))
 
-        val repoSame = repository()
-        assertEquals(Session.SIGNED_OUT, repoSame.current())
-        val exportSame = writeExport()
+        val repo = repository()
+        assertEquals(Session.SIGNED_OUT, repo.current())
+        assertNull(repo.accountOwner)
+        val export = writeExport()
         widgetSetting.setShowAddresses(true)
-        val genSameBefore = repoSame.accountGeneration
+        val genBefore = repo.accountGeneration
 
-        assertTrue(repoSame.signIn("fmu1-a-new").isSuccess)
-        assertTrue(exportSame.exists())
-        assertTrue(widgetSetting.showAddresses.first())
-        assertEquals(genSameBefore, repoSame.accountGeneration)
-        verify(exactly = 0) { maskCache.clear() }
-        coVerify(exactly = 0) { pinnedMasksStore.clear() }
-        coVerify(exactly = 0) { watchedMasksStore.clear() }
-
-        // Now simulate keystore invalidation followed by signing into a different account.
-        hasToken = false
-        val repoOther = repository()
-        assertEquals(Session.SIGNED_OUT, repoOther.current())
-        val exportOther = writeExport()
-        widgetSetting.setShowAddresses(true)
-
-        assertTrue(repoOther.signIn("fmu1-b-new").isSuccess)
-        assertFalse(exportOther.exists())
+        assertTrue(repo.signIn("fmu1-a-new").isSuccess)
+        assertFalse(export.exists())
         assertFalse(widgetSetting.showAddresses.first())
+        assertTrue(repo.accountGeneration > genBefore)
         verify(exactly = 1) { maskCache.clear() }
         coVerify(exactly = 1) { pinnedMasksStore.clear() }
         coVerify(exactly = 1) { watchedMasksStore.clear() }
+        assertEquals(
+            AccountOwnerBinding("account:${accountA.sha256Hex()}", "fmu1-a-new".sha256Hex()),
+            storedAccountBinding,
+        )
     }
 
     @Test
-    fun `cold start loads persisted accountOwner for signed-in account`() = runTest {
-        hasToken = true
-        storedAccountOwner = "account:${"u-account-a".sha256Hex()}"
-        val repository = repository()
+    fun `cold start loads persisted accountOwner only when token fingerprint matches and fails closed on mismatch`() = runTest {
+        storedToken = "fmu1-token-a"
+        val expectedOwner = "account:${"u-account-a".sha256Hex()}"
+        storedAccountBinding = AccountOwnerBinding(expectedOwner, "fmu1-token-a".sha256Hex())
 
-        assertEquals(Session.ACCOUNT, repository.current())
-        assertEquals(storedAccountOwner, repository.accountOwner)
+        val matchingRepo = repository()
+        assertEquals(Session.ACCOUNT, matchingRepo.current())
+        assertEquals(expectedOwner, matchingRepo.accountOwner)
+        assertEquals(expectedOwner, matchingRepo.accountOwnerFor("fmu1-token-a"))
+        assertNull(matchingRepo.accountOwnerFor("fmu1-token-b"))
+
+        // If the persisted token belongs to B while the stored binding still references A's token,
+        // cold start must fail closed and drop the mismatched owner.
+        storedToken = "fmu1-token-b"
+        val mismatchedRepo = repository()
+        assertEquals(Session.ACCOUNT, mismatchedRepo.current())
+        assertNull(mismatchedRepo.accountOwner)
+        assertNull(mismatchedRepo.accountOwnerFor("fmu1-token-b"))
+    }
+
+    @Test
+    fun `SessionStore fails closed when only account_owner is persisted without token fingerprint`() = runTest {
+        val dataStore = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { File(temp.newFolder("ds-session-partial"), "settings.preferences_pb") },
+        )
+        val realSessionStore = SessionStore(dataStore)
+
+        // Simulate legacy or partial preferences containing only account_owner.
+        dataStore.edit { prefs ->
+            prefs[stringPreferencesKey("account_owner")] = "account:orphan"
+        }
+        assertNull(realSessionStore.accountBinding())
+
+        // Atomic write persists both and reads back cleanly.
+        val binding = AccountOwnerBinding("account:owner-a", "fmu1-a".sha256Hex())
+        realSessionStore.setAccountBinding(binding)
+        assertEquals(binding, realSessionStore.accountBinding())
+
+        // endDemo clears both atomically.
+        realSessionStore.endDemo()
+        assertNull(realSessionStore.accountBinding())
+    }
+
+    @Test
+    fun `interrupted account switch or cache-clear failure isolates A's offline masks, pins, and watches from B on cold offline restart`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val appScope = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            val sessionDataStore = PreferenceDataStoreFactory.create(
+                scope = backgroundScope,
+                produceFile = { File(temp.newFolder("ds-session-crash"), "settings.preferences_pb") },
+            )
+            val pinnedDataStore = PreferenceDataStoreFactory.create(
+                scope = backgroundScope,
+                produceFile = { File(temp.newFolder("ds-pinned-crash"), "pinned.preferences_pb") },
+            )
+            val watchedDataStore = PreferenceDataStoreFactory.create(
+                scope = backgroundScope,
+                produceFile = { File(temp.newFolder("ds-watched-crash"), "watched.preferences_pb") },
+            )
+            val realSessionStore = SessionStore(sessionDataStore)
+            val realPinnedStore = PinnedMasksStore(pinnedDataStore)
+            val realWatchedStore = WatchedMasksStore(watchedDataStore)
+
+            val cacheDir = temp.newFolder("mask-cache-crash")
+            val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+            val crypto = AesGcmEnvelopeCipher(keyProvider = { key })
+            val noLegacy = object : LegacyCacheReader {
+                override fun readBytes(file: File): ByteArray =
+                    throw GeneralSecurityException("no legacy file")
+            }
+            fun newMaskCache() = MaskedEmailCache(
+                filesDirProvider = { cacheDir },
+                appScope = appScope,
+                ioDispatcher = dispatcher,
+                crypto = crypto,
+                legacyReader = noLegacy,
+            )
+
+            var currentToken: String? = null
+            val sharedTokenStorage = mockk<TokenStorage> {
+                every { hasToken() } answers { currentToken != null }
+                every { getToken() } answers { currentToken }
+                every { saveToken(any()) } answers { currentToken = firstArg() }
+                every { clearToken() } answers { currentToken = null }
+            }
+
+            val accountA = "u-account-a"
+            val accountB = "u-account-b"
+            val tokenA = "fmu1-account-a-token"
+            val tokenB = "fmu1-account-b-token"
+            val api = mockk<JmapApi> {
+                justRun { clearSession() }
+                coEvery { getSession(tokenA) } returns Result.success(jmapSession(accountA))
+                coEvery { getSession(tokenB) } returns Result.success(jmapSession(accountB))
+                coEvery { getMaskedEmailsWithState(tokenA) } returns Result.success(
+                    MaskedEmailGetResponse(
+                        state = "s1",
+                        list = listOf(
+                            MaskedEmailDto(
+                                id = "mask-a1",
+                                email = "secret-a@fastmail.com",
+                                state = EmailState.ENABLED,
+                            ),
+                        ),
+                    ),
+                )
+            }
+
+            // Fail exportCache.clear() during the B switch to simulate a cache-clear exception
+            // right after tokenStorage.saveToken(tokenB), leaving A's maskCache, pins, and watches on disk.
+            var failExportClear = false
+            val throwingExportCache = mockk<ExportCache> {
+                every { clear() } answers {
+                    if (failExportClear) throw IllegalStateException("simulated cache-clear crash")
+                }
+            }
+
+            val initialCache = newMaskCache()
+            val initialSessionRepo = SessionRepositoryImpl(
+                tokenStorage = sharedTokenStorage,
+                jmapApi = api,
+                store = realSessionStore,
+                demoRepository = demoRepository,
+                exportCache = throwingExportCache,
+                maskCache = initialCache,
+                pinnedMasksStore = realPinnedStore,
+                watchedMasksStore = realWatchedStore,
+                watchedMaskSyncScheduler = watchedMaskSyncScheduler,
+                watchedMaskAlertNotifier = watchedMaskAlertNotifier,
+                widgetSetting = widgetSetting,
+                ioDispatcher = dispatcher,
+            )
+            val initialMasksRepo = MaskedEmailRepositoryImpl(
+                jmapApi = api,
+                tokenStorage = sharedTokenStorage,
+                cache = initialCache,
+                ioDispatcher = dispatcher,
+                appScope = appScope,
+                reviewTrigger = object : ReviewTrigger {
+                    override suspend fun onMaskCreated() = Unit
+                },
+                sessionRepository = initialSessionRepo,
+            )
+            val initialPinsRepo = PinnedMasksRepositoryImpl(
+                store = realPinnedStore,
+                tokenStorage = sharedTokenStorage,
+                sessionRepository = initialSessionRepo,
+                ioDispatcher = dispatcher,
+            )
+            val initialWatchesRepo = WatchedMasksRepositoryImpl(
+                store = realWatchedStore,
+                tokenStorage = sharedTokenStorage,
+                sessionRepository = initialSessionRepo,
+                watchSettings = FakeWatchSettings(WatchInterval.THIRTY_MINUTES),
+                syncScheduler = watchedMaskSyncScheduler,
+                ioDispatcher = dispatcher,
+            )
+
+            // 1. Sign in as A and populate offline masks, pins, and watches under A's stable owner.
+            assertTrue(initialSessionRepo.signIn(tokenA).isSuccess)
+            assertTrue(initialMasksRepo.getMaskedEmails().isSuccess)
+            initialCache.awaitPendingWrites()
+            assertTrue(initialPinsRepo.togglePinned("mask-a1"))
+            assertTrue(initialWatchesRepo.toggleWatched("mask-a1", lastMessageAt = null))
+
+            assertEquals(listOf("mask-a1"), initialMasksRepo.cachedMaskedEmails()?.masks?.map { it.id })
+            assertEquals(setOf("mask-a1"), initialPinsRepo.pinnedIds.first())
+            assertEquals(setOf("mask-a1"), initialWatchesRepo.watchedIds.first())
+
+            // 2. Switch to B; cache-clear throws right after saveToken(tokenB), leaving A's files on disk.
+            failExportClear = true
+            assertTrue(initialSessionRepo.signIn(tokenB).isFailure)
+            assertEquals(tokenB, currentToken)
+
+            // Even before a restart, B must not read A's offline data.
+            assertNull(initialSessionRepo.accountOwner)
+            assertNull(initialMasksRepo.cachedMaskedEmails())
+            assertEquals(emptySet<String>(), initialPinsRepo.pinnedIds.first())
+            assertEquals(emptyMap<String, Long>(), initialWatchesRepo.watchedWatermarks.first())
+
+            // 3. Simulate a cold, offline restart (brand-new repositories, offline JmapApi).
+            val offlineApi = mockk<JmapApi> {
+                coEvery { getSession(any()) } returns Result.failure(java.io.IOException("offline"))
+                coEvery { getMaskedEmailsWithState(any()) } returns Result.failure(java.io.IOException("offline"))
+            }
+            val restartedCache = newMaskCache()
+            val restartedSessionRepo = SessionRepositoryImpl(
+                tokenStorage = sharedTokenStorage,
+                jmapApi = offlineApi,
+                store = realSessionStore,
+                demoRepository = demoRepository,
+                exportCache = exportCache,
+                maskCache = restartedCache,
+                pinnedMasksStore = realPinnedStore,
+                watchedMasksStore = realWatchedStore,
+                watchedMaskSyncScheduler = watchedMaskSyncScheduler,
+                watchedMaskAlertNotifier = watchedMaskAlertNotifier,
+                widgetSetting = widgetSetting,
+                ioDispatcher = dispatcher,
+            )
+            val restartedMasksRepo = MaskedEmailRepositoryImpl(
+                jmapApi = offlineApi,
+                tokenStorage = sharedTokenStorage,
+                cache = restartedCache,
+                ioDispatcher = dispatcher,
+                appScope = appScope,
+                reviewTrigger = object : ReviewTrigger {
+                    override suspend fun onMaskCreated() = Unit
+                },
+                sessionRepository = restartedSessionRepo,
+            )
+            val restartedPinsRepo = PinnedMasksRepositoryImpl(
+                store = realPinnedStore,
+                tokenStorage = sharedTokenStorage,
+                sessionRepository = restartedSessionRepo,
+                ioDispatcher = dispatcher,
+            )
+            val restartedWatchesRepo = WatchedMasksRepositoryImpl(
+                store = realWatchedStore,
+                tokenStorage = sharedTokenStorage,
+                sessionRepository = restartedSessionRepo,
+                watchSettings = FakeWatchSettings(WatchInterval.THIRTY_MINUTES),
+                syncScheduler = watchedMaskSyncScheduler,
+                ioDispatcher = dispatcher,
+            )
+
+            assertEquals(Session.ACCOUNT, restartedSessionRepo.current())
+            assertNull(restartedSessionRepo.accountOwner)
+            assertNull(restartedSessionRepo.accountOwnerFor(tokenB))
+            assertNull(restartedMasksRepo.cachedMaskedEmails())
+            assertEquals(emptySet<String>(), restartedPinsRepo.pinnedIds.first())
+            assertEquals(emptyMap<String, Long>(), restartedWatchesRepo.watchedWatermarks.first())
+
+            // 4. Even if a crash had somehow left A's persisted binding on disk alongside B's token,
+            // the token-fingerprint check on cold offline restart still isolates B from A's data.
+            realSessionStore.setAccountBinding(
+                AccountOwnerBinding("account:${accountA.sha256Hex()}", tokenA.sha256Hex()),
+            )
+            val mismatchRestartSessionRepo = SessionRepositoryImpl(
+                tokenStorage = sharedTokenStorage,
+                jmapApi = offlineApi,
+                store = realSessionStore,
+                demoRepository = demoRepository,
+                exportCache = exportCache,
+                maskCache = newMaskCache(),
+                pinnedMasksStore = realPinnedStore,
+                watchedMasksStore = realWatchedStore,
+                watchedMaskSyncScheduler = watchedMaskSyncScheduler,
+                watchedMaskAlertNotifier = watchedMaskAlertNotifier,
+                widgetSetting = widgetSetting,
+                ioDispatcher = dispatcher,
+            )
+            val mismatchMasksRepo = MaskedEmailRepositoryImpl(
+                jmapApi = offlineApi,
+                tokenStorage = sharedTokenStorage,
+                cache = newMaskCache(),
+                ioDispatcher = dispatcher,
+                appScope = appScope,
+                reviewTrigger = object : ReviewTrigger {
+                    override suspend fun onMaskCreated() = Unit
+                },
+                sessionRepository = mismatchRestartSessionRepo,
+            )
+            val mismatchPinsRepo = PinnedMasksRepositoryImpl(
+                store = realPinnedStore,
+                tokenStorage = sharedTokenStorage,
+                sessionRepository = mismatchRestartSessionRepo,
+                ioDispatcher = dispatcher,
+            )
+            val mismatchWatchesRepo = WatchedMasksRepositoryImpl(
+                store = realWatchedStore,
+                tokenStorage = sharedTokenStorage,
+                sessionRepository = mismatchRestartSessionRepo,
+                watchSettings = FakeWatchSettings(WatchInterval.THIRTY_MINUTES),
+                syncScheduler = watchedMaskSyncScheduler,
+                ioDispatcher = dispatcher,
+            )
+
+            assertEquals(Session.ACCOUNT, mismatchRestartSessionRepo.current())
+            assertNull(mismatchRestartSessionRepo.accountOwner)
+            assertNull(mismatchRestartSessionRepo.accountOwnerFor(tokenB))
+            assertNull(mismatchMasksRepo.cachedMaskedEmails())
+            assertEquals(emptySet<String>(), mismatchPinsRepo.pinnedIds.first())
+            assertEquals(emptyMap<String, Long>(), mismatchWatchesRepo.watchedWatermarks.first())
+        } finally {
+            appScope.cancel()
+        }
     }
 }
