@@ -422,4 +422,27 @@ class MaskListSwipeUiTest {
         composeRule.onNodeWithText(string(R.string.error_network)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.list_undo)).assertDoesNotExist()
     }
+
+    @Test
+    fun swipeCopyCopiesEmailToClipboardAndSettlesRow() {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val swipeSetting = FakeSwipeActionSetting(
+            initialStartToEnd = SwipeAction.COPY,
+            initialEndToStart = SwipeAction.ARCHIVE,
+        )
+        val viewModel = createViewModel(repo, swipeSetting = swipeSetting)
+        setListContent(viewModel)
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.emails.size == 1 }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("m1@fastmail.com").performTouchInput { swipeRight() }
+        composeRule.waitForIdle()
+
+        val clipboard = ApplicationProvider.getApplicationContext<Context>()
+            .getSystemService(android.content.ClipboardManager::class.java)
+        assertEquals("m1@fastmail.com", clipboard?.primaryClip?.getItemAt(0)?.text?.toString())
+        assertEquals(0, repo.updateCalls)
+        composeRule.onNodeWithText("m1@fastmail.com").assertIsDisplayed()
+    }
 }

@@ -15,16 +15,18 @@ import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.NotificationPromptSetting
+import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.WatchSettings
 import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.domain.repository.WatchedMasksRepository
-import com.fastmask.quickmask.QuickMaskPolicy
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.ui.common.UiErrors
+import com.fastmask.ui.common.WatchNotificationAction
+import com.fastmask.ui.common.resolveWatchNotificationAction
 import com.fastmask.ui.common.trimmedIfChangedFrom
 import com.fastmask.core.QuietWriteFailure
 import com.fastmask.core.SingleFlight
@@ -78,7 +80,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
         MaskedEmailDetailUiState(
             isDemo = sessionRepository.session.value.isDemo,
             canPostWatchAlerts = initialNotificationStatus.canPostWatchAlerts,
-            watchChannelMuted = initialNotificationStatus.canPost && !initialNotificationStatus.watchChannelEnabled,
+            watchChannelMuted = initialNotificationStatus.watchChannelMuted,
             email = initialEmail,
             editedDescription = savedStateHandle.get<String>(KEY_EDITED_DESCRIPTION)
                 ?: initialEmail?.description.orEmpty(),
@@ -218,7 +220,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
         _uiState.value = MaskedEmailDetailUiState(
             isDemo = sessionRepository.session.value.isDemo,
             canPostWatchAlerts = notificationStatus.canPostWatchAlerts,
-            watchChannelMuted = notificationStatus.canPost && !notificationStatus.watchChannelEnabled,
+            watchChannelMuted = notificationStatus.watchChannelMuted,
             watchInterval = previous.watchInterval,
             // Reopening the same mask after a failed load emits no new id, so nothing would restore these.
             isPinned = sameMask && previous.isPinned,
@@ -443,9 +445,13 @@ class MaskedEmailDetailViewModel @Inject constructor(
     }
 
     fun refreshNotificationStatus() {
+        refreshAndReadNotificationStatus()
+    }
+
+    private fun refreshAndReadNotificationStatus(): NotificationStatus {
         val status = notificationStatusProvider.currentStatus()
         val canPostWatchAlerts = status.canPostWatchAlerts
-        val watchChannelMuted = status.canPost && !status.watchChannelEnabled
+        val watchChannelMuted = status.watchChannelMuted
         _uiState.update {
             if (it.canPostWatchAlerts == canPostWatchAlerts && it.watchChannelMuted == watchChannelMuted) {
                 it
@@ -456,6 +462,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
                 )
             }
         }
+        return status
     }
 
     fun toggleWatch(shouldShowRationale: Boolean = false) {
@@ -481,39 +488,20 @@ class MaskedEmailDetailViewModel @Inject constructor(
         if (sessionRepository.session.value != Session.ACCOUNT) return
         viewModelScope.launch {
             if (sessionRepository.current() != Session.ACCOUNT) return@launch
-            val status = notificationStatusProvider.currentStatus()
-            val canPostWatchAlerts = status.canPostWatchAlerts
-            val watchChannelMuted = status.canPost && !status.watchChannelEnabled
-            _uiState.update {
-                it.copy(
-                    canPostWatchAlerts = canPostWatchAlerts,
-                    watchChannelMuted = watchChannelMuted,
-                )
-            }
-            if (canPostWatchAlerts) return@launch
-            if (watchChannelMuted) {
-                _events.send(MaskedEmailDetailEvent.OpenWatchChannelSettings)
-                return@launch
-            }
-            val sdkInt = if (status.requiresRuntimePermission) {
-                QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK
-            } else {
-                QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK - 1
-            }
-            val alreadyAsked = runSuspendCatching { notificationPromptSetting.notificationPromptShown() }
-                .getOrDefault(true)
+            val status = refreshAndReadNotificationStatus()
             when (
-                QuickMaskPolicy.resolveSettingsNotificationAction(
-                    sdkInt = sdkInt,
-                    canPost = status.canPost,
-                    postPermissionGranted = status.postPermissionGranted,
-                    alreadyAsked = alreadyAsked,
+                resolveWatchNotificationAction(
+                    status = status,
+                    notificationPromptSetting = notificationPromptSetting,
                     shouldShowRationale = shouldShowRationale,
                 )
             ) {
-                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION ->
+                null -> return@launch
+                WatchNotificationAction.OPEN_CHANNEL_SETTINGS ->
+                    _events.send(MaskedEmailDetailEvent.OpenWatchChannelSettings)
+                WatchNotificationAction.REQUEST_PERMISSION ->
                     _events.send(MaskedEmailDetailEvent.RequestNotificationPermission)
-                QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
+                WatchNotificationAction.OPEN_SETTINGS ->
                     _events.send(MaskedEmailDetailEvent.OpenNotificationSettings)
             }
         }
@@ -521,41 +509,20 @@ class MaskedEmailDetailViewModel @Inject constructor(
 
     private suspend fun maybeOfferNotificationRationale(shouldShowRationale: Boolean) {
         if (sessionRepository.current() != Session.ACCOUNT) return
-        val status = notificationStatusProvider.currentStatus()
-        val canPostWatchAlerts = status.canPostWatchAlerts
-        val watchChannelMuted = status.canPost && !status.watchChannelEnabled
-        _uiState.update {
-            it.copy(
-                canPostWatchAlerts = canPostWatchAlerts,
-                watchChannelMuted = watchChannelMuted,
-            )
-        }
-        if (canPostWatchAlerts) return
-        if (watchChannelMuted) {
-            _uiState.update {
-                it.copy(pendingNotificationRationale = WatchNotificationRationaleAction.OPEN_CHANNEL_SETTINGS)
-            }
-            return
-        }
-        val sdkInt = if (status.requiresRuntimePermission) {
-            QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK
-        } else {
-            QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK - 1
-        }
-        val alreadyAsked = runSuspendCatching { notificationPromptSetting.notificationPromptShown() }
-            .getOrDefault(true)
+        val status = refreshAndReadNotificationStatus()
         val action = when (
-            QuickMaskPolicy.resolveSettingsNotificationAction(
-                sdkInt = sdkInt,
-                canPost = status.canPost,
-                postPermissionGranted = status.postPermissionGranted,
-                alreadyAsked = alreadyAsked,
+            resolveWatchNotificationAction(
+                status = status,
+                notificationPromptSetting = notificationPromptSetting,
                 shouldShowRationale = shouldShowRationale,
             )
         ) {
-            QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION ->
+            null -> return
+            WatchNotificationAction.OPEN_CHANNEL_SETTINGS ->
+                WatchNotificationRationaleAction.OPEN_CHANNEL_SETTINGS
+            WatchNotificationAction.REQUEST_PERMISSION ->
                 WatchNotificationRationaleAction.REQUEST_PERMISSION
-            QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
+            WatchNotificationAction.OPEN_SETTINGS ->
                 WatchNotificationRationaleAction.OPEN_SETTINGS
         }
         _uiState.update { it.copy(pendingNotificationRationale = action) }

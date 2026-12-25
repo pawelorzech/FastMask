@@ -8,6 +8,7 @@ import com.fastmask.core.runSuspendCatching
 import com.fastmask.data.crash.CrashReporting
 import com.fastmask.data.local.ExportCache
 import com.fastmask.data.local.LanguageSettings
+import com.fastmask.domain.repository.WidgetPreviewStore
 import com.fastmask.ui.widget.FastMaskWidgetUpdater
 import com.fastmask.ui.widget.registerFastMaskWidgetPreviews
 import dagger.hilt.android.HiltAndroidApp
@@ -47,6 +48,9 @@ class FastMaskApplication : Application(), Configuration.Provider {
 
     @Inject
     lateinit var widgetUpdater: FastMaskWidgetUpdater
+
+    @Inject
+    lateinit var widgetPreviewStore: WidgetPreviewStore
 
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
@@ -94,7 +98,10 @@ class FastMaskApplication : Application(), Configuration.Provider {
 
     private fun registerWidgetPreviews() {
         startupScope.launch {
-            registerFastMaskWidgetPreviews(this@FastMaskApplication)
+            registerFastMaskWidgetPreviews(
+                context = this@FastMaskApplication,
+                store = widgetPreviewStore,
+            )
         }
     }
 }

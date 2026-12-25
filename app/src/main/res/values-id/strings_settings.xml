@@ -23,7 +23,10 @@
     <string name="settings_quick_access_share_description">Bagikan tautan apa pun dari browser Anda ke FastMask untuk mengisi domain secara otomatis</string>
     <string name="settings_licenses_title">Lisensi sumber terbuka</string>
     <string name="settings_licenses_description">Font dan ikon yang digunakan di FastMask</string>
-    <string name="settings_swipe_actions_section">Aksi geser</string>
+    <string name="settings_row_actions_section">Aksi baris</string>
+    <string name="settings_tap_mask">Ketuk mask</string>
+    <string name="row_action_copy_address">Salin alamat</string>
+    <string name="row_action_open_details">Buka detail</string>
     <string name="settings_swipe_right">Geser ke kanan</string>
     <string name="settings_swipe_left">Geser ke kiri</string>
     <string name="swipe_action_toggle_state">Ubah aktif/nonaktif</string>

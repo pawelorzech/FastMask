@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.MaskSort
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.AccentSetting
@@ -18,6 +19,7 @@ import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.SwipeActionSetting
 import com.fastmask.domain.repository.WatchSettings
+import com.fastmask.domain.repository.WidgetPreviewStore
 import com.fastmask.domain.repository.WidgetSetting
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.delay
@@ -47,7 +49,7 @@ private const val READ_RETRY_MS = 5_000L
 @Singleton
 class SettingsDataStore @Inject constructor(
     @ApplicationContext private val context: Context
-) : NotificationPromptSetting, AccentSetting, MaskSortSetting, WidgetSetting, SwipeActionSetting, WatchSettings {
+) : NotificationPromptSetting, AccentSetting, MaskSortSetting, WidgetSetting, WidgetPreviewStore, SwipeActionSetting, WatchSettings {
 
     private val accentKey = stringPreferencesKey("accent")
 
@@ -78,8 +80,13 @@ class SettingsDataStore @Inject constructor(
         }
     }
 
+    private val rowTapActionKey = stringPreferencesKey("row_tap_action")
     private val swipeStartToEndKey = stringPreferencesKey("swipe_start_to_end")
     private val swipeEndToStartKey = stringPreferencesKey("swipe_end_to_start")
+
+    override val rowTapAction: Flow<RowTapAction> = context.settingsDataStore.data
+        .map { preferences -> RowTapAction.fromName(preferences[rowTapActionKey]) }
+        .distinctUntilChanged()
 
     override val swipeStartToEnd: Flow<SwipeAction> = context.settingsDataStore.data
         .map { preferences ->
@@ -92,6 +99,12 @@ class SettingsDataStore @Inject constructor(
             SwipeAction.fromName(preferences[swipeEndToStartKey], SwipeAction.DEFAULT_END_TO_START)
         }
         .distinctUntilChanged()
+
+    override suspend fun setRowTapAction(action: RowTapAction) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[rowTapActionKey] = action.name
+        }
+    }
 
     override suspend fun setSwipeStartToEnd(action: SwipeAction) {
         context.settingsDataStore.edit { preferences ->
@@ -121,6 +134,17 @@ class SettingsDataStore @Inject constructor(
     override suspend fun setShowAddresses(show: Boolean) {
         context.settingsDataStore.edit { preferences ->
             preferences[widgetShowAddressesKey] = show
+        }
+    }
+
+    private val widgetPreviewFingerprintKey = stringPreferencesKey("widget_preview_fingerprint")
+
+    override suspend fun widgetPreviewFingerprint(): String? =
+        context.settingsDataStore.data.first()[widgetPreviewFingerprintKey]
+
+    override suspend fun setWidgetPreviewFingerprint(fingerprint: String) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[widgetPreviewFingerprintKey] = fingerprint
         }
     }
 
