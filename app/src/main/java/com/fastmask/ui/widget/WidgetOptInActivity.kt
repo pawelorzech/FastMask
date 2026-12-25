@@ -13,6 +13,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,6 +54,7 @@ import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.WidgetSetting
 import com.fastmask.quickmask.createAppLaunchIntent
 import com.fastmask.ui.components.expressive.ExpressiveModalBottomSheet
+import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.theme.FastMaskTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -251,7 +254,6 @@ class WidgetOptInActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun WidgetOptInSheet(
     confirming: Boolean,
@@ -261,12 +263,6 @@ internal fun WidgetOptInSheet(
     visible: Boolean = true,
     onHidden: (() -> Unit)? = null,
 ) {
-    val motion = MaterialTheme.motionScheme
-    val errorExpandSpatial = motion.defaultSpatialSpec<IntSize>()
-    val errorShrinkSpatial = motion.fastSpatialSpec<IntSize>()
-    val errorEnterEffects = motion.defaultEffectsSpec<Float>()
-    val errorExitEffects = motion.fastEffectsSpec<Float>()
-
     ExpressiveModalBottomSheet(
         visible = visible,
         onDismissRequest = onDismiss,
@@ -275,65 +271,90 @@ internal fun WidgetOptInSheet(
         onHidden = onHidden,
     ) {
         val sheetScope = this
-        val dismissSheet = requestDismiss
-        val interactive = isActive
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 24.dp)
-                .navigationBarsPadding(),
+        WidgetOptInSheetContent(
+            confirming = confirming,
+            saveError = saveError,
+            onConfirm = { if (sheetScope.isActive) onConfirm() },
+            onDismiss = requestDismiss,
+            interactive = isActive,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun WidgetOptInSheetContent(
+    confirming: Boolean,
+    saveError: Boolean = false,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    interactive: Boolean = true,
+) {
+    val motion = MaterialTheme.motionScheme
+    val errorExpandSpatial = motion.defaultSpatialSpec<IntSize>()
+    val errorShrinkSpatial = motion.fastSpatialSpec<IntSize>()
+    val errorEnterEffects = motion.defaultEffectsSpec<Float>()
+    val errorExitEffects = motion.fastEffectsSpec<Float>()
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 24.dp)
+            .navigationBarsPadding(),
+    ) {
+        Text(
+            text = stringResource(R.string.settings_widget_addresses_title),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.screenHeading(),
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = stringResource(R.string.settings_widget_addresses_description),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        AnimatedVisibility(
+            visible = saveError,
+            enter = expandVertically(errorExpandSpatial) + fadeIn(errorEnterEffects),
+            exit = shrinkVertically(errorShrinkSpatial) + fadeOut(errorExitEffects),
+            label = "widgetOptInSaveError",
         ) {
-            Text(
-                text = stringResource(R.string.settings_widget_addresses_title),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.settings_widget_addresses_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            AnimatedVisibility(
-                visible = saveError,
-                enter = expandVertically(errorExpandSpatial) + fadeIn(errorEnterEffects),
-                exit = shrinkVertically(errorShrinkSpatial) + fadeOut(errorExitEffects),
-                label = "widgetOptInSaveError",
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = stringResource(R.string.email_detail_error_save),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.email_detail_error_save),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
             }
-            Spacer(modifier = Modifier.height(24.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedButton(
+                onClick = onDismiss,
+                enabled = interactive && !confirming,
+                modifier = Modifier.weight(1f),
             ) {
-                OutlinedButton(
-                    onClick = dismissSheet,
-                    enabled = interactive && !confirming,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(text = stringResource(R.string.action_cancel))
-                }
-                Button(
-                    onClick = { if (sheetScope.isActive) onConfirm() },
-                    enabled = interactive && !confirming,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (saveError) R.string.error_retry else R.string.widget_show_addresses_action,
-                        ),
-                    )
-                }
+                Text(text = stringResource(R.string.action_cancel))
+            }
+            Button(
+                onClick = onConfirm,
+                enabled = interactive && !confirming,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = stringResource(
+                        if (saveError) R.string.error_retry else R.string.widget_show_addresses_action,
+                    ),
+                )
             }
         }
     }
