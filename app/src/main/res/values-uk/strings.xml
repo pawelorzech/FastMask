@@ -426,4 +426,26 @@
     <string name="email_detail_rotate_old_restored">Стару маску відновлено</string>
     <string name="email_detail_rotate_error_restore">Не вдалося відновити стару маску</string>
     <string name="email_detail_rotate_error_pause_old">Не вдалося призупинити стару маску</string>
+    <string name="email_detail_destroy">Видалити назавжди</string>
+    <string name="email_detail_destroy_dialog_title">Видалити маску назавжди?</string>
+    <string name="email_detail_destroy_dialog_message">Цю адресу буде видалено назавжди без можливості відновлення.</string>
+    <string name="email_detail_destroy_confirm">Видалити назавжди</string>
+    <string name="email_detail_error_destroy">Не вдалося видалити маску</string>
+    <string name="email_detail_error_destroy_has_mail">Маски, які отримували листи, не можна видалити назавжди. Натомість архівуйте її.</string>
+    <string name="list_destroyed_snackbar">Маску видалено назавжди</string>
+    <string name="list_bulk_delete">Видалити</string>
+    <string name="list_bulk_destroy_dialog_message">Ці адреси буде видалено назавжди без можливості відновлення.</string>
+    <string name="list_bulk_destroy_partial_error">Не вдалося видалити назавжди %1$d масок.</string>
+    <plurals name="list_bulk_destroy_dialog_title">
+        <item quantity="one">Видалити %d маску назавжди?</item>
+        <item quantity="few">Видалити %d маски назавжди?</item>
+        <item quantity="many">Видалити %d масок назавжди?</item>
+        <item quantity="other">Видалити %d маски назавжди?</item>
+    </plurals>
+    <plurals name="list_bulk_destroyed_snackbar">
+        <item quantity="one">%d маску видалено назавжди</item>
+        <item quantity="few">%d маски видалено назавжди</item>
+        <item quantity="many">%d масок видалено назавжди</item>
+        <item quantity="other">%d маски видалено назавжди</item>
+    </plurals>
 </resources>

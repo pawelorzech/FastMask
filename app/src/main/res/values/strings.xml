@@ -115,6 +115,13 @@
     <string name="error_update_mask">Could not update</string>
     <string name="email_detail_error_save">Could not save changes</string>
     <string name="email_detail_error_delete">Could not archive</string>
+    <string name="email_detail_destroy">Delete permanently</string>
+    <string name="email_detail_destroy_dialog_title">Delete mask permanently?</string>
+    <string name="email_detail_destroy_dialog_message">This address will be removed permanently and cannot be restored.</string>
+    <string name="email_detail_destroy_confirm">Delete permanently</string>
+    <string name="email_detail_error_destroy">Could not delete mask</string>
+    <string name="email_detail_error_destroy_has_mail">Masks that have received mail can\'t be deleted permanently. Archive it instead.</string>
+    <string name="list_destroyed_snackbar">Mask deleted permanently</string>
     <string name="action_rotate_mask">Rotate mask</string>
     <string name="email_detail_rotate_title">Rotate mask</string>
     <string name="email_detail_rotate_subtitle">Create a fresh address with the same details.</string>
@@ -355,9 +362,12 @@
     <string name="list_selection_deselect_all">Deselect all</string>
     <string name="list_bulk_enable">Turn on</string>
     <string name="list_bulk_disable">Turn off</string>
+    <string name="list_bulk_delete">Delete</string>
     <string name="list_bulk_empty_hint">Tap masks to select</string>
     <string name="list_bulk_archive_dialog_message">Mail sent to these masks will bounce. You can restore them later.</string>
+    <string name="list_bulk_destroy_dialog_message">These addresses will be removed permanently and cannot be restored.</string>
     <string name="list_bulk_partial_error">%1$d masks could not be updated.</string>
+    <string name="list_bulk_destroy_partial_error">%1$d masks could not be deleted permanently.</string>
     <plurals name="list_selection_count">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>
@@ -370,9 +380,17 @@
         <item quantity="one">Archive %d mask?</item>
         <item quantity="other">Archive %d masks?</item>
     </plurals>
+    <plurals name="list_bulk_destroy_dialog_title">
+        <item quantity="one">Delete %d mask permanently?</item>
+        <item quantity="other">Delete %d masks permanently?</item>
+    </plurals>
     <plurals name="list_bulk_archived_snackbar">
         <item quantity="one">%d mask archived</item>
         <item quantity="other">%d masks archived</item>
+    </plurals>
+    <plurals name="list_bulk_destroyed_snackbar">
+        <item quantity="one">%d mask deleted permanently</item>
+        <item quantity="other">%d masks deleted permanently</item>
     </plurals>
     <plurals name="list_bulk_enabled_snackbar">
         <item quantity="one">%d mask enabled</item>

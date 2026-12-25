@@ -407,4 +407,22 @@
     <string name="email_detail_rotate_old_restored">Vecchia maschera ripristinata</string>
     <string name="email_detail_rotate_error_restore">Impossibile ripristinare la vecchia maschera</string>
     <string name="email_detail_rotate_error_pause_old">Impossibile mettere in pausa la vecchia maschera</string>
+    <string name="email_detail_destroy">Elimina definitivamente</string>
+    <string name="email_detail_destroy_dialog_title">Eliminare definitivamente la maschera?</string>
+    <string name="email_detail_destroy_dialog_message">Questo indirizzo verrà rimosso definitivamente e non potrà essere ripristinato.</string>
+    <string name="email_detail_destroy_confirm">Elimina definitivamente</string>
+    <string name="email_detail_error_destroy">Impossibile eliminare la maschera</string>
+    <string name="email_detail_error_destroy_has_mail">Le maschere che hanno ricevuto email non possono essere eliminate definitivamente. Archiviala invece.</string>
+    <string name="list_destroyed_snackbar">Maschera eliminata definitivamente</string>
+    <string name="list_bulk_delete">Elimina</string>
+    <string name="list_bulk_destroy_dialog_message">Questi indirizzi verranno rimossi definitivamente e non potranno essere ripristinati.</string>
+    <string name="list_bulk_destroy_partial_error">Impossibile eliminare definitivamente %1$d maschere.</string>
+    <plurals name="list_bulk_destroy_dialog_title">
+        <item quantity="one">Eliminare definitivamente %d maschera?</item>
+        <item quantity="other">Eliminare definitivamente %d maschere?</item>
+    </plurals>
+    <plurals name="list_bulk_destroyed_snackbar">
+        <item quantity="one">%d maschera eliminata definitivamente</item>
+        <item quantity="other">%d maschere eliminate definitivamente</item>
+    </plurals>
 </resources>

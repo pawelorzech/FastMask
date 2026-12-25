@@ -23,6 +23,7 @@ import com.fastmask.R
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.quickmask.QuickMaskPostUnlockState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -59,6 +60,7 @@ internal fun rememberListSnackbarCoordinator(
 
     val copiedFormat = stringResource(R.string.list_copied_value)
     val archivedMessage = stringResource(R.string.list_archived_snackbar)
+    val destroyedMessage = stringResource(R.string.list_destroyed_snackbar)
     val disabledMessage = stringResource(R.string.list_disabled_snackbar)
     val enabledMessage = stringResource(R.string.list_enabled_snackbar)
     val undoLabel = stringResource(R.string.list_undo)
@@ -88,7 +90,7 @@ internal fun rememberListSnackbarCoordinator(
             duration = SnackbarDuration.Long,
         )
         if (result == SnackbarResult.ActionPerformed) {
-            viewModel.restoreMask(undo.id, undo.previousState)
+            viewModel.restoreMask(undo.id, undo.previousState, undo.toWatchUndoSnapshot())
         }
         // Consume navigation state only after the snackbar produced a result.
         // A recreation cancels this effect, so the saved id remains available
@@ -151,7 +153,20 @@ internal fun rememberListSnackbarCoordinator(
         )
         if (result == SnackbarResult.ActionPerformed) {
             when (undo.kind) {
-                BulkUndoKind.ARCHIVED,
+                BulkUndoKind.ARCHIVED -> {
+                    val removedWatches = undo.removedWatchGeneration?.let { generation ->
+                        if (undo.removedWatchWatermarks.isEmpty()) {
+                            null
+                        } else {
+                            WatchUndoSnapshot(
+                                owner = undo.removedWatchOwner,
+                                generation = generation,
+                                watermarks = undo.removedWatchWatermarks,
+                            )
+                        }
+                    }
+                    viewModel.restoreMasks(undo.previousStates, removedWatches)
+                }
                 BulkUndoKind.ENABLED,
                 BulkUndoKind.DISABLED,
                 -> viewModel.restoreMasks(undo.previousStates)
@@ -188,6 +203,7 @@ internal fun rememberListSnackbarCoordinator(
     val currentOnResultConsumed by rememberUpdatedState(onResultConsumed)
     val currentOnMaskArchived by rememberUpdatedState(onMaskArchived)
     val currentOnMasksArchived by rememberUpdatedState(onMasksArchived)
+    val currentHygieneSheetVisible by rememberUpdatedState(hygieneSheetVisible)
     val currentOnQuickMaskPostUnlockStateConsumed by rememberUpdatedState(onQuickMaskPostUnlockStateConsumed)
     LaunchedEffect(quickMaskPostUnlockState) {
         when (val state = quickMaskPostUnlockState) {
@@ -230,6 +246,28 @@ internal fun rememberListSnackbarCoordinator(
     }
     val pruningSnackbar = remember { mutableStateOf<Job?>(null) }
     val copySnackbar = remember { mutableStateOf<Job?>(null) }
+    LaunchedEffect(pendingResult) {
+        if (pendingResult is ListResult.PermanentlyDeleted) {
+            pruningSnackbar.value?.cancel()
+            copySnackbar.value?.cancel()
+            pendingStateUndo = null
+            pendingBulkUndo = null
+            pendingUndo?.let { superseded ->
+                handledUndo = superseded
+                currentOnResultConsumed(superseded)
+                pendingUndo = null
+            }
+            val targetHostState = if (currentHygieneSheetVisible) hygieneSnackbarHostState else snackbarHostState
+            scope.launch {
+                targetHostState.showSnackbar(
+                    message = destroyedMessage,
+                    actionLabel = null,
+                    duration = SnackbarDuration.Short,
+                )
+            }
+            currentOnResultConsumed(pendingResult)
+        }
+    }
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
@@ -261,7 +299,7 @@ internal fun rememberListSnackbarCoordinator(
                         handledUndo = superseded
                         currentOnResultConsumed(superseded)
                     }
-                    pendingUndo = ListResult.Archived(event.id, event.previousState)
+                    pendingUndo = event.removedWatch.toArchivedResult(event.id, event.previousState)
                     currentOnMaskArchived?.invoke(event.id)
                 }
                 is MaskedEmailListEvent.MaskStateUpdated -> {
@@ -291,8 +329,43 @@ internal fun rememberListSnackbarCoordinator(
                     pendingBulkUndo = PendingBulkUndo(
                         kind = BulkUndoKind.ARCHIVED,
                         previousStates = HashMap(event.previousStates),
+                        removedWatchWatermarks = HashMap(event.removedWatches?.watermarks.orEmpty()),
+                        removedWatchOwner = event.removedWatches?.owner,
+                        removedWatchGeneration = event.removedWatches?.generation,
                     )
                     currentOnMasksArchived?.invoke(event.previousStates.keys)
+                }
+                is MaskedEmailListEvent.MasksBulkDestroyed -> {
+                    pruningSnackbar.value?.cancel()
+                    copySnackbar.value?.cancel()
+                    pendingStateUndo = null
+                    pendingBulkUndo = null
+                    pendingUndo?.let { superseded ->
+                        handledUndo = superseded
+                        currentOnResultConsumed(superseded)
+                        pendingUndo = null
+                    }
+                    currentOnMasksArchived?.invoke(event.ids)
+                    if (event.failedCount == 0) {
+                        val targetHostState = if (currentHygieneSheetVisible) {
+                            hygieneSnackbarHostState
+                        } else {
+                            snackbarHostState
+                        }
+                        val count = event.ids.size
+                        val message = resources.getQuantityString(
+                            R.plurals.list_bulk_destroyed_snackbar,
+                            count,
+                            count,
+                        )
+                        scope.launch {
+                            targetHostState.showSnackbar(
+                                message = message,
+                                actionLabel = null,
+                                duration = SnackbarDuration.Short,
+                            )
+                        }
+                    }
                 }
                 is MaskedEmailListEvent.MasksBulkStateUpdated -> {
                     pruningSnackbar.value?.cancel()
@@ -470,6 +543,9 @@ private data class PendingBulkUndo(
     val kind: BulkUndoKind,
     val previousStates: HashMap<String, EmailState> = hashMapOf(),
     val pinnedIds: ArrayList<String> = arrayListOf(),
+    val removedWatchWatermarks: HashMap<String, Long> = hashMapOf(),
+    val removedWatchOwner: String? = null,
+    val removedWatchGeneration: Long? = null,
     val delivery: String = UUID.randomUUID().toString(),
 ) : Serializable
 

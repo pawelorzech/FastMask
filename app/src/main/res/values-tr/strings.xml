@@ -404,4 +404,22 @@
     <string name="email_detail_rotate_old_restored">Eski maske geri yüklendi</string>
     <string name="email_detail_rotate_error_restore">Eski maske geri yüklenemedi</string>
     <string name="email_detail_rotate_error_pause_old">Eski maske duraklatılamadı</string>
+    <string name="email_detail_destroy">Kalıcı olarak sil</string>
+    <string name="email_detail_destroy_dialog_title">Maske kalıcı olarak silinsin mi?</string>
+    <string name="email_detail_destroy_dialog_message">Bu adres kalıcı olarak kaldırılacak ve geri yüklenemeyecek.</string>
+    <string name="email_detail_destroy_confirm">Kalıcı olarak sil</string>
+    <string name="email_detail_error_destroy">Maske silinemedi</string>
+    <string name="email_detail_error_destroy_has_mail">E-posta almış maskeler kalıcı olarak silinemez. Bunun yerine arşivleyin.</string>
+    <string name="list_destroyed_snackbar">Maske kalıcı olarak silindi</string>
+    <string name="list_bulk_delete">Sil</string>
+    <string name="list_bulk_destroy_dialog_message">Bu adresler kalıcı olarak kaldırılacak ve geri yüklenemeyecek.</string>
+    <string name="list_bulk_destroy_partial_error">%1$d maske kalıcı olarak silinemedi.</string>
+    <plurals name="list_bulk_destroy_dialog_title">
+        <item quantity="one">%d maske kalıcı olarak silinsin mi?</item>
+        <item quantity="other">%d maske kalıcı olarak silinsin mi?</item>
+    </plurals>
+    <plurals name="list_bulk_destroyed_snackbar">
+        <item quantity="one">%d maske kalıcı olarak silindi</item>
+        <item quantity="other">%d maske kalıcı olarak silindi</item>
+    </plurals>
 </resources>

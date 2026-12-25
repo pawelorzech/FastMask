@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasTestTag
@@ -21,16 +22,20 @@ import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.testutil.mask
 import com.fastmask.ui.auth.LoginContent
 import com.fastmask.ui.auth.LoginUiState
+import com.fastmask.ui.components.MaskPresentationDialog
+import com.fastmask.ui.components.PresentationMode
 import com.fastmask.ui.create.CreateMaskedEmailContent
 import com.fastmask.ui.create.CreateMaskedEmailUiState
 import com.fastmask.ui.detail.PinButton
@@ -40,6 +45,7 @@ import com.fastmask.ui.list.MaskedEmailListUiState
 import com.fastmask.ui.list.SortMasksSheetContent
 import com.fastmask.ui.theme.FastMaskTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -53,8 +59,8 @@ class ScreenAccessibilityUnitTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    private fun string(@StringRes id: Int): String =
-        ApplicationProvider.getApplicationContext<Context>().getString(id)
+    private fun string(@StringRes id: Int, vararg args: Any): String =
+        ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
 
     private val isHeadingNode = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
     private val isPoliteLiveRegion =
@@ -218,5 +224,83 @@ class ScreenAccessibilityUnitTest {
             .assert(hasRole(Role.Checkbox) and isOff() and hasText(activeText))
         composeRule.onAllNodes(hasRole(Role.Checkbox), useUnmergedTree = true)
             .assertCountEquals(2)
+    }
+
+    @Test
+    fun presentationDialogExposesAccessibleTouchTargetsSliderStateMergedPhoneticRowsAndPoliteQrPayload() {
+        val email = mask("m1", email = "b4@fm.co", forDomain = "example.com")
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskPresentationDialog(
+                    email = email,
+                    onCopyEmail = { true },
+                    onDismiss = {},
+                )
+            }
+        }
+
+        // Close button meets 48dp minimum touch target.
+        val density = ApplicationProvider.getApplicationContext<Context>().resources.displayMetrics.density
+        val minTouchPx = 48f * density
+        val closeTouch = composeRule.onNodeWithContentDescription(string(R.string.action_close))
+            .fetchSemanticsNode().touchBoundsInRoot
+        assertTrue("Close touch width >= 48dp (was ${closeTouch.width / density}dp)", closeTouch.width >= minTouchPx - 1f)
+        assertTrue("Close touch height >= 48dp (was ${closeTouch.height / density}dp)", closeTouch.height >= minTouchPx - 1f)
+
+        // Text-size slider announces its label and current sp state; decorative "A" glyphs are hidden.
+        composeRule.onNodeWithTag("presentation_font_size_slider")
+            .assert(
+                hasContentDescription(string(R.string.presentation_text_size)) and
+                    hasStateDescription(string(R.string.presentation_text_size_sp, 48)),
+            )
+        composeRule.onAllNodes(hasText("A")).assertCountEquals(0)
+
+        // Phonetic rows merge character and NATO word into a single merged TalkBack node.
+        composeRule.onNodeWithText(string(R.string.presentation_mode_phonetic)).performClick()
+        composeRule.onNode(hasText("b") and hasText("Bravo")).assertExists()
+        composeRule.onNode(hasText("4") and hasText("Four")).assertExists()
+        composeRule.onNode(hasText("@") and hasText("At")).assertExists()
+
+        // QR payload announces politely for both bare address and mailto: URI, and toggle row >= 48dp.
+        composeRule.onNodeWithText(string(R.string.presentation_mode_qr)).performClick()
+        composeRule.onNodeWithTag("presentation_qr_payload")
+            .assert(isPoliteLiveRegion and hasText("b4@fm.co"))
+        composeRule.onNodeWithText(string(R.string.presentation_qr_mailto_toggle))
+            .assertHeightIsAtLeast(48.dp)
+            .assert(hasRole(Role.Switch) and isOff())
+            .performClick()
+        composeRule.onNodeWithText(string(R.string.presentation_qr_mailto_toggle))
+            .assert(hasRole(Role.Switch) and isOn())
+        composeRule.onNodeWithTag("presentation_qr_payload")
+            .assert(isPoliteLiveRegion and hasText("mailto:b4@fm.co"))
+    }
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land")
+    fun presentationDialogCompactLandscapeKeeps48dpTouchTargets() {
+        val email = mask("m1", email = "b.4@fm.co", forDomain = "example.com")
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskPresentationDialog(
+                    email = email,
+                    onCopyEmail = { true },
+                    onDismiss = {},
+                    initialMode = PresentationMode.QR,
+                )
+            }
+        }
+
+        val density = ApplicationProvider.getApplicationContext<Context>().resources.displayMetrics.density
+        val minTouchPx = 48f * density
+        val closeTouch = composeRule.onNodeWithContentDescription(string(R.string.action_close))
+            .fetchSemanticsNode().touchBoundsInRoot
+        assertTrue("Close touch width >= 48dp (was ${closeTouch.width / density}dp)", closeTouch.width >= minTouchPx - 1f)
+        assertTrue("Close touch height >= 48dp (was ${closeTouch.height / density}dp)", closeTouch.height >= minTouchPx - 1f)
+
+        composeRule.onNodeWithText(string(R.string.presentation_qr_mailto_toggle))
+            .performScrollTo()
+            .assertHeightIsAtLeast(48.dp)
     }
 }

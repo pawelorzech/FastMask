@@ -404,4 +404,22 @@
     <string name="email_detail_rotate_old_restored">Alte Maske wiederhergestellt</string>
     <string name="email_detail_rotate_error_restore">Alte Maske konnte nicht wiederhergestellt werden</string>
     <string name="email_detail_rotate_error_pause_old">Alte Maske konnte nicht pausiert werden</string>
+    <string name="email_detail_destroy">Endgültig löschen</string>
+    <string name="email_detail_destroy_dialog_title">Maske endgültig löschen?</string>
+    <string name="email_detail_destroy_dialog_message">Diese Adresse wird dauerhaft entfernt und kann nicht wiederhergestellt werden.</string>
+    <string name="email_detail_destroy_confirm">Endgültig löschen</string>
+    <string name="email_detail_error_destroy">Maske konnte nicht gelöscht werden</string>
+    <string name="email_detail_error_destroy_has_mail">Masken mit empfangenen E-Mails können nicht endgültig gelöscht werden. Archiviere sie stattdessen.</string>
+    <string name="list_destroyed_snackbar">Maske endgültig gelöscht</string>
+    <string name="list_bulk_delete">Löschen</string>
+    <string name="list_bulk_destroy_dialog_message">Diese Adressen werden dauerhaft entfernt und können nicht wiederhergestellt werden.</string>
+    <string name="list_bulk_destroy_partial_error">%1$d Masken konnten nicht endgültig gelöscht werden.</string>
+    <plurals name="list_bulk_destroy_dialog_title">
+        <item quantity="one">%d Maske endgültig löschen?</item>
+        <item quantity="other">%d Masken endgültig löschen?</item>
+    </plurals>
+    <plurals name="list_bulk_destroyed_snackbar">
+        <item quantity="one">%d Maske endgültig gelöscht</item>
+        <item quantity="other">%d Masken endgültig gelöscht</item>
+    </plurals>
 </resources>

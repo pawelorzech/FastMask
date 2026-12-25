@@ -2,6 +2,7 @@ package com.fastmask.ui.list
 
 import androidx.lifecycle.SavedStateHandle
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.repository.WatchUndoSnapshot
 import kotlinx.coroutines.flow.StateFlow
 import java.io.Serializable
 import java.util.UUID
@@ -12,10 +13,42 @@ sealed interface ListResult : Serializable {
     data class Archived(
         val id: String,
         val previousState: EmailState,
+        val removedWatchWatermark: Long? = null,
+        val removedWatchOwner: String? = null,
+        val removedWatchGeneration: Long? = null,
+        val delivery: String = UUID.randomUUID().toString(),
+    ) : ListResult {
+        fun toWatchUndoSnapshot(): WatchUndoSnapshot? {
+            val watermark = removedWatchWatermark ?: return null
+            val generation = removedWatchGeneration ?: return null
+            return WatchUndoSnapshot(
+                owner = removedWatchOwner,
+                generation = generation,
+                watermarks = mapOf(id to watermark),
+            )
+        }
+    }
+
+    data class PermanentlyDeleted(
+        val id: String,
         val delivery: String = UUID.randomUUID().toString(),
     ) : ListResult
 
     data class Created(val email: String) : ListResult
+}
+
+internal fun WatchUndoSnapshot?.toArchivedResult(
+    id: String,
+    previousState: EmailState,
+): ListResult.Archived {
+    val watermark = this?.watermarks?.get(id)
+    return ListResult.Archived(
+        id = id,
+        previousState = previousState,
+        removedWatchWatermark = watermark,
+        removedWatchOwner = if (watermark != null) this?.owner else null,
+        removedWatchGeneration = if (watermark != null) this?.generation else null,
+    )
 }
 
 private const val LIST_RESULT_KEY = "list_result"

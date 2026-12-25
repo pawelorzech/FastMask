@@ -404,4 +404,22 @@
     <string name="email_detail_rotate_old_restored">पुराना मास्क बहाल हुआ</string>
     <string name="email_detail_rotate_error_restore">पुराना मास्क बहाल नहीं किया जा सका</string>
     <string name="email_detail_rotate_error_pause_old">पुराना मास्क रोका नहीं जा सका</string>
+    <string name="email_detail_destroy">स्थायी रूप से हटाएँ</string>
+    <string name="email_detail_destroy_dialog_title">मास्क को स्थायी रूप से हटाएँ?</string>
+    <string name="email_detail_destroy_dialog_message">यह पता स्थायी रूप से हट जाएगा और वापस नहीं लाया जा सकेगा।</string>
+    <string name="email_detail_destroy_confirm">स्थायी रूप से हटाएँ</string>
+    <string name="email_detail_error_destroy">मास्क हटाया नहीं जा सका</string>
+    <string name="email_detail_error_destroy_has_mail">जिन मास्क पर मेल आ चुका है उन्हें स्थायी रूप से नहीं हटाया जा सकता। इसके बजाय इसे संग्रहीत करें।</string>
+    <string name="list_destroyed_snackbar">मास्क स्थायी रूप से हटा दिया गया</string>
+    <string name="list_bulk_delete">हटाएँ</string>
+    <string name="list_bulk_destroy_dialog_message">ये पते स्थायी रूप से हट जाएँगे और वापस नहीं लाए जा सकेंगे।</string>
+    <string name="list_bulk_destroy_partial_error">%1$d मास्क स्थायी रूप से हटाए नहीं जा सके।</string>
+    <plurals name="list_bulk_destroy_dialog_title">
+        <item quantity="one">%d मास्क स्थायी रूप से हटाएँ?</item>
+        <item quantity="other">%d मास्क स्थायी रूप से हटाएँ?</item>
+    </plurals>
+    <plurals name="list_bulk_destroyed_snackbar">
+        <item quantity="one">%d मास्क स्थायी रूप से हटाया गया</item>
+        <item quantity="other">%d मास्क स्थायी रूप से हटाए गए</item>
+    </plurals>
 </resources>

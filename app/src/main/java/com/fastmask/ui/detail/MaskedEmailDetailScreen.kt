@@ -33,6 +33,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -89,6 +90,7 @@ import com.fastmask.core.platform.webUrlIntent
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.SiteLinkResolver
+import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.watch.WATCH_ACTIVITY_CHANNEL_ID
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.common.ContentWidth
@@ -115,12 +117,15 @@ private const val TITLE_REVEAL_SCROLL_DP = 120
 @Composable
 fun MaskedEmailDetailScreen(
     onNavigateBack: () -> Unit,
-    onArchived: (String, EmailState) -> Unit,
+    onArchived: (String, EmailState, WatchUndoSnapshot?) -> Unit,
     onSignInFromBanner: () -> Unit,
     onReauthenticate: () -> Unit,
     onNavigateToSettings: () -> Unit = {},
     showBackButton: Boolean = true,
     showDemoBanner: Boolean = true,
+    onPermanentlyDeleted: (String) -> Unit = {},
+    isOffline: Boolean = false,
+    isMutationLocked: Boolean = false,
     onRotated: (RotationNotice) -> Unit = {},
     pendingRotationNotice: RotationNotice? = null,
     onRotationNoticeConsumed: (RotationNotice) -> Unit = {},
@@ -156,15 +161,35 @@ fun MaskedEmailDetailScreen(
     }
 
     val isDirty = uiState.hasChanges
-    val busy = uiState.isUpdating || uiState.isDeleting || uiState.isRotating
+    val busy = uiState.isUpdating || uiState.isDeleting || uiState.isDestroying || uiState.isRotating
+    val effectiveOffline = isOffline || uiState.isOffline
     val onBack = rememberDiscardChangesGuard(isDirty, onLeave = onNavigateBack, isBusy = busy)
     // Cancel drops the draft, so confirm like Back does.
     // Tied to the mask it was opened for, since this screen outlives selection changes.
     var discardEditsForId by rememberSaveable { mutableStateOf<String?>(null) }
     var discardForRotateId by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(shownEmailId, isDirty) {
+    var confirmDestroyForId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(shownEmailId, isDirty, effectiveOffline, isMutationLocked) {
         if (discardEditsForId != null && (discardEditsForId != shownEmailId || !isDirty)) discardEditsForId = null
         if (discardForRotateId != null && (discardForRotateId != shownEmailId || !isDirty)) discardForRotateId = null
+        if (confirmDestroyForId != null && (confirmDestroyForId != shownEmailId || effectiveOffline || isMutationLocked)) {
+            confirmDestroyForId = null
+        }
+    }
+    if (confirmDestroyForId != null && confirmDestroyForId == shownEmailId) {
+        ConfirmDialog(
+            title = stringResource(R.string.email_detail_destroy_dialog_title),
+            message = stringResource(R.string.email_detail_destroy_dialog_message),
+            confirmText = stringResource(R.string.email_detail_destroy_confirm),
+            dismissText = stringResource(R.string.action_cancel),
+            onConfirm = {
+                confirmDestroyForId = null
+                viewModel.destroyPermanently()
+            },
+            onDismiss = { confirmDestroyForId = null },
+            destructive = true,
+            icon = Icons.Filled.DeleteForever,
+        )
     }
     if (discardEditsForId != null && discardEditsForId == shownEmailId && isDirty) {
         DiscardChangesDialog(
@@ -221,6 +246,7 @@ fun MaskedEmailDetailScreen(
     val oldMaskRestoreFailedMsg = stringResource(R.string.email_detail_rotate_error_restore)
     val oldMaskPauseFailedMsg = stringResource(R.string.email_detail_rotate_error_pause_old)
     val currentOnArchived by rememberUpdatedState(onArchived)
+    val currentOnPermanentlyDeleted by rememberUpdatedState(onPermanentlyDeleted)
     val currentOnRotated by rememberUpdatedState(onRotated)
     val currentCopyEmail by rememberUpdatedState(copyEmail)
     val currentOnRotationNoticeConsumed by rememberUpdatedState(onRotationNoticeConsumed)
@@ -310,7 +336,10 @@ fun MaskedEmailDetailScreen(
                 }
                 is MaskedEmailDetailEvent.Deleted -> {
                     // The list hosts the archived/undo snackbar, where the mask reappears.
-                    currentOnArchived(event.id, event.previousState)
+                    currentOnArchived(event.id, event.previousState, event.removedWatch)
+                }
+                is MaskedEmailDetailEvent.PermanentlyDeleted -> {
+                    currentOnPermanentlyDeleted(event.id)
                 }
                 is MaskedEmailDetailEvent.RequestNotificationPermission -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -438,6 +467,9 @@ fun MaskedEmailDetailScreen(
         onDismissRotate = viewModel::dismissRotateSheet,
         onDismissRotateError = viewModel::dismissRotateError,
         onArchiveClick = viewModel::delete,
+        onDeletePermanentlyClick = { confirmDestroyForId = viewModel.emailId },
+        isOffline = effectiveOffline,
+        isMutationLocked = isMutationLocked,
     )
 }
 
@@ -460,6 +492,9 @@ internal fun MaskedEmailDetailContent(
     onCopyEmail: (String) -> Boolean,
     onArchiveClick: () -> Unit,
     showBackButton: Boolean = true,
+    onDeletePermanentlyClick: () -> Unit = {},
+    isOffline: Boolean = false,
+    isMutationLocked: Boolean = false,
     onOpenSite: (String) -> Unit = {},
     onShareEmail: (String) -> Unit = {},
     onTogglePin: () -> Unit = {},
@@ -632,6 +667,9 @@ internal fun MaskedEmailDetailContent(
                             onPresent = { presentedEmailId = readyEmail.id },
                             onRotateClick = onRotateClick,
                             onArchiveClick = onArchiveClick,
+                            onDeletePermanentlyClick = onDeletePermanentlyClick,
+                            isOffline = isOffline,
+                            isMutationLocked = isMutationLocked,
                         )
                     }
                 }
@@ -665,11 +703,14 @@ private fun DetailBody(
     onPresent: () -> Unit,
     onRotateClick: () -> Unit,
     onArchiveClick: () -> Unit,
+    onDeletePermanentlyClick: () -> Unit,
+    isOffline: Boolean,
+    isMutationLocked: Boolean,
 ) {
     val haptic = LocalHapticFeedback.current
     val motion = rememberMotion()
     val saving = uiState.updateOperation == MaskedEmailDetailUpdate.SAVE_CHANGES
-    val busy = uiState.isUpdating || uiState.isDeleting || uiState.isRotating
+    val busy = uiState.isUpdating || uiState.isDeleting || uiState.isDestroying || uiState.isRotating
 
     // Keyed by mask: the pane keeps this composable alive across selection changes, and "Copied"
     // (and its timer) must not carry over to the next mask.
@@ -723,7 +764,7 @@ private fun DetailBody(
                 if (email.state != EmailState.DELETED) {
                     PinButton(
                         pinned = uiState.isPinned,
-                        enabled = !uiState.isDeleting && !uiState.isRotating,
+                        enabled = !uiState.isDeleting && !uiState.isDestroying && !uiState.isRotating,
                         onClick = {
                             haptic.performHapticFeedback(
                                 if (uiState.isPinned) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
@@ -766,7 +807,7 @@ private fun DetailBody(
                     )
                     WatchButton(
                         watching = uiState.isWatched && !uiState.isDemo,
-                        enabled = !uiState.isDemo && !uiState.isDeleting && !uiState.isRotating,
+                        enabled = !uiState.isDemo && !uiState.isDeleting && !uiState.isDestroying && !uiState.isRotating,
                         onClick = {
                             haptic.performHapticFeedback(
                                 if (uiState.isWatched) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
@@ -857,6 +898,7 @@ private fun DetailBody(
                     onRetry = { if (uiState.error != null && !busy) onRetry() },
                     onReauthenticate = { if (uiState.error != null) onReauthenticate() },
                     onDismiss = { if (uiState.error != null) onDismissError() },
+                    onArchive = { if (uiState.error != null && !busy) onArchiveClick() },
                     modifier = Modifier
                         .padding(horizontal = 16.dp)
                         .padding(top = 12.dp),
@@ -894,6 +936,25 @@ private fun DetailBody(
                 enabled = !busy,
                 onClick = onArchiveClick,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp),
+            )
+        }
+
+        val showDeletePermanently = email.lastMessageAt == null || email.state == EmailState.DELETED
+        val canDeletePermanently = !busy && !isOffline && !isMutationLocked && email.lastMessageAt == null
+        AnimatedVisibility(
+            visible = showDeletePermanently,
+            enter = fadeIn(motion.defaultEffects) + expandVertically(motion.defaultSpatialSize),
+            exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+        ) {
+            DeletePermanentlyButton(
+                destroying = uiState.isDestroying,
+                enabled = canDeletePermanently,
+                onClick = onDeletePermanentlyClick,
+                modifier = Modifier.padding(
+                    start = 20.dp,
+                    end = 20.dp,
+                    top = if (email.state != EmailState.DELETED) 12.dp else 28.dp,
+                ),
             )
         }
     }

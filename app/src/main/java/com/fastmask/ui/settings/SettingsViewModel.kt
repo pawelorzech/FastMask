@@ -210,8 +210,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun onWidgetShowAddressesToggled(show: Boolean) {
-        if (uiState.value.appLockEnabled != false) return
-        writeSetting { widgetSetting.setShowAddresses(show) }
+        if (uiState.value.appLockEnabled == false) writeSetting { widgetSetting.setShowAddresses(show) }
     }
 
     private fun onWatchIntervalSelected(interval: WatchInterval) {
@@ -243,8 +242,9 @@ class SettingsViewModel @Inject constructor(
                     shouldShowRationale = shouldShowRationale,
                 )
             ) {
-                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION ->
-                    _localState.update { it.copy(pendingNotificationRationale = NotificationRationaleAction.REQUEST_PERMISSION) }
+                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION -> _localState.update {
+                    it.copy(pendingNotificationRationale = NotificationRationaleAction.REQUEST_PERMISSION)
+                }
                 QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
                     _events.send(SettingsEvent.OpenNotificationSettings)
             }
@@ -279,7 +279,9 @@ class SettingsViewModel @Inject constructor(
                 QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
                     NotificationRationaleAction.OPEN_SETTINGS
             }
-            _localState.update { it.copy(pendingNotificationRationale = action) }
+            _localState.update {
+                it.copy(pendingNotificationRationale = action)
+            }
         }
     }
 
@@ -304,9 +306,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun onNotificationRationaleDismissed() {
-        _localState.update { it.copy(pendingNotificationRationale = null) }
-    }
+    private fun onNotificationRationaleDismissed() = _localState.update { it.copy(pendingNotificationRationale = null) }
 
     /** Logout and demo exit share one sign-out: a double tap must not run two. Main thread only. */
     private var signOutInFlight = false
@@ -337,24 +337,19 @@ class SettingsViewModel @Inject constructor(
 
     private fun onAccentSelected(accent: Accent) {
         // The picker locks Pro seeds, so a tap on one never reaches here without Pro.
-        if (accent.isLockedFor(proRepository.proStatus.value.isPro)) return
-        viewModelScope.launch(QuietWriteFailure) { accentSetting.setAccent(accent) }
+        if (!accent.isLockedFor(proRepository.proStatus.value.isPro)) writeSetting { accentSetting.setAccent(accent) }
     }
 
     private fun onAppLockToggled(enabled: Boolean) {
-        if (enabled && !hasPro(ProFeature.APP_LOCK)) return
-        viewModelScope.launch(QuietWriteFailure) { appLockSetting.setAppLockEnabled(enabled) }
+        if (!enabled || hasPro(ProFeature.APP_LOCK)) writeSetting { appLockSetting.setAppLockEnabled(enabled) }
     }
 
     private fun onExportClick() {
-        if (!hasPro(ProFeature.EXPORT)) return
-        if (_localState.value.exportInFlight) return
+        if (!hasPro(ProFeature.EXPORT) || _localState.value.exportInFlight) return
         _localState.update { it.copy(showExportConfirmation = true) }
     }
 
-    private fun onExportConfirmationDismissed() {
-        _localState.update { it.copy(showExportConfirmation = false) }
-    }
+    private fun onExportConfirmationDismissed() = _localState.update { it.copy(showExportConfirmation = false) }
 
     private fun onExportConfirmed() {
         if (!_localState.value.showExportConfirmation) return

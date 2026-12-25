@@ -404,4 +404,22 @@
     <string name="email_detail_rotate_old_restored">Oud masker hersteld</string>
     <string name="email_detail_rotate_error_restore">Kon oud masker niet herstellen</string>
     <string name="email_detail_rotate_error_pause_old">Kon oud masker niet pauzeren</string>
+    <string name="email_detail_destroy">Permanent verwijderen</string>
+    <string name="email_detail_destroy_dialog_title">Masker permanent verwijderen?</string>
+    <string name="email_detail_destroy_dialog_message">Dit adres wordt definitief verwijderd en kan niet worden hersteld.</string>
+    <string name="email_detail_destroy_confirm">Permanent verwijderen</string>
+    <string name="email_detail_error_destroy">Kan masker niet verwijderen</string>
+    <string name="email_detail_error_destroy_has_mail">Maskers die e-mail hebben ontvangen kunnen niet permanent worden verwijderd. Archiveer het in plaats daarvan.</string>
+    <string name="list_destroyed_snackbar">Masker permanent verwijderd</string>
+    <string name="list_bulk_delete">Verwijderen</string>
+    <string name="list_bulk_destroy_dialog_message">Deze adressen worden definitief verwijderd en kunnen niet worden hersteld.</string>
+    <string name="list_bulk_destroy_partial_error">%1$d maskers konden niet permanent worden verwijderd.</string>
+    <plurals name="list_bulk_destroy_dialog_title">
+        <item quantity="one">%d masker permanent verwijderen?</item>
+        <item quantity="other">%d maskers permanent verwijderen?</item>
+    </plurals>
+    <plurals name="list_bulk_destroyed_snackbar">
+        <item quantity="one">%d masker permanent verwijderd</item>
+        <item quantity="other">%d maskers permanent verwijderd</item>
+    </plurals>
 </resources>

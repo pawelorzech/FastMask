@@ -448,4 +448,30 @@
     <string name="email_detail_rotate_old_restored">تمت استعادة القناع القديم</string>
     <string name="email_detail_rotate_error_restore">تعذرت استعادة القناع القديم</string>
     <string name="email_detail_rotate_error_pause_old">تعذر إيقاف القناع القديم</string>
+    <string name="email_detail_destroy">حذف نهائي</string>
+    <string name="email_detail_destroy_dialog_title">حذف القناع نهائيًا؟</string>
+    <string name="email_detail_destroy_dialog_message">سيتم حذف هذا العنوان نهائيًا ولا يمكن استعادته.</string>
+    <string name="email_detail_destroy_confirm">حذف نهائي</string>
+    <string name="email_detail_error_destroy">تعذّر حذف القناع</string>
+    <string name="email_detail_error_destroy_has_mail">لا يمكن حذف الأقنعة التي استلمت رسائل نهائيًا. يمكنك أرشفتها بدلًا من ذلك.</string>
+    <string name="list_destroyed_snackbar">تم حذف القناع نهائيًا</string>
+    <string name="list_bulk_delete">حذف</string>
+    <string name="list_bulk_destroy_dialog_message">سيتم حذف هذه العناوين نهائيًا ولا يمكن استعادتها.</string>
+    <string name="list_bulk_destroy_partial_error">تعذّر حذف %1$d أقنعة نهائيًا.</string>
+    <plurals name="list_bulk_destroy_dialog_title">
+        <item quantity="zero">حذف %d قناع نهائيًا؟</item>
+        <item quantity="one">حذف قناع واحد نهائيًا؟</item>
+        <item quantity="two">حذف قناعين نهائيًا؟</item>
+        <item quantity="few">حذف %d أقنعة نهائيًا؟</item>
+        <item quantity="many">حذف %d قناعًا نهائيًا؟</item>
+        <item quantity="other">حذف %d قناع نهائيًا؟</item>
+    </plurals>
+    <plurals name="list_bulk_destroyed_snackbar">
+        <item quantity="zero">تم حذف %d قناع نهائيًا</item>
+        <item quantity="one">تم حذف قناع واحد نهائيًا</item>
+        <item quantity="two">تم حذف قناعين نهائيًا</item>
+        <item quantity="few">تم حذف %d أقنعة نهائيًا</item>
+        <item quantity="many">تم حذف %d قناعًا نهائيًا</item>
+        <item quantity="other">تم حذف %d قناع نهائيًا</item>
+    </plurals>
 </resources>

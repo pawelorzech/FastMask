@@ -407,4 +407,22 @@
     <string name="email_detail_rotate_old_restored">Máscara anterior restaurada</string>
     <string name="email_detail_rotate_error_restore">No se pudo restaurar la máscara anterior</string>
     <string name="email_detail_rotate_error_pause_old">No se pudo pausar la máscara anterior</string>
+    <string name="email_detail_destroy">Eliminar permanentemente</string>
+    <string name="email_detail_destroy_dialog_title">¿Eliminar máscara permanentemente?</string>
+    <string name="email_detail_destroy_dialog_message">Esta dirección se eliminará permanentemente y no se podrá restaurar.</string>
+    <string name="email_detail_destroy_confirm">Eliminar permanentemente</string>
+    <string name="email_detail_error_destroy">No se pudo eliminar la máscara</string>
+    <string name="email_detail_error_destroy_has_mail">Las máscaras que han recibido correo no se pueden eliminar permanentemente. Archívala en su lugar.</string>
+    <string name="list_destroyed_snackbar">Máscara eliminada permanentemente</string>
+    <string name="list_bulk_delete">Eliminar</string>
+    <string name="list_bulk_destroy_dialog_message">Estas direcciones se eliminarán permanentemente y no se podrán restaurar.</string>
+    <string name="list_bulk_destroy_partial_error">No se pudieron eliminar permanentemente %1$d máscaras.</string>
+    <plurals name="list_bulk_destroy_dialog_title">
+        <item quantity="one">¿Eliminar %d máscara permanentemente?</item>
+        <item quantity="other">¿Eliminar %d máscaras permanentemente?</item>
+    </plurals>
+    <plurals name="list_bulk_destroyed_snackbar">
+        <item quantity="one">%d máscara eliminada permanentemente</item>
+        <item quantity="other">%d máscaras eliminadas permanentemente</item>
+    </plurals>
 </resources>

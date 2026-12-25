@@ -428,4 +428,26 @@
     <string name="email_detail_rotate_old_restored">Stara maska przywrócona</string>
     <string name="email_detail_rotate_error_restore">Nie udało się przywrócić starej maski</string>
     <string name="email_detail_rotate_error_pause_old">Nie udało się wstrzymać starej maski</string>
+    <string name="email_detail_destroy">Usuń na stałe</string>
+    <string name="email_detail_destroy_dialog_title">Usunąć maskę na stałe?</string>
+    <string name="email_detail_destroy_dialog_message">Ten adres zostanie trwale usunięty i nie będzie można go przywrócić.</string>
+    <string name="email_detail_destroy_confirm">Usuń na stałe</string>
+    <string name="email_detail_error_destroy">Nie udało się usunąć maski</string>
+    <string name="email_detail_error_destroy_has_mail">Maski, na które dotarły wiadomości, nie mogą zostać trwale usunięte. Zamiast tego zarchiwizuj ją.</string>
+    <string name="list_destroyed_snackbar">Maska usunięta na stałe</string>
+    <string name="list_bulk_delete">Usuń</string>
+    <string name="list_bulk_destroy_dialog_message">Te adresy zostaną trwale usunięte i nie będzie można ich przywrócić.</string>
+    <string name="list_bulk_destroy_partial_error">Nie udało się trwale usunąć %1$d masek.</string>
+    <plurals name="list_bulk_destroy_dialog_title">
+        <item quantity="one">Usunąć %d maskę na stałe?</item>
+        <item quantity="few">Usunąć %d maski na stałe?</item>
+        <item quantity="many">Usunąć %d masek na stałe?</item>
+        <item quantity="other">Usunąć %d maski na stałe?</item>
+    </plurals>
+    <plurals name="list_bulk_destroyed_snackbar">
+        <item quantity="one">Trwale usunięto %d maskę</item>
+        <item quantity="few">Trwale usunięto %d maski</item>
+        <item quantity="many">Trwale usunięto %d masek</item>
+        <item quantity="other">Trwale usunięto %d maski</item>
+    </plurals>
 </resources>

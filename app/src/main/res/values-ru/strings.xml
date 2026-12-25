@@ -426,4 +426,26 @@
     <string name="email_detail_rotate_old_restored">Старая маска восстановлена</string>
     <string name="email_detail_rotate_error_restore">Не удалось восстановить старую маску</string>
     <string name="email_detail_rotate_error_pause_old">Не удалось приостановить старую маску</string>
+    <string name="email_detail_destroy">Удалить навсегда</string>
+    <string name="email_detail_destroy_dialog_title">Удалить маску навсегда?</string>
+    <string name="email_detail_destroy_dialog_message">Этот адрес будет удалён безвозвратно и его нельзя будет восстановить.</string>
+    <string name="email_detail_destroy_confirm">Удалить навсегда</string>
+    <string name="email_detail_error_destroy">Не удалось удалить маску</string>
+    <string name="email_detail_error_destroy_has_mail">Маски, получавшие письма, нельзя удалить навсегда. Вместо этого архивируйте её.</string>
+    <string name="list_destroyed_snackbar">Маска удалена навсегда</string>
+    <string name="list_bulk_delete">Удалить</string>
+    <string name="list_bulk_destroy_dialog_message">Эти адреса будут удалены безвозвратно и их нельзя будет восстановить.</string>
+    <string name="list_bulk_destroy_partial_error">Не удалось удалить навсегда %1$d масок.</string>
+    <plurals name="list_bulk_destroy_dialog_title">
+        <item quantity="one">Удалить %d маску навсегда?</item>
+        <item quantity="few">Удалить %d маски навсегда?</item>
+        <item quantity="many">Удалить %d масок навсегда?</item>
+        <item quantity="other">Удалить %d маски навсегда?</item>
+    </plurals>
+    <plurals name="list_bulk_destroyed_snackbar">
+        <item quantity="one">%d маска удалена навсегда</item>
+        <item quantity="few">%d маски удалены навсегда</item>
+        <item quantity="many">%d масок удалено навсегда</item>
+        <item quantity="other">%d маски удалено навсегда</item>
+    </plurals>
 </resources>
