@@ -166,9 +166,10 @@ class WatchedMasksRepositoryImpl @Inject constructor(
                     val storeResult = withContext(ioDispatcher) {
                         store.unwatchAll(owner, ids)
                     }
-                    if (storeResult.changed && storeResult.remaining.isEmpty()) {
-                        syncScheduler.cancel()
-                    }
+                    // Always reconcile WorkManager once per non-empty batch (including DataStore
+                    // no-ops) so partial removals and remaining watches recover a missing worker
+                    // and already-empty stores cancel any orphaned periodic job.
+                    reconcileSchedule(storeResult.remaining.isNotEmpty())
                 }
             }
             Session.SIGNED_OUT -> Unit

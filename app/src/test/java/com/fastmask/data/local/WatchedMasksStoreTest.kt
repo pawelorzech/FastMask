@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import com.fastmask.core.sha256Hex
 import com.fastmask.data.api.JmapApi
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.data.repository.WatchedMasksRepositoryImpl
@@ -683,7 +684,8 @@ class WatchedMasksStoreTest {
                 lastMessageAt = null,
             )
 
-            // 1. Bulk archiving N unwatched masks: 0 DataStore writes, 0 WorkManager calls,
+            // 1. Bulk archiving N unwatched masks on an empty store: 0 DataStore writes,
+            //    1 bounded WorkManager cancel (orphan-empty reconciliation),
             //    1 account mutex acquisition, 1 token read/hash.
             val unwatchedMasks = (1..batchSize).map { testMask("u$it") }
             val unwatchedUiState = MutableStateFlow(
@@ -714,11 +716,11 @@ class WatchedMasksStoreTest {
             assertEquals("N unwatched masks must perform 1 DataStore edit check", 1, countingDataStore.editCalls)
             assertEquals("N unwatched masks must acquire account mutex once", 1, mutexAcquisitions)
             assertEquals("N unwatched masks must read/hash token once", 1, tokenReads)
-            assertEquals("N unwatched masks must not schedule WorkManager", 0, scheduler.scheduledIntervals.size)
-            assertEquals("N unwatched masks must not cancel WorkManager", 0, scheduler.cancelCalls)
+            assertEquals("N unwatched masks on empty store must not schedule WorkManager", 0, scheduler.scheduledIntervals.size)
+            assertEquals("N unwatched masks on empty store must reconcile WorkManager once via cancel", 1, scheduler.cancelCalls)
 
             // 2. Bulk archiving N watched masks when 1 extra watched mask remains:
-            //    1 DataStore write, 1 mutex acquisition, 1 token read/hash, 0 WorkManager calls.
+            //    1 DataStore write, 1 mutex acquisition, 1 token read/hash, 1 WorkManager schedule reconciliation.
             val watchedMasks = (1..batchSize).map { testMask("w$it") }
             val survivor = testMask("w-survivor")
             for (m in watchedMasks + survivor) {
@@ -755,8 +757,8 @@ class WatchedMasksStoreTest {
             assertEquals("N watched masks must acquire account mutex once", 1, mutexAcquisitions)
             assertEquals("N watched masks must read/hash token once", 1, tokenReads)
             assertEquals(
-                "Removing subset of watched masks must not enqueue redundant WorkManager work",
-                schedulesBeforeSubset,
+                "Removing subset of watched masks must reconcile WorkManager schedule once",
+                schedulesBeforeSubset + 1,
                 scheduler.scheduledIntervals.size,
             )
             assertEquals(
@@ -767,6 +769,7 @@ class WatchedMasksStoreTest {
             assertEquals(mapOf("w-survivor" to 100L), watchedRepo.currentWatermarks())
 
             // 3. Bulk archiving all remaining watched masks via Hygiene path cancels WorkManager once.
+            val schedulesBeforeFinal = scheduler.scheduledIntervals.size
             countingDataStore.resetCounts()
             tokenReads = 0
             mutexAcquisitions = 0
@@ -788,7 +791,7 @@ class WatchedMasksStoreTest {
             assertEquals(1, countingDataStore.preferenceWriteCount)
             assertEquals(1, mutexAcquisitions)
             assertEquals(1, tokenReads)
-            assertEquals(schedulesBeforeSubset, scheduler.scheduledIntervals.size)
+            assertEquals(schedulesBeforeFinal, scheduler.scheduledIntervals.size)
             assertEquals(cancelsBeforeSubset + 1, scheduler.cancelCalls)
             assertTrue(watchedRepo.currentWatermarks().isEmpty())
 
@@ -840,5 +843,102 @@ class WatchedMasksStoreTest {
             assertEquals(batchSize, legacyMutexAcquisitions)
             assertEquals(batchSize * 2, legacyTokenReads)
             assertEquals(batchSize, legacyWorkManagerCalls)
+        }
+
+    @Test
+    fun `unwatchAll recovers missing periodic worker on partial removal and remaining-watches no-op`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val dispatcher = UnconfinedTestDispatcher(testScheduler)
+            val (store, countingDataStore) = newCountingStore(this, "missing-worker-partial")
+            val token = "fmu1-test-token"
+            val tokenOwner = token.sha256Hex()
+            // Seed watched masks directly in storage without scheduling WorkManager
+            // (simulating a previously failed or interrupted WorkManager schedule).
+            store.setWatched(tokenOwner, "m1", true, 100L)
+            store.setWatched(tokenOwner, "m2", true, 200L)
+            store.setWatched(tokenOwner, "m3", true, 300L)
+            countingDataStore.resetCounts()
+
+            val scheduler = FakeWatchedMaskSyncScheduler()
+            val repo = WatchedMasksRepositoryImpl(
+                store = store,
+                tokenStorage = fakeTokenStorage(token),
+                sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+                watchSettings = FakeWatchSettings(WatchInterval.THIRTY_MINUTES),
+                syncScheduler = scheduler,
+                ioDispatcher = dispatcher,
+            )
+
+            // Partial removal: m1 and m2 removed, m3 remains -> 1 DataStore write + 1 schedule recovery.
+            repo.unwatchAll(setOf("m1", "m2"))
+
+            assertEquals(mapOf("m3" to 300L), repo.currentWatermarks())
+            assertEquals(1, countingDataStore.preferenceWriteCount)
+            assertEquals(listOf(WatchInterval.THIRTY_MINUTES), scheduler.scheduledIntervals)
+            assertEquals(0, scheduler.cancelCalls)
+
+            // No-op unwatch when m3 is still watched and worker is missing:
+            // 0 DataStore writes, 1 schedule reconciliation.
+            val freshScheduler = FakeWatchedMaskSyncScheduler()
+            val repoWithMissingWorker = WatchedMasksRepositoryImpl(
+                store = store,
+                tokenStorage = fakeTokenStorage(token),
+                sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+                watchSettings = FakeWatchSettings(WatchInterval.ONE_HOUR),
+                syncScheduler = freshScheduler,
+                ioDispatcher = dispatcher,
+            )
+            countingDataStore.resetCounts()
+
+            repoWithMissingWorker.unwatchAll(setOf("m-absent-1", "m-absent-2"))
+
+            assertEquals(mapOf("m3" to 300L), repoWithMissingWorker.currentWatermarks())
+            assertEquals(0, countingDataStore.preferenceWriteCount)
+            assertEquals(listOf(WatchInterval.ONE_HOUR), freshScheduler.scheduledIntervals)
+            assertEquals(0, freshScheduler.cancelCalls)
+        }
+
+    @Test
+    fun `unwatchAll cancels orphaned periodic worker on already-empty store without writing DataStore`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val dispatcher = UnconfinedTestDispatcher(testScheduler)
+            val (store, countingDataStore) = newCountingStore(this, "orphan-empty-cleanup")
+            val token = "fmu1-test-token"
+            val tokenOwner = token.sha256Hex()
+            val scheduler = FakeWatchedMaskSyncScheduler()
+            val repo = WatchedMasksRepositoryImpl(
+                store = store,
+                tokenStorage = fakeTokenStorage(token),
+                sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+                watchSettings = FakeWatchSettings(WatchInterval.THIRTY_MINUTES),
+                syncScheduler = scheduler,
+                ioDispatcher = dispatcher,
+            )
+
+            // Case 1: Fresh store (owner unset, 0 watched masks) with an orphaned scheduled worker.
+            scheduler.schedule(WatchInterval.THIRTY_MINUTES)
+            val schedulesBeforeFresh = scheduler.scheduledIntervals.size
+            countingDataStore.resetCounts()
+
+            repo.unwatchAll(setOf("u1", "u2"))
+
+            assertEquals(0, countingDataStore.preferenceWriteCount)
+            assertEquals(schedulesBeforeFresh, scheduler.scheduledIntervals.size)
+            assertEquals(1, scheduler.cancelCalls)
+
+            // Case 2: Store owned by current account whose watched map is already empty
+            // (e.g. previous cancel failed or was interrupted).
+            store.setWatched(tokenOwner, "m1", true, 100L)
+            store.setWatched(tokenOwner, "m1", false)
+            scheduler.schedule(WatchInterval.THIRTY_MINUTES)
+            val schedulesBeforeOwnedEmpty = scheduler.scheduledIntervals.size
+            val cancelsBeforeOwnedEmpty = scheduler.cancelCalls
+            countingDataStore.resetCounts()
+
+            repo.unwatchAll(setOf("u1", "u2"))
+
+            assertEquals(0, countingDataStore.preferenceWriteCount)
+            assertEquals(schedulesBeforeOwnedEmpty, scheduler.scheduledIntervals.size)
+            assertEquals(cancelsBeforeOwnedEmpty + 1, scheduler.cancelCalls)
         }
 }
