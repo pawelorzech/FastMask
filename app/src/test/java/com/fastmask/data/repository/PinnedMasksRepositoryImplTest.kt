@@ -103,4 +103,30 @@ class PinnedMasksRepositoryImplTest {
         repo.setPinned(setOf("d1", "d2"), pinned = false)
         assertEquals(emptySet<String>(), repo.pinnedIds.first())
     }
+
+    @Test
+    fun `stale expectedGeneration does not unpin colliding ids on new account`() = runTest {
+        var token: String? = "fmu1-account-a"
+        val tokenStorage = mockk<TokenStorage> {
+            every { getToken() } answers { token }
+        }
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val genA = sessionRepo.accountGeneration
+        val repo = PinnedMasksRepositoryImpl(createStore(), tokenStorage, sessionRepo, UnconfinedTestDispatcher())
+
+        repo.setPinned(setOf("m1"), pinned = true, expectedGeneration = genA)
+        assertEquals(setOf("m1"), repo.pinnedIds.first())
+
+        // Switch to account B which also pins colliding ID "m1".
+        sessionRepo.signOut()
+        token = "fmu1-account-b"
+        sessionRepo.signIn("fmu1-account-b")
+        val genB = sessionRepo.accountGeneration
+        repo.setPinned(setOf("m1"), pinned = true, expectedGeneration = genB)
+        assertEquals(setOf("m1"), repo.pinnedIds.first())
+
+        // Delayed unpin from account A's generation must NOT unpin B's colliding mask.
+        repo.setPinned(setOf("m1"), pinned = false, expectedGeneration = genA)
+        assertEquals(setOf("m1"), repo.pinnedIds.first())
+    }
 }

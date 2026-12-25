@@ -161,6 +161,13 @@ class WorkspaceViewModel @Inject constructor(
         }
     }
 
+    fun onMaskPermanentlyDeleted(id: String) {
+        savedStateHandle.postListResult(ListResult.PermanentlyDeleted(id))
+        if (selectedEmailId == id) {
+            clearDetail()
+        }
+    }
+
     fun onMaskRotated(notice: RotationNotice) {
         savedStateHandle.postRotationNotice(notice)
         selectEmail(notice.newEmailId)

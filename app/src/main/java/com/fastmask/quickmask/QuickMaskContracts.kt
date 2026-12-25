@@ -7,8 +7,8 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import com.fastmask.MainActivity
+import com.fastmask.core.PersistedTokenStore
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -185,10 +185,10 @@ internal sealed interface PendingQuickMaskPayload {
  */
 @Singleton
 class QuickMaskNonceStore internal constructor(
-    private val prefs: SharedPreferences?,
-    private val maxEntries: Int = MAX_PENDING_NONCES,
-    private val ttlMs: Long = NONCE_TTL_MS,
-    private val nowMs: () -> Long = { System.currentTimeMillis() },
+    prefs: SharedPreferences?,
+    maxEntries: Int = MAX_PENDING_NONCES,
+    ttlMs: Long = NONCE_TTL_MS,
+    nowMs: () -> Long = { System.currentTimeMillis() },
 ) {
     @Inject
     constructor(@ApplicationContext context: Context) : this(
@@ -206,94 +206,27 @@ class QuickMaskNonceStore internal constructor(
         nowMs = nowMs,
     )
 
-    private val lock = Any()
-    private val nonces = LinkedHashMap<String, Long>(maxEntries)
-    private var loaded = prefs == null
+    private val store = PersistedTokenStore(
+        prefs = prefs,
+        maxEntries = maxEntries,
+        nowMs = nowMs,
+        codec = LongCodec,
+        issuedAtMs = { it },
+        isExpired = { issuedAt, now -> now - issuedAt >= ttlMs },
+    )
 
-    fun issue(): String = synchronized(lock) {
-        ensureLoadedLocked()
-        val now = nowMs()
-        val removed = pruneExpiredLocked(now)
-        val nonce = UUID.randomUUID().toString()
-        nonces[nonce] = now
-        while (nonces.size > maxEntries) {
-            val eldest = nonces.keys.iterator()
-            val evicted = eldest.next()
-            eldest.remove()
-            removed.add(evicted)
-        }
-        prefs?.edit()?.apply {
-            for (key in removed) remove(key)
-            putLong(nonce, now)
-            apply()
-        }
-        nonce
-    }
+    fun issue(): String = store.issue { now -> now }
 
-    fun contains(nonce: String?): Boolean {
-        if (nonce.isNullOrBlank()) return false
-        return synchronized(lock) {
-            ensureLoadedLocked()
-            val removed = pruneExpiredLocked(nowMs())
-            persistRemovalsLocked(removed)
-            nonces.containsKey(nonce)
-        }
-    }
+    fun contains(nonce: String?): Boolean = store.contains(nonce)
 
-    fun consume(nonce: String?): Boolean {
-        if (nonce.isNullOrBlank()) return false
-        return synchronized(lock) {
-            ensureLoadedLocked()
-            val removed = pruneExpiredLocked(nowMs())
-            val existed = nonces.remove(nonce) != null
-            if (existed) removed.add(nonce)
-            persistRemovalsLocked(removed)
-            existed
-        }
-    }
+    fun consume(nonce: String?): Boolean = store.consumeIf(nonce)
 
-    private fun ensureLoadedLocked() {
-        if (loaded) return
-        loaded = true
-        val stored = prefs?.all ?: return
-        val entries = stored.entries
-            .mapNotNull { (key, value) ->
-                val issuedAt = value as? Long ?: return@mapNotNull null
-                key to issuedAt
-            }
-            .sortedBy { it.second }
-        for ((key, issuedAt) in entries) {
-            nonces[key] = issuedAt
+    private object LongCodec : PersistedTokenStore.Codec<Long> {
+        override fun write(editor: SharedPreferences.Editor, key: String, value: Long) {
+            editor.putLong(key, value)
         }
-        val evicted = mutableListOf<String>()
-        while (nonces.size > maxEntries) {
-            val eldest = nonces.keys.iterator()
-            val key = eldest.next()
-            eldest.remove()
-            evicted.add(key)
-        }
-        persistRemovalsLocked(evicted)
-    }
 
-    private fun pruneExpiredLocked(now: Long): MutableList<String> {
-        val removed = mutableListOf<String>()
-        val iterator = nonces.entries.iterator()
-        while (iterator.hasNext()) {
-            val entry = iterator.next()
-            if (now - entry.value >= ttlMs) {
-                removed.add(entry.key)
-                iterator.remove()
-            }
-        }
-        return removed
-    }
-
-    private fun persistRemovalsLocked(removed: List<String>) {
-        if (removed.isEmpty()) return
-        prefs?.edit()?.apply {
-            for (key in removed) remove(key)
-            apply()
-        }
+        override fun read(raw: Any?): Long? = raw as? Long
     }
 
     internal companion object {

@@ -986,4 +986,110 @@ class MaskHygieneBottomSheetUiTest {
             composeRule.mainClock.autoAdvance = true
         }
     }
+
+    @Test
+    fun hygieneSheetPendingBucketBulkDeleteConfirmsDestroysAndShowsNoUndoSnackbar() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("p1", email = "pending1@fastmail.com", state = EmailState.PENDING, forDomain = "one.com", createdAt = now.minusSeconds(10 * 86_400L)),
+                mask("p2", email = "pending2@fastmail.com", state = EmailState.PENDING, forDomain = "two.com", createdAt = now.minusSeconds(5 * 86_400L)),
+            ),
+        )
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = FakeSessionRepository(),
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = Dispatchers.Unconfined,
+        ).apply {
+            clockMillis = { now.toEpochMilli() }
+        }
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListScreen(
+                    onNavigateToCreate = {},
+                    onNavigateToDetail = {},
+                    onNavigateToSettings = {},
+                    onSignInFromBanner = {},
+                    onReauthenticate = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("hygiene_audit_action").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_select_all").performClick()
+        composeRule.onNodeWithTag("hygiene_bulk_delete").assertIsDisplayed().performClick()
+
+        // Destructive confirmation dialog appears with plural count.
+        composeRule.onNodeWithText("Delete 2 masks permanently?").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.email_detail_destroy_confirm)).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(1, repo.batchDestroyCalls)
+        assertEquals(setOf("p1", "p2"), repo.lastBatchDestroyIds?.toSet())
+        composeRule.onNodeWithTag("hygiene_empty_bucket").assertIsDisplayed()
+        composeRule.onNode(
+            hasText("2 masks deleted permanently") and hasAnyAncestor(hasTestTag("hygiene_snackbar_host")),
+        ).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.list_undo)).assertDoesNotExist()
+    }
+
+    @Test
+    fun hygieneSheetHidesBulkDeleteWhenSelectedMaskHasReceivedMailAndDisablesWhenOfflineOrLocked() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val masks = listOf(
+            mask("p1", email = "pending@fastmail.com", state = EmailState.PENDING, forDomain = "pending.com", createdAt = now.minusSeconds(10 * 86_400L), lastMessageAt = null),
+            mask("u1", email = "used@fastmail.com", state = EmailState.ENABLED, forDomain = null, description = null, createdAt = now.minusSeconds(5 * 86_400L), lastMessageAt = now.minusSeconds(3_600L)),
+        )
+        val report = MaskHygieneAnalyzer.analyze(masks, now)
+        var offline by mutableStateOf(false)
+        var pendingIds by mutableStateOf(emptySet<String>())
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskHygieneSheetContent(
+                    report = report,
+                    isBulkUpdating = false,
+                    isOffline = offline,
+                    pendingMutationIds = pendingIds,
+                    onOpenMask = {},
+                    onBulkDisable = {},
+                    onBulkArchive = {},
+                    onBulkDelete = {},
+                    onClose = {},
+                )
+            }
+        }
+
+        // Pending mask with lastMessageAt == null shows Delete enabled.
+        composeRule.onNodeWithTag("hygiene_checkbox_p1").performClick()
+        composeRule.onNodeWithTag("hygiene_bulk_delete").assertIsDisplayed()
+
+        // PendingMutationLock disables Delete.
+        pendingIds = setOf("p1")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_bulk_delete").assertIsNotEnabled()
+
+        // Offline disables Delete.
+        pendingIds = emptySet()
+        offline = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_bulk_delete").assertIsNotEnabled()
+
+        // Switching to Unlabeled mask with lastMessageAt != null hides Delete.
+        offline = false
+        composeRule.onNodeWithTag("hygiene_bucket_unlabeled").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_checkbox_u1").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_bulk_delete").assertDoesNotExist()
+    }
 }

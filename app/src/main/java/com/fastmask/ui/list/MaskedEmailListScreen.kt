@@ -166,6 +166,7 @@ fun MaskedEmailListScreen(
     val onBulkDisable = remember(viewModel) { viewModel::bulkDisableSelected }
     val onBulkDisableMasks = remember(viewModel) { viewModel::bulkDisableMasks }
     val onBulkArchiveMasks = remember(viewModel) { viewModel::bulkArchiveMasks }
+    val onBulkDeleteMasks = remember(viewModel) { viewModel::bulkDestroyMasks }
     val onBulkArchiveSelected = remember(viewModel) { viewModel::bulkArchiveSelected }
     val onBulkRequestArchive = remember(viewModel, dialogsAndTutorial) {
         {
@@ -297,6 +298,7 @@ fun MaskedEmailListScreen(
                 onBulkRequestArchive = onBulkRequestArchive,
                 onBulkDisableMasks = onBulkDisableMasks,
                 onBulkArchiveMasks = onBulkArchiveMasks,
+                onBulkDeleteMasks = onBulkDeleteMasks,
             ),
             chromeActions = ListChromeActions(
                 onReauthenticate = onReauthenticate,

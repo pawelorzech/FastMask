@@ -77,6 +77,7 @@ internal data class ListSelectionActions(
     val onBulkRequestArchive: (() -> Unit)? = null,
     val onBulkDisableMasks: ((Set<String>) -> Unit)? = null,
     val onBulkArchiveMasks: ((Set<String>) -> Unit)? = null,
+    val onBulkDeleteMasks: ((Set<String>) -> Unit)? = null,
 )
 
 @Immutable

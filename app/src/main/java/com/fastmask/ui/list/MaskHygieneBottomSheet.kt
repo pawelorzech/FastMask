@@ -29,12 +29,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -61,11 +62,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -116,6 +121,7 @@ internal fun MaskHygieneBottomSheet(
     onOpenMask: (MaskedEmail) -> Unit,
     onBulkDisable: (Set<String>) -> Unit,
     onBulkArchive: (Set<String>) -> Unit,
+    onBulkDelete: (Set<String>) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
@@ -135,6 +141,7 @@ internal fun MaskHygieneBottomSheet(
             onOpenMask = onOpenMask,
             onBulkDisable = onBulkDisable,
             onBulkArchive = onBulkArchive,
+            onBulkDelete = onBulkDelete,
             onClose = onDismiss,
         )
     }
@@ -151,6 +158,7 @@ internal fun MaskHygieneSheetContent(
     onBulkArchive: (Set<String>) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onBulkDelete: (Set<String>) -> Unit = {},
     selectedBucket: MaskHygieneBucket? = null,
     onSelectBucket: ((MaskHygieneBucket) -> Unit)? = null,
     snackbarHostState: SnackbarHostState? = null,
@@ -177,6 +185,7 @@ internal fun MaskHygieneSheetContent(
 
     var selectedIds by rememberSaveable { mutableStateOf(emptySet<String>()) }
     var showArchiveConfirm by rememberSaveable { mutableStateOf(false) }
+    var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     var lastActiveBucketName by rememberSaveable { mutableStateOf(activeBucket.name) }
 
     LaunchedEffect(activeBucket) {
@@ -184,6 +193,7 @@ internal fun MaskHygieneSheetContent(
             lastActiveBucketName = activeBucket.name
             selectedIds = emptySet()
             showArchiveConfirm = false
+            showDeleteConfirm = false
         }
     }
 
@@ -213,8 +223,17 @@ internal fun MaskHygieneSheetContent(
     val hasActiveArchivable = remember(selectedMasks) {
         selectedMasks.any { it.state.isActive }
     }
+    val allSelectedDeletable = remember(selectedMasks) {
+        selectedMasks.isNotEmpty() && selectedMasks.all { it.lastMessageAt == null }
+    }
+    val canDeletePermanently = remember(selectedMasks, allSelectedDeletable, pendingMutationIds) {
+        allSelectedDeletable && selectedMasks.none { it.id in pendingMutationIds }
+    }
     LaunchedEffect(canArchive, hasActiveArchivable, isOffline) {
         if (!canArchive || !hasActiveArchivable || isOffline) showArchiveConfirm = false
+    }
+    LaunchedEffect(canDeletePermanently, isOffline) {
+        if (!canDeletePermanently || isOffline) showDeleteConfirm = false
     }
 
     val closeLabel = stringResource(R.string.action_close)
@@ -291,6 +310,7 @@ internal fun MaskHygieneSheetContent(
                             }
                             selectedIds = emptySet()
                             showArchiveConfirm = false
+                            showDeleteConfirm = false
                         }
                     },
                     label = { Text(chipLabel, maxLines = 1, softWrap = false) },
@@ -509,6 +529,8 @@ internal fun MaskHygieneSheetContent(
             HygieneBulkFooter(
                 canDisable = canDisable,
                 canArchive = canArchive,
+                showDelete = allSelectedDeletable,
+                canDelete = canDeletePermanently,
                 isUpdating = isBulkUpdating,
                 isOffline = isOffline,
                 onDisable = {
@@ -525,6 +547,11 @@ internal fun MaskHygieneSheetContent(
                         } else {
                             onBulkArchive(targetIds)
                         }
+                    }
+                },
+                onRequestDelete = {
+                    if (canDeletePermanently && !isOffline) {
+                        showDeleteConfirm = true
                     }
                 },
             )
@@ -548,6 +575,28 @@ internal fun MaskHygieneSheetContent(
                     }
                 },
                 onDismiss = { showArchiveConfirm = false },
+            )
+        }
+    }
+
+    if (showDeleteConfirm && activeSelectedIds.isNotEmpty() && canDeletePermanently && !isOffline) {
+        val deleteCount = selectedMasks.size
+        if (deleteCount > 0) {
+            ConfirmDialog(
+                icon = Icons.Filled.Delete,
+                title = pluralStringResource(R.plurals.list_bulk_destroy_dialog_title, deleteCount, deleteCount),
+                message = stringResource(R.string.list_bulk_destroy_dialog_message),
+                confirmText = stringResource(R.string.email_detail_destroy_confirm),
+                dismissText = stringResource(R.string.action_cancel),
+                destructive = true,
+                onConfirm = {
+                    showDeleteConfirm = false
+                    val targetIds = selectedIds.filterTo(LinkedHashSet()) { it in activeBucketIds }
+                    if (targetIds.isNotEmpty()) {
+                        onBulkDelete(targetIds)
+                    }
+                },
+                onDismiss = { showDeleteConfirm = false },
             )
         }
     }
@@ -636,16 +685,21 @@ private fun HygieneMaskRow(
 private fun HygieneBulkFooter(
     canDisable: Boolean,
     canArchive: Boolean,
+    showDelete: Boolean,
+    canDelete: Boolean,
     isUpdating: Boolean,
     isOffline: Boolean,
     onDisable: () -> Unit,
     onRequestArchive: () -> Unit,
+    onRequestDelete: () -> Unit,
 ) {
     val disableText = stringResource(R.string.list_bulk_disable)
     val archiveText = stringResource(R.string.email_detail_delete_confirm)
+    val deleteText = stringResource(R.string.list_bulk_delete)
     val workingDescription = stringResource(R.string.state_working)
     val disableEnabled = canDisable && !isUpdating && !isOffline
     val archiveEnabled = canArchive && !isUpdating && !isOffline
+    val deleteEnabled = canDelete && !isUpdating && !isOffline
 
     Surface(
         modifier = Modifier
@@ -677,53 +731,114 @@ private fun HygieneBulkFooter(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(
-                    onClick = onDisable,
+                HygieneFooterAction(
+                    icon = Icons.Filled.Block,
+                    label = disableText,
                     enabled = disableEnabled,
+                    isUpdating = isUpdating,
+                    workingDescription = workingDescription,
+                    containerColor = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    onClick = onDisable,
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("hygiene_bulk_disable")
-                        .semantics {
-                            contentDescription = disableText
-                            if (isUpdating) stateDescription = workingDescription
-                        },
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Block,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(disableText, maxLines = 1, softWrap = false)
-                }
+                        .weight(1f)
+                        .testTag("hygiene_bulk_disable"),
+                )
 
-                TextButton(
-                    onClick = onRequestArchive,
+                HygieneFooterAction(
+                    icon = Icons.Filled.Archive,
+                    label = archiveText,
                     enabled = archiveEnabled,
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
+                    isUpdating = isUpdating,
+                    workingDescription = workingDescription,
+                    containerColor = Color.Transparent,
+                    contentColor = if (showDelete) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
+                    onClick = onRequestArchive,
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("hygiene_bulk_archive")
-                        .semantics {
-                            contentDescription = archiveText
-                            if (isUpdating) stateDescription = workingDescription
+                        .weight(1f)
+                        .testTag("hygiene_bulk_archive"),
+                )
+
+                if (showDelete) {
+                    HygieneFooterAction(
+                        icon = Icons.Filled.Delete,
+                        label = deleteText,
+                        enabled = deleteEnabled,
+                        isUpdating = isUpdating,
+                        workingDescription = workingDescription,
+                        containerColor = if (deleteEnabled) {
+                            MaterialTheme.colorScheme.errorContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                         },
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Archive,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
+                        contentColor = MaterialTheme.colorScheme.error,
+                        onClick = onRequestDelete,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("hygiene_bulk_delete"),
                     )
-                    Spacer(Modifier.width(6.dp))
-                    Text(archiveText, maxLines = 1, softWrap = false)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HygieneFooterAction(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    isUpdating: Boolean,
+    workingDescription: String,
+    containerColor: Color,
+    contentColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val effectiveContentColor = if (enabled) {
+        contentColor
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    }
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = containerColor,
+        contentColor = effectiveContentColor,
+        modifier = modifier
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {
+                contentDescription = label
+                if (isUpdating) stateDescription = workingDescription
+            },
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

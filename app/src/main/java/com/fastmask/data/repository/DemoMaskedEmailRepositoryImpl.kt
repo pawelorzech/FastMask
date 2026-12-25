@@ -158,6 +158,32 @@ class DemoMaskedEmailRepositoryImpl @Inject constructor() : MaskedEmailRepositor
         }
     }
 
+    override suspend fun destroyMaskedEmails(ids: Collection<String>): Result<BatchMutationResult> {
+        val uniqueIds = ids.toCollection(LinkedHashSet())
+        if (uniqueIds.isEmpty()) {
+            return Result.success(BatchMutationResult(emptySet(), emptySet()))
+        }
+        var succeededIds: Set<String> = emptySet()
+        state.update { current ->
+            val found = LinkedHashSet<String>()
+            val next = current.filter { mask ->
+                if (mask.id in uniqueIds) {
+                    found += mask.id
+                    false
+                } else {
+                    true
+                }
+            }
+            succeededIds = found
+            next
+        }
+        val failedIds = uniqueIds.filterTo(LinkedHashSet()) { it !in succeededIds }
+        if (succeededIds.isNotEmpty()) {
+            emitChange(MaskedEmailChange.BatchDestroyed(succeededIds))
+        }
+        return Result.success(BatchMutationResult(succeededIds = succeededIds, failedIds = failedIds))
+    }
+
     private suspend fun updateInPlace(
         id: String,
         transform: (MaskedEmail) -> MaskedEmail,
