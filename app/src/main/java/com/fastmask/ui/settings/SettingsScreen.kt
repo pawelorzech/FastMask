@@ -228,6 +228,7 @@ internal fun SettingsContent(
                     isPro = state.isPro,
                     accent = state.accent,
                     selectedLanguage = state.selectedLanguage,
+                    rowTapAction = state.rowTapAction,
                     swipeStartToEnd = state.swipeStartToEnd,
                     swipeEndToStart = state.swipeEndToStart,
                     snackbarHostState = snackbarHostState,

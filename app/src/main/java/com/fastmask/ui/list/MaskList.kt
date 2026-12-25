@@ -31,6 +31,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.components.expressive.SectionHeader
@@ -45,6 +46,7 @@ internal data class MaskListState(
     val pendingMutationIds: Set<String> = emptySet(),
     val selectedIds: Set<String>,
     val isSelectionMode: Boolean,
+    val rowTapAction: RowTapAction = RowTapAction.DEFAULT,
     val swipeStartToEnd: SwipeAction,
     val swipeEndToStart: SwipeAction,
     val appliedSearchQuery: String,
@@ -166,6 +168,7 @@ internal fun MaskList(
                     val isChecked = email.id in state.selectedIds
                     val selectionMode = state.isSelectionMode
                     val sectionSize = section.items.size
+                    val effectiveRowTapAction = if (inPane) RowTapAction.OPEN_DETAILS else state.rowTapAction
                     SwipeableMaskRow(
                         email = email,
                         index = index,
@@ -175,6 +178,7 @@ internal fun MaskList(
                         isPending = isPending,
                         swipeStartToEnd = state.swipeStartToEnd,
                         swipeEndToStart = state.swipeEndToStart,
+                        onCopy = onRowCopy,
                         onTogglePin = onRowTogglePin,
                         onToggleState = onRowToggleState,
                         onRequestArchive = onRowRequestArchive,
@@ -191,6 +195,7 @@ internal fun MaskList(
                             isChecked = isChecked,
                             isPinned = isPinned,
                             isPending = isPending,
+                            rowTapAction = effectiveRowTapAction,
                             onOpen = onRowOpen,
                             onCopy = onRowCopy,
                             onLongClick = onRowLongClick,

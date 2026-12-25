@@ -5,7 +5,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -32,5 +34,14 @@ class SettingsDataStoreWidgetTest {
         SettingsDataStore(context).setShowAddresses(true)
 
         assertTrue(SettingsDataStore(context).showAddresses.first())
+    }
+
+    @Test
+    fun widgetPreviewFingerprintIsNullUntilSavedAndPersists() = runTest {
+        assertNull(SettingsDataStore(context).widgetPreviewFingerprint())
+
+        SettingsDataStore(context).setWidgetPreviewFingerprint("48|en-US")
+
+        assertEquals("48|en-US", SettingsDataStore(context).widgetPreviewFingerprint())
     }
 }

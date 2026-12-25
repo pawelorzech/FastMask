@@ -16,9 +16,12 @@ import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.data.repository.WatchedMasksRepositoryImpl
 import com.fastmask.data.session.SessionRepositoryImpl
 import com.fastmask.data.session.SessionStore
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.PinnedMasksRepository
+import com.fastmask.domain.repository.SwipeActionSetting
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeSwipeActionSetting
 import com.fastmask.testutil.FakeWatchSettings
@@ -82,7 +85,7 @@ class MaskedEmailListViewModelTest {
         sortSetting: FakeMaskSortSetting = FakeMaskSortSetting(),
         pinnedRepo: FakePinnedMasksRepository = FakePinnedMasksRepository(),
         watchedRepo: com.fastmask.testutil.FakeWatchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
-        swipeSetting: FakeSwipeActionSetting = FakeSwipeActionSetting(),
+        swipeSetting: SwipeActionSetting = FakeSwipeActionSetting(),
         defaultDispatcher: CoroutineDispatcher = mainDispatcherRule.dispatcher,
     ) = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, watchedRepo, swipeSetting, savedStateHandle, defaultDispatcher)
 
@@ -2711,5 +2714,27 @@ class MaskedEmailListViewModelTest {
             ),
             session.accountOnboarding.value,
         )
+    }
+
+    @Test
+    fun `rowTapAction starts as OPEN_DETAILS while setting load is delayed`() = runTest {
+        val storedAction = CompletableDeferred<RowTapAction>()
+        val delayedSetting = object : SwipeActionSetting {
+            override val rowTapAction = kotlinx.coroutines.flow.flow { emit(storedAction.await()) }
+            override val swipeStartToEnd = flowOf(SwipeAction.DEFAULT_START_TO_END)
+            override val swipeEndToStart = flowOf(SwipeAction.DEFAULT_END_TO_START)
+            override suspend fun setRowTapAction(action: RowTapAction) = Unit
+            override suspend fun setSwipeStartToEnd(action: SwipeAction) = Unit
+            override suspend fun setSwipeEndToStart(action: SwipeAction) = Unit
+        }
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val viewModel = vm(repo, swipeSetting = delayedSetting)
+        runCurrent()
+
+        assertEquals(RowTapAction.OPEN_DETAILS, viewModel.uiState.value.rowTapAction)
+
+        storedAction.complete(RowTapAction.COPY_EMAIL)
+        advanceUntilIdle()
+        assertEquals(RowTapAction.COPY_EMAIL, viewModel.uiState.value.rowTapAction)
     }
 }
