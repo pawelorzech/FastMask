@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">نسخ الإعدادات احتياطيًا</string>
+    <string name="settings_backup_description">حفظ التفضيلات والعناصر المثبتة والمراقبة بشكل مشفر</string>
+    <string name="settings_restore_title">استعادة الإعدادات</string>
+    <string name="settings_restore_description">الاستيراد من ملف نسخ احتياطي مشفر</string>
+    <string name="backup_passphrase_dialog_title">نسخ الإعدادات احتياطيًا</string>
+    <string name="backup_passphrase_dialog_message">اختر عبارة مرور من 8 أحرف على الأقل لتشفير نسختك الاحتياطية. لا يمكن لـ FastMask استعادة عبارة مرور منسية.</string>
+    <string name="backup_passphrase_label">عبارة المرور</string>
+    <string name="backup_passphrase_confirm_label">تأكيد عبارة المرور</string>
+    <string name="backup_passphrase_show">إظهار عبارة المرور</string>
+    <string name="backup_passphrase_hide">إخفاء عبارة المرور</string>
+    <string name="backup_passphrase_error_short">يجب أن تتكون عبارة المرور من 8 أحرف على الأقل</string>
+    <string name="backup_passphrase_error_mismatch">عبارتا المرور غير متطابقتين</string>
+    <string name="backup_passphrase_continue">اختيار الموقع</string>
+    <string name="backup_saved_snackbar">تم حفظ النسخة الاحتياطية المشفرة</string>
+    <string name="backup_failed_snackbar">تعذر حفظ النسخة الاحتياطية المشفرة</string>
+    <string name="restore_passphrase_dialog_title">فتح النسخة الاحتياطية المشفرة</string>
+    <string name="restore_passphrase_dialog_message">أدخل عبارة المرور المستخدمة لتشفير ملف النسخة الاحتياطية هذا.</string>
+    <string name="restore_passphrase_unlock">فتح</string>
+    <string name="restore_error_wrong_passphrase">عبارة المرور غير صحيحة أو ملف النسخة الاحتياطية تالف</string>
+    <string name="restore_error_invalid_file">الملف المحدد ليس نسخة احتياطية صالحة من FastMask</string>
+    <string name="restore_error_read_failed">تعذرت قراءة ملف النسخة الاحتياطية المحدد</string>
+    <string name="restore_error_failed">تعذرت استعادة الإعدادات من النسخة الاحتياطية</string>
+    <string name="restore_completed_snackbar">تمت استعادة الإعدادات</string>
+    <string name="restore_sheet_title">استعادة النسخة الاحتياطية المشفرة</string>
+    <string name="restore_sheet_subtitle">%1$s · %2$s</string>
+    <string name="restore_summary_pinned">%1$d مثبتة</string>
+    <string name="restore_summary_watched">%1$d مراقبة</string>
+    <string name="restore_summary_preferences">%1$d تفضيلات</string>
+    <string name="restore_mode_merge_title">الدمج مع الحالي</string>
+    <string name="restore_mode_merge_description">الاحتفاظ بالعناصر المثبتة والمراقبة الحالية وإضافة عناصر هذه النسخة الاحتياطية.</string>
+    <string name="restore_mode_replace_title">استبدال الحالي</string>
+    <string name="restore_mode_replace_description">استبدال العناصر المثبتة والمراقبة والتفضيلات المحلية بهذه النسخة الاحتياطية.</string>
+    <string name="restore_different_account_title">حساب Fastmail مختلف</string>
+    <string name="restore_different_account_message">تنتمي هذه النسخة الاحتياطية إلى حساب Fastmail مختلف. لن تتم استعادة الأقنعة المثبتة والمراقبة، ولكن لا يزال بإمكانك استعادة التفضيلات العامة.</string>
+    <string name="restore_api_token_notice">لا يتم تخزين رموز API أبدًا في النسخ الاحتياطية. يظل تسجيل دخولك الحالي نشطًا.</string>
+    <string name="restore_action_confirm">استعادة</string>
+    <string name="restore_action_preferences_only">استعادة التفضيلات</string>
+</resources>

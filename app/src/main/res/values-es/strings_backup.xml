@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">Respaldar ajustes</string>
+    <string name="settings_backup_description">Guarda preferencias, fijados y vigilados cifrados</string>
+    <string name="settings_restore_title">Restaurar ajustes</string>
+    <string name="settings_restore_description">Importa desde un archivo de respaldo cifrado</string>
+    <string name="backup_passphrase_dialog_title">Respaldar ajustes</string>
+    <string name="backup_passphrase_dialog_message">Elige una frase de contraseña de al menos 8 caracteres para cifrar el respaldo. FastMask no puede recuperar una frase olvidada.</string>
+    <string name="backup_passphrase_label">Frase de contraseña</string>
+    <string name="backup_passphrase_confirm_label">Confirmar frase de contraseña</string>
+    <string name="backup_passphrase_show">Mostrar frase de contraseña</string>
+    <string name="backup_passphrase_hide">Ocultar frase de contraseña</string>
+    <string name="backup_passphrase_error_short">La frase de contraseña debe tener al menos 8 caracteres</string>
+    <string name="backup_passphrase_error_mismatch">Las frases de contraseña no coinciden</string>
+    <string name="backup_passphrase_continue">Elegir ubicación</string>
+    <string name="backup_saved_snackbar">Respaldo cifrado guardado</string>
+    <string name="backup_failed_snackbar">No se pudo guardar el respaldo cifrado</string>
+    <string name="restore_passphrase_dialog_title">Desbloquear respaldo cifrado</string>
+    <string name="restore_passphrase_dialog_message">Introduce la frase de contraseña usada para cifrar este archivo de respaldo.</string>
+    <string name="restore_passphrase_unlock">Desbloquear</string>
+    <string name="restore_error_wrong_passphrase">Frase de contraseña incorrecta o archivo de respaldo dañado</string>
+    <string name="restore_error_invalid_file">El archivo seleccionado no es un respaldo válido de FastMask</string>
+    <string name="restore_error_read_failed">No se pudo leer el archivo de respaldo seleccionado</string>
+    <string name="restore_error_failed">No se pudieron restaurar los ajustes desde el respaldo</string>
+    <string name="restore_completed_snackbar">Ajustes restaurados</string>
+    <string name="restore_sheet_title">Restaurar respaldo cifrado</string>
+    <string name="restore_sheet_subtitle">%1$s · %2$s</string>
+    <string name="restore_summary_pinned">%1$d fijados</string>
+    <string name="restore_summary_watched">%1$d vigilados</string>
+    <string name="restore_summary_preferences">%1$d preferencias</string>
+    <string name="restore_mode_merge_title">Combinar con los actuales</string>
+    <string name="restore_mode_merge_description">Mantén los fijados y vigilados actuales y añade los elementos de este respaldo.</string>
+    <string name="restore_mode_replace_title">Reemplazar actuales</string>
+    <string name="restore_mode_replace_description">Sobrescribe los fijados, vigilados y preferencias locales con este respaldo.</string>
+    <string name="restore_different_account_title">Cuenta de Fastmail diferente</string>
+    <string name="restore_different_account_message">Este respaldo pertenece a otra cuenta de Fastmail. No se restaurarán las máscaras fijadas ni vigiladas, pero aún puedes restaurar las preferencias generales.</string>
+    <string name="restore_api_token_notice">Los tokens de API nunca se guardan en los respaldos. Tu sesión actual permanece activa.</string>
+    <string name="restore_action_confirm">Restaurar</string>
+    <string name="restore_action_preferences_only">Restaurar preferencias</string>
+</resources>

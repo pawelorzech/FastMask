@@ -13,12 +13,14 @@ import com.fastmask.data.local.WatchedMasksStore
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.domain.model.AccountOnboardingState
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.ACCOUNT_OWNER_PREFIX
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SessionSnapshot
 import com.fastmask.domain.repository.WatchedMaskAlertNotifier
 import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.domain.repository.WidgetSetting
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,7 +58,7 @@ class SessionRepositoryImpl @Inject constructor(
 
     override fun accountOwnerFor(token: String): String? {
         val binding = _accountBinding ?: return null
-        return binding.owner.takeIf { binding.tokenFingerprint == token.sha256Hex() }
+        return binding.owner.takeIf { binding.covers(token.sha256Hex()) }
     }
     private var loaded = false
     private val _session = MutableStateFlow(Session.SIGNED_OUT)
@@ -118,7 +120,7 @@ class SessionRepositoryImpl @Inject constructor(
             _accountBinding = if (token != null) {
                 val expectedFingerprint = token.sha256Hex()
                 runSuspendCatching { store.accountBinding() }.getOrNull()
-                    ?.takeIf { it.tokenFingerprint == expectedFingerprint }
+                    ?.takeIf { it.covers(expectedFingerprint) }
             } else {
                 null
             }
@@ -153,36 +155,60 @@ class SessionRepositoryImpl @Inject constructor(
                     newOwner != null &&
                     previousToken != null &&
                     previousBinding != null &&
-                    previousBinding.tokenFingerprint == previousToken.sha256Hex() &&
+                    previousBinding.covers(previousToken.sha256Hex()) &&
                     previousBinding.owner == newOwner
 
-                if (!isSameAccount) {
-                    // Invalidate any previous owner binding before switching the token so a crash
-                    // or cache-clear failure can never leave the new token paired with the old owner.
-                    _accountBinding = null
-                    if (previousBinding != null) {
-                        store.setAccountBinding(null)
+                // Once the token starts changing, a cancelled caller must not leave it unbound.
+                withContext(NonCancellable) {
+                    val loadedBinding = _accountBinding
+                    if (!isSameAccount) {
+                        // Invalidate any previous owner binding before switching the token so a crash
+                        // or cache-clear failure can never leave the new token paired with the old owner.
+                        _accountBinding = null
+                        if (previousBinding != null) {
+                            store.setAccountBinding(null)
+                        }
+                    } else if (previousToken != null && previousBinding != null) {
+                        // Same account: accept both tokens until the new one is committed, so a
+                        // process death in between keeps pins and watches.
+                        val rotating = AccountOwnerBinding(
+                            owner = previousBinding.owner,
+                            tokenFingerprint = previousToken.sha256Hex(),
+                            pendingTokenFingerprint = token.sha256Hex(),
+                        )
+                        store.setAccountBinding(rotating)
+                        _accountBinding = rotating
                     }
-                }
 
-                // Token first (before clearing caches/ending demo): if saveToken() fails, the
-                // previous account's caches stay intact; if clearing caches or endDemo() fails,
-                // the new token is stored without any prior account's owner binding.
-                tokenStorage.saveToken(token)
-                // Cleared when switching accounts, leaving demo mode, or when no valid prior
-                // token-bound owner is known (fail-closed for legacy installs, missing tokens,
-                // mismatched bindings, or unreadable preferences), while same-account token
-                // rotation preserves pins, Watch alerts, offline cache, and widget visibility.
-                if (!isSameAccount) {
-                    clearAccountCaches()
+                    // Token first (before clearing caches/ending demo): if saveToken() fails, the
+                    // previous account's caches and owner binding stay intact; if clearing caches or
+                    // the final write fails, the new token is stored without another account's owner.
+                    try {
+                        tokenStorage.saveToken(token)
+                    } catch (failure: Throwable) {
+                        if (previousBinding != null) {
+                            runSuspendCatching { store.setAccountBinding(previousBinding) }
+                        }
+                        _accountBinding = loadedBinding
+                        throw failure
+                    }
+                    // Cleared when switching accounts, leaving demo mode, or when no valid prior
+                    // token-bound owner is known (fail-closed for legacy installs, missing tokens,
+                    // mismatched bindings, or unreadable preferences), while same-account token
+                    // rotation preserves pins, Watch alerts, offline cache, and widget visibility.
+                    if (!isSameAccount) {
+                        clearAccountCaches()
+                    }
+                    // A real account ends any demo: read() checks the demo first, so a
+                    // leftover DEMO mode would boot the next cold start into it. Mode and
+                    // binding are one write.
+                    if (newBinding != null) {
+                        store.completeSignIn(newBinding)
+                    } else {
+                        store.endDemo()
+                    }
+                    _accountBinding = newBinding
                 }
-                // A real account ends any demo: read() checks the demo first, so a
-                // leftover DEMO mode would boot the next cold start into it.
-                store.endDemo()
-                if (newBinding != null) {
-                    store.setAccountBinding(newBinding)
-                }
-                _accountBinding = newBinding
                 _accountOnboarding.value = runSuspendCatching { store.accountOnboarding.first() }
                     .getOrDefault(AccountOnboardingState())
                 publish(Session.ACCOUNT)
@@ -270,6 +296,6 @@ class SessionRepositoryImpl @Inject constructor(
     }
 
     private companion object {
-        fun accountOwnerKey(accountId: String): String = "account:${accountId.sha256Hex()}"
+        fun accountOwnerKey(accountId: String): String = "$ACCOUNT_OWNER_PREFIX${accountId.sha256Hex()}"
     }
 }

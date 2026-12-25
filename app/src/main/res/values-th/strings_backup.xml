@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">สำรองข้อมูลการตั้งค่า</string>
+    <string name="settings_backup_description">บันทึกการตั้งค่า รายการปักหมุด และการติดตามแบบเข้ารหัส</string>
+    <string name="settings_restore_title">กู้คืนการตั้งค่า</string>
+    <string name="settings_restore_description">นำเข้าจากไฟล์สำรองข้อมูลที่เข้ารหัส</string>
+    <string name="backup_passphrase_dialog_title">สำรองข้อมูลการตั้งค่า</string>
+    <string name="backup_passphrase_dialog_message">ตั้งรหัสผ่านอย่างน้อย 8 ตัวอักษรเพื่อเข้ารหัสข้อมูลสำรอง FastMask ไม่สามารถกู้คืนรหัสผ่านที่ลืมได้</string>
+    <string name="backup_passphrase_label">รหัสผ่าน</string>
+    <string name="backup_passphrase_confirm_label">ยืนยันรหัสผ่าน</string>
+    <string name="backup_passphrase_show">แสดงรหัสผ่าน</string>
+    <string name="backup_passphrase_hide">ซ่อนรหัสผ่าน</string>
+    <string name="backup_passphrase_error_short">รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร</string>
+    <string name="backup_passphrase_error_mismatch">รหัสผ่านไม่ตรงกัน</string>
+    <string name="backup_passphrase_continue">เลือกตำแหน่งบันทึก</string>
+    <string name="backup_saved_snackbar">บันทึกไฟล์สำรองข้อมูลที่เข้ารหัสแล้ว</string>
+    <string name="backup_failed_snackbar">ไม่สามารถบันทึกไฟล์สำรองข้อมูลที่เข้ารหัสได้</string>
+    <string name="restore_passphrase_dialog_title">ปลดล็อกข้อมูลสำรองที่เข้ารหัส</string>
+    <string name="restore_passphrase_dialog_message">ป้อนรหัสผ่านที่ใช้เข้ารหัสไฟล์สำรองข้อมูลนี้</string>
+    <string name="restore_passphrase_unlock">ปลดล็อก</string>
+    <string name="restore_error_wrong_passphrase">รหัสผ่านไม่ถูกต้องหรือไฟล์สำรองข้อมูลเสียหาย</string>
+    <string name="restore_error_invalid_file">ไฟล์ที่เลือกไม่ใช่ไฟล์สำรองข้อมูล FastMask ที่ถูกต้อง</string>
+    <string name="restore_error_read_failed">ไม่สามารถอ่านไฟล์สำรองข้อมูลที่เลือกได้</string>
+    <string name="restore_error_failed">ไม่สามารถกู้คืนการตั้งค่าจากข้อมูลสำรองได้</string>
+    <string name="restore_completed_snackbar">กู้คืนการตั้งค่าแล้ว</string>
+    <string name="restore_sheet_title">กู้คืนข้อมูลสำรองที่เข้ารหัส</string>
+    <string name="restore_sheet_subtitle">%1$s · %2$s</string>
+    <string name="restore_summary_pinned">ปักหมุด %1$d</string>
+    <string name="restore_summary_watched">ติดตาม %1$d</string>
+    <string name="restore_summary_preferences">การตั้งค่า %1$d</string>
+    <string name="restore_mode_merge_title">ผสานกับข้อมูลปัจจุบัน</string>
+    <string name="restore_mode_merge_description">เก็บรายการปักหมุดและการติดตามที่มีอยู่ และเพิ่มรายการจากข้อมูลสำรองนี้</string>
+    <string name="restore_mode_replace_title">แทนที่ข้อมูลปัจจุบัน</string>
+    <string name="restore_mode_replace_description">เขียนทับรายการปักหมุด การติดตาม และการตั้งค่าในเครื่องด้วยข้อมูลสำรองนี้</string>
+    <string name="restore_different_account_title">บัญชี Fastmail อื่น</string>
+    <string name="restore_different_account_message">ข้อมูลสำรองนี้เป็นของบัญชี Fastmail อื่น ระบบจะไม่กู้คืนมาสก์ที่ปักหมุดและติดตาม แต่คุณยังสามารถกู้คืนการตั้งค่าทั่วไปได้</string>
+    <string name="restore_api_token_notice">โทเค็น API จะไม่ถูกจัดเก็บในข้อมูลสำรอง การลงชื่อเข้าใช้ปัจจุบันของคุณจะยังคงใช้งานได้</string>
+    <string name="restore_action_confirm">กู้คืน</string>
+    <string name="restore_action_preferences_only">กู้คืนการตั้งค่า</string>
+</resources>

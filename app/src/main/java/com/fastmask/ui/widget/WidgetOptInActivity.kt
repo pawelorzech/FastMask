@@ -50,6 +50,7 @@ import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
+import com.fastmask.domain.repository.ProRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.WidgetSetting
 import com.fastmask.quickmask.createAppLaunchIntent
@@ -154,6 +155,9 @@ class WidgetOptInActivity : ComponentActivity() {
     @Inject
     lateinit var accentSetting: AccentSetting
 
+    @Inject
+    lateinit var proRepository: ProRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -181,7 +185,9 @@ class WidgetOptInActivity : ComponentActivity() {
                 is WidgetOptInGateResult.ShowSheet -> {
                     val accountGeneration = gate.accountGeneration
                     setContent {
-                        val accent by accentSetting.accent.collectAsStateWithLifecycle(initialValue = Accent.DEFAULT)
+                        val storedAccent by accentSetting.accent.collectAsStateWithLifecycle(initialValue = Accent.DEFAULT)
+                        val proStatus by proRepository.proStatus.collectAsStateWithLifecycle()
+                        val accent = storedAccent.shownFor(proStatus)
                         var confirming by remember { mutableStateOf(false) }
                         var saveError by remember { mutableStateOf(false) }
                         var sheetVisible by remember { mutableStateOf(true) }

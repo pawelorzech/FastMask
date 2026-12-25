@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">Back up settings</string>
+    <string name="settings_backup_description">Save encrypted preferences, pins, and watches</string>
+    <string name="settings_restore_title">Restore settings</string>
+    <string name="settings_restore_description">Import from an encrypted backup file</string>
+    <string name="backup_passphrase_dialog_title">Back up settings</string>
+    <string name="backup_passphrase_dialog_message">Choose a passphrase of at least 8 characters to encrypt your backup. FastMask cannot recover a forgotten passphrase.</string>
+    <string name="backup_passphrase_label">Passphrase</string>
+    <string name="backup_passphrase_confirm_label">Confirm passphrase</string>
+    <string name="backup_passphrase_show">Show passphrase</string>
+    <string name="backup_passphrase_hide">Hide passphrase</string>
+    <string name="backup_passphrase_error_short">Passphrase must be at least 8 characters</string>
+    <string name="backup_passphrase_error_mismatch">Passphrases do not match</string>
+    <string name="backup_passphrase_continue">Choose location</string>
+    <string name="backup_saved_snackbar">Encrypted backup saved</string>
+    <string name="backup_failed_snackbar">Could not save encrypted backup</string>
+    <string name="restore_passphrase_dialog_title">Unlock encrypted backup</string>
+    <string name="restore_passphrase_dialog_message">Enter the passphrase used to encrypt this backup file.</string>
+    <string name="restore_passphrase_unlock">Unlock</string>
+    <string name="restore_error_wrong_passphrase">Incorrect passphrase or corrupted backup file</string>
+    <string name="restore_error_invalid_file">Selected file is not a valid FastMask backup</string>
+    <string name="restore_error_read_failed">Could not read the selected backup file</string>
+    <string name="restore_error_failed">Could not restore settings from backup</string>
+    <string name="restore_completed_snackbar">Settings restored</string>
+    <string name="restore_sheet_title">Restore encrypted backup</string>
+    <string name="restore_sheet_subtitle">%1$s · %2$s</string>
+    <string name="restore_summary_pinned">%1$d pinned</string>
+    <string name="restore_summary_watched">%1$d watched</string>
+    <string name="restore_summary_preferences">%1$d preferences</string>
+    <string name="restore_mode_merge_title">Merge with current</string>
+    <string name="restore_mode_merge_description">Keep existing pins and watches, and add items from this backup.</string>
+    <string name="restore_mode_replace_title">Replace current</string>
+    <string name="restore_mode_replace_description">Overwrite local pins, watches, and preferences with this backup.</string>
+    <string name="restore_different_account_title">Different Fastmail account</string>
+    <string name="restore_different_account_message">This backup belongs to a different Fastmail account. Pinned and watched masks will not be restored, but you can still restore general preferences.</string>
+    <string name="restore_api_token_notice">API tokens are never stored in backups. Your current sign-in stays active.</string>
+    <string name="restore_action_confirm">Restore</string>
+    <string name="restore_action_preferences_only">Restore preferences</string>
+</resources>

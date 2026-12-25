@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">Einstellungen sichern</string>
+    <string name="settings_backup_description">Verschlüsselte Einstellungen, Pins und Beobachtungen speichern</string>
+    <string name="settings_restore_title">Einstellungen wiederherstellen</string>
+    <string name="settings_restore_description">Aus einer verschlüsselten Sicherungsdatei importieren</string>
+    <string name="backup_passphrase_dialog_title">Einstellungen sichern</string>
+    <string name="backup_passphrase_dialog_message">Wähle eine Passphrase mit mindestens 8 Zeichen zum Verschlüsseln der Sicherung. FastMask kann eine vergessene Passphrase nicht wiederherstellen.</string>
+    <string name="backup_passphrase_label">Passphrase</string>
+    <string name="backup_passphrase_confirm_label">Passphrase bestätigen</string>
+    <string name="backup_passphrase_show">Passphrase anzeigen</string>
+    <string name="backup_passphrase_hide">Passphrase ausblenden</string>
+    <string name="backup_passphrase_error_short">Passphrase muss mindestens 8 Zeichen lang sein</string>
+    <string name="backup_passphrase_error_mismatch">Passphrasen stimmen nicht überein</string>
+    <string name="backup_passphrase_continue">Speicherort wählen</string>
+    <string name="backup_saved_snackbar">Verschlüsselte Sicherung gespeichert</string>
+    <string name="backup_failed_snackbar">Verschlüsselte Sicherung konnte nicht gespeichert werden</string>
+    <string name="restore_passphrase_dialog_title">Verschlüsselte Sicherung entsperren</string>
+    <string name="restore_passphrase_dialog_message">Gib die Passphrase ein, mit der diese Sicherungsdatei verschlüsselt wurde.</string>
+    <string name="restore_passphrase_unlock">Entsperren</string>
+    <string name="restore_error_wrong_passphrase">Falsche Passphrase oder beschädigte Sicherungsdatei</string>
+    <string name="restore_error_invalid_file">Die ausgewählte Datei ist keine gültige FastMask-Sicherung</string>
+    <string name="restore_error_read_failed">Die ausgewählte Sicherungsdatei konnte nicht gelesen werden</string>
+    <string name="restore_error_failed">Einstellungen konnten nicht aus der Sicherung wiederhergestellt werden</string>
+    <string name="restore_completed_snackbar">Einstellungen wiederhergestellt</string>
+    <string name="restore_sheet_title">Verschlüsselte Sicherung wiederherstellen</string>
+    <string name="restore_sheet_subtitle">%1$s · %2$s</string>
+    <string name="restore_summary_pinned">%1$d angepinnt</string>
+    <string name="restore_summary_watched">%1$d beobachtet</string>
+    <string name="restore_summary_preferences">%1$d Einstellungen</string>
+    <string name="restore_mode_merge_title">Mit aktuellen zusammenführen</string>
+    <string name="restore_mode_merge_description">Bestehende Pins und Beobachtungen behalten und Einträge aus dieser Sicherung hinzufügen.</string>
+    <string name="restore_mode_replace_title">Aktuelle ersetzen</string>
+    <string name="restore_mode_replace_description">Lokale Pins, Beobachtungen und Einstellungen durch diese Sicherung überschreiben.</string>
+    <string name="restore_different_account_title">Anderes Fastmail-Konto</string>
+    <string name="restore_different_account_message">Diese Sicherung gehört zu einem anderen Fastmail-Konto. Angepinnte und beobachtete Masken werden nicht wiederhergestellt, aber allgemeine Einstellungen können übernommen werden.</string>
+    <string name="restore_api_token_notice">API-Tokens werden niemals in Sicherungen gespeichert. Deine aktuelle Anmeldung bleibt aktiv.</string>
+    <string name="restore_action_confirm">Wiederherstellen</string>
+    <string name="restore_action_preferences_only">Einstellungen wiederherstellen</string>
+</resources>

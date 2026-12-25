@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">সেটিংস ব্যাকআপ করুন</string>
+    <string name="settings_backup_description">এনক্রিপ্ট করা পছন্দ, পিন এবং নজরদারি সংরক্ষণ করুন</string>
+    <string name="settings_restore_title">সেটিংস পুনরুদ্ধার করুন</string>
+    <string name="settings_restore_description">একটি এনক্রিপ্ট করা ব্যাকআপ ফাইল থেকে আমদানি করুন</string>
+    <string name="backup_passphrase_dialog_title">সেটিংস ব্যাকআপ করুন</string>
+    <string name="backup_passphrase_dialog_message">আপনার ব্যাকআপ এনক্রিপ্ট করতে কমপক্ষে ৮ অক্ষরের একটি পাসফ্রেজ বেছে নিন। ভুলে যাওয়া পাসফ্রেজ FastMask পুনরুদ্ধার করতে পারে না।</string>
+    <string name="backup_passphrase_label">পাসফ্রেজ</string>
+    <string name="backup_passphrase_confirm_label">পাসফ্রেজ নিশ্চিত করুন</string>
+    <string name="backup_passphrase_show">পাসফ্রেজ দেখান</string>
+    <string name="backup_passphrase_hide">পাসফ্রেজ লুকান</string>
+    <string name="backup_passphrase_error_short">পাসফ্রেজ কমপক্ষে ৮ অক্ষরের হতে হবে</string>
+    <string name="backup_passphrase_error_mismatch">পাসফ্রেজ দুটি মিলছে না</string>
+    <string name="backup_passphrase_continue">অবস্থান বেছে নিন</string>
+    <string name="backup_saved_snackbar">এনক্রিপ্ট করা ব্যাকআপ সংরক্ষিত হয়েছে</string>
+    <string name="backup_failed_snackbar">এনক্রিপ্ট করা ব্যাকআপ সংরক্ষণ করা যায়নি</string>
+    <string name="restore_passphrase_dialog_title">এনক্রিপ্ট করা ব্যাকআপ আনলক করুন</string>
+    <string name="restore_passphrase_dialog_message">এই ব্যাকআপ ফাইলটি এনক্রিপ্ট করতে ব্যবহৃত পাসফ্রেজ লিখুন।</string>
+    <string name="restore_passphrase_unlock">আনলক করুন</string>
+    <string name="restore_error_wrong_passphrase">ভুল পাসফ্রেজ অথবা ক্ষতিগ্রস্ত ব্যাকআপ ফাইল</string>
+    <string name="restore_error_invalid_file">নির্বাচিত ফাইলটি বৈধ FastMask ব্যাকআপ নয়</string>
+    <string name="restore_error_read_failed">নির্বাচিত ব্যাকআপ ফাইলটি পড়া যায়নি</string>
+    <string name="restore_error_failed">ব্যাকআপ থেকে সেটিংস পুনরুদ্ধার করা যায়নি</string>
+    <string name="restore_completed_snackbar">সেটিংস পুনরুদ্ধার করা হয়েছে</string>
+    <string name="restore_sheet_title">এনক্রিপ্ট করা ব্যাকআপ পুনরুদ্ধার করুন</string>
+    <string name="restore_sheet_subtitle">%1$s · %2$s</string>
+    <string name="restore_summary_pinned">%1$dটি পিন করা</string>
+    <string name="restore_summary_watched">%1$dটি নজরদারিতে</string>
+    <string name="restore_summary_preferences">%1$dটি পছন্দ</string>
+    <string name="restore_mode_merge_title">বর্তমানের সাথে মার্জ করুন</string>
+    <string name="restore_mode_merge_description">বিদ্যমান পিন ও নজরদারি রাখুন এবং এই ব্যাকআপের আইটেম যোগ করুন।</string>
+    <string name="restore_mode_replace_title">বর্তমানটি প্রতিস্থাপন করুন</string>
+    <string name="restore_mode_replace_description">এই ব্যাকআপ দিয়ে স্থানীয় পিন, নজরদারি এবং পছন্দ প্রতিস্থাপন করুন।</string>
+    <string name="restore_different_account_title">ভিন্ন Fastmail অ্যাকাউন্ট</string>
+    <string name="restore_different_account_message">এই ব্যাকআপটি অন্য একটি Fastmail অ্যাকাউন্টের। পিন ও নজরদারি করা মাস্ক পুনরুদ্ধার হবে না, তবে আপনি সাধারণ পছন্দগুলো পুনরুদ্ধার করতে পারবেন।</string>
+    <string name="restore_api_token_notice">ব্যাকআপে কখনোই API টোকেন সংরক্ষণ করা হয় না। আপনার বর্তমান সাইন-ইন সক্রিয় থাকবে।</string>
+    <string name="restore_action_confirm">পুনরুদ্ধার করুন</string>
+    <string name="restore_action_preferences_only">পছন্দ পুনরুদ্ধার করুন</string>
+</resources>

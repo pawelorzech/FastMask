@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">Fazer backup das configurações</string>
+    <string name="settings_backup_description">Salve preferências, fixados e monitorados criptografados</string>
+    <string name="settings_restore_title">Restaurar configurações</string>
+    <string name="settings_restore_description">Importar de um arquivo de backup criptografado</string>
+    <string name="backup_passphrase_dialog_title">Fazer backup das configurações</string>
+    <string name="backup_passphrase_dialog_message">Escolha uma frase-senha de pelo menos 8 caracteres para criptografar seu backup. O FastMask não pode recuperar uma frase-senha esquecida.</string>
+    <string name="backup_passphrase_label">Frase-senha</string>
+    <string name="backup_passphrase_confirm_label">Confirmar frase-senha</string>
+    <string name="backup_passphrase_show">Mostrar frase-senha</string>
+    <string name="backup_passphrase_hide">Ocultar frase-senha</string>
+    <string name="backup_passphrase_error_short">A frase-senha deve ter pelo menos 8 caracteres</string>
+    <string name="backup_passphrase_error_mismatch">As frases-senha não coincidem</string>
+    <string name="backup_passphrase_continue">Escolher local</string>
+    <string name="backup_saved_snackbar">Backup criptografado salvo</string>
+    <string name="backup_failed_snackbar">Não foi possível salvar o backup criptografado</string>
+    <string name="restore_passphrase_dialog_title">Desbloquear backup criptografado</string>
+    <string name="restore_passphrase_dialog_message">Digite a frase-senha usada para criptografar este arquivo de backup.</string>
+    <string name="restore_passphrase_unlock">Desbloquear</string>
+    <string name="restore_error_wrong_passphrase">Frase-senha incorreta ou arquivo de backup corrompido</string>
+    <string name="restore_error_invalid_file">O arquivo selecionado não é um backup válido do FastMask</string>
+    <string name="restore_error_read_failed">Não foi possível ler o arquivo de backup selecionado</string>
+    <string name="restore_error_failed">Não foi possível restaurar as configurações do backup</string>
+    <string name="restore_completed_snackbar">Configurações restauradas</string>
+    <string name="restore_sheet_title">Restaurar backup criptografado</string>
+    <string name="restore_sheet_subtitle">%1$s · %2$s</string>
+    <string name="restore_summary_pinned">%1$d fixados</string>
+    <string name="restore_summary_watched">%1$d monitorados</string>
+    <string name="restore_summary_preferences">%1$d preferências</string>
+    <string name="restore_mode_merge_title">Mesclar com os atuais</string>
+    <string name="restore_mode_merge_description">Mantenha os fixados e monitorados atuais e adicione os itens deste backup.</string>
+    <string name="restore_mode_replace_title">Substituir atuais</string>
+    <string name="restore_mode_replace_description">Substitua os fixados, monitorados e preferências locais por este backup.</string>
+    <string name="restore_different_account_title">Conta Fastmail diferente</string>
+    <string name="restore_different_account_message">Este backup pertence a outra conta Fastmail. Máscaras fixadas e monitoradas não serão restauradas, mas você ainda pode restaurar as preferências gerais.</string>
+    <string name="restore_api_token_notice">Tokens de API nunca são salvos em backups. Seu login atual permanece ativo.</string>
+    <string name="restore_action_confirm">Restaurar</string>
+    <string name="restore_action_preferences_only">Restaurar preferências</string>
+</resources>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">Sao lưu cài đặt</string>
+    <string name="settings_backup_description">Lưu tùy chọn, ghim và theo dõi đã mã hóa</string>
+    <string name="settings_restore_title">Khôi phục cài đặt</string>
+    <string name="settings_restore_description">Nhập từ tệp sao lưu đã mã hóa</string>
+    <string name="backup_passphrase_dialog_title">Sao lưu cài đặt</string>
+    <string name="backup_passphrase_dialog_message">Chọn cụm mật khẩu dài ít nhất 8 ký tự để mã hóa bản sao lưu. FastMask không thể khôi phục cụm mật khẩu đã quên.</string>
+    <string name="backup_passphrase_label">Cụm mật khẩu</string>
+    <string name="backup_passphrase_confirm_label">Xác nhận cụm mật khẩu</string>
+    <string name="backup_passphrase_show">Hiện cụm mật khẩu</string>
+    <string name="backup_passphrase_hide">Ẩn cụm mật khẩu</string>
+    <string name="backup_passphrase_error_short">Cụm mật khẩu phải dài ít nhất 8 ký tự</string>
+    <string name="backup_passphrase_error_mismatch">Cụm mật khẩu không khớp</string>
+    <string name="backup_passphrase_continue">Chọn vị trí</string>
+    <string name="backup_saved_snackbar">Đã lưu bản sao lưu mã hóa</string>
+    <string name="backup_failed_snackbar">Không thể lưu bản sao lưu mã hóa</string>
+    <string name="restore_passphrase_dialog_title">Mở khóa bản sao lưu mã hóa</string>
+    <string name="restore_passphrase_dialog_message">Nhập cụm mật khẩu đã dùng để mã hóa tệp sao lưu này.</string>
+    <string name="restore_passphrase_unlock">Mở khóa</string>
+    <string name="restore_error_wrong_passphrase">Cụm mật khẩu không đúng hoặc tệp sao lưu bị hỏng</string>
+    <string name="restore_error_invalid_file">Tệp đã chọn không phải là bản sao lưu FastMask hợp lệ</string>
+    <string name="restore_error_read_failed">Không thể đọc tệp sao lưu đã chọn</string>
+    <string name="restore_error_failed">Không thể khôi phục cài đặt từ bản sao lưu</string>
+    <string name="restore_completed_snackbar">Đã khôi phục cài đặt</string>
+    <string name="restore_sheet_title">Khôi phục bản sao lưu mã hóa</string>
+    <string name="restore_sheet_subtitle">%1$s · %2$s</string>
+    <string name="restore_summary_pinned">%1$d đã ghim</string>
+    <string name="restore_summary_watched">%1$d đang theo dõi</string>
+    <string name="restore_summary_preferences">%1$d tùy chọn</string>
+    <string name="restore_mode_merge_title">Hợp nhất với hiện tại</string>
+    <string name="restore_mode_merge_description">Giữ các mục đã ghim và đang theo dõi hiện có, đồng thời thêm các mục từ bản sao lưu này.</string>
+    <string name="restore_mode_replace_title">Thay thế hiện tại</string>
+    <string name="restore_mode_replace_description">Ghi đè các mục đã ghim, đang theo dõi và tùy chọn cục bộ bằng bản sao lưu này.</string>
+    <string name="restore_different_account_title">Tài khoản Fastmail khác</string>
+    <string name="restore_different_account_message">Bản sao lưu này thuộc về một tài khoản Fastmail khác. Các mặt nạ đã ghim và đang theo dõi sẽ không được khôi phục, nhưng bạn vẫn có thể khôi phục tùy chọn chung.</string>
+    <string name="restore_api_token_notice">Mã thông báo API không bao giờ được lưu trong bản sao lưu. Phiên đăng nhập hiện tại của bạn vẫn hoạt động.</string>
+    <string name="restore_action_confirm">Khôi phục</string>
+    <string name="restore_action_preferences_only">Khôi phục tùy chọn</string>
+</resources>

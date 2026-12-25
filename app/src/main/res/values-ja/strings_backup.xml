@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">設定をバックアップ</string>
+    <string name="settings_backup_description">設定、ピン留め、ウォッチを暗号化して保存</string>
+    <string name="settings_restore_title">設定を復元</string>
+    <string name="settings_restore_description">暗号化されたバックアップファイルからインポート</string>
+    <string name="backup_passphrase_dialog_title">設定をバックアップ</string>
+    <string name="backup_passphrase_dialog_message">バックアップを暗号化するため、8文字以上のパスフレーズを入力してください。忘れたパスフレーズはFastMaskで復元できません。</string>
+    <string name="backup_passphrase_label">パスフレーズ</string>
+    <string name="backup_passphrase_confirm_label">パスフレーズ（確認）</string>
+    <string name="backup_passphrase_show">パスフレーズを表示</string>
+    <string name="backup_passphrase_hide">パスフレーズを非表示</string>
+    <string name="backup_passphrase_error_short">パスフレーズは8文字以上で入力してください</string>
+    <string name="backup_passphrase_error_mismatch">パスフレーズが一致しません</string>
+    <string name="backup_passphrase_continue">保存先を選択</string>
+    <string name="backup_saved_snackbar">暗号化バックアップを保存しました</string>
+    <string name="backup_failed_snackbar">暗号化バックアップを保存できませんでした</string>
+    <string name="restore_passphrase_dialog_title">暗号化バックアップのロック解除</string>
+    <string name="restore_passphrase_dialog_message">このバックアップファイルの暗号化に使用したパスフレーズを入力してください。</string>
+    <string name="restore_passphrase_unlock">ロック解除</string>
+    <string name="restore_error_wrong_passphrase">パスフレーズが間違っているか、ファイルが破損しています</string>
+    <string name="restore_error_invalid_file">選択されたファイルは有効なFastMaskバックアップではありません</string>
+    <string name="restore_error_read_failed">選択されたバックアップファイルを読み込めませんでした</string>
+    <string name="restore_error_failed">バックアップから設定を復元できませんでした</string>
+    <string name="restore_completed_snackbar">設定を復元しました</string>
+    <string name="restore_sheet_title">暗号化バックアップを復元</string>
+    <string name="restore_sheet_subtitle">%1$s · %2$s</string>
+    <string name="restore_summary_pinned">ピン留め %1$d 件</string>
+    <string name="restore_summary_watched">ウォッチ %1$d 件</string>
+    <string name="restore_summary_preferences">設定 %1$d 件</string>
+    <string name="restore_mode_merge_title">現在のデータと統合</string>
+    <string name="restore_mode_merge_description">既存のピン留めとウォッチを保持し、このバックアップの項目を追加します。</string>
+    <string name="restore_mode_replace_title">現在のデータを置換</string>
+    <string name="restore_mode_replace_description">ローカルのピン留め、ウォッチ、設定をこのバックアップで上書きします。</string>
+    <string name="restore_different_account_title">別のFastmailアカウント</string>
+    <string name="restore_different_account_message">このバックアップは別のFastmailアカウントのものです。ピン留めとウォッチ中のマスクは復元されませんが、一般設定のみ復元できます。</string>
+    <string name="restore_api_token_notice">APIトークンはバックアップに保存されません。現在のサインイン状態は維持されます。</string>
+    <string name="restore_action_confirm">復元</string>
+    <string name="restore_action_preferences_only">設定のみ復元</string>
+</resources>

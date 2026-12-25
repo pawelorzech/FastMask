@@ -26,6 +26,7 @@ import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.ProRepository
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.SettingsBackupRepository
 import com.fastmask.domain.repository.SwipeActionSetting
 import com.fastmask.domain.repository.WatchSettings
 import com.fastmask.domain.repository.WatchedMaskSyncScheduler
@@ -69,6 +70,7 @@ class SettingsViewModel @Inject constructor(
     private val watchSettings: WatchSettings,
     private val watchedMasksRepository: WatchedMasksRepository,
     private val watchedMaskSyncScheduler: WatchedMaskSyncScheduler,
+    settingsBackupRepository: SettingsBackupRepository,
 ) : ViewModel() {
 
     private data class SettingsLocalState(
@@ -94,6 +96,18 @@ class SettingsViewModel @Inject constructor(
 
     private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
     val events: Flow<SettingsEvent> = _events.receiveAsFlow()
+
+    private val backupCoordinator = SettingsBackupCoordinator(
+        backupRepository = settingsBackupRepository,
+        sessionRepository = sessionRepository,
+        scope = viewModelScope,
+        sendEvent = { _events.send(it) },
+    )
+
+    override fun onCleared() {
+        backupCoordinator.clear()
+        super.onCleared()
+    }
 
     /**
      * Null initial values for [SettingsUiState.appLockEnabled], [SettingsUiState.widgetShowAddresses],
@@ -136,8 +150,8 @@ class SettingsViewModel @Inject constructor(
         proRepository.proStatus,
         preferencesFlow,
         interactionsFlow,
-        _localState,
-    ) { session, proStatus, prefs, interactions, local ->
+        combine(_localState, backupCoordinator.state) { local, backup -> local to backup },
+    ) { session, proStatus, prefs, interactions, (local, backup) ->
         SettingsUiState(
             isDemo = session.isDemo,
             isPro = proStatus.isPro,
@@ -156,6 +170,7 @@ class SettingsViewModel @Inject constructor(
             showExportConfirmation = local.showExportConfirmation,
             exportInFlight = local.exportInFlight,
             pendingNotificationRationale = local.pendingNotificationRationale,
+            backupRestore = backup,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -168,6 +183,7 @@ class SettingsViewModel @Inject constructor(
     )
 
     fun onAction(action: SettingsAction) {
+        if (backupCoordinator.handleAction(action)) return
         when (action) {
             SettingsAction.ExitDemoMode -> signOut(SettingsEvent.GoToSignIn)
             SettingsAction.SignOut -> signOut(SettingsEvent.LoggedOut)
@@ -195,32 +211,22 @@ class SettingsViewModel @Inject constructor(
             SettingsAction.NotificationPermissionLaunched ->
                 writeSetting { notificationPromptSetting.setNotificationPromptShown(true) }
             SettingsAction.NotificationPermissionResult -> refreshNotifications()
-            SettingsAction.NavigateBack,
-            is SettingsAction.AddQuickSettingsTile,
-            is SettingsAction.AddCustomMaskTile,
-            is SettingsAction.PinShortcut,
-            is SettingsAction.PinCustomMaskShortcut,
-            is SettingsAction.PinWidget,
-            -> Unit
+            else -> Unit // handled by backupCoordinator or SettingsScreen
         }
     }
 
-    private fun writeSetting(block: suspend () -> Unit) {
-        viewModelScope.launch(QuietWriteFailure) { block() }
-    }
+    private fun writeSetting(block: suspend () -> Unit) { viewModelScope.launch(QuietWriteFailure) { block() } }
 
     private fun onWidgetShowAddressesToggled(show: Boolean) {
         if (uiState.value.appLockEnabled == false) writeSetting { widgetSetting.setShowAddresses(show) }
     }
 
-    private fun onWatchIntervalSelected(interval: WatchInterval) {
-        viewModelScope.launch(QuietWriteFailure) {
-            watchSettings.setCheckInterval(interval)
-            if (sessionRepository.session.value == Session.ACCOUNT &&
-                watchedMasksRepository.currentWatermarks().isNotEmpty()
-            ) {
-                watchedMaskSyncScheduler.schedule(interval)
-            }
+    private fun onWatchIntervalSelected(interval: WatchInterval) = writeSetting {
+        watchSettings.setCheckInterval(interval)
+        if (sessionRepository.session.value == Session.ACCOUNT &&
+            watchedMasksRepository.currentWatermarks().isNotEmpty()
+        ) {
+            watchedMaskSyncScheduler.schedule(interval)
         }
     }
 
@@ -324,9 +330,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun onProRowClick() {
-        viewModelScope.launch { _events.send(SettingsEvent.OpenPro(source = PRO_SOURCE_SETTINGS)) }
-    }
+    private fun onProRowClick() { viewModelScope.launch { _events.send(SettingsEvent.OpenPro(source = PRO_SOURCE_SETTINGS)) } }
 
     private fun hasPro(feature: ProFeature): Boolean {
         if (proRepository.proStatus.value.isPro) return true

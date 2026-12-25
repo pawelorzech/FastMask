@@ -1,5 +1,6 @@
 package com.fastmask.di
 
+import com.fastmask.data.backup.SettingsBackupRepositoryImpl
 import com.fastmask.data.local.AppLockStore
 import com.fastmask.data.local.ExportCache
 import com.fastmask.data.local.LanguageSettings
@@ -19,6 +20,7 @@ import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.SettingsBackupRepository
 import com.fastmask.domain.repository.SwipeActionSetting
 import com.fastmask.domain.repository.WatchSettings
 import com.fastmask.domain.repository.WatchedMaskAlertNotifier
@@ -87,4 +89,7 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindWatchedMaskAlertNotifier(impl: WatchedMaskNotifier): WatchedMaskAlertNotifier
+
+    @Binds
+    abstract fun bindSettingsBackupRepository(impl: SettingsBackupRepositoryImpl): SettingsBackupRepository
 }

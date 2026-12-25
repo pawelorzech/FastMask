@@ -95,6 +95,10 @@ class SessionRepositoryImplTest {
             storedDemo = false
             storedAccountBinding = null
         }
+        coEvery { completeSignIn(any()) } answers {
+            storedDemo = false
+            storedAccountBinding = firstArg()
+        }
         every { tutorialCompleted } returns flowOf(false)
         coJustRun { completeTutorial() }
         every { accountOnboarding } answers { flowOf(storedOnboarding) }
@@ -550,18 +554,49 @@ class SessionRepositoryImplTest {
         every { maskCache.clear() } answers {
             order += "clearCache"
         }
-        coEvery { store.endDemo() } answers {
-            order += "endDemo"
+        coEvery { store.completeSignIn(any()) } answers {
+            order += "completeSignIn"
             storedDemo = false
-            storedAccountBinding = null
+            storedAccountBinding = firstArg()
         }
 
         assertTrue(repository.signIn("fmu1-token-b").isSuccess)
 
         assertEquals(
-            listOf("invalidateOwner", "saveToken", "clearCache", "endDemo", "saveNewOwner"),
+            listOf("invalidateOwner", "saveToken", "clearCache", "completeSignIn"),
             order,
         )
+    }
+
+    @Test
+    fun `a failed token save for another account keeps the previous owner binding`() = runTest {
+        coEvery { jmapApi.getSession("fmu1-token-a") } returns Result.success(jmapSession("u-account-a"))
+        coEvery { jmapApi.getSession("fmu1-token-b") } returns Result.success(jmapSession("u-account-b"))
+        val repository = repository()
+        assertTrue(repository.signIn("fmu1-token-a").isSuccess)
+        val bound = storedAccountBinding
+        every { tokenStorage.saveToken("fmu1-token-b") } throws java.io.IOException("keystore")
+
+        assertTrue(repository.signIn("fmu1-token-b").isFailure)
+
+        assertEquals(bound, storedAccountBinding)
+        assertEquals(bound?.owner, repository.accountOwnerFor("fmu1-token-a"))
+    }
+
+    @Test
+    fun `an interrupted same-account re-auth keeps the owner for the new token`() = runTest {
+        coEvery { jmapApi.getSession(any()) } returns Result.success(jmapSession("u-account-a"))
+        val first = repository()
+        assertTrue(first.signIn("fmu1-token-old").isSuccess)
+        val owner = first.accountOwner
+        coEvery { store.completeSignIn(any()) } throws java.io.IOException("killed")
+
+        assertTrue(first.signIn("fmu1-token-new").isFailure)
+        assertEquals(owner, first.accountOwnerFor("fmu1-token-new"))
+
+        val restarted = repository()
+        assertEquals(Session.ACCOUNT, restarted.current())
+        assertEquals(owner, restarted.accountOwnerFor("fmu1-token-new"))
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.fastmask.data.session
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -24,7 +25,12 @@ import javax.inject.Singleton
 data class AccountOwnerBinding(
     val owner: String,
     val tokenFingerprint: String,
-)
+    /** Set only while a same-account token rotation is being committed. */
+    val pendingTokenFingerprint: String? = null,
+) {
+    fun covers(fingerprint: String): Boolean =
+        fingerprint == tokenFingerprint || fingerprint == pendingTokenFingerprint
+}
 
 /** The keys and stored values predate this class and must not change, or upgrades lose the demo state. */
 @Singleton
@@ -40,17 +46,15 @@ class SessionStore internal constructor(
         val prefs = dataStore.data.first()
         val owner = prefs[ACCOUNT_OWNER]?.takeIf { it.isNotBlank() } ?: return null
         val tokenFingerprint = prefs[ACCOUNT_TOKEN_FINGERPRINT]?.takeIf { it.isNotBlank() } ?: return null
-        return AccountOwnerBinding(owner = owner, tokenFingerprint = tokenFingerprint)
+        return AccountOwnerBinding(owner, tokenFingerprint, prefs[ACCOUNT_PENDING_FINGERPRINT])
     }
 
     suspend fun setAccountBinding(binding: AccountOwnerBinding?) {
         dataStore.edit { prefs ->
             if (binding == null || binding.owner.isBlank() || binding.tokenFingerprint.isBlank()) {
-                prefs.remove(ACCOUNT_OWNER)
-                prefs.remove(ACCOUNT_TOKEN_FINGERPRINT)
+                prefs.removeBinding()
             } else {
-                prefs[ACCOUNT_OWNER] = binding.owner
-                prefs[ACCOUNT_TOKEN_FINGERPRINT] = binding.tokenFingerprint
+                prefs.putBinding(binding)
             }
         }
     }
@@ -71,13 +75,28 @@ class SessionStore internal constructor(
 
     suspend fun endDemo() = setMode(REAL)
 
-    private suspend fun setMode(mode: String) {
+    /** [endDemo] and the owner of the just-saved token in a single write. */
+    suspend fun completeSignIn(binding: AccountOwnerBinding) = setMode(REAL, binding)
+
+    private suspend fun setMode(mode: String, binding: AccountOwnerBinding? = null) {
         dataStore.edit {
             it[APP_MODE] = mode
             it[TUTORIAL_COMPLETED] = false
-            it.remove(ACCOUNT_OWNER)
-            it.remove(ACCOUNT_TOKEN_FINGERPRINT)
+            if (binding == null) it.removeBinding() else it.putBinding(binding)
         }
+    }
+
+    private fun MutablePreferences.putBinding(binding: AccountOwnerBinding) {
+        this[ACCOUNT_OWNER] = binding.owner
+        this[ACCOUNT_TOKEN_FINGERPRINT] = binding.tokenFingerprint
+        val pending = binding.pendingTokenFingerprint
+        if (pending == null) remove(ACCOUNT_PENDING_FINGERPRINT) else this[ACCOUNT_PENDING_FINGERPRINT] = pending
+    }
+
+    private fun MutablePreferences.removeBinding() {
+        remove(ACCOUNT_OWNER)
+        remove(ACCOUNT_TOKEN_FINGERPRINT)
+        remove(ACCOUNT_PENDING_FINGERPRINT)
     }
 
     suspend fun completeTutorial() {
@@ -109,6 +128,7 @@ class SessionStore internal constructor(
         val TUTORIAL_COMPLETED = booleanPreferencesKey("tutorial_completed")
         val ACCOUNT_OWNER = stringPreferencesKey("account_owner")
         val ACCOUNT_TOKEN_FINGERPRINT = stringPreferencesKey("account_token_fingerprint")
+        val ACCOUNT_PENDING_FINGERPRINT = stringPreferencesKey("account_pending_token_fingerprint")
         val QUICK_ACCESS_PROMPT_SHOWN = booleanPreferencesKey("quick_access_prompt_shown")
         val WORKFLOW_TIP_INDEX = intPreferencesKey("workflow_tip_index")
         val WORKFLOW_TIPS_DISMISSED = booleanPreferencesKey("workflow_tips_dismissed")

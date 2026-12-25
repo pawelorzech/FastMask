@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">Резервная копия настроек</string>
+    <string name="settings_backup_description">Сохранить зашифрованные настройки, закрепления и отслеживания</string>
+    <string name="settings_restore_title">Восстановить настройки</string>
+    <string name="settings_restore_description">Импорт из зашифрованного файла резервной копии</string>
+    <string name="backup_passphrase_dialog_title">Резервная копия настроек</string>
+    <string name="backup_passphrase_dialog_message">Задайте парольную фразу длиной не менее 8 символов для шифрования копии. FastMask не сможет восстановить забытый пароль.</string>
+    <string name="backup_passphrase_label">Парольная фраза</string>
+    <string name="backup_passphrase_confirm_label">Подтвердите парольную фразу</string>
+    <string name="backup_passphrase_show">Показать парольную фразу</string>
+    <string name="backup_passphrase_hide">Скрыть парольную фразу</string>
+    <string name="backup_passphrase_error_short">Парольная фраза должна содержать не менее 8 символов</string>
+    <string name="backup_passphrase_error_mismatch">Парольные фразы не совпадают</string>
+    <string name="backup_passphrase_continue">Выбрать место</string>
+    <string name="backup_saved_snackbar">Зашифрованная резервная копия сохранена</string>
+    <string name="backup_failed_snackbar">Не удалось сохранить зашифрованную копию</string>
+    <string name="restore_passphrase_dialog_title">Разблокировать резервную копию</string>
+    <string name="restore_passphrase_dialog_message">Введите парольную фразу, использованную для шифрования этого файла.</string>
+    <string name="restore_passphrase_unlock">Разблокировать</string>
+    <string name="restore_error_wrong_passphrase">Неверная парольная фраза или повреждённый файл</string>
+    <string name="restore_error_invalid_file">Выбранный файл не является корректной копией FastMask</string>
+    <string name="restore_error_read_failed">Не удалось прочитать выбранный файл резервной копии</string>
+    <string name="restore_error_failed">Не удалось восстановить настройки из резервной копии</string>
+    <string name="restore_completed_snackbar">Настройки восстановлены</string>
+    <string name="restore_sheet_title">Восстановить зашифрованную копию</string>
+    <string name="restore_sheet_subtitle">%1$s · %2$s</string>
+    <string name="restore_summary_pinned">%1$d закреплено</string>
+    <string name="restore_summary_watched">%1$d отслеживается</string>
+    <string name="restore_summary_preferences">%1$d настроек</string>
+    <string name="restore_mode_merge_title">Объединить с текущими</string>
+    <string name="restore_mode_merge_description">Сохранить текущие закрепления и отслеживания и добавить элементы из этой копии.</string>
+    <string name="restore_mode_replace_title">Заменить текущие</string>
+    <string name="restore_mode_replace_description">Перезаписать локальные закрепления, отслеживания и настройки данными из этой копии.</string>
+    <string name="restore_different_account_title">Другой аккаунт Fastmail</string>
+    <string name="restore_different_account_message">Эта резервная копия принадлежит другому аккаунту Fastmail. Закреплённые и отслеживаемые маски не будут восстановлены, но вы можете восстановить общие настройки.</string>
+    <string name="restore_api_token_notice">Токены API никогда не сохраняются в резервных копиях. Ваш текущий вход останется активным.</string>
+    <string name="restore_action_confirm">Восстановить</string>
+    <string name="restore_action_preferences_only">Восстановить настройки</string>
+</resources>

@@ -7,8 +7,8 @@ permalink: /privacy.html
 
 # Privacy Policy
 
-**Last updated: 2026-12-23**
-**Effective date: 2026-12-23**
+**Last updated: 2026-12-25**
+**Effective date: 2026-12-25**
 
 This Privacy Policy explains how the FastMask Android application ("FastMask", "the app", "we", "our") handles your personal information. FastMask is an unofficial, open‑source client for [Fastmail](https://www.fastmail.com) masked email addresses. It is not affiliated with or endorsed by Fastmail Pty Ltd.
 
@@ -32,6 +32,7 @@ FastMask processes only the minimum data needed to function as a Fastmail masked
 | **Masked email addresses, descriptions, domain/URL associations, activity timestamps** | On Fastmail's servers, which remain the source of truth, plus a snapshot on your device — encrypted with a Keystore‑backed key, the same protection the API token gets — so your list is readable without a network connection. The snapshot answers only to the account that wrote it and is deleted when you log out (see § 6). A CSV export, if you make one, is described below | To display, create, edit, and search your masked emails, and to show them offline |
 | **Addresses shown on the home screen widget** (only if you switch on **Settings → Show addresses in widget**, off by default) | Up to five recent active masked addresses with their labels, drawn by your launcher (the home screen app). Once drawn, that text is held by Android's widget service and the launcher, outside FastMask's encrypted storage | To show and copy recent masks from the home screen. Without the switch the widget only creates new masks and shows no address. Nothing is shown while app lock is on or after you log out |
 | **Pinned and watched masks** (only if you pin or watch a mask) | Locally on your device via Android `DataStore`: the identifiers of those masks and, for watched masks, the time of the last message already seen | To keep pinned masks at the top and to notify you about new mail on watched masks. While you watch at least one mask, the app checks `api.fastmail.com` in the background, every 15 minutes to 3 hours depending on your setting. Nothing is sent to the developer |
+| **Settings backup file** (only if you use **Settings → Back up settings**) | A single file, encrypted with a passphrase you choose (AES‑256‑GCM, key derived with PBKDF2‑HMAC‑SHA256), saved in the location you pick. It holds app preferences (accent theme, sort order, swipe actions, language, watch check interval, widget address switch), the identifiers of pinned and watched masks with the time of the last message seen on watched ones, a SHA‑256 digest of your Fastmail account identifier, and the time it was made. It holds no API token and no masked addresses or their descriptions | So you can restore your settings, pins and watches, for example on a new phone. The file is read only when you choose it under **Settings → Restore settings** |
 | **Selected language** | Locally on your device via Android `DataStore` | To remember your language preference between sessions |
 | **App preferences (accent theme, app-lock on/off)** | Locally on your device via Android `DataStore` | To remember your personalization choices |
 | **FastMask Pro entitlement** | Locally on your device via Android `DataStore` — a status flag plus a SHA‑256 digest of the Google Play purchase token (never the token itself, never payment data) | To keep Pro features working offline; Google Play remains the source of truth and is re-checked at every app start |
@@ -64,7 +65,7 @@ None of the processing described in this policy involves special categories of d
 
 ## 4. Data Sharing and Recipients
 
-We never sell or rent your personal data, and we do not share it for advertising or profiling. Data leaves your device only in the three cases below.
+We never sell or rent your personal data, and we do not share it for advertising or profiling. FastMask sends data off your device only in the three cases below. Files you export yourself (a CSV export or a settings backup) go where you choose to put them; if that is a cloud storage service, that service's own privacy policy applies.
 
 **1. Fastmail.** The app's main network destination is `api.fastmail.com` (Fastmail's JMAP API), reached **directly from your device** over HTTPS/TLS. The app uses Android's Network Security Config to restrict trust for that hostname to the system certificate authority store.
 
@@ -87,6 +88,7 @@ We operate no servers of our own, so we transfer nothing ourselves. Two destinat
 
 - **Removed when you log out:** the Fastmail API token, the offline snapshot of your masked addresses, and any CSV export still in the cache. Logging out is meant to end the account's presence on the device, and it does.
 - **Kept until you clear the app's data or uninstall it:** your device-local preferences — chosen language, accent, the app-lock switch, and the crash-reports switch. These describe the app, not the account, so a log-out deliberately leaves them alone; they contain nothing about your Fastmail account or your masked addresses. Clearing the app's data in Android settings, or uninstalling, removes them.
+- **Settings backup files** stay where you saved them until you delete them. Logging out or uninstalling FastMask does not remove them.
 - We have no servers and therefore retain no copy of your data ourselves.
 - Masked email entries themselves live in your Fastmail account. Their retention is governed by Fastmail.
 - **Crash reports:** Google states that "Firebase Crashlytics keeps crash stack traces, extracted minidump data, and associated identifiers (including Crashlytics Installation UUIDs and Firebase installation IDs) for 90 days before starting the process of removing it from live and backup systems" (source: <https://firebase.google.com/support/privacy>). When you switch crash reporting off, FastMask immediately requests deletion of reports that are still queued on the device; Firebase performs that request asynchronously. Reports sent to the self‑hosted GlitchTip are deleted automatically after 30 days and are not tied to an account.
@@ -110,7 +112,7 @@ For any other questions or to exercise your rights regarding the data processed 
 - Release builds disable HTTP request/response logging.
 - `android:allowBackup="false"` is set in the app manifest — your token cannot be picked up by Android's automatic cloud backup.
 - The login and detail screens use `FLAG_SECURE` and `filterTouchesWhenObscured`, so the token is not visible in screenshots, the recent‑apps overview, or screen‑capture flows.
-- The home screen is not covered by `FLAG_SECURE`: if you switch on the widget address list, anyone who sees your home screen, and any screenshot or screen recording of it, can read those addresses. The widget is not offered on the lock screen (enforced by Android 16 and newer). Switching the list off, switching app lock on or logging out redraws the widget without addresses. Logging out, or signing in to an account, also switches the list off, so the next account starts without it.
+- The home screen is not covered by `FLAG_SECURE`: if you switch on the widget address list, anyone who sees your home screen, and any screenshot or screen recording of it, can read those addresses. The widget is not offered on the lock screen (enforced by Android 16 and newer). Switching the list off, switching app lock on or logging out redraws the widget without addresses. Logging out, or signing in to a different account, also switches the list off, so the next account starts without it. Replacing your API token keeps your choice only when FastMask can confirm the new token belongs to the same account; otherwise the list is switched off too. Restoring a backup of the same account restores the choice saved in it (never while app lock is on).
 - The app embeds no third‑party analytics or advertising SDK. The only third‑party SDK that sends anything off the device is Firebase Crashlytics, described in sections 2–6; the Sentry‑compatible client that sends the same crash report to the developer's own GlitchTip server (section 2a) is likewise governed by the Settings switch.
 
 No security measure is perfect. If you believe you have found a vulnerability, please follow the responsible disclosure process described in [`SECURITY.md`](https://github.com/pawelorzech/FastMask/blob/main/SECURITY.md).
@@ -132,6 +134,8 @@ We may update this policy from time to time. Material changes will be announced 
 **Change on 2026-12-21 (widget):** FastMask gained a home screen widget that creates new masks. An optional list of recent addresses on it is off until you switch it on. No new data leaves your device to the developer or any server. It applies from the FastMask version that ships the widget.
 
 **Change on 2026-12-23 (watched masks):** you can now watch a mask and get a notification when it receives mail. While you watch at least one mask, the app asks `api.fastmail.com` in the background, every 15 minutes to 3 hours, whether new mail arrived. The lists of pinned and watched masks stay on your device. No new data goes to the developer. It applies from FastMask 1.21.0.
+
+**Change on 2026-12-25 (settings backup):** you can now save your preferences, pinned masks and watched masks to a file encrypted with your own passphrase, and restore them from it. The file goes only where you save it, and nothing new goes to the developer. It applies from the FastMask version that ships this change.
 
 ## 11. Open Source
 

@@ -13,6 +13,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 import javax.inject.Inject
@@ -99,6 +100,26 @@ class PinnedMasksStore internal constructor(
                 prefs.remove(pinnedIdsKey)
             } else {
                 prefs[pinnedIdsKey] = kept
+            }
+        }
+    }
+
+    suspend fun readPinnedIds(owner: String): Set<String> {
+        val prefs = dataStore.data
+            .catch { error ->
+                if (error is IOException) emit(emptyPreferences()) else throw error
+            }
+            .first()
+        return if (prefs[ownerKey] == owner) prefs[pinnedIdsKey].orEmpty() else emptySet()
+    }
+
+    suspend fun replacePinned(owner: String, ids: Set<String>) {
+        dataStore.edit { prefs ->
+            prefs[ownerKey] = owner
+            if (ids.isEmpty()) {
+                prefs.remove(pinnedIdsKey)
+            } else {
+                prefs[pinnedIdsKey] = ids
             }
         }
     }

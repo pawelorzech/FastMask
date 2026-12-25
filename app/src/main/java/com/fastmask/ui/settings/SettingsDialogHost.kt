@@ -272,6 +272,11 @@ internal fun SettingsDialogHost(
             icon = Icons.Outlined.Notifications,
         )
     }
+
+    SettingsBackupDialogHost(
+        backupState = state.backupRestore,
+        onAction = onAction,
+    )
 }
 
 @Composable

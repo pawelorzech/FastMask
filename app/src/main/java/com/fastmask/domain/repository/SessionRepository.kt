@@ -10,6 +10,9 @@ data class SessionSnapshot(
     val accountGeneration: Long,
 )
 
+/** Prefix of [SessionRepository.accountOwnerFor] values; the rest is the hashed JMAP account id. */
+const val ACCOUNT_OWNER_PREFIX = "account:"
+
 interface SessionRepository {
     /** [Session.SIGNED_OUT] until [current] has read storage once. */
     val session: StateFlow<Session>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_backup_title">Kopia zapasowa ustawień</string>
+    <string name="settings_backup_description">Zapisz zaszyfrowane preferencje, przypięcia i obserwacje</string>
+    <string name="settings_restore_title">Przywróć ustawienia</string>
+    <string name="settings_restore_description">Importuj z zaszyfrowanego pliku kopii zapasowej</string>
+    <string name="backup_passphrase_dialog_title">Kopia zapasowa ustawień</string>
+    <string name="backup_passphrase_dialog_message">Wybierz hasło o długości co najmniej 8 znaków, aby zaszyfrować kopię. FastMask nie może odzyskać zapomnianego hasła.</string>
+    <string name="backup_passphrase_label">Hasło</string>
+    <string name="backup_passphrase_confirm_label">Potwierdź hasło</string>
+    <string name="backup_passphrase_show">Pokaż hasło</string>
+    <string name="backup_passphrase_hide">Ukryj hasło</string>
+    <string name="backup_passphrase_error_short">Hasło musi mieć co najmniej 8 znaków</string>
+    <string name="backup_passphrase_error_mismatch">Hasła nie są takie same</string>
+    <string name="backup_passphrase_continue">Wybierz lokalizację</string>
+    <string name="backup_saved_snackbar">Zapisano zaszyfrowaną kopię zapasową</string>
+    <string name="backup_failed_snackbar">Nie udało się zapisać zaszyfrowanej kopii</string>
+    <string name="restore_passphrase_dialog_title">Odblokuj zaszyfrowaną kopię</string>
+    <string name="restore_passphrase_dialog_message">Wpisz hasło użyte do zaszyfrowania tego pliku kopii zapasowej.</string>
+    <string name="restore_passphrase_unlock">Odblokuj</string>
+    <string name="restore_error_wrong_passphrase">Nieprawidłowe hasło lub uszkodzony plik kopii</string>
+    <string name="restore_error_invalid_file">Wybrany plik nie jest prawidłową kopią FastMask</string>
+    <string name="restore_error_read_failed">Nie udało się odczytać wybranego pliku kopii</string>
+    <string name="restore_error_failed">Nie udało się przywrócić ustawień z kopii</string>
+    <string name="restore_completed_snackbar">Przywrócono ustawienia</string>
+    <string name="restore_sheet_title">Przywróć zaszyfrowaną kopię</string>
+    <string name="restore_sheet_subtitle">%1$s · %2$s</string>
+    <string name="restore_summary_pinned">%1$d przypiętych</string>
+    <string name="restore_summary_watched">%1$d obserwowanych</string>
+    <string name="restore_summary_preferences">%1$d preferencji</string>
+    <string name="restore_mode_merge_title">Połącz z bieżącymi</string>
+    <string name="restore_mode_merge_description">Zachowaj obecne przypięcia i obserwacje oraz dodaj elementy z tej kopii.</string>
+    <string name="restore_mode_replace_title">Zastąp bieżące</string>
+    <string name="restore_mode_replace_description">Nadpisz lokalne przypięcia, obserwacje i preferencje tą kopią.</string>
+    <string name="restore_different_account_title">Inne konto Fastmail</string>
+    <string name="restore_different_account_message">Ta kopia należy do innego konta Fastmail. Przypięte i obserwowane maski nie zostaną przywrócone, ale możesz przywrócić ogólne preferencje.</string>
+    <string name="restore_api_token_notice">Tokeny API nigdy nie są zapisywane w kopiach. Twoje bieżące logowanie pozostanie aktywne.</string>
+    <string name="restore_action_confirm">Przywróć</string>
+    <string name="restore_action_preferences_only">Przywróć preferencje</string>
+</resources>

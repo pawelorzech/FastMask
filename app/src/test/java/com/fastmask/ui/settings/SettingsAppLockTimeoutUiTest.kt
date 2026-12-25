@@ -23,6 +23,7 @@ import com.fastmask.testutil.FakeNotificationPromptSetting
 import com.fastmask.testutil.FakeNotificationStatusProvider
 import com.fastmask.testutil.FakeProRepository
 import com.fastmask.testutil.FakeSessionRepository
+import com.fastmask.testutil.FakeSettingsBackupRepository
 import com.fastmask.testutil.FakeSwipeActionSetting
 import com.fastmask.testutil.FakeWatchSettings
 import com.fastmask.testutil.FakeWatchedMaskSyncScheduler
@@ -71,6 +72,7 @@ class SettingsAppLockTimeoutUiTest {
         watchSettings = FakeWatchSettings(),
         watchedMasksRepository = FakeWatchedMasksRepository(),
         watchedMaskSyncScheduler = FakeWatchedMaskSyncScheduler(),
+        settingsBackupRepository = FakeSettingsBackupRepository(),
     )
 
     @Test

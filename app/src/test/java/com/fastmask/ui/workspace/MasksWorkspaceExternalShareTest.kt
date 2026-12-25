@@ -214,6 +214,11 @@ class MasksWorkspaceExternalShareTest {
 
         val rotateGate = CompletableDeferred<Unit>()
         fixture.repo.beforeCreate = { rotateGate.await() }
+        // Rotation can only be confirmed from its open sheet.
+        composeRule.runOnIdle {
+            fixture.detailVm.openRotateSheet()
+        }
+        composeRule.waitForIdle()
         composeRule.runOnIdle {
             fixture.detailVm.confirmRotate()
         }
@@ -255,6 +260,11 @@ class MasksWorkspaceExternalShareTest {
 
         val rotateGate = CompletableDeferred<Unit>()
         fixture.repo.beforeCreate = { rotateGate.await() }
+        // Rotation can only be confirmed from its open sheet.
+        composeRule.runOnIdle {
+            fixture.detailVm.openRotateSheet()
+        }
+        composeRule.waitForIdle()
         composeRule.runOnIdle {
             fixture.detailVm.confirmRotate()
         }
@@ -367,6 +377,11 @@ class MasksWorkspaceExternalShareTest {
 
         val rotateGate = CompletableDeferred<Unit>()
         fixture.repo.beforeCreate = { rotateGate.await() }
+        // Rotation can only be confirmed from its open sheet.
+        composeRule.runOnIdle {
+            fixture.detailVm.openRotateSheet()
+        }
+        composeRule.waitForIdle()
         composeRule.runOnIdle {
             fixture.detailVm.confirmRotate()
         }

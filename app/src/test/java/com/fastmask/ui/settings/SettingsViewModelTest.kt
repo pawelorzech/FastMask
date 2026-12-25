@@ -89,6 +89,7 @@ class SettingsViewModelTest {
             watchSettings = com.fastmask.testutil.FakeWatchSettings(),
             watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
             watchedMaskSyncScheduler = com.fastmask.testutil.FakeWatchedMaskSyncScheduler(),
+            settingsBackupRepository = com.fastmask.testutil.FakeSettingsBackupRepository(),
         )
 
     private fun TestScope.collectUiState(vm: SettingsViewModel) {
