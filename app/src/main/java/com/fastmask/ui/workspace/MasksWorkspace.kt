@@ -98,8 +98,8 @@ fun MasksWorkspace(
     onExternalResultConsumed: (ListResult) -> Unit = {},
     externalPendingDetailId: String? = null,
     onExternalDetailConsumed: (String) -> Unit = {},
-    externalPendingCreateDomain: String? = null,
-    onExternalCreateConsumed: (String) -> Unit = {},
+    externalPendingCreate: PendingWorkspaceCreate? = null,
+    onExternalCreateConsumed: (PendingWorkspaceCreate) -> Unit = {},
     quickMaskPostUnlockState: QuickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
     onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit = {},
     workspaceViewModel: WorkspaceViewModel = hiltViewModel(),
@@ -159,11 +159,12 @@ fun MasksWorkspace(
         }
         return true
     }
-    fun openCreate(forDomain: String?): Boolean {
+    fun openCreate(forDomain: String?, expandCustom: Boolean = false): Boolean {
         if (isActivePaneBusy()) return false
         val openedImmediately = workspaceViewModel.requestOpenCreate(
             hasUnsavedChanges = activePaneHasUnsavedChanges(),
             forDomain = forDomain,
+            expandCustom = expandCustom,
         )
         if (openedImmediately && forDomain != null) {
             createVm.resetForm(forDomain = forDomain)
@@ -244,14 +245,14 @@ fun MasksWorkspace(
         onExternalDetailConsumed(targetId)
     }
 
-    LaunchedEffect(externalPendingCreateDomain) {
-        val targetDomain = externalPendingCreateDomain ?: return@LaunchedEffect
-        while (!openCreate(targetDomain)) {
+    LaunchedEffect(externalPendingCreate) {
+        val target = externalPendingCreate ?: return@LaunchedEffect
+        while (!openCreate(forDomain = target.forDomain, expandCustom = target.expandCustom)) {
             awaitActivePaneIdle()
             // Let any completion event (e.g., rotation) finish updating detailPane before retrying.
             yield()
         }
-        onExternalCreateConsumed(targetDomain)
+        onExternalCreateConsumed(target)
     }
 
     val directive = FastMaskAdaptiveRules.paneDirective(adaptiveInfo, allowTwoPanesOnMedium = false)
@@ -455,6 +456,8 @@ fun MasksWorkspace(
                                 onSignInFromBanner = onSignInFromBanner,
                                 onReauthenticate = onReauthenticate,
                                 showDemoBanner = detailStandsAlone,
+                                expandCustom = pane.expandCustom,
+                                expandCustomRequestId = pane.expandCustomRequestId,
                                 viewModel = createVm,
                             )
                         }
