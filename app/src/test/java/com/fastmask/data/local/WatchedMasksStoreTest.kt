@@ -441,4 +441,60 @@ class WatchedMasksStoreTest {
         assertEquals(mapOf("m1" to 100L, "m2" to 200L), repo.currentWatermarks())
         assertEquals(schedulesBeforeRestore + 1, scheduler.scheduledIntervals.size)
     }
+
+    @Test
+    fun `delayed restoreWatched does not resurrect a mask unwatched while restore was pending`() = runTest(UnconfinedTestDispatcher()) {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val store = newStore(this, "delayed-restore-vs-unwatch")
+        val settings = FakeWatchSettings(WatchInterval.ONE_HOUR)
+        val scheduler = FakeWatchedMaskSyncScheduler()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val currentGen = sessionRepo.accountGeneration
+        val restoreGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var blockNextAccountCall = false
+        val gatingSessionRepo = object : com.fastmask.domain.repository.SessionRepository by sessionRepo {
+            override suspend fun <T> withCurrentAccount(
+                expectedGeneration: Long,
+                block: suspend () -> T,
+            ): T? {
+                if (blockNextAccountCall) {
+                    blockNextAccountCall = false
+                    restoreGate.await()
+                }
+                return sessionRepo.withCurrentAccount(expectedGeneration, block)
+            }
+        }
+        val repo = WatchedMasksRepositoryImpl(
+            store = store,
+            tokenStorage = fakeTokenStorage(),
+            sessionRepository = gatingSessionRepo,
+            watchSettings = settings,
+            syncScheduler = scheduler,
+            ioDispatcher = dispatcher,
+        )
+
+        repo.setWatched("m1", true, Instant.ofEpochMilli(100L))
+        repo.setWatched("m2", true, Instant.ofEpochMilli(200L))
+        val snapshot = repo.unwatchAll(setOf("m1", "m2"), expectedGeneration = currentGen)!!
+        assertTrue(repo.currentWatermarks().isEmpty())
+
+        // Start restoreWatched and suspend it before it enters the account critical section.
+        blockNextAccountCall = true
+        val restoreJob = launch {
+            repo.restoreWatched(
+                watermarks = snapshot.watermarks,
+                expectedOwner = snapshot.owner,
+                expectedGeneration = snapshot.generation,
+            )
+        }
+
+        // While restoreWatched is pending, an explicit unwatch runs for m1 on the same account.
+        repo.setWatched("m1", watched = false, expectedGeneration = currentGen)
+
+        // Release the delayed restore: m1 must stay unwatched while untouched m2 is restored.
+        restoreGate.complete(Unit)
+        restoreJob.join()
+
+        assertEquals(mapOf("m2" to 200L), repo.currentWatermarks())
+    }
 }

@@ -2615,6 +2615,81 @@ class MaskedEmailListViewModelTest {
     }
 
     @Test
+    fun `delayed single-mask watch restore holds lock and followed by rearchive or unwatch ends archived and unwatched`() = runTest {
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1))
+        val generation = session.accountGeneration
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            initial = mapOf("m1" to 9_001L),
+            currentOwner = "owner-a",
+            currentGeneration = generation,
+        )
+        val viewModel = vm(repo = repo, watchedRepo = watchedRepo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collectJob = backgroundScope.launch(mainDispatcherRule.dispatcher) {
+            viewModel.events.collect { events += it }
+        }
+
+        // Archive m1 -> unwatches and emits WatchUndoSnapshot.
+        viewModel.archiveMask(m1)
+        advanceUntilIdle()
+        assertTrue(watchedRepo.currentWatermarks().isEmpty())
+        val archived = events.filterIsInstance<MaskedEmailListEvent.MaskArchived>().single()
+
+        // 1. Delayed watch restore keeps PendingMutationLock held so list rearchive cannot race ahead.
+        val restoreGate1 = CompletableDeferred<Unit>()
+        watchedRepo.beforeRestoreWatched = { restoreGate1.await() }
+        viewModel.restoreMask(archived.id, archived.previousState, archived.removedWatch)
+        runCurrent()
+
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.emails.single().state)
+        assertEquals(setOf("m1"), viewModel.uiState.value.pendingMutationIds)
+
+        // Attempting to rearchive from the list while restoreWatched is suspended is blocked by the lock.
+        viewModel.archiveMask(viewModel.uiState.value.emails.single())
+        runCurrent()
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.emails.single().state)
+
+        // Release watch restore -> lock clears, then rearchive succeeds and ends archived + unwatched.
+        watchedRepo.beforeRestoreWatched = null
+        restoreGate1.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+        assertEquals(mapOf("m1" to 9_001L), watchedRepo.currentWatermarks())
+
+        viewModel.archiveMask(viewModel.uiState.value.emails.single())
+        advanceUntilIdle()
+        assertEquals(EmailState.DELETED, viewModel.uiState.value.emails.single().state)
+        assertTrue(watchedRepo.currentWatermarks().isEmpty())
+        val secondArchived = events.filterIsInstance<MaskedEmailListEvent.MaskArchived>().last()
+
+        // 2. Concurrent out-of-band rearchive + explicit unwatch while restoreWatched is suspended:
+        // releasing the delayed restore must NOT re-watch the archived mask.
+        val restoreGate2 = CompletableDeferred<Unit>()
+        watchedRepo.beforeRestoreWatched = { restoreGate2.await() }
+        viewModel.restoreMask(secondArchived.id, secondArchived.previousState, secondArchived.removedWatch)
+        runCurrent()
+        assertEquals(setOf("m1"), viewModel.uiState.value.pendingMutationIds)
+
+        // Out-of-band same-account rearchive + explicit unwatch (e.g. from detail screen) runs while restore is pending.
+        repo.archiveMaskedEmail("m1")
+        watchedRepo.setWatched("m1", watched = false, expectedGeneration = generation)
+        runCurrent()
+
+        watchedRepo.beforeRestoreWatched = null
+        restoreGate2.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(EmailState.DELETED, viewModel.uiState.value.emails.single().state)
+        assertTrue(watchedRepo.currentWatermarks().isEmpty())
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+
+        collectJob.cancel()
+    }
+
+    @Test
     fun `bulkArchiveSelected and bulkArchiveMasks unwatch succeeded masks while preserving failed masks`() = runTest {
         val m1 = mask("m1", state = EmailState.ENABLED)
         val m2 = mask("m2", state = EmailState.DISABLED)

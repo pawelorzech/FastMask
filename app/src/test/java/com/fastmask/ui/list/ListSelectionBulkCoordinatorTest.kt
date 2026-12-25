@@ -1110,4 +1110,77 @@ class ListSelectionBulkCoordinatorTest {
             )
         }
     }
+
+    @Test
+    fun `delayed bulk watch restore holds lock and followed by rearchive or explicit unwatch ends archived and unwatched`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1", state = EmailState.ENABLED)
+            val m2 = mask("m2", state = EmailState.DISABLED)
+            val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2))
+            val watchedRepo = FakeWatchedMasksRepository(
+                initial = mapOf("m1" to 1_100L, "m2" to 2_200L),
+                currentOwner = "owner-a",
+                currentGeneration = 7L,
+            )
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1, m2),
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1", "m2"),
+                ),
+            )
+            val events = mutableListOf<MaskedEmailListEvent>()
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = watchedRepo,
+                currentAccountGeneration = { 7L },
+                uiState = uiState,
+                emitEvent = { events.add(it) },
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.bulkArchiveSelected()
+            advanceUntilIdle()
+            assertTrue(watchedRepo.currentWatermarks().isEmpty())
+            val archivedEvent = events.single() as MaskedEmailListEvent.MasksBulkArchived
+
+            // Start bulk undo with a delayed watch restoration.
+            val restoreGate = CompletableDeferred<Unit>()
+            watchedRepo.beforeRestoreWatched = { restoreGate.await() }
+            coordinator.restoreMasks(archivedEvent.previousStates, archivedEvent.removedWatches)
+            runCurrent()
+
+            // Lock must remain held through restoreWatched so bulk rearchive cannot overlap.
+            assertEquals(setOf("m1", "m2"), uiState.value.pendingMutationIds)
+            assertEquals(1, repo.batchArchiveCalls)
+            coordinator.bulkArchiveMasks(setOf("m1", "m2"))
+            runCurrent()
+            assertEquals(1, repo.batchArchiveCalls)
+            assertEquals(setOf("m1", "m2"), uiState.value.pendingMutationIds)
+
+            // Simulate out-of-band rearchive + explicit unwatch on m1 while restoreWatched is suspended.
+            repo.archiveMaskedEmail("m1")
+            watchedRepo.setWatched("m1", watched = false, expectedGeneration = 7L)
+            runCurrent()
+
+            // Release delayed watch restore: m1 stays archived + unwatched, m2 restores its watch, lock releases.
+            watchedRepo.beforeRestoreWatched = null
+            restoreGate.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(uiState.value.pendingMutationIds.isEmpty())
+            assertEquals(EmailState.DELETED, repo.getMaskedEmail("m1").getOrThrow()?.state)
+            assertEquals(mapOf("m2" to 2_200L), watchedRepo.currentWatermarks())
+
+            // Subsequent bulk rearchive on m2 succeeds and leaves both m1 and m2 archived + unwatched.
+            coordinator.bulkArchiveMasks(setOf("m2"))
+            advanceUntilIdle()
+            assertEquals(2, repo.batchArchiveCalls)
+            assertEquals(listOf("m2"), repo.lastBatchArchiveIds)
+            assertEquals(EmailState.DELETED, repo.getMaskedEmail("m1").getOrThrow()?.state)
+            assertTrue(watchedRepo.currentWatermarks().isEmpty())
+        }
+    }
 }

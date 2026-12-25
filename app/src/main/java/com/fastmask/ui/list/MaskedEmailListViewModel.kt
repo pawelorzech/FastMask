@@ -290,6 +290,7 @@ class MaskedEmailListViewModel @Inject constructor(
         var isArchived = true
         while (currentRestore != null) {
             val target = currentRestore.targetState
+            val activeWatch = pendingWatch
             clearMutationError()
             var nextRestore: QueuedRestore? = null
             var finished = false
@@ -300,9 +301,24 @@ class MaskedEmailListViewModel @Inject constructor(
                     onSuccess = { it },
                     onFailure = { Result.failure(it) },
                 )
+                if (callResult.isSuccess) {
+                    if (activeWatch != null && target != EmailState.DELETED) {
+                        val toRestore = activeWatch.watermarks.filterKeys { it == id }
+                        if (toRestore.isNotEmpty()) {
+                            runSuspendCatching {
+                                watchedMasksRepository.restoreWatched(
+                                    watermarks = toRestore,
+                                    expectedOwner = activeWatch.owner,
+                                    expectedGeneration = activeWatch.generation,
+                                )
+                            }
+                        }
+                        pendingWatch = null
+                    }
+                }
                 nextRestore = pendingMutations.finishOrHandoff(id) { queued ->
                     queued.targetState != target ||
-                        (queued.removedWatch != null && queued.removedWatch != pendingWatch)
+                        (queued.removedWatch != null && queued.removedWatch != activeWatch)
                 }
                 finished = true
                 callResult
@@ -315,29 +331,12 @@ class MaskedEmailListViewModel @Inject constructor(
                 isArchived = target == EmailState.DELETED
             }
             if (nextRestore == null) {
-                result.fold(
-                    onSuccess = {
-                        val watchToRestore = pendingWatch
-                        if (watchToRestore != null && target != EmailState.DELETED) {
-                            val toRestore = watchToRestore.watermarks.filterKeys { it == id }
-                            if (toRestore.isNotEmpty()) {
-                                runSuspendCatching {
-                                    watchedMasksRepository.restoreWatched(
-                                        watermarks = toRestore,
-                                        expectedOwner = watchToRestore.owner,
-                                        expectedGeneration = watchToRestore.generation,
-                                    )
-                                }
-                            }
-                        }
-                    },
-                    onFailure = { error ->
-                        // Undo silently "succeeding" while the mask stays archived is worse than an error banner.
-                        _uiState.update {
-                            it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
-                        }
-                    },
-                )
+                result.onFailure { error ->
+                    // Undo silently "succeeding" while the mask stays archived is worse than an error banner.
+                    _uiState.update {
+                        it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
+                    }
+                }
             } else {
                 pendingWatch = if (nextRestore.targetState != EmailState.DELETED) {
                     nextRestore.removedWatch ?: pendingWatch
