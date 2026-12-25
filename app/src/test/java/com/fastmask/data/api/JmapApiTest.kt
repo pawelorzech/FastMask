@@ -1247,4 +1247,102 @@ class JmapApiTest {
         assertTrue(result.isFailure)
         assertTrue(result.exceptionOrNull() is JmapException)
     }
+
+    // --- batch permanent delete (MaskedEmail/set destroy) ------------------
+
+    @Test
+    fun `deleteMaskedEmails with empty ids makes no network call`() = runTest {
+        val service = FakeJmapService(session = session("https://api.fastmail.com/jmap/api/"))
+        val api = JmapApi(service, json)
+
+        val result = api.deleteMaskedEmails("tok", emptyList()).getOrThrow()
+
+        assertEquals(0, service.executeCount)
+        assertEquals(0, service.sessionFetches)
+        assertTrue(result.succeededIds.isEmpty())
+        assertTrue(result.failedIds.isEmpty())
+    }
+
+    @Test
+    fun `deleteMaskedEmails chunks requests exceeding 50 ids and deduplicates`() = runTest {
+        val ids = (1..120).map { "m$it" }
+        val responses = ArrayDeque(
+            ids.chunked(JmapApi.BATCH_UPDATE_CHUNK_SIZE).map { chunk ->
+                methodResponse(
+                    "MaskedEmail/set",
+                    buildJsonObject {
+                        put("destroyed", buildJsonArray { chunk.forEach { add(JsonPrimitive(it)) } })
+                    },
+                )
+            },
+        )
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            responses = responses,
+        )
+        val api = JmapApi(service, json)
+
+        val result = api.deleteMaskedEmails("tok", ids + listOf("m1", "m2")).getOrThrow()
+
+        assertEquals(3, service.executeCount)
+        assertEquals(
+            listOf(50, 50, 20),
+            service.requests.map { req ->
+                val args = req.methodCalls.single()[1] as JsonObject
+                (args["destroy"] as JsonArray).size
+            },
+        )
+        assertEquals(ids.toSet(), result.succeededIds)
+        assertTrue(result.failedIds.isEmpty())
+    }
+
+    @Test
+    fun `deleteMaskedEmails parses partial notDestroyed alongside destroyed`() = runTest {
+        val payload = buildJsonObject {
+            put("destroyed", buildJsonArray {
+                add(JsonPrimitive("m1"))
+                add(JsonPrimitive("m3"))
+            })
+            put("notDestroyed", buildJsonObject {
+                put("m2", buildJsonObject {
+                    put("type", "forbidden")
+                    put("description", "Mask has received mail")
+                })
+            })
+        }
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = methodResponse("MaskedEmail/set", payload),
+        )
+        val api = JmapApi(service, json)
+
+        val result = api.deleteMaskedEmails("tok", listOf("m1", "m2", "m3")).getOrThrow()
+
+        assertEquals(setOf("m1", "m3"), result.succeededIds)
+        assertEquals(setOf("m2"), result.failedIds)
+        assertTrue(result.hasSuccesses)
+        assertTrue(result.hasFailures)
+    }
+
+    @Test
+    fun `deleteMaskedEmails maps jmap rateLimit notDestroyed to RateLimitedException`() = runTest {
+        val payload = buildJsonObject {
+            put("notDestroyed", buildJsonObject {
+                put("m1", buildJsonObject {
+                    put("type", "rateLimit")
+                    put("description", "Too many requests")
+                })
+            })
+        }
+        val service = FakeJmapService(
+            session = session("https://api.fastmail.com/jmap/api/"),
+            response = methodResponse("MaskedEmail/set", payload),
+        )
+        val api = JmapApi(service, json)
+
+        val result = api.deleteMaskedEmails("tok", listOf("m1"))
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is RateLimitedException)
+    }
 }

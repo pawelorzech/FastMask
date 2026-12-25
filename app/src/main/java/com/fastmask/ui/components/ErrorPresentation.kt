@@ -36,10 +36,15 @@ import com.fastmask.ui.common.UiErrorAction
 
 private class Recovery(@StringRes val label: Int, val onClick: () -> Unit)
 
-private fun UiError.recovery(onRetry: () -> Unit, onReauthenticate: () -> Unit): Recovery? =
+private fun UiError.recovery(
+    onRetry: () -> Unit,
+    onReauthenticate: () -> Unit,
+    onArchive: (() -> Unit)? = null,
+): Recovery? =
     when (action) {
         UiErrorAction.REAUTHENTICATE -> Recovery(R.string.settings_signin_with_fastmail, onReauthenticate)
         UiErrorAction.RETRY -> Recovery(R.string.error_retry, onRetry)
+        UiErrorAction.ARCHIVE -> onArchive?.let { Recovery(R.string.email_detail_delete_confirm, it) }
         UiErrorAction.NONE -> null
     }
 
@@ -52,8 +57,9 @@ internal fun InlineErrorBanner(
     actionEnabled: Boolean = true,
     /** When set, the banner can be closed. For errors that have no retry and would otherwise stay until the next success. */
     onDismiss: (() -> Unit)? = null,
+    onArchive: (() -> Unit)? = null,
 ) {
-    val recovery = error.recovery(onRetry, onReauthenticate)
+    val recovery = error.recovery(onRetry, onReauthenticate, onArchive)
     Surface(
         modifier = modifier
             .fillMaxWidth()

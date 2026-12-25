@@ -327,6 +327,65 @@ class JmapApi @Inject constructor(
         }
     }
 
+    suspend fun deleteMaskedEmails(
+        token: String,
+        ids: Collection<String>,
+        chunkSize: Int = BATCH_UPDATE_CHUNK_SIZE,
+    ): Result<BatchMutationResult> {
+        require(chunkSize > 0) { "chunkSize must be positive" }
+        val uniqueIds = ids.toCollection(LinkedHashSet())
+        if (uniqueIds.isEmpty()) {
+            return Result.success(BatchMutationResult(emptySet(), emptySet()))
+        }
+        return remote {
+            val succeededIds = LinkedHashSet<String>()
+            val failedIds = LinkedHashSet<String>()
+            val chunks = uniqueIds.chunked(chunkSize)
+
+            for (chunkIndex in chunks.indices) {
+                val chunk = chunks[chunkIndex]
+                val responseResult = runSuspendCatching {
+                    call<MaskedEmailSetResponse>(token, "MaskedEmail/set") {
+                        put("destroy", buildJsonArray {
+                            chunk.forEach { id -> add(JsonPrimitive(id)) }
+                        })
+                    }
+                }
+                val response = responseResult.getOrElse { error ->
+                    if (succeededIds.isEmpty()) throw error
+                    for (remainingIndex in chunkIndex until chunks.size) {
+                        failedIds.addAll(chunks[remainingIndex])
+                    }
+                    return@remote BatchMutationResult(succeededIds = succeededIds, failedIds = failedIds)
+                }
+
+                val chunkDestroyed = response.destroyed.orEmpty().toSet()
+                val chunkNotDestroyed = response.notDestroyed.orEmpty()
+                val rateLimitError = chunkNotDestroyed.values.firstOrNull { it.type == "rateLimit" }
+
+                for (id in chunk) {
+                    when {
+                        id in chunkNotDestroyed -> failedIds += id
+                        id in chunkDestroyed -> succeededIds += id
+                        else -> failedIds += id
+                    }
+                }
+
+                if (rateLimitError != null) {
+                    if (succeededIds.isEmpty()) {
+                        throw jmapSetException("Failed to delete", rateLimitError)
+                    }
+                    for (remainingIndex in (chunkIndex + 1) until chunks.size) {
+                        failedIds.addAll(chunks[remainingIndex])
+                    }
+                    return@remote BatchMutationResult(succeededIds = succeededIds, failedIds = failedIds)
+                }
+            }
+
+            BatchMutationResult(succeededIds = succeededIds, failedIds = failedIds)
+        }
+    }
+
     private suspend inline fun <reified T> call(
         token: String,
         method: String,

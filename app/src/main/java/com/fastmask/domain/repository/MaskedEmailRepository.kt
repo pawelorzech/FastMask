@@ -11,6 +11,7 @@ sealed interface MaskedEmailChange {
     data class Upserted(val mask: MaskedEmail) : MaskedEmailChange
     data class BatchUpserted(val masks: List<MaskedEmail>) : MaskedEmailChange
     data class Destroyed(val id: String) : MaskedEmailChange
+    data class BatchDestroyed(val ids: Set<String>) : MaskedEmailChange
     data object FullRefresh : MaskedEmailChange
 }
 
@@ -96,4 +97,10 @@ interface MaskedEmailRepository {
      * IRREVERSIBLE removal (JMAP `destroy`). The mask stops existing.
      */
     suspend fun destroyMaskedEmail(id: String): Result<Unit>
+
+    /**
+     * IRREVERSIBLE bulk removal (JMAP `destroy`). Confirmed IDs are removed from the server
+     * and local cache, emitting [MaskedEmailChange.BatchDestroyed] on [changes].
+     */
+    suspend fun destroyMaskedEmails(ids: Collection<String>): Result<BatchMutationResult>
 }

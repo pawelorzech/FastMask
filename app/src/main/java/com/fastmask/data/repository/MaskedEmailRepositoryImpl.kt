@@ -340,6 +340,23 @@ class MaskedEmailRepositoryImpl @Inject constructor(
             }
         }
 
+    override suspend fun destroyMaskedEmails(ids: Collection<String>): Result<BatchMutationResult> {
+        val uniqueIds = ids.toCollection(LinkedHashSet())
+        if (uniqueIds.isEmpty()) {
+            return Result.success(BatchMutationResult(emptySet(), emptySet()))
+        }
+        return appScope.async(ioDispatcher) {
+            withToken { token ->
+                jmapApi.deleteMaskedEmails(token, uniqueIds).also { result ->
+                    val batch = result.getOrNull() ?: return@also
+                    if (!batch.hasSuccesses) return@also
+                    cache.removeAll(cacheOwner(token), batch.succeededIds)
+                    emitChange(MaskedEmailChange.BatchDestroyed(batch.succeededIds))
+                }
+            }
+        }.await()
+    }
+
     private fun updateChange(updated: MaskedEmail?): MaskedEmailChange =
         if (updated != null) MaskedEmailChange.Upserted(updated) else MaskedEmailChange.FullRefresh
 

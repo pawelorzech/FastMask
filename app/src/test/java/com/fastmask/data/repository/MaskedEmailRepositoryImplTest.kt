@@ -1442,6 +1442,23 @@ class MaskedEmailRepositoryImplTest {
         assertTrue(slowRepo.createMaskedEmail(CreateMaskedEmailParams()).isSuccess)
         gate.complete(Unit)
     }
+
+    @Test
+    fun `destroyMaskedEmails removes succeeded ids from cache and emits BatchDestroyed`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        coEvery { jmapApi.deleteMaskedEmails("tok", any(), any()) } returns Result.success(
+            BatchMutationResult(succeededIds = setOf("m1"), failedIds = setOf("m2")),
+        )
+        val changes = mutableListOf<MaskedEmailChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.changes.collect { changes += it } }
+
+        val result = repo.destroyMaskedEmails(listOf("m1", "m2")).getOrThrow()
+
+        assertEquals(setOf("m1"), result.succeededIds)
+        assertEquals(setOf("m2"), result.failedIds)
+        coVerify(exactly = 1) { cache.removeAll(any(), setOf("m1")) }
+        assertEquals(listOf(MaskedEmailChange.BatchDestroyed(setOf("m1"))), changes)
+    }
 }
 
 private typealias FetchMasksWithState = suspend (CachedSnapshotState?) -> Result<SyncedMasks>

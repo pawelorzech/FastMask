@@ -879,4 +879,80 @@ class ListSelectionBulkCoordinatorTest {
             assertEquals(0, watchedRepo.setCalls)
         }
     }
+
+    @Test
+    fun `bulkDestroyMasks destroys eligible masks unwatches unpins and ignores masks with mail or offline`() = runTest {
+        withScope { scope ->
+            val p1 = mask("p1", state = EmailState.PENDING, lastMessageAt = null)
+            val p2 = mask("p2", state = EmailState.ENABLED, lastMessageAt = Instant.parse("2026-06-01T00:00:00Z"))
+            val repo = FakeMaskedEmailRepository(emails = listOf(p1, p2))
+            val pinnedRepo = FakePinnedMasksRepository(initial = setOf("p1", "p2"))
+            val watchedRepo = FakeWatchedMasksRepository(initial = mapOf("p1" to 10L, "p2" to 20L))
+            val uiState = MutableStateFlow(MaskedEmailListUiState(emails = listOf(p1, p2)))
+            val events = mutableListOf<MaskedEmailListEvent>()
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                pinnedMasksRepository = pinnedRepo,
+                watchedMasksRepository = watchedRepo,
+                uiState = uiState,
+                emitEvent = { events.add(it) },
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.bulkDestroyMasks(setOf("p1", "p2"))
+            advanceUntilIdle()
+
+            assertEquals(1, repo.batchDestroyCalls)
+            assertEquals(listOf("p1"), repo.lastBatchDestroyIds)
+            assertEquals(setOf("p2"), pinnedRepo.state.value)
+            assertEquals(mapOf("p2" to 20L), watchedRepo.currentWatermarks())
+            assertEquals(
+                listOf(MaskedEmailListEvent.MasksBulkDestroyed(ids = setOf("p1"), failedCount = 0)),
+                events,
+            )
+
+            // Offline guard blocks bulkDestroyMasks.
+            uiState.update { it.copy(cachedAt = Instant.parse("2026-06-15T10:00:00Z")) }
+            coordinator.bulkDestroyMasks(setOf("p1"))
+            assertEquals(1, repo.batchDestroyCalls)
+            assertEquals(R.string.error_network, uiState.value.error?.message)
+        }
+    }
+
+    @Test
+    fun `bulkDestroyMasks reports partial failure count and releases pending lock`() = runTest {
+        withScope { scope ->
+            val p1 = mask("p1", state = EmailState.PENDING, lastMessageAt = null)
+            val p2 = mask("p2", state = EmailState.PENDING, lastMessageAt = null)
+            val repo = FakeMaskedEmailRepository(emails = listOf(p1, p2)).apply {
+                batchDestroyResult = Result.success(
+                    BatchMutationResult(succeededIds = setOf("p1"), failedIds = setOf("p2")),
+                )
+            }
+            val uiState = MutableStateFlow(MaskedEmailListUiState(emails = listOf(p1, p2)))
+            val events = mutableListOf<MaskedEmailListEvent>()
+            val coordinator = ListSelectionBulkCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = FakeWatchedMasksRepository(),
+                uiState = uiState,
+                emitEvent = { events.add(it) },
+                clearMutationError = { uiState.update { it.copy(error = null) } },
+            )
+
+            coordinator.bulkDestroyMasks(setOf("p1", "p2"))
+            advanceUntilIdle()
+
+            assertTrue(uiState.value.pendingMutationIds.isEmpty())
+            assertFalse(uiState.value.isBulkUpdating)
+            assertEquals(
+                listOf(MaskedEmailListEvent.MasksBulkDestroyed(ids = setOf("p1"), failedCount = 1)),
+                events,
+            )
+            assertEquals(R.string.list_bulk_destroy_partial_error, uiState.value.error?.message)
+            assertEquals(listOf(1), uiState.value.error?.formatArgs)
+        }
+    }
 }

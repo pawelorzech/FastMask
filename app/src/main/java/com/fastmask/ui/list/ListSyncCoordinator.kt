@@ -137,6 +137,22 @@ internal class ListSyncCoordinator(
                 }
                 onDestroyed(change.id)
             }
+            is MaskedEmailChange.BatchDestroyed -> {
+                if (change.ids.isEmpty()) return
+                if (fetchInFlight) pendingDeltas.add(PendingDelta(change))
+                _emailsFlow.update { current ->
+                    val updated = current.emails.applyDelta(change)
+                    if (updated === current.emails) {
+                        current
+                    } else {
+                        VersionedEmails(
+                            version = current.version + 1L,
+                            emails = updated,
+                        )
+                    }
+                }
+                change.ids.forEach(onDestroyed)
+            }
             MaskedEmailChange.FullRefresh -> refreshMaskedEmails()
         }
     }
@@ -316,6 +332,14 @@ internal fun List<MaskedEmail>.applyDelta(change: MaskedEmailChange): List<Maske
     is MaskedEmailChange.Destroyed -> {
         val updated = filterNot { it.id == change.id }
         if (updated.size == size) this else updated
+    }
+    is MaskedEmailChange.BatchDestroyed -> {
+        if (change.ids.isEmpty()) {
+            this
+        } else {
+            val updated = filterNot { it.id in change.ids }
+            if (updated.size == size) this else updated
+        }
     }
     MaskedEmailChange.FullRefresh -> this
 }

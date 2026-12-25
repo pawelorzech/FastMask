@@ -164,6 +164,63 @@ internal class ListSelectionBulkCoordinator(
         runBulkArchive(targetIds = ids)
     }
 
+    fun bulkDestroyMasks(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        val snapshot = uiState.value
+        if (snapshot.isBulkUpdating) return
+        if (snapshot.cachedAt != null) {
+            uiState.update { it.copy(error = UiError(R.string.error_network, UiErrorAction.NONE)) }
+            return
+        }
+        val targets = snapshot.emails.filter { it.id in ids && it.lastMessageAt == null }
+        if (targets.isEmpty()) return
+        val acquiredIds = targets.mapTo(LinkedHashSet(targets.size)) { it.id }
+        if (!pendingMutations.tryAcquireAll(acquiredIds)) return
+        val generation = currentAccountGeneration()
+        clearMutationError()
+        uiState.update { it.copy(isBulkUpdating = true) }
+        scope.launch {
+            val result = try {
+                maskedEmailRepository.destroyMaskedEmails(acquiredIds)
+            } finally {
+                pendingMutations.clearAll(acquiredIds)
+                uiState.update { it.copy(isBulkUpdating = false) }
+            }
+            result.fold(
+                onSuccess = { batch ->
+                    unwatchMasks(batch.succeededIds, generation)
+                    if (batch.succeededIds.isNotEmpty()) {
+                        scope.launch(QuietWriteFailure) {
+                            pinnedMasksRepository.setPinned(batch.succeededIds, pinned = false)
+                        }
+                        emitEvent(
+                            MaskedEmailListEvent.MasksBulkDestroyed(
+                                ids = batch.succeededIds,
+                                failedCount = batch.failedIds.size,
+                            ),
+                        )
+                    }
+                    if (batch.hasFailures) {
+                        uiState.update {
+                            it.copy(
+                                error = UiError(
+                                    message = R.string.list_bulk_destroy_partial_error,
+                                    action = UiErrorAction.NONE,
+                                    formatArgs = listOf(batch.failedIds.size),
+                                ),
+                            )
+                        }
+                    }
+                },
+                onFailure = { error ->
+                    uiState.update {
+                        it.copy(error = UiErrors.of(error, R.string.email_detail_error_destroy, retryable = false))
+                    }
+                },
+            )
+        }
+    }
+
     private fun runBulkArchive(targetIds: Set<String>?) {
         val generation = currentAccountGeneration()
         runBulkMutation(

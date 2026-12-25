@@ -399,6 +399,8 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun bulkArchiveMasks(ids: Set<String>) = selectionBulkCoordinator.bulkArchiveMasks(ids)
 
+    fun bulkDestroyMasks(ids: Set<String>) = selectionBulkCoordinator.bulkDestroyMasks(ids)
+
     fun bulkPinSelected() = selectionBulkCoordinator.bulkPinSelected()
 
     fun bulkUnpinSelected() = selectionBulkCoordinator.bulkUnpinSelected()
@@ -709,6 +711,10 @@ sealed interface MaskedEmailListEvent {
         val previousState: EmailState,
     ) : MaskedEmailListEvent
     data class MasksBulkArchived(val previousStates: Map<String, EmailState>) : MaskedEmailListEvent
+    data class MasksBulkDestroyed(
+        val ids: Set<String>,
+        val failedCount: Int = 0,
+    ) : MaskedEmailListEvent
     data class MasksBulkStateUpdated(
         val targetState: EmailState,
         val previousStates: Map<String, EmailState>,

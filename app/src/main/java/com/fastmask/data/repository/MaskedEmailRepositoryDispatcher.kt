@@ -78,4 +78,7 @@ class MaskedEmailRepositoryDispatcher @Inject constructor(
 
     override suspend fun destroyMaskedEmail(id: String): Result<Unit> =
         current().destroyMaskedEmail(id)
+
+    override suspend fun destroyMaskedEmails(ids: Collection<String>): Result<BatchMutationResult> =
+        current().destroyMaskedEmails(ids)
 }
