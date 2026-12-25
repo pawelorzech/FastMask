@@ -31,9 +31,12 @@ internal fun currentWidgetPreviewLocaleTags(context: Context): String {
  *
  * On API 35+, registration is guarded by a persisted `(versionCode, localeTags)`
  * fingerprint so steady-state cold starts skip Glance composition and Binder IPC
- * until the app version or active locale changes. Failures (such as launcher
- * rate-limiting or rejection) are caught and logged in debug builds without
- * saving the fingerprint so the next cold start retries cleanly.
+ * until the app version or active locale changes. Non-cancellation cache read
+ * failures are treated as misses so transient DataStore errors do not block OS
+ * preview registration, registration failures (such as launcher rate-limiting or
+ * rejection) are caught without saving the fingerprint so the next cold start
+ * retries cleanly, and cache write failures after a successful registration are
+ * isolated so they do not mask registration success.
  */
 internal suspend fun registerFastMaskWidgetPreviews(
     context: Context,
@@ -51,23 +54,40 @@ internal suspend fun registerFastMaskWidgetPreviews(
     },
 ): Boolean {
     if (sdkInt < Build.VERSION_CODES.VANILLA_ICE_CREAM) return false
-    return runSuspendCatching {
-        val fingerprint = widgetPreviewFingerprint(
-            versionCode = versionCode,
-            localeTags = localeTags(),
-        )
-        if (store.widgetPreviewFingerprint() == fingerprint) {
-            false
-        } else {
-            val registered = setWidgetPreviews()
-            if (registered) {
-                store.setWidgetPreviewFingerprint(fingerprint)
-            }
-            registered
+
+    val fingerprint = widgetPreviewFingerprint(
+        versionCode = versionCode,
+        localeTags = localeTags(),
+    )
+    val storedFingerprint = runSuspendCatching {
+        store.widgetPreviewFingerprint()
+    }.onFailure { error ->
+        if (BuildConfig.DEBUG) {
+            Log.w("FastMask", "Failed to read widget preview fingerprint", error)
         }
+    }.getOrNull()
+
+    if (storedFingerprint == fingerprint) {
+        return false
+    }
+
+    val registered = runSuspendCatching {
+        setWidgetPreviews()
     }.onFailure { error ->
         if (BuildConfig.DEBUG) {
             Log.w("FastMask", "Failed to register widget previews", error)
         }
     }.getOrDefault(false)
+
+    if (registered) {
+        runSuspendCatching {
+            store.setWidgetPreviewFingerprint(fingerprint)
+        }.onFailure { error ->
+            if (BuildConfig.DEBUG) {
+                Log.w("FastMask", "Failed to save widget preview fingerprint", error)
+            }
+        }
+    }
+
+    return registered
 }

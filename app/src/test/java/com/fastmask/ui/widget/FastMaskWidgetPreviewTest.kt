@@ -19,6 +19,8 @@ import com.fastmask.R
 import com.fastmask.data.local.SettingsDataStore
 import com.fastmask.data.local.settingsDataStore
 import com.fastmask.domain.repository.WidgetPreviewStore
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -35,17 +37,21 @@ class FastMaskWidgetPreviewTest {
 
     private class RecordingWidgetPreviewStore(
         var storedFingerprint: String? = null,
+        var readError: Throwable? = null,
+        var writeError: Throwable? = null,
     ) : WidgetPreviewStore {
         var reads = 0
         var writes = 0
 
         override suspend fun widgetPreviewFingerprint(): String? {
             reads++
+            readError?.let { throw it }
             return storedFingerprint
         }
 
         override suspend fun setWidgetPreviewFingerprint(fingerprint: String) {
             writes++
+            writeError?.let { throw it }
             storedFingerprint = fingerprint
         }
     }
@@ -278,6 +284,126 @@ class FastMaskWidgetPreviewTest {
         assertEquals(3, calls)
         assertEquals(1, store.writes)
         assertEquals(widgetPreviewFingerprint(48, "en-US"), store.storedFingerprint)
+    }
+
+    @Test
+    @Config(sdk = [35], application = Application::class)
+    fun `cache read failure is treated as a miss and still registers and persists on success`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = RecordingWidgetPreviewStore(
+            readError = IOException("Transient DataStore read error"),
+        )
+        var calls = 0
+
+        val registered = registerFastMaskWidgetPreviews(
+            context = context,
+            store = store,
+            versionCode = 48,
+            localeTags = { "en-US" },
+            setWidgetPreviews = {
+                calls++
+                true
+            },
+        )
+
+        assertTrue(registered)
+        assertEquals(1, calls)
+        assertEquals(1, store.reads)
+        assertEquals(1, store.writes)
+        assertEquals(widgetPreviewFingerprint(48, "en-US"), store.storedFingerprint)
+    }
+
+    @Test
+    @Config(sdk = [35], application = Application::class)
+    fun `cache read failure does not write fingerprint when registration fails or is rejected`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = RecordingWidgetPreviewStore(
+            readError = IOException("Transient DataStore read error"),
+        )
+        var calls = 0
+
+        val rejected = registerFastMaskWidgetPreviews(
+            context = context,
+            store = store,
+            versionCode = 48,
+            localeTags = { "en-US" },
+            setWidgetPreviews = {
+                calls++
+                false
+            },
+        )
+        assertFalse(rejected)
+        assertEquals(1, calls)
+        assertEquals(0, store.writes)
+        assertNull(store.storedFingerprint)
+
+        val thrown = registerFastMaskWidgetPreviews(
+            context = context,
+            store = store,
+            versionCode = 48,
+            localeTags = { "en-US" },
+            setWidgetPreviews = {
+                calls++
+                throw SecurityException("Launcher rejected preview registration")
+            },
+        )
+        assertFalse(thrown)
+        assertEquals(2, calls)
+        assertEquals(0, store.writes)
+        assertNull(store.storedFingerprint)
+    }
+
+    @Test
+    @Config(sdk = [35], application = Application::class)
+    fun `cache write failure after successful registration is isolated and returns true`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = RecordingWidgetPreviewStore(
+            writeError = IOException("Disk full"),
+        )
+        var calls = 0
+
+        val registered = registerFastMaskWidgetPreviews(
+            context = context,
+            store = store,
+            versionCode = 48,
+            localeTags = { "en-US" },
+            setWidgetPreviews = {
+                calls++
+                true
+            },
+        )
+
+        assertTrue(registered)
+        assertEquals(1, calls)
+        assertEquals(1, store.writes)
+        assertNull(store.storedFingerprint)
+    }
+
+    @Test
+    @Config(sdk = [35], application = Application::class)
+    fun `cancellation during cache read propagates without invoking registration`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val store = RecordingWidgetPreviewStore(
+            readError = CancellationException("Startup cancelled"),
+        )
+        var calls = 0
+
+        val thrown = runCatching {
+            registerFastMaskWidgetPreviews(
+                context = context,
+                store = store,
+                versionCode = 48,
+                localeTags = { "en-US" },
+                setWidgetPreviews = {
+                    calls++
+                    true
+                },
+            )
+        }.exceptionOrNull()
+
+        assertTrue(thrown is CancellationException)
+        assertEquals(0, calls)
+        assertEquals(0, store.writes)
     }
 
     @Test
