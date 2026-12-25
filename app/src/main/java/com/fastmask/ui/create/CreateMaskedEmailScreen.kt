@@ -53,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -122,6 +123,7 @@ fun CreateMaskedEmailScreen(
     onReauthenticate: () -> Unit,
     showDemoBanner: Boolean = true,
     expandCustom: Boolean = false,
+    expandCustomRequestId: Int = if (expandCustom) 1 else 0,
     onCreatedWithId: ((id: String, email: String) -> Unit)? = null,
     onOpenExistingMask: (String) -> Unit = {},
     viewModel: CreateMaskedEmailViewModel = hiltViewModel(),
@@ -171,6 +173,7 @@ fun CreateMaskedEmailScreen(
         onCreate = viewModel::create,
         onReauthenticate = onReauthenticate,
         expandCustom = expandCustom,
+        expandCustomRequestId = expandCustomRequestId,
         onCopyExistingMask = { email ->
             if (copyToClipboard(context, email)) {
                 haptic.performHapticFeedback(HapticFeedbackType.Confirm)
@@ -201,6 +204,7 @@ internal fun CreateMaskedEmailContent(
     onCreate: () -> Unit,
     onReauthenticate: () -> Unit,
     expandCustom: Boolean = false,
+    expandCustomRequestId: Int = if (expandCustom) 1 else 0,
     onCopyExistingMask: (String) -> Unit = {},
     onOpenExistingMask: (String) -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
@@ -258,18 +262,32 @@ internal fun CreateMaskedEmailContent(
                         uiState.initialState != EmailState.ENABLED,
                 )
             }
+            var handledExpandRequestId by rememberSaveable {
+                mutableIntStateOf(expandCustomRequestId)
+            }
+            var pendingPrefixFocus by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
                 runCatching {
-                    if (expandCustom) {
+                    if (expandCustom && moreOptionsExpanded) {
                         prefixFocus.requestFocus()
                     } else {
                         domainFocus.requestFocus()
                     }
                 }
             }
-            LaunchedEffect(expandCustom) {
+            LaunchedEffect(expandCustom, expandCustomRequestId) {
                 if (expandCustom) {
-                    moreOptionsExpanded = true
+                    if (expandCustomRequestId != handledExpandRequestId) {
+                        handledExpandRequestId = expandCustomRequestId
+                        if (moreOptionsExpanded) {
+                            runCatching { prefixFocus.requestFocus() }
+                        } else {
+                            moreOptionsExpanded = true
+                            pendingPrefixFocus = true
+                        }
+                    }
+                } else {
+                    handledExpandRequestId = expandCustomRequestId
                 }
             }
             LaunchedEffect(uiState.prefixErrorRes) {
@@ -372,6 +390,12 @@ internal fun CreateMaskedEmailContent(
                 exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
                     shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
             ) {
+                LaunchedEffect(pendingPrefixFocus) {
+                    if (pendingPrefixFocus) {
+                        pendingPrefixFocus = false
+                        runCatching { prefixFocus.requestFocus() }
+                    }
+                }
                 Column(
                     modifier = Modifier.padding(top = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),

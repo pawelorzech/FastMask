@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.Language
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.WatchInterval
 import java.io.File
@@ -13,6 +14,11 @@ enum class NotificationRationaleAction {
     OPEN_SETTINGS,
 }
 
+enum class NotificationRationaleSource {
+    QUICK_MASK,
+    WATCH_ALERTS,
+}
+
 data class SettingsUiState(
     val isDemo: Boolean = false,
     val isPro: Boolean = false,
@@ -20,6 +26,7 @@ data class SettingsUiState(
     val appLockEnabled: Boolean? = null,
     val appLockTimeout: AppLockTimeout = AppLockTimeout.DEFAULT,
     val widgetShowAddresses: Boolean? = null,
+    val rowTapAction: RowTapAction = RowTapAction.DEFAULT,
     val swipeStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
     val swipeEndToStart: SwipeAction = SwipeAction.DEFAULT_END_TO_START,
     val watchInterval: WatchInterval = WatchInterval.DEFAULT,
@@ -32,6 +39,7 @@ data class SettingsUiState(
     val showExportConfirmation: Boolean = false,
     val exportInFlight: Boolean = false,
     val pendingNotificationRationale: NotificationRationaleAction? = null,
+    val pendingNotificationRationaleSource: NotificationRationaleSource = NotificationRationaleSource.QUICK_MASK,
 ) {
     val showNotificationRationale: Boolean
         get() = pendingNotificationRationale != null
@@ -63,6 +71,7 @@ sealed interface SettingsAction {
     data class PinCustomMaskShortcut(val onFallbackToManual: () -> Unit) : SettingsAction
     data class PinWidget(val onFallbackToManual: () -> Unit) : SettingsAction
     data class ToggleWidgetShowAddresses(val show: Boolean) : SettingsAction
+    data class SelectRowTapAction(val action: RowTapAction) : SettingsAction
     data class SelectSwipeStartToEnd(val action: SwipeAction) : SettingsAction
     data class SelectSwipeEndToStart(val action: SwipeAction) : SettingsAction
     data class SelectWatchInterval(val interval: WatchInterval) : SettingsAction

@@ -385,4 +385,20 @@
     <string name="email_detail_rotate_old_restored">กู้คืนมาสก์เดิมแล้ว</string>
     <string name="email_detail_rotate_error_restore">ไม่สามารถกู้คืนมาสก์เดิมได้</string>
     <string name="email_detail_rotate_error_pause_old">ไม่สามารถหยุดมาสก์เดิมได้</string>
+    <string name="email_detail_destroy">ลบถาวร</string>
+    <string name="email_detail_destroy_dialog_title">ลบหน้ากากอย่างถาวรหรือไม่?</string>
+    <string name="email_detail_destroy_dialog_message">ที่อยู่นี้จะถูกลบอย่างถาวรและไม่สามารถกู้คืนได้</string>
+    <string name="email_detail_destroy_confirm">ลบถาวร</string>
+    <string name="email_detail_error_destroy">ไม่สามารถลบหน้ากากได้</string>
+    <string name="email_detail_error_destroy_has_mail">ไม่สามารถลบหน้ากากที่เคยได้รับอีเมลอย่างถาวรได้ ให้เก็บถาวรแทน</string>
+    <string name="list_destroyed_snackbar">ลบหน้ากากอย่างถาวรแล้ว</string>
+    <string name="list_bulk_delete">ลบ</string>
+    <string name="list_bulk_destroy_dialog_message">ที่อยู่เหล่านี้จะถูกลบอย่างถาวรและไม่สามารถกู้คืนได้</string>
+    <string name="list_bulk_destroy_partial_error">ไม่สามารถลบหน้ากาก %1$d รายการอย่างถาวรได้</string>
+    <plurals name="list_bulk_destroy_dialog_title">
+        <item quantity="other">ลบหน้ากาก %d รายการอย่างถาวรหรือไม่?</item>
+    </plurals>
+    <plurals name="list_bulk_destroyed_snackbar">
+        <item quantity="other">ลบหน้ากาก %d รายการอย่างถาวรแล้ว</item>
+    </plurals>
 </resources>

@@ -23,7 +23,10 @@
     <string name="settings_quick_access_share_description">브라우저에서 링크를 FastMask로 공유하면 도메인이 자동으로 채워집니다</string>
     <string name="settings_licenses_title">오픈소스 라이선스</string>
     <string name="settings_licenses_description">FastMask에서 사용하는 글꼴 및 아이콘</string>
-    <string name="settings_swipe_actions_section">스와이프 작업</string>
+    <string name="settings_row_actions_section">행 작업</string>
+    <string name="settings_tap_mask">마스크 탭</string>
+    <string name="row_action_copy_address">주소 복사</string>
+    <string name="row_action_open_details">세부정보 열기</string>
     <string name="settings_swipe_right">오른쪽으로 스와이프</string>
     <string name="settings_swipe_left">왼쪽으로 스와이프</string>
     <string name="swipe_action_toggle_state">활성/꺼짐 전환</string>

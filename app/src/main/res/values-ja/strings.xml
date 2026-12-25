@@ -385,4 +385,20 @@
     <string name="email_detail_rotate_old_restored">古いマスクを復元しました</string>
     <string name="email_detail_rotate_error_restore">古いマスクを復元できませんでした</string>
     <string name="email_detail_rotate_error_pause_old">古いマスクを一時停止できませんでした</string>
+    <string name="email_detail_destroy">完全に削除</string>
+    <string name="email_detail_destroy_dialog_title">マスクを完全に削除しますか？</string>
+    <string name="email_detail_destroy_dialog_message">このアドレスは完全に削除され、復元できません。</string>
+    <string name="email_detail_destroy_confirm">完全に削除</string>
+    <string name="email_detail_error_destroy">マスクを削除できませんでした</string>
+    <string name="email_detail_error_destroy_has_mail">メールを受信したマスクは完全に削除できません。代わりにアーカイブしてください。</string>
+    <string name="list_destroyed_snackbar">マスクを完全に削除しました</string>
+    <string name="list_bulk_delete">削除</string>
+    <string name="list_bulk_destroy_dialog_message">これらのアドレスは完全に削除され、復元できません。</string>
+    <string name="list_bulk_destroy_partial_error">%1$d 件のマスクを完全に削除できませんでした。</string>
+    <plurals name="list_bulk_destroy_dialog_title">
+        <item quantity="other">%d 件のマスクを完全に削除しますか？</item>
+    </plurals>
+    <plurals name="list_bulk_destroyed_snackbar">
+        <item quantity="other">%d 件のマスクを完全に削除しました</item>
+    </plurals>
 </resources>

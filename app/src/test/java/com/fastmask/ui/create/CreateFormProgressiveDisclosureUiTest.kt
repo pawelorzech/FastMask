@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
@@ -181,5 +182,93 @@ class CreateFormProgressiveDisclosureUiTest {
         composeRule.onNodeWithText(string(R.string.create_email_initial_state))
             .performScrollTo()
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun expandCustomChangingToTrueOnAlreadyComposedFormExpandsAndFocusesPrefix() {
+        var expandCustom by mutableStateOf(false)
+        composeRule.setContent {
+            FastMaskTheme {
+                CreateMaskedEmailContent(
+                    uiState = CreateMaskedEmailUiState(
+                        forDomain = "https://draft.example",
+                        description = "My draft",
+                    ),
+                    banner = {},
+                    onClose = {},
+                    onPrefixChange = {},
+                    onDomainChange = {},
+                    onDescriptionChange = {},
+                    onUrlChange = {},
+                    onStateChange = {},
+                    onCreate = {},
+                    onReauthenticate = {},
+                    expandCustom = expandCustom,
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription(string(R.string.create_email_prefix_label))
+            .assertDoesNotExist()
+
+        composeRule.runOnIdle {
+            expandCustom = true
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription(string(R.string.create_email_prefix_label))
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsFocused()
+    }
+
+    @Test
+    fun repeatedExpandCustomRequestAfterManualCollapseReExpandsAndFocusesPrefix() {
+        var expandRequestId by mutableIntStateOf(1)
+        composeRule.setContent {
+            FastMaskTheme {
+                CreateMaskedEmailContent(
+                    uiState = CreateMaskedEmailUiState(
+                        forDomain = "https://draft.example",
+                        description = "My draft",
+                    ),
+                    banner = {},
+                    onClose = {},
+                    onPrefixChange = {},
+                    onDomainChange = {},
+                    onDescriptionChange = {},
+                    onUrlChange = {},
+                    onStateChange = {},
+                    onCreate = {},
+                    onReauthenticate = {},
+                    expandCustom = true,
+                    expandCustomRequestId = expandRequestId,
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        val prefixLabel = string(R.string.create_email_prefix_label)
+        composeRule.onNodeWithContentDescription(prefixLabel)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsFocused()
+
+        composeRule.onNodeWithTag("more_options_toggle")
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription(prefixLabel).assertDoesNotExist()
+
+        composeRule.runOnIdle {
+            expandRequestId = 2
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription(prefixLabel)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsFocused()
     }
 }

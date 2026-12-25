@@ -23,7 +23,10 @@
     <string name="settings_quick_access_share_description">从浏览器将任意链接分享到 FastMask，自动填入域名</string>
     <string name="settings_licenses_title">开源许可</string>
     <string name="settings_licenses_description">FastMask 使用的字体和图标</string>
-    <string name="settings_swipe_actions_section">滑动操作</string>
+    <string name="settings_row_actions_section">行操作</string>
+    <string name="settings_tap_mask">轻触掩码</string>
+    <string name="row_action_copy_address">复制地址</string>
+    <string name="row_action_open_details">打开详情</string>
     <string name="settings_swipe_right">向右滑动</string>
     <string name="settings_swipe_left">向左滑动</string>
     <string name="swipe_action_toggle_state">切换启用/关闭</string>

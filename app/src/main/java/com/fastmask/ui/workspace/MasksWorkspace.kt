@@ -96,8 +96,8 @@ fun MasksWorkspace(
     onExternalResultConsumed: (ListResult) -> Unit = {},
     externalPendingDetailId: String? = null,
     onExternalDetailConsumed: (String) -> Unit = {},
-    externalPendingCreateDomain: String? = null,
-    onExternalCreateConsumed: (String) -> Unit = {},
+    externalPendingCreate: PendingWorkspaceCreate? = null,
+    onExternalCreateConsumed: (PendingWorkspaceCreate) -> Unit = {},
     quickMaskPostUnlockState: QuickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
     onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit = {},
     workspaceViewModel: WorkspaceViewModel = hiltViewModel(),
@@ -120,12 +120,12 @@ fun MasksWorkspace(
     // mask can ask whether the open one holds unsaved edits.
     val detailVm = detailViewModel
     val pendingNavigation by workspaceViewModel.pendingNavigation.collectAsStateWithLifecycle()
-    // The mask being rotated cannot be changed or archived from the list meanwhile.
+    // The mask being rotated or permanently deleted cannot be changed or archived from the list meanwhile.
     LaunchedEffect(detailVm, listViewModel) {
         detailVm.uiState
-            .map { if (it.isRotating) it.email?.id else null }
+            .map { if (it.isRotating || it.isDestroying) it.email?.id else null }
             .distinctUntilChanged()
-            .collectLatest { rotatingId -> if (rotatingId != null) listViewModel.holdWhile(rotatingId) }
+            .collectLatest { lockedId -> if (lockedId != null) listViewModel.holdWhile(lockedId) }
     }
     fun activePaneHasUnsavedChanges(): Boolean = when (workspaceViewModel.detailPane.value) {
         is WorkspaceDetailPane.Create -> createVm.uiState.value.isDirty
@@ -136,6 +136,7 @@ fun MasksWorkspace(
         pane = workspaceViewModel.detailPane.value,
         createIsLoading = createVm.uiState.value.isLoading,
         detailIsRotating = detailVm.uiState.value.isRotating,
+        detailIsDestroying = detailVm.uiState.value.isDestroying,
     )
     suspend fun awaitActivePaneIdle() {
         combine(
@@ -143,7 +144,7 @@ fun MasksWorkspace(
             createVm.uiState,
             detailVm.uiState,
         ) { pane, createState, detailState ->
-            isPaneBusy(pane, createState.isLoading, detailState.isRotating)
+            isPaneBusy(pane, createState.isLoading, detailState.isRotating, detailState.isDestroying)
         }.first { busy -> !busy }
     }
     fun selectEmail(id: String): Boolean {
@@ -156,11 +157,12 @@ fun MasksWorkspace(
         }
         return true
     }
-    fun openCreate(forDomain: String?): Boolean {
+    fun openCreate(forDomain: String?, expandCustom: Boolean = false): Boolean {
         if (isActivePaneBusy()) return false
         val openedImmediately = workspaceViewModel.requestOpenCreate(
             hasUnsavedChanges = activePaneHasUnsavedChanges(),
             forDomain = forDomain,
+            expandCustom = expandCustom,
         )
         if (openedImmediately && forDomain != null) {
             createVm.resetForm(forDomain = forDomain)
@@ -241,14 +243,14 @@ fun MasksWorkspace(
         onExternalDetailConsumed(targetId)
     }
 
-    LaunchedEffect(externalPendingCreateDomain) {
-        val targetDomain = externalPendingCreateDomain ?: return@LaunchedEffect
-        while (!openCreate(targetDomain)) {
+    LaunchedEffect(externalPendingCreate) {
+        val target = externalPendingCreate ?: return@LaunchedEffect
+        while (!openCreate(forDomain = target.forDomain, expandCustom = target.expandCustom)) {
             awaitActivePaneIdle()
             // Let any completion event (e.g., rotation) finish updating detailPane before retrying.
             yield()
         }
-        onExternalCreateConsumed(targetDomain)
+        onExternalCreateConsumed(target)
     }
 
     val directive = FastMaskAdaptiveRules.paneDirective(adaptiveInfo, allowTwoPanesOnMedium = false)
@@ -412,11 +414,19 @@ fun MasksWorkspace(
                     when (pane) {
                         WorkspaceDetailPane.None -> MaskDetailEmptyPlaceholder()
                         is WorkspaceDetailPane.Detail -> {
+                            val detailUiState by detailVm.uiState.collectAsStateWithLifecycle()
                             MaskedEmailDetailScreen(
                                 onNavigateBack = closeDetail,
-                                onArchived = { id, previousState ->
-                                    workspaceViewModel.onMaskArchived(id, previousState)
+                                onArchived = { id, previousState, removedWatch ->
+                                    workspaceViewModel.onMaskArchived(id, previousState, removedWatch)
                                 },
+                                onPermanentlyDeleted = { id ->
+                                    workspaceViewModel.onMaskPermanentlyDeleted(id)
+                                },
+                                isOffline = listUiState.cachedAt != null,
+                                isMutationLocked = pane.emailId in listUiState.pendingMutationIds &&
+                                    !detailUiState.isDestroying &&
+                                    !detailUiState.isRotating,
                                 onRotated = workspaceViewModel::onMaskRotated,
                                 pendingRotationNotice = workspacePendingRotationNotice,
                                 onRotationNoticeConsumed = workspaceViewModel::consumeRotationNotice,
@@ -443,6 +453,8 @@ fun MasksWorkspace(
                                 onSignInFromBanner = onSignInFromBanner,
                                 onReauthenticate = onReauthenticate,
                                 showDemoBanner = detailStandsAlone,
+                                expandCustom = pane.expandCustom,
+                                expandCustomRequestId = pane.expandCustomRequestId,
                                 viewModel = createVm,
                             )
                         }
@@ -600,6 +612,7 @@ internal fun isPaneBusy(
     pane: WorkspaceDetailPane,
     createIsLoading: Boolean,
     detailIsRotating: Boolean,
+    detailIsDestroying: Boolean = false,
 ): Boolean =
-    // A rotation outlives the pane that started it, so it counts whatever the pane shows now.
-    (pane is WorkspaceDetailPane.Create && createIsLoading) || detailIsRotating
+    // A rotation or permanent delete outlives the pane that started it, so it counts whatever the pane shows now.
+    (pane is WorkspaceDetailPane.Create && createIsLoading) || detailIsRotating || detailIsDestroying

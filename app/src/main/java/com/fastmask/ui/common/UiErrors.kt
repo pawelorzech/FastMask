@@ -9,6 +9,8 @@ enum class UiErrorAction {
 
     REAUTHENTICATE,
 
+    ARCHIVE,
+
     NONE,
 }
 

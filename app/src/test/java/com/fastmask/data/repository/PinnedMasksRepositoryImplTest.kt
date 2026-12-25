@@ -1,6 +1,7 @@
 package com.fastmask.data.repository
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.fastmask.core.sha256Hex
 import com.fastmask.data.local.PinnedMasksStore
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.domain.model.Session
@@ -44,6 +45,35 @@ class PinnedMasksRepositoryImplTest {
 
         // Different account token does not see account A's pins.
         token = "fmu1-account-b"
+        assertEquals(emptySet<String>(), repo.pinnedIds.first())
+    }
+
+    @Test
+    fun `rotating token keeps the same owner key and preserves pins when accountOwner is set`() = runTest {
+        var token: String? = "fmu1-token-old"
+        val tokenStorage = mockk<TokenStorage> {
+            every { getToken() } answers { token }
+        }
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:stable-owner-hash"
+            accountTokenFingerprint = "fmu1-token-old".sha256Hex()
+        }
+        val store = createStore()
+        val repo = PinnedMasksRepositoryImpl(store, tokenStorage, sessionRepo, UnconfinedTestDispatcher())
+
+        assertTrue(repo.togglePinned("m1"))
+        assertEquals(setOf("m1"), repo.pinnedIds.first())
+
+        // Token mismatch (new token without matching binding) fails closed and hides previous pins.
+        token = "fmu1-token-new"
+        assertEquals(emptySet<String>(), repo.pinnedIds.first())
+
+        // Once the binding is atomically updated for the new token, same-account pins are preserved.
+        sessionRepo.accountTokenFingerprint = "fmu1-token-new".sha256Hex()
+        assertEquals(setOf("m1"), repo.pinnedIds.first())
+
+        // Switching to a different account owner hides the previous account's pins.
+        sessionRepo.accountOwner = "account:other-owner-hash"
         assertEquals(emptySet<String>(), repo.pinnedIds.first())
     }
 
@@ -102,5 +132,31 @@ class PinnedMasksRepositoryImplTest {
 
         repo.setPinned(setOf("d1", "d2"), pinned = false)
         assertEquals(emptySet<String>(), repo.pinnedIds.first())
+    }
+
+    @Test
+    fun `stale expectedGeneration does not unpin colliding ids on new account`() = runTest {
+        var token: String? = "fmu1-account-a"
+        val tokenStorage = mockk<TokenStorage> {
+            every { getToken() } answers { token }
+        }
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val genA = sessionRepo.accountGeneration
+        val repo = PinnedMasksRepositoryImpl(createStore(), tokenStorage, sessionRepo, UnconfinedTestDispatcher())
+
+        repo.setPinned(setOf("m1"), pinned = true, expectedGeneration = genA)
+        assertEquals(setOf("m1"), repo.pinnedIds.first())
+
+        // Switch to account B which also pins colliding ID "m1".
+        sessionRepo.signOut()
+        token = "fmu1-account-b"
+        sessionRepo.signIn("fmu1-account-b")
+        val genB = sessionRepo.accountGeneration
+        repo.setPinned(setOf("m1"), pinned = true, expectedGeneration = genB)
+        assertEquals(setOf("m1"), repo.pinnedIds.first())
+
+        // Delayed unpin from account A's generation must NOT unpin B's colliding mask.
+        repo.setPinned(setOf("m1"), pinned = false, expectedGeneration = genA)
+        assertEquals(setOf("m1"), repo.pinnedIds.first())
     }
 }

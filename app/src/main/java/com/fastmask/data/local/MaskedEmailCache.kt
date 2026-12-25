@@ -344,6 +344,17 @@ class MaskedEmailCache internal constructor(
         }
     }
 
+    /**
+     * Removes multiple destroyed masks from an existing cached snapshot for [owner] in one pass.
+     */
+    fun removeAll(owner: String, ids: Set<String>) {
+        if (ids.isEmpty()) return
+        patch(owner) { masks ->
+            val filtered = masks.filterNot { it.id in ids }
+            if (filtered.size == masks.size) null else filtered
+        }
+    }
+
     private fun patch(owner: String, transform: (List<MaskedEmail>) -> List<MaskedEmail>?): Boolean {
         synchronized(stateLock) {
             val generation = guard.current()

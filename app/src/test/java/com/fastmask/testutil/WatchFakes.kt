@@ -5,6 +5,7 @@ import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.WatchAccountSnapshot
 import com.fastmask.domain.repository.WatchSettings
 import com.fastmask.domain.repository.WatchSyncClaimResult
+import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.domain.repository.WatchedMaskAlertNotifier
 import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.domain.repository.WatchedMasksRepository
@@ -24,18 +25,28 @@ class FakeWatchedMasksRepository(
 
     private val state = MutableStateFlow(initial)
     private val claimMutex = Mutex()
+    private val maskMutationLock = Any()
+    private var maskMutationSequence = 0L
+    private var clearSequence = 0L
+    private val maskMutationVersions = HashMap<String, Long>()
 
     override val watchedWatermarks: Flow<Map<String, Long>> = state
     override val watchedIds: Flow<Set<String>> = state.map { it.keys }
 
     var toggleCalls = 0
     var setCalls = 0
+    var unwatchAllCalls = 0
+    var lastUnwatchedIds: Set<String>? = null
+    var restoreWatchedCalls = 0
+    var lastRestoredWatermarks: Map<String, Long>? = null
     var clearCalls = 0
     var pruneCalls = 0
     var updateWatermarksAndPruneCalls = 0
     var lastUpdatedWatermarks: Map<String, Long>? = null
     var lastPrunedValidIds: Set<String>? = null
     var beforeSetWatched: (suspend (id: String, watched: Boolean) -> Unit)? = null
+    var beforeUnwatchAll: (suspend (ids: Set<String>) -> Unit)? = null
+    var beforeRestoreWatched: (suspend (watermarks: Map<String, Long>) -> Unit)? = null
 
     fun switchAccount(
         newOwner: String?,
@@ -70,12 +81,78 @@ class FakeWatchedMasksRepository(
         if (expectedGeneration != null && expectedGeneration != currentGeneration) return
         beforeSetWatched?.invoke(id, watched)
         setCalls++
-        state.update { current ->
-            if (watched) current + (id to (lastMessageAt?.toEpochMilli() ?: -1L))
-            else current - id
+        synchronized(maskMutationLock) {
+            state.update { current ->
+                if (watched) current + (id to (lastMessageAt?.toEpochMilli() ?: -1L))
+                else current - id
+            }
+            bumpMaskVersionsLocked(listOf(id))
         }
     }
 
+    override suspend fun unwatchAll(
+        ids: Set<String>,
+        expectedGeneration: Long?,
+    ): WatchUndoSnapshot? {
+        if (ids.isEmpty()) return null
+        val generation = expectedGeneration ?: currentGeneration
+        if (generation != currentGeneration) return null
+        beforeUnwatchAll?.invoke(ids)
+        unwatchAllCalls++
+        lastUnwatchedIds = ids
+        var removed: Map<String, Long> = emptyMap()
+        synchronized(maskMutationLock) {
+            state.update { current ->
+                removed = current.filterKeys { it in ids }
+                if (removed.isEmpty()) current else current - ids
+            }
+            bumpMaskVersionsLocked(ids)
+        }
+        return if (removed.isEmpty()) {
+            null
+        } else {
+            WatchUndoSnapshot(
+                owner = currentOwner,
+                generation = generation,
+                watermarks = removed,
+            )
+        }
+    }
+
+    override suspend fun restoreWatched(
+        watermarks: Map<String, Long>,
+        expectedOwner: String?,
+        expectedGeneration: Long,
+    ) {
+        if (watermarks.isEmpty()) return
+        if (expectedOwner != currentOwner || expectedGeneration != currentGeneration) return
+        val (capturedClearSeq, capturedVersions) = synchronized(maskMutationLock) {
+            clearSequence to watermarks.keys.associateWith { maskMutationVersions[it] }
+        }
+        beforeRestoreWatched?.invoke(watermarks)
+        if (expectedOwner != currentOwner || expectedGeneration != currentGeneration) return
+        val eligible = synchronized(maskMutationLock) {
+            if (clearSequence != capturedClearSeq) {
+                emptyMap()
+            } else {
+                val filtered = watermarks.filterKeys { id -> maskMutationVersions[id] == capturedVersions[id] }
+                if (filtered.isNotEmpty()) {
+                    state.update { current ->
+                        val next = LinkedHashMap(current)
+                        for ((id, watermark) in filtered) {
+                            next[id] = current[id]?.let { maxOf(it, watermark) } ?: watermark
+                        }
+                        next.toMap()
+                    }
+                    bumpMaskVersionsLocked(filtered.keys)
+                }
+                filtered
+            }
+        }
+        if (eligible.isEmpty()) return
+        restoreWatchedCalls++
+        lastRestoredWatermarks = eligible
+    }
     override suspend fun toggleWatched(
         id: String,
         lastMessageAt: Instant?,
@@ -84,16 +161,26 @@ class FakeWatchedMasksRepository(
         if (expectedGeneration != null && expectedGeneration != currentGeneration) return false
         toggleCalls++
         var nowWatched = false
-        state.update { current ->
-            if (id in current) {
-                nowWatched = false
-                current - id
-            } else {
-                nowWatched = true
-                current + (id to (lastMessageAt?.toEpochMilli() ?: -1L))
+        synchronized(maskMutationLock) {
+            state.update { current ->
+                if (id in current) {
+                    nowWatched = false
+                    current - id
+                } else {
+                    nowWatched = true
+                    current + (id to (lastMessageAt?.toEpochMilli() ?: -1L))
+                }
             }
+            bumpMaskVersionsLocked(listOf(id))
         }
         return nowWatched
+    }
+
+    private fun bumpMaskVersionsLocked(ids: Iterable<String>) {
+        val next = ++maskMutationSequence
+        for (id in ids) {
+            maskMutationVersions[id] = next
+        }
     }
 
     override suspend fun updateWatermarksAndPrune(
