@@ -385,4 +385,20 @@
     <string name="email_detail_rotate_old_restored">Mask lama dipulihkan</string>
     <string name="email_detail_rotate_error_restore">Tidak dapat memulihkan mask lama</string>
     <string name="email_detail_rotate_error_pause_old">Tidak dapat menjeda mask lama</string>
+    <string name="email_detail_destroy">Hapus permanen</string>
+    <string name="email_detail_destroy_dialog_title">Hapus topeng secara permanen?</string>
+    <string name="email_detail_destroy_dialog_message">Alamat ini akan dihapus secara permanen dan tidak dapat dipulihkan.</string>
+    <string name="email_detail_destroy_confirm">Hapus permanen</string>
+    <string name="email_detail_error_destroy">Tidak dapat menghapus topeng</string>
+    <string name="email_detail_error_destroy_has_mail">Topeng yang pernah menerima email tidak dapat dihapus permanen. Arsipkan saja.</string>
+    <string name="list_destroyed_snackbar">Topeng dihapus permanen</string>
+    <string name="list_bulk_delete">Hapus</string>
+    <string name="list_bulk_destroy_dialog_message">Alamat-alamat ini akan dihapus secara permanen dan tidak dapat dipulihkan.</string>
+    <string name="list_bulk_destroy_partial_error">%1$d topeng tidak dapat dihapus permanen.</string>
+    <plurals name="list_bulk_destroy_dialog_title">
+        <item quantity="other">Hapus %d topeng secara permanen?</item>
+    </plurals>
+    <plurals name="list_bulk_destroyed_snackbar">
+        <item quantity="other">%d topeng dihapus permanen</item>
+    </plurals>
 </resources>

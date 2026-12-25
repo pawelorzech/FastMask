@@ -385,4 +385,20 @@
     <string name="email_detail_rotate_old_restored">Đã khôi phục mặt nạ cũ</string>
     <string name="email_detail_rotate_error_restore">Không thể khôi phục mặt nạ cũ</string>
     <string name="email_detail_rotate_error_pause_old">Không thể tạm dừng mặt nạ cũ</string>
+    <string name="email_detail_destroy">Xóa vĩnh viễn</string>
+    <string name="email_detail_destroy_dialog_title">Xóa mặt nạ vĩnh viễn?</string>
+    <string name="email_detail_destroy_dialog_message">Địa chỉ này sẽ bị xóa vĩnh viễn và không thể khôi phục.</string>
+    <string name="email_detail_destroy_confirm">Xóa vĩnh viễn</string>
+    <string name="email_detail_error_destroy">Không thể xóa mặt nạ</string>
+    <string name="email_detail_error_destroy_has_mail">Không thể xóa vĩnh viễn mặt nạ đã nhận thư. Hãy lưu trữ thay thế.</string>
+    <string name="list_destroyed_snackbar">Đã xóa mặt nạ vĩnh viễn</string>
+    <string name="list_bulk_delete">Xóa</string>
+    <string name="list_bulk_destroy_dialog_message">Các địa chỉ này sẽ bị xóa vĩnh viễn và không thể khôi phục.</string>
+    <string name="list_bulk_destroy_partial_error">Không thể xóa vĩnh viễn %1$d mặt nạ.</string>
+    <plurals name="list_bulk_destroy_dialog_title">
+        <item quantity="other">Xóa %d mặt nạ vĩnh viễn?</item>
+    </plurals>
+    <plurals name="list_bulk_destroyed_snackbar">
+        <item quantity="other">Đã xóa vĩnh viễn %d mặt nạ</item>
+    </plurals>
 </resources>

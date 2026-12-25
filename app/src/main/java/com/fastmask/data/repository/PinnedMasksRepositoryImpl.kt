@@ -48,16 +48,32 @@ class PinnedMasksRepositoryImpl @Inject constructor(
         .distinctUntilChanged()
 
     override suspend fun setPinned(id: String, pinned: Boolean) {
-        setPinned(setOf(id), pinned)
+        setPinned(setOf(id), pinned, expectedGeneration = null)
     }
 
     override suspend fun setPinned(ids: Set<String>, pinned: Boolean) {
+        setPinned(ids, pinned, expectedGeneration = null)
+    }
+
+    override suspend fun setPinned(id: String, pinned: Boolean, expectedGeneration: Long?) {
+        setPinned(setOf(id), pinned, expectedGeneration)
+    }
+
+    override suspend fun setPinned(ids: Set<String>, pinned: Boolean, expectedGeneration: Long?) {
         if (ids.isEmpty()) return
         when (sessionRepository.current()) {
-            Session.DEMO -> demoPinnedIds.update { current -> if (pinned) current + ids else current - ids }
-            Session.ACCOUNT -> withContext(ioDispatcher) {
-                val owner = currentOwner() ?: return@withContext
-                store.setPinned(owner, ids, pinned)
+            Session.DEMO -> {
+                if (expectedGeneration != null && sessionRepository.accountGeneration != expectedGeneration) return
+                demoPinnedIds.update { current -> if (pinned) current + ids else current - ids }
+            }
+            Session.ACCOUNT -> {
+                val generation = expectedGeneration ?: sessionRepository.accountGeneration
+                sessionRepository.runIfCurrentAccount(generation) {
+                    withContext(ioDispatcher) {
+                        val owner = currentOwner() ?: return@withContext
+                        store.setPinned(owner, ids, pinned)
+                    }
+                }
             }
             Session.SIGNED_OUT -> Unit
         }
@@ -99,5 +115,8 @@ class PinnedMasksRepositoryImpl @Inject constructor(
         }
     }
 
-    private fun currentOwner(): String? = tokenStorage.getToken()?.sha256Hex()
+    private fun currentOwner(): String? {
+        val token = tokenStorage.getToken() ?: return null
+        return sessionRepository.accountOwnerFor(token) ?: token.sha256Hex()
+    }
 }

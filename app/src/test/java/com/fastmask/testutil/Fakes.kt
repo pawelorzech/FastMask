@@ -1,5 +1,6 @@
 package com.fastmask.testutil
 
+import com.fastmask.core.sha256Hex
 import com.fastmask.domain.crash.CrashReportingSetting
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.AppLockTimeout
@@ -12,6 +13,7 @@ import com.fastmask.domain.model.MaskCsv
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.AccentSetting
@@ -113,8 +115,10 @@ class FakeMaskedEmailRepository(
     var archiveCalls = 0
     var batchArchiveCalls = 0
     var destroyCalls = 0
+    var batchDestroyCalls = 0
     var getSingleCalls = 0
     var lastDestroyId: String? = null
+    var lastBatchDestroyIds: List<String>? = null
     var lastUpdateId: String? = null
     var lastUpdateParams: UpdateMaskedEmailParams? = null
     var lastBatchUpdates: Map<String, UpdateMaskedEmailParams>? = null
@@ -122,6 +126,7 @@ class FakeMaskedEmailRepository(
     var lastCreateParams: CreateMaskedEmailParams? = null
     var lastGetSingleId: String? = null
     var batchResult: Result<BatchMutationResult>? = null
+    var batchDestroyResult: Result<BatchMutationResult>? = null
 
     /**
      * Runs before the single-mask fetch answers, so a test can hold the fresh
@@ -137,9 +142,12 @@ class FakeMaskedEmailRepository(
     var beforeCreate: (suspend () -> Unit)? = null
     var beforeUpdate: (suspend () -> Unit)? = null
     var beforeArchive: (suspend () -> Unit)? = null
+    var beforeDestroy: (suspend () -> Unit)? = null
     var beforeBatchUpdate: (suspend () -> Unit)? = null
+    var beforeBatchDestroy: (suspend () -> Unit)? = null
     var createFailure: Throwable? = null
     var updateFailure: Throwable? = null
+    var destroyFailure: Throwable? = null
 
     override suspend fun getMaskedEmails(): Result<List<MaskedEmail>> {
         getCalls++
@@ -269,10 +277,31 @@ class FakeMaskedEmailRepository(
     override suspend fun destroyMaskedEmail(id: String): Result<Unit> {
         destroyCalls++
         lastDestroyId = id
-        failure?.let { return Result.failure(it) }
+        beforeDestroy?.invoke()
+        (destroyFailure ?: failure)?.let { return Result.failure(it) }
         emails = emails.filterNot { it.id == id }
         _changes.tryEmit(MaskedEmailChange.Destroyed(id))
         return Result.success(Unit)
+    }
+
+    override suspend fun destroyMaskedEmails(ids: Collection<String>): Result<BatchMutationResult> {
+        batchDestroyCalls++
+        lastBatchDestroyIds = ids.toList()
+        beforeBatchDestroy?.invoke()
+        batchDestroyResult?.let { result ->
+            result.getOrNull()?.succeededIds?.takeIf { it.isNotEmpty() }?.let { succeeded ->
+                emails = emails.filterNot { it.id in succeeded }
+                _changes.tryEmit(MaskedEmailChange.BatchDestroyed(succeeded))
+            }
+            return result
+        }
+        (destroyFailure ?: failure)?.let { return Result.failure(it) }
+        val idSet = ids.toSet()
+        if (idSet.isNotEmpty()) {
+            emails = emails.filterNot { it.id in idSet }
+            _changes.tryEmit(MaskedEmailChange.BatchDestroyed(idSet))
+        }
+        return Result.success(BatchMutationResult(succeededIds = idSet, failedIds = emptySet()))
     }
 }
 
@@ -286,6 +315,16 @@ class FakeSessionRepository(
     @Volatile
     private var _accountGeneration = 0L
     override val accountGeneration: Long get() = _accountGeneration
+    @Volatile
+    override var accountOwner: String? = null
+    @Volatile
+    var accountTokenFingerprint: String? = null
+
+    override fun accountOwnerFor(token: String): String? {
+        val owner = accountOwner ?: return null
+        val expected = accountTokenFingerprint ?: return owner
+        return owner.takeIf { expected == token.sha256Hex() }
+    }
     private val _session = MutableStateFlow(initial)
     override val session: StateFlow<Session> = _session
     private val tutorial = MutableStateFlow(false)
@@ -431,16 +470,25 @@ class FakeMaskSortSetting(initial: MaskSort = MaskSort.DEFAULT) : MaskSortSettin
 }
 
 class FakeSwipeActionSetting(
+    initialRowTapAction: RowTapAction = RowTapAction.DEFAULT,
     initialStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
     initialEndToStart: SwipeAction = SwipeAction.DEFAULT_END_TO_START,
 ) : SwipeActionSetting {
+    val rowTapActionState = MutableStateFlow(initialRowTapAction)
     val startToEndState = MutableStateFlow(initialStartToEnd)
     val endToStartState = MutableStateFlow(initialEndToStart)
+    val setRowTapActionCalls = mutableListOf<RowTapAction>()
     val setStartToEndCalls = mutableListOf<SwipeAction>()
     val setEndToStartCalls = mutableListOf<SwipeAction>()
 
+    override val rowTapAction: Flow<RowTapAction> = rowTapActionState
     override val swipeStartToEnd: Flow<SwipeAction> = startToEndState
     override val swipeEndToStart: Flow<SwipeAction> = endToStartState
+
+    override suspend fun setRowTapAction(action: RowTapAction) {
+        setRowTapActionCalls += action
+        rowTapActionState.value = action
+    }
 
     override suspend fun setSwipeStartToEnd(action: SwipeAction) {
         setStartToEndCalls += action

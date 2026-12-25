@@ -35,7 +35,7 @@ internal class ListSyncCoordinator(
     private val awaitEmailsApplied: (suspend (Long) -> Unit)? = null,
     private val currentAccountGeneration: () -> Long = { 0L },
     private val onFreshFetch: suspend (List<MaskedEmail>, Long) -> Unit = { _, _ -> },
-    private val onDestroyed: (String) -> Unit = {},
+    private val onDestroyed: (String, Long?) -> Unit = { _, _ -> },
 ) {
     private val _emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = emptyList()))
     val emailsFlow: StateFlow<VersionedEmails> = _emailsFlow.asStateFlow()
@@ -123,6 +123,7 @@ internal class ListSyncCoordinator(
                 }
             }
             is MaskedEmailChange.Destroyed -> {
+                if (change.accountGeneration != null && change.accountGeneration != currentAccountGeneration()) return
                 if (fetchInFlight) pendingDeltas.add(PendingDelta(change))
                 _emailsFlow.update { current ->
                     val updated = current.emails.applyDelta(change)
@@ -135,7 +136,24 @@ internal class ListSyncCoordinator(
                         )
                     }
                 }
-                onDestroyed(change.id)
+                onDestroyed(change.id, change.accountGeneration)
+            }
+            is MaskedEmailChange.BatchDestroyed -> {
+                if (change.ids.isEmpty()) return
+                if (change.accountGeneration != null && change.accountGeneration != currentAccountGeneration()) return
+                if (fetchInFlight) pendingDeltas.add(PendingDelta(change))
+                _emailsFlow.update { current ->
+                    val updated = current.emails.applyDelta(change)
+                    if (updated === current.emails) {
+                        current
+                    } else {
+                        VersionedEmails(
+                            version = current.version + 1L,
+                            emails = updated,
+                        )
+                    }
+                }
+                change.ids.forEach { onDestroyed(it, change.accountGeneration) }
             }
             MaskedEmailChange.FullRefresh -> refreshMaskedEmails()
         }
@@ -316,6 +334,14 @@ internal fun List<MaskedEmail>.applyDelta(change: MaskedEmailChange): List<Maske
     is MaskedEmailChange.Destroyed -> {
         val updated = filterNot { it.id == change.id }
         if (updated.size == size) this else updated
+    }
+    is MaskedEmailChange.BatchDestroyed -> {
+        if (change.ids.isEmpty()) {
+            this
+        } else {
+            val updated = filterNot { it.id in change.ids }
+            if (updated.size == size) this else updated
+        }
     }
     MaskedEmailChange.FullRefresh -> this
 }
