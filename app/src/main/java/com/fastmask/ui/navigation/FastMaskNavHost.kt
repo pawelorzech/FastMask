@@ -101,6 +101,7 @@ internal fun NavController.openMaskDetail(
  */
 internal fun NavController.openMaskCreate(
     prefill: SharePrefill? = null,
+    expandCustom: Boolean = false,
     useWorkspace: Boolean,
 ) {
     if (useWorkspace) {
@@ -118,11 +119,14 @@ internal fun NavController.openMaskCreate(
             null
         }
         if (listEntry != null) {
-            listEntry.savedStateHandle.postPendingWorkspaceCreate(prefill?.forDomain.orEmpty())
+            listEntry.savedStateHandle.postPendingWorkspaceCreate(
+                forDomain = if (expandCustom) prefill?.forDomain else prefill?.forDomain.orEmpty(),
+                expandCustom = expandCustom,
+            )
             return
         }
     }
-    navigate(NavRoutes.createEmail(prefill)) {
+    navigate(NavRoutes.createEmail(prefill = prefill, expandCustom = expandCustom)) {
         launchSingleTop = true
     }
 }
@@ -232,7 +236,7 @@ fun FastMaskNavHost(
         appScreen(route = NavRoutes.EMAIL_LIST, layerRoles = layerRoles) { entry ->
             val pendingResult by entry.savedStateHandle.pendingListResult().collectAsStateWithLifecycle()
             val pendingDetailId by entry.savedStateHandle.pendingWorkspaceDetail().collectAsStateWithLifecycle()
-            val pendingCreateDomain by entry.savedStateHandle.pendingWorkspaceCreate().collectAsStateWithLifecycle()
+            val pendingCreate by entry.savedStateHandle.pendingWorkspaceCreate().collectAsStateWithLifecycle()
             val adaptiveInfo = currentFastMaskAdaptiveInfo()
             if (FastMaskAdaptiveRules.usesWorkspace(adaptiveInfo)) {
                 MasksWorkspace(
@@ -250,7 +254,7 @@ fun FastMaskNavHost(
                     onExternalResultConsumed = { entry.savedStateHandle.consumeListResult(it) },
                     externalPendingDetailId = pendingDetailId,
                     onExternalDetailConsumed = { entry.savedStateHandle.consumePendingWorkspaceDetail(it) },
-                    externalPendingCreateDomain = pendingCreateDomain,
+                    externalPendingCreate = pendingCreate,
                     onExternalCreateConsumed = { entry.savedStateHandle.consumePendingWorkspaceCreate(it) },
                     quickMaskPostUnlockState = quickMaskPostUnlockState,
                     onQuickMaskPostUnlockStateConsumed = onQuickMaskPostUnlockStateConsumed,

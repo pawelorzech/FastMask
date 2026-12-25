@@ -30,4 +30,16 @@ class FastMaskWidgetInfoTest {
         assertEquals("@drawable/widget_preview_image", attribute("xml", "previewImage"))
         assertEquals("@drawable/widget_preview_image", attribute("xml-v36", "previewImage"))
     }
+
+    @Test
+    fun `both providers declare 48dp minimum heights and keep 2x1 target cells`() {
+        assertEquals("48dp", attribute("xml", "minHeight"))
+        assertEquals("48dp", attribute("xml-v36", "minHeight"))
+        assertEquals("48dp", attribute("xml", "minResizeHeight"))
+        assertEquals("48dp", attribute("xml-v36", "minResizeHeight"))
+        assertEquals("1", attribute("xml", "targetCellHeight"))
+        assertEquals("1", attribute("xml-v36", "targetCellHeight"))
+        assertEquals("2", attribute("xml", "targetCellWidth"))
+        assertEquals("2", attribute("xml-v36", "targetCellWidth"))
+    }
 }

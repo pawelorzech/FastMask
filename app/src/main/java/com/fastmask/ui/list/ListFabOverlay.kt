@@ -58,29 +58,27 @@ internal fun BoxScope.ListFabAndSortOverlay(
         )
     }
 
-    if (sortSheetVisible) {
-        SortMasksBottomSheet(
-            sort = uiState.sort,
-            onSelectField = queryActions.onSortFieldSelect,
-            onSelectDirection = queryActions.onSortDirectionSelect,
-            onDismiss = onDismissSortSheet,
-        )
-    }
+    SortMasksBottomSheet(
+        visible = sortSheetVisible,
+        sort = uiState.sort,
+        onSelectField = queryActions.onSortFieldSelect,
+        onSelectDirection = queryActions.onSortDirectionSelect,
+        onDismiss = onDismissSortSheet,
+    )
 
-    if (hygieneSheetVisible) {
-        MaskHygieneBottomSheet(
-            report = uiState.hygieneReport,
-            isBulkUpdating = uiState.isBulkUpdating,
-            isOffline = uiState.cachedAt != null,
-            selectedBucket = uiState.selectedHygieneBucket,
-            onSelectBucket = chromeActions.onSelectHygieneBucket,
-            snackbarHostState = hygieneSnackbarHostState,
-            pendingMutationIds = uiState.pendingMutationIds,
-            onOpenMask = chromeActions.onOpenHygieneMask ?: rowActions.onOpen,
-            onBulkDisable = { ids -> selectionActions.onBulkDisableMasks?.invoke(ids) },
-            onBulkArchive = { ids -> selectionActions.onBulkArchiveMasks?.invoke(ids) },
-            onBulkDelete = { ids -> selectionActions.onBulkDeleteMasks?.invoke(ids) },
-            onDismiss = onDismissHygieneSheet,
-        )
-    }
+    MaskHygieneBottomSheet(
+        visible = hygieneSheetVisible,
+        report = uiState.hygieneReport,
+        isBulkUpdating = uiState.isBulkUpdating,
+        isOffline = uiState.cachedAt != null,
+        selectedBucket = uiState.selectedHygieneBucket,
+        onSelectBucket = chromeActions.onSelectHygieneBucket,
+        snackbarHostState = hygieneSnackbarHostState,
+        pendingMutationIds = uiState.pendingMutationIds,
+        onOpenMask = chromeActions.onOpenHygieneMask ?: rowActions.onOpen,
+        onBulkDisable = { ids -> selectionActions.onBulkDisableMasks?.invoke(ids) },
+        onBulkArchive = { ids -> selectionActions.onBulkArchiveMasks?.invoke(ids) },
+        onBulkDelete = { ids -> selectionActions.onBulkDeleteMasks?.invoke(ids) },
+        onDismiss = onDismissHygieneSheet,
+    )
 }

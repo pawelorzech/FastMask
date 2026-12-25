@@ -1,5 +1,10 @@
 package com.fastmask.ui.detail
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,15 +21,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -32,18 +38,25 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.ui.components.ButtonLoadingLabel
 import com.fastmask.ui.components.InlineErrorBanner
+import com.fastmask.ui.components.expressive.ExpressiveModalBottomSheet
 import com.fastmask.ui.components.expressive.SegmentedGroup
 import com.fastmask.ui.components.expressive.SegmentedRow
 
-@OptIn(ExperimentalMaterial3Api::class)
+private data class RotateMaskSheetSnapshot(
+    val email: MaskedEmail,
+    val rotationState: RotateMaskUiState,
+)
+
 @Composable
 internal fun RotateMaskBottomSheet(
-    email: MaskedEmail,
+    visible: Boolean,
+    email: MaskedEmail?,
     rotationState: RotateMaskUiState,
     onSelectMode: (RotateOldMaskMode) -> Unit,
     onConfirm: () -> Unit,
@@ -51,29 +64,31 @@ internal fun RotateMaskBottomSheet(
     onDismissError: () -> Unit,
     onReauthenticate: () -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        confirmValueChange = { target ->
-            !rotationState.isRotating || target != SheetValue.Hidden
-        },
-    )
-    ModalBottomSheet(
-        onDismissRequest = { if (!rotationState.isRotating) onDismiss() },
-        sheetState = sheetState,
+    val snapshot = if (visible && email != null) {
+        RotateMaskSheetSnapshot(email = email, rotationState = rotationState)
+    } else {
+        null
+    }
+    ExpressiveModalBottomSheet(
+        data = snapshot,
+        onDismissRequest = onDismiss,
+        dismissEnabled = !rotationState.isRotating,
         containerColor = MaterialTheme.colorScheme.surface,
-    ) {
+    ) { current ->
         RotateMaskSheetContent(
-            email = email,
-            rotationState = rotationState,
-            onSelectMode = onSelectMode,
-            onConfirm = onConfirm,
-            onDismiss = onDismiss,
-            onDismissError = onDismissError,
-            onReauthenticate = onReauthenticate,
+            email = current.email,
+            rotationState = current.rotationState,
+            onSelectMode = { mode -> if (isActive) onSelectMode(mode) },
+            onConfirm = { if (isActive) onConfirm() },
+            onDismiss = requestDismiss,
+            onDismissError = { if (isActive) onDismissError() },
+            onReauthenticate = { if (isActive) onReauthenticate() },
+            interactive = isActive,
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun RotateMaskSheetContent(
     email: MaskedEmail,
@@ -84,6 +99,7 @@ internal fun RotateMaskSheetContent(
     onDismissError: () -> Unit,
     onReauthenticate: () -> Unit,
     modifier: Modifier = Modifier,
+    interactive: Boolean = true,
 ) {
     val haptic = LocalHapticFeedback.current
     val dash = "—"
@@ -193,7 +209,7 @@ internal fun RotateMaskSheetContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 8.dp),
         )
-        val controlsEnabled = !rotationState.isRotating && !rotationState.creationOutcomeUnknown
+        val controlsEnabled = interactive && !rotationState.isRotating && !rotationState.creationOutcomeUnknown
         SegmentedGroup(
             count = options.size,
             modifier = Modifier.selectableGroup(),
@@ -238,14 +254,34 @@ internal fun RotateMaskSheetContent(
             }
         }
 
-        rotationState.error?.let { error ->
-            Spacer(Modifier.height(12.dp))
-            InlineErrorBanner(
-                error = error,
-                onRetry = { if (controlsEnabled) onConfirm() },
-                onReauthenticate = onReauthenticate,
-                onDismiss = if (rotationState.creationOutcomeUnknown) null else onDismissError,
-            )
+        val motion = MaterialTheme.motionScheme
+        val errorExpandSpatial = motion.defaultSpatialSpec<IntSize>()
+        val errorShrinkSpatial = motion.fastSpatialSpec<IntSize>()
+        val errorEnterEffects = motion.defaultEffectsSpec<Float>()
+        val errorExitEffects = motion.fastEffectsSpec<Float>()
+        var lastError by remember { mutableStateOf(rotationState.error) }
+        if (rotationState.error != null) {
+            lastError = rotationState.error
+        }
+
+        AnimatedVisibility(
+            visible = rotationState.error != null,
+            enter = expandVertically(errorExpandSpatial) + fadeIn(errorEnterEffects),
+            exit = shrinkVertically(errorShrinkSpatial) + fadeOut(errorExitEffects),
+            label = "rotateMaskErrorBanner",
+        ) {
+            val error = rotationState.error ?: lastError
+            if (error != null) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.height(12.dp))
+                    InlineErrorBanner(
+                        error = error,
+                        onRetry = { if (controlsEnabled) onConfirm() },
+                        onReauthenticate = { if (interactive) onReauthenticate() },
+                        onDismiss = if (!interactive || rotationState.creationOutcomeUnknown) null else onDismissError,
+                    )
+                }
+            }
         }
 
         Spacer(Modifier.height(20.dp))
@@ -257,7 +293,7 @@ internal fun RotateMaskSheetContent(
         ) {
             OutlinedButton(
                 onClick = onDismiss,
-                enabled = !rotationState.isRotating,
+                enabled = interactive && !rotationState.isRotating,
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = buttonHeight),

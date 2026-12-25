@@ -70,6 +70,7 @@ import com.fastmask.ui.navigation.FastMaskNavHost
 import com.fastmask.ui.navigation.PendingShare
 import com.fastmask.ui.navigation.RoutePendingQuickMask
 import com.fastmask.ui.navigation.RoutePendingShare
+import com.fastmask.ui.navigation.openMaskCreate
 import com.fastmask.ui.navigation.openMaskDetail
 import com.fastmask.ui.routes.NavRoutes
 import com.fastmask.ui.theme.FastMaskTheme
@@ -401,9 +402,10 @@ class MainActivity : AppCompatActivity() {
                                         locked = false,
                                         onResume = quickMaskRunner::resumeAfterUnlock,
                                         onOpenCreate = {
-                                            navController.navigate(NavRoutes.createEmail(expandCustom = true)) {
-                                                launchSingleTop = true
-                                            }
+                                            navController.openMaskCreate(
+                                                expandCustom = true,
+                                                useWorkspace = useWorkspace,
+                                            )
                                         },
                                         onOpenDetail = { maskId ->
                                             navController.openMaskDetail(
