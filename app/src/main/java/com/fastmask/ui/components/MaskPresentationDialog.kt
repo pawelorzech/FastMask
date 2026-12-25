@@ -78,8 +78,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
@@ -93,6 +95,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.fastmask.R
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
 import kotlinx.coroutines.delay
@@ -310,7 +313,6 @@ private fun PresentationTopBar(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             ),
-            modifier = Modifier.size(40.dp),
         ) {
             Icon(
                 imageVector = Icons.Filled.Close,
@@ -533,7 +535,9 @@ private fun PhoneticTokenRow(token: PhoneticToken) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {},
     ) {
         Row(
             modifier = Modifier
@@ -647,7 +651,8 @@ private fun QrStage(
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("presentation_qr_payload"),
+                    .testTag("presentation_qr_payload")
+                    .politeLiveRegion(),
             )
 
             Surface(
@@ -656,6 +661,7 @@ private fun QrStage(
                 modifier = Modifier
                     .widthIn(max = 320.dp)
                     .fillMaxWidth()
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .toggleable(
                         value = includeMailto,
@@ -692,6 +698,7 @@ private fun TextSizeSliderCard(
     modifier: Modifier = Modifier,
 ) {
     val sliderLabel = stringResource(R.string.presentation_text_size)
+    val fontSizeText = stringResource(R.string.presentation_text_size_sp, fontSizeSp.roundToInt())
     Surface(
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -714,7 +721,7 @@ private fun TextSizeSliderCard(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = stringResource(R.string.presentation_text_size_sp, fontSizeSp.roundToInt()),
+                    text = fontSizeText,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.testTag("presentation_font_size_value"),
@@ -729,6 +736,7 @@ private fun TextSizeSliderCard(
                     text = "A",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clearAndSetSemantics {},
                 )
                 val sliderState = rememberSliderState(
                     fontSizeSp,
@@ -749,12 +757,16 @@ private fun TextSizeSliderCard(
                     modifier = Modifier
                         .weight(1f)
                         .testTag("presentation_font_size_slider")
-                        .semantics { contentDescription = sliderLabel },
+                        .semantics {
+                            contentDescription = sliderLabel
+                            stateDescription = fontSizeText
+                        },
                 )
                 Text(
                     text = "A",
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clearAndSetSemantics {},
                 )
             }
         }

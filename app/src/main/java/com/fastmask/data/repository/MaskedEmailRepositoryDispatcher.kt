@@ -1,5 +1,6 @@
 package com.fastmask.data.repository
 
+import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
@@ -77,5 +78,29 @@ class MaskedEmailRepositoryDispatcher @Inject constructor(
         current().archiveMaskedEmails(ids)
 
     override suspend fun destroyMaskedEmail(id: String): Result<Unit> =
-        current().destroyMaskedEmail(id)
+        destroyMaskedEmail(id, expectedGeneration = null)
+
+    override suspend fun destroyMaskedEmail(id: String, expectedGeneration: Long?): Result<Unit> {
+        val snapshot = sessionRepository.currentSnapshot()
+        if (expectedGeneration != null && snapshot.accountGeneration != expectedGeneration) {
+            return Result.failure(StaleAccountException())
+        }
+        val target = if (snapshot.session.isDemo) demoRepo else realRepo
+        return target.destroyMaskedEmail(id, expectedGeneration ?: snapshot.accountGeneration)
+    }
+
+    override suspend fun destroyMaskedEmails(ids: Collection<String>): Result<BatchMutationResult> =
+        destroyMaskedEmails(ids, expectedGeneration = null)
+
+    override suspend fun destroyMaskedEmails(
+        ids: Collection<String>,
+        expectedGeneration: Long?,
+    ): Result<BatchMutationResult> {
+        val snapshot = sessionRepository.currentSnapshot()
+        if (expectedGeneration != null && snapshot.accountGeneration != expectedGeneration) {
+            return Result.failure(StaleAccountException())
+        }
+        val target = if (snapshot.session.isDemo) demoRepo else realRepo
+        return target.destroyMaskedEmails(ids, expectedGeneration ?: snapshot.accountGeneration)
+    }
 }
