@@ -26,15 +26,9 @@
     <string name="watch_disable_locked_title">Maskeyi devre dışı bırakmak için FastMask kilidini açın</string>
     <string name="watch_notification_rationale_title">İzleme uyarılarını aç</string>
     <string name="watch_notification_rationale_message">İzlenen bir maskeye yeni e-posta geldiğinde FastMask uygulamasının sizi uyarabilmesi için bildirimlere izin verin.</string>
-    <string name="settings_watch_alerts_section">İzlenen maske uyarıları</string>
-    <string name="settings_watch_alerts_title">İzlenen maske uyarıları</string>
-    <string name="settings_watch_alerts_on_none">Açık · İzlenen maske yok</string>
-    <string name="settings_watch_alerts_on_count">Açık · %1$d izleniyor</string>
-    <string name="settings_watch_alerts_off">Kapalı · Bildirimlere izin vermek için dokunun</string>
     <string name="settings_watch_interval_title">Kontrol aralığı</string>
     <string name="watch_detail_notifications_paused_caption">İzleme uyarıları duraklatıldı · Bildirimler kapalı · Etkinleştirmek için dokunun</string>
     <string name="watch_detail_channel_muted_caption">İzleme uyarıları duraklatıldı · Kanal sessize alındı · Etkinleştirmek için dokunun</string>
     <string name="watch_detail_demo_caption">İzleme uyarıları için Fastmail hesabı gerekir</string>
-    <string name="settings_watch_alerts_channel_muted">Duraklatıldı · İzleme uyarıları kanalı sessize alındı · Etkinleştirmek için dokunun</string>
     <string name="settings_watch_alerts_demo">Fastmail hesabı gerekir</string>
 </resources>

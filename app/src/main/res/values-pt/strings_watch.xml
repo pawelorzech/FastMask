@@ -26,15 +26,9 @@
     <string name="watch_disable_locked_title">Desbloqueie o FastMask para desativar a máscara</string>
     <string name="watch_notification_rationale_title">Ativar alertas de monitoramento</string>
     <string name="watch_notification_rationale_message">Permita notificações para que o FastMask avise quando uma máscara monitorada receber um novo e-mail.</string>
-    <string name="settings_watch_alerts_section">Alertas de máscaras monitoradas</string>
-    <string name="settings_watch_alerts_title">Alertas de máscaras monitoradas</string>
-    <string name="settings_watch_alerts_on_none">Ativado · Nenhuma máscara monitorada</string>
-    <string name="settings_watch_alerts_on_count">Ativado · %1$d monitoradas</string>
-    <string name="settings_watch_alerts_off">Desativado · Toque para permitir notificações</string>
     <string name="settings_watch_interval_title">Intervalo de verificação</string>
     <string name="watch_detail_notifications_paused_caption">Alertas de monitoramento pausados · Notificações desativadas · Toque para ativar</string>
     <string name="watch_detail_channel_muted_caption">Alertas de monitoramento pausados · Canal silenciado · Toque para ativar</string>
     <string name="watch_detail_demo_caption">Os alertas de monitoramento exigem uma conta Fastmail</string>
-    <string name="settings_watch_alerts_channel_muted">Pausado · Canal de alertas silenciado · Toque para ativar</string>
     <string name="settings_watch_alerts_demo">Exige uma conta Fastmail</string>
 </resources>

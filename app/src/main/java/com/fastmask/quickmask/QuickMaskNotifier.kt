@@ -304,33 +304,10 @@ class QuickMaskNotifier @Inject constructor(
         return true
     }
 
-    // createNotificationChannel is a no-op for an id the system already knows:
-    // importance, lockscreenVisibility and description are read once at creation,
-    // then owned by the user.
     private fun ensureChannel() {
-        val manager = context.getSystemService(NotificationManager::class.java)
-        if (!channelReady) {
-            // Deleting an id the system does not know does nothing.
-            QuickMaskChannel.staleIds
-                .forEach { manager.deleteNotificationChannel(it) }
-            channelReady = true
-        }
-        // Importance and lock-screen visibility are INDEPENDENT fields: a
-        // heads-up banner is what the user sees on an unlocked phone, and
-        // VISIBILITY_SECRET keeps the same notification off the lock screen.
-        // At IMPORTANCE_DEFAULT the "Mask created" notification, and the Undo
-        // that is the only way back from a mistaken mask, would never show.
-        val channel = NotificationChannel(
-            QuickMaskChannel.id,
-            context.getString(R.string.quick_mask_channel_name),
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply {
-            description = context.getString(R.string.quick_mask_channel_description)
-            // Caps every notification on this channel, whatever the builder
-            // asks for: nothing from quick-create reaches the lock screen.
-            lockscreenVisibility = Notification.VISIBILITY_SECRET
-        }
-        manager.createNotificationChannel(channel)
+        val deleteStale = !channelReady
+        ensureQuickMaskNotificationChannel(context, deleteStale = deleteStale)
+        channelReady = true
     }
 
     private fun showToast(message: String) {
@@ -339,4 +316,35 @@ class QuickMaskNotifier @Inject constructor(
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
         }
     }
+}
+
+// createNotificationChannel is a no-op for an id the system already knows:
+// importance, lockscreenVisibility and description are read once at creation,
+// then owned by the user.
+internal fun ensureQuickMaskNotificationChannel(
+    context: Context,
+    deleteStale: Boolean = true,
+) {
+    val manager = context.getSystemService(NotificationManager::class.java) ?: return
+    if (deleteStale) {
+        // Deleting an id the system does not know does nothing.
+        QuickMaskChannel.staleIds
+            .forEach { manager.deleteNotificationChannel(it) }
+    }
+    // Importance and lock-screen visibility are INDEPENDENT fields: a
+    // heads-up banner is what the user sees on an unlocked phone, and
+    // VISIBILITY_SECRET keeps the same notification off the lock screen.
+    // At IMPORTANCE_DEFAULT the "Mask created" notification, and the Undo
+    // that is the only way back from a mistaken mask, would never show.
+    val channel = NotificationChannel(
+        QuickMaskChannel.id,
+        context.getString(R.string.quick_mask_channel_name),
+        NotificationManager.IMPORTANCE_HIGH,
+    ).apply {
+        description = context.getString(R.string.quick_mask_channel_description)
+        // Caps every notification on this channel, whatever the builder
+        // asks for: nothing from quick-create reaches the lock screen.
+        lockscreenVisibility = Notification.VISIBILITY_SECRET
+    }
+    manager.createNotificationChannel(channel)
 }

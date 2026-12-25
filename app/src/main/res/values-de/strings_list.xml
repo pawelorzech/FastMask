@@ -46,4 +46,26 @@
     <string name="list_hygiene_open_mask_cd">%1$s öffnen</string>
     <string name="list_hygiene_selected_state">Ausgewählt</string>
     <string name="list_hygiene_not_selected_state">Nicht ausgewählt</string>
+    <string name="list_quick_access_action">Schnellzugriff</string>
+    <string name="list_tip_next">Nächster Tipp</string>
+    <string name="list_tip_dismiss_cd">Tipps ausblenden</string>
+    <string name="list_tip_step_indicator">%1$d / %2$d</string>
+    <string name="list_tip_quick_access_title">Masken schneller erstellen</string>
+    <string name="list_tip_quick_access_body">Füge eine Schnelleinstellungs-Kachel, Verknüpfung oder ein Startbildschirm-Widget für einen Tipp hinzu.</string>
+    <string name="list_tip_quick_access_action">Einrichten</string>
+    <string name="list_tip_share_title">Website an FastMask teilen</string>
+    <string name="list_tip_share_body">Nutze das Android-Teilen-Menü in jedem Browser oder jeder App, um eine Maske für die Website vorzufüllen.</string>
+    <string name="list_tip_share_action">Mehr erfahren</string>
+    <string name="list_tip_swipe_title">Zeilen zum schnellen Handeln wischen</string>
+    <string name="list_tip_swipe_body">Wische eine Maske nach links oder rechts, um sie umzuschalten, anzupinnen oder zu archivieren.</string>
+    <string name="list_tip_swipe_action">Anpassen</string>
+    <string name="list_tip_hygiene_title">Ungenutzte Masken prüfen</string>
+    <string name="list_tip_hygiene_body">Starte die Masken-Hygiene, um ausstehende, unbeschriftete, doppelte oder ruhende Masken zu finden.</string>
+    <string name="list_tip_hygiene_action">Prüfen</string>
+    <string name="list_tip_watch_title">Auf erste E-Mail achten</string>
+    <string name="list_tip_watch_body">Beobachte eine Maske in den Details, um bei neuen Nachrichten benachrichtigt zu werden.</string>
+    <string name="list_tip_watch_action">Konfigurieren</string>
+    <string name="list_tip_qr_title">Persönlich teilen</string>
+    <string name="list_tip_qr_body">Öffne das Menü einer Maske für einen scanbaren QR-Code oder das NATO-Buchstabieralphabet.</string>
+    <string name="list_tip_qr_action">Ausprobieren</string>
 </resources>

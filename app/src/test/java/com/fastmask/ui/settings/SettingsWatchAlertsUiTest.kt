@@ -27,66 +27,60 @@ class SettingsWatchAlertsUiTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun showsChannelMutedCopyWhileQuickMaskRemainsOnAndDispatchesWatchAlertsAction() {
-        var watchClicks = 0
+    fun showsQuickMaskOnlyCopyWhenWatchChannelMutedAndDispatchesNotificationsAction() {
+        var clicks = 0
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
                     state = SettingsUiState(
-                        quickMaskNotificationsEnabled = true,
-                        canPostWatchAlerts = false,
-                        watchChannelMuted = true,
+                        notificationStatus = SettingsNotificationStatus.QUICK_MASK_ONLY,
                     ),
                     snackbarHostState = remember { SnackbarHostState() },
                     onAction = { action ->
-                        if (action is SettingsAction.WatchAlertsNotificationsClicked) watchClicks++
+                        if (action is SettingsAction.NotificationsClicked) clicks++
                     },
                 )
             }
         }
 
-        val quickMaskOn = composeRule.activity.getString(R.string.settings_quick_mask_notifications_on)
-        val watchMuted = composeRule.activity.getString(R.string.settings_watch_alerts_channel_muted)
+        val quickMaskOnly = composeRule.activity.getString(R.string.settings_notifications_quick_mask_only)
 
-        composeRule.onNodeWithText(quickMaskOn).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(watchMuted).performScrollTo().assertIsDisplayed().performClick()
-        assertEquals(1, watchClicks)
+        composeRule.onNodeWithText(quickMaskOnly).performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(1, clicks)
     }
 
     @Test
-    fun showsOffCopyWhenWatchAlertsNotificationsAreOffAndDispatchesAction() {
-        var watchClicks = 0
+    fun showsOffCopyWhenNotificationsAreOffAndDispatchesAction() {
+        var clicks = 0
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
                     state = SettingsUiState(
-                        quickMaskNotificationsEnabled = false,
-                        canPostWatchAlerts = false,
-                        watchChannelMuted = false,
+                        notificationStatus = SettingsNotificationStatus.APP_OFF,
                     ),
                     snackbarHostState = remember { SnackbarHostState() },
                     onAction = { action ->
-                        if (action is SettingsAction.WatchAlertsNotificationsClicked) watchClicks++
+                        if (action is SettingsAction.NotificationsClicked) clicks++
                     },
                 )
             }
         }
 
-        val watchOff = composeRule.activity.getString(R.string.settings_watch_alerts_off)
-        composeRule.onNodeWithText(watchOff).performScrollTo().assertIsDisplayed().performClick()
-        assertEquals(1, watchClicks)
+        val offCopy = composeRule.activity.getString(R.string.settings_notifications_off)
+        composeRule.onNodeWithText(offCopy).performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(1, clicks)
     }
 
     @Test
-    fun demoModeShowsAccountRequiredCopyOnDisabledWatchRowsAndIgnoresClicks() {
-        var watchClicks = 0
+    fun demoModeShowsAccountRequiredCopyOnDisabledNotificationRowsAndIgnoresClicks() {
+        var clicks = 0
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
                     state = SettingsUiState(isDemo = true),
                     snackbarHostState = remember { SnackbarHostState() },
                     onAction = { action ->
-                        if (action is SettingsAction.WatchAlertsNotificationsClicked) watchClicks++
+                        if (action is SettingsAction.NotificationsClicked) clicks++
                     },
                 )
             }
@@ -98,6 +92,6 @@ class SettingsWatchAlertsUiTest {
         composeRule.onNodeWithText(intervalTitle).performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText(demoCopy).assertCountEquals(2)
         composeRule.onAllNodesWithText(demoCopy)[0].performClick()
-        assertEquals(0, watchClicks)
+        assertEquals(0, clicks)
     }
 }

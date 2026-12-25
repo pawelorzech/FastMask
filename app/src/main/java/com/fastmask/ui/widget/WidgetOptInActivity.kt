@@ -8,6 +8,13 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,13 +24,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -45,9 +50,12 @@ import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
+import com.fastmask.domain.repository.ProRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.WidgetSetting
 import com.fastmask.quickmask.createAppLaunchIntent
+import com.fastmask.ui.components.expressive.ExpressiveModalBottomSheet
+import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.theme.FastMaskTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -147,6 +155,9 @@ class WidgetOptInActivity : ComponentActivity() {
     @Inject
     lateinit var accentSetting: AccentSetting
 
+    @Inject
+    lateinit var proRepository: ProRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -174,16 +185,34 @@ class WidgetOptInActivity : ComponentActivity() {
                 is WidgetOptInGateResult.ShowSheet -> {
                     val accountGeneration = gate.accountGeneration
                     setContent {
-                        val accent by accentSetting.accent.collectAsStateWithLifecycle(initialValue = Accent.DEFAULT)
+                        val storedAccent by accentSetting.accent.collectAsStateWithLifecycle(initialValue = Accent.DEFAULT)
+                        val proStatus by proRepository.proStatus.collectAsStateWithLifecycle()
+                        val accent = storedAccent.shownFor(proStatus)
                         var confirming by remember { mutableStateOf(false) }
                         var saveError by remember { mutableStateOf(false) }
+                        var sheetVisible by remember { mutableStateOf(true) }
+                        var openAppOnHidden by remember { mutableStateOf(false) }
+                        var finished by remember { mutableStateOf(false) }
+
+                        fun finishOnce() {
+                            if (finished) return
+                            finished = true
+                            if (openAppOnHidden) {
+                                openExternalIntent(
+                                    this@WidgetOptInActivity,
+                                    createAppLaunchIntent(this@WidgetOptInActivity),
+                                )
+                            }
+                            finish()
+                        }
 
                         FastMaskTheme(accent = accent) {
                             WidgetOptInSheet(
+                                visible = sheetVisible,
                                 confirming = confirming,
                                 saveError = saveError,
                                 onConfirm = {
-                                    if (confirming) return@WidgetOptInSheet
+                                    if (confirming || !sheetVisible) return@WidgetOptInSheet
                                     confirming = true
                                     saveError = false
                                     lifecycleScope.launch {
@@ -198,13 +227,14 @@ class WidgetOptInActivity : ComponentActivity() {
                                         ) {
                                             WidgetOptInConfirmResult.SAVED,
                                             WidgetOptInConfirmResult.NOT_ACCOUNT,
-                                            -> finish()
+                                            -> {
+                                                confirming = false
+                                                sheetVisible = false
+                                            }
                                             WidgetOptInConfirmResult.LOCKED -> {
-                                                openExternalIntent(
-                                                    this@WidgetOptInActivity,
-                                                    createAppLaunchIntent(this@WidgetOptInActivity),
-                                                )
-                                                finish()
+                                                openAppOnHidden = true
+                                                confirming = false
+                                                sheetVisible = false
                                             }
                                             WidgetOptInConfirmResult.WRITE_FAILED -> {
                                                 confirming = false
@@ -213,7 +243,8 @@ class WidgetOptInActivity : ComponentActivity() {
                                         }
                                     }
                                 },
-                                onDismiss = { finish() },
+                                onDismiss = { sheetVisible = false },
+                                onHidden = ::finishOnce,
                             )
                         }
                     }
@@ -229,39 +260,76 @@ class WidgetOptInActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WidgetOptInSheet(
     confirming: Boolean,
     saveError: Boolean = false,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+    visible: Boolean = true,
+    onHidden: (() -> Unit)? = null,
 ) {
-    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
-    ModalBottomSheet(
+    ExpressiveModalBottomSheet(
+        visible = visible,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
+        dismissEnabled = !confirming,
         containerColor = MaterialTheme.colorScheme.surface,
+        onHidden = onHidden,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(bottom = 24.dp)
-                .navigationBarsPadding(),
+        val sheetScope = this
+        WidgetOptInSheetContent(
+            confirming = confirming,
+            saveError = saveError,
+            onConfirm = { if (sheetScope.isActive) onConfirm() },
+            onDismiss = requestDismiss,
+            interactive = isActive,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun WidgetOptInSheetContent(
+    confirming: Boolean,
+    saveError: Boolean = false,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    interactive: Boolean = true,
+) {
+    val motion = MaterialTheme.motionScheme
+    val errorExpandSpatial = motion.defaultSpatialSpec<IntSize>()
+    val errorShrinkSpatial = motion.fastSpatialSpec<IntSize>()
+    val errorEnterEffects = motion.defaultEffectsSpec<Float>()
+    val errorExitEffects = motion.fastEffectsSpec<Float>()
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 24.dp)
+            .navigationBarsPadding(),
+    ) {
+        Text(
+            text = stringResource(R.string.settings_widget_addresses_title),
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.screenHeading(),
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = stringResource(R.string.settings_widget_addresses_description),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        AnimatedVisibility(
+            visible = saveError,
+            enter = expandVertically(errorExpandSpatial) + fadeIn(errorEnterEffects),
+            exit = shrinkVertically(errorShrinkSpatial) + fadeOut(errorExitEffects),
+            label = "widgetOptInSaveError",
         ) {
-            Text(
-                text = stringResource(R.string.settings_widget_addresses_title),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.settings_widget_addresses_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (saveError) {
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     text = stringResource(R.string.email_detail_error_save),
@@ -270,29 +338,29 @@ internal fun WidgetOptInSheet(
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
-            Spacer(modifier = Modifier.height(24.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedButton(
+                onClick = onDismiss,
+                enabled = interactive && !confirming,
+                modifier = Modifier.weight(1f),
             ) {
-                OutlinedButton(
-                    onClick = onDismiss,
-                    enabled = !confirming,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(text = stringResource(R.string.action_cancel))
-                }
-                Button(
-                    onClick = onConfirm,
-                    enabled = !confirming,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(
-                        text = stringResource(
-                            if (saveError) R.string.error_retry else R.string.widget_show_addresses_action,
-                        ),
-                    )
-                }
+                Text(text = stringResource(R.string.action_cancel))
+            }
+            Button(
+                onClick = onConfirm,
+                enabled = interactive && !confirming,
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = stringResource(
+                        if (saveError) R.string.error_retry else R.string.widget_show_addresses_action,
+                    ),
+                )
             }
         }
     }

@@ -302,9 +302,17 @@
     <string name="quick_mask_notification_rationale_message">FastMask yalnızca Hızlı Maske onayını göstermek ve Geri Al düğmesini sunmak için bildirim gönderir. Maskelenmiş adresiniz bildirimlerde asla gösterilmez.</string>
     <string name="quick_mask_notification_rationale_confirm">İzin ver</string>
     <string name="quick_mask_notification_rationale_dismiss">Şimdi değil</string>
-    <string name="settings_quick_mask_notifications">Hızlı Maske bildirimleri</string>
-    <string name="settings_quick_mask_notifications_on">Açık · Yeni maskeleri onaylar ve Geri Al düğmesini etkinleştirir</string>
-    <string name="settings_quick_mask_notifications_off">Kapalı · Hızlı Maske onayı ve Geri Al için açın</string>
+    <string name="settings_notifications_section">Bildirimler</string>
+    <string name="settings_notifications_title">Uygulama bildirimleri</string>
+    <string name="settings_notifications_on">Açık · Hızlı Maske Geri Al ve izlenen maske uyarıları</string>
+    <string name="settings_notifications_on_watched">Açık · Hızlı Maske Geri Al ve %1$d izleniyor</string>
+    <string name="settings_notifications_off">Kapalı · Hızlı Maske Geri Al ve izlenen maske uyarıları için açın</string>
+    <string name="settings_notifications_quick_mask_only">Kısmi · Hızlı Maske Geri Al açık; izlenen maske uyarıları sistem ayarlarında kapalı</string>
+    <string name="settings_notifications_watched_only">Kısmi · İzlenen maske uyarıları açık; Hızlı Maske Geri Al sistem ayarlarında kapalı</string>
+    <string name="settings_notifications_watched_only_count">Kısmi · %1$d izleniyor açık; Hızlı Maske Geri Al sistem ayarlarında kapalı</string>
+    <string name="settings_notifications_channels_off">Kapalı · Bildirim kategorileri sistem ayarlarında kapatılmış</string>
+    <string name="settings_notification_rationale_title">Bildirimler açılsın mı?</string>
+    <string name="settings_notification_rationale_message">FastMask, Hızlı Maskeleri Geri Al düğmesiyle onaylamak ve izlenen maskelere posta geldiğinde sizi uyarmak için bildirim gönderir. Maskelenmiş adresiniz bildirimlerde asla gösterilmez.</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">Seç</string>
     <string name="list_selection_close">Seçimden çık</string>

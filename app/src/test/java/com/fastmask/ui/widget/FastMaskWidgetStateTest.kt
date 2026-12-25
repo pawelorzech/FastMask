@@ -258,17 +258,34 @@ class FastMaskWidgetStateTest {
 
     @Test
     fun `row count follows the widget height and never exceeds five`() {
+        assertEquals(0, widgetRowCount(139.dp))
         assertEquals(1, widgetRowCount(140.dp))
-        assertEquals(3, widgetRowCount(250.dp))
+        assertEquals(1, widgetRowCount(200.dp))
+        assertEquals(2, widgetRowCount(201.dp))
+        assertEquals(2, widgetRowCount(250.dp))
+        assertEquals(3, widgetRowCount(262.dp))
         assertEquals(5, widgetRowCount(900.dp))
     }
 
     @Test
-    fun `row count reduces visible rows when an inline error strip is shown`() {
-        assertEquals(1, widgetRowCount(140.dp, hasErrorBanner = true))
-        assertEquals(2, widgetRowCount(250.dp, hasErrorBanner = true))
-        assertEquals(3, widgetRowCount(310.dp, hasErrorBanner = true))
+    fun `row count returns zero when error banner leaves insufficient height and scales on taller bounds`() {
+        assertEquals(0, widgetRowCount(140.dp, hasErrorBanner = true))
+        assertEquals(0, widgetRowCount(203.dp, hasErrorBanner = true))
+        assertEquals(1, widgetRowCount(204.dp, hasErrorBanner = true))
+        assertEquals(1, widgetRowCount(250.dp, hasErrorBanner = true))
+        assertEquals(2, widgetRowCount(265.dp, hasErrorBanner = true))
+        assertEquals(3, widgetRowCount(326.dp, hasErrorBanner = true))
         assertEquals(5, widgetRowCount(900.dp, hasErrorBanner = true))
+    }
+
+    @Test
+    fun `header new mask label hides on narrow widths, large font scales, and long locale labels`() {
+        assertFalse(shouldShowHeaderNewMaskLabel(250.dp, fontScale = 1.0f, labelLength = 8, showRefresh = true))
+        assertTrue(shouldShowHeaderNewMaskLabel(320.dp, fontScale = 1.0f, labelLength = 8, showRefresh = true))
+        assertFalse(shouldShowHeaderNewMaskLabel(320.dp, fontScale = 1.5f, labelLength = 8, showRefresh = true))
+        assertFalse(shouldShowHeaderNewMaskLabel(320.dp, fontScale = 1.0f, labelLength = 16, showRefresh = true))
+        assertFalse(shouldShowHeaderNewMaskLabel(250.dp, fontScale = 1.0f, labelLength = 8, showRefresh = false))
+        assertTrue(shouldShowHeaderNewMaskLabel(280.dp, fontScale = 1.0f, labelLength = 8, showRefresh = false))
     }
 
     @Test

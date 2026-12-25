@@ -122,7 +122,7 @@ class NoMatchesCreateFromSearchUiTest {
         val createLabel = string(R.string.email_list_create_for_query, "linear.app")
         composeRule.onNodeWithText(createLabel).assertIsDisplayed().performClick()
 
-        assertEquals(WorkspaceDetailPane.Create, workspaceVm.detailPane.value)
+        assertEquals(WorkspaceDetailPane.Create(), workspaceVm.detailPane.value)
         assertEquals("linear.app", createVm.uiState.value.forDomain)
         assertEquals("linear.app", createVm.uiState.value.prefilledDomain)
     }

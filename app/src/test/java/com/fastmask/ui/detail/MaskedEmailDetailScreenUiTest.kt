@@ -4,6 +4,9 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -34,6 +37,8 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePinnedMasksRepository
 import com.fastmask.testutil.mask
+import com.fastmask.ui.common.UiError
+import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.ui.theme.FastMaskTheme
 import java.io.IOException
 import java.time.Instant
@@ -1060,6 +1065,125 @@ class MaskedEmailDetailScreenUiTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(string(R.string.error_no_app_for_link)).assertIsDisplayed()
+    }
+
+    @Test
+    fun rotateSheetBlocksCancelWhileRotatingRetainsContentDuringExitAndAnimatesError() {
+        val email = mask("m1", email = "rotate.me@fastmail.com", forDomain = "https://example.com")
+        var visible by mutableStateOf(true)
+        var rotationState by mutableStateOf(
+            RotateMaskUiState(
+                isOpen = true,
+                isRotating = true,
+            ),
+        )
+        var dismissCalls = 0
+
+        composeRule.setContent {
+            FastMaskTheme {
+                RotateMaskBottomSheet(
+                    visible = visible,
+                    email = if (visible) email else null,
+                    rotationState = rotationState,
+                    onSelectMode = {},
+                    onConfirm = {},
+                    onDismiss = {
+                        dismissCalls++
+                        visible = false
+                    },
+                    onDismissError = {
+                        rotationState = rotationState.copy(error = null)
+                    },
+                    onReauthenticate = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("rotate.me@fastmail.com").assertIsDisplayed()
+
+        // While rotating, Cancel is disabled and cannot dismiss.
+        composeRule.onNodeWithText(string(R.string.action_cancel)).assertIsNotEnabled()
+        assertEquals(0, dismissCalls)
+
+        // Show error then dismiss it via AnimatedVisibility.
+        composeRule.runOnIdle {
+            rotationState = rotationState.copy(
+                isRotating = false,
+                error = UiError(R.string.error_rate_limit, UiErrorAction.RETRY),
+            )
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.error_rate_limit)).assertExists()
+
+        composeRule.runOnIdle {
+            rotationState = rotationState.copy(error = null)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.error_rate_limit)).assertDoesNotExist()
+
+        // Completing rotation sets visible=false and email=null; sheet retains content while sliding out.
+        try {
+            composeRule.mainClock.autoAdvance = false
+            composeRule.runOnIdle {
+                rotationState = rotationState.copy(isOpen = false, isRotating = false)
+                visible = false
+            }
+            composeRule.mainClock.advanceTimeByFrame()
+
+            composeRule.onNodeWithText("rotate.me@fastmail.com").assertExists()
+
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithText("rotate.me@fastmail.com").assertDoesNotExist()
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun rotateSheetPausedCancelThenStaleConfirmDoesNotCreateMask() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask(
+                    id = "m1",
+                    email = "old.1@fastmail.com",
+                    forDomain = "https://news.example",
+                    description = "Newsletter",
+                ),
+            ),
+        )
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel = viewModel)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertTrue(viewModel.uiState.value.rotation.isOpen)
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performScrollTo()
+
+        try {
+            composeRule.mainClock.autoAdvance = false
+            composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            // Mid-hide animation: sheet is still mounted, but Confirm is disabled and ignores stale taps.
+            composeRule.onAllNodesWithText(string(R.string.email_detail_rotate_confirm)).let { nodes ->
+                val confirmButton = nodes[nodes.fetchSemanticsNodes().lastIndex]
+                confirmButton.assertIsNotEnabled()
+                confirmButton.performClick()
+            }
+            composeRule.mainClock.advanceTimeByFrame()
+
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+
+            assertFalse(viewModel.uiState.value.rotation.isOpen)
+            assertEquals(0, repo.createCalls)
+            assertEquals(0, repo.updateCalls)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
     }
 
     @Test

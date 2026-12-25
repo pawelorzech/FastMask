@@ -5,6 +5,7 @@ data class NotificationStatus(
     val notificationsEnabled: Boolean,
     val postPermissionGranted: Boolean,
     val requiresRuntimePermission: Boolean,
+    val quickMaskChannelEnabled: Boolean = true,
     val watchChannelEnabled: Boolean = true,
 ) {
     val canPostWatchAlerts: Boolean

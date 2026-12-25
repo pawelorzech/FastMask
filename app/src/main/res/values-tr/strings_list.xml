@@ -46,4 +46,26 @@
     <string name="list_hygiene_open_mask_cd">%1$s aç</string>
     <string name="list_hygiene_selected_state">Seçili</string>
     <string name="list_hygiene_not_selected_state">Seçili değil</string>
+    <string name="list_quick_access_action">Hızlı Erişim</string>
+    <string name="list_tip_next">Sonraki ipucu</string>
+    <string name="list_tip_dismiss_cd">İpuçlarını kapat</string>
+    <string name="list_tip_step_indicator">%1$d / %2$d</string>
+    <string name="list_tip_quick_access_title">Maskeleri daha hızlı oluşturun</string>
+    <string name="list_tip_quick_access_body">Tek dokunuşla maske oluşturmak için Hızlı Ayarlar kutucuğu, kısayol veya ana ekran widget\'ı ekleyin.</string>
+    <string name="list_tip_quick_access_action">Kur</string>
+    <string name="list_tip_share_title">Bir siteyi FastMask\'e paylaşın</string>
+    <string name="list_tip_share_body">Herhangi bir tarayıcı veya uygulamadan Android Paylaş menüsünü kullanarak o site için maskeyi önceden doldurun.</string>
+    <string name="list_tip_share_action">Daha fazla bilgi</string>
+    <string name="list_tip_swipe_title">Hızlı işlem için satırları kaydırın</string>
+    <string name="list_tip_swipe_body">Herhangi bir maskeyi değiştirmek, sabitlemek veya arşivlemek için sola ya da sağa kaydırın. Ayarlar\'dan özelleştirin.</string>
+    <string name="list_tip_swipe_action">Özelleştir</string>
+    <string name="list_tip_hygiene_title">Kullanılmayan maskeleri inceleyin</string>
+    <string name="list_tip_hygiene_body">Bekleyen, etiketsiz, yinelenen veya etkin olmayan maskeleri bulmak için Maske hijyenini çalıştırın.</string>
+    <string name="list_tip_hygiene_action">İncele</string>
+    <string name="list_tip_watch_title">İlk e-postayı izleyin</string>
+    <string name="list_tip_watch_body">Yeni iletiler geldiğinde uyarı almak için ayrıntı ekranından bir maskeyi izlemeye alın.</string>
+    <string name="list_tip_watch_action">Yapılandır</string>
+    <string name="list_tip_qr_title">Yüz yüze paylaşın</string>
+    <string name="list_tip_qr_body">Taranabilir QR kodu veya NATO fonetik hecelemesini göstermek için maske menüsünü açın.</string>
+    <string name="list_tip_qr_action">Şimdi dene</string>
 </resources>

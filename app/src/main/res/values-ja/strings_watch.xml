@@ -26,15 +26,9 @@
     <string name="watch_disable_locked_title">マスクを無効にするには FastMask のロックを解除してください</string>
     <string name="watch_notification_rationale_title">監視通知をオンにする</string>
     <string name="watch_notification_rationale_message">監視中のマスクに新しいメールが届いたときに FastMask が通知できるよう、通知を許可してください。</string>
-    <string name="settings_watch_alerts_section">監視中マスクの通知</string>
-    <string name="settings_watch_alerts_title">監視中マスクの通知</string>
-    <string name="settings_watch_alerts_on_none">オン · 監視中のマスクはありません</string>
-    <string name="settings_watch_alerts_on_count">オン · %1$d 件を監視中</string>
-    <string name="settings_watch_alerts_off">オフ · タップして通知を許可</string>
     <string name="settings_watch_interval_title">確認間隔</string>
     <string name="watch_detail_notifications_paused_caption">監視アラート一時停止中 · 通知オフ · タップして有効化</string>
     <string name="watch_detail_channel_muted_caption">監視アラート一時停止中 · チャンネルがミュート中 · タップして有効化</string>
     <string name="watch_detail_demo_caption">監視アラートには Fastmail アカウントが必要です</string>
-    <string name="settings_watch_alerts_channel_muted">一時停止中 · 監視アラートチャンネルがミュート中 · タップして有効化</string>
     <string name="settings_watch_alerts_demo">Fastmail アカウントが必要です</string>
 </resources>

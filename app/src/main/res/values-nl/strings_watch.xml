@@ -26,15 +26,9 @@
     <string name="watch_disable_locked_title">Ontgrendel FastMask om het masker uit te schakelen</string>
     <string name="watch_notification_rationale_title">Volgmeldingen inschakelen</string>
     <string name="watch_notification_rationale_message">Sta meldingen toe zodat FastMask je kan waarschuwen wanneer een gevolgd masker nieuwe e-mail ontvangt.</string>
-    <string name="settings_watch_alerts_section">Meldingen voor gevolgde maskers</string>
-    <string name="settings_watch_alerts_title">Meldingen voor gevolgde maskers</string>
-    <string name="settings_watch_alerts_on_none">Aan · Geen maskers gevolgd</string>
-    <string name="settings_watch_alerts_on_count">Aan · %1$d gevolgd</string>
-    <string name="settings_watch_alerts_off">Uit · Tik om meldingen toe te staan</string>
     <string name="settings_watch_interval_title">Controle-interval</string>
     <string name="watch_detail_notifications_paused_caption">Volgmeldingen gepauzeerd · Meldingen uit · Tik om in te schakelen</string>
     <string name="watch_detail_channel_muted_caption">Volgmeldingen gepauzeerd · Kanaal gedempt · Tik om in te schakelen</string>
     <string name="watch_detail_demo_caption">Volgmeldingen vereisen een Fastmail-account</string>
-    <string name="settings_watch_alerts_channel_muted">Gepauzeerd · Kanaal voor volgmeldingen gedempt · Tik om in te schakelen</string>
     <string name="settings_watch_alerts_demo">Vereist een Fastmail-account</string>
 </resources>

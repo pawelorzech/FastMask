@@ -1,6 +1,7 @@
 package com.fastmask.ui.settings
 
 import com.fastmask.R
+import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.model.BackupDecryptResult
 import com.fastmask.domain.model.BackupRestoreResult
 import com.fastmask.domain.model.DecryptedBackup
@@ -41,7 +42,8 @@ internal class SettingsBackupCoordinator(
             SettingsAction.RequestBackup -> onRequestBackup()
             SettingsAction.DismissBackupPassphraseDialog -> onDismissBackupPassphraseDialog()
             is SettingsAction.SubmitBackupPassphrase -> onSubmitBackupPassphrase(action.passphrase)
-            is SettingsAction.BackupDestinationSelected -> onBackupDestinationSelected(action.writeBytes)
+            is SettingsAction.BackupDestinationSelected ->
+                onBackupDestinationSelected(action.writeBytes, action.discard)
             SettingsAction.BackupDestinationCancelled -> onBackupDestinationCancelled()
             SettingsAction.RequestRestore -> onRequestRestore()
             is SettingsAction.RestoreFileLoaded -> onRestoreFileLoaded(action.fileName, action.bytes)
@@ -85,8 +87,16 @@ internal class SettingsBackupCoordinator(
         clearPendingBackupPassphrase()
     }
 
-    fun onBackupDestinationSelected(writeBytes: suspend (ByteArray) -> Boolean) {
-        val passphrase = pendingBackupPassphrase ?: return
+    fun onBackupDestinationSelected(
+        writeBytes: suspend (ByteArray) -> Boolean,
+        discard: suspend (onlyIfEmpty: Boolean) -> Unit = {},
+    ) {
+        val passphrase = pendingBackupPassphrase
+        if (passphrase == null) {
+            // The process was recreated behind the picker: nothing to write into the new document.
+            scope.launch { runSuspendCatching { discard(true) } }
+            return
+        }
         pendingBackupPassphrase = null
         if (_state.value.backupInFlight) {
             passphrase.fill('\u0000')
@@ -103,6 +113,8 @@ internal class SettingsBackupCoordinator(
                 } else {
                     R.string.backup_failed_snackbar
                 }
+                // Without bytes nothing was written, so an existing file the user picked stays.
+                if (!written) runSuspendCatching { discard(bytes == null) }
                 sendEvent(SettingsEvent.ShowSnackbar(messageRes))
             } finally {
                 passphrase.fill('\u0000')

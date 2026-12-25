@@ -20,6 +20,7 @@ import com.fastmask.domain.model.RestoreMode
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.WatchInterval
+import com.fastmask.domain.repository.ACCOUNT_OWNER_PREFIX
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.LanguageSetting
@@ -31,6 +32,7 @@ import com.fastmask.domain.repository.WatchSettings
 import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.domain.repository.WidgetSetting
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -113,7 +115,7 @@ class SettingsBackupRepositoryImpl internal constructor(
                     withContext(ioDispatcher) {
                         val liveToken = currentToken() ?: error("No active account token")
                         check(liveToken == token) { "Active account token changed during backup" }
-                        val localOwnerHash = liveToken.sha256Hex()
+                        val localOwnerHash = localOwner(liveToken)
                         val accent = accentSetting.accent.first()
                         val sort = maskSortSetting.sort.first()
                         val swipeStartToEnd = swipeActionSetting.swipeStartToEnd.first()
@@ -280,7 +282,7 @@ class SettingsBackupRepositoryImpl internal constructor(
                 val liveToken = withContext(ioDispatcher) { currentToken() }
                     ?: return@withCurrentAccount BackupRestoreResult.NotSignedIn
                 val currentAccountHash = if (liveToken == token) resolvedAccountHash else null
-                val localOwnerHash = liveToken.sha256Hex()
+                val localOwnerHash = localOwner(liveToken)
 
                 val pinnedOwnerMatches = ownerMatches(backup.pinnedOwnerHash, currentAccountHash)
                 val watchedOwnerMatches = ownerMatches(backup.watchedOwnerHash, currentAccountHash)
@@ -307,57 +309,89 @@ class SettingsBackupRepositoryImpl internal constructor(
                     mode
                 }
 
-                withContext(ioDispatcher) {
-                    val prefs = backup.preferences
-                    accentSetting.setAccent(prefs.accent)
-                    maskSortSetting.setSort(prefs.sort)
-                    swipeActionSetting.setSwipeStartToEnd(prefs.swipeStartToEnd)
-                    swipeActionSetting.setSwipeEndToStart(prefs.swipeEndToStart)
-                    watchSettings.setCheckInterval(prefs.watchCheckInterval)
+                // Every write records how to put the old value back: a restore is all or nothing.
+                val undo = mutableListOf<suspend () -> Unit>()
+                try {
+                    withContext(ioDispatcher) {
+                        val prefs = backup.preferences
+                        val oldAccent = accentSetting.accent.first()
+                        val oldSort = maskSortSetting.sort.first()
+                        val oldStartToEnd = swipeActionSetting.swipeStartToEnd.first()
+                        val oldEndToStart = swipeActionSetting.swipeEndToStart.first()
+                        val oldInterval = watchSettings.currentCheckInterval()
+                        val oldPinned = pinnedMasksStore.readPinnedIds(localOwnerHash)
+                        val oldWatched = watchedMasksStore.readWatchedMasks(localOwnerHash)
 
-                    // widgetShowAddresses is an account-specific privacy choice; never copy it
-                    // across accounts (even in PREFERENCES_ONLY) and keep it off when app lock is armed.
-                    if (!isDifferentAccountNow && effectiveMode != RestoreMode.PREFERENCES_ONLY) {
-                        val appLockArmed = appLockSetting.lockAtLaunch()
-                        val effectiveShowAddresses = if (appLockArmed) false else prefs.widgetShowAddresses
-                        widgetSetting.setShowAddresses(effectiveShowAddresses)
-                    }
+                        undo += { accentSetting.setAccent(oldAccent) }
+                        accentSetting.setAccent(prefs.accent)
+                        undo += { maskSortSetting.setSort(oldSort) }
+                        maskSortSetting.setSort(prefs.sort)
+                        undo += { swipeActionSetting.setSwipeStartToEnd(oldStartToEnd) }
+                        swipeActionSetting.setSwipeStartToEnd(prefs.swipeStartToEnd)
+                        undo += { swipeActionSetting.setSwipeEndToStart(oldEndToStart) }
+                        swipeActionSetting.setSwipeEndToStart(prefs.swipeEndToStart)
+                        undo += { watchSettings.setCheckInterval(oldInterval) }
+                        watchSettings.setCheckInterval(prefs.watchCheckInterval)
 
-                    val resultingWatched: Map<String, Long> = when (effectiveMode) {
-                        RestoreMode.MERGE -> {
-                            if (pinnedOwnerMatches && backup.pinnedIds.isNotEmpty()) {
+                        // widgetShowAddresses is an account-specific privacy choice; never copy it
+                        // across accounts (even in PREFERENCES_ONLY) and keep it off when app lock is armed.
+                        if (!isDifferentAccountNow && effectiveMode != RestoreMode.PREFERENCES_ONLY) {
+                            val appLockArmed = appLockSetting.lockAtLaunch()
+                            val effectiveShowAddresses = if (appLockArmed) false else prefs.widgetShowAddresses
+                            val oldShowAddresses = widgetSetting.showAddresses.first()
+                            undo += { widgetSetting.setShowAddresses(oldShowAddresses) }
+                            widgetSetting.setShowAddresses(effectiveShowAddresses)
+                        }
+
+                        // Mail that arrived before this restore is old news: a watch new to this
+                        // device starts now, and one already here never moves backwards.
+                        val restoredAt = nowEpochMs()
+                        val restoredWatches = backup.watchedWatermarks.mapValues { (id, watermark) ->
+                            oldWatched[id]?.let { maxOf(it, watermark) } ?: maxOf(watermark, restoredAt)
+                        }
+                        val writesPins = effectiveMode != RestoreMode.PREFERENCES_ONLY && pinnedOwnerMatches
+                        val writesWatches = effectiveMode != RestoreMode.PREFERENCES_ONLY && watchedOwnerMatches
+
+                        if (writesPins) {
+                            undo += { pinnedMasksStore.replacePinned(localOwnerHash, oldPinned) }
+                            if (effectiveMode == RestoreMode.REPLACE) {
+                                pinnedMasksStore.replacePinned(localOwnerHash, backup.pinnedIds)
+                            } else if (backup.pinnedIds.isNotEmpty()) {
                                 pinnedMasksStore.setPinned(localOwnerHash, backup.pinnedIds, pinned = true)
                             }
-                            if (watchedOwnerMatches && backup.watchedWatermarks.isNotEmpty()) {
-                                watchedMasksStore.mergeWatched(localOwnerHash, backup.watchedWatermarks)
-                            } else {
-                                watchedMasksStore.readWatchedMasks(localOwnerHash)
+                        }
+                        var resultingWatched = oldWatched
+                        if (writesWatches) {
+                            undo += { watchedMasksStore.replaceWatched(localOwnerHash, oldWatched) }
+                            if (effectiveMode == RestoreMode.REPLACE) {
+                                resultingWatched = watchedMasksStore.replaceWatched(localOwnerHash, restoredWatches)
+                            } else if (restoredWatches.isNotEmpty()) {
+                                resultingWatched = watchedMasksStore.mergeWatched(localOwnerHash, restoredWatches)
                             }
                         }
-                        RestoreMode.REPLACE -> {
-                            if (pinnedOwnerMatches) {
-                                pinnedMasksStore.replacePinned(localOwnerHash, backup.pinnedIds)
-                            }
-                            if (watchedOwnerMatches) {
-                                watchedMasksStore.replaceWatched(localOwnerHash, backup.watchedWatermarks)
+
+                        undo += {
+                            if (oldWatched.isNotEmpty()) {
+                                watchedMaskSyncScheduler.schedule(oldInterval)
                             } else {
-                                watchedMasksStore.readWatchedMasks(localOwnerHash)
+                                watchedMaskSyncScheduler.cancel()
                             }
                         }
-                        RestoreMode.PREFERENCES_ONLY -> {
-                            watchedMasksStore.readWatchedMasks(localOwnerHash)
+                        if (resultingWatched.isNotEmpty()) {
+                            watchedMaskSyncScheduler.schedule(prefs.watchCheckInterval)
+                        } else if (effectiveMode == RestoreMode.REPLACE && watchedOwnerMatches) {
+                            watchedMaskSyncScheduler.cancel()
                         }
                     }
 
-                    if (resultingWatched.isNotEmpty()) {
-                        watchedMaskSyncScheduler.schedule(prefs.watchCheckInterval)
-                    } else if (effectiveMode == RestoreMode.REPLACE && watchedOwnerMatches) {
-                        watchedMaskSyncScheduler.cancel()
+                    // Apply language last inside the session-guarded block so sign-out cannot interleave.
+                    languageSetting.set(backup.preferences.language)
+                } catch (failure: Throwable) {
+                    withContext(NonCancellable + ioDispatcher) {
+                        undo.asReversed().forEach { step -> runSuspendCatching { step() } }
                     }
+                    throw failure
                 }
-
-                // Apply language last inside the session-guarded block so sign-out cannot interleave.
-                languageSetting.set(backup.preferences.language)
                 BackupRestoreResult.Restored
             }
             outcome = guardedOutcome ?: BackupRestoreResult.NotSignedIn
@@ -366,10 +400,18 @@ class SettingsBackupRepositoryImpl internal constructor(
         return if (applied.isSuccess) outcome else BackupRestoreResult.Failed
     }
 
+    /** The key the pin and watch repositories store under: the bound account, else the token. */
+    private fun localOwner(token: String): String =
+        sessionRepository.accountOwnerFor(token) ?: token.sha256Hex()
+
     private fun currentToken(): String? = tokenStorage.getToken()?.takeIf { it.isNotBlank() }
 
+    /** The stored owner of [token] works offline; the network is only the fallback. */
     private suspend fun resolveAccountIdentityHash(token: String): String? =
-        resolveAccountId(token)?.takeIf { it.isNotBlank() }?.sha256Hex()
+        sessionRepository.accountOwnerFor(token)
+            ?.takeIf { it.startsWith(ACCOUNT_OWNER_PREFIX) }
+            ?.removePrefix(ACCOUNT_OWNER_PREFIX)
+            ?: resolveAccountId(token)?.takeIf { it.isNotBlank() }?.sha256Hex()
 
     private fun ownerMatches(backupOwner: String?, currentOwner: String?): Boolean =
         !currentOwner.isNullOrBlank() &&

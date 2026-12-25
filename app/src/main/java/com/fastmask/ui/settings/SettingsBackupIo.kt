@@ -2,6 +2,7 @@ package com.fastmask.ui.settings
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -29,6 +30,18 @@ internal suspend fun writeBackupBytesToUri(
             true
         } ?: false
     }.getOrDefault(false)
+}
+
+internal suspend fun deleteBackupDocument(
+    context: Context,
+    uri: Uri,
+    onlyIfEmpty: Boolean,
+): Unit = withContext(Dispatchers.IO) {
+    runCatching {
+        val empty = !onlyIfEmpty ||
+            context.contentResolver.openInputStream(uri)?.use { it.read() == -1 } == true
+        if (empty) DocumentsContract.deleteDocument(context.contentResolver, uri)
+    }
 }
 
 internal suspend fun readBackupFromUri(

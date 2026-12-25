@@ -16,9 +16,12 @@ enum class NotificationRationaleAction {
     OPEN_SETTINGS,
 }
 
-enum class NotificationRationaleSource {
-    QUICK_MASK,
-    WATCH_ALERTS,
+enum class SettingsNotificationStatus {
+    ALL_ON,
+    QUICK_MASK_ONLY,
+    WATCHED_ALERTS_ONLY,
+    CHANNELS_OFF,
+    APP_OFF,
 }
 
 data class BackupRestoreUiState(
@@ -53,14 +56,11 @@ data class SettingsUiState(
     val watchInterval: WatchInterval = WatchInterval.DEFAULT,
     val watchedCount: Int = 0,
     val crashReportingEnabled: Boolean? = null,
-    val quickMaskNotificationsEnabled: Boolean = true,
-    val canPostWatchAlerts: Boolean = true,
-    val watchChannelMuted: Boolean = false,
+    val notificationStatus: SettingsNotificationStatus = SettingsNotificationStatus.ALL_ON,
     val selectedLanguage: Language? = null,
     val showExportConfirmation: Boolean = false,
     val exportInFlight: Boolean = false,
     val pendingNotificationRationale: NotificationRationaleAction? = null,
-    val pendingNotificationRationaleSource: NotificationRationaleSource = NotificationRationaleSource.QUICK_MASK,
     val backupRestore: BackupRestoreUiState = BackupRestoreUiState(),
 ) {
     val showNotificationRationale: Boolean
@@ -97,19 +97,22 @@ sealed interface SettingsAction {
     data class SelectSwipeStartToEnd(val action: SwipeAction) : SettingsAction
     data class SelectSwipeEndToStart(val action: SwipeAction) : SettingsAction
     data class SelectWatchInterval(val interval: WatchInterval) : SettingsAction
-    data class QuickMaskNotificationsClicked(val shouldShowRationale: Boolean = false) : SettingsAction
-    data class WatchAlertsNotificationsClicked(val shouldShowRationale: Boolean = false) : SettingsAction
+    data class NotificationsClicked(val shouldShowRationale: Boolean = false) : SettingsAction
     data class QuickAccessPinned(val shouldShowRationale: Boolean = false) : SettingsAction
     data object ConfirmNotificationRationale : SettingsAction
     data object DismissNotificationRationale : SettingsAction
-    data object RefreshQuickMaskNotifications : SettingsAction
+    data object RefreshNotifications : SettingsAction
     data object NotificationPermissionLaunched : SettingsAction
     data object NotificationPermissionResult : SettingsAction
     data object RequestBackup : SettingsAction
     data object DismissBackupPassphraseDialog : SettingsAction
     /** Not a data class so `toString()` never prints the passphrase. */
     class SubmitBackupPassphrase(val passphrase: CharArray) : SettingsAction
-    data class BackupDestinationSelected(val writeBytes: suspend (ByteArray) -> Boolean) : SettingsAction
+    data class BackupDestinationSelected(
+        /** Removes the document the picker created, when no backup ended up in it. */
+        val discard: suspend (onlyIfEmpty: Boolean) -> Unit = {},
+        val writeBytes: suspend (ByteArray) -> Boolean,
+    ) : SettingsAction
     data object BackupDestinationCancelled : SettingsAction
     data object RequestRestore : SettingsAction
     data class RestoreFileLoaded(val fileName: String, val bytes: ByteArray) : SettingsAction
@@ -130,7 +133,6 @@ sealed class SettingsEvent {
     data class ExportFailed(@param:StringRes val messageRes: Int) : SettingsEvent()
     data object RequestNotificationPermission : SettingsEvent()
     data object OpenNotificationSettings : SettingsEvent()
-    data object OpenWatchChannelSettings : SettingsEvent()
     data class LaunchCreateBackupFile(val suggestedFileName: String) : SettingsEvent()
     data object LaunchOpenBackupFile : SettingsEvent()
     data class ShowSnackbar(@param:StringRes val messageRes: Int) : SettingsEvent()

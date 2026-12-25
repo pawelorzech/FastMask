@@ -46,4 +46,26 @@
     <string name="list_hygiene_open_mask_cd">Открыть %1$s</string>
     <string name="list_hygiene_selected_state">Выбрано</string>
     <string name="list_hygiene_not_selected_state">Не выбрано</string>
+    <string name="list_quick_access_action">Быстрый доступ</string>
+    <string name="list_tip_next">Следующий совет</string>
+    <string name="list_tip_dismiss_cd">Скрыть советы</string>
+    <string name="list_tip_step_indicator">%1$d / %2$d</string>
+    <string name="list_tip_quick_access_title">Создавайте маски быстрее</string>
+    <string name="list_tip_quick_access_body">Добавьте плитку быстрых настроек, ярлык или виджет на главный экран для создания маски в одно касание.</string>
+    <string name="list_tip_quick_access_action">Настроить</string>
+    <string name="list_tip_share_title">Делитесь сайтом в FastMask</string>
+    <string name="list_tip_share_body">Используйте меню «Поделиться» Android из любого браузера или приложения, чтобы предзаполнить маску для сайта.</string>
+    <string name="list_tip_share_action">Подробнее</string>
+    <string name="list_tip_swipe_title">Свайпайте строки для быстрых действий</string>
+    <string name="list_tip_swipe_body">Свайпните маску влево или вправо, чтобы переключить, закрепить или архивировать её. Настройте направления в Настройках.</string>
+    <string name="list_tip_swipe_action">Настроить</string>
+    <string name="list_tip_hygiene_title">Проверьте неиспользуемые маски</string>
+    <string name="list_tip_hygiene_body">Запустите проверку гигиены, чтобы найти ожидающие, неподписанные, дублирующиеся или неактивные маски.</string>
+    <string name="list_tip_hygiene_action">Проверить</string>
+    <string name="list_tip_watch_title">Отслеживайте первое письмо</string>
+    <string name="list_tip_watch_body">Включите отслеживание на экране деталей маски, чтобы получать уведомления о новых сообщениях.</string>
+    <string name="list_tip_watch_action">Настроить</string>
+    <string name="list_tip_qr_title">Поделитесь лично</string>
+    <string name="list_tip_qr_body">Откройте меню маски, чтобы показать QR-код для сканирования или фонетическое произношение НАТО.</string>
+    <string name="list_tip_qr_action">Попробовать</string>
 </resources>

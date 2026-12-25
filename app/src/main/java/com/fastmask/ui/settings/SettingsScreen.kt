@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,6 +32,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -43,12 +46,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fastmask.BuildConfig
 import com.fastmask.R
-import com.fastmask.core.platform.openAppNotificationSettings
 import com.fastmask.quickmask.QuickAccessPinning
 import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
+import com.fastmask.ui.routes.SettingsSectionFocus
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
@@ -56,6 +60,7 @@ fun SettingsScreen(
     onLogout: () -> Unit,
     onSignInFromDemo: () -> Unit,
     onNavigateToPro: (String) -> Unit,
+    focusSection: SettingsSectionFocus? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -86,9 +91,10 @@ fun SettingsScreen(
             viewModel.onAction(SettingsAction.BackupDestinationCancelled)
         } else {
             viewModel.onAction(
-                SettingsAction.BackupDestinationSelected { bytes ->
-                    writeBackupBytesToUri(context, uri, bytes)
-                },
+                SettingsAction.BackupDestinationSelected(
+                    discard = { onlyIfEmpty -> deleteBackupDocument(context, uri, onlyIfEmpty) },
+                    writeBytes = { bytes -> writeBackupBytesToUri(context, uri, bytes) },
+                ),
             )
         }
     }
@@ -111,7 +117,7 @@ fun SettingsScreen(
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.onAction(SettingsAction.RefreshQuickMaskNotifications)
+                viewModel.onAction(SettingsAction.RefreshNotifications)
                 canPinShortcut = QuickAccessPinning.isPinShortcutSupported(context)
                 canPinWidget = QuickAccessPinning.isPinWidgetSupported(context)
             }
@@ -136,12 +142,7 @@ fun SettingsScreen(
                     context, notificationPermissionLauncher, noAppForLinkMessage, this, snackbarHostState,
                 ) { viewModel.onAction(SettingsAction.NotificationPermissionLaunched) }
                 is SettingsEvent.OpenNotificationSettings -> {
-                    if (!openAppNotificationSettings(context)) {
-                        launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
-                    }
-                }
-                is SettingsEvent.OpenWatchChannelSettings -> {
-                    if (!openWatchChannelSettings(context)) {
+                    if (!openSettingsNotificationSettings(context)) {
                         launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
                     }
                 }
@@ -174,6 +175,7 @@ fun SettingsScreen(
         pinningCapabilities = QuickAccessPinningCapabilities(canRequestAddTile, canPinShortcut, canPinWidget),
         monetizationEnabled = BuildConfig.MONETIZATION_ENABLED,
         versionName = BuildConfig.VERSION_NAME,
+        focusSection = focusSection,
         onAction = { action ->
             dispatchSettingsAction(
                 action, context, scope, snackbarHostState, onNavigateBack, viewModel::onAction,
@@ -190,11 +192,22 @@ internal fun SettingsContent(
     pinningCapabilities: QuickAccessPinningCapabilities = QuickAccessPinningCapabilities(),
     monetizationEnabled: Boolean = true,
     versionName: String = "1.0.0",
+    focusSection: SettingsSectionFocus? = null,
 ) {
     val context = LocalContext.current
     var activeDialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
     val moreApps = remember(context.packageName) { MoreApps.otherThan(context.packageName) }
     val backDesc = stringResource(R.string.navigate_back)
+    val scrollState = rememberScrollState()
+    val sectionOffsets = remember { mutableStateMapOf<SettingsSectionFocus, Int>() }
+    var scrolledToFocus by rememberSaveable(focusSection) { mutableStateOf(false) }
+    val targetOffset = focusSection?.let { sectionOffsets[it] }
+    LaunchedEffect(focusSection, targetOffset, scrolledToFocus) {
+        if (focusSection != null && !scrolledToFocus && targetOffset != null) {
+            scrollState.animateScrollTo(targetOffset)
+            scrolledToFocus = true
+        }
+    }
 
     SettingsDialogHost(
         activeDialog = activeDialog,
@@ -237,7 +250,7 @@ internal fun SettingsContent(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .readableWidth(ContentWidth.Form)
                 .padding(bottom = 32.dp),
         ) {
@@ -248,36 +261,52 @@ internal fun SettingsContent(
                 onAction = onAction,
                 onOpenDialog = { activeDialog = it },
             )
-            SettingsAppearanceSection(
-                monetizationEnabled = monetizationEnabled,
-                isPro = state.isPro,
-                accent = state.accent,
-                selectedLanguage = state.selectedLanguage,
-                rowTapAction = state.rowTapAction,
-                swipeStartToEnd = state.swipeStartToEnd,
-                swipeEndToStart = state.swipeEndToStart,
-                snackbarHostState = snackbarHostState,
-                onAction = onAction,
-                onOpenDialog = { activeDialog = it },
-            )
-            SettingsQuickAccessSection(
-                isDemo = state.isDemo,
-                pinningCapabilities = pinningCapabilities,
-                appLockEnabled = state.appLockEnabled,
-                widgetShowAddresses = state.widgetShowAddresses,
-                quickMaskNotificationsEnabled = state.quickMaskNotificationsEnabled,
-                onAction = onAction,
-                onOpenDialog = { activeDialog = it },
-            )
-            SettingsWatchAlertsSection(
-                isDemo = state.isDemo,
-                canPostWatchAlerts = state.canPostWatchAlerts,
-                watchChannelMuted = state.watchChannelMuted,
-                watchInterval = state.watchInterval,
-                watchedCount = state.watchedCount,
-                onAction = onAction,
-                onOpenDialog = { activeDialog = it },
-            )
+            Column(
+                modifier = Modifier.onGloballyPositioned { coords ->
+                    sectionOffsets[SettingsSectionFocus.APPEARANCE] = coords.positionInParent().y.roundToInt()
+                },
+            ) {
+                SettingsAppearanceSection(
+                    monetizationEnabled = monetizationEnabled,
+                    isPro = state.isPro,
+                    accent = state.accent,
+                    selectedLanguage = state.selectedLanguage,
+                    rowTapAction = state.rowTapAction,
+                    swipeStartToEnd = state.swipeStartToEnd,
+                    swipeEndToStart = state.swipeEndToStart,
+                    snackbarHostState = snackbarHostState,
+                    onAction = onAction,
+                    onOpenDialog = { activeDialog = it },
+                )
+            }
+            Column(
+                modifier = Modifier.onGloballyPositioned { coords ->
+                    sectionOffsets[SettingsSectionFocus.QUICK_ACCESS] = coords.positionInParent().y.roundToInt()
+                },
+            ) {
+                SettingsQuickAccessSection(
+                    isDemo = state.isDemo,
+                    pinningCapabilities = pinningCapabilities,
+                    appLockEnabled = state.appLockEnabled,
+                    widgetShowAddresses = state.widgetShowAddresses,
+                    onAction = onAction,
+                    onOpenDialog = { activeDialog = it },
+                )
+            }
+            Column(
+                modifier = Modifier.onGloballyPositioned { coords ->
+                    sectionOffsets[SettingsSectionFocus.WATCH_ALERTS] = coords.positionInParent().y.roundToInt()
+                },
+            ) {
+                SettingsNotificationsSection(
+                    isDemo = state.isDemo,
+                    notificationStatus = state.notificationStatus,
+                    watchInterval = state.watchInterval,
+                    watchedCount = state.watchedCount,
+                    onAction = onAction,
+                    onOpenDialog = { activeDialog = it },
+                )
+            }
             SettingsPrivacyDataSection(
                 isDemo = state.isDemo,
                 monetizationEnabled = monetizationEnabled,

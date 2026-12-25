@@ -20,6 +20,7 @@ import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.SortDirection
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.WatchInterval
+import com.fastmask.domain.repository.LanguageSetting
 import com.fastmask.testutil.FakeAccentSetting
 import com.fastmask.testutil.FakeAppLockSetting
 import com.fastmask.testutil.FakeLanguageSetting
@@ -194,7 +195,10 @@ class SettingsBackupRepositoryImplTest {
             assertEquals(WatchInterval.ONE_HOUR, target.watchSettings.currentCheckInterval())
             assertEquals(Language.POLISH, target.languageSetting.language.first())
             assertEquals(setOf("mask-1", "mask-2"), target.pinnedStore.readPinnedIds(ownerHash))
-            assertEquals(mapOf("mask-2" to 1000L, "mask-3" to 2000L), target.watchedStore.readWatchedMasks(ownerHash))
+            assertEquals(
+                mapOf("mask-2" to 1_798_099_200_000L, "mask-3" to 1_798_099_200_000L),
+                target.watchedStore.readWatchedMasks(ownerHash),
+            )
             // App lock was NEVER exported or enabled on target.
             assertFalse(target.appLockSetting.isAppLockEnabled())
             // Background watch sync is rescheduled at the restored interval.
@@ -226,7 +230,7 @@ class SettingsBackupRepositoryImplTest {
         assertEquals(BackupRestoreResult.Restored, target.repo.applyRestore(decrypted, RestoreMode.MERGE))
         assertEquals(setOf("local-pin", "shared-pin", "backup-pin"), target.pinnedStore.readPinnedIds(ownerHash))
         assertEquals(
-            mapOf("local-watch" to 300L, "shared-watch" to 1200L, "backup-watch" to 500L),
+            mapOf("local-watch" to 300L, "shared-watch" to 1200L, "backup-watch" to 1_798_099_200_000L),
             target.watchedStore.readWatchedMasks(ownerHash),
         )
         assertEquals(listOf(WatchInterval.THREE_HOURS), target.scheduler.scheduledIntervals)
@@ -235,7 +239,7 @@ class SettingsBackupRepositoryImplTest {
         assertEquals(BackupRestoreResult.Restored, target.repo.applyRestore(decrypted, RestoreMode.REPLACE))
         assertEquals(setOf("backup-pin", "shared-pin"), target.pinnedStore.readPinnedIds(ownerHash))
         assertEquals(
-            mapOf("backup-watch" to 500L, "shared-watch" to 900L),
+            mapOf("backup-watch" to 1_798_099_200_000L, "shared-watch" to 1200L),
             target.watchedStore.readWatchedMasks(ownerHash),
         )
     }
@@ -309,7 +313,7 @@ class SettingsBackupRepositoryImplTest {
         assertEquals(true, target.widgetSetting.showAddresses.first())
         assertEquals(setOf("mask-a", "mask-b"), target.pinnedStore.readPinnedIds(newLocalOwner))
         assertEquals(
-            mapOf("mask-b" to 4200L, "mask-c" to 8400L),
+            mapOf("mask-b" to 1_798_099_200_000L, "mask-c" to 1_798_099_200_000L),
             target.watchedStore.readWatchedMasks(newLocalOwner),
         )
         assertEquals(listOf(WatchInterval.ONE_HOUR), target.scheduler.scheduledIntervals)
@@ -550,5 +554,91 @@ class SettingsBackupRepositoryImplTest {
 
         assertEquals(Accent.AMBER, target.accentSetting.accent.first())
         assertEquals(setOf("keep-me"), target.pinnedStore.readPinnedIds(ownerHash))
+    }
+
+    @Test
+    fun `pins and watches are read and restored under the bound account owner`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val owner = "account:bound-owner"
+        val source = createHarness(dispatcher)
+        source.sessionRepository.accountOwner = owner
+        source.pinnedStore.setPinned(owner, setOf("mask-1"), pinned = true)
+        source.watchedStore.replaceWatched(owner, mapOf("mask-2" to 700L))
+
+        val encrypted = source.repo.createEncryptedBackup("owner-passphrase".toCharArray()).getOrThrow()
+
+        val target = createHarness(dispatcher)
+        target.sessionRepository.accountOwner = owner
+        val backup = (target.repo.decryptBackup(encrypted, "owner-passphrase".toCharArray())
+            as BackupDecryptResult.Success).backup
+
+        assertEquals(1, backup.summary.pinnedCount)
+        assertEquals(1, backup.summary.watchedCount)
+        assertEquals(BackupRestoreResult.Restored, target.repo.applyRestore(backup, RestoreMode.REPLACE))
+        assertEquals(setOf("mask-1"), target.pinnedStore.readPinnedIds(owner))
+        assertEquals(mapOf("mask-2" to 1_798_099_200_000L), target.watchedStore.readWatchedMasks(owner))
+    }
+
+    @Test
+    fun `own backup is recognised offline from the stored account owner`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val owner = "account:stored-hash"
+        val source = createHarness(dispatcher, accountIdsByToken = emptyMap())
+        source.sessionRepository.accountOwner = owner
+        source.pinnedStore.setPinned(owner, setOf("mask-1"), pinned = true)
+
+        val encrypted = source.repo.createEncryptedBackup("offline-passphrase".toCharArray()).getOrThrow()
+        val backup = (source.repo.decryptBackup(encrypted, "offline-passphrase".toCharArray())
+            as BackupDecryptResult.Success).backup
+
+        assertFalse(backup.summary.isDifferentAccount)
+        assertEquals(BackupRestoreResult.Restored, source.repo.applyRestore(backup, RestoreMode.MERGE))
+    }
+
+    @Test
+    fun `a restore that fails half way puts the old values back`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val token = "fmu1-rollback"
+        val ownerHash = token.sha256Hex()
+        val source = createHarness(dispatcher, token = token)
+        source.accentSetting.setAccent(Accent.PLUM)
+        source.pinnedStore.setPinned(ownerHash, setOf("backup-pin"), pinned = true)
+        source.watchedStore.replaceWatched(ownerHash, mapOf("backup-watch" to 500L))
+        val encrypted = source.repo.createEncryptedBackup("rollback-passphrase".toCharArray()).getOrThrow()
+
+        val target = createHarness(dispatcher, token = token)
+        target.accentSetting.setAccent(Accent.AMBER)
+        target.pinnedStore.setPinned(ownerHash, setOf("local-pin"), pinned = true)
+        target.watchedStore.replaceWatched(ownerHash, mapOf("local-watch" to 300L))
+        val failingLanguage = object : LanguageSetting by target.languageSetting {
+            override suspend fun set(language: Language?) = throw java.io.IOException("disk full")
+        }
+        val repo = SettingsBackupRepositoryImpl(
+            accentSetting = target.accentSetting,
+            maskSortSetting = target.sortSetting,
+            swipeActionSetting = target.swipeSetting,
+            widgetSetting = target.widgetSetting,
+            watchSettings = target.watchSettings,
+            languageSetting = failingLanguage,
+            appLockSetting = target.appLockSetting,
+            pinnedMasksStore = target.pinnedStore,
+            watchedMasksStore = target.watchedStore,
+            tokenStorage = target.tokenStorage,
+            sessionRepository = target.sessionRepository,
+            watchedMaskSyncScheduler = target.scheduler,
+            ioDispatcher = dispatcher,
+            defaultDispatcher = dispatcher,
+            crypto = SettingsBackupCrypto(defaultIterations = SettingsBackupCrypto.MIN_KDF_ITERATIONS),
+            nowEpochMs = { 1_798_099_200_000L },
+            resolveAccountId = { "u-account-a" },
+        )
+        val backup = (repo.decryptBackup(encrypted, "rollback-passphrase".toCharArray())
+            as BackupDecryptResult.Success).backup
+
+        assertEquals(BackupRestoreResult.Failed, repo.applyRestore(backup, RestoreMode.REPLACE))
+
+        assertEquals(Accent.AMBER, target.accentSetting.accent.first())
+        assertEquals(setOf("local-pin"), target.pinnedStore.readPinnedIds(ownerHash))
+        assertEquals(mapOf("local-watch" to 300L), target.watchedStore.readWatchedMasks(ownerHash))
     }
 }

@@ -46,4 +46,26 @@
     <string name="list_hygiene_open_mask_cd">%1$s 열기</string>
     <string name="list_hygiene_selected_state">선택됨</string>
     <string name="list_hygiene_not_selected_state">선택되지 않음</string>
+    <string name="list_quick_access_action">빠른 액세스</string>
+    <string name="list_tip_next">다음 팁</string>
+    <string name="list_tip_dismiss_cd">팁 닫기</string>
+    <string name="list_tip_step_indicator">%1$d / %2$d</string>
+    <string name="list_tip_quick_access_title">마스크를 더 빠르게 만들기</string>
+    <string name="list_tip_quick_access_body">빠른 설정 타일, 바로가기 또는 홈 화면 위젯을 추가해 한 번의 탭으로 마스크를 생성하세요.</string>
+    <string name="list_tip_quick_access_action">설정하기</string>
+    <string name="list_tip_share_title">FastMask로 사이트 공유</string>
+    <string name="list_tip_share_body">브라우저나 앱의 Android 공유 시트를 사용해 해당 사이트용 마스크를 자동으로 채우세요.</string>
+    <string name="list_tip_share_action">자세히 보기</string>
+    <string name="list_tip_swipe_title">행 스와이프로 빠르게 작업</string>
+    <string name="list_tip_swipe_body">마스크를 좌우로 스와이프해 전환, 고정 또는 보관할 수 있습니다. 설정에서 방향을 변경하세요.</string>
+    <string name="list_tip_swipe_action">사용자 지정</string>
+    <string name="list_tip_hygiene_title">사용하지 않는 마스크 검토</string>
+    <string name="list_tip_hygiene_body">마스크 정리를 실행해 대기 중, 라벨 없음, 중복 또는 휴면 상태의 마스크를 찾아보세요.</string>
+    <string name="list_tip_hygiene_action">검토하기</string>
+    <string name="list_tip_watch_title">첫 메일 알림 받기</string>
+    <string name="list_tip_watch_body">상세 화면에서 마스크를 주시하면 새 메시지가 도착할 때 알림을 받을 수 있습니다.</string>
+    <string name="list_tip_watch_action">구성하기</string>
+    <string name="list_tip_qr_title">직접 만나서 공유하기</string>
+    <string name="list_tip_qr_body">마스크 메뉴를 열어 스캔 가능한 QR 코드나 NATO 음성 표기를 표시하세요.</string>
+    <string name="list_tip_qr_action">지금 사용해 보기</string>
 </resources>

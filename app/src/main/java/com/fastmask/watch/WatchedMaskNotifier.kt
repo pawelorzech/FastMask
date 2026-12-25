@@ -232,16 +232,7 @@ class WatchedMaskNotifier @Inject constructor(
     }
 
     private fun ensureChannel() {
-        val manager = context.getSystemService(NotificationManager::class.java)
-        val channel = NotificationChannel(
-            WATCH_ACTIVITY_CHANNEL_ID,
-            context.getString(R.string.watch_channel_name),
-            NotificationManager.IMPORTANCE_HIGH,
-        ).apply {
-            description = context.getString(R.string.watch_channel_description)
-            lockscreenVisibility = Notification.VISIBILITY_SECRET
-        }
-        manager.createNotificationChannel(channel)
+        ensureWatchedMaskNotificationChannel(context)
     }
 
     companion object {
@@ -286,4 +277,17 @@ class WatchedMaskNotifier @Inject constructor(
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
     }
+}
+
+internal fun ensureWatchedMaskNotificationChannel(context: Context) {
+    val manager = context.getSystemService(NotificationManager::class.java) ?: return
+    val channel = NotificationChannel(
+        WATCH_ACTIVITY_CHANNEL_ID,
+        context.getString(R.string.watch_channel_name),
+        NotificationManager.IMPORTANCE_HIGH,
+    ).apply {
+        description = context.getString(R.string.watch_channel_description)
+        lockscreenVisibility = Notification.VISIBILITY_SECRET
+    }
+    manager.createNotificationChannel(channel)
 }

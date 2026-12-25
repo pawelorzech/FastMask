@@ -46,4 +46,26 @@
     <string name="list_hygiene_open_mask_cd">Buka %1$s</string>
     <string name="list_hygiene_selected_state">Dipilih</string>
     <string name="list_hygiene_not_selected_state">Tidak dipilih</string>
+    <string name="list_quick_access_action">Akses Cepat</string>
+    <string name="list_tip_next">Tips berikutnya</string>
+    <string name="list_tip_dismiss_cd">Tutup tips</string>
+    <string name="list_tip_step_indicator">%1$d / %2$d</string>
+    <string name="list_tip_quick_access_title">Buat mask lebih cepat</string>
+    <string name="list_tip_quick_access_body">Tambahkan ubin Setelan Cepat, pintasan, atau widget layar utama untuk membuat mask dalam satu ketukan.</string>
+    <string name="list_tip_quick_access_action">Siapkan</string>
+    <string name="list_tip_share_title">Bagikan situs ke FastMask</string>
+    <string name="list_tip_share_body">Gunakan menu Bagikan Android dari browser atau aplikasi mana pun untuk mengisi otomatis mask situs itu.</string>
+    <string name="list_tip_share_action">Pelajari</string>
+    <string name="list_tip_swipe_title">Geser baris untuk aksi cepat</string>
+    <string name="list_tip_swipe_body">Geser mask ke kiri atau kanan untuk mengalihkan, menyematkan, atau mengarsipkan. Atur arah di Setelan.</string>
+    <string name="list_tip_swipe_action">Sesuaikan</string>
+    <string name="list_tip_hygiene_title">Tinjau mask yang tak terpakai</string>
+    <string name="list_tip_hygiene_body">Jalankan Kebersihan mask untuk menemukan mask tertunda, tanpa label, duplikat, atau tidak aktif.</string>
+    <string name="list_tip_hygiene_action">Tinjau</string>
+    <string name="list_tip_watch_title">Pantau email pertama</string>
+    <string name="list_tip_watch_body">Pantau mask dari layar detailnya agar mendapat peringatan saat pesan baru masuk.</string>
+    <string name="list_tip_watch_action">Konfigurasi</string>
+    <string name="list_tip_qr_title">Bagikan secara langsung</string>
+    <string name="list_tip_qr_body">Buka menu mask untuk menampilkan kode QR yang dapat dipindai atau ejaan fonetik NATO.</string>
+    <string name="list_tip_qr_action">Coba sekarang</string>
 </resources>

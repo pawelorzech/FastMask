@@ -26,15 +26,9 @@
     <string name="watch_disable_locked_title">Déverrouillez FastMask pour désactiver le masque</string>
     <string name="watch_notification_rationale_title">Activer les alertes de suivi</string>
     <string name="watch_notification_rationale_message">Autorisez les notifications afin que FastMask vous prévienne lorsqu’un masque suivi reçoit un nouvel e-mail.</string>
-    <string name="settings_watch_alerts_section">Alertes des masques suivis</string>
-    <string name="settings_watch_alerts_title">Alertes des masques suivis</string>
-    <string name="settings_watch_alerts_on_none">Activé · Aucun masque suivi</string>
-    <string name="settings_watch_alerts_on_count">Activé · %1$d suivis</string>
-    <string name="settings_watch_alerts_off">Désactivé · Appuyez pour autoriser les notifications</string>
     <string name="settings_watch_interval_title">Intervalle de vérification</string>
     <string name="watch_detail_notifications_paused_caption">Alertes de suivi en pause · Notifications désactivées · Appuyez pour activer</string>
     <string name="watch_detail_channel_muted_caption">Alertes de suivi en pause · Canal mis en sourdine · Appuyez pour activer</string>
     <string name="watch_detail_demo_caption">Les alertes de suivi nécessitent un compte Fastmail</string>
-    <string name="settings_watch_alerts_channel_muted">En pause · Canal des alertes mis en sourdine · Appuyez pour activer</string>
     <string name="settings_watch_alerts_demo">Nécessite un compte Fastmail</string>
 </resources>

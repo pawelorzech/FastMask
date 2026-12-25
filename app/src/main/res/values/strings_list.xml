@@ -46,4 +46,26 @@
     <string name="list_hygiene_open_mask_cd">Open %1$s</string>
     <string name="list_hygiene_selected_state">Selected</string>
     <string name="list_hygiene_not_selected_state">Not selected</string>
+    <string name="list_quick_access_action">Quick Access</string>
+    <string name="list_tip_next">Next tip</string>
+    <string name="list_tip_dismiss_cd">Dismiss tips</string>
+    <string name="list_tip_step_indicator">%1$d / %2$d</string>
+    <string name="list_tip_quick_access_title">Create masks faster</string>
+    <string name="list_tip_quick_access_body">Add a Quick Settings tile, shortcut, or home-screen widget to generate masks in one tap.</string>
+    <string name="list_tip_quick_access_action">Set up</string>
+    <string name="list_tip_share_title">Share a site to FastMask</string>
+    <string name="list_tip_share_body">Use Android\'s Share sheet from any browser or app to prefill a mask for that site.</string>
+    <string name="list_tip_share_action">Learn more</string>
+    <string name="list_tip_swipe_title">Swipe rows to act fast</string>
+    <string name="list_tip_swipe_body">Swipe any mask left or right to toggle, pin, or archive it. Customize directions in Settings.</string>
+    <string name="list_tip_swipe_action">Customize</string>
+    <string name="list_tip_hygiene_title">Review unused masks</string>
+    <string name="list_tip_hygiene_body">Run Mask hygiene to find pending, unlabeled, duplicate, or dormant masks.</string>
+    <string name="list_tip_hygiene_action">Review</string>
+    <string name="list_tip_watch_title">Watch for first mail</string>
+    <string name="list_tip_watch_body">Watch a mask from its detail screen to get alerted when new messages arrive.</string>
+    <string name="list_tip_watch_action">Configure</string>
+    <string name="list_tip_qr_title">Share in person</string>
+    <string name="list_tip_qr_body">Open a mask\'s menu to show a scannable QR code or NATO phonetic spelling.</string>
+    <string name="list_tip_qr_action">Try now</string>
 </resources>

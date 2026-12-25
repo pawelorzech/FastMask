@@ -21,8 +21,10 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.fastmask.R
 import com.fastmask.core.platform.copyToClipboard
+import com.fastmask.domain.model.AccountOnboardingState
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.quickmask.QuickMaskPostUnlockState
 import kotlinx.coroutines.Job
@@ -41,6 +43,8 @@ internal class ListSnackbarState(
 internal fun rememberListSnackbarCoordinator(
     viewModel: MaskedEmailListViewModel,
     uiState: MaskedEmailListUiState,
+    session: Session,
+    accountOnboarding: AccountOnboardingState,
     snackbarHostState: SnackbarHostState,
     hygieneSnackbarHostState: SnackbarHostState,
     hygieneSheetVisible: Boolean,
@@ -49,6 +53,7 @@ internal fun rememberListSnackbarCoordinator(
     onResultConsumed: (ListResult) -> Unit,
     quickMaskPostUnlockState: QuickMaskPostUnlockState,
     onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit,
+    onNavigateToQuickAccess: () -> Unit,
     onRandomCreated: ((id: String, email: String) -> Unit)?,
     onMaskArchived: ((id: String) -> Unit)?,
     onMasksArchived: ((ids: Set<String>) -> Unit)?,
@@ -178,8 +183,10 @@ internal fun rememberListSnackbarCoordinator(
     }
 
     val copyAction = stringResource(R.string.create_email_copy_action)
+    val quickAccessAction = stringResource(R.string.list_quick_access_action)
     var pendingCreated by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingCreatedCopied by rememberSaveable { mutableStateOf(false) }
+    var pendingCreatedQuickAccessPrompt by rememberSaveable { mutableStateOf(false) }
     var highlightEmail by rememberSaveable { mutableStateOf<String?>(null) }
     fun announceCreated(email: String) {
         val copied = copyToClipboard(context, email)
@@ -187,6 +194,7 @@ internal fun rememberListSnackbarCoordinator(
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
         }
         pendingCreatedCopied = copied
+        pendingCreatedQuickAccessPrompt = false
         pendingCreated = email
         highlightEmail = email
     }
@@ -205,6 +213,9 @@ internal fun rememberListSnackbarCoordinator(
     val currentOnMasksArchived by rememberUpdatedState(onMasksArchived)
     val currentHygieneSheetVisible by rememberUpdatedState(hygieneSheetVisible)
     val currentOnQuickMaskPostUnlockStateConsumed by rememberUpdatedState(onQuickMaskPostUnlockStateConsumed)
+    val currentOnNavigateToQuickAccess by rememberUpdatedState(onNavigateToQuickAccess)
+    val currentSession by rememberUpdatedState(session)
+    val currentAccountOnboarding by rememberUpdatedState(accountOnboarding)
     LaunchedEffect(quickMaskPostUnlockState) {
         when (val state = quickMaskPostUnlockState) {
             QuickMaskPostUnlockState.Idle,
@@ -447,9 +458,19 @@ internal fun rememberListSnackbarCoordinator(
         val message = createdMessage ?: return@LaunchedEffect
         val copied = pendingCreatedCopied
         val hiddenByFilter = pendingCreatedHiddenByFilter
+        val canOfferQuickAccess = copied &&
+            !hiddenByFilter &&
+            currentSession == Session.ACCOUNT &&
+            (!currentAccountOnboarding.quickAccessPromptShown || pendingCreatedQuickAccessPrompt)
+        val showingQuickAccess = canOfferQuickAccess
+        if (showingQuickAccess && !pendingCreatedQuickAccessPrompt) {
+            pendingCreatedQuickAccessPrompt = true
+            viewModel.markQuickAccessPromptShown()
+        }
         val actionLabel = when {
             !copied -> copyAction
             hiddenByFilter -> showAllAction
+            showingQuickAccess -> quickAccessAction
             else -> null
         }
         val result = snackbarHostState.showSnackbar(
@@ -471,10 +492,13 @@ internal fun rememberListSnackbarCoordinator(
                     viewModel.onFilterChange(EmailFilter.ALL)
                 }
                 highlightEmail = email
+            } else if (showingQuickAccess) {
+                currentOnNavigateToQuickAccess()
             }
         }
         pendingCreated = null
         pendingCreatedCopied = false
+        pendingCreatedQuickAccessPrompt = false
     }
     // Keyed on whether the target is rendered in uiState.sections, not on the list:
     // every emission of uiState.emails (each refetch) would otherwise restart the hold

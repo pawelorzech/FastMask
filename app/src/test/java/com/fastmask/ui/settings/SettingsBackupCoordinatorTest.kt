@@ -104,4 +104,23 @@ class SettingsBackupCoordinatorTest {
         assertNull(coordinator.state.value.restorePreviewSummary)
         assertEquals(listOf(SettingsEvent.ShowSnackbar(R.string.restore_completed_snackbar)), events)
     }
+
+    @Test
+    fun `a failed backup discards the document the picker created`() = runTest {
+        val repo = FakeSettingsBackupRepository().apply { createResult = Result.failure(IllegalStateException()) }
+        val coordinator = SettingsBackupCoordinator(
+            backupRepository = repo,
+            sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+            scope = this,
+            sendEvent = {},
+        )
+        val discards = mutableListOf<Boolean>()
+
+        coordinator.onRequestBackup()
+        coordinator.onSubmitBackupPassphrase("secret-pass".toCharArray())
+        coordinator.onBackupDestinationSelected(writeBytes = { true }, discard = { discards += it })
+        advanceUntilIdle()
+
+        assertEquals(listOf(true), discards)
+    }
 }
