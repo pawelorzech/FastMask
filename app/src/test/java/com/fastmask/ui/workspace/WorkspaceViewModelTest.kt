@@ -455,9 +455,22 @@ class WorkspaceViewModelTest {
         val opened = vm.requestOpenCreate(hasUnsavedChanges = true, expandCustom = true)
 
         assertTrue(opened)
-        assertEquals(WorkspaceDetailPane.Create(expandCustom = true), vm.detailPane.value)
+        assertEquals(WorkspaceDetailPane.Create(expandCustom = true, expandCustomRequestId = 1), vm.detailPane.value)
         assertNull(vm.pendingNavigation.value)
-        assertEquals(WorkspaceDetailPane.Create(expandCustom = true), WorkspaceViewModel(handle).detailPane.value)
+        assertEquals(
+            WorkspaceDetailPane.Create(expandCustom = true, expandCustomRequestId = 1),
+            WorkspaceViewModel(handle).detailPane.value,
+        )
+
+        val reopened = vm.requestOpenCreate(hasUnsavedChanges = true, expandCustom = true)
+
+        assertTrue(reopened)
+        assertEquals(WorkspaceDetailPane.Create(expandCustom = true, expandCustomRequestId = 2), vm.detailPane.value)
+        assertNull(vm.pendingNavigation.value)
+        assertEquals(
+            WorkspaceDetailPane.Create(expandCustom = true, expandCustomRequestId = 2),
+            WorkspaceViewModel(handle).detailPane.value,
+        )
     }
 
     @Test

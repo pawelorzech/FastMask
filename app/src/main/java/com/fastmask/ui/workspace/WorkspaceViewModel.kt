@@ -22,7 +22,10 @@ import javax.inject.Inject
 sealed interface WorkspaceDetailPane {
     data object None : WorkspaceDetailPane
     data class Detail(val emailId: String) : WorkspaceDetailPane
-    data class Create(val expandCustom: Boolean = false) : WorkspaceDetailPane
+    data class Create(
+        val expandCustom: Boolean = false,
+        val expandCustomRequestId: Int = if (expandCustom) 1 else 0,
+    ) : WorkspaceDetailPane
 }
 
 sealed interface PendingWorkspaceNavigation {
@@ -99,7 +102,7 @@ class WorkspaceViewModel @Inject constructor(
     ): Boolean {
         val currentPane = _detailPane.value
         if (currentPane is WorkspaceDetailPane.Create && forDomain == null) {
-            if (expandCustom && !currentPane.expandCustom) {
+            if (expandCustom) {
                 openCreate(expandCustom = true)
                 return true
             }
@@ -136,15 +139,26 @@ class WorkspaceViewModel @Inject constructor(
         savedStateHandle[KEY_MODE] = MODE_DETAIL
         savedStateHandle[KEY_EMAIL_ID] = emailId
         savedStateHandle.remove<Boolean>(KEY_EXPAND_CUSTOM)
+        savedStateHandle.remove<Int>(KEY_EXPAND_CUSTOM_REQUEST_ID)
         _detailPane.value = WorkspaceDetailPane.Detail(emailId)
     }
 
     fun openCreate(expandCustom: Boolean = false) {
         setPendingNavigation(null)
+        val currentCreate = _detailPane.value as? WorkspaceDetailPane.Create
+        val expandCustomRequestId = if (expandCustom) {
+            (currentCreate?.expandCustomRequestId ?: 0) + 1
+        } else {
+            0
+        }
         savedStateHandle[KEY_MODE] = MODE_CREATE
         savedStateHandle[KEY_EXPAND_CUSTOM] = expandCustom
+        savedStateHandle[KEY_EXPAND_CUSTOM_REQUEST_ID] = expandCustomRequestId
         savedStateHandle.remove<String>(KEY_EMAIL_ID)
-        _detailPane.value = WorkspaceDetailPane.Create(expandCustom = expandCustom)
+        _detailPane.value = WorkspaceDetailPane.Create(
+            expandCustom = expandCustom,
+            expandCustomRequestId = expandCustomRequestId,
+        )
     }
 
     fun clearDetail() {
@@ -152,6 +166,7 @@ class WorkspaceViewModel @Inject constructor(
         savedStateHandle[KEY_MODE] = MODE_NONE
         savedStateHandle.remove<String>(KEY_EMAIL_ID)
         savedStateHandle.remove<Boolean>(KEY_EXPAND_CUSTOM)
+        savedStateHandle.remove<Int>(KEY_EXPAND_CUSTOM_REQUEST_ID)
         _detailPane.value = WorkspaceDetailPane.None
     }
 
@@ -220,6 +235,7 @@ class WorkspaceViewModel @Inject constructor(
         const val KEY_MODE = "ws_detail_mode"
         const val KEY_EMAIL_ID = "ws_detail_email_id"
         const val KEY_EXPAND_CUSTOM = "ws_detail_expand_custom"
+        const val KEY_EXPAND_CUSTOM_REQUEST_ID = "ws_detail_expand_custom_request_id"
         const val KEY_PENDING_MODE = "ws_pending_nav_mode"
         const val KEY_PENDING_EMAIL_ID = "ws_pending_nav_email_id"
         const val KEY_PENDING_FOR_DOMAIN = "ws_pending_nav_for_domain"
@@ -235,9 +251,15 @@ class WorkspaceViewModel @Inject constructor(
                     ?.takeIf { it.isNotBlank() }
                     ?.let { WorkspaceDetailPane.Detail(it) }
                     ?: WorkspaceDetailPane.None
-                MODE_CREATE -> WorkspaceDetailPane.Create(
-                    expandCustom = handle.get<Boolean>(KEY_EXPAND_CUSTOM) == true,
-                )
+                MODE_CREATE -> {
+                    val expandCustom = handle.get<Boolean>(KEY_EXPAND_CUSTOM) == true
+                    val expandCustomRequestId = handle.get<Int>(KEY_EXPAND_CUSTOM_REQUEST_ID)
+                        ?: if (expandCustom) 1 else 0
+                    WorkspaceDetailPane.Create(
+                        expandCustom = expandCustom,
+                        expandCustomRequestId = expandCustomRequestId,
+                    )
+                }
                 else -> WorkspaceDetailPane.None
             }
 

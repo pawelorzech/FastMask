@@ -445,6 +445,7 @@ fun MasksWorkspace(
                                 onReauthenticate = onReauthenticate,
                                 showDemoBanner = detailStandsAlone,
                                 expandCustom = pane.expandCustom,
+                                expandCustomRequestId = pane.expandCustomRequestId,
                                 viewModel = createVm,
                             )
                         }

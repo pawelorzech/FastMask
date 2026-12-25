@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -418,6 +419,65 @@ class MasksWorkspaceExternalShareTest {
         assertEquals("Draft notes", fixture.createVm.uiState.value.description)
 
         val prefixLabel = composeRule.activity.getString(R.string.create_email_prefix_label)
+        composeRule.onNodeWithContentDescription(prefixLabel)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsFocused()
+    }
+
+    @Test
+    fun `repeated custom quick mask after collapsing more options re-expands and focuses prefix while preserving draft`() {
+        val fixture = createFixture()
+        renderWorkspace(fixture)
+
+        composeRule.runOnIdle {
+            fixture.navHandle.postPendingWorkspaceCreate(expandCustom = true)
+        }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            fixture.navHandle.pendingWorkspaceCreate().value == null &&
+                fixture.workspaceVm.detailPane.value == WorkspaceDetailPane.Create(
+                expandCustom = true,
+                expandCustomRequestId = 1,
+            )
+        }
+        composeRule.waitForIdle()
+
+        val prefixLabel = composeRule.activity.getString(R.string.create_email_prefix_label)
+        composeRule.onNodeWithContentDescription(prefixLabel)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsFocused()
+
+        composeRule.runOnIdle {
+            fixture.createVm.onDomainChange("https://draft.example")
+            fixture.createVm.onDescriptionChange("Draft notes")
+        }
+        composeRule.waitForIdle()
+        assertTrue(fixture.createVm.uiState.value.isDirty)
+
+        // Manually collapse More options.
+        composeRule.onNodeWithTag("more_options_toggle")
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription(prefixLabel).assertDoesNotExist()
+
+        // Deliver the same external Custom Quick Mask request again.
+        composeRule.runOnIdle {
+            fixture.navHandle.postPendingWorkspaceCreate(expandCustom = true)
+        }
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            fixture.navHandle.pendingWorkspaceCreate().value == null &&
+                fixture.workspaceVm.detailPane.value == WorkspaceDetailPane.Create(
+                expandCustom = true,
+                expandCustomRequestId = 2,
+            )
+        }
+        composeRule.waitForIdle()
+
+        assertNull(fixture.workspaceVm.pendingNavigation.value)
+        assertEquals("https://draft.example", fixture.createVm.uiState.value.forDomain)
+        assertEquals("Draft notes", fixture.createVm.uiState.value.description)
         composeRule.onNodeWithContentDescription(prefixLabel)
             .performScrollTo()
             .assertIsDisplayed()
