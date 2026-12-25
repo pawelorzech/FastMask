@@ -447,7 +447,10 @@ class WatchedMasksRepositoryImpl @Inject constructor(
         }
     }
 
-    private fun currentOwner(): String? = tokenStorage.getToken()?.sha256Hex()
+    private fun currentOwner(): String? {
+        val token = tokenStorage.getToken() ?: return null
+        return sessionRepository.accountOwnerFor(token) ?: token.sha256Hex()
+    }
 
     private fun Instant?.toWatermark(): Long =
         this?.toEpochMilli() ?: WatchedMasksStore.NO_MESSAGE_WATERMARK

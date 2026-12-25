@@ -217,9 +217,11 @@ class MaskedEmailRepositoryImpl @Inject constructor(
         cache.read(owner = cacheOwner(token))
     }
 
-    // The JMAP account id would read better, but it is only known after a
-    // successful session fetch, which is what fails when offline.
-    private fun cacheOwner(token: String): String = token.sha256Hex()
+    // Prefer the persisted hashed JMAP account ID bound to this exact token so rotating the
+    // API token for the same account keeps the offline cache intact, while falling back to the
+    // hashed token on pre-upgrade installs or any token/owner mismatch (failing closed).
+    private fun cacheOwner(token: String): String =
+        sessionRepository.accountOwnerFor(token) ?: token.sha256Hex()
 
     override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> =
         mutation(changeOf = { MaskedEmailChange.Upserted(it) }) {
