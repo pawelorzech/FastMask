@@ -193,22 +193,28 @@ class MaskedEmailListViewModel @Inject constructor(
     }
 
     fun markQuickAccessPromptShown() {
+        val generation = sessionRepository.accountGeneration
+        if (sessionRepository.session.value != Session.ACCOUNT) return
         viewModelScope.launch(QuietWriteFailure) {
-            sessionRepository.markQuickAccessPromptShown()
+            sessionRepository.markQuickAccessPromptShown(expectedGeneration = generation)
         }
     }
 
     fun nextWorkflowTip(totalTips: Int = WorkflowTip.entries.size) {
         if (totalTips <= 0) return
+        val generation = sessionRepository.accountGeneration
+        if (sessionRepository.session.value != Session.ACCOUNT) return
         val nextIndex = (accountOnboarding.value.tipIndex + 1) % totalTips
         viewModelScope.launch(QuietWriteFailure) {
-            sessionRepository.setWorkflowTipIndex(nextIndex)
+            sessionRepository.setWorkflowTipIndex(nextIndex, expectedGeneration = generation)
         }
     }
 
     fun dismissWorkflowTips() {
+        val generation = sessionRepository.accountGeneration
+        if (sessionRepository.session.value != Session.ACCOUNT) return
         viewModelScope.launch(QuietWriteFailure) {
-            sessionRepository.dismissWorkflowTips()
+            sessionRepository.dismissWorkflowTips(expectedGeneration = generation)
         }
     }
 

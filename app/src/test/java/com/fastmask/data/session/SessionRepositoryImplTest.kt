@@ -427,10 +427,11 @@ class SessionRepositoryImplTest {
         hasToken = true
         val repository = repository()
         assertEquals(Session.ACCOUNT, repository.current())
+        val genA = repository.accountGeneration
 
-        repository.markQuickAccessPromptShown()
-        repository.setWorkflowTipIndex(4)
-        repository.dismissWorkflowTips()
+        assertTrue(repository.markQuickAccessPromptShown(genA))
+        assertTrue(repository.setWorkflowTipIndex(4, genA))
+        assertTrue(repository.dismissWorkflowTips(genA))
 
         val expected = AccountOnboardingState(
             quickAccessPromptShown = true,
@@ -452,5 +453,71 @@ class SessionRepositoryImplTest {
         repository.signOut()
         assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
         assertEquals(AccountOnboardingState(), storedOnboarding)
+    }
+
+    @Test
+    fun `rejects onboarding mutations while signed out or in demo mode`() = runTest {
+        val repository = repository()
+        assertEquals(Session.SIGNED_OUT, repository.current())
+        val signedOutGen = repository.accountGeneration
+
+        assertFalse(repository.markQuickAccessPromptShown(signedOutGen))
+        assertFalse(repository.setWorkflowTipIndex(2, signedOutGen))
+        assertFalse(repository.dismissWorkflowTips(signedOutGen))
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+        assertEquals(AccountOnboardingState(), storedOnboarding)
+
+        repository.enterDemo()
+        val demoGen = repository.accountGeneration
+        assertFalse(repository.markQuickAccessPromptShown(demoGen))
+        assertFalse(repository.setWorkflowTipIndex(2, demoGen))
+        assertFalse(repository.dismissWorkflowTips(demoGen))
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+        assertEquals(AccountOnboardingState(), storedOnboarding)
+    }
+
+    @Test
+    fun `blocks stale account A onboarding mutations after sign-out and account B sign-in`() = runTest {
+        hasToken = true
+        val repository = repository()
+        assertEquals(Session.ACCOUNT, repository.current())
+        val genA = repository.accountGeneration
+
+        // Explicit sign-out resets onboarding storage and advances generation.
+        repository.signOut()
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+        assertEquals(AccountOnboardingState(), storedOnboarding)
+
+        // Queued Account A mutations arriving while signed out must be rejected.
+        assertFalse(repository.markQuickAccessPromptShown(genA))
+        assertFalse(repository.setWorkflowTipIndex(3, genA))
+        assertFalse(repository.dismissWorkflowTips(genA))
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+        assertEquals(AccountOnboardingState(), storedOnboarding)
+
+        // Account B signs in and starts with clean onboarding state.
+        assertTrue(repository.signIn("fmu1-account-b").isSuccess)
+        val genB = repository.accountGeneration
+        assertTrue(genB > genA)
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+
+        // Queued Account A mutations arriving after Account B sign-in must be rejected.
+        assertFalse(repository.markQuickAccessPromptShown(genA))
+        assertFalse(repository.setWorkflowTipIndex(3, genA))
+        assertFalse(repository.dismissWorkflowTips(genA))
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+        assertEquals(AccountOnboardingState(), storedOnboarding)
+
+        // Account B's own mutations with genB succeed.
+        assertTrue(repository.markQuickAccessPromptShown(genB))
+        assertTrue(repository.setWorkflowTipIndex(2, genB))
+        assertTrue(repository.dismissWorkflowTips(genB))
+        val expectedB = AccountOnboardingState(
+            quickAccessPromptShown = true,
+            tipIndex = 2,
+            tipsDismissed = true,
+        )
+        assertEquals(expectedB, repository.accountOnboarding.value)
+        assertEquals(expectedB, storedOnboarding)
     }
 }

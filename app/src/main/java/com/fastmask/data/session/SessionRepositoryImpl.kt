@@ -162,21 +162,24 @@ class SessionRepositoryImpl @Inject constructor(
         _tutorialCompleted.value = true
     }
 
-    override suspend fun markQuickAccessPromptShown() = mutex.withLock {
-        store.markQuickAccessPromptShown()
-        _accountOnboarding.value = _accountOnboarding.value.copy(quickAccessPromptShown = true)
-    }
+    override suspend fun markQuickAccessPromptShown(expectedGeneration: Long): Boolean =
+        runIfCurrentAccount(expectedGeneration) {
+            store.markQuickAccessPromptShown()
+            _accountOnboarding.value = _accountOnboarding.value.copy(quickAccessPromptShown = true)
+        }
 
-    override suspend fun setWorkflowTipIndex(index: Int) = mutex.withLock {
-        val clamped = index.coerceAtLeast(0)
-        store.setWorkflowTipIndex(clamped)
-        _accountOnboarding.value = _accountOnboarding.value.copy(tipIndex = clamped)
-    }
+    override suspend fun setWorkflowTipIndex(index: Int, expectedGeneration: Long): Boolean =
+        runIfCurrentAccount(expectedGeneration) {
+            val clamped = index.coerceAtLeast(0)
+            store.setWorkflowTipIndex(clamped)
+            _accountOnboarding.value = _accountOnboarding.value.copy(tipIndex = clamped)
+        }
 
-    override suspend fun dismissWorkflowTips() = mutex.withLock {
-        store.dismissWorkflowTips()
-        _accountOnboarding.value = _accountOnboarding.value.copy(tipsDismissed = true)
-    }
+    override suspend fun dismissWorkflowTips(expectedGeneration: Long): Boolean =
+        runIfCurrentAccount(expectedGeneration) {
+            store.dismissWorkflowTips()
+            _accountOnboarding.value = _accountOnboarding.value.copy(tipsDismissed = true)
+        }
 
     // The offline snapshot, CSV exports, and pinned IDs belong to the account
     // they came from and must not outlive it. Showing addresses in the widget is a choice

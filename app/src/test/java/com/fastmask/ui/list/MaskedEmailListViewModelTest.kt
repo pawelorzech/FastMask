@@ -2675,4 +2675,41 @@ class MaskedEmailListViewModelTest {
         advanceUntilIdle()
         assertEquals(emptySet<String>(), viewModel.uiState.value.pendingMutationIds)
     }
+
+    @Test
+    fun `queued onboarding mutations from account A are rejected after sign-out and account B sign-in`() = runTest {
+        val viewModel = vm(FakeMaskedEmailRepository())
+        advanceUntilIdle()
+
+        // Queue Account A onboarding mutations before they execute on Main.
+        viewModel.markQuickAccessPromptShown()
+        viewModel.nextWorkflowTip()
+        viewModel.dismissWorkflowTips()
+
+        // Account A signs out (resetting onboarding state) and Account B signs in
+        // before Account A's queued coroutines run.
+        session.signOut()
+        assertTrue(session.signIn("token-b").isSuccess)
+
+        advanceUntilIdle()
+
+        // Account B's clean onboarding state must not be overwritten by Account A's queued writes.
+        assertEquals(
+            com.fastmask.domain.model.AccountOnboardingState(),
+            session.accountOnboarding.value,
+        )
+
+        // Account B's own mutations succeed.
+        viewModel.markQuickAccessPromptShown()
+        viewModel.nextWorkflowTip()
+        advanceUntilIdle()
+        assertEquals(
+            com.fastmask.domain.model.AccountOnboardingState(
+                quickAccessPromptShown = true,
+                tipIndex = 1,
+                tipsDismissed = false,
+            ),
+            session.accountOnboarding.value,
+        )
+    }
 }

@@ -85,9 +85,9 @@ interface SessionRepository {
     val accountOnboarding: StateFlow<AccountOnboardingState>
         get() = MutableStateFlow(AccountOnboardingState())
 
-    suspend fun markQuickAccessPromptShown() = Unit
+    suspend fun markQuickAccessPromptShown(expectedGeneration: Long): Boolean = false
 
-    suspend fun setWorkflowTipIndex(index: Int) = Unit
+    suspend fun setWorkflowTipIndex(index: Int, expectedGeneration: Long): Boolean = false
 
-    suspend fun dismissWorkflowTips() = Unit
+    suspend fun dismissWorkflowTips(expectedGeneration: Long): Boolean = false
 }
