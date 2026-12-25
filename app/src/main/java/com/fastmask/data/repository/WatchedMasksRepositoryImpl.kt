@@ -11,6 +11,7 @@ import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.WatchAccountSnapshot
 import com.fastmask.domain.repository.WatchSettings
 import com.fastmask.domain.repository.WatchSyncClaimResult
+import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.domain.repository.WatchedMasksRepository
 import kotlinx.coroutines.CoroutineDispatcher
@@ -40,6 +41,10 @@ class WatchedMasksRepositoryImpl @Inject constructor(
 ) : WatchedMasksRepository {
 
     private val demoWatched = MutableStateFlow<Map<String, Long>>(emptyMap())
+    private val maskMutationLock = Any()
+    private var maskMutationSequence = 0L
+    private var clearSequence = 0L
+    private val maskMutationVersions = HashMap<String, Long>()
 
     override val watchedWatermarks: Flow<Map<String, Long>> = sessionRepository.session
         .flatMapLatest { session ->
@@ -128,8 +133,11 @@ class WatchedMasksRepositoryImpl @Inject constructor(
     ) {
         val watermark = lastMessageAt.toWatermark()
         when (sessionRepository.current()) {
-            Session.DEMO -> demoWatched.update { current ->
-                if (watched) current + (id to (current[id] ?: watermark)) else current - id
+            Session.DEMO -> synchronized(maskMutationLock) {
+                demoWatched.update { current ->
+                    if (watched) current + (id to (current[id] ?: watermark)) else current - id
+                }
+                bumpMaskVersionsLocked(listOf(id))
             }
             Session.ACCOUNT -> {
                 val generation = expectedGeneration ?: sessionRepository.accountGeneration
@@ -138,6 +146,7 @@ class WatchedMasksRepositoryImpl @Inject constructor(
                     val updated = withContext(ioDispatcher) {
                         store.setWatched(owner, id, watched, watermark)
                     }
+                    bumpMaskVersions(listOf(id))
                     reconcileSchedule(updated.isNotEmpty())
                 }
             }
@@ -148,28 +157,110 @@ class WatchedMasksRepositoryImpl @Inject constructor(
     override suspend fun unwatchAll(
         ids: Set<String>,
         expectedGeneration: Long?,
-    ) {
-        if (ids.isEmpty()) return
-        when (sessionRepository.current()) {
+    ): WatchUndoSnapshot? {
+        if (ids.isEmpty()) return null
+        return when (sessionRepository.current()) {
             Session.DEMO -> {
-                if (expectedGeneration != null && sessionRepository.accountGeneration != expectedGeneration) {
-                    return
+                val generation = expectedGeneration ?: sessionRepository.accountGeneration
+                if (sessionRepository.accountGeneration != generation) {
+                    return null
                 }
-                demoWatched.update { current ->
-                    if (current.isEmpty() || ids.none { it in current }) current else current - ids
+                var removed: Map<String, Long> = emptyMap()
+                synchronized(maskMutationLock) {
+                    demoWatched.update { current ->
+                        if (current.isEmpty()) {
+                            removed = emptyMap()
+                            current
+                        } else {
+                            removed = current.filterKeys { it in ids }
+                            if (removed.isEmpty()) current else current - ids
+                        }
+                    }
+                    bumpMaskVersionsLocked(ids)
+                }
+                if (removed.isEmpty()) {
+                    null
+                } else {
+                    WatchUndoSnapshot(
+                        owner = null,
+                        generation = generation,
+                        watermarks = removed,
+                    )
                 }
             }
             Session.ACCOUNT -> {
                 val generation = expectedGeneration ?: sessionRepository.accountGeneration
                 sessionRepository.withCurrentAccount(generation) {
-                    val owner = withContext(ioDispatcher) { currentOwner() } ?: return@withCurrentAccount
+                    val owner = withContext(ioDispatcher) { currentOwner() }
+                        ?: return@withCurrentAccount null
                     val storeResult = withContext(ioDispatcher) {
-                        store.unwatchAll(owner, ids)
+                        store.removeWatched(owner, ids)
                     }
+                    bumpMaskVersions(ids)
                     // Always reconcile WorkManager once per non-empty batch (including DataStore
                     // no-ops) so partial removals and remaining watches recover a missing worker
                     // and already-empty stores cancel any orphaned periodic job.
                     reconcileSchedule(storeResult.remaining.isNotEmpty())
+                    if (storeResult.removed.isEmpty()) {
+                        null
+                    } else {
+                        WatchUndoSnapshot(
+                            owner = owner,
+                            generation = generation,
+                            watermarks = storeResult.removed,
+                        )
+                    }
+                }
+            }
+            Session.SIGNED_OUT -> null
+        }
+    }
+
+    override suspend fun restoreWatched(
+        watermarks: Map<String, Long>,
+        expectedOwner: String?,
+        expectedGeneration: Long,
+    ) {
+        if (watermarks.isEmpty()) return
+        val (capturedClearSeq, capturedVersions) = snapshotMaskVersions(watermarks.keys)
+        when (sessionRepository.current()) {
+            Session.DEMO -> {
+                if (expectedOwner != null || sessionRepository.accountGeneration != expectedGeneration) {
+                    return
+                }
+                synchronized(maskMutationLock) {
+                    val eligible = filterUnchangedWatermarksLocked(
+                        watermarks = watermarks,
+                        capturedClearSeq = capturedClearSeq,
+                        capturedVersions = capturedVersions,
+                    )
+                    if (eligible.isEmpty()) return
+                    demoWatched.update { current ->
+                        val next = LinkedHashMap(current)
+                        for ((id, watermark) in eligible) {
+                            next[id] = current[id]?.let { maxOf(it, watermark) } ?: watermark
+                        }
+                        next.toMap()
+                    }
+                    bumpMaskVersionsLocked(eligible.keys)
+                }
+            }
+            Session.ACCOUNT -> {
+                val owner = expectedOwner ?: return
+                runIfCurrentAccount(owner, expectedGeneration) {
+                    val eligible = synchronized(maskMutationLock) {
+                        filterUnchangedWatermarksLocked(
+                            watermarks = watermarks,
+                            capturedClearSeq = capturedClearSeq,
+                            capturedVersions = capturedVersions,
+                        )
+                    }
+                    if (eligible.isEmpty()) return@runIfCurrentAccount
+                    val updated = withContext(ioDispatcher) {
+                        store.restoreWatched(owner, eligible)
+                    }
+                    bumpMaskVersions(eligible.keys)
+                    reconcileSchedule(updated.isNotEmpty())
                 }
             }
             Session.SIGNED_OUT -> Unit
@@ -185,9 +276,12 @@ class WatchedMasksRepositoryImpl @Inject constructor(
         return when (sessionRepository.current()) {
             Session.DEMO -> {
                 var nowWatched = false
-                demoWatched.update { current ->
-                    nowWatched = id !in current
-                    if (nowWatched) current + (id to watermark) else current - id
+                synchronized(maskMutationLock) {
+                    demoWatched.update { current ->
+                        nowWatched = id !in current
+                        if (nowWatched) current + (id to watermark) else current - id
+                    }
+                    bumpMaskVersionsLocked(listOf(id))
                 }
                 nowWatched
             }
@@ -198,6 +292,7 @@ class WatchedMasksRepositoryImpl @Inject constructor(
                     val (nowWatched, updated) = withContext(ioDispatcher) {
                         store.toggleWatched(owner, id, watermark)
                     }
+                    bumpMaskVersions(listOf(id))
                     reconcileSchedule(updated.isNotEmpty())
                     nowWatched
                 } ?: false
@@ -216,15 +311,18 @@ class WatchedMasksRepositoryImpl @Inject constructor(
                 if (expectedGeneration != null && sessionRepository.accountGeneration != expectedGeneration) {
                     return
                 }
-                demoWatched.update { current ->
-                    if (current.isEmpty()) return@update current
-                    val next = LinkedHashMap<String, Long>(current.size)
-                    for ((id, existing) in current) {
-                        if (id !in validIds) continue
-                        val proposed = updatedWatermarks[id]
-                        next[id] = if (proposed != null) maxOf(existing, proposed) else existing
+                synchronized(maskMutationLock) {
+                    demoWatched.update { current ->
+                        if (current.isEmpty()) return@update current
+                        val next = LinkedHashMap<String, Long>(current.size)
+                        for ((id, existing) in current) {
+                            if (id !in validIds) continue
+                            val proposed = updatedWatermarks[id]
+                            next[id] = if (proposed != null) maxOf(existing, proposed) else existing
+                        }
+                        next
                     }
-                    next
+                    invalidatePrunedMaskVersionsLocked(validIds)
                 }
             }
             Session.ACCOUNT -> {
@@ -238,6 +336,9 @@ class WatchedMasksRepositoryImpl @Inject constructor(
                             validNonArchivedIds = validIds,
                         )
                     }
+                    // A newer authoritative list invalidates pending Undo watches even
+                    // if those IDs are currently absent from the store.
+                    invalidatePrunedMaskVersions(validIds)
                     if (storeResult.applied && storeResult.remaining.isEmpty()) {
                         syncScheduler.cancel()
                     }
@@ -267,6 +368,7 @@ class WatchedMasksRepositoryImpl @Inject constructor(
                 onClaim = onClaim,
             )
         }
+        invalidatePrunedMaskVersions(validIds)
         if (!storeResult.applied) {
             return@runIfCurrentAccount WatchSyncClaimResult(applied = false, claimedIds = emptySet())
         }
@@ -288,11 +390,55 @@ class WatchedMasksRepositoryImpl @Inject constructor(
     }
 
     override suspend fun clear() {
+        synchronized(maskMutationLock) {
+            clearSequence++
+            maskMutationVersions.clear()
+        }
         demoWatched.value = emptyMap()
         withContext(ioDispatcher) {
             store.clear()
             syncScheduler.cancel()
         }
+    }
+
+    private fun bumpMaskVersions(ids: Iterable<String>) {
+        synchronized(maskMutationLock) {
+            bumpMaskVersionsLocked(ids)
+        }
+    }
+
+    private fun bumpMaskVersionsLocked(ids: Iterable<String>) {
+        val next = ++maskMutationSequence
+        for (id in ids) {
+            maskMutationVersions[id] = next
+        }
+    }
+
+    private fun invalidatePrunedMaskVersions(validIds: Set<String>) {
+        synchronized(maskMutationLock) {
+            invalidatePrunedMaskVersionsLocked(validIds)
+        }
+    }
+
+    private fun invalidatePrunedMaskVersionsLocked(validIds: Set<String>) {
+        val invalidIds = maskMutationVersions.keys.filterNot { it in validIds }
+        if (invalidIds.isNotEmpty()) bumpMaskVersionsLocked(invalidIds)
+    }
+
+    private fun snapshotMaskVersions(ids: Set<String>): Pair<Long, Map<String, Long?>> =
+        synchronized(maskMutationLock) {
+            // A restored saved-state snapshot may be the first reference to an ID
+            // in this process. Track it before suspending so prune can invalidate it.
+            clearSequence to ids.associateWith { maskMutationVersions.getOrPut(it) { 0L } }
+        }
+
+    private fun filterUnchangedWatermarksLocked(
+        watermarks: Map<String, Long>,
+        capturedClearSeq: Long,
+        capturedVersions: Map<String, Long?>,
+    ): Map<String, Long> {
+        if (clearSequence != capturedClearSeq) return emptyMap()
+        return watermarks.filterKeys { id -> maskMutationVersions[id] == capturedVersions[id] }
     }
 
     private suspend fun reconcileSchedule(hasWatchedMasks: Boolean) {

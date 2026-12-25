@@ -9,6 +9,9 @@ data class NotificationStatus(
 ) {
     val canPostWatchAlerts: Boolean
         get() = canPost && watchChannelEnabled
+
+    val watchChannelMuted: Boolean
+        get() = canPost && !watchChannelEnabled
 }
 
 interface NotificationStatusProvider {

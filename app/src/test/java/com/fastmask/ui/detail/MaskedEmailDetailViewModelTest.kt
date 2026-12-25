@@ -1640,6 +1640,59 @@ class MaskedEmailDetailViewModelTest {
     }
 
     @Test
+    fun `delete captures owner and generation scoped WatchUndoSnapshot for watched mask and null when unwatched`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.DISABLED),
+                mask("m2", state = EmailState.ENABLED),
+            ),
+        )
+        val sessionRepo = com.fastmask.testutil.FakeSessionRepository(
+            initial = com.fastmask.domain.model.Session.ACCOUNT,
+        )
+        val generation = sessionRepo.accountGeneration
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            initial = mapOf("m1" to 4_200L),
+            currentOwner = "owner-a",
+            currentGeneration = generation,
+        )
+        val viewModel = vm(
+            repo = repo,
+            emailId = "m1",
+            sessionRepo = sessionRepo,
+            watchedRepo = watchedRepo,
+        )
+        advanceUntilIdle()
+        val events = mutableListOf<MaskedEmailDetailEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
+
+        viewModel.delete()
+        advanceUntilIdle()
+
+        val deletedWatched = events.filterIsInstance<MaskedEmailDetailEvent.Deleted>().single()
+        assertEquals("m1", deletedWatched.id)
+        assertEquals(EmailState.DISABLED, deletedWatched.previousState)
+        assertEquals(
+            com.fastmask.domain.repository.WatchUndoSnapshot(
+                owner = "owner-a",
+                generation = generation,
+                watermarks = mapOf("m1" to 4_200L),
+            ),
+            deletedWatched.removedWatch,
+        )
+        assertTrue(watchedRepo.currentWatermarks().isEmpty())
+
+        viewModel.openEmail("m2")
+        advanceUntilIdle()
+        viewModel.delete()
+        advanceUntilIdle()
+
+        val deletedUnwatched = events.filterIsInstance<MaskedEmailDetailEvent.Deleted>().last()
+        assertEquals("m2", deletedUnwatched.id)
+        assertNull(deletedUnwatched.removedWatch)
+    }
+
+    @Test
     fun `switching masks mid-rotation suppresses Rotated event while preserving pin transfer and old-mask pause`() = runTest {
         val releaseCreate = CompletableDeferred<Unit>()
         val repo = FakeMaskedEmailRepository(
@@ -1988,6 +2041,106 @@ class MaskedEmailDetailViewModelTest {
         assertTrue(viewModel.uiState.value.canPostWatchAlerts)
         assertEquals(false, viewModel.uiState.value.watchChannelMuted)
         job.cancel()
+    }
+
+    @Test
+    fun `destroyPermanently succeeds clears watched state and emits PermanentlyDeleted`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.PENDING, lastMessageAt = null)),
+        ).apply {
+            beforeDestroy = { gate.await() }
+        }
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(initial = mapOf("m1" to 10L))
+        val viewModel = vm(repo, watchedRepo = watchedRepo)
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailDetailEvent>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
+
+        viewModel.destroyPermanently()
+        runCurrent()
+        assertTrue(viewModel.uiState.value.isDestroying)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, repo.destroyCalls)
+        assertEquals("m1", repo.lastDestroyId)
+        assertEquals(false, viewModel.uiState.value.isDestroying)
+        assertTrue(watchedRepo.currentWatermarks().isEmpty())
+        assertTrue(events.single() is MaskedEmailDetailEvent.PermanentlyDeleted)
+        job.cancel()
+    }
+
+    @Test
+    fun `destroyPermanently is ignored when mask has received mail or is offline`() = runTest {
+        val withMailRepo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.ENABLED, lastMessageAt = Instant.parse("2026-06-01T00:00:00Z"))),
+        )
+        val withMailVm = vm(withMailRepo)
+        advanceUntilIdle()
+        withMailVm.destroyPermanently()
+        advanceUntilIdle()
+        assertEquals(0, withMailRepo.destroyCalls)
+
+        val offlineRepo = FakeMaskedEmailRepository(
+            failure = IOException("offline"),
+            cached = CachedMasks(
+                masks = listOf(mask("m1", state = EmailState.PENDING, lastMessageAt = null)),
+                cachedAt = Instant.parse("2026-06-01T00:00:00Z"),
+            ),
+        )
+        val offlineVm = vm(offlineRepo)
+        advanceUntilIdle()
+        assertTrue(offlineVm.uiState.value.isOffline)
+        offlineVm.destroyPermanently()
+        advanceUntilIdle()
+        assertEquals(0, offlineRepo.destroyCalls)
+    }
+
+    @Test
+    fun `destroyPermanently maps server JmapException rejection to inline archive error`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.ENABLED, lastMessageAt = null)),
+        ).apply {
+            destroyFailure = JmapException("forbidden", "Mask has received mail")
+        }
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.destroyPermanently()
+        advanceUntilIdle()
+
+        assertEquals(
+            UiError(
+                message = R.string.email_detail_error_destroy_has_mail,
+                action = UiErrorAction.ARCHIVE,
+            ),
+            viewModel.uiState.value.error,
+        )
+    }
+
+    @Test
+    fun `destroyPermanently network error can be retried via retryError`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.PENDING, lastMessageAt = null)),
+        ).apply {
+            destroyFailure = IOException("timeout")
+        }
+        val viewModel = vm(repo)
+        advanceUntilIdle()
+
+        viewModel.destroyPermanently()
+        advanceUntilIdle()
+        assertEquals(1, repo.destroyCalls)
+        assertEquals(UiErrorAction.RETRY, viewModel.uiState.value.error?.action)
+
+        repo.destroyFailure = null
+        viewModel.retryError()
+        advanceUntilIdle()
+        assertEquals(2, repo.destroyCalls)
+        assertNull(viewModel.uiState.value.error)
     }
 }
 

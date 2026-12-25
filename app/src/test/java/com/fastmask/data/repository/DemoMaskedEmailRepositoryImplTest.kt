@@ -190,4 +190,20 @@ class DemoMaskedEmailRepositoryImplTest {
         assertEquals(setOf(m1.id, m2.id), batchArchive.masks.map { it.id }.toSet())
         assertTrue(batchArchive.masks.all { it.state == EmailState.DELETED })
     }
+
+    @Test
+    fun `destroyMaskedEmails removes matching masks reports missing ids and emits BatchDestroyed`() = runTest {
+        val m1 = create(CreateMaskedEmailParams(state = EmailState.PENDING))
+        val m2 = create(CreateMaskedEmailParams(state = EmailState.PENDING))
+        val changes = mutableListOf<MaskedEmailChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.changes.collect { changes += it } }
+
+        val result = repository.destroyMaskedEmails(listOf(m1.id, m2.id, "missing")).getOrThrow()
+
+        assertEquals(setOf(m1.id, m2.id), result.succeededIds)
+        assertEquals(setOf("missing"), result.failedIds)
+        assertNull(repository.getMaskedEmail(m1.id).getOrThrow())
+        assertNull(repository.getMaskedEmail(m2.id).getOrThrow())
+        assertEquals(listOf(MaskedEmailChange.BatchDestroyed(setOf(m1.id, m2.id))), changes)
+    }
 }
