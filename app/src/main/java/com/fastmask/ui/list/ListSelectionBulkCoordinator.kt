@@ -387,6 +387,7 @@ internal class ListSelectionBulkCoordinator(
                 removedWatch = if (state != EmailState.DELETED) removedWatches?.forId(id) else null,
             )
         }
+        val generation = currentAccountGeneration()
         val acquired = pendingMutations.acquireOrQueueRestores(requests)
         if (acquired.isEmpty()) return
         clearMutationError()
@@ -398,6 +399,13 @@ internal class ListSelectionBulkCoordinator(
             val result = try {
                 maskedEmailRepository.updateMaskedEmails(updates).also { outcome ->
                     val batch = outcome.getOrNull()
+                    val archivedIds = batch?.succeededIds.orEmpty()
+                        .filterTo(LinkedHashSet()) { acquired[it]?.targetState == EmailState.DELETED }
+                    if (archivedIds.isNotEmpty()) {
+                        runSuspendCatching {
+                            watchedMasksRepository.unwatchAll(archivedIds, expectedGeneration = generation)
+                        }
+                    }
                     if (removedWatches != null && batch != null && batch.succeededIds.isNotEmpty()) {
                         val toRestore = removedWatches.watermarks.filterKeys { id ->
                             id in batch.succeededIds &&

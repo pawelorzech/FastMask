@@ -307,15 +307,18 @@ class WatchedMasksRepositoryImpl @Inject constructor(
                 if (expectedGeneration != null && sessionRepository.accountGeneration != expectedGeneration) {
                     return
                 }
-                demoWatched.update { current ->
-                    if (current.isEmpty()) return@update current
-                    val next = LinkedHashMap<String, Long>(current.size)
-                    for ((id, existing) in current) {
-                        if (id !in validIds) continue
-                        val proposed = updatedWatermarks[id]
-                        next[id] = if (proposed != null) maxOf(existing, proposed) else existing
+                synchronized(maskMutationLock) {
+                    demoWatched.update { current ->
+                        if (current.isEmpty()) return@update current
+                        val next = LinkedHashMap<String, Long>(current.size)
+                        for ((id, existing) in current) {
+                            if (id !in validIds) continue
+                            val proposed = updatedWatermarks[id]
+                            next[id] = if (proposed != null) maxOf(existing, proposed) else existing
+                        }
+                        next
                     }
-                    next
+                    invalidatePrunedMaskVersionsLocked(validIds)
                 }
             }
             Session.ACCOUNT -> {
@@ -329,6 +332,9 @@ class WatchedMasksRepositoryImpl @Inject constructor(
                             validNonArchivedIds = validIds,
                         )
                     }
+                    // A newer authoritative list invalidates pending Undo watches even
+                    // if those IDs are currently absent from the store.
+                    invalidatePrunedMaskVersions(validIds)
                     if (storeResult.applied && storeResult.remaining.isEmpty()) {
                         syncScheduler.cancel()
                     }
@@ -358,6 +364,7 @@ class WatchedMasksRepositoryImpl @Inject constructor(
                 onClaim = onClaim,
             )
         }
+        invalidatePrunedMaskVersions(validIds)
         if (!storeResult.applied) {
             return@runIfCurrentAccount WatchSyncClaimResult(applied = false, claimedIds = emptySet())
         }
@@ -403,9 +410,22 @@ class WatchedMasksRepositoryImpl @Inject constructor(
         }
     }
 
+    private fun invalidatePrunedMaskVersions(validIds: Set<String>) {
+        synchronized(maskMutationLock) {
+            invalidatePrunedMaskVersionsLocked(validIds)
+        }
+    }
+
+    private fun invalidatePrunedMaskVersionsLocked(validIds: Set<String>) {
+        val invalidIds = maskMutationVersions.keys.filterNot { it in validIds }
+        if (invalidIds.isNotEmpty()) bumpMaskVersionsLocked(invalidIds)
+    }
+
     private fun snapshotMaskVersions(ids: Set<String>): Pair<Long, Map<String, Long?>> =
         synchronized(maskMutationLock) {
-            clearSequence to ids.associateWith { maskMutationVersions[it] }
+            // A restored saved-state snapshot may be the first reference to an ID
+            // in this process. Track it before suspending so prune can invalidate it.
+            clearSequence to ids.associateWith { maskMutationVersions.getOrPut(it) { 0L } }
         }
 
     private fun filterUnchangedWatermarksLocked(

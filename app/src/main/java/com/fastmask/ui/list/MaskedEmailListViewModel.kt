@@ -291,6 +291,7 @@ class MaskedEmailListViewModel @Inject constructor(
         id: String,
         initialRestore: QueuedRestore,
     ): Boolean {
+        val generation = initialRestore.removedWatch?.generation ?: sessionRepository.accountGeneration
         var currentRestore: QueuedRestore? = initialRestore
         var pendingWatch: WatchUndoSnapshot? = initialRestore.removedWatch
         var isArchived = true
@@ -308,7 +309,14 @@ class MaskedEmailListViewModel @Inject constructor(
                     onFailure = { Result.failure(it) },
                 )
                 if (callResult.isSuccess) {
-                    if (activeWatch != null && target != EmailState.DELETED) {
+                    if (target == EmailState.DELETED) {
+                        // A queued Undo can rearchive after an intermediate watch restore.
+                        // Remove the watch before handing off/releasing this mask's lock.
+                        runSuspendCatching {
+                            watchedMasksRepository.unwatchAll(setOf(id), expectedGeneration = generation)
+                        }
+                        pendingWatch = null
+                    } else if (activeWatch != null) {
                         val toRestore = activeWatch.watermarks.filterKeys { it == id }
                         if (toRestore.isNotEmpty()) {
                             runSuspendCatching {

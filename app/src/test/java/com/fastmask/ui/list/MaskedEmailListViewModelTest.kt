@@ -3014,4 +3014,73 @@ class MaskedEmailListViewModelTest {
         advanceUntilIdle()
         assertEquals(RowTapAction.COPY_EMAIL, viewModel.uiState.value.rowTapAction)
     }
+
+    @Test
+    fun `queued archived restore during delayed watch undo must end archived and unwatched`() = runTest {
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1))
+        val generation = session.accountGeneration
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            initial = mapOf("m1" to 9001L),
+            currentOwner = "owner-a",
+            currentGeneration = generation,
+        )
+        val viewModel = vm(repo = repo, watchedRepo = watchedRepo)
+        advanceUntilIdle()
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collectJob = backgroundScope.launch(mainDispatcherRule.dispatcher) {
+            viewModel.events.collect { events += it }
+        }
+        viewModel.archiveMask(m1)
+        advanceUntilIdle()
+        assertTrue(watchedRepo.currentWatermarks().isEmpty())
+        val archived = events.filterIsInstance<MaskedEmailListEvent.MaskArchived>().single()
+
+        val gate = CompletableDeferred<Unit>()
+        watchedRepo.beforeRestoreWatched = { gate.await() }
+        viewModel.restoreMask(archived.id, archived.previousState, archived.removedWatch)
+        runCurrent()
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.emails.single().state)
+        assertEquals(setOf("m1"), viewModel.uiState.value.pendingMutationIds)
+
+        // A later restore-to-archived request must be handed off, not dropped. Unlike
+        // archiveMask(), this is intentionally queueable (e.g. undo of bulk enable).
+        viewModel.restoreMask("m1", EmailState.DELETED)
+        runCurrent()
+        watchedRepo.beforeRestoreWatched = null
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(EmailState.DELETED, viewModel.uiState.value.emails.single().state)
+        assertTrue("A final archived mask must not retain an intermediate undo watch",
+            watchedRepo.currentWatermarks().isEmpty())
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+        collectJob.cancel()
+    }
+
+
+    @Test
+    fun `bulk restore to archived clears watches only for successful archived masks`() = runTest {
+        val m1 = mask("m1", state = EmailState.ENABLED)
+        val m2 = mask("m2", state = EmailState.ENABLED)
+        val m3 = mask("m3", state = EmailState.DISABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(m1, m2, m3))
+        val generation = session.accountGeneration
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            initial = mapOf("m1" to 9001L, "m2" to 9002L, "m3" to 9003L),
+            currentOwner = "owner-a",
+            currentGeneration = generation,
+        )
+        val viewModel = vm(repo = repo, watchedRepo = watchedRepo)
+        advanceUntilIdle()
+        repo.batchResult = Result.success(BatchMutationResult(succeededIds = setOf("m1", "m3"), failedIds = setOf("m2")))
+        viewModel.restoreMasks(mapOf("m1" to EmailState.DELETED, "m2" to EmailState.DELETED, "m3" to EmailState.ENABLED))
+        advanceUntilIdle()
+        assertEquals(EmailState.DELETED, repo.lastBatchUpdates!!["m1"]?.state)
+        assertEquals(EmailState.DELETED, repo.lastBatchUpdates!!["m2"]?.state)
+        assertEquals(EmailState.ENABLED, repo.lastBatchUpdates!!["m3"]?.state)
+        assertEquals(mapOf("m2" to 9002L, "m3" to 9003L), watchedRepo.currentWatermarks())
+        assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+    }
+
 }
