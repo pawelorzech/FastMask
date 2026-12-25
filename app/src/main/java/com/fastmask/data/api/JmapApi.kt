@@ -391,7 +391,6 @@ class JmapApi @Inject constructor(
                         for (remainingIndex in (chunkIndex + 1) until chunks.size) {
                             failedIds.addAll(chunks[remainingIndex])
                         }
-                        if (succeededIds.isEmpty()) throw error
                         return@remote BatchMutationResult(
                             succeededIds = succeededIds,
                             failedIds = failedIds,

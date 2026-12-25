@@ -10,7 +10,10 @@ import kotlinx.coroutines.flow.Flow
 sealed interface MaskedEmailChange {
     data class Upserted(val mask: MaskedEmail) : MaskedEmailChange
     data class BatchUpserted(val masks: List<MaskedEmail>) : MaskedEmailChange
-    data class Destroyed(val id: String) : MaskedEmailChange
+    data class Destroyed(
+        val id: String,
+        val accountGeneration: Long? = null,
+    ) : MaskedEmailChange
     data class BatchDestroyed(
         val ids: Set<String>,
         val accountGeneration: Long? = null,

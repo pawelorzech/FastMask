@@ -295,17 +295,17 @@ class MaskedEmailRepositoryImplTest {
         assertEquals(EmailState.DELETED, result.getOrThrow()?.state)
 
         assertEquals(EmailState.DELETED, update.captured.state)
-        coVerify(exactly = 0) { jmapApi.deleteMaskedEmail(any(), any()) }
+        coVerify(exactly = 0) { jmapApi.deleteMaskedEmail(any(), any(), any()) }
     }
 
     @Test
     fun `destroy is the only path that reaches jmap destroy`() = runTest {
         every { tokenStorage.getToken() } returns "tok"
-        coEvery { jmapApi.deleteMaskedEmail("tok", "m1") } returns Result.success(Unit)
+        coEvery { jmapApi.deleteMaskedEmail("tok", "m1", any()) } returns Result.success(Unit)
 
         assertTrue(repo.destroyMaskedEmail("m1").isSuccess)
 
-        coVerify(exactly = 1) { jmapApi.deleteMaskedEmail("tok", "m1") }
+        coVerify(exactly = 1) { jmapApi.deleteMaskedEmail("tok", "m1", any()) }
         coVerify(exactly = 0) { jmapApi.updateMaskedEmail(any(), any(), any()) }
     }
 
@@ -377,7 +377,7 @@ class MaskedEmailRepositoryImplTest {
             jmapApi.updateMaskedEmail("tok", "ok", UpdateMaskedEmailParams(state = EmailState.DELETED))
         } returns Result.success(archivedDto)
         coEvery { jmapApi.updateMaskedEmail("tok", "bad", any()) } returns Result.failure(java.io.IOException("offline"))
-        coEvery { jmapApi.deleteMaskedEmail("tok", "ok") } returns Result.success(Unit)
+        coEvery { jmapApi.deleteMaskedEmail("tok", "ok", any()) } returns Result.success(Unit)
         val changes = mutableListOf<MaskedEmailChange>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.changes.collect { changes += it } }
 
@@ -396,7 +396,7 @@ class MaskedEmailRepositoryImplTest {
 
         repo.destroyMaskedEmail("ok")
         assertEquals(3, changes.size)
-        assertEquals(MaskedEmailChange.Destroyed("ok"), changes[2])
+        assertEquals(MaskedEmailChange.Destroyed("ok", accountGeneration = 0L), changes[2])
         verify(exactly = 1) { cache.remove(any(), "ok") }
     }
 
@@ -430,7 +430,7 @@ class MaskedEmailRepositoryImplTest {
         assertEquals(EmailState.DELETED, updatesSlot.captured["m1"]?.state)
         assertEquals(EmailState.DELETED, updatesSlot.captured["m2"]?.state)
         assertEquals(1, changes)
-        coVerify(exactly = 0) { jmapApi.deleteMaskedEmail(any(), any()) }
+        coVerify(exactly = 0) { jmapApi.deleteMaskedEmail(any(), any(), any()) }
         coVerify(exactly = 0) { cache.refreshWithState(any(), any(), any()) }
     }
 
@@ -1565,6 +1565,53 @@ class MaskedEmailRepositoryImplTest {
             ),
             changes,
         )
+    }
+
+    @Test
+    fun `destroyMaskedEmails emits FullRefresh when batch has unknown outcomes and zero confirmed successes`() = runTest {
+        every { tokenStorage.getToken() } returns "tok"
+        coEvery { jmapApi.deleteMaskedEmails("tok", any(), any(), any()) } returns Result.success(
+            BatchMutationResult(
+                succeededIds = emptySet(),
+                failedIds = setOf("m3"),
+                unknownIds = setOf("m1", "m2"),
+            ),
+        )
+        val changes = mutableListOf<MaskedEmailChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.changes.collect { changes += it } }
+
+        val result = repo.destroyMaskedEmails(listOf("m1", "m2", "m3")).getOrThrow()
+
+        assertTrue(result.succeededIds.isEmpty())
+        assertEquals(setOf("m1", "m2"), result.unknownIds)
+        assertEquals(setOf("m3"), result.failedIds)
+        coVerify(exactly = 0) { cache.removeAll(any(), any()) }
+        assertEquals(listOf<MaskedEmailChange>(MaskedEmailChange.FullRefresh), changes)
+    }
+
+    @Test
+    fun `destroyMaskedEmail passes accepted-account guard that rejects stale account before delete or reconciliation`() = runTest {
+        var currentToken: String? = "token-account-a"
+        every { tokenStorage.getToken() } answers { currentToken }
+        val guardSlot = slot<suspend () -> Unit>()
+        coEvery {
+            jmapApi.deleteMaskedEmail("token-account-a", "m1", capture(guardSlot))
+        } coAnswers {
+            // Simulate account switch between initial destroy timeout and reconciliation call.
+            sessionRepository.signOut()
+            currentToken = "token-account-b"
+            sessionRepository.signIn("token-account-b")
+            runCatching { guardSlot.captured.invoke() }
+        }
+        val changes = mutableListOf<MaskedEmailChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.changes.collect { changes += it } }
+
+        val result = repo.destroyMaskedEmail("m1")
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is StaleAccountException)
+        coVerify(exactly = 0) { cache.remove(any(), any()) }
+        assertTrue(changes.isEmpty())
     }
 }
 
