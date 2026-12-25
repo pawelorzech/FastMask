@@ -5,6 +5,8 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.ui.detail.RotationNotice
 import com.fastmask.ui.list.ListResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,7 +29,7 @@ class WorkspaceViewModelTest {
 
         restoredDetail.openCreate()
         val restoredCreate = WorkspaceViewModel(handle)
-        assertEquals(WorkspaceDetailPane.Create, restoredCreate.detailPane.value)
+        assertEquals(WorkspaceDetailPane.Create(), restoredCreate.detailPane.value)
         assertNull(restoredCreate.selectedEmailId)
 
         restoredCreate.clearDetail()
@@ -126,11 +128,11 @@ class WorkspaceViewModelTest {
 
         vm.requestSelectEmail("m-2", hasUnsavedChanges = true)
 
-        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertEquals(WorkspaceDetailPane.Create(), vm.detailPane.value)
         assertEquals(PendingWorkspaceNavigation.SelectEmail("m-2"), vm.pendingNavigation.value)
 
         vm.dismissPendingNavigation()
-        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertEquals(WorkspaceDetailPane.Create(), vm.detailPane.value)
         assertNull(vm.pendingNavigation.value)
 
         vm.requestSelectEmail("m-2", hasUnsavedChanges = true)
@@ -166,7 +168,7 @@ class WorkspaceViewModelTest {
         assertEquals(PendingWorkspaceNavigation.OpenCreate(), restored.pendingNavigation.value)
 
         restored.confirmPendingNavigation()
-        assertEquals(WorkspaceDetailPane.Create, restored.detailPane.value)
+        assertEquals(WorkspaceDetailPane.Create(), restored.detailPane.value)
         assertNull(restored.pendingNavigation.value)
     }
 
@@ -188,11 +190,11 @@ class WorkspaceViewModelTest {
         vm.selectEmail("m-1")
 
         vm.requestOpenCreate(hasUnsavedChanges = false)
-        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertEquals(WorkspaceDetailPane.Create(), vm.detailPane.value)
         assertNull(vm.pendingNavigation.value)
 
         vm.requestOpenCreate(hasUnsavedChanges = true)
-        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertEquals(WorkspaceDetailPane.Create(), vm.detailPane.value)
         assertNull(vm.pendingNavigation.value)
     }
 
@@ -201,7 +203,7 @@ class WorkspaceViewModelTest {
         val vm = WorkspaceViewModel(SavedStateHandle())
 
         vm.requestOpenCreate(hasUnsavedChanges = true)
-        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertEquals(WorkspaceDetailPane.Create(), vm.detailPane.value)
         assertNull(vm.pendingNavigation.value)
 
         vm.clearDetail()
@@ -290,18 +292,18 @@ class WorkspaceViewModelTest {
         val openedImmediately = vm.requestOpenCreate(hasUnsavedChanges = true, forDomain = "example.com")
 
         assertEquals(false, openedImmediately)
-        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertEquals(WorkspaceDetailPane.Create(), vm.detailPane.value)
         assertEquals(PendingWorkspaceNavigation.OpenCreate(forDomain = "example.com"), vm.pendingNavigation.value)
 
         val restored = WorkspaceViewModel(handle)
-        assertEquals(WorkspaceDetailPane.Create, restored.detailPane.value)
+        assertEquals(WorkspaceDetailPane.Create(), restored.detailPane.value)
         assertEquals(
             PendingWorkspaceNavigation.OpenCreate(forDomain = "example.com"),
             restored.pendingNavigation.value,
         )
 
         restored.confirmPendingNavigation()
-        assertEquals(WorkspaceDetailPane.Create, restored.detailPane.value)
+        assertEquals(WorkspaceDetailPane.Create(), restored.detailPane.value)
         assertNull(restored.pendingNavigation.value)
         assertNull(WorkspaceViewModel(handle).pendingNavigation.value)
     }
@@ -314,7 +316,7 @@ class WorkspaceViewModelTest {
         val openedImmediately = vm.requestOpenCreate(hasUnsavedChanges = false, forDomain = "example.com")
 
         assertEquals(true, openedImmediately)
-        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertEquals(WorkspaceDetailPane.Create(), vm.detailPane.value)
         assertNull(vm.pendingNavigation.value)
     }
 
@@ -346,21 +348,26 @@ class WorkspaceViewModelTest {
         val vm = WorkspaceViewModel(SavedStateHandle())
 
         navHandle.postPendingWorkspaceCreate("https://example.com")
-        assertEquals("https://example.com", navHandle.pendingWorkspaceCreate().value)
+        val pendingRequest = requireNotNull(navHandle.pendingWorkspaceCreate().value)
+        assertEquals("https://example.com", pendingRequest.forDomain)
+        assertFalse(pendingRequest.expandCustom)
 
-        val pendingDomain = requireNotNull(navHandle.pendingWorkspaceCreate().value)
-        val openedImmediately = vm.requestOpenCreate(hasUnsavedChanges = false, forDomain = pendingDomain)
-        navHandle.consumePendingWorkspaceCreate(pendingDomain)
+        val openedImmediately = vm.requestOpenCreate(
+            hasUnsavedChanges = false,
+            forDomain = pendingRequest.forDomain,
+            expandCustom = pendingRequest.expandCustom,
+        )
+        navHandle.consumePendingWorkspaceCreate(pendingRequest)
 
         assertEquals(true, openedImmediately)
-        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertEquals(WorkspaceDetailPane.Create(), vm.detailPane.value)
         assertNull(vm.pendingNavigation.value)
         assertNull(navHandle.pendingWorkspaceCreate().value)
 
         // Consuming an old key does not clobber a newer pending handoff.
         navHandle.postPendingWorkspaceCreate("https://newer.example")
-        navHandle.consumePendingWorkspaceCreate("https://example.com")
-        assertEquals("https://newer.example", navHandle.pendingWorkspaceCreate().value)
+        navHandle.consumePendingWorkspaceCreate(pendingRequest)
+        assertEquals("https://newer.example", navHandle.pendingWorkspaceCreate().value?.forDomain)
     }
 
     @Test
@@ -370,9 +377,13 @@ class WorkspaceViewModelTest {
         vm.selectEmail("mask-editing")
 
         navHandle.postPendingWorkspaceCreate("https://shared.example")
-        val targetDomain = requireNotNull(navHandle.pendingWorkspaceCreate().value)
-        val openedImmediately = vm.requestOpenCreate(hasUnsavedChanges = true, forDomain = targetDomain)
-        navHandle.consumePendingWorkspaceCreate(targetDomain)
+        val targetRequest = requireNotNull(navHandle.pendingWorkspaceCreate().value)
+        val openedImmediately = vm.requestOpenCreate(
+            hasUnsavedChanges = true,
+            forDomain = targetRequest.forDomain,
+            expandCustom = targetRequest.expandCustom,
+        )
+        navHandle.consumePendingWorkspaceCreate(targetRequest)
 
         assertEquals(false, openedImmediately)
         assertEquals(WorkspaceDetailPane.Detail("mask-editing"), vm.detailPane.value)
@@ -383,18 +394,92 @@ class WorkspaceViewModelTest {
         assertNull(navHandle.pendingWorkspaceCreate().value)
 
         vm.confirmPendingNavigation()
-        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertEquals(WorkspaceDetailPane.Create(), vm.detailPane.value)
         assertNull(vm.pendingNavigation.value)
 
         // An external share with no URL (empty string prefill) still protects a dirty create form.
         navHandle.postPendingWorkspaceCreate("")
-        val emptyDomain = requireNotNull(navHandle.pendingWorkspaceCreate().value)
-        val openedEmpty = vm.requestOpenCreate(hasUnsavedChanges = true, forDomain = emptyDomain)
-        navHandle.consumePendingWorkspaceCreate(emptyDomain)
+        val emptyRequest = requireNotNull(navHandle.pendingWorkspaceCreate().value)
+        val openedEmpty = vm.requestOpenCreate(
+            hasUnsavedChanges = true,
+            forDomain = emptyRequest.forDomain,
+            expandCustom = emptyRequest.expandCustom,
+        )
+        navHandle.consumePendingWorkspaceCreate(emptyRequest)
 
         assertEquals(false, openedEmpty)
-        assertEquals(WorkspaceDetailPane.Create, vm.detailPane.value)
+        assertEquals(WorkspaceDetailPane.Create(), vm.detailPane.value)
         assertEquals(PendingWorkspaceNavigation.OpenCreate(forDomain = ""), vm.pendingNavigation.value)
+        assertNull(navHandle.pendingWorkspaceCreate().value)
+    }
+
+    @Test
+    fun `expandCustom survives SavedStateHandle recreation for active and pending create`() {
+        val handle = SavedStateHandle()
+        val vm = WorkspaceViewModel(handle)
+        vm.selectEmail("m-1")
+
+        val openedImmediately = vm.requestOpenCreate(
+            hasUnsavedChanges = true,
+            expandCustom = true,
+        )
+        assertFalse(openedImmediately)
+        assertEquals(
+            PendingWorkspaceNavigation.OpenCreate(forDomain = null, expandCustom = true),
+            vm.pendingNavigation.value,
+        )
+
+        val restoredPending = WorkspaceViewModel(handle)
+        assertEquals(
+            PendingWorkspaceNavigation.OpenCreate(forDomain = null, expandCustom = true),
+            restoredPending.pendingNavigation.value,
+        )
+
+        restoredPending.confirmPendingNavigation()
+        assertEquals(WorkspaceDetailPane.Create(expandCustom = true), restoredPending.detailPane.value)
+        assertNull(restoredPending.pendingNavigation.value)
+
+        val restoredActive = WorkspaceViewModel(handle)
+        assertEquals(WorkspaceDetailPane.Create(expandCustom = true), restoredActive.detailPane.value)
+
+        restoredActive.selectEmail("m-2")
+        assertEquals(WorkspaceDetailPane.Detail("m-2"), WorkspaceViewModel(handle).detailPane.value)
+    }
+
+    @Test
+    fun `requesting expandCustom while create pane is already open expands immediately without discard dialog`() {
+        val handle = SavedStateHandle()
+        val vm = WorkspaceViewModel(handle)
+        vm.openCreate(expandCustom = false)
+
+        val opened = vm.requestOpenCreate(hasUnsavedChanges = true, expandCustom = true)
+
+        assertTrue(opened)
+        assertEquals(WorkspaceDetailPane.Create(expandCustom = true), vm.detailPane.value)
+        assertNull(vm.pendingNavigation.value)
+        assertEquals(WorkspaceDetailPane.Create(expandCustom = true), WorkspaceViewModel(handle).detailPane.value)
+    }
+
+    @Test
+    fun `repeated identical external create handoffs emit distinct delivery tokens`() {
+        val navHandle = SavedStateHandle()
+
+        navHandle.postPendingWorkspaceCreate(expandCustom = true)
+        val first = requireNotNull(navHandle.pendingWorkspaceCreate().value)
+        assertNull(first.forDomain)
+        assertTrue(first.expandCustom)
+
+        navHandle.postPendingWorkspaceCreate(expandCustom = true)
+        val second = requireNotNull(navHandle.pendingWorkspaceCreate().value)
+        assertNull(second.forDomain)
+        assertTrue(second.expandCustom)
+        assertNotEquals(first, second)
+        assertNotEquals(first.delivery, second.delivery)
+
+        navHandle.consumePendingWorkspaceCreate(first)
+        assertEquals(second, navHandle.pendingWorkspaceCreate().value)
+
+        navHandle.consumePendingWorkspaceCreate(second)
         assertNull(navHandle.pendingWorkspaceCreate().value)
     }
 }

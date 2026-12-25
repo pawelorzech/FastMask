@@ -182,4 +182,43 @@ class CreateFormProgressiveDisclosureUiTest {
             .performScrollTo()
             .assertIsDisplayed()
     }
+
+    @Test
+    fun expandCustomChangingToTrueOnAlreadyComposedFormExpandsAndFocusesPrefix() {
+        var expandCustom by mutableStateOf(false)
+        composeRule.setContent {
+            FastMaskTheme {
+                CreateMaskedEmailContent(
+                    uiState = CreateMaskedEmailUiState(
+                        forDomain = "https://draft.example",
+                        description = "My draft",
+                    ),
+                    banner = {},
+                    onClose = {},
+                    onPrefixChange = {},
+                    onDomainChange = {},
+                    onDescriptionChange = {},
+                    onUrlChange = {},
+                    onStateChange = {},
+                    onCreate = {},
+                    onReauthenticate = {},
+                    expandCustom = expandCustom,
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription(string(R.string.create_email_prefix_label))
+            .assertDoesNotExist()
+
+        composeRule.runOnIdle {
+            expandCustom = true
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription(string(R.string.create_email_prefix_label))
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsFocused()
+    }
 }

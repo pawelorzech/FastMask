@@ -258,6 +258,7 @@ internal fun CreateMaskedEmailContent(
                         uiState.initialState != EmailState.ENABLED,
                 )
             }
+            var pendingPrefixFocus by remember { mutableStateOf(false) }
             LaunchedEffect(Unit) {
                 runCatching {
                     if (expandCustom) {
@@ -269,7 +270,12 @@ internal fun CreateMaskedEmailContent(
             }
             LaunchedEffect(expandCustom) {
                 if (expandCustom) {
-                    moreOptionsExpanded = true
+                    if (moreOptionsExpanded) {
+                        runCatching { prefixFocus.requestFocus() }
+                    } else {
+                        moreOptionsExpanded = true
+                        pendingPrefixFocus = true
+                    }
                 }
             }
             LaunchedEffect(uiState.prefixErrorRes) {
@@ -372,6 +378,12 @@ internal fun CreateMaskedEmailContent(
                 exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
                     shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
             ) {
+                LaunchedEffect(pendingPrefixFocus) {
+                    if (pendingPrefixFocus) {
+                        pendingPrefixFocus = false
+                        runCatching { prefixFocus.requestFocus() }
+                    }
+                }
                 Column(
                     modifier = Modifier.padding(top = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
