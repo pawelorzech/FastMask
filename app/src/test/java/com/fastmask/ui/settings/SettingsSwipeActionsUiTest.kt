@@ -3,8 +3,10 @@ package com.fastmask.ui.settings
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -92,7 +94,7 @@ class SettingsSwipeActionsUiTest {
         composeRule.onNodeWithText(string(R.string.settings_tap_mask))
             .performScrollTo()
             .assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.row_action_copy_address))
+        composeRule.onNodeWithText(string(R.string.row_action_open_details))
             .assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_swipe_right))
             .performScrollTo()
@@ -105,29 +107,29 @@ class SettingsSwipeActionsUiTest {
         composeRule.onNodeWithText(string(R.string.swipe_action_archive))
             .assertIsDisplayed()
 
-        // Remap Tap a mask -> Open details.
+        // Opt in Tap a mask -> Copy address.
         composeRule.onNodeWithText(string(R.string.settings_tap_mask)).performScrollTo().performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText(string(R.string.row_action_open_details))
-            .assertIsDisplayed()
-            .performClick()
-        composeRule.waitForIdle()
-
-        assertEquals(RowTapAction.OPEN_DETAILS, swipeSetting.rowTapActionState.value)
-        assertEquals(listOf(RowTapAction.OPEN_DETAILS), swipeSetting.setRowTapActionCalls)
-        composeRule.onNodeWithText(string(R.string.row_action_open_details)).assertIsDisplayed()
-
-        // Remap Swipe right -> Copy address.
-        composeRule.onNodeWithText(string(R.string.settings_swipe_right)).performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText(string(R.string.row_action_copy_address))
             .assertIsDisplayed()
             .performClick()
         composeRule.waitForIdle()
 
+        assertEquals(RowTapAction.COPY_EMAIL, swipeSetting.rowTapActionState.value)
+        assertEquals(listOf(RowTapAction.COPY_EMAIL), swipeSetting.setRowTapActionCalls)
+        composeRule.onNodeWithText(string(R.string.row_action_copy_address)).assertIsDisplayed()
+
+        // Remap Swipe right -> Copy address.
+        composeRule.onNodeWithText(string(R.string.settings_swipe_right)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText(string(R.string.row_action_copy_address))[1]
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+
         assertEquals(SwipeAction.COPY, swipeSetting.startToEndState.value)
         assertEquals(listOf(SwipeAction.COPY), swipeSetting.setStartToEndCalls)
-        composeRule.onNodeWithText(string(R.string.row_action_copy_address)).assertIsDisplayed()
+        composeRule.onAllNodesWithText(string(R.string.row_action_copy_address)).assertCountEquals(2)
 
         // Remap Swipe left -> Off.
         composeRule.onNodeWithText(string(R.string.settings_swipe_left)).performScrollTo().performClick()

@@ -1,11 +1,11 @@
 package com.fastmask.domain.model
 
 enum class RowTapAction {
-    COPY_EMAIL,
-    OPEN_DETAILS;
+    OPEN_DETAILS,
+    COPY_EMAIL;
 
     companion object {
-        val DEFAULT: RowTapAction = COPY_EMAIL
+        val DEFAULT: RowTapAction = OPEN_DETAILS
 
         fun fromName(name: String?): RowTapAction =
             entries.firstOrNull { it.name == name } ?: DEFAULT

@@ -498,7 +498,7 @@ class MaskRowActionsUiTest {
     }
 
     @Test
-    fun rowTapCopiesAddressByDefaultAndOverflowOpensDetails() {
+    fun rowTapCopiesAddressWhenConfiguredAndOverflowOpensDetails() {
         val email = mask("quiet.harbor942@fastmail.com", state = EmailState.ENABLED)
         var copied: MaskedEmail? = null
         var opened: MaskedEmail? = null
@@ -532,7 +532,7 @@ class MaskRowActionsUiTest {
     }
 
     @Test
-    fun rowTapOpensDetailsWhenConfiguredToOpenDetails() {
+    fun rowTapOpensDetailsByDefault() {
         val email = mask("quiet.harbor942@fastmail.com", state = EmailState.ENABLED)
         var copied: MaskedEmail? = null
         var opened: MaskedEmail? = null
@@ -545,7 +545,6 @@ class MaskRowActionsUiTest {
                     count = 1,
                     nowSec = Instant.now().epochSecond,
                     highlighted = false,
-                    rowTapAction = RowTapAction.OPEN_DETAILS,
                     onOpen = { opened = it },
                     onCopy = { copied = it; true },
                 )
