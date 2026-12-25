@@ -75,6 +75,7 @@ class SettingsViewModel @Inject constructor(
         val showExportConfirmation: Boolean = false,
         val exportInFlight: Boolean = false,
         val pendingNotificationRationale: NotificationRationaleAction? = null,
+        val pendingNotificationRationaleSource: NotificationRationaleSource = NotificationRationaleSource.QUICK_MASK,
         val notificationStatus: NotificationStatus,
     )
 
@@ -158,6 +159,7 @@ class SettingsViewModel @Inject constructor(
             showExportConfirmation = local.showExportConfirmation,
             exportInFlight = local.exportInFlight,
             pendingNotificationRationale = local.pendingNotificationRationale,
+            pendingNotificationRationaleSource = local.pendingNotificationRationaleSource,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -191,9 +193,9 @@ class SettingsViewModel @Inject constructor(
             is SettingsAction.SelectSwipeEndToStart -> writeSetting { swipeActionSetting.setSwipeEndToStart(action.action) }
             is SettingsAction.SelectWatchInterval -> onWatchIntervalSelected(action.interval)
             is SettingsAction.QuickMaskNotificationsClicked ->
-                onNotificationsClick(action.shouldShowRationale, preferWatchChannel = false)
+                onNotificationsClick(NotificationRationaleSource.QUICK_MASK, action.shouldShowRationale, preferWatchChannel = false)
             is SettingsAction.WatchAlertsNotificationsClicked ->
-                onNotificationsClick(action.shouldShowRationale, preferWatchChannel = true)
+                onNotificationsClick(NotificationRationaleSource.WATCH_ALERTS, action.shouldShowRationale, preferWatchChannel = true)
             is SettingsAction.QuickAccessPinned -> onQuickAccessPinned(action.shouldShowRationale)
             SettingsAction.ConfirmNotificationRationale -> onNotificationRationaleConfirmed()
             SettingsAction.DismissNotificationRationale -> onNotificationRationaleDismissed()
@@ -216,8 +218,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun onWidgetShowAddressesToggled(show: Boolean) {
-        if (uiState.value.appLockEnabled != false) return
-        writeSetting { widgetSetting.setShowAddresses(show) }
+        if (uiState.value.appLockEnabled == false) writeSetting { widgetSetting.setShowAddresses(show) }
     }
 
     private fun onWatchIntervalSelected(interval: WatchInterval) {
@@ -237,7 +238,11 @@ class SettingsViewModel @Inject constructor(
 
     private fun refreshQuickMaskNotifications() = applyNotificationStatus(notificationStatusProvider.currentStatus())
 
-    private fun onNotificationsClick(shouldShowRationale: Boolean, preferWatchChannel: Boolean) {
+    private fun onNotificationsClick(
+        source: NotificationRationaleSource,
+        shouldShowRationale: Boolean,
+        preferWatchChannel: Boolean,
+    ) {
         if (sessionRepository.session.value.isDemo) return
         viewModelScope.launch {
             val status = notificationStatusProvider.currentStatus()
@@ -253,8 +258,12 @@ class SettingsViewModel @Inject constructor(
                     shouldShowRationale = shouldShowRationale,
                 )
             ) {
-                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION ->
-                    _localState.update { it.copy(pendingNotificationRationale = NotificationRationaleAction.REQUEST_PERMISSION) }
+                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION -> _localState.update {
+                    it.copy(
+                        pendingNotificationRationale = NotificationRationaleAction.REQUEST_PERMISSION,
+                        pendingNotificationRationaleSource = source,
+                    )
+                }
                 QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
                     _events.send(SettingsEvent.OpenNotificationSettings)
             }
@@ -289,7 +298,12 @@ class SettingsViewModel @Inject constructor(
                 QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
                     NotificationRationaleAction.OPEN_SETTINGS
             }
-            _localState.update { it.copy(pendingNotificationRationale = action) }
+            _localState.update {
+                it.copy(
+                    pendingNotificationRationale = action,
+                    pendingNotificationRationaleSource = NotificationRationaleSource.QUICK_MASK,
+                )
+            }
         }
     }
 
@@ -306,9 +320,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun onNotificationRationaleDismissed() {
-        _localState.update { it.copy(pendingNotificationRationale = null) }
-    }
+    private fun onNotificationRationaleDismissed() = _localState.update { it.copy(pendingNotificationRationale = null) }
 
     /** Logout and demo exit share one sign-out: a double tap must not run two. Main thread only. */
     private var signOutInFlight = false
@@ -339,24 +351,19 @@ class SettingsViewModel @Inject constructor(
 
     private fun onAccentSelected(accent: Accent) {
         // The picker locks Pro seeds, so a tap on one never reaches here without Pro.
-        if (accent.isLockedFor(proRepository.proStatus.value.isPro)) return
-        viewModelScope.launch(QuietWriteFailure) { accentSetting.setAccent(accent) }
+        if (!accent.isLockedFor(proRepository.proStatus.value.isPro)) writeSetting { accentSetting.setAccent(accent) }
     }
 
     private fun onAppLockToggled(enabled: Boolean) {
-        if (enabled && !hasPro(ProFeature.APP_LOCK)) return
-        viewModelScope.launch(QuietWriteFailure) { appLockSetting.setAppLockEnabled(enabled) }
+        if (!enabled || hasPro(ProFeature.APP_LOCK)) writeSetting { appLockSetting.setAppLockEnabled(enabled) }
     }
 
     private fun onExportClick() {
-        if (!hasPro(ProFeature.EXPORT)) return
-        if (_localState.value.exportInFlight) return
+        if (!hasPro(ProFeature.EXPORT) || _localState.value.exportInFlight) return
         _localState.update { it.copy(showExportConfirmation = true) }
     }
 
-    private fun onExportConfirmationDismissed() {
-        _localState.update { it.copy(showExportConfirmation = false) }
-    }
+    private fun onExportConfirmationDismissed() = _localState.update { it.copy(showExportConfirmation = false) }
 
     private fun onExportConfirmed() {
         if (!_localState.value.showExportConfirmation) return

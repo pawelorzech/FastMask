@@ -25,6 +25,7 @@ import com.fastmask.domain.model.AccountOnboardingState
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.quickmask.QuickMaskPostUnlockState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -94,7 +95,7 @@ internal fun rememberListSnackbarCoordinator(
             duration = SnackbarDuration.Long,
         )
         if (result == SnackbarResult.ActionPerformed) {
-            viewModel.restoreMask(undo.id, undo.previousState)
+            viewModel.restoreMask(undo.id, undo.previousState, undo.toWatchUndoSnapshot())
         }
         // Consume navigation state only after the snackbar produced a result.
         // A recreation cancels this effect, so the saved id remains available
@@ -157,7 +158,20 @@ internal fun rememberListSnackbarCoordinator(
         )
         if (result == SnackbarResult.ActionPerformed) {
             when (undo.kind) {
-                BulkUndoKind.ARCHIVED,
+                BulkUndoKind.ARCHIVED -> {
+                    val removedWatches = undo.removedWatchGeneration?.let { generation ->
+                        if (undo.removedWatchWatermarks.isEmpty()) {
+                            null
+                        } else {
+                            WatchUndoSnapshot(
+                                owner = undo.removedWatchOwner,
+                                generation = generation,
+                                watermarks = undo.removedWatchWatermarks,
+                            )
+                        }
+                    }
+                    viewModel.restoreMasks(undo.previousStates, removedWatches)
+                }
                 BulkUndoKind.ENABLED,
                 BulkUndoKind.DISABLED,
                 -> viewModel.restoreMasks(undo.previousStates)
@@ -296,7 +310,7 @@ internal fun rememberListSnackbarCoordinator(
                         handledUndo = superseded
                         currentOnResultConsumed(superseded)
                     }
-                    pendingUndo = ListResult.Archived(event.id, event.previousState)
+                    pendingUndo = event.removedWatch.toArchivedResult(event.id, event.previousState)
                     currentOnMaskArchived?.invoke(event.id)
                 }
                 is MaskedEmailListEvent.MaskStateUpdated -> {
@@ -326,6 +340,9 @@ internal fun rememberListSnackbarCoordinator(
                     pendingBulkUndo = PendingBulkUndo(
                         kind = BulkUndoKind.ARCHIVED,
                         previousStates = HashMap(event.previousStates),
+                        removedWatchWatermarks = HashMap(event.removedWatches?.watermarks.orEmpty()),
+                        removedWatchOwner = event.removedWatches?.owner,
+                        removedWatchGeneration = event.removedWatches?.generation,
                     )
                     currentOnMasksArchived?.invoke(event.previousStates.keys)
                 }
@@ -550,6 +567,9 @@ private data class PendingBulkUndo(
     val kind: BulkUndoKind,
     val previousStates: HashMap<String, EmailState> = hashMapOf(),
     val pinnedIds: ArrayList<String> = arrayListOf(),
+    val removedWatchWatermarks: HashMap<String, Long> = hashMapOf(),
+    val removedWatchOwner: String? = null,
+    val removedWatchGeneration: Long? = null,
     val delivery: String = UUID.randomUUID().toString(),
 ) : Serializable
 

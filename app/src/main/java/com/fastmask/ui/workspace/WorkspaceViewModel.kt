@@ -3,6 +3,7 @@ package com.fastmask.ui.workspace
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.ui.detail.RotationNotice
 import com.fastmask.ui.detail.consumeRotationNotice
 import com.fastmask.ui.detail.pendingRotationNotice
@@ -11,6 +12,7 @@ import com.fastmask.ui.list.ListResult
 import com.fastmask.ui.list.consumeListResult
 import com.fastmask.ui.list.pendingListResult
 import com.fastmask.ui.list.postListResult
+import com.fastmask.ui.list.toArchivedResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -154,8 +156,12 @@ class WorkspaceViewModel @Inject constructor(
         }
     }
 
-    fun onMaskArchived(id: String, previousState: EmailState) {
-        savedStateHandle.postListResult(ListResult.Archived(id, previousState))
+    fun onMaskArchived(
+        id: String,
+        previousState: EmailState,
+        removedWatch: WatchUndoSnapshot? = null,
+    ) {
+        savedStateHandle.postListResult(removedWatch.toArchivedResult(id, previousState))
         if (selectedEmailId == id) {
             clearDetail()
         }

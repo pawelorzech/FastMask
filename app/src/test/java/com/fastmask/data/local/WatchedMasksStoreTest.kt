@@ -370,4 +370,269 @@ class WatchedMasksStoreTest {
             scheduler.scheduledIntervals.size,
         )
     }
+
+    @Test
+    fun `unwatchAll removes all ids in one write, cancels sync when empty, and rejects stale generation`() = runTest(UnconfinedTestDispatcher()) {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val store = newStore(this, "unwatch-all")
+        val settings = FakeWatchSettings(WatchInterval.ONE_HOUR)
+        val scheduler = FakeWatchedMaskSyncScheduler()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val currentGen = sessionRepo.accountGeneration
+        val repo = WatchedMasksRepositoryImpl(
+            store = store,
+            tokenStorage = fakeTokenStorage(),
+            sessionRepository = sessionRepo,
+            watchSettings = settings,
+            syncScheduler = scheduler,
+            ioDispatcher = dispatcher,
+        )
+
+        repo.setWatched("m1", true, Instant.ofEpochMilli(100L))
+        repo.setWatched("m2", true, Instant.ofEpochMilli(200L))
+        repo.setWatched("m3", true, Instant.ofEpochMilli(300L))
+        assertEquals(0, scheduler.cancelCalls)
+
+        // Stale generation is ignored and returns null.
+        assertEquals(null, repo.unwatchAll(setOf("m1", "m2"), expectedGeneration = currentGen + 99L))
+        assertEquals(setOf("m1", "m2", "m3"), repo.currentWatermarks().keys)
+        assertEquals(0, scheduler.cancelCalls)
+
+        // Removing a subset returns removed watermarks snapshot and keeps periodic sync scheduled.
+        val subsetSnapshot = repo.unwatchAll(setOf("m1", "m2"), expectedGeneration = currentGen)
+        assertEquals(mapOf("m1" to 100L, "m2" to 200L), subsetSnapshot?.watermarks)
+        assertEquals(currentGen, subsetSnapshot?.generation)
+        assertTrue(subsetSnapshot?.owner != null)
+        assertEquals(mapOf("m3" to 300L), repo.currentWatermarks())
+        assertEquals(0, scheduler.cancelCalls)
+
+        // Removing the last remaining watched mask cancels periodic sync.
+        val finalSnapshot = repo.unwatchAll(setOf("m3"), expectedGeneration = currentGen)
+        assertEquals(mapOf("m3" to 300L), finalSnapshot?.watermarks)
+        assertTrue(repo.currentWatermarks().isEmpty())
+        assertEquals(1, scheduler.cancelCalls)
+
+        // restoreWatched rejects stale generation, mismatched owner, and null (demo) owner in account mode.
+        val schedulesBeforeRestore = scheduler.scheduledIntervals.size
+        repo.restoreWatched(
+            watermarks = subsetSnapshot!!.watermarks,
+            expectedOwner = subsetSnapshot.owner,
+            expectedGeneration = currentGen + 1L,
+        )
+        repo.restoreWatched(
+            watermarks = subsetSnapshot.watermarks,
+            expectedOwner = "different-owner",
+            expectedGeneration = currentGen,
+        )
+        repo.restoreWatched(
+            watermarks = subsetSnapshot.watermarks,
+            expectedOwner = null,
+            expectedGeneration = currentGen,
+        )
+        assertTrue(repo.currentWatermarks().isEmpty())
+        assertEquals(schedulesBeforeRestore, scheduler.scheduledIntervals.size)
+
+        // restoreWatched with matching owner and generation restores exact watermarks and re-schedules sync.
+        repo.restoreWatched(
+            watermarks = subsetSnapshot.watermarks,
+            expectedOwner = subsetSnapshot.owner,
+            expectedGeneration = subsetSnapshot.generation,
+        )
+        assertEquals(mapOf("m1" to 100L, "m2" to 200L), repo.currentWatermarks())
+        assertEquals(schedulesBeforeRestore + 1, scheduler.scheduledIntervals.size)
+    }
+
+    @Test
+    fun `delayed restoreWatched does not resurrect a mask unwatched while restore was pending`() = runTest(UnconfinedTestDispatcher()) {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val store = newStore(this, "delayed-restore-vs-unwatch")
+        val settings = FakeWatchSettings(WatchInterval.ONE_HOUR)
+        val scheduler = FakeWatchedMaskSyncScheduler()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val currentGen = sessionRepo.accountGeneration
+        val restoreGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var blockNextAccountCall = false
+        val gatingSessionRepo = object : com.fastmask.domain.repository.SessionRepository by sessionRepo {
+            override suspend fun <T> withCurrentAccount(
+                expectedGeneration: Long,
+                block: suspend () -> T,
+            ): T? {
+                if (blockNextAccountCall) {
+                    blockNextAccountCall = false
+                    restoreGate.await()
+                }
+                return sessionRepo.withCurrentAccount(expectedGeneration, block)
+            }
+        }
+        val repo = WatchedMasksRepositoryImpl(
+            store = store,
+            tokenStorage = fakeTokenStorage(),
+            sessionRepository = gatingSessionRepo,
+            watchSettings = settings,
+            syncScheduler = scheduler,
+            ioDispatcher = dispatcher,
+        )
+
+        repo.setWatched("m1", true, Instant.ofEpochMilli(100L))
+        repo.setWatched("m2", true, Instant.ofEpochMilli(200L))
+        val snapshot = repo.unwatchAll(setOf("m1", "m2"), expectedGeneration = currentGen)!!
+        assertTrue(repo.currentWatermarks().isEmpty())
+
+        // Start restoreWatched and suspend it before it enters the account critical section.
+        blockNextAccountCall = true
+        val restoreJob = launch {
+            repo.restoreWatched(
+                watermarks = snapshot.watermarks,
+                expectedOwner = snapshot.owner,
+                expectedGeneration = snapshot.generation,
+            )
+        }
+
+        // While restoreWatched is pending, an explicit unwatch runs for m1 on the same account.
+        repo.setWatched("m1", watched = false, expectedGeneration = currentGen)
+
+        // Release the delayed restore: m1 must stay unwatched while untouched m2 is restored.
+        restoreGate.complete(Unit)
+        restoreJob.join()
+
+        assertEquals(mapOf("m2" to 200L), repo.currentWatermarks())
+    }
+
+    @Test
+    fun `delayed restoreWatched excludes masks pruned by a newer account refresh`() = runTest(UnconfinedTestDispatcher()) {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val generation = sessionRepo.accountGeneration
+        val gate = CompletableDeferred<Unit>()
+        val entered = CompletableDeferred<Unit>()
+        var blockNext = false
+        val gated = object : SessionRepository by sessionRepo {
+            override suspend fun <T> withCurrentAccount(expectedGeneration: Long, block: suspend () -> T): T? {
+                if (blockNext) {
+                    blockNext = false
+                    entered.complete(Unit)
+                    gate.await()
+                }
+                return sessionRepo.withCurrentAccount(expectedGeneration, block)
+            }
+        }
+        val repo = WatchedMasksRepositoryImpl(
+            store = newStore(this, "delayed-restore-vs-prune"),
+            tokenStorage = fakeTokenStorage(),
+            sessionRepository = gated,
+            watchSettings = FakeWatchSettings(WatchInterval.ONE_HOUR),
+            syncScheduler = FakeWatchedMaskSyncScheduler(),
+            ioDispatcher = dispatcher,
+        )
+        repo.setWatched("m1", true, Instant.ofEpochMilli(100L))
+        repo.setWatched("m2", true, Instant.ofEpochMilli(200L))
+        val snapshot = repo.unwatchAll(setOf("m1", "m2"), expectedGeneration = generation)!!
+        assertTrue(repo.currentWatermarks().isEmpty())
+
+        blockNext = true
+        val restore = launch {
+            repo.restoreWatched(snapshot.watermarks, snapshot.owner, snapshot.generation)
+        }
+        entered.await()
+        // Newer authoritative list excludes m1; m1 is already absent from the watch store.
+        repo.prune(setOf("m2"), expectedGeneration = generation)
+        gate.complete(Unit)
+        restore.join()
+
+        assertEquals(mapOf("m2" to 200L), repo.currentWatermarks())
+    }
+
+    @Test
+    fun `account worker prune invalidates pending restored saved-state IDs never tracked in this process`() = runTest(UnconfinedTestDispatcher()) {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val generation = sessionRepo.accountGeneration
+        val gate = CompletableDeferred<Unit>()
+        val entered = CompletableDeferred<Unit>()
+        var blockNext = false
+        val gated = object : SessionRepository by sessionRepo {
+            override suspend fun <T> withCurrentAccount(expectedGeneration: Long, block: suspend () -> T): T? {
+                if (blockNext) {
+                    blockNext = false
+                    entered.complete(Unit)
+                    gate.await()
+                }
+                return sessionRepo.withCurrentAccount(expectedGeneration, block)
+            }
+        }
+        val repo = WatchedMasksRepositoryImpl(
+            store = newStore(this, "worker-prune-vs-saved-restore"),
+            tokenStorage = fakeTokenStorage(),
+            sessionRepository = gated,
+            watchSettings = FakeWatchSettings(WatchInterval.ONE_HOUR),
+            syncScheduler = FakeWatchedMaskSyncScheduler(),
+            ioDispatcher = dispatcher,
+        )
+        repo.setWatched("m3", true, Instant.ofEpochMilli(300L))
+        val account = repo.currentAccountSnapshot()!!
+        assertEquals(generation, account.generation)
+        // Simulates Undo saved-state restored in a fresh process: neither m1 nor m2
+        // has a version or a watch row in this repository yet.
+        blockNext = true
+        val restore = launch {
+            repo.restoreWatched(mapOf("m1" to 100L, "m2" to 200L), account.owner, generation)
+        }
+        entered.await()
+        val outcome = repo.updateWatermarksAndPruneForAccount(
+            expectedOwner = account.owner,
+            expectedGeneration = generation,
+            updatedWatermarks = emptyMap(),
+            validIds = setOf("m2", "m3"),
+            onClaim = { true },
+        )
+        assertTrue(outcome.applied)
+        gate.complete(Unit)
+        restore.join()
+
+        assertEquals(mapOf("m2" to 200L, "m3" to 300L), repo.currentWatermarks())
+    }
+
+    @Test
+    fun `demo prune invalidates a delayed watch restore without disturbing valid masks`() = runTest(UnconfinedTestDispatcher()) {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val sessionRepo = FakeSessionRepository(initial = Session.DEMO)
+        val generation = sessionRepo.accountGeneration
+        val gate = CompletableDeferred<Unit>()
+        val entered = CompletableDeferred<Unit>()
+        var blockNext = false
+        val gated = object : SessionRepository by sessionRepo {
+            override suspend fun current(): Session {
+                if (blockNext) {
+                    blockNext = false
+                    entered.complete(Unit)
+                    gate.await()
+                }
+                return sessionRepo.current()
+            }
+        }
+        val repo = WatchedMasksRepositoryImpl(
+            store = newStore(this, "demo-prune-vs-restore"),
+            tokenStorage = fakeTokenStorage(),
+            sessionRepository = gated,
+            watchSettings = FakeWatchSettings(WatchInterval.ONE_HOUR),
+            syncScheduler = FakeWatchedMaskSyncScheduler(),
+            ioDispatcher = dispatcher,
+        )
+        repo.setWatched("m1", true, Instant.ofEpochMilli(100L))
+        repo.setWatched("m2", true, Instant.ofEpochMilli(200L))
+        val snapshot = repo.unwatchAll(setOf("m1", "m2"), expectedGeneration = generation)!!
+        assertTrue(repo.currentWatermarks().isEmpty())
+
+        blockNext = true
+        val restore = launch {
+            repo.restoreWatched(snapshot.watermarks, snapshot.owner, snapshot.generation)
+        }
+        entered.await()
+        repo.prune(setOf("m2"), expectedGeneration = generation)
+        gate.complete(Unit)
+        restore.join()
+
+        assertEquals(mapOf("m2" to 200L), repo.currentWatermarks())
+    }
+
 }
