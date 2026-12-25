@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -71,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.adaptive.maskAddressDragSource
 import com.fastmask.ui.adaptive.onSecondaryClick
@@ -110,6 +112,7 @@ internal fun MaskRow(
     isChecked: Boolean = false,
     isPinned: Boolean = false,
     isPending: Boolean = false,
+    rowTapAction: RowTapAction = RowTapAction.DEFAULT,
     onLongClick: ((MaskedEmail) -> Unit)? = null,
     onToggleSelection: ((MaskedEmail) -> Unit)? = null,
     onTogglePin: ((MaskedEmail) -> Unit)? = null,
@@ -135,6 +138,7 @@ internal fun MaskRow(
         isChecked = isChecked,
         isPinned = isPinned,
         isPending = isPending,
+        rowTapAction = rowTapAction,
         onLongClick = onLongClick,
         onToggleSelection = onToggleSelection,
         onTogglePin = onTogglePin,
@@ -159,6 +163,7 @@ internal fun MaskRow(
     isChecked: Boolean = false,
     isPinned: Boolean = false,
     isPending: Boolean = false,
+    rowTapAction: RowTapAction = RowTapAction.DEFAULT,
     onLongClick: ((MaskedEmail) -> Unit)? = null,
     onToggleSelection: ((MaskedEmail) -> Unit)? = null,
     onTogglePin: ((MaskedEmail) -> Unit)? = null,
@@ -169,6 +174,7 @@ internal fun MaskRow(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val copyLabel = stringResource(R.string.list_copy_action)
+    val openDetailsLabel = stringResource(R.string.row_action_open_details)
     val selectLabel = stringResource(R.string.list_selection_select)
     val moreActionsLabel = stringResource(R.string.list_more_actions)
     val stateLabel = stringResource(email.state.labelRes)
@@ -180,8 +186,9 @@ internal fun MaskRow(
         effectivePinned -> "$pinnedStateLabel, $stateLabel"
         else -> stateLabel
     }
-    val showOverflowMenu = email.state != EmailState.DELETED &&
-        (onPresent != null || onTogglePin != null || onToggleState != null || onRequestArchive != null)
+    val showOverflowMenu = rowTapAction == RowTapAction.COPY_EMAIL ||
+        (email.state != EmailState.DELETED &&
+            (onPresent != null || onTogglePin != null || onToggleState != null || onRequestArchive != null))
     val presentActionLabel = if (email.state != EmailState.DELETED && onPresent != null) {
         stringResource(R.string.action_show_full_screen)
     } else {
@@ -250,7 +257,12 @@ internal fun MaskRow(
         index = index,
         count = count,
         onClick = if (!selectionMode) {
-            { onOpen(email) }
+            {
+                when (rowTapAction) {
+                    RowTapAction.COPY_EMAIL -> if (onCopy(email)) justCopied = true
+                    RowTapAction.OPEN_DETAILS -> onOpen(email)
+                }
+            }
         } else {
             null
         },
@@ -301,6 +313,12 @@ internal fun MaskRow(
                         stateDescription = maskStateDescription
                         if (selected) semanticsSelected = true
                         val actions = buildList {
+                            add(
+                                CustomAccessibilityAction(openDetailsLabel) {
+                                    onOpen(email)
+                                    true
+                                },
+                            )
                             if (presentActionLabel != null && onPresent != null) {
                                 add(
                                     CustomAccessibilityAction(presentActionLabel) {
@@ -491,6 +509,8 @@ internal fun MaskRow(
                                     email = email,
                                     isPinned = effectivePinned,
                                     isPending = isPending,
+                                    openDetailsLabel = openDetailsLabel,
+                                    onOpen = onOpen,
                                     onCopy = onCopy,
                                     presentActionLabel = presentActionLabel,
                                     onPresent = onPresent,
@@ -553,6 +573,8 @@ internal fun MaskRow(
             email = email,
             isPinned = effectivePinned,
             isPending = isPending,
+            openDetailsLabel = openDetailsLabel,
+            onOpen = onOpen,
             onCopy = onCopy,
             presentActionLabel = presentActionLabel,
             onPresent = onPresent,
@@ -574,6 +596,8 @@ private fun MaskRowContextMenu(
     email: MaskedEmail,
     isPinned: Boolean,
     isPending: Boolean,
+    openDetailsLabel: String,
+    onOpen: (MaskedEmail) -> Unit,
     onCopy: (MaskedEmail) -> Boolean,
     presentActionLabel: String?,
     onPresent: ((MaskedEmail) -> Unit)?,
@@ -588,6 +612,14 @@ private fun MaskRowContextMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
     ) {
+        DropdownMenuItem(
+            text = { Text(openDetailsLabel) },
+            leadingIcon = { Icon(Icons.Outlined.Info, contentDescription = null) },
+            onClick = {
+                onDismissRequest()
+                onOpen(email)
+            },
+        )
         DropdownMenuItem(
             text = { Text(stringResource(R.string.email_detail_copy_email)) },
             leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },

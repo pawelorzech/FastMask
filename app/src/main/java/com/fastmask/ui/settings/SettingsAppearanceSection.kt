@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
@@ -21,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.Language
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.ui.theme.style
 import kotlinx.coroutines.launch
@@ -31,6 +33,7 @@ internal fun SettingsAppearanceSection(
     isPro: Boolean,
     accent: Accent,
     selectedLanguage: Language?,
+    rowTapAction: RowTapAction,
     swipeStartToEnd: SwipeAction,
     swipeEndToStart: SwipeAction,
     snackbarHostState: SnackbarHostState,
@@ -96,7 +99,18 @@ internal fun SettingsAppearanceSection(
         }
     }
 
-    SettingsSection(title = stringResource(R.string.settings_swipe_actions_section)) {
+    SettingsSection(title = stringResource(R.string.settings_row_actions_section)) {
+        add { index, count ->
+            SettingsRow(
+                index = index,
+                count = count,
+                label = stringResource(R.string.settings_tap_mask),
+                supporting = stringResource(rowTapAction.labelRes),
+                leading = { Icon(Icons.Outlined.TouchApp, contentDescription = null) },
+                trailing = { ChevronIcon() },
+                onClick = { onOpenDialog(SettingsDialog.ROW_TAP_ACTION) },
+            )
+        }
         add { index, count ->
             SettingsRow(
                 index = index,

@@ -12,6 +12,7 @@ import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.ProFeature
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.WatchInterval
@@ -109,16 +110,21 @@ class SettingsViewModel @Inject constructor(
 
     private data class InteractionsSnapshot(
         val appLockTimeout: AppLockTimeout,
-        val swipeStartToEnd: SwipeAction,
-        val swipeEndToStart: SwipeAction,
+        val rowActions: Triple<RowTapAction, SwipeAction, SwipeAction>,
         val watchInterval: WatchInterval,
         val watchedCount: Int,
     )
 
-    private val interactionsFlow: Flow<InteractionsSnapshot> = combine(
-        appLockSetting.appLockTimeout.onStart { emit(AppLockTimeout.DEFAULT) },
+    private val rowActionsFlow = combine(
+        swipeActionSetting.rowTapAction.onStart { emit(RowTapAction.DEFAULT) },
         swipeActionSetting.swipeStartToEnd.onStart { emit(SwipeAction.DEFAULT_START_TO_END) },
         swipeActionSetting.swipeEndToStart.onStart { emit(SwipeAction.DEFAULT_END_TO_START) },
+        ::Triple,
+    )
+
+    private val interactionsFlow: Flow<InteractionsSnapshot> = combine(
+        appLockSetting.appLockTimeout.onStart { emit(AppLockTimeout.DEFAULT) },
+        rowActionsFlow,
         watchSettings.checkInterval.onStart { emit(WatchInterval.DEFAULT) },
         watchedMasksRepository.watchedIds.map { it.size }.onStart { emit(0) },
         ::InteractionsSnapshot,
@@ -138,8 +144,9 @@ class SettingsViewModel @Inject constructor(
             appLockEnabled = prefs.appLockEnabled,
             appLockTimeout = interactions.appLockTimeout,
             widgetShowAddresses = prefs.widgetShowAddresses,
-            swipeStartToEnd = interactions.swipeStartToEnd,
-            swipeEndToStart = interactions.swipeEndToStart,
+            rowTapAction = interactions.rowActions.first,
+            swipeStartToEnd = interactions.rowActions.second,
+            swipeEndToStart = interactions.rowActions.third,
             watchInterval = interactions.watchInterval,
             watchedCount = interactions.watchedCount,
             crashReportingEnabled = prefs.crashReportingEnabled,
@@ -178,6 +185,7 @@ class SettingsViewModel @Inject constructor(
             SettingsAction.DismissExportConfirmation -> onExportConfirmationDismissed()
             is SettingsAction.SelectLanguage -> writeSetting { languageSetting.set(action.language) }
             is SettingsAction.ToggleWidgetShowAddresses -> onWidgetShowAddressesToggled(action.show)
+            is SettingsAction.SelectRowTapAction -> writeSetting { swipeActionSetting.setRowTapAction(action.action) }
             is SettingsAction.SelectSwipeStartToEnd -> writeSetting { swipeActionSetting.setSwipeStartToEnd(action.action) }
             is SettingsAction.SelectSwipeEndToStart -> writeSetting { swipeActionSetting.setSwipeEndToStart(action.action) }
             is SettingsAction.SelectWatchInterval -> onWatchIntervalSelected(action.interval)

@@ -12,6 +12,7 @@ import com.fastmask.domain.model.MaskCsv
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.AccentSetting
@@ -431,16 +432,25 @@ class FakeMaskSortSetting(initial: MaskSort = MaskSort.DEFAULT) : MaskSortSettin
 }
 
 class FakeSwipeActionSetting(
+    initialRowTapAction: RowTapAction = RowTapAction.DEFAULT,
     initialStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
     initialEndToStart: SwipeAction = SwipeAction.DEFAULT_END_TO_START,
 ) : SwipeActionSetting {
+    val rowTapActionState = MutableStateFlow(initialRowTapAction)
     val startToEndState = MutableStateFlow(initialStartToEnd)
     val endToStartState = MutableStateFlow(initialEndToStart)
+    val setRowTapActionCalls = mutableListOf<RowTapAction>()
     val setStartToEndCalls = mutableListOf<SwipeAction>()
     val setEndToStartCalls = mutableListOf<SwipeAction>()
 
+    override val rowTapAction: Flow<RowTapAction> = rowTapActionState
     override val swipeStartToEnd: Flow<SwipeAction> = startToEndState
     override val swipeEndToStart: Flow<SwipeAction> = endToStartState
+
+    override suspend fun setRowTapAction(action: RowTapAction) {
+        setRowTapActionCalls += action
+        rowTapActionState.value = action
+    }
 
     override suspend fun setSwipeStartToEnd(action: SwipeAction) {
         setStartToEndCalls += action
