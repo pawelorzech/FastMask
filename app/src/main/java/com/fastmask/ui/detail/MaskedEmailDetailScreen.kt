@@ -90,6 +90,7 @@ import com.fastmask.core.platform.webUrlIntent
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.SiteLinkResolver
+import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.watch.WATCH_ACTIVITY_CHANNEL_ID
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.common.ContentWidth
@@ -116,7 +117,7 @@ private const val TITLE_REVEAL_SCROLL_DP = 120
 @Composable
 fun MaskedEmailDetailScreen(
     onNavigateBack: () -> Unit,
-    onArchived: (String, EmailState) -> Unit,
+    onArchived: (String, EmailState, WatchUndoSnapshot?) -> Unit,
     onSignInFromBanner: () -> Unit,
     onReauthenticate: () -> Unit,
     onNavigateToSettings: () -> Unit = {},
@@ -335,7 +336,7 @@ fun MaskedEmailDetailScreen(
                 }
                 is MaskedEmailDetailEvent.Deleted -> {
                     // The list hosts the archived/undo snackbar, where the mask reappears.
-                    currentOnArchived(event.id, event.previousState)
+                    currentOnArchived(event.id, event.previousState, event.removedWatch)
                 }
                 is MaskedEmailDetailEvent.PermanentlyDeleted -> {
                     currentOnPermanentlyDeleted(event.id)

@@ -2,7 +2,9 @@ package com.fastmask.data.session
 
 import com.fastmask.core.IoDispatcher
 import com.fastmask.core.runSuspendCatching
+import com.fastmask.core.sha256Hex
 import com.fastmask.data.api.JmapApi
+import com.fastmask.data.api.MaskedEmailScope
 import com.fastmask.data.local.ExportCache
 import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.PinnedMasksStore
@@ -47,6 +49,14 @@ class SessionRepositoryImpl @Inject constructor(
     private val mutex = Mutex()
     private val _accountGeneration = AtomicLong(0L)
     override val accountGeneration: Long get() = _accountGeneration.get()
+    @Volatile
+    private var _accountBinding: AccountOwnerBinding? = null
+    override val accountOwner: String? get() = _accountBinding?.owner
+
+    override fun accountOwnerFor(token: String): String? {
+        val binding = _accountBinding ?: return null
+        return binding.owner.takeIf { binding.tokenFingerprint == token.sha256Hex() }
+    }
     private var loaded = false
     private val _session = MutableStateFlow(Session.SIGNED_OUT)
     override val session: StateFlow<Session> = _session.asStateFlow()
@@ -94,28 +104,79 @@ class SessionRepositoryImpl @Inject constructor(
         // startup. An unreadable preferences file falls back to the real
         // account rather than silently into the demo.
         runSuspendCatching { store.isDemo() }.getOrDefault(false) -> {
+            _accountBinding = null
             _tutorialCompleted.value = runSuspendCatching { store.tutorialCompleted.first() }
                 .getOrDefault(true)
             Session.DEMO
         }
-        tokenStorage.hasToken() -> Session.ACCOUNT
-        else -> Session.SIGNED_OUT
+        tokenStorage.hasToken() -> {
+            val token = runCatching { tokenStorage.getToken() }.getOrNull()
+            _accountBinding = if (token != null) {
+                val expectedFingerprint = token.sha256Hex()
+                runSuspendCatching { store.accountBinding() }.getOrNull()
+                    ?.takeIf { it.tokenFingerprint == expectedFingerprint }
+            } else {
+                null
+            }
+            Session.ACCOUNT
+        }
+        else -> {
+            _accountBinding = null
+            Session.SIGNED_OUT
+        }
     }
 
     override suspend fun signIn(token: String): Result<Unit> = withContext(ioDispatcher) {
-        jmapApi.getSession(token).mapCatching {
+        jmapApi.getSession(token).mapCatching { session ->
+            val newOwner = MaskedEmailScope.accountId(session)?.let(::accountOwnerKey)
+            val newBinding = newOwner?.let { owner ->
+                AccountOwnerBinding(
+                    owner = owner,
+                    tokenFingerprint = token.sha256Hex(),
+                )
+            }
             mutex.withLock {
-                // Token first: if clearing caches or endDemo() fails, the account is already
-                // stored; if saveToken() fails, the previous account's caches stay intact.
+                val wasDemo = if (loaded) {
+                    _session.value == Session.DEMO
+                } else {
+                    runSuspendCatching { store.isDemo() }.getOrDefault(false)
+                }
+                val previousToken = runCatching { tokenStorage.getToken() }.getOrNull()
+                val previousBinding = runSuspendCatching { store.accountBinding() }.getOrNull()
+                val isSameAccount = !wasDemo &&
+                    newOwner != null &&
+                    previousToken != null &&
+                    previousBinding != null &&
+                    previousBinding.tokenFingerprint == previousToken.sha256Hex() &&
+                    previousBinding.owner == newOwner
+
+                if (!isSameAccount) {
+                    // Invalidate any previous owner binding before switching the token so a crash
+                    // or cache-clear failure can never leave the new token paired with the old owner.
+                    _accountBinding = null
+                    if (previousBinding != null) {
+                        store.setAccountBinding(null)
+                    }
+                }
+
+                // Token first (before clearing caches/ending demo): if saveToken() fails, the
+                // previous account's caches stay intact; if clearing caches or endDemo() fails,
+                // the new token is stored without any prior account's owner binding.
                 tokenStorage.saveToken(token)
-                // Cleared after the new token is validated and stored, not only on sign-out:
-                // a sign-out that never ran (an unreadable token store drops the user on
-                // Welcome without one) must not hand the previous account's data on, while a
-                // failed re-authentication must leave the active account's caches intact.
-                clearAccountCaches()
+                // Cleared when switching accounts, leaving demo mode, or when no valid prior
+                // token-bound owner is known (fail-closed for legacy installs, missing tokens,
+                // mismatched bindings, or unreadable preferences), while same-account token
+                // rotation preserves pins, Watch alerts, offline cache, and widget visibility.
+                if (!isSameAccount) {
+                    clearAccountCaches()
+                }
                 // A real account ends any demo: read() checks the demo first, so a
                 // leftover DEMO mode would boot the next cold start into it.
                 store.endDemo()
+                if (newBinding != null) {
+                    store.setAccountBinding(newBinding)
+                }
+                _accountBinding = newBinding
                 publish(Session.ACCOUNT)
             }
         }.onFailure { if (it is CancellationException) throw it }
@@ -123,6 +184,8 @@ class SessionRepositoryImpl @Inject constructor(
 
     override suspend fun enterDemo() = withContext(ioDispatcher) {
         mutex.withLock {
+            _accountBinding = null
+            runSuspendCatching { store.setAccountBinding(null) }
             // The demo and a stored token must not coexist: a cold start would
             // otherwise find the demo mode cleared later and resurrect the account.
             runCatching { tokenStorage.clearToken() }
@@ -137,6 +200,8 @@ class SessionRepositoryImpl @Inject constructor(
 
     override suspend fun signOut() = withContext(ioDispatcher) {
         mutex.withLock {
+            _accountBinding = null
+            runSuspendCatching { store.setAccountBinding(null) }
             tokenStorage.clearToken()
             clearAccountData()
             store.endDemo()
@@ -154,6 +219,7 @@ class SessionRepositoryImpl @Inject constructor(
     // they came from and must not outlive it. Showing addresses in the widget is a choice
     // made for that account, so the next one starts with it off.
     private suspend fun clearAccountCaches() {
+        _accountBinding = null
         _accountGeneration.incrementAndGet()
         exportCache.clear()
         maskCache.clear()
@@ -172,5 +238,9 @@ class SessionRepositoryImpl @Inject constructor(
     private fun publish(session: Session) {
         loaded = true
         _session.value = session
+    }
+
+    private companion object {
+        fun accountOwnerKey(accountId: String): String = "account:${accountId.sha256Hex()}"
     }
 }

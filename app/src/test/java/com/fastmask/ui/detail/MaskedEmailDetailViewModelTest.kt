@@ -1640,6 +1640,59 @@ class MaskedEmailDetailViewModelTest {
     }
 
     @Test
+    fun `delete captures owner and generation scoped WatchUndoSnapshot for watched mask and null when unwatched`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.DISABLED),
+                mask("m2", state = EmailState.ENABLED),
+            ),
+        )
+        val sessionRepo = com.fastmask.testutil.FakeSessionRepository(
+            initial = com.fastmask.domain.model.Session.ACCOUNT,
+        )
+        val generation = sessionRepo.accountGeneration
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            initial = mapOf("m1" to 4_200L),
+            currentOwner = "owner-a",
+            currentGeneration = generation,
+        )
+        val viewModel = vm(
+            repo = repo,
+            emailId = "m1",
+            sessionRepo = sessionRepo,
+            watchedRepo = watchedRepo,
+        )
+        advanceUntilIdle()
+        val events = mutableListOf<MaskedEmailDetailEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.events.collect { events += it } }
+
+        viewModel.delete()
+        advanceUntilIdle()
+
+        val deletedWatched = events.filterIsInstance<MaskedEmailDetailEvent.Deleted>().single()
+        assertEquals("m1", deletedWatched.id)
+        assertEquals(EmailState.DISABLED, deletedWatched.previousState)
+        assertEquals(
+            com.fastmask.domain.repository.WatchUndoSnapshot(
+                owner = "owner-a",
+                generation = generation,
+                watermarks = mapOf("m1" to 4_200L),
+            ),
+            deletedWatched.removedWatch,
+        )
+        assertTrue(watchedRepo.currentWatermarks().isEmpty())
+
+        viewModel.openEmail("m2")
+        advanceUntilIdle()
+        viewModel.delete()
+        advanceUntilIdle()
+
+        val deletedUnwatched = events.filterIsInstance<MaskedEmailDetailEvent.Deleted>().last()
+        assertEquals("m2", deletedUnwatched.id)
+        assertNull(deletedUnwatched.removedWatch)
+    }
+
+    @Test
     fun `switching masks mid-rotation suppresses Rotated event while preserving pin transfer and old-mask pause`() = runTest {
         val releaseCreate = CompletableDeferred<Unit>()
         val repo = FakeMaskedEmailRepository(
