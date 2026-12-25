@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.MaskSort
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.AccentSetting
@@ -78,8 +79,13 @@ class SettingsDataStore @Inject constructor(
         }
     }
 
+    private val rowTapActionKey = stringPreferencesKey("row_tap_action")
     private val swipeStartToEndKey = stringPreferencesKey("swipe_start_to_end")
     private val swipeEndToStartKey = stringPreferencesKey("swipe_end_to_start")
+
+    override val rowTapAction: Flow<RowTapAction> = context.settingsDataStore.data
+        .map { preferences -> RowTapAction.fromName(preferences[rowTapActionKey]) }
+        .distinctUntilChanged()
 
     override val swipeStartToEnd: Flow<SwipeAction> = context.settingsDataStore.data
         .map { preferences ->
@@ -92,6 +98,12 @@ class SettingsDataStore @Inject constructor(
             SwipeAction.fromName(preferences[swipeEndToStartKey], SwipeAction.DEFAULT_END_TO_START)
         }
         .distinctUntilChanged()
+
+    override suspend fun setRowTapAction(action: RowTapAction) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[rowTapActionKey] = action.name
+        }
+    }
 
     override suspend fun setSwipeStartToEnd(action: SwipeAction) {
         context.settingsDataStore.edit { preferences ->

@@ -31,6 +31,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.ui.theme.FastMaskTheme
 import java.time.Instant
 import org.junit.Assert.assertEquals
@@ -143,7 +144,7 @@ class MaskRowActionsUiTest {
     }
 
     @Test
-    fun deletedRowHidesOverflowButton() {
+    fun deletedRowHidesOverflowButtonWhenTapOpensDetails() {
         val email = mask("quiet.harbor942@fastmail.com", state = EmailState.DELETED)
 
         composeRule.setContent {
@@ -154,6 +155,7 @@ class MaskRowActionsUiTest {
                     count = 1,
                     nowSec = Instant.now().epochSecond,
                     highlighted = false,
+                    rowTapAction = RowTapAction.OPEN_DETAILS,
                     onOpen = {},
                     onCopy = { true },
                     onToggleState = {},
@@ -166,7 +168,7 @@ class MaskRowActionsUiTest {
     }
 
     @Test
-    fun nullMutationCallbacksHideOverflowButton() {
+    fun nullMutationCallbacksHideOverflowButtonWhenTapOpensDetails() {
         val email = mask("quiet.harbor942@fastmail.com", state = EmailState.ENABLED)
 
         composeRule.setContent {
@@ -177,6 +179,7 @@ class MaskRowActionsUiTest {
                     count = 1,
                     nowSec = Instant.now().epochSecond,
                     highlighted = false,
+                    rowTapAction = RowTapAction.OPEN_DETAILS,
                     onOpen = {},
                     onCopy = { true },
                 )
@@ -350,7 +353,7 @@ class MaskRowActionsUiTest {
     }
 
     @Test
-    fun deletedRowHidesOverflowEvenWhenOnTogglePinProvided() {
+    fun deletedRowHidesOverflowEvenWhenOnTogglePinProvidedInOpenDetailsMode() {
         val email = mask("quiet.harbor942@fastmail.com", state = EmailState.DELETED)
 
         composeRule.setContent {
@@ -362,6 +365,7 @@ class MaskRowActionsUiTest {
                     nowSec = Instant.now().epochSecond,
                     highlighted = false,
                     isPinned = true,
+                    rowTapAction = RowTapAction.OPEN_DETAILS,
                     onOpen = {},
                     onCopy = { true },
                     onTogglePin = {},
@@ -491,5 +495,102 @@ class MaskRowActionsUiTest {
             .performClick()
         assertFalse(toggled)
         assertFalse(archived)
+    }
+
+    @Test
+    fun rowTapCopiesAddressByDefaultAndOverflowOpensDetails() {
+        val email = mask("quiet.harbor942@fastmail.com", state = EmailState.ENABLED)
+        var copied: MaskedEmail? = null
+        var opened: MaskedEmail? = null
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = Instant.now().epochSecond,
+                    highlighted = false,
+                    rowTapAction = RowTapAction.COPY_EMAIL,
+                    onOpen = { opened = it },
+                    onCopy = { copied = it; true },
+                )
+            }
+        }
+
+        composeRule.onNode(hasText(email.email)).performClick()
+        assertEquals(email, copied)
+        assertEquals(null, opened)
+
+        composeRule.onNodeWithContentDescription(string(R.string.list_more_actions))
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.onNodeWithText(string(R.string.row_action_open_details))
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(email, opened)
+    }
+
+    @Test
+    fun rowTapOpensDetailsWhenConfiguredToOpenDetails() {
+        val email = mask("quiet.harbor942@fastmail.com", state = EmailState.ENABLED)
+        var copied: MaskedEmail? = null
+        var opened: MaskedEmail? = null
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = Instant.now().epochSecond,
+                    highlighted = false,
+                    rowTapAction = RowTapAction.OPEN_DETAILS,
+                    onOpen = { opened = it },
+                    onCopy = { copied = it; true },
+                )
+            }
+        }
+
+        composeRule.onNode(hasText(email.email)).performClick()
+        assertEquals(email, opened)
+        assertEquals(null, copied)
+    }
+
+    @Test
+    fun deletedRowExposesOpenDetailsInOverflowAndCustomActionsWhenTapCopies() {
+        val email = mask("quiet.harbor942@fastmail.com", state = EmailState.DELETED)
+        var openedCount = 0
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = Instant.now().epochSecond,
+                    highlighted = false,
+                    rowTapAction = RowTapAction.COPY_EMAIL,
+                    onOpen = { openedCount++ },
+                    onCopy = { true },
+                    onToggleState = {},
+                    onRequestArchive = {},
+                )
+            }
+        }
+
+        val openDetailsLabel = string(R.string.row_action_open_details)
+        val rowNode = composeRule.onNode(hasText(email.email)).fetchSemanticsNode()
+        val actions = rowNode.config.getOrNull(SemanticsActions.CustomActions).orEmpty()
+        val openAction = actions.firstOrNull { it.label == openDetailsLabel }
+        assertTrue("Expected custom action '$openDetailsLabel' in $actions", openAction != null)
+        composeRule.runOnIdle { openAction!!.action() }
+        assertEquals(1, openedCount)
+
+        composeRule.onNodeWithContentDescription(string(R.string.list_more_actions))
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.onNodeWithText(openDetailsLabel).assertIsDisplayed().performClick()
+        assertEquals(2, openedCount)
     }
 }

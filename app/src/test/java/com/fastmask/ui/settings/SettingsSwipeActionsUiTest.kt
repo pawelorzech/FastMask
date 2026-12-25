@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.testutil.FakeAccentSetting
 import com.fastmask.testutil.FakeAppLockSetting
@@ -84,9 +85,14 @@ class SettingsSwipeActionsUiTest {
             }
         }
 
-        // Defaults are displayed.
-        composeRule.onNodeWithText(string(R.string.settings_swipe_actions_section))
+        // Defaults are displayed under Row actions.
+        composeRule.onNodeWithText(string(R.string.settings_row_actions_section))
             .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_tap_mask))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.row_action_copy_address))
             .assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_swipe_right))
             .performScrollTo()
@@ -99,17 +105,29 @@ class SettingsSwipeActionsUiTest {
         composeRule.onNodeWithText(string(R.string.swipe_action_archive))
             .assertIsDisplayed()
 
-        // Remap Swipe right -> Pin / Unpin.
-        composeRule.onNodeWithText(string(R.string.settings_swipe_right)).performClick()
+        // Remap Tap a mask -> Open details.
+        composeRule.onNodeWithText(string(R.string.settings_tap_mask)).performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(string(R.string.swipe_action_pin_unpin))
+        composeRule.onNodeWithText(string(R.string.row_action_open_details))
             .assertIsDisplayed()
             .performClick()
         composeRule.waitForIdle()
 
-        assertEquals(SwipeAction.PIN_UNPIN, swipeSetting.startToEndState.value)
-        assertEquals(listOf(SwipeAction.PIN_UNPIN), swipeSetting.setStartToEndCalls)
-        composeRule.onNodeWithText(string(R.string.swipe_action_pin_unpin)).assertIsDisplayed()
+        assertEquals(RowTapAction.OPEN_DETAILS, swipeSetting.rowTapActionState.value)
+        assertEquals(listOf(RowTapAction.OPEN_DETAILS), swipeSetting.setRowTapActionCalls)
+        composeRule.onNodeWithText(string(R.string.row_action_open_details)).assertIsDisplayed()
+
+        // Remap Swipe right -> Copy address.
+        composeRule.onNodeWithText(string(R.string.settings_swipe_right)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.row_action_copy_address))
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(SwipeAction.COPY, swipeSetting.startToEndState.value)
+        assertEquals(listOf(SwipeAction.COPY), swipeSetting.setStartToEndCalls)
+        composeRule.onNodeWithText(string(R.string.row_action_copy_address)).assertIsDisplayed()
 
         // Remap Swipe left -> Off.
         composeRule.onNodeWithText(string(R.string.settings_swipe_left)).performScrollTo().performClick()
