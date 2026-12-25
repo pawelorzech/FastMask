@@ -5,6 +5,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fastmask.R
+import com.fastmask.domain.error.RequestRejectedException
+import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.error.isDefinitiveRejection
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
@@ -43,6 +45,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.IOException
 import javax.inject.Inject
 
 @HiltViewModel
@@ -144,6 +147,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
         data class ToggleState(val targetState: EmailState) : FailedOperation
         data object SaveChanges : FailedOperation
         data object Delete : FailedOperation
+        data object Destroy : FailedOperation
     }
 
     private data class SavedDraft(
@@ -264,7 +268,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
 
     fun retryError() {
         val state = _uiState.value
-        if (currentEmailId.isEmpty() || state.isUpdating || state.isDeleting || state.isRotating) return
+        if (currentEmailId.isEmpty() || state.isUpdating || state.isDeleting || state.isDestroying || state.isRotating) return
         val failed = lastFailedOperation
         if (failed == null) {
             dismissError()
@@ -281,6 +285,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
                 }
             }
             FailedOperation.Delete -> delete()
+            FailedOperation.Destroy -> performDestroy(allowWhenOffline = true)
         }
     }
 
@@ -300,7 +305,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
                 if (email != null) {
                     lastFailedOperation = null
                     applyLoadedEmail(email, request)
-                    _uiState.update { it.copy(error = null) }
+                    _uiState.update { it.copy(error = null, isOffline = false) }
                     announceUpdated(request)
                 } else {
                     // Server does not know this id: deleted elsewhere,
@@ -323,6 +328,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
+                        isOffline = error is IOException,
                         updateOperation = if (request.completesUpdate) null else it.updateOperation,
                         error = uiError
                     )
@@ -588,7 +594,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
     ) {
         val targetId = currentEmailId
         val state = _uiState.value
-        if (targetId.isEmpty() || state.isUpdating || state.isDeleting || state.isRotating) return
+        if (targetId.isEmpty() || state.isUpdating || state.isDeleting || state.isDestroying || state.isRotating) return
         val requestGeneration = generation
         lastFailedOperation = null
         _uiState.update { it.copy(updateOperation = operation, error = null) }
@@ -663,7 +669,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
     fun delete() {
         val targetId = currentEmailId
         val state = _uiState.value
-        if (targetId.isEmpty() || state.isDeleting || state.isUpdating || state.isRotating) return
+        if (targetId.isEmpty() || state.isDeleting || state.isDestroying || state.isUpdating || state.isRotating) return
         val requestGeneration = generation
         val accountGeneration = sessionRepository.accountGeneration
         // Sampled before the call: a reload landing while the request is in flight must not
@@ -687,7 +693,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
                     // mask must not come back accepting mail.
                     _events.send(MaskedEmailDetailEvent.Deleted(id = targetId, previousState = previousState))
                     // After the event, so the delete button cannot flash back for a frame.
-                    _uiState.update { it.copy(isDeleting = false) }
+                    _uiState.update { it.copy(isDeleting = false, isOffline = false) }
                 },
                 onFailure = { error ->
                     if (targetId != currentEmailId || requestGeneration != generation) return@fold
@@ -700,10 +706,96 @@ class MaskedEmailDetailViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             isDeleting = false,
+                            isOffline = error is IOException,
                             error = uiError
                         )
                     }
                 }
+            )
+        }
+    }
+
+    fun destroyPermanently() = performDestroy(allowWhenOffline = false)
+
+    private fun performDestroy(allowWhenOffline: Boolean) {
+        val targetId = currentEmailId
+        val state = _uiState.value
+        val email = state.email ?: return
+        if (
+            targetId.isEmpty() ||
+            state.isDeleting ||
+            state.isDestroying ||
+            state.isUpdating ||
+            state.isRotating ||
+            (!allowWhenOffline && state.isOffline) ||
+            email.lastMessageAt != null
+        ) {
+            return
+        }
+        val requestGeneration = generation
+        val accountGeneration = sessionRepository.accountGeneration
+        lastFailedOperation = null
+        _uiState.update { it.copy(isDestroying = true, error = null) }
+        viewModelScope.launch {
+            maskedEmailRepository.destroyMaskedEmail(
+                id = targetId,
+                expectedGeneration = accountGeneration,
+            ).fold(
+                onSuccess = {
+                    if (
+                        targetId != currentEmailId ||
+                        requestGeneration != generation ||
+                        sessionRepository.accountGeneration != accountGeneration
+                    ) {
+                        return@fold
+                    }
+                    lastFailedOperation = null
+                    viewModelScope.launch(QuietWriteFailure) {
+                        watchedMasksRepository.setWatched(
+                            id = targetId,
+                            watched = false,
+                            expectedGeneration = accountGeneration,
+                        )
+                    }
+                    _events.send(MaskedEmailDetailEvent.PermanentlyDeleted(id = targetId))
+                    _uiState.update { it.copy(isDestroying = false, isOffline = false) }
+                },
+                onFailure = { error ->
+                    if (
+                        targetId != currentEmailId ||
+                        requestGeneration != generation ||
+                        sessionRepository.accountGeneration != accountGeneration ||
+                        error is StaleAccountException
+                    ) {
+                        _uiState.update { it.copy(isDestroying = false) }
+                        return@fold
+                    }
+                    val currentState = _uiState.value.email?.state
+                    val uiError = if (error is RequestRejectedException) {
+                        UiError(
+                            message = R.string.email_detail_error_destroy_has_mail,
+                            action = if (currentState != EmailState.DELETED) {
+                                UiErrorAction.ARCHIVE
+                            } else {
+                                UiErrorAction.NONE
+                            },
+                        )
+                    } else {
+                        UiErrors.of(error, R.string.email_detail_error_destroy, retryable = true)
+                    }
+                    lastFailedOperation = if (uiError.action == UiErrorAction.RETRY) {
+                        FailedOperation.Destroy
+                    } else {
+                        null
+                    }
+                    _uiState.update {
+                        it.copy(
+                            isDestroying = false,
+                            isOffline = error is IOException,
+                            error = uiError,
+                        )
+                    }
+                },
             )
         }
     }
@@ -716,6 +808,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
             email.state == EmailState.DELETED ||
             state.isUpdating ||
             state.isDeleting ||
+            state.isDestroying ||
             state.isRotating ||
             state.hasChanges
         ) {
@@ -763,6 +856,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
             sourceEmail.state == EmailState.DELETED ||
             state.isUpdating ||
             state.isDeleting ||
+            state.isDestroying ||
             state.isRotating ||
             state.rotation.creationOutcomeUnknown ||
             state.hasChanges
@@ -938,8 +1032,10 @@ class MaskedEmailDetailViewModel @Inject constructor(
 data class MaskedEmailDetailUiState(
     val isLoading: Boolean = false,
     val isDemo: Boolean = false,
+    val isOffline: Boolean = false,
     val updateOperation: MaskedEmailDetailUpdate? = null,
     val isDeleting: Boolean = false,
+    val isDestroying: Boolean = false,
     val isPinned: Boolean = false,
     val isWatched: Boolean = false,
     val canPostWatchAlerts: Boolean = true,
@@ -1005,6 +1101,7 @@ data class RotateMaskUiState(
 sealed class MaskedEmailDetailEvent {
     data object Updated : MaskedEmailDetailEvent()
     data class Deleted(val id: String, val previousState: EmailState) : MaskedEmailDetailEvent()
+    data class PermanentlyDeleted(val id: String) : MaskedEmailDetailEvent()
     data object RequestNotificationPermission : MaskedEmailDetailEvent()
     data object OpenNotificationSettings : MaskedEmailDetailEvent()
     data object OpenWatchChannelSettings : MaskedEmailDetailEvent()

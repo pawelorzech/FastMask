@@ -385,4 +385,20 @@
     <string name="email_detail_rotate_old_restored">已恢复旧掩码</string>
     <string name="email_detail_rotate_error_restore">无法恢复旧掩码</string>
     <string name="email_detail_rotate_error_pause_old">无法暂停旧掩码</string>
+    <string name="email_detail_destroy">永久删除</string>
+    <string name="email_detail_destroy_dialog_title">永久删除此掩码？</string>
+    <string name="email_detail_destroy_dialog_message">此地址将被永久移除，无法恢复。</string>
+    <string name="email_detail_destroy_confirm">永久删除</string>
+    <string name="email_detail_error_destroy">无法删除掩码</string>
+    <string name="email_detail_error_destroy_has_mail">已收到邮件的掩码无法永久删除，请改为归档。</string>
+    <string name="list_destroyed_snackbar">掩码已永久删除</string>
+    <string name="list_bulk_delete">删除</string>
+    <string name="list_bulk_destroy_dialog_message">这些地址将被永久移除，无法恢复。</string>
+    <string name="list_bulk_destroy_partial_error">%1$d 个掩码无法永久删除。</string>
+    <plurals name="list_bulk_destroy_dialog_title">
+        <item quantity="other">永久删除 %d 个掩码？</item>
+    </plurals>
+    <plurals name="list_bulk_destroyed_snackbar">
+        <item quantity="other">已永久删除 %d 个掩码</item>
+    </plurals>
 </resources>

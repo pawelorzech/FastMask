@@ -37,6 +37,7 @@ internal fun classifyWidgetRefreshError(throwable: Throwable?): WidgetRefreshErr
     val action = when (uiError.action) {
         UiErrorAction.REAUTHENTICATE -> WidgetRefreshErrorAction.SIGN_IN
         UiErrorAction.RETRY,
+        UiErrorAction.ARCHIVE,
         UiErrorAction.NONE -> WidgetRefreshErrorAction.RETRY
     }
     return WidgetRefreshError(

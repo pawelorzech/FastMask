@@ -6,7 +6,9 @@ package com.fastmask.domain.model
 data class BatchMutationResult(
     val succeededIds: Set<String>,
     val failedIds: Set<String>,
+    val unknownIds: Set<String> = emptySet(),
 ) {
     val hasSuccesses: Boolean get() = succeededIds.isNotEmpty()
     val hasFailures: Boolean get() = failedIds.isNotEmpty()
+    val hasUnknowns: Boolean get() = unknownIds.isNotEmpty()
 }
