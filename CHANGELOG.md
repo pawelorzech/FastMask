@@ -6,6 +6,30 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.22.0] — 2026-12-25
+
+### Added
+- **Settings backup.** Save preferences, pinned masks and watched masks to a passphrase-encrypted file and restore them, merging with or replacing what is on the phone. The API token is never part of the file. Needs a signed-in account.
+- **Permanent delete.** Masks that never received mail can be deleted for good, from the mask screen or in bulk.
+- **App lock timeout.** Choose how long FastMask can stay in the background before it asks you to unlock.
+- **Tap action.** Tapping a mask opens it (default) or copies the address.
+- **Site and share.** Open a mask's website or share the address from its screen.
+- **Text selection.** "Open in FastMask" in the text selection menu of other apps.
+- Quick Access suggestion and dismissible tips on the list.
+- Widget preview in the widget picker.
+
+### Changed
+- One notification row in Settings covers Quick Mask Undo and watched mask alerts.
+- Larger touch targets and better screen reader states in the widget and dialogs.
+- Bulk archive runs straight away and offers Undo.
+
+### Fixed
+- Watch alerts: delivery, muted channel detection, and watches carried over when a mask is rotated.
+- Signing in again to the same account keeps local pins and watches.
+
+### Build
+- `versionCode` 48 → 49, `versionName` "1.21.0" → "1.22.0".
+
 ## [1.21.0] — 2026-12-23
 
 ### Added

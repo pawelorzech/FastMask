@@ -1,8 +1,10 @@
-What's new in 1.21.0
+What's new in 1.22.0
 
-• Widget: create a mask from your home screen without opening the app
-• Watch a mask to get notified when mail arrives (about once a day). If it's spam, turn the mask off right there
-• Rotate a mask: get a fresh address with the same details and pause the old one
-• Show an address full screen: spell it out letter by letter or let someone scan a QR code
-• Pin the masks you use most to the top
-• Mask hygiene finds unused and duplicate masks so you can clean them up
+• Back up settings, pins and watched masks to an encrypted file and restore them later
+• Delete a mask for good if it never got mail
+• Choose how long before app lock kicks in
+• Choose whether tapping a mask opens it or copies the address
+• Open a mask's website or share the address from its screen
+• Select text in another app and open it in FastMask
+• Notification settings are now in one place
+• Fixes for watch alerts and the widget

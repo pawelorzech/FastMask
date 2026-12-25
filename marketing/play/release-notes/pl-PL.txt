@@ -1,8 +1,10 @@
-Nowości w 1.21.0
+Nowości w 1.22.0
 
-• Widżet: tworzysz nową maskę z ekranu głównego, bez otwierania apki
-• Obserwuj maskę, a dostaniesz powiadomienie, gdy przyjdzie na nią poczta (zwykle raz dziennie). Spam? Wyłączysz ją od razu
-• Zamień maskę: nowy adres z tymi samymi danymi, a stary możesz wstrzymać
-• Adres na pełnym ekranie: łatwo go przeliterować albo dać do zeskanowania jako kod QR
-• Przypnij najczęściej używane maski na górze listy
-• Porządek masek: znajdziesz nieużywane i zdublowane, żeby je usunąć
+• Kopia ustawień, przypiętych i obserwowanych masek w zaszyfrowanym pliku, do przywrócenia później
+• Maskę, na którą nic nie przyszło, usuniesz na stałe
+• Sam ustawiasz, po jakim czasie włącza się blokada apki
+• Dotknięcie maski otwiera ją albo kopiuje adres, jak wolisz
+• Z ekranu maski otworzysz jej stronę lub udostępnisz adres
+• Zaznaczony tekst z innej apki otworzysz w FastMask
+• Powiadomienia ustawiasz w jednym miejscu
+• Poprawki alertów i widżetu
