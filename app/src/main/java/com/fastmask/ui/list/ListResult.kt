@@ -15,6 +15,11 @@ sealed interface ListResult : Serializable {
         val delivery: String = UUID.randomUUID().toString(),
     ) : ListResult
 
+    data class PermanentlyDeleted(
+        val id: String,
+        val delivery: String = UUID.randomUUID().toString(),
+    ) : ListResult
+
     data class Created(val email: String) : ListResult
 }
 

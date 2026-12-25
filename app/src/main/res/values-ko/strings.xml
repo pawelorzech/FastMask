@@ -385,4 +385,20 @@
     <string name="email_detail_rotate_old_restored">이전 마스크를 복원했습니다</string>
     <string name="email_detail_rotate_error_restore">이전 마스크를 복원할 수 없습니다</string>
     <string name="email_detail_rotate_error_pause_old">이전 마스크를 일시 중지할 수 없습니다</string>
+    <string name="email_detail_destroy">영구 삭제</string>
+    <string name="email_detail_destroy_dialog_title">마스크를 영구 삭제할까요?</string>
+    <string name="email_detail_destroy_dialog_message">이 주소는 영구적으로 제거되며 복구할 수 없습니다.</string>
+    <string name="email_detail_destroy_confirm">영구 삭제</string>
+    <string name="email_detail_error_destroy">마스크를 삭제하지 못했습니다</string>
+    <string name="email_detail_error_destroy_has_mail">메일을 수신한 마스크는 영구 삭제할 수 없습니다. 대신 보관해 주세요.</string>
+    <string name="list_destroyed_snackbar">마스크가 영구 삭제되었습니다</string>
+    <string name="list_bulk_delete">삭제</string>
+    <string name="list_bulk_destroy_dialog_message">이 주소들은 영구적으로 제거되며 복구할 수 없습니다.</string>
+    <string name="list_bulk_destroy_partial_error">%1$d개의 마스크를 영구 삭제하지 못했습니다.</string>
+    <plurals name="list_bulk_destroy_dialog_title">
+        <item quantity="other">마스크 %d개를 영구 삭제할까요?</item>
+    </plurals>
+    <plurals name="list_bulk_destroyed_snackbar">
+        <item quantity="other">마스크 %d개가 영구 삭제되었습니다</item>
+    </plurals>
 </resources>

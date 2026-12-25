@@ -315,9 +315,26 @@ class JmapApi @Inject constructor(
         }
     }
 
-    suspend fun deleteMaskedEmail(token: String, id: String): Result<Unit> = remote {
-        val response = call<MaskedEmailSetResponse>(token, "MaskedEmail/set") {
-            put("destroy", buildJsonArray { add(JsonPrimitive(id)) })
+    suspend fun deleteMaskedEmail(
+        token: String,
+        id: String,
+        beforeRemoteCall: (suspend () -> Unit)? = null,
+    ): Result<Unit> = remote {
+        beforeRemoteCall?.invoke()
+        val responseResult = runSuspendCatching {
+            call<MaskedEmailSetResponse>(token, "MaskedEmail/set") {
+                put("destroy", buildJsonArray { add(JsonPrimitive(id)) })
+            }
+        }
+        val response = responseResult.getOrElse { error ->
+            if (isAmbiguousOutcomeFailure(error)) {
+                beforeRemoteCall?.invoke()
+                val reconciled = reconcileDestroyedChunk(token, listOf(id))
+                if (reconciled != null && id in reconciled.first) {
+                    return@remote
+                }
+            }
+            throw error
         }
 
         response.notDestroyed?.get(id)?.let { error ->
@@ -328,6 +345,118 @@ class JmapApi @Inject constructor(
             throw JmapException("Delete not confirmed by server - ID not found in destroyed response")
         }
     }
+
+    suspend fun deleteMaskedEmails(
+        token: String,
+        ids: Collection<String>,
+        chunkSize: Int = BATCH_UPDATE_CHUNK_SIZE,
+        beforeRemoteCall: (suspend () -> Unit)? = null,
+    ): Result<BatchMutationResult> {
+        require(chunkSize > 0) { "chunkSize must be positive" }
+        val uniqueIds = ids.toCollection(LinkedHashSet())
+        if (uniqueIds.isEmpty()) {
+            return Result.success(BatchMutationResult(emptySet(), emptySet()))
+        }
+        return remote {
+            val succeededIds = LinkedHashSet<String>()
+            val failedIds = LinkedHashSet<String>()
+            val unknownIds = LinkedHashSet<String>()
+            val chunks = uniqueIds.chunked(chunkSize)
+
+            for (chunkIndex in chunks.indices) {
+                beforeRemoteCall?.invoke()
+                val chunk = chunks[chunkIndex]
+                val responseResult = runSuspendCatching {
+                    call<MaskedEmailSetResponse>(token, "MaskedEmail/set") {
+                        put("destroy", buildJsonArray {
+                            chunk.forEach { id -> add(JsonPrimitive(id)) }
+                        })
+                    }
+                }
+                val response = responseResult.getOrElse { error ->
+                    if (isAmbiguousOutcomeFailure(error)) {
+                        beforeRemoteCall?.invoke()
+                        val reconciled = reconcileDestroyedChunk(token, chunk)
+                        if (reconciled != null) {
+                            succeededIds.addAll(reconciled.first)
+                            failedIds.addAll(reconciled.second)
+                            for (remainingIndex in (chunkIndex + 1) until chunks.size) {
+                                failedIds.addAll(chunks[remainingIndex])
+                            }
+                            if (succeededIds.isEmpty()) throw error
+                            return@remote BatchMutationResult(
+                                succeededIds = succeededIds,
+                                failedIds = failedIds,
+                            )
+                        }
+                        unknownIds.addAll(chunk)
+                        for (remainingIndex in (chunkIndex + 1) until chunks.size) {
+                            failedIds.addAll(chunks[remainingIndex])
+                        }
+                        return@remote BatchMutationResult(
+                            succeededIds = succeededIds,
+                            failedIds = failedIds,
+                            unknownIds = unknownIds,
+                        )
+                    }
+                    if (succeededIds.isEmpty()) throw error
+                    for (remainingIndex in chunkIndex until chunks.size) {
+                        failedIds.addAll(chunks[remainingIndex])
+                    }
+                    return@remote BatchMutationResult(succeededIds = succeededIds, failedIds = failedIds)
+                }
+
+                val chunkDestroyed = response.destroyed.orEmpty().toSet()
+                val chunkNotDestroyed = response.notDestroyed.orEmpty()
+                val rateLimitError = chunkNotDestroyed.values.firstOrNull { it.type == "rateLimit" }
+
+                for (id in chunk) {
+                    when {
+                        id in chunkNotDestroyed -> failedIds += id
+                        id in chunkDestroyed -> succeededIds += id
+                        else -> failedIds += id
+                    }
+                }
+
+                if (rateLimitError != null) {
+                    if (succeededIds.isEmpty()) {
+                        throw jmapSetException("Failed to delete", rateLimitError)
+                    }
+                    for (remainingIndex in (chunkIndex + 1) until chunks.size) {
+                        failedIds.addAll(chunks[remainingIndex])
+                    }
+                    return@remote BatchMutationResult(succeededIds = succeededIds, failedIds = failedIds)
+                }
+            }
+
+            BatchMutationResult(succeededIds = succeededIds, failedIds = failedIds)
+        }
+    }
+
+    private fun isAmbiguousOutcomeFailure(error: Throwable): Boolean = when {
+        error is java.io.IOException -> true
+        error is ServerErrorException -> true
+        error is HttpException && error.code() in 500..599 -> true
+        else -> false
+    }
+
+    private suspend fun reconcileDestroyedChunk(
+        token: String,
+        chunk: List<String>,
+    ): Pair<Set<String>, Set<String>>? = runSuspendCatching {
+        val response = fetchMaskedEmails(token, ids = chunk)
+        val remainingIds = response.list.mapTo(HashSet(response.list.size)) { it.id }
+        val confirmedDestroyed = LinkedHashSet<String>()
+        val confirmedPresent = LinkedHashSet<String>()
+        for (id in chunk) {
+            if (id in remainingIds) {
+                confirmedPresent += id
+            } else {
+                confirmedDestroyed += id
+            }
+        }
+        confirmedDestroyed to confirmedPresent
+    }.getOrNull()
 
     private suspend inline fun <reified T> call(
         token: String,

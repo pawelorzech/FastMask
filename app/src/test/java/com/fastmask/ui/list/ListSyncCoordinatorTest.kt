@@ -629,4 +629,51 @@ class ListSyncCoordinatorTest {
             assertEquals(EmailState.DISABLED, coordinator.emailsFlow.value.emails[1].state)
         }
     }
+
+    @Test
+    fun `gated account A Destroyed event delivered after switching to account B does not remove B colliding ID or invoke onDestroyed`() = runTest {
+        withScope { scope ->
+            val m1 = mask("m1", state = EmailState.ENABLED, createdAt = t1, lastMessageAt = null)
+            val gate = CompletableDeferred<Unit>()
+            val rawChanges = kotlinx.coroutines.flow.MutableSharedFlow<MaskedEmailChange>(extraBufferCapacity = 8)
+            val gatedRepo = object : com.fastmask.domain.repository.MaskedEmailRepository by FakeMaskedEmailRepository(emails = listOf(m1)) {
+                override val changes: kotlinx.coroutines.flow.Flow<MaskedEmailChange> = kotlinx.coroutines.flow.flow {
+                    rawChanges.collect { change ->
+                        gate.await()
+                        emit(change)
+                    }
+                }
+            }
+            var generation = 1L
+            val destroyedCallbacks = mutableListOf<Pair<String, Long?>>()
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = gatedRepo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+                currentAccountGeneration = { generation },
+                onDestroyed = { id, gen -> destroyedCallbacks += id to gen },
+            )
+
+            coordinator.start()
+            runCurrent()
+            assertEquals(listOf("m1"), coordinator.emailsFlow.value.emails.map { it.id })
+
+            // Account A emits a single Destroyed event for m1, buffered behind the gate.
+            assertTrue(rawChanges.tryEmit(MaskedEmailChange.Destroyed(id = "m1", accountGeneration = 1L)))
+            runCurrent()
+
+            // Switch to Account B (generation 2) which has a colliding mask ID "m1".
+            generation = 2L
+
+            // Deliver Account A's buffered Destroyed event after the switch.
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(listOf("m1"), coordinator.emailsFlow.value.emails.map { it.id })
+            assertTrue(destroyedCallbacks.isEmpty())
+        }
+    }
 }

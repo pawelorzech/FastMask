@@ -92,10 +92,16 @@ class MaskedEmailListViewModel @Inject constructor(
                 )
             }
         },
-        onDestroyed = { id ->
-            val generation = sessionRepository.accountGeneration
+        onDestroyed = { id, eventGeneration ->
+            val generation = eventGeneration ?: sessionRepository.accountGeneration
+            if (sessionRepository.accountGeneration != generation) return@ListSyncCoordinator
             viewModelScope.launch(QuietWriteFailure) {
-                pinnedMasksRepository.setPinned(id, pinned = false)
+                if (sessionRepository.accountGeneration != generation) return@launch
+                pinnedMasksRepository.setPinned(
+                    id = id,
+                    pinned = false,
+                    expectedGeneration = generation,
+                )
                 watchedMasksRepository.setWatched(
                     id = id,
                     watched = false,
@@ -404,6 +410,8 @@ class MaskedEmailListViewModel @Inject constructor(
     fun bulkArchiveSelected() = selectionBulkCoordinator.bulkArchiveSelected()
 
     fun bulkArchiveMasks(ids: Set<String>) = selectionBulkCoordinator.bulkArchiveMasks(ids)
+
+    fun bulkDestroyMasks(ids: Set<String>) = selectionBulkCoordinator.bulkDestroyMasks(ids)
 
     fun bulkPinSelected() = selectionBulkCoordinator.bulkPinSelected()
 
@@ -716,6 +724,10 @@ sealed interface MaskedEmailListEvent {
         val previousState: EmailState,
     ) : MaskedEmailListEvent
     data class MasksBulkArchived(val previousStates: Map<String, EmailState>) : MaskedEmailListEvent
+    data class MasksBulkDestroyed(
+        val ids: Set<String>,
+        val failedCount: Int = 0,
+    ) : MaskedEmailListEvent
     data class MasksBulkStateUpdated(
         val targetState: EmailState,
         val previousStates: Map<String, EmailState>,

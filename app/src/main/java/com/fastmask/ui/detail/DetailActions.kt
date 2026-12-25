@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Autorenew
+import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PushPin
@@ -19,6 +20,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -26,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -152,6 +155,42 @@ internal fun ArchiveButton(
             loadingDescription = stringResource(R.string.state_working),
             label = stringResource(R.string.email_detail_delete),
             icon = Icons.Filled.Archive,
+            iconSize = ButtonDefaults.iconSizeFor(height),
+            iconSpacing = ButtonDefaults.iconSpacingFor(height),
+            textStyle = MaterialTheme.typography.titleMedium,
+        )
+    }
+}
+
+@Composable
+internal fun DeletePermanentlyButton(
+    destroying: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val height = ButtonDefaults.MediumContainerHeight
+    val destroyLabel = stringResource(R.string.email_detail_destroy)
+    FilledTonalButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = height)
+            .testTag("detail_delete_permanently")
+            .semantics { contentDescription = destroyLabel },
+        shapes = ButtonDefaults.shapes(),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.error,
+        ),
+        contentPadding = ButtonDefaults.contentPaddingFor(height),
+    ) {
+        ButtonLoadingLabel(
+            loading = destroying,
+            loadingDescription = stringResource(R.string.state_working),
+            label = destroyLabel,
+            icon = Icons.Filled.DeleteForever,
             iconSize = ButtonDefaults.iconSizeFor(height),
             iconSpacing = ButtonDefaults.iconSpacingFor(height),
             textStyle = MaterialTheme.typography.titleMedium,

@@ -12,10 +12,13 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -25,6 +28,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
+import com.fastmask.data.api.JmapException
 import com.fastmask.domain.error.RateLimitedException
 import com.fastmask.domain.model.EmailState
 import com.fastmask.testutil.FakeMaskedEmailRepository
@@ -74,17 +78,21 @@ class MaskedEmailDetailScreenUiTest {
     private fun setDetailScreen(
         viewModel: MaskedEmailDetailViewModel,
         onArchived: (String, EmailState) -> Unit = { _, _ -> },
+        onPermanentlyDeleted: (String) -> Unit = {},
         onRotated: (RotationNotice) -> Unit = {},
         pendingRotationNotice: RotationNotice? = null,
         onRotationNoticeConsumed: (RotationNotice) -> Unit = {},
         onCopyEmail: ((String) -> Boolean)? = null,
         onOpenExternalIntent: ((Intent) -> Boolean)? = null,
+        isOffline: Boolean = false,
+        isMutationLocked: Boolean = false,
     ) {
         composeRule.setContent {
             FastMaskTheme {
                 MaskedEmailDetailScreen(
                     onNavigateBack = {},
                     onArchived = onArchived,
+                    onPermanentlyDeleted = onPermanentlyDeleted,
                     onSignInFromBanner = {},
                     onReauthenticate = {},
                     showDemoBanner = false,
@@ -93,6 +101,8 @@ class MaskedEmailDetailScreenUiTest {
                     onRotationNoticeConsumed = onRotationNoticeConsumed,
                     onCopyEmail = onCopyEmail,
                     onOpenExternalIntent = onOpenExternalIntent,
+                    isOffline = isOffline,
+                    isMutationLocked = isMutationLocked,
                     viewModel = viewModel,
                 )
             }
@@ -1050,5 +1060,105 @@ class MaskedEmailDetailScreenUiTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(string(R.string.error_no_app_for_link)).assertIsDisplayed()
+    }
+
+    @Test
+    fun deletePermanentlyShowsConfirmDialogAndInvokesDestroyOnConfirm() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.PENDING, lastMessageAt = null)),
+        )
+        val viewModel = createViewModel(repo)
+        var deletedId: String? = null
+        setDetailScreen(viewModel, onPermanentlyDeleted = { deletedId = it })
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("detail_delete_permanently")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsEnabled()
+            .performClick()
+
+        // Confirmation dialog appears; dismissing keeps the mask.
+        composeRule.onNodeWithText(string(R.string.email_detail_destroy_dialog_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+        composeRule.waitForIdle()
+        assertEquals(0, repo.destroyCalls)
+
+        // Confirming destroys permanently and invokes onPermanentlyDeleted.
+        composeRule.onNodeWithTag("detail_delete_permanently").performScrollTo().performClick()
+        composeRule.onNode(
+            hasText(string(R.string.email_detail_destroy_confirm)) and hasAnyAncestor(isDialog()),
+        ).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(1, repo.destroyCalls)
+        assertEquals("m1", deletedId)
+    }
+
+    @Test
+    fun deletePermanentlyVisibilityAndDisabledStatesRespectMailReceivedOfflineAndLock() {
+        // Active mask with received mail hides Delete permanently (Archive remains primary).
+        val receivedActiveRepo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.ENABLED, lastMessageAt = Instant.parse("2026-06-01T00:00:00Z"))),
+        )
+        setDetailScreen(createViewModel(receivedActiveRepo))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("detail_delete_permanently").assertDoesNotExist()
+    }
+
+    @Test
+    fun deletePermanentlyIsDisabledForArchivedMaskWithMailAndWhenOfflineOrLocked() {
+        val archivedWithMailRepo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.DELETED, lastMessageAt = Instant.parse("2026-06-01T00:00:00Z"))),
+        )
+        setDetailScreen(createViewModel(archivedWithMailRepo))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("detail_delete_permanently")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
+    }
+
+    @Test
+    fun deletePermanentlyIsDisabledWhenOfflineOrMutationLocked() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.PENDING, lastMessageAt = null)),
+        )
+        setDetailScreen(createViewModel(repo), isOffline = true, isMutationLocked = true)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("detail_delete_permanently")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
+    }
+
+    @Test
+    fun deletePermanentlyServerRejectionShowsInlineArchiveFallbackAction() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.ENABLED, lastMessageAt = null)),
+        ).apply {
+            destroyFailure = JmapException("forbidden", "Mask has received mail")
+        }
+        val viewModel = createViewModel(repo)
+        var archivedId: String? = null
+        setDetailScreen(viewModel, onArchived = { id, _ -> archivedId = id })
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("detail_delete_permanently").performScrollTo().performClick()
+        composeRule.onNode(
+            hasText(string(R.string.email_detail_destroy_confirm)) and hasAnyAncestor(isDialog()),
+        ).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.email_detail_error_destroy_has_mail))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.email_detail_delete_confirm))
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(1, repo.archiveCalls)
+        assertEquals("m1", archivedId)
     }
 }
