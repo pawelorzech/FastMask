@@ -16,6 +16,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.SortDirection
 import com.fastmask.domain.model.SwipeAction
@@ -145,6 +146,11 @@ class MaskedEmailListViewModel @Inject constructor(
     }
 
     private fun observeSwipeActions() {
+        viewModelScope.launch {
+            swipeActionSetting.rowTapAction.collect { action ->
+                _uiState.update { if (it.rowTapAction == action) it else it.copy(rowTapAction = action) }
+            }
+        }
         viewModelScope.launch {
             swipeActionSetting.swipeStartToEnd.collect { action ->
                 _uiState.update { if (it.swipeStartToEnd == action) it else it.copy(swipeStartToEnd = action) }
@@ -515,6 +521,7 @@ data class MaskedEmailListUiState(
     val isBulkUpdating: Boolean = false,
     val pinnedIds: Set<String> = emptySet(),
     val watchedIds: Set<String> = emptySet(),
+    val rowTapAction: RowTapAction = RowTapAction.DEFAULT,
     val swipeStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
     val swipeEndToStart: SwipeAction = SwipeAction.DEFAULT_END_TO_START,
     val appliedSearchQuery: String = "",
