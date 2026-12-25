@@ -3,6 +3,7 @@ package com.fastmask.domain.model
 enum class SwipeAction {
     TOGGLE_STATE,
     PIN_UNPIN,
+    COPY,
     ARCHIVE,
     NONE;
 

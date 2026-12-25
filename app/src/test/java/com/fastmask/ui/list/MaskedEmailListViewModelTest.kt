@@ -16,9 +16,12 @@ import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.data.repository.WatchedMasksRepositoryImpl
 import com.fastmask.data.session.SessionRepositoryImpl
 import com.fastmask.data.session.SessionStore
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.PinnedMasksRepository
+import com.fastmask.domain.repository.SwipeActionSetting
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeSwipeActionSetting
 import com.fastmask.testutil.FakeWatchSettings
@@ -82,7 +85,7 @@ class MaskedEmailListViewModelTest {
         sortSetting: FakeMaskSortSetting = FakeMaskSortSetting(),
         pinnedRepo: FakePinnedMasksRepository = FakePinnedMasksRepository(),
         watchedRepo: com.fastmask.testutil.FakeWatchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
-        swipeSetting: FakeSwipeActionSetting = FakeSwipeActionSetting(),
+        swipeSetting: SwipeActionSetting = FakeSwipeActionSetting(),
         defaultDispatcher: CoroutineDispatcher = mainDispatcherRule.dispatcher,
     ) = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, watchedRepo, swipeSetting, savedStateHandle, defaultDispatcher)
 
@@ -2674,5 +2677,76 @@ class MaskedEmailListViewModelTest {
         hold.cancel()
         advanceUntilIdle()
         assertEquals(emptySet<String>(), viewModel.uiState.value.pendingMutationIds)
+    }
+
+    @Test
+    fun `gated account A Destroyed event delivered after switching to account B does not remove unpin or unwatch B colliding ID`() = runTest {
+        val m1 = mask("m1", state = EmailState.ENABLED, createdAt = t1, lastMessageAt = null)
+        val gate = CompletableDeferred<Unit>()
+        val rawChanges = kotlinx.coroutines.flow.MutableSharedFlow<MaskedEmailChange>(extraBufferCapacity = 8)
+        val baseRepo = FakeMaskedEmailRepository(emails = listOf(m1))
+        val gatedRepo = object : com.fastmask.domain.repository.MaskedEmailRepository by baseRepo {
+            override val changes: kotlinx.coroutines.flow.Flow<MaskedEmailChange> = kotlinx.coroutines.flow.flow {
+                rawChanges.collect { change ->
+                    gate.await()
+                    emit(change)
+                }
+            }
+        }
+        val sessionRepo = FakeSessionRepository().apply { signIn("token-a") }
+        val genA = sessionRepo.accountGeneration
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1"))
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(initial = mapOf("m1" to t1.toEpochMilli()))
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = gatedRepo,
+            sessionRepository = sessionRepo,
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = pinnedRepo,
+            watchedMasksRepository = watchedRepo,
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        runCurrent()
+        assertEquals(listOf("m1"), viewModel.uiState.value.emails.map { it.id })
+
+        // Account A emits Destroyed("m1", accountGeneration = genA) while delivery is gated.
+        assertTrue(rawChanges.tryEmit(MaskedEmailChange.Destroyed(id = "m1", accountGeneration = genA)))
+        runCurrent()
+
+        // Switch from Account A to Account B, which also has colliding mask ID "m1" pinned & watched.
+        sessionRepo.signOut()
+        sessionRepo.signIn("token-b")
+        assertTrue(sessionRepo.accountGeneration != genA)
+
+        // Release Account A's buffered Destroyed event after the switch.
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("m1"), viewModel.uiState.value.emails.map { it.id })
+        assertTrue("m1" in pinnedRepo.pinnedIds.value)
+        assertTrue("m1" in watchedRepo.currentWatermarks())
+    }
+
+    @Test
+    fun `rowTapAction starts as OPEN_DETAILS while setting load is delayed`() = runTest {
+        val storedAction = CompletableDeferred<RowTapAction>()
+        val delayedSetting = object : SwipeActionSetting {
+            override val rowTapAction = kotlinx.coroutines.flow.flow { emit(storedAction.await()) }
+            override val swipeStartToEnd = flowOf(SwipeAction.DEFAULT_START_TO_END)
+            override val swipeEndToStart = flowOf(SwipeAction.DEFAULT_END_TO_START)
+            override suspend fun setRowTapAction(action: RowTapAction) = Unit
+            override suspend fun setSwipeStartToEnd(action: SwipeAction) = Unit
+            override suspend fun setSwipeEndToStart(action: SwipeAction) = Unit
+        }
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val viewModel = vm(repo, swipeSetting = delayedSetting)
+        runCurrent()
+
+        assertEquals(RowTapAction.OPEN_DETAILS, viewModel.uiState.value.rowTapAction)
+
+        storedAction.complete(RowTapAction.COPY_EMAIL)
+        advanceUntilIdle()
+        assertEquals(RowTapAction.COPY_EMAIL, viewModel.uiState.value.rowTapAction)
     }
 }

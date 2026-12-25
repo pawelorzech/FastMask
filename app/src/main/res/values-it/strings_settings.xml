@@ -23,7 +23,10 @@
     <string name="settings_quick_access_share_description">Condividi qualsiasi link dal browser a FastMask per precompilare il dominio</string>
     <string name="settings_licenses_title">Licenze open source</string>
     <string name="settings_licenses_description">Caratteri e icone usati in FastMask</string>
-    <string name="settings_swipe_actions_section">Azioni di scorrimento</string>
+    <string name="settings_row_actions_section">Azioni riga</string>
+    <string name="settings_tap_mask">Tocca una maschera</string>
+    <string name="row_action_copy_address">Copia indirizzo</string>
+    <string name="row_action_open_details">Apri dettagli</string>
     <string name="settings_swipe_right">Scorri a destra</string>
     <string name="settings_swipe_left">Scorri a sinistra</string>
     <string name="swipe_action_toggle_state">Attiva/disattiva</string>

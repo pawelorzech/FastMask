@@ -78,6 +78,7 @@ internal fun BoxScope.ListFabAndSortOverlay(
         onOpenMask = chromeActions.onOpenHygieneMask ?: rowActions.onOpen,
         onBulkDisable = { ids -> selectionActions.onBulkDisableMasks?.invoke(ids) },
         onBulkArchive = { ids -> selectionActions.onBulkArchiveMasks?.invoke(ids) },
+        onBulkDelete = { ids -> selectionActions.onBulkDeleteMasks?.invoke(ids) },
         onDismiss = onDismissHygieneSheet,
     )
 }

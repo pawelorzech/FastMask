@@ -396,4 +396,22 @@
     <string name="email_detail_rotate_old_restored">পুরোনো মাস্ক পুনরুদ্ধার হয়েছে</string>
     <string name="email_detail_rotate_error_restore">পুরোনো মাস্ক পুনরুদ্ধার করা যায়নি</string>
     <string name="email_detail_rotate_error_pause_old">পুরোনো মাস্ক বিরতি দেওয়া যায়নি</string>
+    <string name="email_detail_destroy">স্থায়ীভাবে মুছুন</string>
+    <string name="email_detail_destroy_dialog_title">মাস্ক স্থায়ীভাবে মুছবেন?</string>
+    <string name="email_detail_destroy_dialog_message">এই ঠিকানাটি স্থায়ীভাবে সরানো হবে এবং পুনরুদ্ধার করা যাবে না।</string>
+    <string name="email_detail_destroy_confirm">স্থায়ীভাবে মুছুন</string>
+    <string name="email_detail_error_destroy">মাস্ক মোছা যায়নি</string>
+    <string name="email_detail_error_destroy_has_mail">যে মাস্কগুলোতে মেইল এসেছে তা স্থায়ীভাবে মোছা যাবে না। এর বদলে আর্কাইভ করুন।</string>
+    <string name="list_destroyed_snackbar">মাস্ক স্থায়ীভাবে মোছা হয়েছে</string>
+    <string name="list_bulk_delete">মুছুন</string>
+    <string name="list_bulk_destroy_dialog_message">এই ঠিকানাগুলো স্থায়ীভাবে সরানো হবে এবং পুনরুদ্ধার করা যাবে না।</string>
+    <string name="list_bulk_destroy_partial_error">%1$dটি মাস্ক স্থায়ীভাবে মোছা যায়নি।</string>
+    <plurals name="list_bulk_destroy_dialog_title">
+        <item quantity="one">%dটি মাস্ক স্থায়ীভাবে মুছবেন?</item>
+        <item quantity="other">%dটি মাস্ক স্থায়ীভাবে মুছবেন?</item>
+    </plurals>
+    <plurals name="list_bulk_destroyed_snackbar">
+        <item quantity="one">%dটি মাস্ক স্থায়ীভাবে মোছা হয়েছে</item>
+        <item quantity="other">%dটি মাস্ক স্থায়ীভাবে মোছা হয়েছে</item>
+    </plurals>
 </resources>

@@ -16,6 +16,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.SortDirection
 import com.fastmask.domain.model.SwipeAction
@@ -91,10 +92,16 @@ class MaskedEmailListViewModel @Inject constructor(
                 )
             }
         },
-        onDestroyed = { id ->
-            val generation = sessionRepository.accountGeneration
+        onDestroyed = { id, eventGeneration ->
+            val generation = eventGeneration ?: sessionRepository.accountGeneration
+            if (sessionRepository.accountGeneration != generation) return@ListSyncCoordinator
             viewModelScope.launch(QuietWriteFailure) {
-                pinnedMasksRepository.setPinned(id, pinned = false)
+                if (sessionRepository.accountGeneration != generation) return@launch
+                pinnedMasksRepository.setPinned(
+                    id = id,
+                    pinned = false,
+                    expectedGeneration = generation,
+                )
                 watchedMasksRepository.setWatched(
                     id = id,
                     watched = false,
@@ -145,6 +152,11 @@ class MaskedEmailListViewModel @Inject constructor(
     }
 
     private fun observeSwipeActions() {
+        viewModelScope.launch {
+            swipeActionSetting.rowTapAction.collect { action ->
+                _uiState.update { if (it.rowTapAction == action) it else it.copy(rowTapAction = action) }
+            }
+        }
         viewModelScope.launch {
             swipeActionSetting.swipeStartToEnd.collect { action ->
                 _uiState.update { if (it.swipeStartToEnd == action) it else it.copy(swipeStartToEnd = action) }
@@ -399,6 +411,8 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun bulkArchiveMasks(ids: Set<String>) = selectionBulkCoordinator.bulkArchiveMasks(ids)
 
+    fun bulkDestroyMasks(ids: Set<String>) = selectionBulkCoordinator.bulkDestroyMasks(ids)
+
     fun bulkPinSelected() = selectionBulkCoordinator.bulkPinSelected()
 
     fun bulkUnpinSelected() = selectionBulkCoordinator.bulkUnpinSelected()
@@ -515,6 +529,7 @@ data class MaskedEmailListUiState(
     val isBulkUpdating: Boolean = false,
     val pinnedIds: Set<String> = emptySet(),
     val watchedIds: Set<String> = emptySet(),
+    val rowTapAction: RowTapAction = RowTapAction.DEFAULT,
     val swipeStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
     val swipeEndToStart: SwipeAction = SwipeAction.DEFAULT_END_TO_START,
     val appliedSearchQuery: String = "",
@@ -709,6 +724,10 @@ sealed interface MaskedEmailListEvent {
         val previousState: EmailState,
     ) : MaskedEmailListEvent
     data class MasksBulkArchived(val previousStates: Map<String, EmailState>) : MaskedEmailListEvent
+    data class MasksBulkDestroyed(
+        val ids: Set<String>,
+        val failedCount: Int = 0,
+    ) : MaskedEmailListEvent
     data class MasksBulkStateUpdated(
         val targetState: EmailState,
         val previousStates: Map<String, EmailState>,

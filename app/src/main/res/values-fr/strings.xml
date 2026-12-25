@@ -399,4 +399,22 @@
     <string name="email_detail_rotate_old_restored">Ancien masque restauré</string>
     <string name="email_detail_rotate_error_restore">Impossible de restaurer l\'ancien masque</string>
     <string name="email_detail_rotate_error_pause_old">Impossible de mettre l\'ancien masque en pause</string>
+    <string name="email_detail_destroy">Supprimer définitivement</string>
+    <string name="email_detail_destroy_dialog_title">Supprimer le masque définitivement ?</string>
+    <string name="email_detail_destroy_dialog_message">Cette adresse sera supprimée définitivement et ne pourra pas être restaurée.</string>
+    <string name="email_detail_destroy_confirm">Supprimer définitivement</string>
+    <string name="email_detail_error_destroy">Impossible de supprimer le masque</string>
+    <string name="email_detail_error_destroy_has_mail">Les masques ayant reçu des e-mails ne peuvent pas être supprimés définitivement. Archivez-le plutôt.</string>
+    <string name="list_destroyed_snackbar">Masque supprimé définitivement</string>
+    <string name="list_bulk_delete">Supprimer</string>
+    <string name="list_bulk_destroy_dialog_message">Ces adresses seront supprimées définitivement et ne pourront pas être restaurées.</string>
+    <string name="list_bulk_destroy_partial_error">%1$d masques n\'ont pas pu être supprimés définitivement.</string>
+    <plurals name="list_bulk_destroy_dialog_title">
+        <item quantity="one">Supprimer %d masque définitivement ?</item>
+        <item quantity="other">Supprimer %d masques définitivement ?</item>
+    </plurals>
+    <plurals name="list_bulk_destroyed_snackbar">
+        <item quantity="one">%d masque supprimé définitivement</item>
+        <item quantity="other">%d masques supprimés définitivement</item>
+    </plurals>
 </resources>

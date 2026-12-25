@@ -23,7 +23,10 @@
     <string name="settings_quick_access_share_description">แชร์ลิงก์ใดก็ได้จากเบราว์เซอร์ไปยัง FastMask เพื่อกรอกโดเมนล่วงหน้า</string>
     <string name="settings_licenses_title">สัญญาอนุญาตโอเพนซอร์ส</string>
     <string name="settings_licenses_description">ฟอนต์และไอคอนที่ใช้ใน FastMask</string>
-    <string name="settings_swipe_actions_section">การปัด</string>
+    <string name="settings_row_actions_section">การทำงานของแถว</string>
+    <string name="settings_tap_mask">แตะที่มาสก์</string>
+    <string name="row_action_copy_address">คัดลอกที่อยู่</string>
+    <string name="row_action_open_details">เปิดรายละเอียด</string>
     <string name="settings_swipe_right">ปัดขวา</string>
     <string name="settings_swipe_left">ปัดซ้าย</string>
     <string name="swipe_action_toggle_state">สลับเปิด/ปิดใช้งาน</string>

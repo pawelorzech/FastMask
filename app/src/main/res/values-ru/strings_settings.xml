@@ -23,7 +23,10 @@
     <string name="settings_quick_access_share_description">Поделитесь любой ссылкой из браузера в FastMask, чтобы автоматически заполнить домен</string>
     <string name="settings_licenses_title">Лицензии открытого ПО</string>
     <string name="settings_licenses_description">Шрифты и значки, используемые в FastMask</string>
-    <string name="settings_swipe_actions_section">Действия смахивания</string>
+    <string name="settings_row_actions_section">Действия со строкой</string>
+    <string name="settings_tap_mask">Нажатие на маску</string>
+    <string name="row_action_copy_address">Копировать адрес</string>
+    <string name="row_action_open_details">Открыть подробности</string>
     <string name="settings_swipe_right">Смахивание вправо</string>
     <string name="settings_swipe_left">Смахивание влево</string>
     <string name="swipe_action_toggle_state">Переключить вкл./выкл.</string>

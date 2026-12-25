@@ -23,7 +23,10 @@
     <string name="settings_quick_access_share_description">Teile einen Link aus deinem Browser an FastMask, um die Domain vorab auszufüllen</string>
     <string name="settings_licenses_title">Open-Source-Lizenzen</string>
     <string name="settings_licenses_description">In FastMask verwendete Schriften und Symbole</string>
-    <string name="settings_swipe_actions_section">Wischgesten</string>
+    <string name="settings_row_actions_section">Zeilenaktionen</string>
+    <string name="settings_tap_mask">Auf Maske tippen</string>
+    <string name="row_action_copy_address">Adresse kopieren</string>
+    <string name="row_action_open_details">Details öffnen</string>
     <string name="settings_swipe_right">Nach rechts wischen</string>
     <string name="settings_swipe_left">Nach links wischen</string>
     <string name="swipe_action_toggle_state">Aktiv/Aus umschalten</string>
