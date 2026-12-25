@@ -12,6 +12,7 @@ import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.ProFeature
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.WatchInterval
@@ -123,16 +124,21 @@ class SettingsViewModel @Inject constructor(
 
     private data class InteractionsSnapshot(
         val appLockTimeout: AppLockTimeout,
-        val swipeStartToEnd: SwipeAction,
-        val swipeEndToStart: SwipeAction,
+        val rowActions: Triple<RowTapAction, SwipeAction, SwipeAction>,
         val watchInterval: WatchInterval,
         val watchedCount: Int,
     )
 
-    private val interactionsFlow: Flow<InteractionsSnapshot> = combine(
-        appLockSetting.appLockTimeout.onStart { emit(AppLockTimeout.DEFAULT) },
+    private val rowActionsFlow = combine(
+        swipeActionSetting.rowTapAction.onStart { emit(RowTapAction.DEFAULT) },
         swipeActionSetting.swipeStartToEnd.onStart { emit(SwipeAction.DEFAULT_START_TO_END) },
         swipeActionSetting.swipeEndToStart.onStart { emit(SwipeAction.DEFAULT_END_TO_START) },
+        ::Triple,
+    )
+
+    private val interactionsFlow: Flow<InteractionsSnapshot> = combine(
+        appLockSetting.appLockTimeout.onStart { emit(AppLockTimeout.DEFAULT) },
+        rowActionsFlow,
         watchSettings.checkInterval.onStart { emit(WatchInterval.DEFAULT) },
         watchedMasksRepository.watchedIds.map { it.size }.onStart { emit(0) },
         ::InteractionsSnapshot,
@@ -152,8 +158,9 @@ class SettingsViewModel @Inject constructor(
             appLockEnabled = prefs.appLockEnabled,
             appLockTimeout = interactions.appLockTimeout,
             widgetShowAddresses = prefs.widgetShowAddresses,
-            swipeStartToEnd = interactions.swipeStartToEnd,
-            swipeEndToStart = interactions.swipeEndToStart,
+            rowTapAction = interactions.rowActions.first,
+            swipeStartToEnd = interactions.rowActions.second,
+            swipeEndToStart = interactions.rowActions.third,
             watchInterval = interactions.watchInterval,
             watchedCount = interactions.watchedCount,
             crashReportingEnabled = prefs.crashReportingEnabled,
@@ -194,6 +201,7 @@ class SettingsViewModel @Inject constructor(
             SettingsAction.DismissExportConfirmation -> onExportConfirmationDismissed()
             is SettingsAction.SelectLanguage -> writeSetting { languageSetting.set(action.language) }
             is SettingsAction.ToggleWidgetShowAddresses -> onWidgetShowAddressesToggled(action.show)
+            is SettingsAction.SelectRowTapAction -> writeSetting { swipeActionSetting.setRowTapAction(action.action) }
             is SettingsAction.SelectSwipeStartToEnd -> writeSetting { swipeActionSetting.setSwipeStartToEnd(action.action) }
             is SettingsAction.SelectSwipeEndToStart -> writeSetting { swipeActionSetting.setSwipeEndToStart(action.action) }
             is SettingsAction.SelectWatchInterval -> onWatchIntervalSelected(action.interval)
@@ -212,9 +220,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun writeSetting(block: suspend () -> Unit) {
-        viewModelScope.launch(QuietWriteFailure) { block() }
-    }
+    private fun writeSetting(block: suspend () -> Unit) { viewModelScope.launch(QuietWriteFailure) { block() } }
 
     private fun onWidgetShowAddressesToggled(show: Boolean) {
         if (uiState.value.appLockEnabled != false) return
@@ -311,8 +317,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun onNotificationRationaleDismissed() =
-        _localState.update { it.copy(pendingNotificationRationale = null) }
+    private fun onNotificationRationaleDismissed() = _localState.update { it.copy(pendingNotificationRationale = null) }
 
     /** Logout and demo exit share one sign-out: a double tap must not run two. Main thread only. */
     private var signOutInFlight = false
@@ -330,9 +335,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun onProRowClick() {
-        viewModelScope.launch { _events.send(SettingsEvent.OpenPro(source = PRO_SOURCE_SETTINGS)) }
-    }
+    private fun onProRowClick() { viewModelScope.launch { _events.send(SettingsEvent.OpenPro(source = PRO_SOURCE_SETTINGS)) } }
 
     private fun hasPro(feature: ProFeature): Boolean {
         if (proRepository.proStatus.value.isPro) return true
@@ -344,22 +347,20 @@ class SettingsViewModel @Inject constructor(
     private fun onAccentSelected(accent: Accent) {
         // The picker locks Pro seeds, so a tap on one never reaches here without Pro.
         if (accent.isLockedFor(proRepository.proStatus.value.isPro)) return
-        viewModelScope.launch(QuietWriteFailure) { accentSetting.setAccent(accent) }
+        writeSetting { accentSetting.setAccent(accent) }
     }
 
     private fun onAppLockToggled(enabled: Boolean) {
         if (enabled && !hasPro(ProFeature.APP_LOCK)) return
-        viewModelScope.launch(QuietWriteFailure) { appLockSetting.setAppLockEnabled(enabled) }
+        writeSetting { appLockSetting.setAppLockEnabled(enabled) }
     }
 
     private fun onExportClick() {
-        if (!hasPro(ProFeature.EXPORT)) return
-        if (_localState.value.exportInFlight) return
+        if (!hasPro(ProFeature.EXPORT) || _localState.value.exportInFlight) return
         _localState.update { it.copy(showExportConfirmation = true) }
     }
 
-    private fun onExportConfirmationDismissed() =
-        _localState.update { it.copy(showExportConfirmation = false) }
+    private fun onExportConfirmationDismissed() = _localState.update { it.copy(showExportConfirmation = false) }
 
     private fun onExportConfirmed() {
         if (!_localState.value.showExportConfirmation) return

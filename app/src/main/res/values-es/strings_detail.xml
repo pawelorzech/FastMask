@@ -3,4 +3,10 @@
     <string name="email_detail_edit_action">Editar detalles</string>
     <string name="email_detail_edit_stop">Dejar de editar</string>
     <string name="email_detail_no_domain">Sin dominio</string>
+    <string name="email_detail_open_site">Abrir sitio</string>
+    <string name="email_detail_open_site_cd">Abrir %1$s</string>
+    <string name="email_detail_open_domain">Abrir dominio</string>
+    <string name="email_detail_open_url">Abrir URL</string>
+    <string name="action_share">Compartir</string>
+    <string name="email_detail_share_chooser_title">Compartir correo enmascarado</string>
 </resources>

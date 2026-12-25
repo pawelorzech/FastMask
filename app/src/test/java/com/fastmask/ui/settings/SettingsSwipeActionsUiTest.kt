@@ -3,13 +3,16 @@ package com.fastmask.ui.settings
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.testutil.FakeAccentSetting
 import com.fastmask.testutil.FakeAppLockSetting
@@ -85,9 +88,14 @@ class SettingsSwipeActionsUiTest {
             }
         }
 
-        // Defaults are displayed.
-        composeRule.onNodeWithText(string(R.string.settings_swipe_actions_section))
+        // Defaults are displayed under Row actions.
+        composeRule.onNodeWithText(string(R.string.settings_row_actions_section))
             .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_tap_mask))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.row_action_open_details))
             .assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_swipe_right))
             .performScrollTo()
@@ -100,17 +108,29 @@ class SettingsSwipeActionsUiTest {
         composeRule.onNodeWithText(string(R.string.swipe_action_archive))
             .assertIsDisplayed()
 
-        // Remap Swipe right -> Pin / Unpin.
-        composeRule.onNodeWithText(string(R.string.settings_swipe_right)).performClick()
+        // Opt in Tap a mask -> Copy address.
+        composeRule.onNodeWithText(string(R.string.settings_tap_mask)).performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(string(R.string.swipe_action_pin_unpin))
+        composeRule.onNodeWithText(string(R.string.row_action_copy_address))
             .assertIsDisplayed()
             .performClick()
         composeRule.waitForIdle()
 
-        assertEquals(SwipeAction.PIN_UNPIN, swipeSetting.startToEndState.value)
-        assertEquals(listOf(SwipeAction.PIN_UNPIN), swipeSetting.setStartToEndCalls)
-        composeRule.onNodeWithText(string(R.string.swipe_action_pin_unpin)).assertIsDisplayed()
+        assertEquals(RowTapAction.COPY_EMAIL, swipeSetting.rowTapActionState.value)
+        assertEquals(listOf(RowTapAction.COPY_EMAIL), swipeSetting.setRowTapActionCalls)
+        composeRule.onNodeWithText(string(R.string.row_action_copy_address)).assertIsDisplayed()
+
+        // Remap Swipe right -> Copy address.
+        composeRule.onNodeWithText(string(R.string.settings_swipe_right)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText(string(R.string.row_action_copy_address))[1]
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(SwipeAction.COPY, swipeSetting.startToEndState.value)
+        assertEquals(listOf(SwipeAction.COPY), swipeSetting.setStartToEndCalls)
+        composeRule.onAllNodesWithText(string(R.string.row_action_copy_address)).assertCountEquals(2)
 
         // Remap Swipe left -> Off.
         composeRule.onNodeWithText(string(R.string.settings_swipe_left)).performScrollTo().performClick()

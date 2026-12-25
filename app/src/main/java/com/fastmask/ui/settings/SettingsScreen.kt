@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fastmask.BuildConfig
 import com.fastmask.R
+import com.fastmask.core.platform.openAppNotificationSettings
 import com.fastmask.quickmask.QuickAccessPinning
 import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.common.ContentWidth
@@ -252,6 +253,7 @@ internal fun SettingsContent(
                 isPro = state.isPro,
                 accent = state.accent,
                 selectedLanguage = state.selectedLanguage,
+                rowTapAction = state.rowTapAction,
                 swipeStartToEnd = state.swipeStartToEnd,
                 swipeEndToStart = state.swipeEndToStart,
                 snackbarHostState = snackbarHostState,

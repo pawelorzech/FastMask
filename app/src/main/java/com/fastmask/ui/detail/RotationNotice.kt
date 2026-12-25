@@ -20,6 +20,7 @@ data class RotationNotice(
     val oldMaskPauseFailed: Boolean,
     val copied: Boolean,
     val delivery: String = UUID.randomUUID().toString(),
+    val oldWasWatched: Boolean = false,
 ) : Serializable
 
 private const val ROTATION_NOTICE_KEY = "detail_rotation_notice"

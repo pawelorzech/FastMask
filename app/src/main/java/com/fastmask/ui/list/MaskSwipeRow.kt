@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PushPin
@@ -54,12 +55,13 @@ internal fun SwipeableMaskRow(
     onToggleState: ((MaskedEmail) -> Unit)?,
     onRequestArchive: ((MaskedEmail) -> Unit)?,
     modifier: Modifier = Modifier,
+    onCopy: ((MaskedEmail) -> Boolean)? = null,
     isPending: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val swipeAllowed = !selectionMode && !isPending && email.state != EmailState.DELETED
-    val canSwipeStartToEnd = swipeAllowed && swipeStartToEnd.hasHandler(onTogglePin, onToggleState, onRequestArchive)
-    val canSwipeEndToStart = swipeAllowed && swipeEndToStart.hasHandler(onTogglePin, onToggleState, onRequestArchive)
+    val canSwipeStartToEnd = swipeAllowed && swipeStartToEnd.hasHandler(onCopy, onTogglePin, onToggleState, onRequestArchive)
+    val canSwipeEndToStart = swipeAllowed && swipeEndToStart.hasHandler(onCopy, onTogglePin, onToggleState, onRequestArchive)
 
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -100,6 +102,7 @@ internal fun SwipeableMaskRow(
             dismissState.snapTo(SwipeToDismissBoxValue.Settled)
             action?.invoke(
                 email = email,
+                onCopy = onCopy,
                 onTogglePin = onTogglePin,
                 onToggleState = onToggleState,
                 onRequestArchive = onRequestArchive,
@@ -161,6 +164,11 @@ private fun SwipeActionBackground(
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
             if (isPinned) Icons.Outlined.PushPin else Icons.Filled.PushPin
         }
+        SwipeAction.COPY -> {
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+            Icons.Filled.ContentCopy
+        }
         SwipeAction.ARCHIVE -> {
             containerColor = MaterialTheme.colorScheme.errorContainer
             contentColor = MaterialTheme.colorScheme.onErrorContainer
@@ -175,6 +183,7 @@ private fun SwipeActionBackground(
         SwipeAction.PIN_UNPIN -> stringResource(
             if (isPinned) R.string.action_unpin else R.string.action_pin,
         )
+        SwipeAction.COPY -> stringResource(R.string.list_copy_action)
         SwipeAction.ARCHIVE -> stringResource(R.string.swipe_action_archive)
         SwipeAction.NONE -> return
     }
@@ -210,18 +219,21 @@ private fun SwipeActionBackground(
 }
 
 private fun SwipeAction.hasHandler(
+    onCopy: ((MaskedEmail) -> Boolean)?,
     onTogglePin: ((MaskedEmail) -> Unit)?,
     onToggleState: ((MaskedEmail) -> Unit)?,
     onRequestArchive: ((MaskedEmail) -> Unit)?,
 ): Boolean = when (this) {
     SwipeAction.TOGGLE_STATE -> onToggleState != null
     SwipeAction.PIN_UNPIN -> onTogglePin != null
+    SwipeAction.COPY -> onCopy != null
     SwipeAction.ARCHIVE -> onRequestArchive != null
     SwipeAction.NONE -> false
 }
 
 private fun SwipeAction.invoke(
     email: MaskedEmail,
+    onCopy: ((MaskedEmail) -> Boolean)?,
     onTogglePin: ((MaskedEmail) -> Unit)?,
     onToggleState: ((MaskedEmail) -> Unit)?,
     onRequestArchive: ((MaskedEmail) -> Unit)?,
@@ -229,6 +241,7 @@ private fun SwipeAction.invoke(
     when (this) {
         SwipeAction.TOGGLE_STATE -> onToggleState?.invoke(email)
         SwipeAction.PIN_UNPIN -> onTogglePin?.invoke(email)
+        SwipeAction.COPY -> onCopy?.invoke(email)
         SwipeAction.ARCHIVE -> onRequestArchive?.invoke(email)
         SwipeAction.NONE -> Unit
     }

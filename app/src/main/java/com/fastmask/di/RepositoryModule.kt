@@ -26,6 +26,7 @@ import com.fastmask.domain.repository.WatchSettings
 import com.fastmask.domain.repository.WatchedMaskAlertNotifier
 import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.domain.repository.WatchedMasksRepository
+import com.fastmask.domain.repository.WidgetPreviewStore
 import com.fastmask.domain.repository.WidgetSetting
 import com.fastmask.watch.WatchedMaskNotifier
 import com.fastmask.watch.WorkManagerWatchedMaskSyncScheduler
@@ -58,6 +59,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindWidgetSetting(impl: SettingsDataStore): WidgetSetting
+
+    @Binds
+    abstract fun bindWidgetPreviewStore(impl: SettingsDataStore): WidgetPreviewStore
 
     @Binds
     abstract fun bindSwipeActionSetting(impl: SettingsDataStore): SwipeActionSetting

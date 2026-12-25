@@ -16,6 +16,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.SortDirection
 import com.fastmask.domain.model.SwipeAction
@@ -31,6 +32,7 @@ import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -145,6 +147,11 @@ class MaskedEmailListViewModel @Inject constructor(
 
     private fun observeSwipeActions() {
         viewModelScope.launch {
+            swipeActionSetting.rowTapAction.collect { action ->
+                _uiState.update { if (it.rowTapAction == action) it else it.copy(rowTapAction = action) }
+            }
+        }
+        viewModelScope.launch {
             swipeActionSetting.swipeStartToEnd.collect { action ->
                 _uiState.update { if (it.swipeStartToEnd == action) it else it.copy(swipeStartToEnd = action) }
             }
@@ -194,6 +201,21 @@ class MaskedEmailListViewModel @Inject constructor(
         clearMutationError()
         viewModelScope.launch {
             runRestoreMutation(id, restoreTo)
+        }
+    }
+
+    /** Holds [id]'s mutation lock until cancelled, waiting first for any mutation already running on it. */
+    suspend fun holdWhile(id: String): Nothing {
+        while (!pendingMutations.tryAcquire(id)) {
+            uiState.first { id !in it.pendingMutationIds }
+        }
+        try {
+            awaitCancellation()
+        } finally {
+            val restoreTo = pendingMutations.finishOrHandoff(id) { true }
+            if (restoreTo != null) {
+                viewModelScope.launch { runRestoreMutation(id, restoreTo) }
+            }
         }
     }
 
@@ -499,6 +521,7 @@ data class MaskedEmailListUiState(
     val isBulkUpdating: Boolean = false,
     val pinnedIds: Set<String> = emptySet(),
     val watchedIds: Set<String> = emptySet(),
+    val rowTapAction: RowTapAction = RowTapAction.DEFAULT,
     val swipeStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
     val swipeEndToStart: SwipeAction = SwipeAction.DEFAULT_END_TO_START,
     val appliedSearchQuery: String = "",

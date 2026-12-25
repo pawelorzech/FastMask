@@ -23,7 +23,10 @@
     <string name="settings_quick_access_share_description">Chia sẻ bất kỳ liên kết nào từ trình duyệt tới FastMask để điền sẵn tên miền</string>
     <string name="settings_licenses_title">Giấy phép mã nguồn mở</string>
     <string name="settings_licenses_description">Phông chữ và biểu tượng dùng trong FastMask</string>
-    <string name="settings_swipe_actions_section">Thao tác vuốt</string>
+    <string name="settings_row_actions_section">Thao tác hàng</string>
+    <string name="settings_tap_mask">Chạm vào mặt nạ</string>
+    <string name="row_action_copy_address">Sao chép địa chỉ</string>
+    <string name="row_action_open_details">Mở chi tiết</string>
     <string name="settings_swipe_right">Vuốt sang phải</string>
     <string name="settings_swipe_left">Vuốt sang trái</string>
     <string name="swipe_action_toggle_state">Bật/tắt trạng thái</string>

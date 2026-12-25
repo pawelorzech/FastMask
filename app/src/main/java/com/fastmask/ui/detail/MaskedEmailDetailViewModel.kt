@@ -32,6 +32,7 @@ import com.fastmask.ui.routes.NavRoutes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -202,8 +203,8 @@ class MaskedEmailDetailViewModel @Inject constructor(
             return
         }
         val sameSavedId = savedStateHandle.get<String>(NavRoutes.ARG_EMAIL_ID) == newEmailId
+        val sameMask = newEmailId == currentEmailId
         currentEmailId = newEmailId
-        currentEmailIdFlow.value = newEmailId
         generation++
         lastFailedOperation = null
         savedStateHandle[NavRoutes.ARG_EMAIL_ID] = newEmailId
@@ -218,6 +219,9 @@ class MaskedEmailDetailViewModel @Inject constructor(
             canPostWatchAlerts = notificationStatus.canPostWatchAlerts,
             watchChannelMuted = notificationStatus.canPost && !notificationStatus.watchChannelEnabled,
             watchInterval = previous.watchInterval,
+            // Reopening the same mask after a failed load emits no new id, so nothing would restore these.
+            isPinned = sameMask && previous.isPinned,
+            isWatched = sameMask && previous.isWatched,
             email = peeked,
             isLoading = peeked == null,
             editedDescription = if (sameSavedId) {
@@ -236,6 +240,9 @@ class MaskedEmailDetailViewModel @Inject constructor(
                 peeked?.url.orEmpty()
             },
         )
+        // Published after the state above: an immediate collector would otherwise have its
+        // pinned and watched values for the new mask overwritten by the fresh state.
+        currentEmailIdFlow.value = newEmailId
         loadEmail(resetEdits = true)
     }
 
@@ -829,11 +836,6 @@ class MaskedEmailDetailViewModel @Inject constructor(
                                 lastMessageAt = created.lastMessageAt,
                                 expectedGeneration = accountGeneration,
                             )
-                            watchedMasksRepository.setWatched(
-                                id = oldId,
-                                watched = false,
-                                expectedGeneration = accountGeneration,
-                            )
                         }
                     }
 
@@ -847,6 +849,8 @@ class MaskedEmailDetailViewModel @Inject constructor(
                         oldMaskPaused = pauseResult.isSuccess
                         oldMaskPauseFailed = pauseResult.isFailure
                     }
+                    // A mask that still receives mail stays watched.
+                    if (wasWatched && oldMaskPaused) unwatchOldMask(oldId, accountGeneration)
 
                     if (targetId == currentEmailId && requestGeneration == generation) {
                         _uiState.update { it.copy(rotation = RotateMaskUiState()) }
@@ -858,6 +862,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
                                 oldPreviousState = oldPreviousState,
                                 oldMaskPaused = oldMaskPaused,
                                 oldMaskPauseFailed = oldMaskPauseFailed,
+                                oldWasWatched = wasWatched,
                             ),
                         )
                     }
@@ -891,15 +896,37 @@ class MaskedEmailDetailViewModel @Inject constructor(
         }
     }
 
-    fun undoRotatePause(oldEmailId: String, previousState: EmailState) {
+    private suspend fun unwatchOldMask(oldEmailId: String, accountGeneration: Long) {
+        runSuspendCatching {
+            watchedMasksRepository.setWatched(
+                id = oldEmailId,
+                watched = false,
+                expectedGeneration = accountGeneration,
+            )
+        }
+    }
+
+    fun undoRotatePause(oldEmailId: String, previousState: EmailState, restoreWatch: Boolean = false) {
         if (oldEmailId.isBlank() || !inFlightOldMaskUpdates.add(oldEmailId)) return
+        val accountGeneration = sessionRepository.accountGeneration
         viewModelScope.launch {
             try {
                 maskedEmailRepository.updateMaskedEmail(
                     oldEmailId,
                     UpdateMaskedEmailParams(state = previousState),
                 ).fold(
-                    onSuccess = {
+                    onSuccess = { restored ->
+                        if (restoreWatch) {
+                            runSuspendCatching {
+                                watchedMasksRepository.setWatched(
+                                    id = oldEmailId,
+                                    watched = true,
+                                    lastMessageAt = restored?.lastMessageAt
+                                        ?: maskedEmailRepository.peekMaskedEmail(oldEmailId)?.lastMessageAt,
+                                    expectedGeneration = accountGeneration,
+                                )
+                            }
+                        }
                         _events.send(MaskedEmailDetailEvent.OldMaskRestored)
                     },
                     onFailure = {
@@ -914,6 +941,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
 
     fun retryPauseOldMask(oldEmailId: String, previousState: EmailState) {
         if (oldEmailId.isBlank() || !inFlightOldMaskUpdates.add(oldEmailId)) return
+        val accountGeneration = sessionRepository.accountGeneration
         viewModelScope.launch {
             try {
                 maskedEmailRepository.updateMaskedEmail(
@@ -921,7 +949,13 @@ class MaskedEmailDetailViewModel @Inject constructor(
                     UpdateMaskedEmailParams(state = EmailState.DISABLED),
                 ).fold(
                     onSuccess = {
-                        _events.send(MaskedEmailDetailEvent.OldMaskPaused(oldEmailId, previousState))
+                        val wasWatched = !sessionRepository.session.value.isDemo &&
+                            runSuspendCatching { oldEmailId in watchedMasksRepository.watchedIds.first() }
+                                .getOrDefault(false)
+                        if (wasWatched) unwatchOldMask(oldEmailId, accountGeneration)
+                        _events.send(
+                            MaskedEmailDetailEvent.OldMaskPaused(oldEmailId, previousState, wasWatched),
+                        )
                     },
                     onFailure = {
                         _events.send(MaskedEmailDetailEvent.OldMaskPauseFailed(oldEmailId, previousState))
@@ -1014,10 +1048,15 @@ sealed class MaskedEmailDetailEvent {
         val oldPreviousState: EmailState,
         val oldMaskPaused: Boolean,
         val oldMaskPauseFailed: Boolean,
+        val oldWasWatched: Boolean = false,
     ) : MaskedEmailDetailEvent()
     data object OldMaskRestored : MaskedEmailDetailEvent()
     data object OldMaskRestoreFailed : MaskedEmailDetailEvent()
-    data class OldMaskPaused(val oldEmailId: String, val previousState: EmailState) : MaskedEmailDetailEvent()
+    data class OldMaskPaused(
+        val oldEmailId: String,
+        val previousState: EmailState,
+        val oldWasWatched: Boolean = false,
+    ) : MaskedEmailDetailEvent()
     data class OldMaskPauseFailed(val oldEmailId: String, val previousState: EmailState) : MaskedEmailDetailEvent()
 }
 
