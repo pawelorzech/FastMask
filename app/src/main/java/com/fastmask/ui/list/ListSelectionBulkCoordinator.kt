@@ -188,16 +188,14 @@ internal class ListSelectionBulkCoordinator(
 
     private fun unwatchMasks(ids: Collection<String>, expectedGeneration: Long) {
         if (ids.isEmpty()) return
+        val idSet = if (ids is Set<String>) ids else ids.toSet()
         scope.launch(QuietWriteFailure) {
-            for (id in ids) {
-                if (currentAccountGeneration() != expectedGeneration) return@launch
-                runSuspendCatching {
-                    watchedMasksRepository.setWatched(
-                        id = id,
-                        watched = false,
-                        expectedGeneration = expectedGeneration,
-                    )
-                }
+            if (currentAccountGeneration() != expectedGeneration) return@launch
+            runSuspendCatching {
+                watchedMasksRepository.unwatchAll(
+                    ids = idSet,
+                    expectedGeneration = expectedGeneration,
+                )
             }
         }
     }
@@ -214,7 +212,7 @@ internal class ListSelectionBulkCoordinator(
                     onHandoffRestore(id, targetState)
                 }.getOrDefault(false)
                 if (unwatchOnFailure && !restored) {
-                    unwatchMasks(listOf(id), expectedGeneration)
+                    unwatchMasks(setOf(id), expectedGeneration)
                 }
             }
         }

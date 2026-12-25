@@ -77,15 +77,55 @@ class WatchedMasksStore internal constructor(
     ): Map<String, Long> {
         var result: Map<String, Long> = emptyMap()
         dataStore.edit { prefs ->
+            if (!watched) {
+                if (prefs[ownerKey] != owner) {
+                    result = emptyMap()
+                    return@edit
+                }
+                val existing = decodeWatermarks(prefs[watermarksJsonKey])
+                if (existing.isEmpty() || id !in existing) {
+                    result = existing
+                    return@edit
+                }
+                val updated = LinkedHashMap(existing)
+                updated.remove(id)
+                writeOwnerMap(prefs, owner, updated)
+                result = updated.toMap()
+                return@edit
+            }
             val existing = existingForOwner(prefs, owner)
             val updated = LinkedHashMap(existing)
-            if (watched) {
-                updated[id] = existing[id]?.let { maxOf(it, watermarkEpochMs) } ?: watermarkEpochMs
-            } else {
+            updated[id] = existing[id]?.let { maxOf(it, watermarkEpochMs) } ?: watermarkEpochMs
+            writeOwnerMap(prefs, owner, updated)
+            result = updated.toMap()
+        }
+        return result
+    }
+
+    suspend fun unwatchAll(
+        owner: String,
+        ids: Set<String>,
+    ): WatchStoreUnwatchResult {
+        if (ids.isEmpty()) {
+            return WatchStoreUnwatchResult(changed = false, remaining = emptyMap())
+        }
+        var result = WatchStoreUnwatchResult(changed = false, remaining = emptyMap())
+        dataStore.edit { prefs ->
+            if (prefs[ownerKey] != owner) {
+                result = WatchStoreUnwatchResult(changed = false, remaining = emptyMap())
+                return@edit
+            }
+            val existing = decodeWatermarks(prefs[watermarksJsonKey])
+            if (existing.isEmpty() || ids.none { it in existing }) {
+                result = WatchStoreUnwatchResult(changed = false, remaining = existing)
+                return@edit
+            }
+            val updated = LinkedHashMap(existing)
+            for (id in ids) {
                 updated.remove(id)
             }
             writeOwnerMap(prefs, owner, updated)
-            result = updated.toMap()
+            result = WatchStoreUnwatchResult(changed = true, remaining = updated.toMap())
         }
         return result
     }
@@ -218,4 +258,9 @@ data class WatchStoreUpdateResult(
     val applied: Boolean,
     val remaining: Map<String, Long>,
     val claimedIds: Set<String>,
+)
+
+data class WatchStoreUnwatchResult(
+    val changed: Boolean,
+    val remaining: Map<String, Long>,
 )

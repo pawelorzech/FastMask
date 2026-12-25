@@ -30,12 +30,15 @@ class FakeWatchedMasksRepository(
 
     var toggleCalls = 0
     var setCalls = 0
+    var unwatchAllCalls = 0
     var clearCalls = 0
     var pruneCalls = 0
     var updateWatermarksAndPruneCalls = 0
     var lastUpdatedWatermarks: Map<String, Long>? = null
     var lastPrunedValidIds: Set<String>? = null
+    var lastUnwatchedIds: Set<String>? = null
     var beforeSetWatched: (suspend (id: String, watched: Boolean) -> Unit)? = null
+    var beforeUnwatchAll: (suspend (ids: Set<String>) -> Unit)? = null
 
     fun switchAccount(
         newOwner: String?,
@@ -73,6 +76,20 @@ class FakeWatchedMasksRepository(
         state.update { current ->
             if (watched) current + (id to (lastMessageAt?.toEpochMilli() ?: -1L))
             else current - id
+        }
+    }
+
+    override suspend fun unwatchAll(
+        ids: Set<String>,
+        expectedGeneration: Long?,
+    ) {
+        if (ids.isEmpty()) return
+        if (expectedGeneration != null && expectedGeneration != currentGeneration) return
+        beforeUnwatchAll?.invoke(ids)
+        unwatchAllCalls++
+        lastUnwatchedIds = ids
+        state.update { current ->
+            if (current.isEmpty() || ids.none { it in current }) current else current - ids
         }
     }
 

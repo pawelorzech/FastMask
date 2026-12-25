@@ -49,6 +49,10 @@ interface WatchedMasksRepository {
         lastMessageAt: Instant? = null,
         expectedGeneration: Long? = null,
     )
+    suspend fun unwatchAll(
+        ids: Set<String>,
+        expectedGeneration: Long? = null,
+    )
     suspend fun toggleWatched(
         id: String,
         lastMessageAt: Instant? = null,
