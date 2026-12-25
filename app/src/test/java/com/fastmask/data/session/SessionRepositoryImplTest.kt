@@ -8,6 +8,7 @@ import com.fastmask.data.local.PinnedMasksStore
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.domain.error.AuthRejectedException
+import com.fastmask.domain.model.AccountOnboardingState
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.ExportOutcome
@@ -39,6 +40,7 @@ class SessionRepositoryImplTest {
 
     private var hasToken = false
     private var storedDemo = false
+    private var storedOnboarding = AccountOnboardingState()
 
     private val tokenStorage = mockk<TokenStorage> {
         every { hasToken() } answers { hasToken }
@@ -55,6 +57,19 @@ class SessionRepositoryImplTest {
         coEvery { endDemo() } answers { storedDemo = false }
         every { tutorialCompleted } returns flowOf(false)
         coJustRun { completeTutorial() }
+        every { accountOnboarding } answers { flowOf(storedOnboarding) }
+        coEvery { markQuickAccessPromptShown() } answers {
+            storedOnboarding = storedOnboarding.copy(quickAccessPromptShown = true)
+        }
+        coEvery { setWorkflowTipIndex(any()) } answers {
+            storedOnboarding = storedOnboarding.copy(tipIndex = firstArg<Int>().coerceAtLeast(0))
+        }
+        coEvery { dismissWorkflowTips() } answers {
+            storedOnboarding = storedOnboarding.copy(tipsDismissed = true)
+        }
+        coEvery { resetAccountOnboarding() } answers {
+            storedOnboarding = AccountOnboardingState()
+        }
     }
     private val maskCache = mockk<MaskedEmailCache>(relaxed = true)
     private val pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true)
@@ -391,5 +406,51 @@ class SessionRepositoryImplTest {
         assertEquals(1, watchedMaskSyncScheduler.cancelCalls)
         assertEquals(1, watchedMaskAlertNotifier.cancelAllCalls)
         assertTrue(repository.accountGeneration > genBefore)
+    }
+
+    @Test
+    fun `loads persisted account onboarding state when signed in`() = runTest {
+        hasToken = true
+        storedOnboarding = AccountOnboardingState(
+            quickAccessPromptShown = true,
+            tipIndex = 2,
+            tipsDismissed = true,
+        )
+        val repository = repository()
+
+        assertEquals(Session.ACCOUNT, repository.current())
+        assertEquals(storedOnboarding, repository.accountOnboarding.value)
+    }
+
+    @Test
+    fun `updates persist account onboarding state and only explicit sign out resets it`() = runTest {
+        hasToken = true
+        val repository = repository()
+        assertEquals(Session.ACCOUNT, repository.current())
+
+        repository.markQuickAccessPromptShown()
+        repository.setWorkflowTipIndex(4)
+        repository.dismissWorkflowTips()
+
+        val expected = AccountOnboardingState(
+            quickAccessPromptShown = true,
+            tipIndex = 4,
+            tipsDismissed = true,
+        )
+        assertEquals(expected, repository.accountOnboarding.value)
+        assertEquals(expected, storedOnboarding)
+
+        // Entering demo does not reset persisted signed-in onboarding flags.
+        repository.enterDemo()
+        assertEquals(expected, storedOnboarding)
+
+        // Re-signing in preserves persisted onboarding flags.
+        assertTrue(repository.signIn("fmu1-account-a").isSuccess)
+        assertEquals(expected, repository.accountOnboarding.value)
+
+        // Explicit sign-out resets onboarding flags.
+        repository.signOut()
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+        assertEquals(AccountOnboardingState(), storedOnboarding)
     }
 }

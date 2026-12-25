@@ -9,6 +9,7 @@ import com.fastmask.data.local.PinnedMasksStore
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.local.WatchedMasksStore
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
+import com.fastmask.domain.model.AccountOnboardingState
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SessionSnapshot
@@ -54,6 +55,9 @@ class SessionRepositoryImpl @Inject constructor(
     private val _tutorialCompleted = MutableStateFlow(true)
     override val tutorialCompleted: StateFlow<Boolean> = _tutorialCompleted.asStateFlow()
 
+    private val _accountOnboarding = MutableStateFlow(AccountOnboardingState())
+    override val accountOnboarding: StateFlow<AccountOnboardingState> = _accountOnboarding.asStateFlow()
+
     override suspend fun current(): Session = currentSnapshot().session
 
     override suspend fun currentSnapshot(): SessionSnapshot = mutex.withLock {
@@ -98,7 +102,11 @@ class SessionRepositoryImpl @Inject constructor(
                 .getOrDefault(true)
             Session.DEMO
         }
-        tokenStorage.hasToken() -> Session.ACCOUNT
+        tokenStorage.hasToken() -> {
+            _accountOnboarding.value = runSuspendCatching { store.accountOnboarding.first() }
+                .getOrDefault(AccountOnboardingState())
+            Session.ACCOUNT
+        }
         else -> Session.SIGNED_OUT
     }
 
@@ -116,6 +124,8 @@ class SessionRepositoryImpl @Inject constructor(
                 // A real account ends any demo: read() checks the demo first, so a
                 // leftover DEMO mode would boot the next cold start into it.
                 store.endDemo()
+                _accountOnboarding.value = runSuspendCatching { store.accountOnboarding.first() }
+                    .getOrDefault(AccountOnboardingState())
                 publish(Session.ACCOUNT)
             }
         }.onFailure { if (it is CancellationException) throw it }
@@ -140,7 +150,9 @@ class SessionRepositoryImpl @Inject constructor(
             tokenStorage.clearToken()
             clearAccountData()
             store.endDemo()
+            runSuspendCatching { store.resetAccountOnboarding() }
             _tutorialCompleted.value = false
+            _accountOnboarding.value = AccountOnboardingState()
             publish(Session.SIGNED_OUT)
         }
     }
@@ -148,6 +160,22 @@ class SessionRepositoryImpl @Inject constructor(
     override suspend fun completeTutorial() = mutex.withLock {
         store.completeTutorial()
         _tutorialCompleted.value = true
+    }
+
+    override suspend fun markQuickAccessPromptShown() = mutex.withLock {
+        store.markQuickAccessPromptShown()
+        _accountOnboarding.value = _accountOnboarding.value.copy(quickAccessPromptShown = true)
+    }
+
+    override suspend fun setWorkflowTipIndex(index: Int) = mutex.withLock {
+        val clamped = index.coerceAtLeast(0)
+        store.setWorkflowTipIndex(clamped)
+        _accountOnboarding.value = _accountOnboarding.value.copy(tipIndex = clamped)
+    }
+
+    override suspend fun dismissWorkflowTips() = mutex.withLock {
+        store.dismissWorkflowTips()
+        _accountOnboarding.value = _accountOnboarding.value.copy(tipsDismissed = true)
     }
 
     // The offline snapshot, CSV exports, and pinned IDs belong to the account

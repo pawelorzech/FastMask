@@ -42,12 +42,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.fastmask.domain.model.AccountOnboardingState
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.Session
 import com.fastmask.quickmask.QuickMaskPostUnlockState
 import com.fastmask.ui.common.isCompactHeight
 import com.fastmask.ui.components.DemoBanner
 import com.fastmask.ui.components.MaskPresentationDialog
+import com.fastmask.ui.routes.SettingsSectionFocus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,6 +63,7 @@ fun MaskedEmailListScreen(
     onNavigateToSettings: () -> Unit,
     onSignInFromBanner: () -> Unit,
     onReauthenticate: () -> Unit,
+    onNavigateToSettingsSection: (SettingsSectionFocus) -> Unit = { onNavigateToSettings() },
     pendingResult: ListResult? = null,
     onResultConsumed: (ListResult) -> Unit = {},
     quickMaskPostUnlockState: QuickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
@@ -76,6 +80,7 @@ fun MaskedEmailListScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val session by viewModel.session.collectAsStateWithLifecycle()
     val tutorialCompleted by viewModel.tutorialCompleted.collectAsStateWithLifecycle()
+    val accountOnboarding by viewModel.accountOnboarding.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     val hygieneSnackbarHostState = remember { SnackbarHostState() }
@@ -84,9 +89,15 @@ fun MaskedEmailListScreen(
     val localSearchFocus = remember { FocusRequester() }
     val effectiveSearchFocus = searchFocusRequester ?: localSearchFocus
 
+    val currentOnNavigateToSettingsSection by rememberUpdatedState(onNavigateToSettingsSection)
+    val onNavigateToQuickAccess = remember {
+        { currentOnNavigateToSettingsSection(SettingsSectionFocus.QUICK_ACCESS) }
+    }
     val snackbarCoordinator = rememberListSnackbarCoordinator(
         viewModel = viewModel,
         uiState = uiState,
+        session = session,
+        accountOnboarding = accountOnboarding,
         snackbarHostState = snackbarHostState,
         hygieneSnackbarHostState = hygieneSnackbarHostState,
         hygieneSheetVisible = uiState.hygieneSheetVisible,
@@ -95,6 +106,7 @@ fun MaskedEmailListScreen(
         onResultConsumed = onResultConsumed,
         quickMaskPostUnlockState = quickMaskPostUnlockState,
         onQuickMaskPostUnlockStateConsumed = onQuickMaskPostUnlockStateConsumed,
+        onNavigateToQuickAccess = onNavigateToQuickAccess,
         onRandomCreated = onRandomCreated,
         onMaskArchived = onMaskArchived,
         onMasksArchived = onMasksArchived,
@@ -188,6 +200,44 @@ fun MaskedEmailListScreen(
             }
         }
     }
+    val onNextWorkflowTip = remember(viewModel) { { viewModel.nextWorkflowTip() } }
+    val onDismissWorkflowTips = remember(viewModel) { viewModel::dismissWorkflowTips }
+    val showWorkflowTip = shouldShowWorkflowTip(
+        session = session,
+        accountOnboarding = accountOnboarding,
+        isSelectionMode = uiState.isSelectionMode,
+    )
+    val currentTip = WorkflowTip.at(accountOnboarding.tipIndex)
+    val presentableMask = remember(uiState.filteredEmails, uiState.emails) {
+        uiState.filteredEmails.firstOrNull() ?: uiState.emails.firstOrNull()
+    }
+    val workflowTipCard: @Composable () -> Unit = {
+        if (showWorkflowTip) {
+            val tipAction: (() -> Unit)? = when (currentTip) {
+                WorkflowTip.QUICK_ACCESS,
+                WorkflowTip.SHARE_TO_FASTMASK,
+                -> {
+                    { currentOnNavigateToSettingsSection(SettingsSectionFocus.QUICK_ACCESS) }
+                }
+                WorkflowTip.SWIPE_ACTIONS -> {
+                    { currentOnNavigateToSettingsSection(SettingsSectionFocus.APPEARANCE) }
+                }
+                WorkflowTip.HYGIENE_AUDIT -> onOpenHygieneSheet
+                WorkflowTip.WATCH_ALERTS -> {
+                    { currentOnNavigateToSettingsSection(SettingsSectionFocus.WATCH_ALERTS) }
+                }
+                WorkflowTip.QR_PRESENTATION -> presentableMask?.let { mask -> { onRowPresent(mask) } }
+            }
+            WorkflowTipCard(
+                tip = currentTip,
+                stepNumber = currentTip.ordinal + 1,
+                totalSteps = WorkflowTip.entries.size,
+                onActionClick = tipAction,
+                onNextTip = onNextWorkflowTip,
+                onDismiss = onDismissWorkflowTips,
+            )
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -263,6 +313,7 @@ fun MaskedEmailListScreen(
                 onTutorialBounds = onTutorialBounds,
             ),
             demoBanner = demoBanner,
+            workflowTipCard = workflowTipCard,
             // The scrim blocks touch but not screen readers: hide the subtree from TalkBack while the tutorial is up.
             modifier = if (dialogsAndTutorial.showTutorial) Modifier.clearAndSetSemantics { } else Modifier,
         )
@@ -300,6 +351,7 @@ internal fun MaskedEmailListContent(
     selectionActions: ListSelectionActions = ListSelectionActions(),
     chromeActions: ListChromeActions = ListChromeActions(),
     demoBanner: @Composable () -> Unit = {},
+    workflowTipCard: @Composable () -> Unit = {},
 ) {
     // Phones in landscape: a large collapsing bar plus pinned search and filters
     // left ~30% of the height for the list. There the bar is the small one and
@@ -389,6 +441,7 @@ internal fun MaskedEmailListContent(
                         rowActions = rowActions,
                         chromeActions = chromeActions,
                         demoBanner = demoBanner,
+                        workflowTipCard = workflowTipCard,
                     )
                 }
                 if (displayOptions.isCreatingQuickMask) {
@@ -417,6 +470,14 @@ internal fun MaskedEmailListContent(
         )
     }
 }
+
+internal fun shouldShowWorkflowTip(
+    session: Session,
+    accountOnboarding: AccountOnboardingState,
+    isSelectionMode: Boolean,
+): Boolean = session == Session.ACCOUNT &&
+    !accountOnboarding.tipsDismissed &&
+    !isSelectionMode
 
 /** Settle margin so the on-resume refetch does not start mid screen transition. */
 private const val RESUME_REFRESH_DELAY_MS = 250L

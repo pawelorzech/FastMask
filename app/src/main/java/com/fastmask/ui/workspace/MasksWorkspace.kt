@@ -80,6 +80,7 @@ import com.fastmask.ui.detail.MaskedEmailDetailViewModel
 import com.fastmask.ui.list.ListResult
 import com.fastmask.ui.list.MaskedEmailListScreen
 import com.fastmask.ui.list.MaskedEmailListViewModel
+import com.fastmask.ui.routes.SettingsSectionFocus
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -92,6 +93,7 @@ fun MasksWorkspace(
     onNavigateToSettings: () -> Unit,
     onSignInFromBanner: () -> Unit,
     onReauthenticate: () -> Unit,
+    onNavigateToSettingsSection: (SettingsSectionFocus) -> Unit = { onNavigateToSettings() },
     externalPendingResult: ListResult? = null,
     onExternalResultConsumed: (ListResult) -> Unit = {},
     externalPendingDetailId: String? = null,
@@ -355,6 +357,7 @@ fun MasksWorkspace(
                     onNavigateToCreateForQuery = { query -> openCreate(query) },
                     onNavigateToDetail = { selectEmail(it) },
                     onNavigateToSettings = onNavigateToSettings,
+                    onNavigateToSettingsSection = onNavigateToSettingsSection,
                     onSignInFromBanner = onSignInFromBanner,
                     onReauthenticate = onReauthenticate,
                     pendingResult = workspacePendingResult,

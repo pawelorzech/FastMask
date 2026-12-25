@@ -46,4 +46,26 @@
     <string name="list_hygiene_open_mask_cd">打开 %1$s</string>
     <string name="list_hygiene_selected_state">已选择</string>
     <string name="list_hygiene_not_selected_state">未选择</string>
+    <string name="list_quick_access_action">快速访问</string>
+    <string name="list_tip_next">下一条提示</string>
+    <string name="list_tip_dismiss_cd">关闭提示</string>
+    <string name="list_tip_step_indicator">%1$d / %2$d</string>
+    <string name="list_tip_quick_access_title">更快捷地创建掩码</string>
+    <string name="list_tip_quick_access_body">添加快捷设置磁贴、应用快捷方式或主屏幕小部件，一键生成新掩码。</string>
+    <string name="list_tip_quick_access_action">去设置</string>
+    <string name="list_tip_share_title">分享网站到 FastMask</string>
+    <string name="list_tip_share_body">在任意浏览器或应用中使用 Android 分享菜单，为该网站自动预填掩码。</string>
+    <string name="list_tip_share_action">了解更多</string>
+    <string name="list_tip_swipe_title">滑动列表项快速操作</string>
+    <string name="list_tip_swipe_body">左右滑动任意掩码即可切换状态、置顶或归档，并可在设置中自定义方向。</string>
+    <string name="list_tip_swipe_action">自定义</string>
+    <string name="list_tip_hygiene_title">检查未使用的掩码</string>
+    <string name="list_tip_hygiene_body">运行掩码清理检查，找出待用、未标记、重复或长期休眠的掩码。</string>
+    <string name="list_tip_hygiene_action">立即检查</string>
+    <string name="list_tip_watch_title">关注首封来信</string>
+    <string name="list_tip_watch_body">在掩码详情页开启关注，当有新邮件到达时及时接收提醒。</string>
+    <string name="list_tip_watch_action">去配置</string>
+    <string name="list_tip_qr_title">当面分享地址</string>
+    <string name="list_tip_qr_body">打开掩码菜单即可展示可扫描的二维码或北约音标拼读。</string>
+    <string name="list_tip_qr_action">立即试用</string>
 </resources>

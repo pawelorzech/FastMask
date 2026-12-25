@@ -46,4 +46,26 @@
     <string name="list_hygiene_open_mask_cd">Abrir %1$s</string>
     <string name="list_hygiene_selected_state">Selecionada</string>
     <string name="list_hygiene_not_selected_state">Não selecionada</string>
+    <string name="list_quick_access_action">Acesso rápido</string>
+    <string name="list_tip_next">Próxima dica</string>
+    <string name="list_tip_dismiss_cd">Dispensar dicas</string>
+    <string name="list_tip_step_indicator">%1$d / %2$d</string>
+    <string name="list_tip_quick_access_title">Crie máscaras mais rápido</string>
+    <string name="list_tip_quick_access_body">Adicione um bloco de Configurações rápidas, atalho ou widget para gerar máscaras com um toque.</string>
+    <string name="list_tip_quick_access_action">Configurar</string>
+    <string name="list_tip_share_title">Compartilhe um site no FastMask</string>
+    <string name="list_tip_share_body">Use o menu Compartilhar do Android em qualquer navegador ou app para preencher uma máscara para esse site.</string>
+    <string name="list_tip_share_action">Saiba mais</string>
+    <string name="list_tip_swipe_title">Deslize linhas para agir rápido</string>
+    <string name="list_tip_swipe_body">Deslize qualquer máscara para a esquerda ou direita para alternar, fixar ou arquivar. Personalize nas Configurações.</string>
+    <string name="list_tip_swipe_action">Personalizar</string>
+    <string name="list_tip_hygiene_title">Revise máscaras sem uso</string>
+    <string name="list_tip_hygiene_body">Execute a Higiene de máscaras para encontrar endereços pendentes, sem rótulo, duplicados ou inativos.</string>
+    <string name="list_tip_hygiene_action">Revisar</string>
+    <string name="list_tip_watch_title">Monitore o primeiro e-mail</string>
+    <string name="list_tip_watch_body">Monitore uma máscara na tela de detalhes para receber alertas quando novas mensagens chegarem.</string>
+    <string name="list_tip_watch_action">Configurar</string>
+    <string name="list_tip_qr_title">Compartilhe pessoalmente</string>
+    <string name="list_tip_qr_body">Abra o menu de uma máscara para mostrar um código QR escaneável ou a soletração fonética da OTAN.</string>
+    <string name="list_tip_qr_action">Testar agora</string>
 </resources>

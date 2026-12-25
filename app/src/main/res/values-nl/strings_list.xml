@@ -46,4 +46,26 @@
     <string name="list_hygiene_open_mask_cd">%1$s openen</string>
     <string name="list_hygiene_selected_state">Geselecteerd</string>
     <string name="list_hygiene_not_selected_state">Niet geselecteerd</string>
+    <string name="list_quick_access_action">Snelle toegang</string>
+    <string name="list_tip_next">Volgende tip</string>
+    <string name="list_tip_dismiss_cd">Tips sluiten</string>
+    <string name="list_tip_step_indicator">%1$d / %2$d</string>
+    <string name="list_tip_quick_access_title">Maak maskers sneller aan</string>
+    <string name="list_tip_quick_access_body">Voeg een Snelle instellingen-tegel, snelkoppeling of widget toe om met één tik een masker te maken.</string>
+    <string name="list_tip_quick_access_action">Instellen</string>
+    <string name="list_tip_share_title">Deel een site met FastMask</string>
+    <string name="list_tip_share_body">Gebruik het Android-deelmenu vanuit elke browser of app om een masker voor die site vooraf in te vullen.</string>
+    <string name="list_tip_share_action">Meer info</string>
+    <string name="list_tip_swipe_title">Veeg rijen voor snelle acties</string>
+    <string name="list_tip_swipe_body">Veeg een masker naar links of rechts om te schakelen, vast te zetten of te archiveren. Pas aan in Instellingen.</string>
+    <string name="list_tip_swipe_action">Aanpassen</string>
+    <string name="list_tip_hygiene_title">Controleer ongebruikte maskers</string>
+    <string name="list_tip_hygiene_body">Voer Maskerhygiëne uit om wachtende, ongelabelde, dubbele of inactieve maskers te vinden.</string>
+    <string name="list_tip_hygiene_action">Controleren</string>
+    <string name="list_tip_watch_title">Volg eerste e-mail</string>
+    <string name="list_tip_watch_body">Volg een masker vanaf het detailscherm om een melding te krijgen zodra er nieuwe berichten binnenkomen.</string>
+    <string name="list_tip_watch_action">Configureren</string>
+    <string name="list_tip_qr_title">Deel persoonlijk</string>
+    <string name="list_tip_qr_body">Open het menu van een masker om een scanbare QR-code of NAVO-spelalfabet te tonen.</string>
+    <string name="list_tip_qr_action">Probeer nu</string>
 </resources>
