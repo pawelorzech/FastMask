@@ -62,6 +62,16 @@ interface WatchedMasksRepository {
         lastMessageAt: Instant? = null,
         expectedGeneration: Long? = null,
     )
+    /**
+     * Removes all [ids] from the watched set in a single batched transaction and
+     * returns an owner- and generation-scoped [WatchUndoSnapshot] of the removed
+     * watermarks (or `null` if none were removed).
+     *
+     * In account mode, non-empty batches always reconcile background sync scheduling
+     * once against the post-unwatch store state (scheduling when watches remain,
+     * canceling when empty), even if no DataStore write was needed, so missing or
+     * orphaned WorkManager schedules recover in one bounded call.
+     */
     suspend fun unwatchAll(
         ids: Set<String>,
         expectedGeneration: Long? = null,

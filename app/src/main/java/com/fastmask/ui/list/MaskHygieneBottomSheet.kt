@@ -37,7 +37,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -45,14 +44,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -88,6 +84,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.components.ConfirmDialog
+import com.fastmask.ui.components.expressive.ExpressiveModalBottomSheet
 import com.fastmask.ui.components.expressive.labelRes
 
 @get:StringRes
@@ -108,9 +105,9 @@ internal val MaskHygieneBucket.descriptionRes: Int
         MaskHygieneBucket.DORMANT -> R.string.list_hygiene_bucket_dormant_desc
     }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MaskHygieneBottomSheet(
+    visible: Boolean,
     report: MaskHygieneReport,
     isBulkUpdating: Boolean,
     isOffline: Boolean,
@@ -124,10 +121,9 @@ internal fun MaskHygieneBottomSheet(
     onBulkDelete: (Set<String>) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(initialValue = SheetValue.Hidden)
-    ModalBottomSheet(
+    ExpressiveModalBottomSheet(
+        visible = visible,
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
         MaskHygieneSheetContent(
@@ -135,14 +131,15 @@ internal fun MaskHygieneBottomSheet(
             isBulkUpdating = isBulkUpdating,
             isOffline = isOffline,
             selectedBucket = selectedBucket,
-            onSelectBucket = onSelectBucket,
+            onSelectBucket = onSelectBucket?.let { callback -> { bucket -> if (isActive) callback(bucket) } },
             snackbarHostState = snackbarHostState,
             pendingMutationIds = pendingMutationIds,
-            onOpenMask = onOpenMask,
-            onBulkDisable = onBulkDisable,
-            onBulkArchive = onBulkArchive,
-            onBulkDelete = onBulkDelete,
-            onClose = onDismiss,
+            onOpenMask = { mask -> if (isActive) onOpenMask(mask) },
+            onBulkDisable = { ids -> if (isActive) onBulkDisable(ids) },
+            onBulkArchive = { ids -> if (isActive) onBulkArchive(ids) },
+            onBulkDelete = { ids -> if (isActive) onBulkDelete(ids) },
+            onClose = requestDismiss,
+            interactive = isActive,
         )
     }
 }
@@ -163,6 +160,7 @@ internal fun MaskHygieneSheetContent(
     onSelectBucket: ((MaskHygieneBucket) -> Unit)? = null,
     snackbarHostState: SnackbarHostState? = null,
     pendingMutationIds: Set<String> = emptySet(),
+    interactive: Boolean = true,
 ) {
     val haptic = LocalHapticFeedback.current
     var localSelectedBucketName by rememberSaveable {
@@ -229,11 +227,11 @@ internal fun MaskHygieneSheetContent(
     val canDeletePermanently = remember(selectedMasks, allSelectedDeletable, pendingMutationIds) {
         allSelectedDeletable && selectedMasks.none { it.id in pendingMutationIds }
     }
-    LaunchedEffect(canArchive, hasActiveArchivable, isOffline) {
-        if (!canArchive || !hasActiveArchivable || isOffline) showArchiveConfirm = false
+    LaunchedEffect(interactive, canArchive, hasActiveArchivable, isOffline) {
+        if (!interactive || !canArchive || !hasActiveArchivable || isOffline) showArchiveConfirm = false
     }
-    LaunchedEffect(canDeletePermanently, isOffline) {
-        if (!canDeletePermanently || isOffline) showDeleteConfirm = false
+    LaunchedEffect(interactive, canDeletePermanently, isOffline) {
+        if (!interactive || !canDeletePermanently || isOffline) showDeleteConfirm = false
     }
 
     val closeLabel = stringResource(R.string.action_close)
@@ -273,6 +271,7 @@ internal fun MaskHygieneSheetContent(
             ActionTooltip(label = closeLabel) {
                 IconButton(
                     onClick = onClose,
+                    enabled = interactive,
                     modifier = Modifier.testTag("hygiene_close_button"),
                 ) {
                     Icon(
@@ -300,6 +299,7 @@ internal fun MaskHygieneSheetContent(
                 val isSelected = bucket == activeBucket
                 FilterChip(
                     selected = isSelected,
+                    enabled = interactive,
                     onClick = {
                         if (activeBucket != bucket) {
                             haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
@@ -390,7 +390,7 @@ internal fun MaskHygieneSheetContent(
                                     selectedIds = if (bucketAllSelected) emptySet() else bucketIds
                                 }
                             },
-                            enabled = !isBulkUpdating && isCurrentBucket,
+                            enabled = interactive && !isBulkUpdating && isCurrentBucket,
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("hygiene_select_all")
@@ -460,9 +460,9 @@ internal fun MaskHygieneSheetContent(
                                     HygieneMaskRow(
                                         email = mask,
                                         isChecked = mask.id in bucketSelectedIds,
-                                        enabled = isCurrentBucket,
+                                        enabled = interactive && isCurrentBucket,
                                         onToggleChecked = {
-                                            if (bucket == activeBucket) {
+                                            if (interactive && bucket == activeBucket) {
                                                 selectedIds = if (mask.id in activeSelectedIds) {
                                                     activeSelectedIds - mask.id
                                                 } else {
@@ -472,7 +472,7 @@ internal fun MaskHygieneSheetContent(
                                             }
                                         },
                                         onOpen = {
-                                            if (bucket == activeBucket) {
+                                            if (interactive && bucket == activeBucket) {
                                                 onOpenMask(mask)
                                             }
                                         },
@@ -487,9 +487,9 @@ internal fun MaskHygieneSheetContent(
                                 HygieneMaskRow(
                                     email = mask,
                                     isChecked = mask.id in bucketSelectedIds,
-                                    enabled = isCurrentBucket,
+                                    enabled = interactive && isCurrentBucket,
                                     onToggleChecked = {
-                                        if (bucket == activeBucket) {
+                                        if (interactive && bucket == activeBucket) {
                                             selectedIds = if (mask.id in activeSelectedIds) {
                                                 activeSelectedIds - mask.id
                                             } else {
@@ -499,7 +499,7 @@ internal fun MaskHygieneSheetContent(
                                         }
                                     },
                                     onOpen = {
-                                        if (bucket == activeBucket) {
+                                        if (interactive && bucket == activeBucket) {
                                             onOpenMask(mask)
                                         }
                                     },
@@ -527,10 +527,10 @@ internal fun MaskHygieneSheetContent(
             label = "hygieneBulkFooter",
         ) {
             HygieneBulkFooter(
-                canDisable = canDisable,
-                canArchive = canArchive,
+                canDisable = interactive && canDisable,
+                canArchive = interactive && canArchive,
                 showDelete = allSelectedDeletable,
-                canDelete = canDeletePermanently,
+                canDelete = interactive && canDeletePermanently,
                 isUpdating = isBulkUpdating,
                 isOffline = isOffline,
                 onDisable = {
@@ -550,7 +550,7 @@ internal fun MaskHygieneSheetContent(
                     }
                 },
                 onRequestDelete = {
-                    if (canDeletePermanently && !isOffline) {
+                    if (interactive && canDeletePermanently && !isOffline) {
                         showDeleteConfirm = true
                     }
                 },
@@ -558,7 +558,7 @@ internal fun MaskHygieneSheetContent(
         }
     }
 
-    if (showArchiveConfirm && activeSelectedIds.isNotEmpty() && hasActiveArchivable) {
+    if (interactive && showArchiveConfirm && activeSelectedIds.isNotEmpty() && hasActiveArchivable) {
         val archiveCount = selectedMasks.count { it.state != EmailState.DELETED }
         if (archiveCount > 0) {
             ConfirmDialog(
@@ -579,7 +579,7 @@ internal fun MaskHygieneSheetContent(
         }
     }
 
-    if (showDeleteConfirm && activeSelectedIds.isNotEmpty() && canDeletePermanently && !isOffline) {
+    if (interactive && showDeleteConfirm && activeSelectedIds.isNotEmpty() && canDeletePermanently && !isOffline) {
         val deleteCount = selectedMasks.size
         if (deleteCount > 0) {
             ConfirmDialog(

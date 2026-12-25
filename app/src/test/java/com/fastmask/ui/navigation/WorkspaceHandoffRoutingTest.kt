@@ -14,8 +14,11 @@ import com.fastmask.ui.routes.NavRoutes
 import com.fastmask.ui.workspace.pendingWorkspaceCreate
 import com.fastmask.ui.workspace.pendingWorkspaceDetail
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -73,7 +76,9 @@ class WorkspaceHandoffRoutingTest {
         composeRule.waitForIdle()
         assertEquals(NavRoutes.EMAIL_LIST, navController.currentDestination?.route)
         val listEntry = navController.getBackStackEntry(NavRoutes.EMAIL_LIST)
-        assertEquals("https://example.com", listEntry.savedStateHandle.pendingWorkspaceCreate().value)
+        val pendingCreate = requireNotNull(listEntry.savedStateHandle.pendingWorkspaceCreate().value)
+        assertEquals("https://example.com", pendingCreate.forDomain)
+        assertFalse(pendingCreate.expandCustom)
         assertNull(pending.request)
     }
 
@@ -101,7 +106,9 @@ class WorkspaceHandoffRoutingTest {
         composeRule.waitForIdle()
         assertEquals(NavRoutes.EMAIL_LIST, navController.currentDestination?.route)
         val listEntry = navController.getBackStackEntry(NavRoutes.EMAIL_LIST)
-        assertEquals("", listEntry.savedStateHandle.pendingWorkspaceCreate().value)
+        val pendingCreate = requireNotNull(listEntry.savedStateHandle.pendingWorkspaceCreate().value)
+        assertEquals("", pendingCreate.forDomain)
+        assertFalse(pendingCreate.expandCustom)
         assertNull(pending.request)
     }
 
@@ -214,5 +221,98 @@ class WorkspaceHandoffRoutingTest {
         val listEntry = navController.getBackStackEntry(NavRoutes.EMAIL_LIST)
         assertNull(listEntry.savedStateHandle.pendingWorkspaceCreate().value)
         assertNotNull(pending.request)
+    }
+
+    @Test
+    fun `expanded custom quick mask pops intermediate screens to EMAIL_LIST and posts expandCustom create handoff`() {
+        lateinit var navController: NavHostController
+        composeRule.setContent {
+            navController = rememberNavController()
+            NavHost(navController = navController, startDestination = NavRoutes.EMAIL_LIST) {
+                composable(NavRoutes.EMAIL_LIST) {}
+                composable(NavRoutes.SETTINGS) {}
+                composable(
+                    route = NavRoutes.CREATE_EMAIL,
+                    arguments = listOf(
+                        navArgument(NavRoutes.ARG_FOR_DOMAIN) {
+                            type = NavType.StringType
+                            defaultValue = ""
+                        },
+                        navArgument(NavRoutes.ARG_EXPAND_CUSTOM) {
+                            type = NavType.BoolType
+                            defaultValue = false
+                        },
+                    ),
+                ) {}
+            }
+        }
+
+        composeRule.runOnIdle {
+            navController.navigate(NavRoutes.SETTINGS)
+        }
+        composeRule.waitForIdle()
+        assertEquals(NavRoutes.SETTINGS, navController.currentDestination?.route)
+
+        composeRule.runOnIdle {
+            navController.openMaskCreate(expandCustom = true, useWorkspace = true)
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(NavRoutes.EMAIL_LIST, navController.currentDestination?.route)
+        val listEntry = navController.getBackStackEntry(NavRoutes.EMAIL_LIST)
+        val first = requireNotNull(listEntry.savedStateHandle.pendingWorkspaceCreate().value)
+        assertNull(first.forDomain)
+        assertTrue(first.expandCustom)
+
+        // Repeated identical Custom Quick Mask launches produce a distinct delivery token.
+        composeRule.runOnIdle {
+            navController.openMaskCreate(expandCustom = true, useWorkspace = true)
+        }
+        composeRule.waitForIdle()
+        val second = requireNotNull(listEntry.savedStateHandle.pendingWorkspaceCreate().value)
+        assertNull(second.forDomain)
+        assertTrue(second.expandCustom)
+        assertNotEquals(first.delivery, second.delivery)
+    }
+
+    @Test
+    fun `compact custom quick mask navigates to standalone CREATE_EMAIL with expandCustom true`() {
+        lateinit var navController: NavHostController
+        composeRule.setContent {
+            navController = rememberNavController()
+            NavHost(navController = navController, startDestination = NavRoutes.EMAIL_LIST) {
+                composable(NavRoutes.EMAIL_LIST) {}
+                composable(
+                    route = NavRoutes.CREATE_EMAIL,
+                    arguments = listOf(
+                        navArgument(NavRoutes.ARG_FOR_DOMAIN) {
+                            type = NavType.StringType
+                            defaultValue = ""
+                        },
+                        navArgument(NavRoutes.ARG_EXPAND_CUSTOM) {
+                            type = NavType.BoolType
+                            defaultValue = false
+                        },
+                    ),
+                ) {}
+            }
+        }
+
+        composeRule.runOnIdle {
+            navController.openMaskCreate(expandCustom = true, useWorkspace = false)
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(NavRoutes.CREATE_EMAIL, navController.currentDestination?.route)
+        assertEquals(
+            true,
+            navController.currentBackStackEntry?.arguments?.getBoolean(NavRoutes.ARG_EXPAND_CUSTOM),
+        )
+        assertEquals(
+            "",
+            navController.currentBackStackEntry?.arguments?.getString(NavRoutes.ARG_FOR_DOMAIN),
+        )
+        val listEntry = navController.getBackStackEntry(NavRoutes.EMAIL_LIST)
+        assertNull(listEntry.savedStateHandle.pendingWorkspaceCreate().value)
     }
 }

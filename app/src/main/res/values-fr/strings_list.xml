@@ -46,4 +46,26 @@
     <string name="list_hygiene_open_mask_cd">Ouvrir %1$s</string>
     <string name="list_hygiene_selected_state">Sélectionné</string>
     <string name="list_hygiene_not_selected_state">Non sélectionné</string>
+    <string name="list_quick_access_action">Accès rapide</string>
+    <string name="list_tip_next">Astuce suivante</string>
+    <string name="list_tip_dismiss_cd">Masquer les astuces</string>
+    <string name="list_tip_step_indicator">%1$d / %2$d</string>
+    <string name="list_tip_quick_access_title">Créez des masques plus vite</string>
+    <string name="list_tip_quick_access_body">Ajoutez une tuile Paramètres rapides, un raccourci ou un widget pour créer un masque en un geste.</string>
+    <string name="list_tip_quick_access_action">Configurer</string>
+    <string name="list_tip_share_title">Partagez un site vers FastMask</string>
+    <string name="list_tip_share_body">Utilisez le menu Partager d\'Android depuis un navigateur ou une app pour préremplir un masque.</string>
+    <string name="list_tip_share_action">En savoir plus</string>
+    <string name="list_tip_swipe_title">Balayez une ligne pour agir vite</string>
+    <string name="list_tip_swipe_body">Balayez un masque à gauche ou à droite pour l\'activer, l\'épingler ou l\'archiver. Personnalisez dans Paramètres.</string>
+    <string name="list_tip_swipe_action">Personnaliser</string>
+    <string name="list_tip_hygiene_title">Vérifiez les masques inutilisés</string>
+    <string name="list_tip_hygiene_body">Lancez l\'hygiène des masques pour repérer les adresses en attente, sans libellé, en double ou inactives.</string>
+    <string name="list_tip_hygiene_action">Vérifier</string>
+    <string name="list_tip_watch_title">Surveillez le premier e-mail</string>
+    <string name="list_tip_watch_body">Surveillez un masque depuis sa fiche détail pour être alerté dès l\'arrivée de nouveaux messages.</string>
+    <string name="list_tip_watch_action">Configurer</string>
+    <string name="list_tip_qr_title">Partagez en personne</string>
+    <string name="list_tip_qr_body">Ouvrez le menu d\'un masque pour afficher un code QR scannable ou l\'épellation phonétique OTAN.</string>
+    <string name="list_tip_qr_action">Essayer</string>
 </resources>

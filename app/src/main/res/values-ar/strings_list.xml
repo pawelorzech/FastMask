@@ -46,4 +46,26 @@
     <string name="list_hygiene_open_mask_cd">فتح %1$s</string>
     <string name="list_hygiene_selected_state">محدد</string>
     <string name="list_hygiene_not_selected_state">غير محدد</string>
+    <string name="list_quick_access_action">الوصول السريع</string>
+    <string name="list_tip_next">النصيحة التالية</string>
+    <string name="list_tip_dismiss_cd">إخفاء النصائح</string>
+    <string name="list_tip_step_indicator">%1$d / %2$d</string>
+    <string name="list_tip_quick_access_title">أنشئ عناوين مقنّعة بسرعة</string>
+    <string name="list_tip_quick_access_body">أضف مربع الإعدادات السريعة أو اختصارًا أو أداة للشاشة الرئيسية لإنشاء عنوان بلمسة واحدة.</string>
+    <string name="list_tip_quick_access_action">إعداد</string>
+    <string name="list_tip_share_title">شارك موقعًا إلى FastMask</string>
+    <string name="list_tip_share_body">استخدم قائمة المشاركة في Android من أي متصفح أو تطبيق لتعبئة عنوان مقنّع لذلك الموقع.</string>
+    <string name="list_tip_share_action">معرفة المزيد</string>
+    <string name="list_tip_swipe_title">اسحب الصفوف للتنفيذ السريع</string>
+    <string name="list_tip_swipe_body">اسحب أي عنوان يمينًا أو يسارًا لتبديله أو تثبيته أو أرشفته. خصّص الاتجاهات من الإعدادات.</string>
+    <string name="list_tip_swipe_action">تخصيص</string>
+    <string name="list_tip_hygiene_title">راجع العناوين غير المستخدمة</string>
+    <string name="list_tip_hygiene_body">شغّل فحص نظافة العناوين للعثور على العناوين المعلقة أو غير المصنّفة أو المكررة أو الخاملة.</string>
+    <string name="list_tip_hygiene_action">مراجعة</string>
+    <string name="list_tip_watch_title">راقب أول رسالة</string>
+    <string name="list_tip_watch_body">فعّل مراقبة أي عنوان من شاشة التفاصيل لتلقي تنبيه عند وصول رسائل جديدة.</string>
+    <string name="list_tip_watch_action">تكوين</string>
+    <string name="list_tip_qr_title">شارك وجهًا لوجه</string>
+    <string name="list_tip_qr_body">افتح قائمة أي عنوان لعرض رمز QR قابل للمسح أو التهجئة الصوتية بنظام الناتو.</string>
+    <string name="list_tip_qr_action">جرّب الآن</string>
 </resources>

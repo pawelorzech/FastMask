@@ -33,6 +33,7 @@ import com.fastmask.ui.list.toArchivedResult
 import com.fastmask.ui.pro.PRO_SOURCE_SETTINGS
 import com.fastmask.ui.pro.ProScreen
 import com.fastmask.ui.routes.NavRoutes
+import com.fastmask.ui.routes.SettingsSectionFocus
 import com.fastmask.ui.routes.resetTo
 import com.fastmask.ui.settings.SettingsScreen
 import com.fastmask.ui.welcome.WelcomeScreen
@@ -100,6 +101,7 @@ internal fun NavController.openMaskDetail(
  */
 internal fun NavController.openMaskCreate(
     prefill: SharePrefill? = null,
+    expandCustom: Boolean = false,
     useWorkspace: Boolean,
 ) {
     if (useWorkspace) {
@@ -117,11 +119,14 @@ internal fun NavController.openMaskCreate(
             null
         }
         if (listEntry != null) {
-            listEntry.savedStateHandle.postPendingWorkspaceCreate(prefill?.forDomain.orEmpty())
+            listEntry.savedStateHandle.postPendingWorkspaceCreate(
+                forDomain = if (expandCustom) prefill?.forDomain else prefill?.forDomain.orEmpty(),
+                expandCustom = expandCustom,
+            )
             return
         }
     }
-    navigate(NavRoutes.createEmail(prefill)) {
+    navigate(NavRoutes.createEmail(prefill = prefill, expandCustom = expandCustom)) {
         launchSingleTop = true
     }
 }
@@ -231,12 +236,15 @@ fun FastMaskNavHost(
         appScreen(route = NavRoutes.EMAIL_LIST, layerRoles = layerRoles) { entry ->
             val pendingResult by entry.savedStateHandle.pendingListResult().collectAsStateWithLifecycle()
             val pendingDetailId by entry.savedStateHandle.pendingWorkspaceDetail().collectAsStateWithLifecycle()
-            val pendingCreateDomain by entry.savedStateHandle.pendingWorkspaceCreate().collectAsStateWithLifecycle()
+            val pendingCreate by entry.savedStateHandle.pendingWorkspaceCreate().collectAsStateWithLifecycle()
             val adaptiveInfo = currentFastMaskAdaptiveInfo()
             if (FastMaskAdaptiveRules.usesWorkspace(adaptiveInfo)) {
                 MasksWorkspace(
                     onNavigateToSettings = {
-                        navController.navigate(NavRoutes.SETTINGS) { launchSingleTop = true }
+                        navController.navigate(NavRoutes.settings()) { launchSingleTop = true }
+                    },
+                    onNavigateToSettingsSection = { section ->
+                        navController.navigate(NavRoutes.settings(section)) { launchSingleTop = true }
                     },
                     onSignInFromBanner = {
                         navController.resetTo(NavRoutes.login(modal = false))
@@ -246,7 +254,7 @@ fun FastMaskNavHost(
                     onExternalResultConsumed = { entry.savedStateHandle.consumeListResult(it) },
                     externalPendingDetailId = pendingDetailId,
                     onExternalDetailConsumed = { entry.savedStateHandle.consumePendingWorkspaceDetail(it) },
-                    externalPendingCreateDomain = pendingCreateDomain,
+                    externalPendingCreate = pendingCreate,
                     onExternalCreateConsumed = { entry.savedStateHandle.consumePendingWorkspaceCreate(it) },
                     quickMaskPostUnlockState = quickMaskPostUnlockState,
                     onQuickMaskPostUnlockStateConsumed = onQuickMaskPostUnlockStateConsumed,
@@ -265,7 +273,10 @@ fun FastMaskNavHost(
                         navController.navigate(NavRoutes.emailDetail(emailId)) { launchSingleTop = true }
                     },
                     onNavigateToSettings = {
-                        navController.navigate(NavRoutes.SETTINGS) { launchSingleTop = true }
+                        navController.navigate(NavRoutes.settings()) { launchSingleTop = true }
+                    },
+                    onNavigateToSettingsSection = { section ->
+                        navController.navigate(NavRoutes.settings(section)) { launchSingleTop = true }
                     },
                     onSignInFromBanner = {
                         navController.resetTo(NavRoutes.login(modal = false))
@@ -279,7 +290,19 @@ fun FastMaskNavHost(
             }
         }
 
-        appScreen(route = NavRoutes.SETTINGS, layerRoles = layerRoles) {
+        appScreen(
+            route = NavRoutes.SETTINGS,
+            layerRoles = layerRoles,
+            arguments = listOf(
+                navArgument(NavRoutes.ARG_SETTINGS_SECTION) {
+                    type = NavType.StringType
+                    defaultValue = ""
+                },
+            ),
+        ) { entry ->
+            val focusSection = SettingsSectionFocus.fromRouteValue(
+                entry.arguments?.getString(NavRoutes.ARG_SETTINGS_SECTION),
+            )
             SettingsScreen(
                 onNavigateBack = {
                     navController.popBackStack()
@@ -293,6 +316,7 @@ fun FastMaskNavHost(
                 onNavigateToPro = { source ->
                     navController.navigate(NavRoutes.pro(source)) { launchSingleTop = true }
                 },
+                focusSection = focusSection,
             )
         }
 
@@ -371,7 +395,7 @@ fun FastMaskNavHost(
                     navController.popBackStack()
                 },
                 onNavigateToSettings = {
-                    navController.navigate(NavRoutes.SETTINGS) { launchSingleTop = true }
+                    navController.navigate(NavRoutes.settings()) { launchSingleTop = true }
                 },
                 onRotated = { notice ->
                     navController.navigate(NavRoutes.emailDetail(notice.newEmailId)) {
