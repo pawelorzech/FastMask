@@ -445,10 +445,10 @@ class SettingsViewModelTest {
         assertEquals(listOf(false), crashReportingSetting.setCalls)
     }
 
-    // --- Quick Mask notifications recovery ---
+    // --- App notifications recovery ---
 
     @Test
-    fun `quick mask notifications status refreshes when permission state changes`() = runTest {
+    fun `notifications status refreshes when permission state changes`() = runTest {
         notificationStatusProvider.status = NotificationStatus(
             canPost = false,
             notificationsEnabled = true,
@@ -456,7 +456,7 @@ class SettingsViewModelTest {
             requiresRuntimePermission = true,
         )
         val vm = viewModel()
-        assertFalse(vm.uiState.value.quickMaskNotificationsEnabled)
+        assertEquals(SettingsNotificationStatus.APP_OFF, vm.uiState.value.notificationStatus)
 
         collectUiState(vm)
         notificationStatusProvider.status = NotificationStatus(
@@ -465,14 +465,92 @@ class SettingsViewModelTest {
             postPermissionGranted = true,
             requiresRuntimePermission = true,
         )
-        vm.onAction(SettingsAction.RefreshQuickMaskNotifications)
+        vm.onAction(SettingsAction.RefreshNotifications)
         advanceUntilIdle()
 
-        assertTrue(vm.uiState.value.quickMaskNotificationsEnabled)
+        assertEquals(SettingsNotificationStatus.ALL_ON, vm.uiState.value.notificationStatus)
     }
 
     @Test
-    fun `tapping quick mask notifications when off and unasked shows Undo rationale before requesting permission`() = runTest {
+    fun `app permission granted with Quick Mask channel blocked reports watched-only status and opens system settings`() = runTest {
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = true,
+            notificationsEnabled = true,
+            postPermissionGranted = true,
+            requiresRuntimePermission = true,
+            quickMaskChannelEnabled = false,
+            watchChannelEnabled = true,
+        )
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+
+        assertEquals(SettingsNotificationStatus.WATCHED_ALERTS_ONLY, vm.uiState.value.notificationStatus)
+
+        vm.onAction(SettingsAction.NotificationsClicked(shouldShowRationale = false))
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.pendingNotificationRationale)
+        assertEquals(SettingsEvent.OpenNotificationSettings, vm.events.first())
+    }
+
+    @Test
+    fun `app permission granted with watched mask channel blocked reports Quick Mask-only status and opens system settings`() = runTest {
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = true,
+            notificationsEnabled = true,
+            postPermissionGranted = true,
+            requiresRuntimePermission = true,
+            quickMaskChannelEnabled = true,
+            watchChannelEnabled = false,
+        )
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+
+        assertEquals(SettingsNotificationStatus.QUICK_MASK_ONLY, vm.uiState.value.notificationStatus)
+
+        vm.onAction(SettingsAction.NotificationsClicked(shouldShowRationale = false))
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.pendingNotificationRationale)
+        assertEquals(SettingsEvent.OpenNotificationSettings, vm.events.first())
+    }
+
+    @Test
+    fun `app permission granted with both channels blocked reports channels-off status, opens system settings, and refreshes`() = runTest {
+        notificationStatusProvider.status = NotificationStatus(
+            canPost = true,
+            notificationsEnabled = true,
+            postPermissionGranted = true,
+            requiresRuntimePermission = true,
+            quickMaskChannelEnabled = false,
+            watchChannelEnabled = false,
+        )
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+
+        assertEquals(SettingsNotificationStatus.CHANNELS_OFF, vm.uiState.value.notificationStatus)
+
+        vm.onAction(SettingsAction.NotificationsClicked(shouldShowRationale = false))
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.pendingNotificationRationale)
+        assertEquals(SettingsEvent.OpenNotificationSettings, vm.events.first())
+
+        notificationStatusProvider.status = notificationStatusProvider.status.copy(
+            quickMaskChannelEnabled = true,
+            watchChannelEnabled = true,
+        )
+        vm.onAction(SettingsAction.RefreshNotifications)
+        advanceUntilIdle()
+
+        assertEquals(SettingsNotificationStatus.ALL_ON, vm.uiState.value.notificationStatus)
+    }
+
+    @Test
+    fun `tapping notifications when off and unasked shows rationale before requesting permission`() = runTest {
         notificationPromptSetting = FakeNotificationPromptSetting(shown = false)
         notificationStatusProvider.status = NotificationStatus(
             canPost = false,
@@ -483,7 +561,7 @@ class SettingsViewModelTest {
         val vm = viewModel()
         collectUiState(vm)
 
-        vm.onAction(SettingsAction.QuickMaskNotificationsClicked(shouldShowRationale = false))
+        vm.onAction(SettingsAction.NotificationsClicked(shouldShowRationale = false))
         advanceUntilIdle()
 
         assertEquals(
@@ -500,7 +578,7 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `dismissing Undo rationale in settings does not spend prompt and allows tapping again`() = runTest {
+    fun `dismissing notification rationale in settings does not spend prompt and allows tapping again`() = runTest {
         notificationPromptSetting = FakeNotificationPromptSetting(shown = false)
         notificationStatusProvider.status = NotificationStatus(
             canPost = false,
@@ -511,7 +589,7 @@ class SettingsViewModelTest {
         val vm = viewModel()
         collectUiState(vm)
 
-        vm.onAction(SettingsAction.QuickMaskNotificationsClicked(shouldShowRationale = false))
+        vm.onAction(SettingsAction.NotificationsClicked(shouldShowRationale = false))
         advanceUntilIdle()
         vm.onAction(SettingsAction.DismissNotificationRationale)
         advanceUntilIdle()
@@ -521,7 +599,7 @@ class SettingsViewModelTest {
         assertNull(withTimeoutOrNull(1) { vm.events.first() })
 
         // User can tap again later and still get the rationale + OS prompt.
-        vm.onAction(SettingsAction.QuickMaskNotificationsClicked(shouldShowRationale = false))
+        vm.onAction(SettingsAction.NotificationsClicked(shouldShowRationale = false))
         advanceUntilIdle()
         assertEquals(
             NotificationRationaleAction.REQUEST_PERMISSION,
@@ -541,7 +619,7 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `tapping quick mask notifications when previously denied with rationale allowed shows rationale then requests permission`() = runTest {
+    fun `tapping notifications when previously denied with rationale allowed shows rationale then requests permission`() = runTest {
         notificationPromptSetting = FakeNotificationPromptSetting(shown = true)
         notificationStatusProvider.status = NotificationStatus(
             canPost = false,
@@ -552,7 +630,7 @@ class SettingsViewModelTest {
         val vm = viewModel()
         collectUiState(vm)
 
-        vm.onAction(SettingsAction.QuickMaskNotificationsClicked(shouldShowRationale = true))
+        vm.onAction(SettingsAction.NotificationsClicked(shouldShowRationale = true))
         advanceUntilIdle()
         assertEquals(
             NotificationRationaleAction.REQUEST_PERMISSION,
@@ -566,7 +644,7 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `tapping quick mask notifications when permanently denied opens system settings`() = runTest {
+    fun `tapping notifications when permanently denied opens system settings`() = runTest {
         notificationPromptSetting = FakeNotificationPromptSetting(shown = true)
         notificationStatusProvider.status = NotificationStatus(
             canPost = false,
@@ -577,7 +655,7 @@ class SettingsViewModelTest {
         val vm = viewModel()
         collectUiState(vm)
 
-        vm.onAction(SettingsAction.QuickMaskNotificationsClicked(shouldShowRationale = false))
+        vm.onAction(SettingsAction.NotificationsClicked(shouldShowRationale = false))
         advanceUntilIdle()
 
         assertNull(vm.uiState.value.pendingNotificationRationale)
@@ -585,7 +663,7 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `tapping quick mask notifications when already on opens system settings`() = runTest {
+    fun `tapping notifications when already on opens system settings`() = runTest {
         notificationStatusProvider.status = NotificationStatus(
             canPost = true,
             notificationsEnabled = true,
@@ -594,14 +672,14 @@ class SettingsViewModelTest {
         )
         val vm = viewModel()
 
-        vm.onAction(SettingsAction.QuickMaskNotificationsClicked(shouldShowRationale = false))
+        vm.onAction(SettingsAction.NotificationsClicked(shouldShowRationale = false))
         advanceUntilIdle()
 
         assertEquals(SettingsEvent.OpenNotificationSettings, vm.events.first())
     }
 
     @Test
-    fun `tapping quick mask notifications below Android 13 opens system settings`() = runTest {
+    fun `tapping notifications below Android 13 opens system settings`() = runTest {
         notificationStatusProvider.status = NotificationStatus(
             canPost = false,
             notificationsEnabled = false,
@@ -610,7 +688,7 @@ class SettingsViewModelTest {
         )
         val vm = viewModel()
 
-        vm.onAction(SettingsAction.QuickMaskNotificationsClicked(shouldShowRationale = false))
+        vm.onAction(SettingsAction.NotificationsClicked(shouldShowRationale = false))
         advanceUntilIdle()
 
         assertEquals(SettingsEvent.OpenNotificationSettings, vm.events.first())
@@ -690,7 +768,7 @@ class SettingsViewModelTest {
         val demoVm = viewModel(demoSessions)
         collectUiState(demoVm)
         demoVm.onAction(SettingsAction.QuickAccessPinned(shouldShowRationale = false))
-        demoVm.onAction(SettingsAction.QuickMaskNotificationsClicked(shouldShowRationale = false))
+        demoVm.onAction(SettingsAction.NotificationsClicked(shouldShowRationale = false))
         advanceUntilIdle()
         assertNull(demoVm.uiState.value.pendingNotificationRationale)
         assertNull(withTimeoutOrNull(1) { demoVm.events.first() })
@@ -737,30 +815,7 @@ class SettingsViewModelTest {
     }
 
     @Test
-    fun `muted watch channel disables canPostWatchAlerts without affecting Quick Mask and opens channel settings`() = runTest {
-        notificationStatusProvider.status = NotificationStatus(
-            canPost = true,
-            notificationsEnabled = true,
-            postPermissionGranted = true,
-            requiresRuntimePermission = true,
-            watchChannelEnabled = false,
-        )
-        val vm = viewModel()
-        collectUiState(vm)
-        advanceUntilIdle()
-
-        assertTrue(vm.uiState.value.quickMaskNotificationsEnabled)
-        assertFalse(vm.uiState.value.canPostWatchAlerts)
-        assertTrue(vm.uiState.value.watchChannelMuted)
-
-        vm.onAction(SettingsAction.WatchAlertsNotificationsClicked(shouldShowRationale = false))
-        advanceUntilIdle()
-
-        assertEquals(SettingsEvent.OpenWatchChannelSettings, vm.events.first())
-    }
-
-    @Test
-    fun `demo mode ignores WatchAlertsNotificationsClicked`() = runTest {
+    fun `demo mode ignores NotificationsClicked when watch channel is muted`() = runTest {
         notificationStatusProvider.status = NotificationStatus(
             canPost = true,
             notificationsEnabled = true,
@@ -772,7 +827,7 @@ class SettingsViewModelTest {
         collectUiState(demoVm)
         advanceUntilIdle()
 
-        demoVm.onAction(SettingsAction.WatchAlertsNotificationsClicked(shouldShowRationale = false))
+        demoVm.onAction(SettingsAction.NotificationsClicked(shouldShowRationale = false))
         advanceUntilIdle()
 
         assertNull(withTimeoutOrNull(1) { demoVm.events.first() })
@@ -791,43 +846,5 @@ class SettingsViewModelTest {
 
         assertEquals(listOf(AppLockTimeout.FIVE_MINUTES), appLockSetting.setTimeoutCalls)
         assertEquals(AppLockTimeout.FIVE_MINUTES, vm.uiState.value.appLockTimeout)
-    }
-
-    @Test
-    fun `tapping watch alerts when permission denied sets WATCH_ALERTS rationale source and quick mask keeps QUICK_MASK`() = runTest {
-        notificationPromptSetting = FakeNotificationPromptSetting(shown = false)
-        notificationStatusProvider.status = NotificationStatus(
-            canPost = false,
-            notificationsEnabled = true,
-            postPermissionGranted = false,
-            requiresRuntimePermission = true,
-        )
-        val vm = viewModel()
-        collectUiState(vm)
-
-        vm.onAction(SettingsAction.WatchAlertsNotificationsClicked(shouldShowRationale = false))
-        advanceUntilIdle()
-        assertEquals(
-            NotificationRationaleAction.REQUEST_PERMISSION,
-            vm.uiState.value.pendingNotificationRationale,
-        )
-        assertEquals(
-            NotificationRationaleSource.WATCH_ALERTS,
-            vm.uiState.value.pendingNotificationRationaleSource,
-        )
-
-        vm.onAction(SettingsAction.DismissNotificationRationale)
-        advanceUntilIdle()
-
-        vm.onAction(SettingsAction.QuickMaskNotificationsClicked(shouldShowRationale = false))
-        advanceUntilIdle()
-        assertEquals(
-            NotificationRationaleAction.REQUEST_PERMISSION,
-            vm.uiState.value.pendingNotificationRationale,
-        )
-        assertEquals(
-            NotificationRationaleSource.QUICK_MASK,
-            vm.uiState.value.pendingNotificationRationaleSource,
-        )
     }
 }

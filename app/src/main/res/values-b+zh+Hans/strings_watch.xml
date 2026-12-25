@@ -26,15 +26,9 @@
     <string name="watch_disable_locked_title">解锁 FastMask 以停用掩码</string>
     <string name="watch_notification_rationale_title">开启关注提醒</string>
     <string name="watch_notification_rationale_message">允许通知后，当已关注的掩码收到新邮件时，FastMask 会提醒您。</string>
-    <string name="settings_watch_alerts_section">已关注掩码提醒</string>
-    <string name="settings_watch_alerts_title">已关注掩码提醒</string>
-    <string name="settings_watch_alerts_on_none">已开启 · 暂无关注的掩码</string>
-    <string name="settings_watch_alerts_on_count">已开启 · 已关注 %1$d 个</string>
-    <string name="settings_watch_alerts_off">已关闭 · 点按以允许通知</string>
     <string name="settings_watch_interval_title">检查间隔</string>
     <string name="watch_detail_notifications_paused_caption">监控提醒已暂停 · 通知已关闭 · 点按以开启</string>
     <string name="watch_detail_channel_muted_caption">监控提醒已暂停 · 通知渠道已静音 · 点按以开启</string>
     <string name="watch_detail_demo_caption">监控提醒需要登录 Fastmail 账号</string>
-    <string name="settings_watch_alerts_channel_muted">已暂停 · 监控提醒渠道已静音 · 点按以开启</string>
     <string name="settings_watch_alerts_demo">需要 Fastmail 账号</string>
 </resources>

@@ -1,17 +1,23 @@
 package com.fastmask.ui.settings
 
+import android.app.NotificationManager
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.fastmask.R
+import com.fastmask.quickmask.QuickMaskChannel
 import com.fastmask.ui.theme.FastMaskTheme
+import com.fastmask.watch.WATCH_ACTIVITY_CHANNEL_ID
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,41 +32,47 @@ class SettingsQuickMaskNotificationsUiTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun showsOffStatusForFreeUserAndTriggersCallbackOnTap() {
+    fun showsSingleNotificationsRowOffStatusForFreeUserAndTriggersCallbackOnTap() {
         var clicks = 0
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
                     state = SettingsUiState(
                         isPro = false,
-                        quickMaskNotificationsEnabled = false,
+                        notificationStatus = SettingsNotificationStatus.APP_OFF,
                     ),
                     snackbarHostState = remember { SnackbarHostState() },
                     onAction = { action ->
-                        if (action is SettingsAction.QuickMaskNotificationsClicked) clicks++
+                        if (action is SettingsAction.NotificationsClicked) clicks++
                     },
                 )
             }
         }
 
-        val title = composeRule.activity.getString(R.string.settings_quick_mask_notifications)
-        val offSummary = composeRule.activity.getString(R.string.settings_quick_mask_notifications_off)
+        val section = composeRule.activity.getString(R.string.settings_notifications_section)
+        val title = composeRule.activity.getString(R.string.settings_notifications_title)
+        val offSummary = composeRule.activity.getString(R.string.settings_notifications_off)
+        val checkInterval = composeRule.activity.getString(R.string.settings_watch_interval_title)
 
+        composeRule.onNodeWithText(section).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText(title).assertCountEquals(1)
         composeRule.onNodeWithText(title).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(offSummary).assertIsDisplayed()
+        composeRule.onNodeWithText(checkInterval).performScrollTo().assertIsDisplayed()
 
-        composeRule.onNodeWithText(title).performClick()
+        composeRule.onNodeWithText(title).performScrollTo().performClick()
         assertEquals(1, clicks)
     }
 
     @Test
-    fun showsOnStatusWhenNotificationsAreEnabled() {
+    fun showsOnStatusWhenNotificationsAreEnabledWithNoWatchedMasks() {
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
                     state = SettingsUiState(
                         isPro = false,
-                        quickMaskNotificationsEnabled = true,
+                        notificationStatus = SettingsNotificationStatus.ALL_ON,
+                        watchedCount = 0,
                     ),
                     snackbarHostState = remember { SnackbarHostState() },
                     onAction = {},
@@ -68,11 +80,123 @@ class SettingsQuickMaskNotificationsUiTest {
             }
         }
 
-        val title = composeRule.activity.getString(R.string.settings_quick_mask_notifications)
-        val onSummary = composeRule.activity.getString(R.string.settings_quick_mask_notifications_on)
+        val title = composeRule.activity.getString(R.string.settings_notifications_title)
+        val onSummary = composeRule.activity.getString(R.string.settings_notifications_on)
 
         composeRule.onNodeWithText(title).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(onSummary).assertIsDisplayed()
+    }
+
+    @Test
+    fun showsWatchedCountInNotificationsRowWhenMasksAreWatched() {
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsUiState(
+                        isPro = false,
+                        notificationStatus = SettingsNotificationStatus.ALL_ON,
+                        watchedCount = 3,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onAction = {},
+                )
+            }
+        }
+
+        val title = composeRule.activity.getString(R.string.settings_notifications_title)
+        val watchedSummary = composeRule.activity.getString(R.string.settings_notifications_on_watched, 3)
+
+        composeRule.onNodeWithText(title).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(watchedSummary).assertIsDisplayed()
+    }
+
+    @Test
+    fun showsPartialStatusWhenWatchedMaskChannelIsBlocked() {
+        var clicks = 0
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsUiState(
+                        isPro = false,
+                        notificationStatus = SettingsNotificationStatus.QUICK_MASK_ONLY,
+                        watchedCount = 2,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onAction = { action ->
+                        if (action is SettingsAction.NotificationsClicked) clicks++
+                    },
+                )
+            }
+        }
+
+        val title = composeRule.activity.getString(R.string.settings_notifications_title)
+        val partialSummary = composeRule.activity.getString(R.string.settings_notifications_quick_mask_only)
+
+        composeRule.onAllNodesWithText(title).assertCountEquals(1)
+        composeRule.onNodeWithText(title).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(partialSummary).assertIsDisplayed()
+        composeRule.onNodeWithText(title).performScrollTo().performClick()
+        assertEquals(1, clicks)
+    }
+
+    @Test
+    fun showsPartialStatusWhenQuickMaskChannelIsBlocked() {
+        var clicks = 0
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsUiState(
+                        isPro = false,
+                        notificationStatus = SettingsNotificationStatus.WATCHED_ALERTS_ONLY,
+                        watchedCount = 2,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onAction = { action ->
+                        if (action is SettingsAction.NotificationsClicked) clicks++
+                    },
+                )
+            }
+        }
+
+        val title = composeRule.activity.getString(R.string.settings_notifications_title)
+        val partialSummary = composeRule.activity.getString(
+            R.string.settings_notifications_watched_only_count,
+            2,
+        )
+
+        composeRule.onAllNodesWithText(title).assertCountEquals(1)
+        composeRule.onNodeWithText(title).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(partialSummary).assertIsDisplayed()
+        composeRule.onNodeWithText(title).performScrollTo().performClick()
+        assertEquals(1, clicks)
+    }
+
+    @Test
+    fun showsChannelsOffStatusWhenBothChannelsAreBlocked() {
+        var clicks = 0
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsUiState(
+                        isPro = false,
+                        notificationStatus = SettingsNotificationStatus.CHANNELS_OFF,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onAction = { action ->
+                        if (action is SettingsAction.NotificationsClicked) clicks++
+                    },
+                )
+            }
+        }
+
+        val title = composeRule.activity.getString(R.string.settings_notifications_title)
+        val channelsOffSummary = composeRule.activity.getString(R.string.settings_notifications_channels_off)
+
+        composeRule.onAllNodesWithText(title).assertCountEquals(1)
+        composeRule.onNodeWithText(title).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(channelsOffSummary).assertIsDisplayed()
+        composeRule.onNodeWithText(title).performScrollTo().performClick()
+        assertEquals(1, clicks)
     }
 
     @Test
@@ -107,7 +231,7 @@ class SettingsQuickMaskNotificationsUiTest {
         val shortcutTitle = composeRule.activity.getString(R.string.settings_quick_access_shortcut_title)
         val widgetTitle = composeRule.activity.getString(R.string.settings_quick_access_widget_title)
         val shareTitle = composeRule.activity.getString(R.string.settings_quick_access_share_title)
-        val notificationsTitle = composeRule.activity.getString(R.string.settings_quick_mask_notifications)
+        val notificationsTitle = composeRule.activity.getString(R.string.settings_notifications_title)
 
         composeRule.onNodeWithText(section).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(tileTitle).performScrollTo().assertIsDisplayed().performClick()
@@ -184,7 +308,7 @@ class SettingsQuickMaskNotificationsUiTest {
     }
 
     @Test
-    fun showsUndoNotificationRationaleDialogAndInvokesConfirmAndDismiss() {
+    fun showsUnifiedNotificationRationaleDialogAndInvokesConfirmAndDismiss() {
         var confirmed = 0
         var dismissed = 0
         composeRule.setContent {
@@ -205,8 +329,8 @@ class SettingsQuickMaskNotificationsUiTest {
             }
         }
 
-        val rationaleTitle = composeRule.activity.getString(R.string.quick_mask_notification_rationale_title)
-        val rationaleMessage = composeRule.activity.getString(R.string.quick_mask_notification_rationale_message)
+        val rationaleTitle = composeRule.activity.getString(R.string.settings_notification_rationale_title)
+        val rationaleMessage = composeRule.activity.getString(R.string.settings_notification_rationale_message)
         val confirm = composeRule.activity.getString(R.string.quick_mask_notification_rationale_confirm)
         val dismiss = composeRule.activity.getString(R.string.quick_mask_notification_rationale_dismiss)
 
@@ -240,7 +364,7 @@ class SettingsQuickMaskNotificationsUiTest {
                             is SettingsAction.AddQuickSettingsTile -> tileClicks++
                             is SettingsAction.PinShortcut -> shortcutClicks++
                             is SettingsAction.PinWidget -> widgetClicks++
-                            is SettingsAction.QuickMaskNotificationsClicked -> notificationClicks++
+                            is SettingsAction.NotificationsClicked -> notificationClicks++
                             else -> Unit
                         }
                     },
@@ -252,7 +376,7 @@ class SettingsQuickMaskNotificationsUiTest {
         val tileTitle = composeRule.activity.getString(R.string.settings_quick_access_tile_title)
         val shortcutTitle = composeRule.activity.getString(R.string.settings_quick_access_shortcut_title)
         val widgetTitle = composeRule.activity.getString(R.string.settings_quick_access_widget_title)
-        val notificationsTitle = composeRule.activity.getString(R.string.settings_quick_mask_notifications)
+        val notificationsTitle = composeRule.activity.getString(R.string.settings_notifications_title)
 
         composeRule.onNodeWithText(demoNote).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(tileTitle).performScrollTo().performClick()
@@ -267,53 +391,20 @@ class SettingsQuickMaskNotificationsUiTest {
     }
 
     @Test
-    fun tappingWatchAlertsRowDispatchesWatchAlertsNotificationsClicked() {
-        val actions = mutableListOf<SettingsAction>()
-        composeRule.setContent {
-            FastMaskTheme {
-                SettingsContent(
-                    state = SettingsUiState(
-                        quickMaskNotificationsEnabled = false,
-                        canPostWatchAlerts = false,
-                    ),
-                    snackbarHostState = remember { SnackbarHostState() },
-                    onAction = { actions += it },
-                )
-            }
-        }
+    fun openSettingsNotificationSettingsRegistersBothNotificationChannels() {
+        val manager = composeRule.activity.getSystemService(NotificationManager::class.java)
+        manager.deleteNotificationChannel(QuickMaskChannel.id)
+        manager.deleteNotificationChannel(WATCH_ACTIVITY_CHANNEL_ID)
 
-        val supportingOff = composeRule.activity.getString(R.string.settings_watch_alerts_off)
-        composeRule.onNodeWithText(supportingOff).performScrollTo().assertIsDisplayed().performClick()
+        openSettingsNotificationSettings(composeRule.activity)
 
-        assertEquals(listOf(SettingsAction.WatchAlertsNotificationsClicked()), actions)
-    }
-
-    @Test
-    fun showsWatchSpecificRationaleCopyWhenRationaleSourceIsWatchAlerts() {
-        var confirmed = 0
-        composeRule.setContent {
-            FastMaskTheme {
-                SettingsContent(
-                    state = SettingsUiState(
-                        pendingNotificationRationale = NotificationRationaleAction.REQUEST_PERMISSION,
-                        pendingNotificationRationaleSource = NotificationRationaleSource.WATCH_ALERTS,
-                    ),
-                    snackbarHostState = remember { SnackbarHostState() },
-                    onAction = { action ->
-                        if (action == SettingsAction.ConfirmNotificationRationale) confirmed++
-                    },
-                )
-            }
-        }
-
-        val watchTitle = composeRule.activity.getString(R.string.watch_notification_rationale_title)
-        val watchMessage = composeRule.activity.getString(R.string.watch_notification_rationale_message)
-        val confirm = composeRule.activity.getString(R.string.quick_mask_notification_rationale_confirm)
-
-        composeRule.onNodeWithText(watchTitle).assertIsDisplayed()
-        composeRule.onNodeWithText(watchMessage).assertIsDisplayed()
-        composeRule.onNodeWithText(confirm).performClick()
-
-        assertEquals(1, confirmed)
+        assertNotNull(
+            "Quick Mask channel must be registered before opening OS notification settings",
+            manager.getNotificationChannel(QuickMaskChannel.id),
+        )
+        assertNotNull(
+            "Watched mask channel must be registered before opening OS notification settings",
+            manager.getNotificationChannel(WATCH_ACTIVITY_CHANNEL_ID),
+        )
     }
 }

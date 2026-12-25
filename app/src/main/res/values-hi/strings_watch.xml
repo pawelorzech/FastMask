@@ -26,15 +26,9 @@
     <string name="watch_disable_locked_title">मास्क अक्षम करने के लिए FastMask अनलॉक करें</string>
     <string name="watch_notification_rationale_title">निगरानी अलर्ट चालू करें</string>
     <string name="watch_notification_rationale_message">सूचनाओं की अनुमति दें ताकि निगरानी वाले मास्क पर नया मेल आने पर FastMask आपको सचेत कर सके।</string>
-    <string name="settings_watch_alerts_section">निगरानी किए गए मास्क अलर्ट</string>
-    <string name="settings_watch_alerts_title">निगरानी किए गए मास्क अलर्ट</string>
-    <string name="settings_watch_alerts_on_none">चालू · कोई मास्क निगरानी में नहीं</string>
-    <string name="settings_watch_alerts_on_count">चालू · %1$d निगरानी में</string>
-    <string name="settings_watch_alerts_off">बंद · सूचनाओं की अनुमति के लिए टैप करें</string>
     <string name="settings_watch_interval_title">जाँच अंतराल</string>
     <string name="watch_detail_notifications_paused_caption">निगरानी अलर्ट रुके हुए हैं · सूचनाएं बंद · चालू करने के लिए टैप करें</string>
     <string name="watch_detail_channel_muted_caption">निगरानी अलर्ट रुके हुए हैं · चैनल म्यूट है · चालू करने के लिए टैप करें</string>
     <string name="watch_detail_demo_caption">निगरानी अलर्ट के लिए Fastmail खाता आवश्यक है</string>
-    <string name="settings_watch_alerts_channel_muted">रुका हुआ · निगरानी अलर्ट चैनल म्यूट है · चालू करने के लिए टैप करें</string>
     <string name="settings_watch_alerts_demo">Fastmail खाता आवश्यक है</string>
 </resources>

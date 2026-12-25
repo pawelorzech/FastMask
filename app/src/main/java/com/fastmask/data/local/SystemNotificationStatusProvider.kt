@@ -9,6 +9,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.NotificationStatusProvider
+import com.fastmask.quickmask.QuickMaskChannel
 import com.fastmask.quickmask.QuickMaskPolicy
 import com.fastmask.watch.WATCH_ACTIVITY_CHANNEL_ID
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,15 +35,21 @@ class SystemNotificationStatusProvider @Inject constructor(
             notificationsEnabled = notificationsEnabled,
             postPermissionGranted = postPermissionGranted,
         )
-        val watchChannel = context.getSystemService(NotificationManager::class.java)
-            ?.getNotificationChannel(WATCH_ACTIVITY_CHANNEL_ID)
-        val watchChannelEnabled = watchChannel?.importance != NotificationManager.IMPORTANCE_NONE
+        val systemManager = context.getSystemService(NotificationManager::class.java)
+        val quickMaskChannelEnabled = systemManager.isChannelEnabled(QuickMaskChannel.id)
+        val watchChannelEnabled = systemManager.isChannelEnabled(WATCH_ACTIVITY_CHANNEL_ID)
         return NotificationStatus(
             canPost = canPost,
             notificationsEnabled = notificationsEnabled,
             postPermissionGranted = postPermissionGranted,
             requiresRuntimePermission = requiresRuntimePermission,
+            quickMaskChannelEnabled = quickMaskChannelEnabled,
             watchChannelEnabled = watchChannelEnabled,
         )
+    }
+
+    private fun NotificationManager?.isChannelEnabled(channelId: String): Boolean {
+        val channel = this?.getNotificationChannel(channelId) ?: return true
+        return channel.importance != NotificationManager.IMPORTANCE_NONE
     }
 }

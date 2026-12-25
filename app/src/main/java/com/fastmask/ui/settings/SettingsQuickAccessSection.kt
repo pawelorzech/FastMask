@@ -4,8 +4,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.AddToHomeScreen
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.Widgets
@@ -23,7 +21,6 @@ internal fun SettingsQuickAccessSection(
     pinningCapabilities: QuickAccessPinningCapabilities,
     appLockEnabled: Boolean?,
     widgetShowAddresses: Boolean?,
-    quickMaskNotificationsEnabled: Boolean,
     onAction: (SettingsAction) -> Unit,
     onOpenDialog: (SettingsDialog) -> Unit,
 ) {
@@ -202,32 +199,6 @@ internal fun SettingsQuickAccessSection(
                 label = stringResource(R.string.settings_quick_access_share_title),
                 supporting = stringResource(R.string.settings_quick_access_share_description),
                 leading = { Icon(Icons.Outlined.Share, contentDescription = null) },
-            )
-        }
-        add { index, count ->
-            // Not gated on Pro: every user can recover Quick Mask notifications and Undo.
-            SettingsRow(
-                index = index,
-                count = count,
-                label = stringResource(R.string.settings_quick_mask_notifications),
-                supporting = if (quickMaskNotificationsEnabled) {
-                    stringResource(R.string.settings_quick_mask_notifications_on)
-                } else {
-                    stringResource(R.string.settings_quick_mask_notifications_off)
-                },
-                leading = {
-                    Icon(
-                        imageVector = if (quickMaskNotificationsEnabled) {
-                            Icons.Outlined.Notifications
-                        } else {
-                            Icons.Outlined.NotificationsOff
-                        },
-                        contentDescription = null,
-                    )
-                },
-                trailing = { ChevronIcon() },
-                enabled = !isDemo,
-                onClick = { onAction(SettingsAction.QuickMaskNotificationsClicked()) },
             )
         }
     }

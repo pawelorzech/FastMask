@@ -305,9 +305,17 @@
     <string name="quick_mask_notification_rationale_message">O FastMask só envia notificações para confirmar uma máscara rápida e oferecer o botão Desfazer. Seu endereço mascarado nunca aparece nas notificações.</string>
     <string name="quick_mask_notification_rationale_confirm">Permitir</string>
     <string name="quick_mask_notification_rationale_dismiss">Agora não</string>
-    <string name="settings_quick_mask_notifications">Notificações de máscara rápida</string>
-    <string name="settings_quick_mask_notifications_on">Ativadas · Confirmam novas máscaras e habilitam Desfazer</string>
-    <string name="settings_quick_mask_notifications_off">Desativadas · Ative para confirmação de máscara rápida e Desfazer</string>
+    <string name="settings_notifications_section">Notificações</string>
+    <string name="settings_notifications_title">Notificações do app</string>
+    <string name="settings_notifications_on">Ativadas · Desfazer máscara rápida e alertas de máscaras monitoradas</string>
+    <string name="settings_notifications_on_watched">Ativadas · Desfazer máscara rápida e %1$d monitoradas</string>
+    <string name="settings_notifications_off">Desativadas · Ative para Desfazer máscara rápida e alertas de máscaras monitoradas</string>
+    <string name="settings_notifications_quick_mask_only">Parciais · Desfazer máscara rápida ativado; alertas de máscaras monitoradas desativados nas configurações do sistema</string>
+    <string name="settings_notifications_watched_only">Parciais · Alertas de máscaras monitoradas ativados; Desfazer máscara rápida desativado nas configurações do sistema</string>
+    <string name="settings_notifications_watched_only_count">Parciais · %1$d monitoradas ativadas; Desfazer máscara rápida desativado nas configurações do sistema</string>
+    <string name="settings_notifications_channels_off">Desativadas · Categorias de notificação desativadas nas configurações do sistema</string>
+    <string name="settings_notification_rationale_title">Ativar notificações?</string>
+    <string name="settings_notification_rationale_message">O FastMask envia notificações para confirmar máscaras rápidas com o botão Desfazer e avisar quando máscaras monitoradas receberem e-mails. Seu endereço mascarado nunca aparece nas notificações.</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">Selecionar</string>
     <string name="list_selection_close">Sair da seleção</string>

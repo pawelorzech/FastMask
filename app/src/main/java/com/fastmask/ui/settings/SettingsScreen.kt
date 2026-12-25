@@ -46,7 +46,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fastmask.BuildConfig
 import com.fastmask.R
-import com.fastmask.core.platform.openAppNotificationSettings
 import com.fastmask.quickmask.QuickAccessPinning
 import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.common.ContentWidth
@@ -88,7 +87,7 @@ fun SettingsScreen(
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                viewModel.onAction(SettingsAction.RefreshQuickMaskNotifications)
+                viewModel.onAction(SettingsAction.RefreshNotifications)
                 canPinShortcut = QuickAccessPinning.isPinShortcutSupported(context)
                 canPinWidget = QuickAccessPinning.isPinWidgetSupported(context)
             }
@@ -113,12 +112,7 @@ fun SettingsScreen(
                     context, notificationPermissionLauncher, noAppForLinkMessage, this, snackbarHostState,
                 ) { viewModel.onAction(SettingsAction.NotificationPermissionLaunched) }
                 is SettingsEvent.OpenNotificationSettings -> {
-                    if (!openAppNotificationSettings(context)) {
-                        launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
-                    }
-                }
-                is SettingsEvent.OpenWatchChannelSettings -> {
-                    if (!openWatchChannelSettings(context)) {
+                    if (!openSettingsNotificationSettings(context)) {
                         launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
                     }
                 }
@@ -246,7 +240,6 @@ internal fun SettingsContent(
                     pinningCapabilities = pinningCapabilities,
                     appLockEnabled = state.appLockEnabled,
                     widgetShowAddresses = state.widgetShowAddresses,
-                    quickMaskNotificationsEnabled = state.quickMaskNotificationsEnabled,
                     onAction = onAction,
                     onOpenDialog = { activeDialog = it },
                 )
@@ -256,10 +249,9 @@ internal fun SettingsContent(
                     sectionOffsets[SettingsSectionFocus.WATCH_ALERTS] = coords.positionInParent().y.roundToInt()
                 },
             ) {
-                SettingsWatchAlertsSection(
+                SettingsNotificationsSection(
                     isDemo = state.isDemo,
-                    canPostWatchAlerts = state.canPostWatchAlerts,
-                    watchChannelMuted = state.watchChannelMuted,
+                    notificationStatus = state.notificationStatus,
                     watchInterval = state.watchInterval,
                     watchedCount = state.watchedCount,
                     onAction = onAction,

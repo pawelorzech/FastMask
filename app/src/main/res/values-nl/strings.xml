@@ -302,9 +302,17 @@
     <string name="quick_mask_notification_rationale_message">FastMask stuurt alleen meldingen om een snel masker te bevestigen en een knop Ongedaan maken te tonen. Je gemaskeerde adres staat nooit in meldingen.</string>
     <string name="quick_mask_notification_rationale_confirm">Toestaan</string>
     <string name="quick_mask_notification_rationale_dismiss">Niet nu</string>
-    <string name="settings_quick_mask_notifications">Meldingen voor snel masker</string>
-    <string name="settings_quick_mask_notifications_on">Aan · Bevestigt nieuwe maskers en schakelt Ongedaan maken in</string>
-    <string name="settings_quick_mask_notifications_off">Uit · Schakel in voor bevestiging en Ongedaan maken</string>
+    <string name="settings_notifications_section">Meldingen</string>
+    <string name="settings_notifications_title">App-meldingen</string>
+    <string name="settings_notifications_on">Aan · Snelmasker ongedaan maken en meldingen voor gevolgde maskers</string>
+    <string name="settings_notifications_on_watched">Aan · Snelmasker ongedaan maken en %1$d gevolgd</string>
+    <string name="settings_notifications_off">Uit · Schakel in voor Snelmasker ongedaan maken en meldingen voor gevolgde maskers</string>
+    <string name="settings_notifications_quick_mask_only">Gedeeltelijk · Snelmasker ongedaan maken aan; gevolgde maskers uit in systeeminstellingen</string>
+    <string name="settings_notifications_watched_only">Gedeeltelijk · Gevolgde maskers aan; Snelmasker ongedaan maken uit in systeeminstellingen</string>
+    <string name="settings_notifications_watched_only_count">Gedeeltelijk · %1$d gevolgd aan; Snelmasker ongedaan maken uit in systeeminstellingen</string>
+    <string name="settings_notifications_channels_off">Uit · Meldingscategorieën uitgeschakeld in systeeminstellingen</string>
+    <string name="settings_notification_rationale_title">Meldingen inschakelen?</string>
+    <string name="settings_notification_rationale_message">FastMask stuurt meldingen om snelmaskers met Ongedaan maken te bevestigen en je te waarschuwen wanneer gevolgde maskers e-mail ontvangen. Je gemaskeerde adres wordt nooit in meldingen getoond.</string>
     <!-- Bulk selection -->
     <string name="list_selection_select">Selecteren</string>
     <string name="list_selection_close">Selectie sluiten</string>

@@ -61,7 +61,7 @@ class SettingsSectionFocusUiTest {
         }
 
         composeRule.waitForIdle()
-        val watchHeader = composeRule.activity.getString(R.string.settings_watch_alerts_section)
+        val watchHeader = composeRule.activity.getString(R.string.settings_notifications_section)
         composeRule.onAllNodesWithText(watchHeader).onFirst().assertIsDisplayed()
     }
 
