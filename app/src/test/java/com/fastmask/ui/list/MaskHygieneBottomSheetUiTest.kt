@@ -988,6 +988,57 @@ class MaskHygieneBottomSheetUiTest {
     }
 
     @Test
+    fun closeButtonAnimatesHideBeforeInvokingDismissAndGuardsDoubleTap() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val report = MaskHygieneAnalyzer.analyze(
+            listOf(mask("p1", email = "pending@fastmail.com", state = EmailState.PENDING, createdAt = now)),
+            now,
+        )
+        var visible by mutableStateOf(true)
+        var dismissCalls = 0
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskHygieneBottomSheet(
+                    visible = visible,
+                    report = report,
+                    isBulkUpdating = false,
+                    isOffline = false,
+                    onOpenMask = {},
+                    onBulkDisable = {},
+                    onBulkArchive = {},
+                    onDismiss = {
+                        dismissCalls++
+                        visible = false
+                    },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_audit_sheet").assertIsDisplayed()
+
+        try {
+            composeRule.mainClock.autoAdvance = false
+            composeRule.onNodeWithTag("hygiene_close_button").performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            // Still hiding: onDismiss has not fired yet, and a repeated tap is ignored.
+            assertEquals(0, dismissCalls)
+            composeRule.onNodeWithTag("hygiene_audit_sheet").assertExists()
+            composeRule.onNodeWithTag("hygiene_close_button").performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithTag("hygiene_audit_sheet").assertDoesNotExist()
+            assertEquals(1, dismissCalls)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
     fun hygieneSheetPendingBucketBulkDeleteConfirmsDestroysAndShowsNoUndoSnackbar() {
         val now = Instant.parse("2026-06-15T12:00:00Z")
         val repo = FakeMaskedEmailRepository(
