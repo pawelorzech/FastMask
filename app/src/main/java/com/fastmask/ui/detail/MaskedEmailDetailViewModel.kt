@@ -22,6 +22,7 @@ import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.WatchSettings
+import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.domain.repository.WatchedMasksRepository
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrorAction
@@ -682,16 +683,22 @@ class MaskedEmailDetailViewModel @Inject constructor(
                 onSuccess = {
                     if (targetId != currentEmailId || requestGeneration != generation) return@fold
                     lastFailedOperation = null
-                    viewModelScope.launch(QuietWriteFailure) {
-                        watchedMasksRepository.setWatched(
-                            id = targetId,
-                            watched = false,
+                    val removedWatch = runSuspendCatching {
+                        watchedMasksRepository.unwatchAll(
+                            ids = setOf(targetId),
                             expectedGeneration = accountGeneration,
                         )
-                    }
-                    // Carry the pre-archive state so Undo restores it exactly: a DISABLED
-                    // mask must not come back accepting mail.
-                    _events.send(MaskedEmailDetailEvent.Deleted(id = targetId, previousState = previousState))
+                    }.getOrNull()
+                    // Carry the pre-archive state (and removed watch snapshot) so Undo restores
+                    // them exactly: a DISABLED mask must not come back accepting mail, and a
+                    // watched mask keeps its prior watermark.
+                    _events.send(
+                        MaskedEmailDetailEvent.Deleted(
+                            id = targetId,
+                            previousState = previousState,
+                            removedWatch = removedWatch,
+                        ),
+                    )
                     // After the event, so the delete button cannot flash back for a frame.
                     _uiState.update { it.copy(isDeleting = false, isOffline = false) }
                 },
@@ -1100,7 +1107,11 @@ data class RotateMaskUiState(
 
 sealed class MaskedEmailDetailEvent {
     data object Updated : MaskedEmailDetailEvent()
-    data class Deleted(val id: String, val previousState: EmailState) : MaskedEmailDetailEvent()
+    data class Deleted(
+        val id: String,
+        val previousState: EmailState,
+        val removedWatch: WatchUndoSnapshot? = null,
+    ) : MaskedEmailDetailEvent()
     data class PermanentlyDeleted(val id: String) : MaskedEmailDetailEvent()
     data object RequestNotificationPermission : MaskedEmailDetailEvent()
     data object OpenNotificationSettings : MaskedEmailDetailEvent()

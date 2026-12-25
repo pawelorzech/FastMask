@@ -91,7 +91,7 @@ class MaskedEmailDetailScreenUiTest {
             FastMaskTheme {
                 MaskedEmailDetailScreen(
                     onNavigateBack = {},
-                    onArchived = onArchived,
+                    onArchived = { id, previousState, _ -> onArchived(id, previousState) },
                     onPermanentlyDeleted = onPermanentlyDeleted,
                     onSignInFromBanner = {},
                     onReauthenticate = {},

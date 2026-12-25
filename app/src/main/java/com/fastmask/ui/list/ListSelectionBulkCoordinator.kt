@@ -11,6 +11,7 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.PinnedMasksRepository
+import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.domain.repository.WatchedMasksRepository
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrorAction
@@ -30,7 +31,7 @@ internal class ListSelectionBulkCoordinator(
     private val clearMutationError: () -> Unit,
     private val pendingMutations: PendingMutationLock = PendingMutationLock(uiState),
     private val currentAccountGeneration: () -> Long = { 0L },
-    private val onHandoffRestore: suspend (id: String, targetState: EmailState) -> Boolean = { _, _ -> true },
+    private val onHandoffRestore: suspend (id: String, restore: QueuedRestore) -> Boolean = { _, _ -> true },
 ) {
     // Bumped on every selection session start/exit so an in-flight bulk result only
     // updates selectedIds or closes selection mode for the session that launched it.
@@ -249,13 +250,27 @@ internal class ListSelectionBulkCoordinator(
             accountGeneration = generation,
             mutate = { targets -> maskedEmailRepository.archiveMaskedEmails(targets.map { it.id }) },
             onSuccess = { targets, batch ->
-                unwatchMasks(batch.succeededIds, generation)
+                val removedWatches = if (batch.succeededIds.isNotEmpty()) {
+                    runSuspendCatching {
+                        watchedMasksRepository.unwatchAll(
+                            ids = batch.succeededIds,
+                            expectedGeneration = generation,
+                        )
+                    }.getOrNull()
+                } else {
+                    null
+                }
                 val archivedPrevious = targets
                     .asSequence()
                     .filter { it.id in batch.succeededIds }
                     .associate { it.id to it.state }
                 if (archivedPrevious.isNotEmpty()) {
-                    emitEvent(MaskedEmailListEvent.MasksBulkArchived(archivedPrevious))
+                    emitEvent(
+                        MaskedEmailListEvent.MasksBulkArchived(
+                            previousStates = archivedPrevious,
+                            removedWatches = removedWatches,
+                        ),
+                    )
                 }
             },
         )
@@ -264,29 +279,26 @@ internal class ListSelectionBulkCoordinator(
     private fun unwatchMasks(ids: Collection<String>, expectedGeneration: Long) {
         if (ids.isEmpty()) return
         scope.launch(QuietWriteFailure) {
-            for (id in ids) {
-                if (currentAccountGeneration() != expectedGeneration) return@launch
-                runSuspendCatching {
-                    watchedMasksRepository.setWatched(
-                        id = id,
-                        watched = false,
-                        expectedGeneration = expectedGeneration,
-                    )
-                }
+            if (currentAccountGeneration() != expectedGeneration) return@launch
+            runSuspendCatching {
+                watchedMasksRepository.unwatchAll(
+                    ids = ids.toSet(),
+                    expectedGeneration = expectedGeneration,
+                )
             }
         }
     }
 
     private fun launchHandoffRestores(
-        restores: Map<String, EmailState>,
+        restores: Map<String, QueuedRestore>,
         unwatchOnFailureIds: Set<String> = emptySet(),
         expectedGeneration: Long = currentAccountGeneration(),
     ) {
-        restores.forEach { (id, targetState) ->
+        restores.forEach { (id, restore) ->
             val unwatchOnFailure = id in unwatchOnFailureIds
             scope.launch {
                 val restored = runSuspendCatching {
-                    onHandoffRestore(id, targetState)
+                    onHandoffRestore(id, restore)
                 }.getOrDefault(false)
                 if (unwatchOnFailure && !restored) {
                     unwatchMasks(listOf(id), expectedGeneration)
@@ -360,23 +372,62 @@ internal class ListSelectionBulkCoordinator(
         }
     }
 
-    fun restoreMasks(previousStates: Map<String, EmailState>) {
+    fun restoreMasks(
+        previousStates: Map<String, EmailState>,
+        removedWatches: WatchUndoSnapshot? = null,
+    ) {
         if (previousStates.isEmpty()) return
         if (uiState.value.cachedAt != null) {
             uiState.update { it.copy(error = UiError(R.string.error_network, UiErrorAction.NONE)) }
             return
         }
-        val acquired = pendingMutations.acquireOrQueueRestores(previousStates)
+        val requests = previousStates.mapValues { (id, state) ->
+            QueuedRestore(
+                targetState = state,
+                removedWatch = if (state != EmailState.DELETED) removedWatches?.forId(id) else null,
+            )
+        }
+        val generation = currentAccountGeneration()
+        val acquired = pendingMutations.acquireOrQueueRestores(requests)
         if (acquired.isEmpty()) return
         clearMutationError()
-        val updates = acquired.mapValues { (_, state) -> UpdateMaskedEmailParams(state = state) }
+        val updates = acquired.mapValues { (_, restore) -> UpdateMaskedEmailParams(state = restore.targetState) }
         scope.launch {
-            var handoffRestores: Map<String, EmailState> = emptyMap()
+            var handoffRestores: Map<String, QueuedRestore> = emptyMap()
+            var restoredWatchIds: Set<String> = emptySet()
             var finished = false
             val result = try {
-                maskedEmailRepository.updateMaskedEmails(updates).also {
+                maskedEmailRepository.updateMaskedEmails(updates).also { outcome ->
+                    val batch = outcome.getOrNull()
+                    val archivedIds = batch?.succeededIds.orEmpty()
+                        .filterTo(LinkedHashSet()) { acquired[it]?.targetState == EmailState.DELETED }
+                    if (archivedIds.isNotEmpty()) {
+                        runSuspendCatching {
+                            watchedMasksRepository.unwatchAll(archivedIds, expectedGeneration = generation)
+                        }
+                    }
+                    if (removedWatches != null && batch != null && batch.succeededIds.isNotEmpty()) {
+                        val toRestore = removedWatches.watermarks.filterKeys { id ->
+                            id in batch.succeededIds &&
+                                acquired[id]?.targetState != EmailState.DELETED
+                        }
+                        if (toRestore.isNotEmpty()) {
+                            val watchResult = runSuspendCatching {
+                                watchedMasksRepository.restoreWatched(
+                                    watermarks = toRestore,
+                                    expectedOwner = removedWatches.owner,
+                                    expectedGeneration = removedWatches.generation,
+                                )
+                            }
+                            if (watchResult.isSuccess) {
+                                restoredWatchIds = toRestore.keys
+                            }
+                        }
+                    }
                     handoffRestores = pendingMutations.finishOrHandoffAll(acquired.keys) { id, queued ->
-                        queued != acquired[id]
+                        val active = acquired[id]
+                        queued.targetState != active?.targetState ||
+                            (queued.removedWatch != null && queued.removedWatch != active?.removedWatch)
                     }
                     finished = true
                 }
@@ -386,7 +437,14 @@ internal class ListSelectionBulkCoordinator(
                 }
             }
             if (handoffRestores.isNotEmpty()) {
-                launchHandoffRestores(handoffRestores)
+                val mergedHandoffs = handoffRestores.mapValues { (id, queued) ->
+                    if (queued.targetState != EmailState.DELETED && queued.removedWatch == null && id !in restoredWatchIds) {
+                        queued.copy(removedWatch = acquired[id]?.removedWatch)
+                    } else {
+                        queued
+                    }
+                }
+                launchHandoffRestores(mergedHandoffs)
             }
             result.fold(
                 onSuccess = { batch ->
@@ -440,13 +498,13 @@ internal class ListSelectionBulkCoordinator(
         clearMutationError()
         uiState.update { it.copy(isBulkUpdating = true) }
         scope.launch {
-            var handoffRestores: Map<String, EmailState> = emptyMap()
+            var handoffRestores: Map<String, QueuedRestore> = emptyMap()
             var finished = false
             val result = try {
                 mutate(targets).also { outcome ->
                     val succeededIds = outcome.getOrNull()?.succeededIds.orEmpty()
                     handoffRestores = pendingMutations.finishOrHandoffAll(acquiredIds) { id, queued ->
-                        !(id in succeededIds && targetState == queued)
+                        !(id in succeededIds && targetState == queued.targetState && queued.removedWatch == null)
                     }
                     finished = true
                 }

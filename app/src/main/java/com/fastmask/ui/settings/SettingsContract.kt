@@ -14,6 +14,11 @@ enum class NotificationRationaleAction {
     OPEN_SETTINGS,
 }
 
+enum class NotificationRationaleSource {
+    QUICK_MASK,
+    WATCH_ALERTS,
+}
+
 data class SettingsUiState(
     val isDemo: Boolean = false,
     val isPro: Boolean = false,
@@ -34,6 +39,7 @@ data class SettingsUiState(
     val showExportConfirmation: Boolean = false,
     val exportInFlight: Boolean = false,
     val pendingNotificationRationale: NotificationRationaleAction? = null,
+    val pendingNotificationRationaleSource: NotificationRationaleSource = NotificationRationaleSource.QUICK_MASK,
 ) {
     val showNotificationRationale: Boolean
         get() = pendingNotificationRationale != null

@@ -416,8 +416,8 @@ fun MasksWorkspace(
                             val detailUiState by detailVm.uiState.collectAsStateWithLifecycle()
                             MaskedEmailDetailScreen(
                                 onNavigateBack = closeDetail,
-                                onArchived = { id, previousState ->
-                                    workspaceViewModel.onMaskArchived(id, previousState)
+                                onArchived = { id, previousState, removedWatch ->
+                                    workspaceViewModel.onMaskArchived(id, previousState, removedWatch)
                                 },
                                 onPermanentlyDeleted = { id ->
                                     workspaceViewModel.onMaskPermanentlyDeleted(id)
