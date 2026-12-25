@@ -259,15 +259,18 @@ class FastMaskWidgetStateTest {
     @Test
     fun `row count follows the widget height and never exceeds five`() {
         assertEquals(1, widgetRowCount(140.dp))
-        assertEquals(3, widgetRowCount(250.dp))
+        assertEquals(2, widgetRowCount(202.dp))
+        assertEquals(2, widgetRowCount(250.dp))
+        assertEquals(3, widgetRowCount(263.dp))
         assertEquals(5, widgetRowCount(900.dp))
     }
 
     @Test
     fun `row count reduces visible rows when an inline error strip is shown`() {
         assertEquals(1, widgetRowCount(140.dp, hasErrorBanner = true))
-        assertEquals(2, widgetRowCount(250.dp, hasErrorBanner = true))
-        assertEquals(3, widgetRowCount(310.dp, hasErrorBanner = true))
+        assertEquals(1, widgetRowCount(250.dp, hasErrorBanner = true))
+        assertEquals(2, widgetRowCount(266.dp, hasErrorBanner = true))
+        assertEquals(3, widgetRowCount(327.dp, hasErrorBanner = true))
         assertEquals(5, widgetRowCount(900.dp, hasErrorBanner = true))
     }
 

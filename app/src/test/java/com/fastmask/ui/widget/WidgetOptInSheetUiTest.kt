@@ -3,10 +3,21 @@ package com.fastmask.ui.widget
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
 import com.fastmask.ui.theme.FastMaskTheme
@@ -99,5 +110,56 @@ class WidgetOptInSheetUiTest {
 
         assertEquals(1, confirms)
         assertEquals(0, dismisses)
+    }
+
+    @Test
+    fun sheetTitleHasHeadingSemantics() {
+        composeRule.setContent {
+            FastMaskTheme {
+                WidgetOptInSheet(
+                    confirming = false,
+                    onConfirm = {},
+                    onDismiss = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.settings_widget_addresses_title))
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+    }
+
+    @Test
+    fun actionsRemainReachableWhenScrolledAtCompactHeightAndLargeFontScale() {
+        var confirms = 0
+        var dismisses = 0
+
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = baseDensity.density, fontScale = 2f),
+            ) {
+                FastMaskTheme {
+                    Box(modifier = Modifier.height(220.dp)) {
+                        WidgetOptInSheetContent(
+                            confirming = false,
+                            onConfirm = { confirms++ },
+                            onDismiss = { dismisses++ },
+                        )
+                    }
+                }
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.action_cancel))
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(1, dismisses)
+
+        composeRule.onNodeWithText(string(R.string.widget_show_addresses_action))
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(1, confirms)
     }
 }
