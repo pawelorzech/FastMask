@@ -14,6 +14,7 @@ import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.normalized
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.yield
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.MaskedEmail
@@ -1773,6 +1774,73 @@ class MaskedEmailDetailViewModelTest {
         advanceUntilIdle()
 
         assertEquals(setOf("created"), watchedRepo.currentWatermarks().keys)
+
+        viewModel.undoRotatePause("m1", EmailState.ENABLED, restoreWatch = true)
+        advanceUntilIdle()
+
+        assertEquals(setOf("created", "m1"), watchedRepo.currentWatermarks().keys)
+    }
+
+    @Test
+    fun `rotate keeps the old mask watched when pausing it fails`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED))).apply {
+            updateFailure = IOException("pause timeout")
+        }
+        val sessionRepo = com.fastmask.testutil.FakeSessionRepository(
+            initial = com.fastmask.domain.model.Session.ACCOUNT,
+        )
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            initial = mapOf("m1" to 1000L),
+            currentGeneration = sessionRepo.accountGeneration,
+        )
+        val viewModel = vm(repo = repo, emailId = "m1", watchedRepo = watchedRepo, sessionRepo = sessionRepo)
+        advanceUntilIdle()
+
+        viewModel.openRotateSheet()
+        viewModel.confirmRotate()
+        advanceUntilIdle()
+
+        assertEquals(setOf("m1", "created"), watchedRepo.currentWatermarks().keys)
+    }
+
+    @Test
+    fun `openEmail keeps pin and watch when Main dispatches immediately`() = runTest {
+        kotlinx.coroutines.Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1"), mask("m2")))
+        val viewModel = vm(
+            repo = repo,
+            emailId = "m1",
+            pinnedRepo = FakePinnedMasksRepository(initial = setOf("m2")),
+            watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(initial = mapOf("m2" to 1000L)),
+        )
+        advanceUntilIdle()
+
+        viewModel.openEmail("m2")
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.isPinned)
+        assertTrue(viewModel.uiState.value.isWatched)
+    }
+
+    @Test
+    fun `reopening the same mask after a failed load keeps pin and watch`() = runTest {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1")), failure = IOException("offline"))
+        val viewModel = vm(
+            repo = repo,
+            emailId = "m1",
+            pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1")),
+            watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(initial = mapOf("m1" to 1000L)),
+        )
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.email)
+
+        repo.failure = null
+        viewModel.openEmail("m1")
+        advanceUntilIdle()
+
+        assertEquals("m1", viewModel.uiState.value.email?.id)
+        assertTrue(viewModel.uiState.value.isPinned)
+        assertTrue(viewModel.uiState.value.isWatched)
     }
 
     @Test

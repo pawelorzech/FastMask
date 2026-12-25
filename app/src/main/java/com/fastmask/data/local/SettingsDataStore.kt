@@ -18,6 +18,7 @@ import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.SwipeActionSetting
 import com.fastmask.domain.repository.WatchSettings
+import com.fastmask.domain.repository.WidgetPreviewStore
 import com.fastmask.domain.repository.WidgetSetting
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.delay
@@ -47,7 +48,7 @@ private const val READ_RETRY_MS = 5_000L
 @Singleton
 class SettingsDataStore @Inject constructor(
     @ApplicationContext private val context: Context
-) : NotificationPromptSetting, AccentSetting, MaskSortSetting, WidgetSetting, SwipeActionSetting, WatchSettings {
+) : NotificationPromptSetting, AccentSetting, MaskSortSetting, WidgetSetting, WidgetPreviewStore, SwipeActionSetting, WatchSettings {
 
     private val accentKey = stringPreferencesKey("accent")
 
@@ -121,6 +122,17 @@ class SettingsDataStore @Inject constructor(
     override suspend fun setShowAddresses(show: Boolean) {
         context.settingsDataStore.edit { preferences ->
             preferences[widgetShowAddressesKey] = show
+        }
+    }
+
+    private val widgetPreviewFingerprintKey = stringPreferencesKey("widget_preview_fingerprint")
+
+    override suspend fun widgetPreviewFingerprint(): String? =
+        context.settingsDataStore.data.first()[widgetPreviewFingerprintKey]
+
+    override suspend fun setWidgetPreviewFingerprint(fingerprint: String) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[widgetPreviewFingerprintKey] = fingerprint
         }
     }
 

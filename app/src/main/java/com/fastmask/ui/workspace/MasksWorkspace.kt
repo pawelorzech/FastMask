@@ -80,8 +80,11 @@ import com.fastmask.ui.detail.MaskedEmailDetailViewModel
 import com.fastmask.ui.list.ListResult
 import com.fastmask.ui.list.MaskedEmailListScreen
 import com.fastmask.ui.list.MaskedEmailListViewModel
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.yield
 
 @Composable
@@ -117,18 +120,18 @@ fun MasksWorkspace(
     // mask can ask whether the open one holds unsaved edits.
     val detailVm = detailViewModel
     val pendingNavigation by workspaceViewModel.pendingNavigation.collectAsStateWithLifecycle()
+    // The mask being rotated cannot be changed or archived from the list meanwhile.
+    LaunchedEffect(detailVm, listViewModel) {
+        detailVm.uiState
+            .map { if (it.isRotating) it.email?.id else null }
+            .distinctUntilChanged()
+            .collectLatest { rotatingId -> if (rotatingId != null) listViewModel.holdWhile(rotatingId) }
+    }
     fun activePaneHasUnsavedChanges(): Boolean = when (workspaceViewModel.detailPane.value) {
         is WorkspaceDetailPane.Create -> createVm.uiState.value.isDirty
         is WorkspaceDetailPane.Detail -> detailVm.uiState.value.hasChanges
         WorkspaceDetailPane.None -> false
     }
-    fun isPaneBusy(
-        pane: WorkspaceDetailPane,
-        createIsLoading: Boolean,
-        detailIsRotating: Boolean,
-    ): Boolean =
-        (pane is WorkspaceDetailPane.Create && createIsLoading) ||
-            (pane is WorkspaceDetailPane.Detail && detailIsRotating)
     fun isActivePaneBusy(): Boolean = isPaneBusy(
         pane = workspaceViewModel.detailPane.value,
         createIsLoading = createVm.uiState.value.isLoading,
@@ -592,3 +595,11 @@ internal fun detailIsOnlyVisiblePane(
             ListDetailPaneScaffoldRole.Detail,
             ListDetailPaneScaffoldRole.Extra,
         ).count { value[it] == PaneAdaptedValue.Expanded } == 1
+
+internal fun isPaneBusy(
+    pane: WorkspaceDetailPane,
+    createIsLoading: Boolean,
+    detailIsRotating: Boolean,
+): Boolean =
+    // A rotation outlives the pane that started it, so it counts whatever the pane shows now.
+    (pane is WorkspaceDetailPane.Create && createIsLoading) || detailIsRotating

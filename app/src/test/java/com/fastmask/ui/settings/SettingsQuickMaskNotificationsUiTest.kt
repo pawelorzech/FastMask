@@ -391,12 +391,12 @@ class SettingsQuickMaskNotificationsUiTest {
     }
 
     @Test
-    fun openAppNotificationSettingsRegistersBothNotificationChannels() {
+    fun openSettingsNotificationSettingsRegistersBothNotificationChannels() {
         val manager = composeRule.activity.getSystemService(NotificationManager::class.java)
         manager.deleteNotificationChannel(QuickMaskChannel.id)
         manager.deleteNotificationChannel(WATCH_ACTIVITY_CHANNEL_ID)
 
-        openAppNotificationSettings(composeRule.activity)
+        openSettingsNotificationSettings(composeRule.activity)
 
         assertNotNull(
             "Quick Mask channel must be registered before opening OS notification settings",

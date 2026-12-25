@@ -106,7 +106,7 @@ fun SettingsScreen(
                     context, notificationPermissionLauncher, noAppForLinkMessage, this, snackbarHostState,
                 ) { viewModel.onAction(SettingsAction.NotificationPermissionLaunched) }
                 is SettingsEvent.OpenNotificationSettings -> {
-                    if (!openAppNotificationSettings(context)) {
+                    if (!openSettingsNotificationSettings(context)) {
                         launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
                     }
                 }

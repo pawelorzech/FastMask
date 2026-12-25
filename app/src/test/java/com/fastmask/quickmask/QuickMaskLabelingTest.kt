@@ -500,6 +500,7 @@ class QuickMaskLabelingTest {
         val posted: Notification? = shadowNm.getNotification(createdNotificationId("mask-123"))
         assertNotNull("showCreated must post a per-mask notification", posted)
         val notification = requireNotNull(posted)
+        assertEquals("Undo must expire", 10 * 60 * 1000L, notification.timeoutAfter)
 
         assertEquals(NotificationCompat.VISIBILITY_SECRET, notification.visibility)
         val title = notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
@@ -547,6 +548,9 @@ class QuickMaskLabelingTest {
             "Undo PendingIntent must remain FLAG_IMMUTABLE",
             undoShadowPi.flags and PendingIntent.FLAG_IMMUTABLE != 0,
         )
+
+        notifier.showLabelResult(id = "mask-456", outcome = LabelOutcome.SAVED, copied = true)
+        assertEquals(10 * 60 * 1000L, shadowNm.getNotification(createdNotificationId("mask-456")).timeoutAfter)
     }
 
     @Test

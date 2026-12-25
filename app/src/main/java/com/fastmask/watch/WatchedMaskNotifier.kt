@@ -1,6 +1,5 @@
 package com.fastmask.watch
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
@@ -8,17 +7,14 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import com.fastmask.R
+import com.fastmask.core.platform.canPostNotification
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.repository.WatchedMaskAlertNotifier
 import com.fastmask.quickmask.QuickMaskNonceStore
-import com.fastmask.quickmask.QuickMaskPolicy
 import com.fastmask.quickmask.createOpenDetailPendingIntent
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -229,19 +225,7 @@ class WatchedMaskNotifier @Inject constructor(
     }
 
     private fun canPost(manager: NotificationManagerCompat): Boolean {
-        val postPermissionGranted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (
-            !QuickMaskPolicy.canPostNotification(
-                sdkInt = Build.VERSION.SDK_INT,
-                notificationsEnabled = manager.areNotificationsEnabled(),
-                postPermissionGranted = postPermissionGranted,
-            )
-        ) {
-            return false
-        }
+        if (!canPostNotification(context, manager)) return false
         val systemManager = context.getSystemService(NotificationManager::class.java)
         val channel = systemManager?.getNotificationChannel(WATCH_ACTIVITY_CHANNEL_ID)
         return channel?.importance != NotificationManager.IMPORTANCE_NONE

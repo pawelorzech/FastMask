@@ -31,6 +31,7 @@ import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -194,6 +195,21 @@ class MaskedEmailListViewModel @Inject constructor(
         clearMutationError()
         viewModelScope.launch {
             runRestoreMutation(id, restoreTo)
+        }
+    }
+
+    /** Holds [id]'s mutation lock until cancelled, waiting first for any mutation already running on it. */
+    suspend fun holdWhile(id: String): Nothing {
+        while (!pendingMutations.tryAcquire(id)) {
+            uiState.first { id !in it.pendingMutationIds }
+        }
+        try {
+            awaitCancellation()
+        } finally {
+            val restoreTo = pendingMutations.finishOrHandoff(id) { true }
+            if (restoreTo != null) {
+                viewModelScope.launch { runRestoreMutation(id, restoreTo) }
+            }
         }
     }
 

@@ -1,20 +1,16 @@
 package com.fastmask.ui.settings
 
 import android.Manifest
-import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.material3.SnackbarHostState
-import androidx.core.app.ActivityCompat
 import com.fastmask.R
 import com.fastmask.core.platform.csvShareIntent
-import com.fastmask.core.platform.openExternalIntent
+import com.fastmask.core.platform.openAppNotificationSettings
+import com.fastmask.core.platform.shouldShowNotificationRationale
 import com.fastmask.quickmask.QuickAccessPinning
 import com.fastmask.quickmask.ShortcutPinResult
 import com.fastmask.quickmask.TileAddResult
@@ -70,7 +66,7 @@ internal fun requestNotificationPermissionOrOpenSettings(
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }.isSuccess
         if (launched) onLaunched()
-    } else if (!openAppNotificationSettings(context)) {
+    } else if (!openSettingsNotificationSettings(context)) {
         scope.launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
     }
 }
@@ -201,33 +197,8 @@ internal fun shareExportedCsv(
     }
 }
 
-internal fun openAppNotificationSettings(context: Context): Boolean {
+internal fun openSettingsNotificationSettings(context: Context): Boolean {
     ensureQuickMaskNotificationChannel(context)
     ensureWatchedMaskNotificationChannel(context)
-    val notificationSettings = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-    }
-    if (openExternalIntent(context, notificationSettings)) return true
-    val appDetails = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-        data = Uri.fromParts("package", context.packageName, null)
-    }
-    return openExternalIntent(context, appDetails)
-}
-
-internal fun shouldShowNotificationRationale(context: Context): Boolean =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        context.findActivity()?.let { activity ->
-            ActivityCompat.shouldShowRequestPermissionRationale(
-                activity,
-                Manifest.permission.POST_NOTIFICATIONS,
-            )
-        } ?: false
-    } else {
-        false
-    }
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
+    return openAppNotificationSettings(context)
 }

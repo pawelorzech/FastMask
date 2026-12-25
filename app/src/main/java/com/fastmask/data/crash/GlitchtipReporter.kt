@@ -12,7 +12,7 @@ import io.sentry.android.core.SentryAndroid
  * Same seam as [FirebaseCrashlyticsReporter]: two data-free switches, no way to pass data into a report.
  *
  * The SDK never starts on its own (`io.sentry.auto-init` is off in the manifest): it starts here only when the user
- * allows crash reports and the build carries a DSN, and it closes when they switch them off. A report holds the stack
+ * allows crash reports and a non-debug build carries a DSN, and it closes when they switch them off. A report holds the stack
  * trace, device model, Android and app version and the build id; `beforeSend` nulls `user`, so no installation id either: no PII, no breadcrumbs, no tracing, no
  * sessions, no screenshots, view hierarchy or thread dump, no replay.
  *
@@ -34,7 +34,7 @@ class GlitchtipReporter(
         if (Sentry.isEnabled() || Build.FINGERPRINT == "robolectric") return
         SentryAndroid.init(context.applicationContext) { options ->
             options.dsn = dsn
-            options.environment = if (BuildConfig.DEBUG) "debug" else "production"
+            options.environment = "production"
             // Errors and ANRs only.
             options.isSendDefaultPii = false
             options.tracesSampleRate = null
@@ -62,6 +62,7 @@ class GlitchtipReporter(
     }
 
     internal companion object {
-        fun shouldRun(enabled: Boolean, dsn: String): Boolean = enabled && dsn.isNotBlank()
+        fun shouldRun(enabled: Boolean, dsn: String, debugBuild: Boolean = BuildConfig.DEBUG): Boolean =
+            enabled && !debugBuild && dsn.isNotBlank()
     }
 }

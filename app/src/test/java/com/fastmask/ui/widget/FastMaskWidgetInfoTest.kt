@@ -7,7 +7,7 @@ import org.junit.Test
 /** The widget is a home screen widget only; API 36+ additionally refuses the lock screen. */
 class FastMaskWidgetInfoTest {
 
-    private fun category(folder: String) = Regex("""android:widgetCategory="([^"]+)\"""")
+    private fun attribute(folder: String, name: String) = Regex("""android:$name="([^"]+)\"""")
         .find(File("src/main/res/$folder/fastmask_widget_info.xml").readText())
         ?.groupValues?.get(1)
 
@@ -18,8 +18,16 @@ class FastMaskWidgetInfoTest {
 
     @Test
     fun `provider declares home screen only and not keyguard where supported`() {
-        assertEquals("home_screen", category("xml"))
-        assertEquals("home_screen|not_keyguard", category("xml-v36"))
+        assertEquals("home_screen", attribute("xml", "widgetCategory"))
+        assertEquals("home_screen|not_keyguard", attribute("xml-v36", "widgetCategory"))
         assertEquals(rest("xml"), rest("xml-v36"))
+    }
+
+    @Test
+    fun `both providers declare matching previewLayout and previewImage fallbacks`() {
+        assertEquals("@layout/widget_preview", attribute("xml", "previewLayout"))
+        assertEquals("@layout/widget_preview", attribute("xml-v36", "previewLayout"))
+        assertEquals("@drawable/widget_preview_image", attribute("xml", "previewImage"))
+        assertEquals("@drawable/widget_preview_image", attribute("xml-v36", "previewImage"))
     }
 }

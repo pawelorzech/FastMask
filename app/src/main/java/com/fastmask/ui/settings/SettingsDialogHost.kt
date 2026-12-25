@@ -1,5 +1,6 @@
 package com.fastmask.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.outlined.AddToHomeScreen
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Icon
@@ -27,6 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -38,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.ProFeature
+import com.fastmask.domain.model.SwipeAction
+import com.fastmask.domain.model.WatchInterval
 import com.fastmask.ui.adaptive.HingeAwareAlertDialog
 import com.fastmask.ui.common.labelRes
 import com.fastmask.ui.components.ConfirmDialog
@@ -89,10 +94,12 @@ internal fun SettingsDialogHost(
             )
         }
         SettingsDialog.SWIPE_START_TO_END -> {
-            SwipeActionPickerDialog(
+            SettingsRadioPickerDialog(
                 title = stringResource(swipeDirection.startToEndTitle),
                 icon = swipeDirection.startToEndIcon,
+                options = SwipeAction.entries,
                 selected = state.swipeStartToEnd,
+                labelOf = { stringResource(it.labelRes) },
                 onSelect = {
                     onAction(SettingsAction.SelectSwipeStartToEnd(it))
                     onDismissDialog()
@@ -101,10 +108,12 @@ internal fun SettingsDialogHost(
             )
         }
         SettingsDialog.SWIPE_END_TO_START -> {
-            SwipeActionPickerDialog(
+            SettingsRadioPickerDialog(
                 title = stringResource(swipeDirection.endToStartTitle),
                 icon = swipeDirection.endToStartIcon,
+                options = SwipeAction.entries,
                 selected = state.swipeEndToStart,
+                labelOf = { stringResource(it.labelRes) },
                 onSelect = {
                     onAction(SettingsAction.SelectSwipeEndToStart(it))
                     onDismissDialog()
@@ -113,8 +122,12 @@ internal fun SettingsDialogHost(
             )
         }
         SettingsDialog.WATCH_INTERVAL -> {
-            WatchIntervalPickerDialog(
+            SettingsRadioPickerDialog(
+                title = stringResource(R.string.settings_watch_interval_title),
+                icon = Icons.Outlined.Schedule,
+                options = WatchInterval.entries,
                 selected = state.watchInterval,
+                labelOf = { stringResource(it.labelRes) },
                 onSelect = {
                     onAction(SettingsAction.SelectWatchInterval(it))
                     onDismissDialog()
@@ -123,8 +136,12 @@ internal fun SettingsDialogHost(
             )
         }
         SettingsDialog.APP_LOCK_TIMEOUT -> {
-            AppLockTimeoutPickerDialog(
+            SettingsRadioPickerDialog(
+                title = stringResource(R.string.settings_app_lock_timeout),
+                icon = Icons.Outlined.Timer,
+                options = AppLockTimeout.entries,
                 selected = state.appLockTimeout,
+                labelOf = { stringResource(it.labelRes) },
                 onSelect = {
                     onAction(SettingsAction.SelectAppLockTimeout(it))
                     onDismissDialog()
@@ -162,87 +179,51 @@ internal fun SettingsDialogHost(
             )
         }
         SettingsDialog.LOCK_UNAVAILABLE -> {
-            HingeAwareAlertDialog(
-                onDismissRequest = onDismissDialog,
-                icon = { Icon(ProFeature.APP_LOCK.style.icon, contentDescription = null) },
-                title = { Text(stringResource(R.string.settings_app_lock)) },
-                text = { Text(stringResource(R.string.settings_app_lock_unavailable)) },
-                confirmButton = {
-                    DialogTextButton(
-                        text = stringResource(R.string.action_ok),
-                        onClick = onDismissDialog,
-                    )
-                },
+            SettingsInfoDialog(
+                icon = ProFeature.APP_LOCK.style.icon,
+                titleRes = R.string.settings_app_lock,
+                messageRes = R.string.settings_app_lock_unavailable,
+                onDismiss = onDismissDialog,
             )
         }
         SettingsDialog.TILE_MANUAL -> {
-            HingeAwareAlertDialog(
-                onDismissRequest = onDismissDialog,
-                icon = { Icon(Icons.Outlined.DashboardCustomize, contentDescription = null) },
-                title = { Text(stringResource(R.string.settings_quick_access_tile_title)) },
-                text = { Text(stringResource(R.string.settings_quick_access_tile_manual_instructions)) },
-                confirmButton = {
-                    DialogTextButton(
-                        text = stringResource(R.string.action_ok),
-                        onClick = onDismissDialog,
-                    )
-                },
+            SettingsInfoDialog(
+                icon = Icons.Outlined.DashboardCustomize,
+                titleRes = R.string.settings_quick_access_tile_title,
+                messageRes = R.string.settings_quick_access_tile_manual_instructions,
+                onDismiss = onDismissDialog,
             )
         }
         SettingsDialog.CUSTOM_TILE_MANUAL -> {
-            HingeAwareAlertDialog(
-                onDismissRequest = onDismissDialog,
-                icon = { Icon(Icons.Outlined.DashboardCustomize, contentDescription = null) },
-                title = { Text(stringResource(R.string.settings_quick_access_custom_tile_title)) },
-                text = { Text(stringResource(R.string.settings_quick_access_custom_tile_manual_instructions)) },
-                confirmButton = {
-                    DialogTextButton(
-                        text = stringResource(R.string.action_ok),
-                        onClick = onDismissDialog,
-                    )
-                },
+            SettingsInfoDialog(
+                icon = Icons.Outlined.DashboardCustomize,
+                titleRes = R.string.settings_quick_access_custom_tile_title,
+                messageRes = R.string.settings_quick_access_custom_tile_manual_instructions,
+                onDismiss = onDismissDialog,
             )
         }
         SettingsDialog.SHORTCUT_MANUAL -> {
-            HingeAwareAlertDialog(
-                onDismissRequest = onDismissDialog,
-                icon = { Icon(Icons.AutoMirrored.Outlined.AddToHomeScreen, contentDescription = null) },
-                title = { Text(stringResource(R.string.settings_quick_access_shortcut_title)) },
-                text = { Text(stringResource(R.string.settings_quick_access_shortcut_manual_instructions)) },
-                confirmButton = {
-                    DialogTextButton(
-                        text = stringResource(R.string.action_ok),
-                        onClick = onDismissDialog,
-                    )
-                },
+            SettingsInfoDialog(
+                icon = Icons.AutoMirrored.Outlined.AddToHomeScreen,
+                titleRes = R.string.settings_quick_access_shortcut_title,
+                messageRes = R.string.settings_quick_access_shortcut_manual_instructions,
+                onDismiss = onDismissDialog,
             )
         }
         SettingsDialog.CUSTOM_SHORTCUT_MANUAL -> {
-            HingeAwareAlertDialog(
-                onDismissRequest = onDismissDialog,
-                icon = { Icon(Icons.AutoMirrored.Outlined.AddToHomeScreen, contentDescription = null) },
-                title = { Text(stringResource(R.string.settings_quick_access_custom_shortcut_title)) },
-                text = { Text(stringResource(R.string.settings_quick_access_custom_shortcut_manual_instructions)) },
-                confirmButton = {
-                    DialogTextButton(
-                        text = stringResource(R.string.action_ok),
-                        onClick = onDismissDialog,
-                    )
-                },
+            SettingsInfoDialog(
+                icon = Icons.AutoMirrored.Outlined.AddToHomeScreen,
+                titleRes = R.string.settings_quick_access_custom_shortcut_title,
+                messageRes = R.string.settings_quick_access_custom_shortcut_manual_instructions,
+                onDismiss = onDismissDialog,
             )
         }
         SettingsDialog.WIDGET_MANUAL -> {
-            HingeAwareAlertDialog(
-                onDismissRequest = onDismissDialog,
-                icon = { Icon(Icons.Outlined.Widgets, contentDescription = null) },
-                title = { Text(stringResource(R.string.settings_quick_access_widget_title)) },
-                text = { Text(stringResource(R.string.settings_quick_access_widget_manual_instructions)) },
-                confirmButton = {
-                    DialogTextButton(
-                        text = stringResource(R.string.action_ok),
-                        onClick = onDismissDialog,
-                    )
-                },
+            SettingsInfoDialog(
+                icon = Icons.Outlined.Widgets,
+                titleRes = R.string.settings_quick_access_widget_title,
+                messageRes = R.string.settings_quick_access_widget_manual_instructions,
+                onDismiss = onDismissDialog,
             )
         }
         null -> Unit
@@ -277,44 +258,52 @@ internal fun SettingsDialogHost(
 }
 
 @Composable
-internal fun AppLockTimeoutPickerDialog(
-    selected: AppLockTimeout,
-    onSelect: (AppLockTimeout) -> Unit,
+private fun SettingsInfoDialog(
+    icon: ImageVector,
+    @StringRes titleRes: Int,
+    @StringRes messageRes: Int,
+    onDismiss: () -> Unit,
+) {
+    HingeAwareAlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(icon, contentDescription = null) },
+        title = { Text(stringResource(titleRes)) },
+        text = { Text(stringResource(messageRes)) },
+        confirmButton = {
+            DialogTextButton(
+                text = stringResource(R.string.action_ok),
+                onClick = onDismiss,
+            )
+        },
+    )
+}
+
+@Composable
+private fun <T> SettingsRadioPickerDialog(
+    title: String,
+    icon: ImageVector,
+    options: List<T>,
+    selected: T,
+    labelOf: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
     HingeAwareAlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.Timer, contentDescription = null) },
-        title = { Text(stringResource(R.string.settings_app_lock_timeout)) },
+        icon = { Icon(icon, contentDescription = null) },
+        title = { Text(title) },
         text = {
             Column(modifier = Modifier.selectableGroup()) {
-                AppLockTimeout.entries.forEach { timeout ->
-                    val isSelected = timeout == selected
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .selectable(
-                                selected = isSelected,
-                                role = Role.RadioButton,
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                                    onSelect(timeout)
-                                },
-                            )
-                            .heightIn(min = 48.dp)
-                            .padding(horizontal = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = isSelected, onClick = null)
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            text = stringResource(timeout.labelRes),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                options.forEach { option ->
+                    SettingsRadioOptionRow(
+                        label = labelOf(option),
+                        isSelected = option == selected,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                            onSelect(option)
+                        },
+                    )
                 }
             }
         },
@@ -325,4 +314,31 @@ internal fun AppLockTimeoutPickerDialog(
             )
         },
     )
+}
+
+@Composable
+internal fun SettingsRadioOptionRow(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            // TalkBack must announce which option is active, not just a list
+            // of identically-labelled buttons.
+            .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = isSelected, onClick = null)
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
 }

@@ -23,10 +23,11 @@ internal object QuickMaskPolicy {
         sdkInt: Int,
         notificationsEnabled: Boolean,
         postPermissionGranted: Boolean,
-    ): Boolean {
-        if (!notificationsEnabled) return false
-        return sdkInt < NOTIFICATION_PERMISSION_SDK || postPermissionGranted
-    }
+    ): Boolean = com.fastmask.core.platform.canPostNotification(
+        sdkInt = sdkInt,
+        notificationsEnabled = notificationsEnabled,
+        postPermissionGranted = postPermissionGranted,
+    )
 
     /**
      * On Android 13+ the permission is DENIED on a fresh install, and without it

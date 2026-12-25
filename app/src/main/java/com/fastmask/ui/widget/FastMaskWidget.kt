@@ -102,6 +102,12 @@ class FastMaskWidget : GlanceAppWidget() {
         }
     }
 
+    override suspend fun providePreview(context: Context, widgetCategory: Int) {
+        provideContent {
+            FastMaskWidgetPreviewContent()
+        }
+    }
+
     internal companion object {
         val COMPACT_SIZE = DpSize(110.dp, 40.dp)
         val EXPANDED_SIZE = DpSize(250.dp, 140.dp)
@@ -137,7 +143,67 @@ private fun openCustomCreateAction() = actionStartActivity(WidgetOpenMaskActivit
 private fun openSignInAction() = actionStartActivity(WidgetOpenMaskActivity.signInIntent(LocalContext.current))
 
 @Composable
+internal fun FastMaskWidgetPreviewContent() {
+    FastMaskWidgetTheme {
+        CompactWidgetPill(
+            markIcon = R.drawable.ic_quick_mask,
+            markAction = null,
+            pillLabel = LocalContext.current.getString(R.string.widget_new_mask),
+            pillIconRes = R.drawable.ic_widget_add,
+            pillAction = null,
+        )
+    }
+}
+
+@Composable
 private fun CompactWidgetContent(state: FastMaskWidgetState) {
+    val context = LocalContext.current
+    val markIcon = if (state is FastMaskWidgetState.Locked) {
+        R.drawable.ic_widget_lock
+    } else {
+        R.drawable.ic_quick_mask
+    }
+    val (pillLabel, pillIconRes, pillAction) = when (state) {
+        FastMaskWidgetState.Locked -> Triple(
+            context.getString(R.string.app_lock_unlock),
+            null,
+            openAppAction(),
+        )
+        FastMaskWidgetState.SignedOut -> Triple(
+            context.getString(R.string.widget_sign_in_action),
+            null,
+            openAppAction(),
+        )
+        FastMaskWidgetState.Demo -> Triple(
+            context.getString(R.string.widget_sign_in_action),
+            null,
+            openSignInAction(),
+        )
+        FastMaskWidgetState.CreateOnly,
+        is FastMaskWidgetState.Empty,
+        is FastMaskWidgetState.Populated -> Triple(
+            context.getString(R.string.widget_new_mask),
+            R.drawable.ic_widget_add,
+            createMaskAction(context),
+        )
+    }
+    CompactWidgetPill(
+        markIcon = markIcon,
+        markAction = openAppAction(),
+        pillLabel = pillLabel,
+        pillIconRes = pillIconRes,
+        pillAction = pillAction,
+    )
+}
+
+@Composable
+private fun CompactWidgetPill(
+    @DrawableRes markIcon: Int,
+    markAction: androidx.glance.action.Action?,
+    pillLabel: String,
+    @DrawableRes pillIconRes: Int?,
+    pillAction: androidx.glance.action.Action?,
+) {
     val context = LocalContext.current
     Row(
         modifier = GlanceModifier
@@ -147,17 +213,12 @@ private fun CompactWidgetContent(state: FastMaskWidgetState) {
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val markIcon = if (state is FastMaskWidgetState.Locked) {
-            R.drawable.ic_widget_lock
-        } else {
-            R.drawable.ic_quick_mask
-        }
         Box(
             modifier = GlanceModifier
                 .size(36.dp)
                 .cornerRadius(18.dp)
                 .background(GlanceTheme.colors.secondaryContainer)
-                .clickable(openAppAction()),
+                .let { base -> if (markAction != null) base.clickable(markAction) else base },
             contentAlignment = Alignment.Center,
         ) {
             Image(
@@ -170,42 +231,12 @@ private fun CompactWidgetContent(state: FastMaskWidgetState) {
 
         Spacer(modifier = GlanceModifier.width(8.dp))
 
-        when (state) {
-            FastMaskWidgetState.Locked -> {
-                CompactPrimaryPill(
-                    label = context.getString(R.string.app_lock_unlock),
-                    iconRes = null,
-                    action = openAppAction(),
-                    modifier = GlanceModifier.defaultWeight(),
-                )
-            }
-            FastMaskWidgetState.SignedOut -> {
-                CompactPrimaryPill(
-                    label = context.getString(R.string.widget_sign_in_action),
-                    iconRes = null,
-                    action = openAppAction(),
-                    modifier = GlanceModifier.defaultWeight(),
-                )
-            }
-            FastMaskWidgetState.Demo -> {
-                CompactPrimaryPill(
-                    label = context.getString(R.string.widget_sign_in_action),
-                    iconRes = null,
-                    action = openSignInAction(),
-                    modifier = GlanceModifier.defaultWeight(),
-                )
-            }
-            FastMaskWidgetState.CreateOnly,
-            is FastMaskWidgetState.Empty,
-            is FastMaskWidgetState.Populated -> {
-                CompactPrimaryPill(
-                    label = context.getString(R.string.widget_new_mask),
-                    iconRes = R.drawable.ic_widget_add,
-                    action = createMaskAction(context),
-                    modifier = GlanceModifier.defaultWeight(),
-                )
-            }
-        }
+        CompactPrimaryPill(
+            label = pillLabel,
+            iconRes = pillIconRes,
+            action = pillAction,
+            modifier = GlanceModifier.defaultWeight(),
+        )
     }
 }
 
@@ -213,7 +244,7 @@ private fun CompactWidgetContent(state: FastMaskWidgetState) {
 private fun CompactPrimaryPill(
     label: String,
     iconRes: Int?,
-    action: androidx.glance.action.Action,
+    action: androidx.glance.action.Action?,
     modifier: GlanceModifier = GlanceModifier,
 ) {
     Row(
@@ -221,7 +252,7 @@ private fun CompactPrimaryPill(
             .height(36.dp)
             .cornerRadius(18.dp)
             .background(GlanceTheme.colors.primary)
-            .clickable(action)
+            .let { base -> if (action != null) base.clickable(action) else base }
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = Alignment.CenterHorizontally,
