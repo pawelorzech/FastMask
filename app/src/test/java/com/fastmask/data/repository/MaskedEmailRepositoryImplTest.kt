@@ -516,7 +516,10 @@ class MaskedEmailRepositoryImplTest {
         assertEquals(setOf("m2"), result.failedIds)
         assertEquals(setOf("m1"), patchesSlot.captured.keys)
         assertEquals("https://shop.example.com", patchesSlot.captured["m1"]?.forDomain)
-        assertEquals(listOf<MaskedEmailChange>(MaskedEmailChange.BatchUpserted(listOf(patchedM1))), changes)
+        assertEquals(
+            listOf<MaskedEmailChange>(MaskedEmailChange.BatchUpserted(listOf(patchedM1), accountGeneration = 0L)),
+            changes,
+        )
         coVerify(exactly = 0) { jmapApi.getMaskedEmailsWithState(any()) }
         coVerify(exactly = 0) { jmapApi.getMaskedEmailChanges(any(), any()) }
     }
@@ -536,7 +539,7 @@ class MaskedEmailRepositoryImplTest {
         repo.archiveMaskedEmails(listOf("m1", "m2")).getOrThrow()
 
         assertEquals(
-            listOf<MaskedEmailChange>(MaskedEmailChange.BatchUpserted(listOf(archivedM1, archivedM2))),
+            listOf<MaskedEmailChange>(MaskedEmailChange.BatchUpserted(listOf(archivedM1, archivedM2), accountGeneration = 0L)),
             changes,
         )
         verify(exactly = 1) {
@@ -1642,6 +1645,277 @@ class MaskedEmailRepositoryImplTest {
         assertTrue(result.exceptionOrNull() is StaleAccountException)
         coVerify(exactly = 0) { cache.remove(any(), any()) }
         assertTrue(changes.isEmpty())
+    }
+
+    @Test
+    fun `in-flight createMaskedEmail completing after enterDemo skips cache, reviewTrigger, and changes`() = runTest {
+        var currentToken: String? = "token-account-a"
+        every { tokenStorage.getToken() } answers { currentToken }
+        val gate = CompletableDeferred<Unit>()
+        coEvery { jmapApi.createMaskedEmail("token-account-a", any()) } coAnswers {
+            gate.await()
+            Result.success(dto(id = "alice-1", email = "private.alice@fastmail.com"))
+        }
+        val changes = mutableListOf<MaskedEmailChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.changes.collect { changes += it } }
+
+        val job = launch { repo.createMaskedEmail(CreateMaskedEmailParams(forDomain = "example.com")) }
+        runCurrent()
+
+        currentToken = null
+        sessionRepository.enterDemo()
+
+        gate.complete(Unit)
+        job.join()
+
+        coVerify(exactly = 0) { cache.upsert(any(), any()) }
+        coVerify(exactly = 0) { reviewTrigger.onMaskCreated() }
+        assertTrue(changes.isEmpty())
+    }
+
+    @Test
+    fun `in-flight createMaskedEmail completing after signOut or account switch skips cache, reviewTrigger, and changes`() = runTest {
+        var currentToken: String? = "token-account-a"
+        every { tokenStorage.getToken() } answers { currentToken }
+        val signOutGate = CompletableDeferred<Unit>()
+        val switchGate = CompletableDeferred<Unit>()
+        coEvery { jmapApi.createMaskedEmail("token-account-a", any()) } coAnswers {
+            signOutGate.await()
+            Result.success(dto(id = "alice-signout", email = "alice.signout@fastmail.com"))
+        }
+        val changes = mutableListOf<MaskedEmailChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.changes.collect { changes += it } }
+
+        val signOutJob = launch { repo.createMaskedEmail(CreateMaskedEmailParams()) }
+        runCurrent()
+        currentToken = null
+        sessionRepository.signOut()
+        signOutGate.complete(Unit)
+        signOutJob.join()
+
+        // Sign back in as Account A, start a create, then switch to Account B.
+        currentToken = "token-account-a"
+        sessionRepository.signIn("token-account-a")
+        coEvery { jmapApi.createMaskedEmail("token-account-a", any()) } coAnswers {
+            switchGate.await()
+            Result.success(dto(id = "alice-switch", email = "alice.switch@fastmail.com"))
+        }
+        val switchJob = launch { repo.createMaskedEmail(CreateMaskedEmailParams()) }
+        runCurrent()
+        sessionRepository.signOut()
+        currentToken = "token-account-b"
+        sessionRepository.signIn("token-account-b")
+        switchGate.complete(Unit)
+        switchJob.join()
+
+        coVerify(exactly = 0) { cache.upsert(any(), any()) }
+        coVerify(exactly = 0) { reviewTrigger.onMaskCreated() }
+        assertTrue(changes.isEmpty())
+    }
+
+    @Test
+    fun `in-flight updateMaskedEmail and archiveMaskedEmail completing after enterDemo, signOut, or account switch skip cache and changes`() = runTest {
+        var currentToken: String? = "token-account-a"
+        every { tokenStorage.getToken() } answers { currentToken }
+        val changes = mutableListOf<MaskedEmailChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.changes.collect { changes += it } }
+
+        // 1. updateMaskedEmail across enterDemo()
+        val demoGate = CompletableDeferred<Unit>()
+        coEvery { jmapApi.updateMaskedEmail("token-account-a", "m1", any()) } coAnswers {
+            demoGate.await()
+            Result.success(dto(id = "m1", state = EmailState.DISABLED))
+        }
+        val updateDemoJob = launch { repo.updateMaskedEmail("m1", UpdateMaskedEmailParams(state = EmailState.DISABLED)) }
+        runCurrent()
+        currentToken = null
+        sessionRepository.enterDemo()
+        demoGate.complete(Unit)
+        updateDemoJob.join()
+
+        // 2. archiveMaskedEmail across signOut()
+        currentToken = "token-account-a"
+        sessionRepository.signIn("token-account-a")
+        val signOutGate = CompletableDeferred<Unit>()
+        coEvery { jmapApi.updateMaskedEmail("token-account-a", "m2", any()) } coAnswers {
+            signOutGate.await()
+            Result.success(dto(id = "m2", state = EmailState.DELETED))
+        }
+        val archiveSignOutJob = launch { repo.archiveMaskedEmail("m2") }
+        runCurrent()
+        currentToken = null
+        sessionRepository.signOut()
+        signOutGate.complete(Unit)
+        archiveSignOutJob.join()
+
+        // 3. updateMaskedEmail + archiveMaskedEmail across Account A -> Account B switch
+        currentToken = "token-account-a"
+        sessionRepository.signIn("token-account-a")
+        val switchGate = CompletableDeferred<Unit>()
+        coEvery { jmapApi.updateMaskedEmail("token-account-a", any(), any()) } coAnswers {
+            switchGate.await()
+            Result.success(dto(id = secondArg(), state = EmailState.DELETED))
+        }
+        val updateSwitchJob = launch { repo.updateMaskedEmail("m3", UpdateMaskedEmailParams(state = EmailState.DISABLED)) }
+        val archiveSwitchJob = launch { repo.archiveMaskedEmail("m4") }
+        runCurrent()
+        sessionRepository.signOut()
+        currentToken = "token-account-b"
+        sessionRepository.signIn("token-account-b")
+        switchGate.complete(Unit)
+        updateSwitchJob.join()
+        archiveSwitchJob.join()
+
+        coVerify(exactly = 0) { cache.upsert(any(), any()) }
+        assertTrue(changes.isEmpty())
+    }
+
+    @Test
+    fun `in-flight updateMaskedEmails and archiveMaskedEmails completing after enterDemo, signOut, or account switch skip cache and changes`() = runTest {
+        var currentToken: String? = "token-account-a"
+        every { tokenStorage.getToken() } answers { currentToken }
+        every { cache.patchAll(any(), any()) } returns listOf(domainMask("m1", state = EmailState.DISABLED))
+        val changes = mutableListOf<MaskedEmailChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repo.changes.collect { changes += it } }
+
+        // 1. updateMaskedEmails across enterDemo()
+        val demoGate = CompletableDeferred<Unit>()
+        coEvery { jmapApi.updateMaskedEmails("token-account-a", any(), any()) } coAnswers {
+            demoGate.await()
+            Result.success(BatchMutationResult(succeededIds = setOf("m1"), failedIds = emptySet()))
+        }
+        val updateDemoJob = launch {
+            repo.updateMaskedEmails(mapOf("m1" to UpdateMaskedEmailParams(state = EmailState.DISABLED)))
+        }
+        runCurrent()
+        currentToken = null
+        sessionRepository.enterDemo()
+        demoGate.complete(Unit)
+        updateDemoJob.join()
+
+        // 2. archiveMaskedEmails across signOut()
+        currentToken = "token-account-a"
+        sessionRepository.signIn("token-account-a")
+        val signOutGate = CompletableDeferred<Unit>()
+        coEvery { jmapApi.updateMaskedEmails("token-account-a", any(), any()) } coAnswers {
+            signOutGate.await()
+            Result.success(BatchMutationResult(succeededIds = setOf("m1"), failedIds = emptySet()))
+        }
+        val archiveSignOutJob = launch { repo.archiveMaskedEmails(listOf("m1")) }
+        runCurrent()
+        currentToken = null
+        sessionRepository.signOut()
+        signOutGate.complete(Unit)
+        archiveSignOutJob.join()
+
+        // 3. updateMaskedEmails + archiveMaskedEmails across Account A -> Account B switch
+        currentToken = "token-account-a"
+        sessionRepository.signIn("token-account-a")
+        val switchGate = CompletableDeferred<Unit>()
+        coEvery { jmapApi.updateMaskedEmails("token-account-a", any(), any()) } coAnswers {
+            switchGate.await()
+            Result.success(BatchMutationResult(succeededIds = setOf("m1"), failedIds = emptySet()))
+        }
+        val updateSwitchJob = launch {
+            repo.updateMaskedEmails(mapOf("m1" to UpdateMaskedEmailParams(state = EmailState.DISABLED)))
+        }
+        val archiveSwitchJob = launch { repo.archiveMaskedEmails(listOf("m1")) }
+        runCurrent()
+        sessionRepository.signOut()
+        currentToken = "token-account-b"
+        sessionRepository.signIn("token-account-b")
+        switchGate.complete(Unit)
+        updateSwitchJob.join()
+        archiveSwitchJob.join()
+
+        coVerify(exactly = 0) { cache.patchAll(any(), any()) }
+        assertTrue(changes.isEmpty())
+    }
+
+    @Test
+    fun `dispatcher filters changes and cachedSnapshotUpdates by active session and blocks Account A create from leaking into Demo ListSyncCoordinator`() = runTest {
+        var currentToken: String? = "token-account-a"
+        every { tokenStorage.getToken() } answers { currentToken }
+        val snapshotUpdates = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 4)
+        every { cache.snapshotUpdates } returns snapshotUpdates
+        val demoRepo = DemoMaskedEmailRepositoryImpl()
+        val realRepo = MaskedEmailRepositoryImpl(
+            jmapApi = jmapApi,
+            tokenStorage = tokenStorage,
+            cache = cache,
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+            appScope = appScope,
+            reviewTrigger = reviewTrigger,
+            sessionRepository = sessionRepository,
+        )
+        val dispatcher = MaskedEmailRepositoryDispatcher(
+            realRepo = realRepo,
+            demoRepo = demoRepo,
+            sessionRepository = sessionRepository,
+        )
+
+        val dispatchedChanges = mutableListOf<MaskedEmailChange>()
+        val dispatchedSnapshots = mutableListOf<Unit>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            dispatcher.changes.collect { dispatchedChanges += it }
+        }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            dispatcher.cachedSnapshotUpdates.collect { dispatchedSnapshots += it }
+        }
+
+        // In ACCOUNT mode: real snapshot updates pass through, demo changes are filtered out.
+        assertTrue(snapshotUpdates.tryEmit(Unit))
+        assertEquals(1, dispatchedSnapshots.size)
+        demoRepo.createMaskedEmail(CreateMaskedEmailParams(forDomain = "demo-ignored.example")).getOrThrow()
+        assertTrue(dispatchedChanges.isEmpty())
+
+        // Start suspended Account A createMaskedEmail.
+        val createGate = CompletableDeferred<Unit>()
+        coEvery { jmapApi.createMaskedEmail("token-account-a", any()) } coAnswers {
+            createGate.await()
+            Result.success(dto(id = "alice-1", email = "private.alice@fastmail.com"))
+        }
+        val createJob = launch { dispatcher.createMaskedEmail(CreateMaskedEmailParams(forDomain = "alice.example")) }
+        runCurrent()
+
+        // Switch to Demo Mode and start ListSyncCoordinator on Demo Mode.
+        currentToken = null
+        sessionRepository.enterDemo()
+        val uiState = MutableStateFlow(MaskedEmailListUiState())
+        val coordinator = ListSyncCoordinator(
+            scope = backgroundScope,
+            maskedEmailRepository = dispatcher,
+            defaultDispatcher = UnconfinedTestDispatcher(testScheduler),
+            uiState = uiState,
+            clockMillis = { 1_000L },
+            currentAccountGeneration = { sessionRepository.accountGeneration },
+        )
+        coordinator.start()
+        runCurrent()
+
+        // Complete Account A's suspended createMaskedEmail and emit a real cache snapshot update while in DEMO.
+        createGate.complete(Unit)
+        createJob.join()
+        assertTrue(snapshotUpdates.tryEmit(Unit))
+        runCurrent()
+
+        assertFalse(coordinator.emailsFlow.value.emails.any { it.email == "private.alice@fastmail.com" })
+        assertTrue(dispatchedChanges.isEmpty())
+        assertEquals(1, dispatchedSnapshots.size)
+
+        // Demo mutations in DEMO mode pass through.
+        val demoCreated = dispatcher.createMaskedEmail(CreateMaskedEmailParams(forDomain = "demo.example")).getOrThrow()
+        runCurrent()
+        assertTrue(coordinator.emailsFlow.value.emails.any { it.id == demoCreated.id })
+        assertEquals(1, dispatchedChanges.size)
+
+        // In SIGNED_OUT mode: neither real snapshot updates nor demo changes pass through.
+        sessionRepository.signOut()
+        assertTrue(snapshotUpdates.tryEmit(Unit))
+        demoRepo.createMaskedEmail(CreateMaskedEmailParams(forDomain = "signed-out.example")).getOrThrow()
+        runCurrent()
+        assertEquals(1, dispatchedChanges.size)
+        assertEquals(1, dispatchedSnapshots.size)
     }
 }
 

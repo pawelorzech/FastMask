@@ -145,6 +145,7 @@ internal class ListSyncCoordinator(
     private suspend fun applyChange(change: MaskedEmailChange) {
         when (change) {
             is MaskedEmailChange.Upserted -> {
+                if (change.accountGeneration != null && change.accountGeneration != currentAccountGeneration()) return
                 if (fetchInFlight) pendingDeltas.add(PendingDelta(change))
                 _emailsFlow.update { current ->
                     VersionedEmails(
@@ -155,6 +156,7 @@ internal class ListSyncCoordinator(
             }
             is MaskedEmailChange.BatchUpserted -> {
                 if (change.masks.isEmpty()) return
+                if (change.accountGeneration != null && change.accountGeneration != currentAccountGeneration()) return
                 val pending = if (fetchInFlight) {
                     PendingDelta(change).also { pendingDeltas.add(it) }
                 } else {
@@ -166,6 +168,7 @@ internal class ListSyncCoordinator(
                         snapshot.emails.applyBatchUpsert(change.masks)
                     }
                     if (pending?.reconciled == true) break
+                    if (change.accountGeneration != null && change.accountGeneration != currentAccountGeneration()) break
                     val updated = VersionedEmails(
                         version = snapshot.version + 1L,
                         emails = updatedEmails,

@@ -8,8 +8,14 @@ import com.fastmask.domain.model.UpdateMaskedEmailParams
 import kotlinx.coroutines.flow.Flow
 
 sealed interface MaskedEmailChange {
-    data class Upserted(val mask: MaskedEmail) : MaskedEmailChange
-    data class BatchUpserted(val masks: List<MaskedEmail>) : MaskedEmailChange
+    data class Upserted(
+        val mask: MaskedEmail,
+        val accountGeneration: Long? = null,
+    ) : MaskedEmailChange
+    data class BatchUpserted(
+        val masks: List<MaskedEmail>,
+        val accountGeneration: Long? = null,
+    ) : MaskedEmailChange
     data class Destroyed(
         val id: String,
         val accountGeneration: Long? = null,

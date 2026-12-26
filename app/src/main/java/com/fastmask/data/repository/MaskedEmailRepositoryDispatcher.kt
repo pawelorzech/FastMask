@@ -5,11 +5,13 @@ import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.merge
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -21,11 +23,14 @@ class MaskedEmailRepositoryDispatcher @Inject constructor(
     private val sessionRepository: SessionRepository,
 ) : MaskedEmailRepository {
 
-    override val changes: Flow<MaskedEmailChange> = merge(realRepo.changes, demoRepo.changes)
+    override val changes: Flow<MaskedEmailChange> = merge(
+        realRepo.changes.filter { sessionRepository.session.value == Session.ACCOUNT },
+        demoRepo.changes.filter { sessionRepository.session.value.isDemo },
+    )
 
     override val cachedSnapshotUpdates: Flow<Unit> = merge(
-        realRepo.cachedSnapshotUpdates,
-        demoRepo.cachedSnapshotUpdates,
+        realRepo.cachedSnapshotUpdates.filter { sessionRepository.session.value == Session.ACCOUNT },
+        demoRepo.cachedSnapshotUpdates.filter { sessionRepository.session.value.isDemo },
     )
 
     private suspend fun current(): MaskedEmailRepository =
