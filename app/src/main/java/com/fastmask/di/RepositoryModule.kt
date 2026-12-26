@@ -22,6 +22,7 @@ import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SettingsBackupRepository
 import com.fastmask.domain.repository.SwipeActionSetting
+import com.fastmask.domain.repository.ThemeModeSetting
 import com.fastmask.domain.repository.WatchSettings
 import com.fastmask.domain.repository.WatchedMaskAlertNotifier
 import com.fastmask.domain.repository.WatchedMaskSyncScheduler
@@ -47,6 +48,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindAccentSetting(impl: SettingsDataStore): AccentSetting
+
+    @Binds
+    abstract fun bindThemeModeSetting(impl: SettingsDataStore): ThemeModeSetting
 
     @Binds
     abstract fun bindNotificationPromptSetting(impl: SettingsDataStore): NotificationPromptSetting

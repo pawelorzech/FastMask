@@ -277,6 +277,7 @@ internal fun SettingsContent(
                     monetizationEnabled = monetizationEnabled,
                     isPro = state.isPro,
                     accent = state.accent,
+                    themeMode = state.themeMode,
                     selectedLanguage = state.selectedLanguage,
                     rowTapAction = state.rowTapAction,
                     swipeStartToEnd = state.swipeStartToEnd,

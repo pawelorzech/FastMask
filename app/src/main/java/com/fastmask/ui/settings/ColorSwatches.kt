@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -47,6 +46,7 @@ import com.fastmask.R
 import com.fastmask.domain.model.Accent
 import androidx.compose.foundation.selection.selectableGroup
 import com.fastmask.ui.theme.FastMaskTheme
+import com.fastmask.ui.theme.LocalDarkTheme
 import com.fastmask.ui.theme.style
 import com.fastmask.ui.theme.seedScheme
 
@@ -124,7 +124,7 @@ private fun ColorSwatch(
     val name = stringResource(accent.style.nameRes)
     val lockedText = stringResource(R.string.pro_feature_locked)
     val scheme = MaterialTheme.colorScheme
-    val dark = isSystemInDarkTheme()
+    val dark = LocalDarkTheme.current
 
     Box(
         modifier = Modifier

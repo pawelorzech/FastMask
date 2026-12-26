@@ -42,4 +42,8 @@
     <string name="settings_quick_access_custom_shortcut_description">将“自定义掩码”快捷方式直接固定到主屏幕</string>
     <string name="settings_quick_access_custom_shortcut_manual_summary">长按 FastMask 图标并将“自定义掩码”拖到主屏幕</string>
     <string name="settings_quick_access_custom_shortcut_manual_instructions">您的启动器不支持一键固定。请长按 FastMask 应用图标，然后将“自定义掩码”拖到主屏幕上。</string>
+    <string name="settings_theme">主题</string>
+    <string name="theme_mode_system">跟随系统</string>
+    <string name="theme_mode_light">浅色</string>
+    <string name="theme_mode_dark">深色</string>
 </resources>

@@ -42,4 +42,8 @@
     <string name="settings_quick_access_custom_shortcut_description">Закрепите ярлык «Своя маска» прямо на главном экране</string>
     <string name="settings_quick_access_custom_shortcut_manual_summary">Удерживайте значок FastMask, чтобы перетащить «Свою маску» на главный экран</string>
     <string name="settings_quick_access_custom_shortcut_manual_instructions">Ваш лаунчер не поддерживает закрепление в одно касание. Удерживайте значок приложения FastMask, затем перетащите «Свою маску» на главный экран.</string>
+    <string name="settings_theme">Тема</string>
+    <string name="theme_mode_system">Системный по умолчанию</string>
+    <string name="theme_mode_light">Светлая</string>
+    <string name="theme_mode_dark">Тёмная</string>
 </resources>

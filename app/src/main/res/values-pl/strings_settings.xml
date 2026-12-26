@@ -42,4 +42,8 @@
     <string name="settings_quick_access_custom_shortcut_description">Przypnij skrót Własna maska bezpośrednio do ekranu głównego</string>
     <string name="settings_quick_access_custom_shortcut_manual_summary">Przytrzymaj ikonę FastMask, aby przeciągnąć Własną maskę na ekran główny</string>
     <string name="settings_quick_access_custom_shortcut_manual_instructions">Twój ekran główny nie obsługuje przypinania jednym dotknięciem. Przytrzymaj ikonę aplikacji FastMask, a następnie przeciągnij Własną maskę na ekran główny.</string>
+    <string name="settings_theme">Motyw</string>
+    <string name="theme_mode_system">Systemowy</string>
+    <string name="theme_mode_light">Jasny</string>
+    <string name="theme_mode_dark">Ciemny</string>
 </resources>

@@ -42,4 +42,8 @@
     <string name="settings_quick_access_custom_shortcut_description">Fissa una scorciatoia Maschera personalizzata sulla schermata Home</string>
     <string name="settings_quick_access_custom_shortcut_manual_summary">Tieni premuta l’icona di FastMask per trascinare Maschera personalizzata sulla Home</string>
     <string name="settings_quick_access_custom_shortcut_manual_instructions">Il launcher non supporta il fissaggio con un tocco. Tieni premuta l’icona dell’app FastMask, quindi trascina Maschera personalizzata sulla schermata Home.</string>
+    <string name="settings_theme">Tema</string>
+    <string name="theme_mode_system">Predefinito di sistema</string>
+    <string name="theme_mode_light">Chiaro</string>
+    <string name="theme_mode_dark">Scuro</string>
 </resources>

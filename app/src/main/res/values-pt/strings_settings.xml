@@ -42,4 +42,8 @@
     <string name="settings_quick_access_custom_shortcut_description">Fixe um atalho de Máscara personalizada diretamente na tela inicial</string>
     <string name="settings_quick_access_custom_shortcut_manual_summary">Toque e segure o ícone do FastMask para arrastar Máscara personalizada para a tela inicial</string>
     <string name="settings_quick_access_custom_shortcut_manual_instructions">Seu iniciador não oferece suporte a fixação com um toque. Toque e segure o ícone do app FastMask e arraste Máscara personalizada para a tela inicial.</string>
+    <string name="settings_theme">Tema</string>
+    <string name="theme_mode_system">Padrão do sistema</string>
+    <string name="theme_mode_light">Claro</string>
+    <string name="theme_mode_dark">Escuro</string>
 </resources>
