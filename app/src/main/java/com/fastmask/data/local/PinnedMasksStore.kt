@@ -62,8 +62,11 @@ class PinnedMasksStore internal constructor(
     suspend fun setPinned(owner: String, ids: Set<String>, pinned: Boolean) {
         if (ids.isEmpty()) return
         dataStore.edit { prefs ->
-            val existing = if (prefs[ownerKey] == owner) prefs[pinnedIdsKey].orEmpty() else emptySet()
+            val currentOwner = prefs[ownerKey]
+            if (!pinned && currentOwner != owner) return@edit
+            val existing = if (currentOwner == owner) prefs[pinnedIdsKey].orEmpty() else emptySet()
             val updated = if (pinned) existing + ids else existing - ids
+            if (currentOwner == owner && updated == existing) return@edit
             prefs[ownerKey] = owner
             if (updated.isEmpty()) {
                 prefs.remove(pinnedIdsKey)
