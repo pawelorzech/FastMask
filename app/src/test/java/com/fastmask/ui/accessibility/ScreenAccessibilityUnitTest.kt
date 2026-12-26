@@ -3,17 +3,25 @@ package com.fastmask.ui.accessibility
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasTestTag
@@ -27,9 +35,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
+import com.fastmask.domain.hygiene.MaskHygieneAnalyzer
+import com.fastmask.domain.hygiene.MaskHygieneBucket
+import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.testutil.mask
 import com.fastmask.ui.auth.LoginContent
@@ -38,19 +51,27 @@ import com.fastmask.ui.components.MaskPresentationDialog
 import com.fastmask.ui.components.PresentationMode
 import com.fastmask.ui.create.CreateMaskedEmailContent
 import com.fastmask.ui.create.CreateMaskedEmailUiState
+import com.fastmask.ui.detail.MaskedEmailDetailContent
+import com.fastmask.ui.detail.MaskedEmailDetailUiState
 import com.fastmask.ui.detail.PinButton
 import com.fastmask.ui.list.BulkActionBar
+import com.fastmask.ui.list.MaskHygieneSheetContent
 import com.fastmask.ui.list.MaskedEmailListContent
 import com.fastmask.ui.list.MaskedEmailListUiState
 import com.fastmask.ui.list.SortMasksSheetContent
 import com.fastmask.ui.theme.FastMaskTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import java.time.Instant
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp")
@@ -302,5 +323,265 @@ class ScreenAccessibilityUnitTest {
         composeRule.onNodeWithText(string(R.string.presentation_qr_mailto_toggle))
             .performScrollTo()
             .assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun watchCaptionsMeetMinimumTouchTargetHeightAndButtonRole() {
+        val email = mask("m1", state = EmailState.ENABLED)
+        var uiState by mutableStateOf(
+            MaskedEmailDetailUiState(
+                email = email,
+                isWatched = true,
+                canPostWatchAlerts = false,
+            ),
+        )
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailDetailContent(
+                    uiState = uiState,
+                    snackbarHostState = remember { SnackbarHostState() },
+                    banner = {},
+                    onBack = {},
+                    onRetry = {},
+                    onDismissError = {},
+                    onReauthenticate = {},
+                    onDescriptionChange = {},
+                    onForDomainChange = {},
+                    onUrlChange = {},
+                    onEnable = {},
+                    onDisable = {},
+                    onSaveChanges = {},
+                    onCancelEdits = {},
+                    onCopyEmail = { true },
+                    onArchiveClick = {},
+                )
+            }
+        }
+
+        val density = ApplicationProvider.getApplicationContext<Context>().resources.displayMetrics.density
+        val minTouchPx = 48f * density
+
+        val pausedCaption = composeRule.onNodeWithText(string(R.string.watch_detail_notifications_paused_caption))
+        pausedCaption.performScrollTo()
+            .assert(hasRole(Role.Button))
+        val pausedTouch = pausedCaption.fetchSemanticsNode().touchBoundsInRoot
+        assertTrue(
+            "Paused watch caption touch height >= 48dp (was ${pausedTouch.height / density}dp)",
+            pausedTouch.height >= minTouchPx - 1f,
+        )
+
+        composeRule.runOnIdle {
+            uiState = uiState.copy(canPostWatchAlerts = true)
+        }
+        composeRule.waitForIdle()
+
+        val cadenceText = string(
+            R.string.watch_detail_cadence_caption,
+            string(R.string.watch_interval_15m_short),
+        )
+        val cadenceCaption = composeRule.onNodeWithText(cadenceText)
+        cadenceCaption.performScrollTo()
+            .assert(hasRole(Role.Button))
+        val cadenceTouch = cadenceCaption.fetchSemanticsNode().touchBoundsInRoot
+        assertTrue(
+            "Cadence watch caption touch height >= 48dp (was ${cadenceTouch.height / density}dp)",
+            cadenceTouch.height >= minTouchPx - 1f,
+        )
+
+        composeRule.runOnIdle {
+            uiState = uiState.copy(isDemo = true, isWatched = false)
+        }
+        composeRule.waitForIdle()
+
+        val demoNode = composeRule.onNodeWithText(string(R.string.watch_detail_demo_caption))
+            .performScrollTo()
+            .fetchSemanticsNode()
+        assertNull("Demo caption should not have Role.Button", demoNode.config.getOrNull(SemanticsProperties.Role))
+        assertNull("Demo caption should not be clickable", demoNode.config.getOrNull(SemanticsActions.OnClick))
+    }
+
+    @Test
+    fun hygieneMaskRowExposesSingleCheckboxRoleAndDistinctDuplicateDomainLabels() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val dup1 = mask(
+            id = "dup1",
+            email = "shop1@fastmail.com",
+            state = EmailState.ENABLED,
+            forDomain = "https://shop.com",
+            createdAt = now.minusSeconds(5 * 86_400L),
+        )
+        val dup2 = mask(
+            id = "dup2",
+            email = "shop2@fastmail.com",
+            state = EmailState.ENABLED,
+            forDomain = "http://shop.com",
+            createdAt = now.minusSeconds(6 * 86_400L),
+        )
+        val report = MaskHygieneAnalyzer.analyze(listOf(dup1, dup2), now)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskHygieneSheetContent(
+                    report = report,
+                    isBulkUpdating = false,
+                    isOffline = false,
+                    selectedBucket = MaskHygieneBucket.DUPLICATE_DOMAINS,
+                    onOpenMask = {},
+                    onBulkDisable = {},
+                    onBulkArchive = {},
+                    onClose = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("hygiene_checkbox_dup1").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("hygiene_checkbox_dup1")
+            .assert(hasRole(Role.Checkbox) and isOn())
+        composeRule.onNodeWithTag("hygiene_checkbox_dup2")
+            .assert(hasRole(Role.Checkbox) and isOff())
+        composeRule.onAllNodes(
+            hasRole(Role.Checkbox) and hasAnyAncestor(hasTestTag("hygiene_mask_list")),
+            useUnmergedTree = true,
+        ).assertCountEquals(2)
+
+        val row1 = composeRule.onNodeWithTag("hygiene_row_dup1")
+            .assert(hasRole(Role.Button) and hasContentDescription("shop1@fastmail.com", substring = true))
+            .fetchSemanticsNode()
+        val row2 = composeRule.onNodeWithTag("hygiene_row_dup2")
+            .assert(hasRole(Role.Button) and hasContentDescription("shop2@fastmail.com", substring = true))
+            .fetchSemanticsNode()
+
+        val label1 = row1.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
+        val label2 = row2.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString()
+        assertNotEquals("Duplicate domain rows must expose distinct accessible labels", label1, label2)
+    }
+
+    @Test
+    fun hygieneSheetAnnouncesSelectionCountBusyProgressAndOfflineHintPolitely() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val pending = mask(
+            id = "p1",
+            email = "pending@fastmail.com",
+            state = EmailState.PENDING,
+            forDomain = "example.com",
+            createdAt = now.minusSeconds(10 * 86_400L),
+        )
+        val report = MaskHygieneAnalyzer.analyze(listOf(pending), now)
+        var isUpdating by mutableStateOf(false)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskHygieneSheetContent(
+                    report = report,
+                    isBulkUpdating = isUpdating,
+                    isOffline = true,
+                    selectedBucket = MaskHygieneBucket.PENDING,
+                    onOpenMask = {},
+                    onBulkDisable = {},
+                    onBulkArchive = {},
+                    onClose = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("hygiene_checkbox_p1").performClick()
+        composeRule.runOnIdle { isUpdating = true }
+        composeRule.waitForIdle()
+
+        val selectionCountText = ApplicationProvider.getApplicationContext<Context>().resources
+            .getQuantityString(R.plurals.list_selection_count, 1, 1)
+        composeRule.onAllNodes(hasText(selectionCountText) and isPoliteLiveRegion, useUnmergedTree = true)
+            .onFirst().assertExists()
+        composeRule.onAllNodes(
+            hasTestTag("hygiene_bulk_progress") and
+                hasContentDescription(string(R.string.state_working)) and
+                isPoliteLiveRegion,
+            useUnmergedTree = true,
+        ).onFirst().assertExists()
+        composeRule.onAllNodes(
+            hasTestTag("hygiene_offline_hint") and isPoliteLiveRegion,
+            useUnmergedTree = true,
+        ).onFirst().assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun hygieneBulkFooterLabelsDoNotOverflowAt200PercentFontScaleOn360dpViewport() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val pending = mask(
+            id = "p1",
+            email = "pending@fastmail.com",
+            state = EmailState.PENDING,
+            forDomain = "example.com",
+            createdAt = now.minusSeconds(10 * 86_400L),
+            lastMessageAt = null,
+        )
+        val report = MaskHygieneAnalyzer.analyze(listOf(pending), now)
+
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = baseDensity.density, fontScale = 2f),
+            ) {
+                FastMaskTheme {
+                    MaskHygieneSheetContent(
+                        report = report,
+                        isBulkUpdating = false,
+                        isOffline = false,
+                        selectedBucket = MaskHygieneBucket.PENDING,
+                        onOpenMask = {},
+                        onBulkDisable = {},
+                        onBulkArchive = {},
+                        onBulkDelete = {},
+                        onClose = {},
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("hygiene_checkbox_p1").performClick()
+        composeRule.waitForIdle()
+
+        val footerBounds = composeRule.onNodeWithTag("hygiene_bulk_bar")
+            .assertIsDisplayed()
+            .fetchSemanticsNode().boundsInRoot
+
+        val expectedActions = listOf(
+            "hygiene_bulk_disable" to string(R.string.list_bulk_disable),
+            "hygiene_bulk_archive" to string(R.string.email_detail_delete_confirm),
+            "hygiene_bulk_delete" to string(R.string.list_bulk_delete),
+        )
+        expectedActions.forEach { (tag, label) ->
+            val actionBounds = composeRule.onNodeWithTag(tag)
+                .assertIsDisplayed()
+                .fetchSemanticsNode().boundsInRoot
+            assertTrue(
+                "$tag should stay within footer horizontal bounds ($actionBounds vs $footerBounds)",
+                actionBounds.left >= footerBounds.left - 1f && actionBounds.right <= footerBounds.right + 1f,
+            )
+            val textNode = composeRule.onNode(
+                hasText(label) and hasAnyAncestor(hasTestTag(tag)),
+                useUnmergedTree = true,
+            ).fetchSemanticsNode()
+            val layout = textLayoutOf(textNode)
+            val details = "size=${layout.size}, lines=${layout.lineCount}, " +
+                "overflowW=${layout.didOverflowWidth}, overflowH=${layout.didOverflowHeight}, " +
+                "actionBounds=$actionBounds, footerBounds=$footerBounds"
+            assertFalse("$label should not visually overflow at 200% font scale ($details)", layout.hasVisualOverflow)
+            assertFalse("$label should not overflow width at 200% font scale ($details)", layout.didOverflowWidth)
+            assertFalse("$label should not overflow height at 200% font scale ($details)", layout.didOverflowHeight)
+        }
+    }
+
+    private fun textLayoutOf(node: SemanticsNode): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        node.config.getOrNull(SemanticsActions.GetTextLayoutResult)!!.action!!.invoke(results)
+        return results.first()
     }
 }
