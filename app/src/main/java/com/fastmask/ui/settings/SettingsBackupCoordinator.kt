@@ -94,7 +94,10 @@ internal class SettingsBackupCoordinator(
         val passphrase = pendingBackupPassphrase
         if (passphrase == null) {
             // The process was recreated behind the picker: nothing to write into the new document.
-            scope.launch { runSuspendCatching { discard(true) } }
+            scope.launch {
+                runSuspendCatching { discard(true) }
+                sendEvent(SettingsEvent.ShowSnackbar(R.string.backup_failed_snackbar))
+            }
             return
         }
         pendingBackupPassphrase = null

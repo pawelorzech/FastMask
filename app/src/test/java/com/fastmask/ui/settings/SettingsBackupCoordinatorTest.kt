@@ -123,4 +123,23 @@ class SettingsBackupCoordinatorTest {
 
         assertEquals(listOf(true), discards)
     }
+
+    @Test
+    fun `missing pending passphrase after process recreation discards empty document and shows failure snackbar`() = runTest {
+        val repo = FakeSettingsBackupRepository()
+        val events = mutableListOf<SettingsEvent>()
+        val coordinator = SettingsBackupCoordinator(
+            backupRepository = repo,
+            sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+            scope = this,
+            sendEvent = { events += it },
+        )
+        val discards = mutableListOf<Boolean>()
+
+        coordinator.onBackupDestinationSelected(writeBytes = { true }, discard = { discards += it })
+        advanceUntilIdle()
+
+        assertEquals(listOf(true), discards)
+        assertEquals(listOf(SettingsEvent.ShowSnackbar(R.string.backup_failed_snackbar)), events)
+    }
 }
