@@ -1,12 +1,15 @@
 package com.fastmask.data.backup
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import com.fastmask.core.sha256Hex
 import com.fastmask.data.local.AesGcmCrypto
 import com.fastmask.data.local.LegacyTokenStore
 import com.fastmask.data.local.PinnedMasksStore
+import com.fastmask.data.local.SettingsDataStore
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.local.WatchedMasksStore
 import com.fastmask.domain.model.Accent
@@ -21,17 +24,15 @@ import com.fastmask.domain.model.SortDirection
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.LanguageSetting
-import com.fastmask.testutil.FakeAccentSetting
 import com.fastmask.testutil.FakeAppLockSetting
 import com.fastmask.testutil.FakeLanguageSetting
-import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeSessionRepository
-import com.fastmask.testutil.FakeSwipeActionSetting
-import com.fastmask.testutil.FakeWatchSettings
 import com.fastmask.testutil.FakeWatchedMaskSyncScheduler
-import com.fastmask.testutil.FakeWidgetSetting
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,6 +41,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 
 class SettingsBackupRepositoryImplTest {
 
@@ -58,12 +60,30 @@ class SettingsBackupRepositoryImplTest {
         override fun deleteLegacyStore() = Unit
     }
 
+    private class CountingPreferencesDataStore(
+        private val delegate: DataStore<Preferences>,
+    ) : DataStore<Preferences> {
+        private val edits = AtomicInteger(0)
+
+        val editCount: Int
+            get() = edits.get()
+
+        fun resetEditCount() {
+            edits.set(0)
+        }
+
+        override val data: Flow<Preferences>
+            get() = delegate.data
+
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+            edits.incrementAndGet()
+            return delegate.updateData(transform)
+        }
+    }
+
     private data class Harness(
-        val accentSetting: FakeAccentSetting,
-        val sortSetting: FakeMaskSortSetting,
-        val swipeSetting: FakeSwipeActionSetting,
-        val widgetSetting: FakeWidgetSetting,
-        val watchSettings: FakeWatchSettings,
+        val settingsDataStore: SettingsDataStore,
+        val settingsCounter: CountingPreferencesDataStore,
         val languageSetting: FakeLanguageSetting,
         val appLockSetting: FakeAppLockSetting,
         val pinnedStore: PinnedMasksStore,
@@ -83,6 +103,13 @@ class SettingsBackupRepositoryImplTest {
         fixedTimeMs: Long = 1_798_099_200_000L,
     ): Harness {
         val dir = temp.newFolder()
+        val settingsCounter = CountingPreferencesDataStore(
+            PreferenceDataStoreFactory.create(
+                corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+                produceFile = { File(dir, "settings.preferences_pb") },
+            ),
+        )
+        val settingsDataStore = SettingsDataStore(settingsCounter)
         val pinnedStore = PinnedMasksStore(
             PreferenceDataStoreFactory.create(
                 corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
@@ -101,22 +128,13 @@ class SettingsBackupRepositoryImplTest {
             legacyStore = EmptyLegacyTokenStore(),
         ).apply { saveToken(token) }
 
-        val accentSetting = FakeAccentSetting(Accent.DYNAMIC)
-        val sortSetting = FakeMaskSortSetting(MaskSort.DEFAULT)
-        val swipeSetting = FakeSwipeActionSetting()
-        val widgetSetting = FakeWidgetSetting(false)
-        val watchSettings = FakeWatchSettings(WatchInterval.DEFAULT)
         val languageSetting = FakeLanguageSetting(null)
         val appLockSetting = FakeAppLockSetting(enabled = appLockEnabled)
         val sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT)
         val scheduler = FakeWatchedMaskSyncScheduler()
 
         val repo = SettingsBackupRepositoryImpl(
-            accentSetting = accentSetting,
-            maskSortSetting = sortSetting,
-            swipeActionSetting = swipeSetting,
-            widgetSetting = widgetSetting,
-            watchSettings = watchSettings,
+            settingsDataStore = settingsDataStore,
             languageSetting = languageSetting,
             appLockSetting = appLockSetting,
             pinnedMasksStore = pinnedStore,
@@ -131,11 +149,8 @@ class SettingsBackupRepositoryImplTest {
             resolveAccountId = { currentToken -> accountIdsByToken[currentToken] },
         )
         return Harness(
-            accentSetting = accentSetting,
-            sortSetting = sortSetting,
-            swipeSetting = swipeSetting,
-            widgetSetting = widgetSetting,
-            watchSettings = watchSettings,
+            settingsDataStore = settingsDataStore,
+            settingsCounter = settingsCounter,
             languageSetting = languageSetting,
             appLockSetting = appLockSetting,
             pinnedStore = pinnedStore,
@@ -155,12 +170,12 @@ class SettingsBackupRepositoryImplTest {
             val ownerHash = token.sha256Hex()
             val source = createHarness(dispatcher, token = token, appLockEnabled = true)
 
-            source.accentSetting.setAccent(Accent.PLUM)
-            source.sortSetting.setSort(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.DESCENDING))
-            source.swipeSetting.setSwipeStartToEnd(SwipeAction.PIN_UNPIN)
-            source.swipeSetting.setSwipeEndToStart(SwipeAction.NONE)
-            source.widgetSetting.setShowAddresses(true)
-            source.watchSettings.setCheckInterval(WatchInterval.ONE_HOUR)
+            source.settingsDataStore.setAccent(Accent.PLUM)
+            source.settingsDataStore.setSort(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.DESCENDING))
+            source.settingsDataStore.setSwipeStartToEnd(SwipeAction.PIN_UNPIN)
+            source.settingsDataStore.setSwipeEndToStart(SwipeAction.NONE)
+            source.settingsDataStore.setShowAddresses(true)
+            source.settingsDataStore.setCheckInterval(WatchInterval.ONE_HOUR)
             source.languageSetting.set(Language.POLISH)
             source.pinnedStore.setPinned(ownerHash, setOf("mask-1", "mask-2"), pinned = true)
             source.watchedStore.replaceWatched(ownerHash, mapOf("mask-2" to 1000L, "mask-3" to 2000L))
@@ -187,12 +202,12 @@ class SettingsBackupRepositoryImplTest {
             val restoreResult = target.repo.applyRestore(backup, RestoreMode.REPLACE)
             assertEquals(BackupRestoreResult.Restored, restoreResult)
 
-            assertEquals(Accent.PLUM, target.accentSetting.accent.first())
-            assertEquals(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.DESCENDING), target.sortSetting.sort.first())
-            assertEquals(SwipeAction.PIN_UNPIN, target.swipeSetting.swipeStartToEnd.first())
-            assertEquals(SwipeAction.NONE, target.swipeSetting.swipeEndToStart.first())
-            assertEquals(true, target.widgetSetting.showAddresses.first())
-            assertEquals(WatchInterval.ONE_HOUR, target.watchSettings.currentCheckInterval())
+            assertEquals(Accent.PLUM, target.settingsDataStore.accent.first())
+            assertEquals(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.DESCENDING), target.settingsDataStore.sort.first())
+            assertEquals(SwipeAction.PIN_UNPIN, target.settingsDataStore.swipeStartToEnd.first())
+            assertEquals(SwipeAction.NONE, target.settingsDataStore.swipeEndToStart.first())
+            assertEquals(true, target.settingsDataStore.showAddresses.first())
+            assertEquals(WatchInterval.ONE_HOUR, target.settingsDataStore.currentCheckInterval())
             assertEquals(Language.POLISH, target.languageSetting.language.first())
             assertEquals(setOf("mask-1", "mask-2"), target.pinnedStore.readPinnedIds(ownerHash))
             assertEquals(
@@ -214,7 +229,7 @@ class SettingsBackupRepositoryImplTest {
 
         source.pinnedStore.setPinned(ownerHash, setOf("backup-pin", "shared-pin"), pinned = true)
         source.watchedStore.replaceWatched(ownerHash, mapOf("backup-watch" to 500L, "shared-watch" to 900L))
-        source.watchSettings.setCheckInterval(WatchInterval.THREE_HOURS)
+        source.settingsDataStore.setCheckInterval(WatchInterval.THREE_HOURS)
 
         val encrypted = source.repo.createEncryptedBackup("merge-passphrase".toCharArray()).getOrThrow()
 
@@ -253,15 +268,15 @@ class SettingsBackupRepositoryImplTest {
         val targetOwner = targetToken.sha256Hex()
 
         val source = createHarness(dispatcher, token = sourceToken, accountId = "u-account-alpha")
-        source.accentSetting.setAccent(Accent.COBALT)
-        source.widgetSetting.setShowAddresses(true)
+        source.settingsDataStore.setAccent(Accent.COBALT)
+        source.settingsDataStore.setShowAddresses(true)
         source.pinnedStore.setPinned(sourceOwner, setOf("alpha-pin"), pinned = true)
         source.watchedStore.replaceWatched(sourceOwner, mapOf("alpha-watch" to 123L))
 
         val encrypted = source.repo.createEncryptedBackup("account-passphrase".toCharArray()).getOrThrow()
 
         val target = createHarness(dispatcher, token = targetToken, accountId = "u-account-beta")
-        target.widgetSetting.setShowAddresses(false)
+        target.settingsDataStore.setShowAddresses(false)
         target.pinnedStore.setPinned(targetOwner, setOf("beta-pin"), pinned = true)
         target.watchedStore.replaceWatched(targetOwner, mapOf("beta-watch" to 456L))
 
@@ -273,8 +288,8 @@ class SettingsBackupRepositoryImplTest {
         // Even if caller passes REPLACE, repository enforces PREFERENCES_ONLY for different account
         // and never copies account-specific widgetShowAddresses.
         assertEquals(BackupRestoreResult.Restored, target.repo.applyRestore(decrypted, RestoreMode.REPLACE))
-        assertEquals(Accent.COBALT, target.accentSetting.accent.first())
-        assertFalse(target.widgetSetting.showAddresses.first())
+        assertEquals(Accent.COBALT, target.settingsDataStore.accent.first())
+        assertFalse(target.settingsDataStore.showAddresses.first())
         assertEquals(setOf("beta-pin"), target.pinnedStore.readPinnedIds(targetOwner))
         assertEquals(mapOf("beta-watch" to 456L), target.watchedStore.readWatchedMasks(targetOwner))
     }
@@ -289,9 +304,9 @@ class SettingsBackupRepositoryImplTest {
         val newLocalOwner = newToken.sha256Hex()
 
         val source = createHarness(dispatcher, token = oldToken, accountId = sharedAccountId)
-        source.accentSetting.setAccent(Accent.SAGE)
-        source.widgetSetting.setShowAddresses(true)
-        source.watchSettings.setCheckInterval(WatchInterval.ONE_HOUR)
+        source.settingsDataStore.setAccent(Accent.SAGE)
+        source.settingsDataStore.setShowAddresses(true)
+        source.settingsDataStore.setCheckInterval(WatchInterval.ONE_HOUR)
         source.pinnedStore.setPinned(oldLocalOwner, setOf("mask-a", "mask-b"), pinned = true)
         source.watchedStore.replaceWatched(oldLocalOwner, mapOf("mask-b" to 4200L, "mask-c" to 8400L))
 
@@ -309,8 +324,8 @@ class SettingsBackupRepositoryImplTest {
         assertEquals(sharedAccountId.sha256Hex(), backup.watchedOwnerHash)
 
         assertEquals(BackupRestoreResult.Restored, target.repo.applyRestore(backup, RestoreMode.MERGE))
-        assertEquals(Accent.SAGE, target.accentSetting.accent.first())
-        assertEquals(true, target.widgetSetting.showAddresses.first())
+        assertEquals(Accent.SAGE, target.settingsDataStore.accent.first())
+        assertEquals(true, target.settingsDataStore.showAddresses.first())
         assertEquals(setOf("mask-a", "mask-b"), target.pinnedStore.readPinnedIds(newLocalOwner))
         assertEquals(
             mapOf("mask-b" to 1_798_099_200_000L, "mask-c" to 1_798_099_200_000L),
@@ -334,8 +349,8 @@ class SettingsBackupRepositoryImplTest {
                 accountIdsByToken = mapOf(tokenA to "u-account-a", tokenB to "u-account-b"),
                 appLockEnabled = false,
             )
-            harness.accentSetting.setAccent(Accent.PLUM)
-            harness.widgetSetting.setShowAddresses(true)
+            harness.settingsDataStore.setAccent(Accent.PLUM)
+            harness.settingsDataStore.setShowAddresses(true)
             harness.languageSetting.set(Language.POLISH)
             harness.pinnedStore.setPinned(ownerA, setOf("a-pin"), pinned = true)
             harness.watchedStore.replaceWatched(ownerA, mapOf("a-watch" to 777L))
@@ -350,8 +365,8 @@ class SettingsBackupRepositoryImplTest {
             // Switch active session from A to B after preview (bumps accountGeneration and swaps token).
             harness.tokenStorage.saveToken(tokenB)
             harness.sessionRepository.signIn(tokenB)
-            harness.accentSetting.setAccent(Accent.AMBER)
-            harness.widgetSetting.setShowAddresses(false)
+            harness.settingsDataStore.setAccent(Accent.AMBER)
+            harness.settingsDataStore.setShowAddresses(false)
             harness.languageSetting.set(Language.GERMAN)
             harness.pinnedStore.replacePinned(ownerB, setOf("b-pin"))
             harness.watchedStore.replaceWatched(ownerB, mapOf("b-watch" to 999L))
@@ -362,8 +377,8 @@ class SettingsBackupRepositoryImplTest {
             val refreshed = (staleResult as BackupRestoreResult.AccountChanged).updatedBackup
             assertTrue(refreshed.summary.isDifferentAccount)
 
-            assertEquals(Accent.AMBER, harness.accentSetting.accent.first())
-            assertFalse(harness.widgetSetting.showAddresses.first())
+            assertEquals(Accent.AMBER, harness.settingsDataStore.accent.first())
+            assertFalse(harness.settingsDataStore.showAddresses.first())
             assertEquals(Language.GERMAN, harness.languageSetting.language.first())
             assertEquals(setOf("b-pin"), harness.pinnedStore.readPinnedIds(ownerB))
             assertEquals(mapOf("b-watch" to 999L), harness.watchedStore.readWatchedMasks(ownerB))
@@ -374,9 +389,9 @@ class SettingsBackupRepositoryImplTest {
                 BackupRestoreResult.Restored,
                 harness.repo.applyRestore(refreshed, RestoreMode.PREFERENCES_ONLY),
             )
-            assertEquals(Accent.PLUM, harness.accentSetting.accent.first())
+            assertEquals(Accent.PLUM, harness.settingsDataStore.accent.first())
             assertEquals(Language.POLISH, harness.languageSetting.language.first())
-            assertFalse(harness.widgetSetting.showAddresses.first())
+            assertFalse(harness.settingsDataStore.showAddresses.first())
             assertEquals(setOf("b-pin"), harness.pinnedStore.readPinnedIds(ownerB))
             assertEquals(mapOf("b-watch" to 999L), harness.watchedStore.readWatchedMasks(ownerB))
         }
@@ -388,15 +403,15 @@ class SettingsBackupRepositoryImplTest {
         val ownerHash = token.sha256Hex()
 
         val source = createHarness(dispatcher, token = token)
-        source.accentSetting.setAccent(Accent.PLUM)
-        source.widgetSetting.setShowAddresses(true)
+        source.settingsDataStore.setAccent(Accent.PLUM)
+        source.settingsDataStore.setShowAddresses(true)
         source.pinnedStore.setPinned(ownerHash, setOf("pin-1"), pinned = true)
         source.watchedStore.replaceWatched(ownerHash, mapOf("watch-1" to 500L))
         val encrypted = source.repo.createEncryptedBackup("signout-passphrase".toCharArray()).getOrThrow()
 
         val base = createHarness(dispatcher, token = token)
-        base.accentSetting.setAccent(Accent.AMBER)
-        base.widgetSetting.setShowAddresses(false)
+        base.settingsDataStore.setAccent(Accent.AMBER)
+        base.settingsDataStore.setShowAddresses(false)
         base.languageSetting.set(Language.FRENCH)
 
         val decrypted = (base.repo.decryptBackup(encrypted, "signout-passphrase".toCharArray())
@@ -417,11 +432,7 @@ class SettingsBackupRepositoryImplTest {
             }
         }
         val racingRepo = SettingsBackupRepositoryImpl(
-            accentSetting = base.accentSetting,
-            maskSortSetting = base.sortSetting,
-            swipeActionSetting = base.swipeSetting,
-            widgetSetting = base.widgetSetting,
-            watchSettings = base.watchSettings,
+            settingsDataStore = base.settingsDataStore,
             languageSetting = base.languageSetting,
             appLockSetting = base.appLockSetting,
             pinnedMasksStore = base.pinnedStore,
@@ -438,8 +449,8 @@ class SettingsBackupRepositoryImplTest {
 
         val result = racingRepo.applyRestore(decrypted, RestoreMode.REPLACE)
         assertEquals(BackupRestoreResult.NotSignedIn, result)
-        assertEquals(Accent.AMBER, base.accentSetting.accent.first())
-        assertFalse(base.widgetSetting.showAddresses.first())
+        assertEquals(Accent.AMBER, base.settingsDataStore.accent.first())
+        assertFalse(base.settingsDataStore.showAddresses.first())
         assertEquals(Language.FRENCH, base.languageSetting.language.first())
         assertTrue(base.pinnedStore.readPinnedIds(ownerHash).isEmpty())
         assertTrue(base.watchedStore.readWatchedMasks(ownerHash).isEmpty())
@@ -455,8 +466,8 @@ class SettingsBackupRepositoryImplTest {
         val accountIdentityHash = accountId.sha256Hex()
 
         val harness = createHarness(dispatcher, token = token, accountId = accountId)
-        harness.accentSetting.setAccent(Accent.AMBER)
-        harness.widgetSetting.setShowAddresses(false)
+        harness.settingsDataStore.setAccent(Accent.AMBER)
+        harness.settingsDataStore.setShowAddresses(false)
         harness.pinnedStore.replacePinned(localOwnerHash, setOf("keep-pin"))
         harness.watchedStore.replaceWatched(localOwnerHash, mapOf("keep-watch" to 10L))
 
@@ -506,8 +517,8 @@ class SettingsBackupRepositoryImplTest {
         assertTrue((mismatchResult as BackupRestoreResult.AccountChanged).updatedBackup.summary.isDifferentAccount)
 
         // Neither attempt mutated local pins, watches, or widgetShowAddresses.
-        assertEquals(Accent.AMBER, harness.accentSetting.accent.first())
-        assertFalse(harness.widgetSetting.showAddresses.first())
+        assertEquals(Accent.AMBER, harness.settingsDataStore.accent.first())
+        assertFalse(harness.settingsDataStore.showAddresses.first())
         assertEquals(setOf("keep-pin"), harness.pinnedStore.readPinnedIds(localOwnerHash))
         assertEquals(mapOf("keep-watch" to 10L), harness.watchedStore.readWatchedMasks(localOwnerHash))
     }
@@ -518,7 +529,7 @@ class SettingsBackupRepositoryImplTest {
         val token = "fmu1-lock-widget-test"
 
         val source = createHarness(dispatcher, token = token, appLockEnabled = false)
-        source.widgetSetting.setShowAddresses(true)
+        source.settingsDataStore.setShowAddresses(true)
         val encrypted = source.repo.createEncryptedBackup("widget-passphrase".toCharArray()).getOrThrow()
 
         val target = createHarness(dispatcher, token = token, appLockEnabled = true)
@@ -526,7 +537,7 @@ class SettingsBackupRepositoryImplTest {
             as BackupDecryptResult.Success).backup
 
         assertEquals(BackupRestoreResult.Restored, target.repo.applyRestore(decrypted, RestoreMode.MERGE))
-        assertFalse(target.widgetSetting.showAddresses.first())
+        assertFalse(target.settingsDataStore.showAddresses.first())
     }
 
     @Test
@@ -536,11 +547,11 @@ class SettingsBackupRepositoryImplTest {
         val ownerHash = token.sha256Hex()
 
         val source = createHarness(dispatcher, token = token)
-        source.accentSetting.setAccent(Accent.SAGE)
+        source.settingsDataStore.setAccent(Accent.SAGE)
         val encrypted = source.repo.createEncryptedBackup("correct-passphrase".toCharArray()).getOrThrow()
 
         val target = createHarness(dispatcher, token = token)
-        target.accentSetting.setAccent(Accent.AMBER)
+        target.settingsDataStore.setAccent(Accent.AMBER)
         target.pinnedStore.setPinned(ownerHash, setOf("keep-me"), pinned = true)
 
         assertEquals(
@@ -552,7 +563,7 @@ class SettingsBackupRepositoryImplTest {
             target.repo.decryptBackup("not a backup".toByteArray(), "correct-passphrase".toCharArray()),
         )
 
-        assertEquals(Accent.AMBER, target.accentSetting.accent.first())
+        assertEquals(Accent.AMBER, target.settingsDataStore.accent.first())
         assertEquals(setOf("keep-me"), target.pinnedStore.readPinnedIds(ownerHash))
     }
 
@@ -601,24 +612,30 @@ class SettingsBackupRepositoryImplTest {
         val token = "fmu1-rollback"
         val ownerHash = token.sha256Hex()
         val source = createHarness(dispatcher, token = token)
-        source.accentSetting.setAccent(Accent.PLUM)
+        source.settingsDataStore.setAccent(Accent.PLUM)
+        source.settingsDataStore.setSort(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.DESCENDING))
+        source.settingsDataStore.setSwipeStartToEnd(SwipeAction.PIN_UNPIN)
+        source.settingsDataStore.setSwipeEndToStart(SwipeAction.NONE)
+        source.settingsDataStore.setShowAddresses(true)
+        source.settingsDataStore.setCheckInterval(WatchInterval.ONE_HOUR)
         source.pinnedStore.setPinned(ownerHash, setOf("backup-pin"), pinned = true)
         source.watchedStore.replaceWatched(ownerHash, mapOf("backup-watch" to 500L))
         val encrypted = source.repo.createEncryptedBackup("rollback-passphrase".toCharArray()).getOrThrow()
 
         val target = createHarness(dispatcher, token = token)
-        target.accentSetting.setAccent(Accent.AMBER)
+        target.settingsDataStore.setAccent(Accent.AMBER)
+        target.settingsDataStore.setSort(MaskSort.DEFAULT)
+        target.settingsDataStore.setSwipeStartToEnd(SwipeAction.DEFAULT_START_TO_END)
+        target.settingsDataStore.setSwipeEndToStart(SwipeAction.DEFAULT_END_TO_START)
+        target.settingsDataStore.setShowAddresses(false)
+        target.settingsDataStore.setCheckInterval(WatchInterval.THREE_HOURS)
         target.pinnedStore.setPinned(ownerHash, setOf("local-pin"), pinned = true)
         target.watchedStore.replaceWatched(ownerHash, mapOf("local-watch" to 300L))
         val failingLanguage = object : LanguageSetting by target.languageSetting {
             override suspend fun set(language: Language?) = throw java.io.IOException("disk full")
         }
         val repo = SettingsBackupRepositoryImpl(
-            accentSetting = target.accentSetting,
-            maskSortSetting = target.sortSetting,
-            swipeActionSetting = target.swipeSetting,
-            widgetSetting = target.widgetSetting,
-            watchSettings = target.watchSettings,
+            settingsDataStore = target.settingsDataStore,
             languageSetting = failingLanguage,
             appLockSetting = target.appLockSetting,
             pinnedMasksStore = target.pinnedStore,
@@ -635,10 +652,121 @@ class SettingsBackupRepositoryImplTest {
         val backup = (repo.decryptBackup(encrypted, "rollback-passphrase".toCharArray())
             as BackupDecryptResult.Success).backup
 
+        target.settingsCounter.resetEditCount()
         assertEquals(BackupRestoreResult.Failed, repo.applyRestore(backup, RestoreMode.REPLACE))
 
-        assertEquals(Accent.AMBER, target.accentSetting.accent.first())
+        // 1 edit for the batched restore write + 1 edit for the batched rollback write.
+        assertEquals(2, target.settingsCounter.editCount)
+        assertEquals(Accent.AMBER, target.settingsDataStore.accent.first())
+        assertEquals(MaskSort.DEFAULT, target.settingsDataStore.sort.first())
+        assertEquals(SwipeAction.DEFAULT_START_TO_END, target.settingsDataStore.swipeStartToEnd.first())
+        assertEquals(SwipeAction.DEFAULT_END_TO_START, target.settingsDataStore.swipeEndToStart.first())
+        assertFalse(target.settingsDataStore.showAddresses.first())
+        assertEquals(WatchInterval.THREE_HOURS, target.settingsDataStore.currentCheckInterval())
         assertEquals(setOf("local-pin"), target.pinnedStore.readPinnedIds(ownerHash))
         assertEquals(mapOf("local-watch" to 300L), target.watchedStore.readWatchedMasks(ownerHash))
+    }
+
+    @Test
+    fun `applyRestore performs a single DataStore edit for full and preferences-only restores`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val token = "fmu1-single-edit"
+        val source = createHarness(dispatcher, token = token)
+        source.settingsDataStore.setAccent(Accent.PLUM)
+        source.settingsDataStore.setSort(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.DESCENDING))
+        source.settingsDataStore.setSwipeStartToEnd(SwipeAction.PIN_UNPIN)
+        source.settingsDataStore.setSwipeEndToStart(SwipeAction.NONE)
+        source.settingsDataStore.setShowAddresses(true)
+        source.settingsDataStore.setCheckInterval(WatchInterval.ONE_HOUR)
+
+        val encrypted = source.repo.createEncryptedBackup("single-edit-pass".toCharArray()).getOrThrow()
+
+        // Full same-account restore: updates all six keys in 1 DataStore edit.
+        val fullTarget = createHarness(dispatcher, token = token)
+        val fullBackup = (fullTarget.repo.decryptBackup(encrypted, "single-edit-pass".toCharArray())
+            as BackupDecryptResult.Success).backup
+        fullTarget.settingsCounter.resetEditCount()
+
+        assertEquals(BackupRestoreResult.Restored, fullTarget.repo.applyRestore(fullBackup, RestoreMode.REPLACE))
+        assertEquals(1, fullTarget.settingsCounter.editCount)
+        assertEquals(Accent.PLUM, fullTarget.settingsDataStore.accent.first())
+        assertTrue(fullTarget.settingsDataStore.showAddresses.first())
+
+        // PREFERENCES_ONLY restore: updates five portable keys in 1 DataStore edit and leaves widgetShowAddresses untouched.
+        val prefsOnlyTarget = createHarness(dispatcher, token = token)
+        prefsOnlyTarget.settingsDataStore.setShowAddresses(false)
+        val prefsOnlyBackup = (prefsOnlyTarget.repo.decryptBackup(encrypted, "single-edit-pass".toCharArray())
+            as BackupDecryptResult.Success).backup
+        prefsOnlyTarget.settingsCounter.resetEditCount()
+
+        assertEquals(
+            BackupRestoreResult.Restored,
+            prefsOnlyTarget.repo.applyRestore(prefsOnlyBackup, RestoreMode.PREFERENCES_ONLY),
+        )
+        assertEquals(1, prefsOnlyTarget.settingsCounter.editCount)
+        assertEquals(Accent.PLUM, prefsOnlyTarget.settingsDataStore.accent.first())
+        assertFalse(prefsOnlyTarget.settingsDataStore.showAddresses.first())
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun `unchanged accent sort and quickMaskUsed flows do not re-emit on restore writes`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val token = "fmu1-distinct-emissions"
+        val sharedSort = MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.DESCENDING)
+
+        val source = createHarness(dispatcher, token = token)
+        source.settingsDataStore.setAccent(Accent.PLUM)
+        source.settingsDataStore.setSort(sharedSort)
+        source.settingsDataStore.setSwipeStartToEnd(SwipeAction.PIN_UNPIN)
+        source.settingsDataStore.setSwipeEndToStart(SwipeAction.NONE)
+        source.settingsDataStore.setShowAddresses(true)
+        source.settingsDataStore.setCheckInterval(WatchInterval.ONE_HOUR)
+
+        val encrypted = source.repo.createEncryptedBackup("distinct-pass".toCharArray()).getOrThrow()
+
+        val target = createHarness(dispatcher, token = token)
+        target.settingsDataStore.setAccent(Accent.PLUM)
+        target.settingsDataStore.setSort(sharedSort)
+        target.settingsDataStore.setQuickMaskUsed(true)
+
+        val backup = (target.repo.decryptBackup(encrypted, "distinct-pass".toCharArray())
+            as BackupDecryptResult.Success).backup
+
+        val accentEmissions = mutableListOf<Accent>()
+        val sortEmissions = mutableListOf<MaskSort>()
+        val quickMaskEmissions = mutableListOf<Boolean>()
+        val collectorDispatcher = UnconfinedTestDispatcher(testScheduler)
+        val accentJob = backgroundScope.launch(collectorDispatcher) {
+            target.settingsDataStore.accent.collect { accentEmissions += it }
+        }
+        val sortJob = backgroundScope.launch(collectorDispatcher) {
+            target.settingsDataStore.sort.collect { sortEmissions += it }
+        }
+        val quickMaskJob = backgroundScope.launch(collectorDispatcher) {
+            target.settingsDataStore.quickMaskUsed.collect { quickMaskEmissions += it }
+        }
+
+        // Wait for initial emissions to settle.
+        assertEquals(Accent.PLUM, target.settingsDataStore.accent.first())
+        assertEquals(sharedSort, target.settingsDataStore.sort.first())
+        assertTrue(target.settingsDataStore.quickMaskUsed.first())
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(Accent.PLUM), accentEmissions)
+        assertEquals(listOf(sharedSort), sortEmissions)
+        assertEquals(listOf(true), quickMaskEmissions)
+
+        // Restore updates swipe/widget/interval while keeping accent, sort, and quickMaskUsed unchanged.
+        assertEquals(BackupRestoreResult.Restored, target.repo.applyRestore(backup, RestoreMode.REPLACE))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(Accent.PLUM), accentEmissions)
+        assertEquals(listOf(sharedSort), sortEmissions)
+        assertEquals(listOf(true), quickMaskEmissions)
+
+        accentJob.cancel()
+        sortJob.cancel()
+        quickMaskJob.cancel()
     }
 }
