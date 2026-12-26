@@ -37,4 +37,6 @@
     <string name="restore_api_token_notice">Токени API ніколи не зберігаються у резервних копіях. Ваш поточний вхід залишається активним.</string>
     <string name="restore_action_confirm">Відновити</string>
     <string name="restore_action_preferences_only">Відновити налаштування</string>
+    <string name="restore_action_replace">Замінити та відновити</string>
+    <string name="restore_account_changed_snackbar">Обліковий запис Fastmail змінився. Перевірте параметри відновлення та спробуйте ще раз.</string>
 </resources>

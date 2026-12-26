@@ -281,12 +281,11 @@ class MainActivity : AppCompatActivity() {
                 val themeMode by settingsDataStore.themeMode.collectAsStateWithLifecycle(initialValue = cachedThemeMode)
                 val darkTheme = themeMode.resolveDarkTheme(isSystemInDarkTheme())
                 DisposableEffect(darkTheme) {
-                    val barStyle = if (darkTheme) {
-                        SystemBarStyle.dark(Color.TRANSPARENT)
-                    } else {
-                        SystemBarStyle.light(Color.TRANSPARENT, DEFAULT_DARK_SCRIM)
-                    }
-                    enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+                    // The platform's default styles, except that the app's theme decides what is dark.
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme },
+                        navigationBarStyle = SystemBarStyle.auto(DEFAULT_LIGHT_SCRIM, DEFAULT_DARK_SCRIM) { darkTheme },
+                    )
                     onDispose {}
                 }
 
@@ -562,6 +561,7 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val REVIEW_DELAY_MS = 1_500L
+        val DEFAULT_LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
         val DEFAULT_DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
 }

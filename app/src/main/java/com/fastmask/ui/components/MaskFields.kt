@@ -37,7 +37,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -72,6 +71,7 @@ fun MaskField(
         onValueChange = onValueChange,
         enabled = enabled,
         isError = isError,
+        errorText = if (isError) supporting else null,
         label = label,
         placeholder = placeholder,
         supportingText = supporting?.let { text -> { Text(text) } },
@@ -82,7 +82,6 @@ fun MaskField(
             .fillMaxWidth()
             .semantics {
                 contentDescription = label
-                if (isError && supporting != null) error(supporting)
             },
     )
 }

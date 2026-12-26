@@ -1,7 +1,6 @@
 package com.fastmask.ui.components.expressive
 
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
@@ -54,7 +53,6 @@ class ExpressiveModalBottomSheetScope internal constructor(
  * - Busy guards via [dismissEnabled], while allowing programmatic close without leaving the sheet stuck open.
  * - System reduced motion via [LocalReducedMotion] for immediate settlement without broken state.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExpressiveModalBottomSheet(
     visible: Boolean,

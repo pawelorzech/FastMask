@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ContainedLoadingIndicator
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -42,7 +41,7 @@ import com.fastmask.ui.components.StateBlock
 private val ListStatePadding = PaddingValues(horizontal = 32.dp, vertical = 48.dp)
 
 /** The empty account: offers inline create and random-mask actions while CreateFab is hidden. */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun EmptyBlock(
     onCreateMask: () -> Unit,

@@ -37,4 +37,6 @@
     <string name="restore_api_token_notice">APIトークンはバックアップに保存されません。現在のサインイン状態は維持されます。</string>
     <string name="restore_action_confirm">復元</string>
     <string name="restore_action_preferences_only">設定のみ復元</string>
+    <string name="restore_action_replace">置き換えて復元</string>
+    <string name="restore_account_changed_snackbar">Fastmailアカウントが変更されました。復元オプションを確認してもう一度お試しください。</string>
 </resources>

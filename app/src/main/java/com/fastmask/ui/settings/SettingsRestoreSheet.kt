@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -41,12 +40,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.domain.model.BackupSummary
 import com.fastmask.domain.model.RestoreMode
+import com.fastmask.ui.accessibility.politeLiveRegion
+import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.components.ButtonLoadingLabel
 import com.fastmask.ui.components.expressive.ExpressiveModalBottomSheet
 import java.time.Instant
@@ -73,12 +76,7 @@ internal fun RestoreBackupBottomSheet(
     onDismiss: () -> Unit,
 ) {
     val snapshot = if (fileName != null && summary != null) {
-        RestoreBackupSheetSnapshot(
-            fileName = fileName,
-            summary = summary,
-            selectedMode = selectedMode,
-            isApplying = isApplying,
-        )
+        RestoreBackupSheetSnapshot(fileName, summary, selectedMode, isApplying)
     } else {
         null
     }
@@ -114,9 +112,9 @@ internal fun RestoreBackupSheetContent(
     modifier: Modifier = Modifier,
     interactive: Boolean = true,
 ) {
-    val formattedDate = remember(summary.createdAtEpochMs) {
-        formatBackupDate(summary.createdAtEpochMs)
-    }
+    val haptic = LocalHapticFeedback.current
+    val formattedDate = remember(summary.createdAtEpochMs) { formatBackupDate(summary.createdAtEpochMs) }
+    val isDestructiveReplace = !summary.isDifferentAccount && selectedMode == RestoreMode.REPLACE
 
     Column(
         modifier = modifier
@@ -148,6 +146,7 @@ internal fun RestoreBackupSheetContent(
                 text = stringResource(R.string.restore_sheet_title),
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.screenHeading(),
             )
         }
 
@@ -183,7 +182,9 @@ internal fun RestoreBackupSheetContent(
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.errorContainer,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .politeLiveRegion(),
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
@@ -254,10 +255,11 @@ internal fun RestoreBackupSheetContent(
         }
 
         Spacer(Modifier.height(24.dp))
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(
                 onClick = onDismiss,
@@ -266,16 +268,28 @@ internal fun RestoreBackupSheetContent(
             ) {
                 Text(stringResource(R.string.action_cancel))
             }
-            Spacer(Modifier.width(8.dp))
             Button(
-                onClick = onConfirm,
+                onClick = {
+                    if (isDestructiveReplace) {
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    }
+                    onConfirm()
+                },
                 enabled = interactive && !isApplying,
+                colors = if (isDestructiveReplace) {
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    )
+                } else {
+                    ButtonDefaults.buttonColors()
+                },
                 shapes = ButtonDefaults.shapes(),
             ) {
-                val confirmLabel = if (summary.isDifferentAccount) {
-                    stringResource(R.string.restore_action_preferences_only)
-                } else {
-                    stringResource(R.string.restore_action_confirm)
+                val confirmLabel = when {
+                    summary.isDifferentAccount -> stringResource(R.string.restore_action_preferences_only)
+                    isDestructiveReplace -> stringResource(R.string.restore_action_replace)
+                    else -> stringResource(R.string.restore_action_confirm)
                 }
                 ButtonLoadingLabel(
                     loading = isApplying,
@@ -321,11 +335,7 @@ private fun RestoreModeRadioCard(
         label = "restoreModeBorderWidth",
     )
     val borderColor by animateColorAsState(
-        targetValue = if (selected) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.outlineVariant
-        },
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "restoreModeBorderColor",
     )
