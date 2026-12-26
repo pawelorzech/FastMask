@@ -645,7 +645,7 @@ class ListSyncCoordinatorTest {
                 }
             }
             var generation = 1L
-            val destroyedCallbacks = mutableListOf<Pair<String, Long?>>()
+            val destroyedCallbacks = mutableListOf<Pair<Set<String>, Long?>>()
             val uiState = MutableStateFlow(MaskedEmailListUiState())
             val coordinator = ListSyncCoordinator(
                 scope = scope,
@@ -654,7 +654,7 @@ class ListSyncCoordinatorTest {
                 uiState = uiState,
                 clockMillis = { 1_000L },
                 currentAccountGeneration = { generation },
-                onDestroyed = { id, gen -> destroyedCallbacks += id to gen },
+                onDestroyed = { ids, gen -> destroyedCallbacks += ids to gen },
             )
 
             coordinator.start()
@@ -674,6 +674,58 @@ class ListSyncCoordinatorTest {
 
             assertEquals(listOf("m1"), coordinator.emailsFlow.value.emails.map { it.id })
             assertTrue(destroyedCallbacks.isEmpty())
+        }
+    }
+
+    @Test
+    fun `BatchDestroyed invokes onDestroyed once with full id set and skips empty or stale batches`() = runTest {
+        withScope { scope ->
+            val masks = listOf("m1", "m2", "m3", "m4").map {
+                mask(it, state = EmailState.ENABLED, createdAt = t1, lastMessageAt = null)
+            }
+            val repo = FakeMaskedEmailRepository(emails = masks)
+            var generation = 3L
+            val destroyedCallbacks = mutableListOf<Pair<Set<String>, Long?>>()
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+                currentAccountGeneration = { generation },
+                onDestroyed = { ids, gen -> destroyedCallbacks += ids to gen },
+            )
+
+            coordinator.start()
+            advanceUntilIdle()
+
+            // Empty batch and stale-generation batch must be ignored.
+            repo.emitChange(MaskedEmailChange.BatchDestroyed(ids = emptySet(), accountGeneration = 3L))
+            repo.emitChange(MaskedEmailChange.BatchDestroyed(ids = setOf("m1", "m2"), accountGeneration = 2L))
+            advanceUntilIdle()
+            assertTrue(destroyedCallbacks.isEmpty())
+            assertEquals(listOf("m1", "m2", "m3", "m4"), coordinator.emailsFlow.value.emails.map { it.id })
+
+            // Valid multi-mask batch invokes onDestroyed once with the whole set.
+            repo.emitChange(MaskedEmailChange.BatchDestroyed(ids = setOf("m1", "m2", "m3"), accountGeneration = 3L))
+            advanceUntilIdle()
+
+            assertEquals(listOf("m4"), coordinator.emailsFlow.value.emails.map { it.id })
+            assertEquals(listOf(setOf("m1", "m2", "m3") to 3L), destroyedCallbacks)
+
+            // Single Destroyed invokes onDestroyed once with a singleton set.
+            repo.emitChange(MaskedEmailChange.Destroyed(id = "m4", accountGeneration = 3L))
+            advanceUntilIdle()
+
+            assertTrue(coordinator.emailsFlow.value.emails.isEmpty())
+            assertEquals(
+                listOf(
+                    setOf("m1", "m2", "m3") to 3L,
+                    setOf("m4") to 3L,
+                ),
+                destroyedCallbacks,
+            )
         }
     }
 
