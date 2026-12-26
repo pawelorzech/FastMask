@@ -43,6 +43,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import com.fastmask.R
 import androidx.compose.foundation.selection.selectableGroup
+import com.fastmask.ui.common.rememberEchoedText
 import com.fastmask.ui.components.expressive.AdaptiveToggleGroup
 import com.fastmask.ui.components.expressive.ExpressiveTextField
 import com.fastmask.ui.components.expressive.connectedToggleShapes
@@ -65,10 +66,16 @@ fun MaskField(
     supporting: String? = null,
     isError: Boolean = false,
     trailingIcon: (@Composable () -> Unit)? = null,
+    // What the owner does to typed text, applied here too so the field never shows what it rejects.
+    filter: (String) -> String = { it },
 ) {
+    val typed = rememberEchoedText(value)
     ExpressiveTextField(
-        value = value,
-        onValueChange = onValueChange,
+        value = typed.text,
+        onValueChange = {
+            typed.type(filter(it))
+            onValueChange(it)
+        },
         enabled = enabled,
         isError = isError,
         errorText = if (isError) supporting else null,
@@ -103,6 +110,7 @@ fun MaskDescriptionField(
     // A one-line field that scrolls sideways for 300 characters is not a description: capped (the cap is ours, a
     // sane size for a label next to an address, not a documented Fastmail limit).
     onValueChange = { onValueChange(it.take(MAX_DESCRIPTION_CHARS)) },
+    filter = { it.take(MAX_DESCRIPTION_CHARS) },
     label = label,
     placeholder = stringResource(R.string.mask_field_description_placeholder),
     enabled = enabled,

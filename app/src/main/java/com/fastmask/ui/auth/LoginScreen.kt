@@ -85,9 +85,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fastmask.domain.auth.TokenFormat
 import com.fastmask.R
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
+import com.fastmask.ui.common.rememberEchoedText
 import com.fastmask.ui.components.expressive.ExpressiveTextField
 import com.fastmask.ui.accessibility.expandableStateDescription
 import com.fastmask.ui.accessibility.politeLiveRegion
@@ -230,9 +232,13 @@ internal fun LoginContent(
             // Token input. Paste and show/hide both live in the field's trailing
             // slot rather than beside the field, so nothing jumps down at exactly
             // the moment the user reaches for Paste to correct the token.
+            val typedToken = rememberEchoedText(uiState.token)
             ExpressiveTextField(
-                value = uiState.token,
-                onValueChange = onTokenChange,
+                value = typedToken.text,
+                onValueChange = {
+                    typedToken.type(TokenFormat.sanitizePasted(it))
+                    onTokenChange(it)
+                },
                 modifier = Modifier.fillMaxWidth().padding(top = 28.dp),
                 enabled = !uiState.isLoading,
                 label = stringResource(R.string.login_api_token_label),

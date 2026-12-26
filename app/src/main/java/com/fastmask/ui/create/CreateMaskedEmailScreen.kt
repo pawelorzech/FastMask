@@ -91,6 +91,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fastmask.R
 import com.fastmask.core.platform.copyToClipboard
+import com.fastmask.domain.model.MaskPrefix
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.adaptive.ActionTooltip
@@ -407,6 +408,7 @@ internal fun CreateMaskedEmailContent(
                     MaskField(
                         value = uiState.emailPrefix,
                         onValueChange = onPrefixChange,
+                        filter = { MaskPrefix.sanitize(it).take(MaskPrefix.MAX_LENGTH) },
                         label = stringResource(R.string.create_email_prefix_label),
                         placeholder = stringResource(R.string.create_email_prefix_placeholder),
                         supporting = prefixError ?: prefixHint,
