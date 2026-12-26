@@ -1,10 +1,8 @@
-Nowości w 1.22.0
+Nowości w 1.23.0
 
-• Kopia ustawień, przypiętych i obserwowanych masek w zaszyfrowanym pliku, do przywrócenia później
-• Maskę, na którą nic nie przyszło, usuniesz na stałe
-• Sam ustawiasz, po jakim czasie włącza się blokada apki
-• Dotknięcie maski otwiera ją albo kopiuje adres, jak wolisz
-• Z ekranu maski otworzysz jej stronę lub udostępnisz adres
-• Zaznaczony tekst z innej apki otworzysz w FastMask
-• Powiadomienia ustawiasz w jednym miejscu
-• Poprawki alertów i widżetu
+• Wybierasz motyw: systemowy, jasny albo ciemny
+• Maski widać od razu, a lista odświeża się w tle
+• Po udostępnieniu adresu FastMask najpierw szuka jego maski w Fastmailu, dopiero potem proponuje nową
+• Czytelniejsze ekrany kopii i przywracania
+• Lepsza obsługa czytnika ekranu
+• Bezpieczniejsza zmiana konta Fastmail

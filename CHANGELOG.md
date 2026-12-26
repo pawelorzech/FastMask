@@ -6,6 +6,21 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.23.0] — 2026-12-26
+
+### Added
+- **Theme setting.** System default, light or dark, in Settings under Appearance.
+
+### Changed
+- The mask list shows the saved copy right away while it refreshes.
+- Settings backup and restore screens redesigned; restore asks again if the Fastmail account changed in the meantime.
+- Targets Android 17 (API 37).
+
+### Fixed
+- Sharing an address whose mask is not in the saved list yet checks Fastmail before offering to create one.
+- Account switches no longer let changes or tips from the previous account carry over.
+- Screen reader labels in watch captions, the hygiene sheet and text fields.
+
 ## [1.22.0] — 2026-12-25
 
 ### Added

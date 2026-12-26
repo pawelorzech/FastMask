@@ -1,10 +1,8 @@
-What's new in 1.22.0
+What's new in 1.23.0
 
-• Back up settings, pins and watched masks to an encrypted file and restore them later
-• Delete a mask for good if it never got mail
-• Choose how long before app lock kicks in
-• Choose whether tapping a mask opens it or copies the address
-• Open a mask's website or share the address from its screen
-• Select text in another app and open it in FastMask
-• Notification settings are now in one place
-• Fixes for watch alerts and the widget
+• Choose the theme: system, light or dark
+• Your masks show up right away while the list refreshes
+• Share an address and FastMask checks Fastmail for its mask before offering a new one
+• Clearer backup and restore screens
+• Better screen reader support
+• Safer switching between Fastmail accounts

@@ -55,6 +55,8 @@ class GlitchtipReporter(
             options.isEnableUserInteractionTracing = false
             options.setBeforeSend { event, _ ->
                 event.user = null
+                // The SDK also puts its installation id on the device context.
+                event.contexts.device?.id = null
                 event.serverName = null
                 event
             }
