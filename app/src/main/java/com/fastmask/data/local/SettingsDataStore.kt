@@ -13,11 +13,13 @@ import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
+import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.SwipeActionSetting
+import com.fastmask.domain.repository.ThemeModeSetting
 import com.fastmask.domain.repository.WatchSettings
 import com.fastmask.domain.repository.WidgetPreviewStore
 import com.fastmask.domain.repository.WidgetSetting
@@ -46,35 +48,61 @@ val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
 
 private const val READ_RETRY_MS = 5_000L
 
+data class SettingsBackupSnapshot(
+    val accent: Accent,
+    val sort: MaskSort,
+    val swipeStartToEnd: SwipeAction,
+    val swipeEndToStart: SwipeAction,
+    val widgetShowAddresses: Boolean,
+    val watchCheckInterval: WatchInterval,
+)
+
 @Singleton
-class SettingsDataStore @Inject constructor(
-    @ApplicationContext private val context: Context
-) : NotificationPromptSetting, AccentSetting, MaskSortSetting, WidgetSetting, WidgetPreviewStore, SwipeActionSetting, WatchSettings {
+class SettingsDataStore internal constructor(
+    private val dataStore: DataStore<Preferences>,
+) : NotificationPromptSetting, AccentSetting, ThemeModeSetting, MaskSortSetting, WidgetSetting, WidgetPreviewStore, SwipeActionSetting, WatchSettings {
+
+    @Inject
+    constructor(@ApplicationContext context: Context) : this(context.settingsDataStore)
 
     private val accentKey = stringPreferencesKey("accent")
 
-    override val accent: Flow<Accent> = context.settingsDataStore.data.map { preferences ->
-        Accent.fromName(preferences[accentKey])
-    }
+    override val accent: Flow<Accent> = dataStore.data
+        .map { preferences -> Accent.fromName(preferences[accentKey]) }
+        .distinctUntilChanged()
 
     override suspend fun setAccent(accent: Accent) {
-        context.settingsDataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[accentKey] = accent.name
+        }
+    }
+
+    private val themeModeKey = stringPreferencesKey("theme_mode")
+
+    override val themeMode: Flow<ThemeMode> = dataStore.data
+        .map { preferences -> ThemeMode.fromName(preferences[themeModeKey]) }
+        .distinctUntilChanged()
+
+    override suspend fun setThemeMode(mode: ThemeMode) {
+        dataStore.edit { preferences ->
+            preferences[themeModeKey] = mode.name
         }
     }
 
     private val sortFieldKey = stringPreferencesKey("mask_sort_field")
     private val sortDirectionKey = stringPreferencesKey("mask_sort_direction")
 
-    override val sort: Flow<MaskSort> = context.settingsDataStore.data.map { preferences ->
-        MaskSort.fromStored(
-            fieldName = preferences[sortFieldKey],
-            directionName = preferences[sortDirectionKey],
-        )
-    }
+    override val sort: Flow<MaskSort> = dataStore.data
+        .map { preferences ->
+            MaskSort.fromStored(
+                fieldName = preferences[sortFieldKey],
+                directionName = preferences[sortDirectionKey],
+            )
+        }
+        .distinctUntilChanged()
 
     override suspend fun setSort(sort: MaskSort) {
-        context.settingsDataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[sortFieldKey] = sort.field.name
             preferences[sortDirectionKey] = sort.direction.name
         }
@@ -84,36 +112,36 @@ class SettingsDataStore @Inject constructor(
     private val swipeStartToEndKey = stringPreferencesKey("swipe_start_to_end")
     private val swipeEndToStartKey = stringPreferencesKey("swipe_end_to_start")
 
-    override val rowTapAction: Flow<RowTapAction> = context.settingsDataStore.data
+    override val rowTapAction: Flow<RowTapAction> = dataStore.data
         .map { preferences -> RowTapAction.fromName(preferences[rowTapActionKey]) }
         .distinctUntilChanged()
 
-    override val swipeStartToEnd: Flow<SwipeAction> = context.settingsDataStore.data
+    override val swipeStartToEnd: Flow<SwipeAction> = dataStore.data
         .map { preferences ->
             SwipeAction.fromName(preferences[swipeStartToEndKey], SwipeAction.DEFAULT_START_TO_END)
         }
         .distinctUntilChanged()
 
-    override val swipeEndToStart: Flow<SwipeAction> = context.settingsDataStore.data
+    override val swipeEndToStart: Flow<SwipeAction> = dataStore.data
         .map { preferences ->
             SwipeAction.fromName(preferences[swipeEndToStartKey], SwipeAction.DEFAULT_END_TO_START)
         }
         .distinctUntilChanged()
 
     override suspend fun setRowTapAction(action: RowTapAction) {
-        context.settingsDataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[rowTapActionKey] = action.name
         }
     }
 
     override suspend fun setSwipeStartToEnd(action: SwipeAction) {
-        context.settingsDataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[swipeStartToEndKey] = action.name
         }
     }
 
     override suspend fun setSwipeEndToStart(action: SwipeAction) {
-        context.settingsDataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[swipeEndToStartKey] = action.name
         }
     }
@@ -121,7 +149,7 @@ class SettingsDataStore @Inject constructor(
     private val widgetShowAddressesKey = booleanPreferencesKey("widget_show_addresses")
 
     // "Never set" (also after a corrupt file or a read error) is off: the hidden side.
-    override val showAddresses: Flow<Boolean> = context.settingsDataStore.data
+    override val showAddresses: Flow<Boolean> = dataStore.data
         .map { preferences -> preferences[widgetShowAddressesKey] ?: false }
         .retryWhen { cause, _ ->
             if (cause !is IOException) return@retryWhen false
@@ -132,7 +160,7 @@ class SettingsDataStore @Inject constructor(
         .distinctUntilChanged()
 
     override suspend fun setShowAddresses(show: Boolean) {
-        context.settingsDataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[widgetShowAddressesKey] = show
         }
     }
@@ -140,10 +168,10 @@ class SettingsDataStore @Inject constructor(
     private val widgetPreviewFingerprintKey = stringPreferencesKey("widget_preview_fingerprint")
 
     override suspend fun widgetPreviewFingerprint(): String? =
-        context.settingsDataStore.data.first()[widgetPreviewFingerprintKey]
+        dataStore.data.first()[widgetPreviewFingerprintKey]
 
     override suspend fun setWidgetPreviewFingerprint(fingerprint: String) {
-        context.settingsDataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[widgetPreviewFingerprintKey] = fingerprint
         }
     }
@@ -152,51 +180,93 @@ class SettingsDataStore @Inject constructor(
     private val notificationRationaleDismissedKey = booleanPreferencesKey("notification_rationale_dismissed")
     private val quickMaskUsedKey = booleanPreferencesKey("quick_mask_used")
 
-    override val quickMaskUsed: Flow<Boolean> = context.settingsDataStore.data.map { preferences ->
-        preferences[quickMaskUsedKey] ?: false
-    }
+    override val quickMaskUsed: Flow<Boolean> = dataStore.data
+        .map { preferences -> preferences[quickMaskUsedKey] ?: false }
+        .distinctUntilChanged()
 
     // A second `launch()` on a permanently denied permission returns instantly
     // with no dialog, so the app must ask only once.
     override suspend fun notificationPromptShown(): Boolean =
-        context.settingsDataStore.data.first()[notificationPromptShownKey] ?: false
+        dataStore.data.first()[notificationPromptShownKey] ?: false
 
     override suspend fun setNotificationPromptShown(shown: Boolean) {
-        context.settingsDataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[notificationPromptShownKey] = shown
         }
     }
 
     override suspend fun notificationRationaleDismissed(): Boolean =
-        context.settingsDataStore.data.first()[notificationRationaleDismissedKey] ?: false
+        dataStore.data.first()[notificationRationaleDismissedKey] ?: false
 
     override suspend fun setNotificationRationaleDismissed(dismissed: Boolean) {
-        context.settingsDataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[notificationRationaleDismissedKey] = dismissed
         }
     }
 
     override suspend fun quickMaskUsed(): Boolean =
-        context.settingsDataStore.data.first()[quickMaskUsedKey] ?: false
+        dataStore.data.first()[quickMaskUsedKey] ?: false
 
     override suspend fun setQuickMaskUsed(used: Boolean) {
-        context.settingsDataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[quickMaskUsedKey] = used
         }
     }
 
     private val watchCheckIntervalKey = stringPreferencesKey("watch_check_interval")
 
-    override val checkInterval: Flow<WatchInterval> = context.settingsDataStore.data
+    override val checkInterval: Flow<WatchInterval> = dataStore.data
         .map { preferences -> WatchInterval.fromName(preferences[watchCheckIntervalKey]) }
         .distinctUntilChanged()
 
     override suspend fun currentCheckInterval(): WatchInterval =
-        WatchInterval.fromName(context.settingsDataStore.data.first()[watchCheckIntervalKey])
+        WatchInterval.fromName(dataStore.data.first()[watchCheckIntervalKey])
 
     override suspend fun setCheckInterval(interval: WatchInterval) {
-        context.settingsDataStore.edit { preferences ->
+        dataStore.edit { preferences ->
             preferences[watchCheckIntervalKey] = interval.name
+        }
+    }
+
+    suspend fun readBackupSnapshot(): SettingsBackupSnapshot {
+        val preferences = dataStore.data.first()
+        return SettingsBackupSnapshot(
+            accent = Accent.fromName(preferences[accentKey]),
+            sort = MaskSort.fromStored(
+                fieldName = preferences[sortFieldKey],
+                directionName = preferences[sortDirectionKey],
+            ),
+            swipeStartToEnd = SwipeAction.fromName(
+                preferences[swipeStartToEndKey],
+                SwipeAction.DEFAULT_START_TO_END,
+            ),
+            swipeEndToStart = SwipeAction.fromName(
+                preferences[swipeEndToStartKey],
+                SwipeAction.DEFAULT_END_TO_START,
+            ),
+            widgetShowAddresses = preferences[widgetShowAddressesKey] ?: false,
+            watchCheckInterval = WatchInterval.fromName(preferences[watchCheckIntervalKey]),
+        )
+    }
+
+    suspend fun applyBackupSnapshot(
+        accent: Accent,
+        sort: MaskSort,
+        swipeStartToEnd: SwipeAction,
+        swipeEndToStart: SwipeAction,
+        watchCheckInterval: WatchInterval,
+        widgetShowAddresses: Boolean? = null,
+    ) {
+        dataStore.edit { preferences ->
+            preferences[accentKey] = accent.name
+            preferences[sortFieldKey] = sort.field.name
+            preferences[sortDirectionKey] = sort.direction.name
+            preferences[swipeStartToEndKey] = swipeStartToEnd.name
+            preferences[swipeEndToStartKey] = swipeEndToStart.name
+            preferences[watchCheckIntervalKey] = watchCheckInterval.name
+            if (widgetShowAddresses != null) {
+                preferences[widgetShowAddressesKey] = widgetShowAddresses
+            }
         }
     }
 }

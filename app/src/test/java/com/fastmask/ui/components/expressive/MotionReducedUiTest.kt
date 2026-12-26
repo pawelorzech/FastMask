@@ -5,7 +5,6 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -93,7 +92,6 @@ class MotionReducedUiTest {
         assertFalse(observedRemember)
     }
 
-    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     @Test
     fun fastMaskThemeRegistersSingleObserverForMultipleConsumersAndUnregistersOnDispose() {
         var showTheme by mutableStateOf(true)
@@ -172,7 +170,6 @@ class MotionReducedUiTest {
         assertTrue(observed)
     }
 
-    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
     @Test
     fun morphingShapeReactingToLiveReducedMotionStopsImmediately() {
         var reducedState = false

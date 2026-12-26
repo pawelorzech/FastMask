@@ -3151,4 +3151,149 @@ class MaskedEmailListViewModelTest {
         assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
     }
 
+    @Test
+    fun `BatchDestroyed runs a single batched unpin and unwatch cleanup instead of per-mask calls`() = runTest {
+        val masks = listOf("m1", "m2", "m3", "m4", "m5").map { mask(it, state = EmailState.ENABLED) }
+        val repo = FakeMaskedEmailRepository(emails = masks)
+        val generation = session.accountGeneration
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1", "m3", "m5"))
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            initial = mapOf("m2" to 100L, "m4" to 200L, "m5" to 300L),
+            currentOwner = "owner-a",
+            currentGeneration = generation,
+        )
+        val viewModel = vm(repo = repo, pinnedRepo = pinnedRepo, watchedRepo = watchedRepo)
+        advanceUntilIdle()
+
+        val destroyedIds = setOf("m1", "m2", "m3", "m4")
+        repo.emitChange(MaskedEmailChange.BatchDestroyed(ids = destroyedIds, accountGeneration = generation))
+        advanceUntilIdle()
+
+        assertEquals(listOf("m5"), viewModel.uiState.value.emails.map { it.id })
+        assertEquals(setOf("m5"), pinnedRepo.pinnedIds.value)
+        assertEquals(mapOf("m5" to 300L), watchedRepo.currentWatermarks())
+        assertEquals(1, pinnedRepo.batchSetPinnedCalls)
+        assertEquals(1, watchedRepo.unwatchAllCalls)
+        assertEquals(destroyedIds, watchedRepo.lastUnwatchedIds)
+        assertEquals(0, watchedRepo.setCalls)
+    }
+
+    @Test
+    fun `Destroyed unpins and unwatches single mask via batched cleanup and stale BatchDestroyed is ignored`() = runTest {
+        val masks = listOf("m1", "m2", "m3").map { mask(it, state = EmailState.ENABLED) }
+        val repo = FakeMaskedEmailRepository(emails = masks)
+        val generation = session.accountGeneration
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1", "m2", "m3"))
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(
+            initial = mapOf("m1" to 100L, "m2" to 200L, "m3" to 300L),
+            currentOwner = "owner-a",
+            currentGeneration = generation,
+        )
+        val viewModel = vm(repo = repo, pinnedRepo = pinnedRepo, watchedRepo = watchedRepo)
+        advanceUntilIdle()
+
+        // Stale generation BatchDestroyed must not touch pins or watches.
+        repo.emitChange(MaskedEmailChange.BatchDestroyed(ids = setOf("m1", "m2"), accountGeneration = generation + 99L))
+        advanceUntilIdle()
+        assertEquals(0, pinnedRepo.batchSetPinnedCalls)
+        assertEquals(0, watchedRepo.unwatchAllCalls)
+        assertEquals(setOf("m1", "m2", "m3"), pinnedRepo.pinnedIds.value)
+        assertEquals(setOf("m1", "m2", "m3"), watchedRepo.currentWatermarks().keys)
+
+        // Single Destroyed uses the batched cleanup path once.
+        repo.emitChange(MaskedEmailChange.Destroyed(id = "m1", accountGeneration = generation))
+        advanceUntilIdle()
+        assertEquals(listOf("m2", "m3"), viewModel.uiState.value.emails.map { it.id })
+        assertEquals(setOf("m2", "m3"), pinnedRepo.pinnedIds.value)
+        assertEquals(setOf("m2", "m3"), watchedRepo.currentWatermarks().keys)
+        assertEquals(1, pinnedRepo.batchSetPinnedCalls)
+        assertEquals(1, watchedRepo.unwatchAllCalls)
+        assertEquals(setOf("m1"), watchedRepo.lastUnwatchedIds)
+        assertEquals(0, watchedRepo.setCalls)
+    }
+
+    @Test
+    fun `BatchDestroyed for unpinned masks performs zero pin store writes and one watch schedule reconcile`() = runTest(mainDispatcherRule.dispatcher) {
+        val tempDir = Files.createTempDirectory("batch-destroyed-cleanup").toFile()
+        val dataStoreScope = kotlinx.coroutines.CoroutineScope(mainDispatcherRule.dispatcher + kotlinx.coroutines.SupervisorJob())
+        try {
+            var pinWriteCount = 0
+            val backingPinDs = PreferenceDataStoreFactory.create(
+                scope = dataStoreScope,
+                produceFile = { File(tempDir, "pinned.preferences_pb") },
+            )
+            val countingPinDs = object : androidx.datastore.core.DataStore<androidx.datastore.preferences.core.Preferences> by backingPinDs {
+                override suspend fun updateData(
+                    transform: suspend (androidx.datastore.preferences.core.Preferences) -> androidx.datastore.preferences.core.Preferences,
+                ): androidx.datastore.preferences.core.Preferences = backingPinDs.updateData { current ->
+                    val updated = transform(current)
+                    if (updated != current) pinWriteCount++
+                    updated
+                }
+            }
+            val pinStore = PinnedMasksStore(countingPinDs)
+            val watchStore = WatchedMasksStore(
+                PreferenceDataStoreFactory.create(
+                    scope = dataStoreScope,
+                    produceFile = { File(tempDir, "watched.preferences_pb") },
+                ),
+            )
+            val tokenStorage = mockk<TokenStorage> {
+                every { getToken() } returns "fmu1-test-token"
+            }
+            val scheduler = FakeWatchedMaskSyncScheduler()
+            val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+            val pinnedRepo = com.fastmask.data.repository.PinnedMasksRepositoryImpl(
+                store = pinStore,
+                tokenStorage = tokenStorage,
+                sessionRepository = sessionRepo,
+                ioDispatcher = mainDispatcherRule.dispatcher,
+            )
+            val watchedRepo = WatchedMasksRepositoryImpl(
+                store = watchStore,
+                tokenStorage = tokenStorage,
+                sessionRepository = sessionRepo,
+                watchSettings = FakeWatchSettings(WatchInterval.THIRTY_MINUTES),
+                syncScheduler = scheduler,
+                ioDispatcher = mainDispatcherRule.dispatcher,
+            )
+            val masks = (1..5).map { mask("m$it", state = EmailState.ENABLED) }
+            val repo = FakeMaskedEmailRepository(emails = masks)
+
+            val viewModel = MaskedEmailListViewModel(
+                maskedEmailRepository = repo,
+                sessionRepository = sessionRepo,
+                maskSortSetting = FakeMaskSortSetting(),
+                pinnedMasksRepository = pinnedRepo,
+                watchedMasksRepository = watchedRepo,
+                swipeActionSetting = FakeSwipeActionSetting(),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+            )
+            advanceUntilIdle()
+            val initialCancelCalls = scheduler.cancelCalls
+            val initialScheduleCalls = scheduler.scheduledIntervals.size
+            pinWriteCount = 0
+
+            repo.emitChange(
+                MaskedEmailChange.BatchDestroyed(
+                    ids = setOf("m1", "m2", "m3", "m4", "m5"),
+                    accountGeneration = sessionRepo.accountGeneration,
+                ),
+            )
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.emails.isEmpty())
+            assertEquals("Expected zero DataStore writes when none of the destroyed masks were pinned", 0, pinWriteCount)
+            assertEquals(
+                "Expected exactly one WorkManager reconcile call for the whole 5-mask batch",
+                1,
+                (scheduler.cancelCalls - initialCancelCalls) + (scheduler.scheduledIntervals.size - initialScheduleCalls),
+            )
+        } finally {
+            dataStoreScope.cancel()
+            tempDir.deleteRecursively()
+        }
+    }
+
 }

@@ -146,6 +146,8 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             isReturnDefaultValues = true
+            // The default 512 MB runs out while Robolectric loads several Android versions.
+            all { it.maxHeapSize = "2g" }
         }
     }
 }

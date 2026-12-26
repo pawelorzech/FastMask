@@ -8,6 +8,7 @@ import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.RestoreMode
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
+import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.model.WatchInterval
 import java.io.File
 
@@ -47,6 +48,7 @@ data class SettingsUiState(
     val isDemo: Boolean = false,
     val isPro: Boolean = false,
     val accent: Accent = Accent.DEFAULT,
+    val themeMode: ThemeMode = ThemeMode.DEFAULT,
     val appLockEnabled: Boolean? = null,
     val appLockTimeout: AppLockTimeout = AppLockTimeout.DEFAULT,
     val widgetShowAddresses: Boolean? = null,
@@ -79,6 +81,7 @@ sealed interface SettingsAction {
     data object SignOut : SettingsAction
     data object OpenPro : SettingsAction
     data class SelectAccent(val accent: Accent) : SettingsAction
+    data class SelectThemeMode(val mode: ThemeMode) : SettingsAction
     data object UnlockColors : SettingsAction
     data class ToggleAppLock(val enabled: Boolean) : SettingsAction
     data class SelectAppLockTimeout(val timeout: AppLockTimeout) : SettingsAction

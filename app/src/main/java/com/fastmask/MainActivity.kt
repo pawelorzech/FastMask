@@ -3,6 +3,7 @@ package com.fastmask
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
@@ -10,6 +11,7 @@ import android.view.KeyboardShortcutGroup
 import android.view.KeyboardShortcutInfo
 import android.view.Menu
 import android.view.WindowManager
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
@@ -24,11 +26,13 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +56,7 @@ import com.fastmask.data.local.AppLockStore
 import com.fastmask.data.local.SettingsDataStore
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.AppLockTimeout
+import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.ProRepository
@@ -231,6 +236,7 @@ class MainActivity : AppCompatActivity() {
             val lockRead = async(Dispatchers.IO) { appLockStore.lockAtLaunch() }
             val timeoutRead = async(Dispatchers.IO) { appLockStore.timeoutAtLaunch() }
             var cachedAccent = Accent.DEFAULT
+            var cachedThemeMode = ThemeMode.DEFAULT
             var cachedQuickMaskUsed = false
             val startDestination = runSuspendCatching {
                 val signedIn = withContext(Dispatchers.IO) {
@@ -243,6 +249,7 @@ class MainActivity : AppCompatActivity() {
                         // For the accent: a Pro user's first frame is themed from the cache.
                         val proCached = async { proRepository.awaitCached() }
                         cachedAccent = settingsDataStore.accent.first()
+                        cachedThemeMode = settingsDataStore.themeMode.first()
                         cachedQuickMaskUsed = settingsDataStore.quickMaskUsed.first()
                         notificationPrompt.load()
                         proCached.await()
@@ -271,6 +278,16 @@ class MainActivity : AppCompatActivity() {
                 val proStatus by proRepository.proStatus.collectAsStateWithLifecycle()
                 val accentPref by settingsDataStore.accent.collectAsStateWithLifecycle(initialValue = cachedAccent)
                 val accent = accentPref.shownFor(proStatus)
+                val themeMode by settingsDataStore.themeMode.collectAsStateWithLifecycle(initialValue = cachedThemeMode)
+                val darkTheme = themeMode.resolveDarkTheme(isSystemInDarkTheme())
+                DisposableEffect(darkTheme) {
+                    // The platform's default styles, except that the app's theme decides what is dark.
+                    enableEdgeToEdge(
+                        statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { darkTheme },
+                        navigationBarStyle = SystemBarStyle.auto(DEFAULT_LIGHT_SCRIM, DEFAULT_DARK_SCRIM) { darkTheme },
+                    )
+                    onDispose {}
+                }
 
                 val appLockEnabled by appLockStore.appLockEnabled
                     .collectAsStateWithLifecycle(initialValue = lockAtLaunch)
@@ -285,7 +302,7 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 ProvideFastMaskAdaptiveInfo {
-                FastMaskTheme(accent = accent) {
+                FastMaskTheme(darkTheme = darkTheme, accent = accent) {
                     Surface(
                         modifier = Modifier.fillMaxSize(),
                         color = MaterialTheme.colorScheme.background
@@ -544,6 +561,8 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val REVIEW_DELAY_MS = 1_500L
+        val DEFAULT_LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+        val DEFAULT_DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
     }
 }
 

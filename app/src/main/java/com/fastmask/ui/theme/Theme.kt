@@ -8,8 +8,12 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.platform.LocalContext
 import com.fastmask.domain.model.Accent
+
+val LocalDarkTheme: ProvidableCompositionLocal<Boolean> = compositionLocalOf { false }
 
 @Composable
 fun FastMaskTheme(
@@ -29,7 +33,10 @@ fun FastMaskTheme(
     val colorScheme = targetScheme
     val reducedMotion = rememberSystemMotionReduced()
 
-    CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
+    CompositionLocalProvider(
+        LocalReducedMotion provides reducedMotion,
+        LocalDarkTheme provides darkTheme,
+    ) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,
             motionScheme = motionScheme,

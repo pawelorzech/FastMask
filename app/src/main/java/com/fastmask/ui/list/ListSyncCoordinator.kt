@@ -37,7 +37,7 @@ internal class ListSyncCoordinator(
     private val awaitEmailsApplied: (suspend (Long) -> Unit)? = null,
     private val currentAccountGeneration: () -> Long = { 0L },
     private val onFreshFetch: suspend (List<MaskedEmail>, Long) -> Unit = { _, _ -> },
-    private val onDestroyed: (String, Long?) -> Unit = { _, _ -> },
+    private val onDestroyed: (Set<String>, Long?) -> Unit = { _, _ -> },
 ) {
     private val _emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = emptyList()))
     val emailsFlow: StateFlow<VersionedEmails> = _emailsFlow.asStateFlow()
@@ -193,7 +193,7 @@ internal class ListSyncCoordinator(
                         )
                     }
                 }
-                onDestroyed(change.id, change.accountGeneration)
+                onDestroyed(setOf(change.id), change.accountGeneration)
             }
             is MaskedEmailChange.BatchDestroyed -> {
                 if (change.ids.isEmpty()) return
@@ -210,7 +210,7 @@ internal class ListSyncCoordinator(
                         )
                     }
                 }
-                change.ids.forEach { onDestroyed(it, change.accountGeneration) }
+                onDestroyed(change.ids, change.accountGeneration)
             }
             is MaskedEmailChange.FullRefresh -> {
                 if (isStaleChange(change)) return

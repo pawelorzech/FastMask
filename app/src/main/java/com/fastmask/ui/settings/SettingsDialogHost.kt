@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.outlined.AddToHomeScreen
+import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Schedule
@@ -44,6 +45,7 @@ import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.ProFeature
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
+import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.ui.adaptive.HingeAwareAlertDialog
 import com.fastmask.ui.common.labelRes
@@ -53,6 +55,7 @@ import com.fastmask.ui.pro.style
 import kotlinx.coroutines.launch
 
 internal enum class SettingsDialog {
+    THEME_MODE,
     LANGUAGE,
     ROW_TAP_ACTION,
     SWIPE_START_TO_END,
@@ -86,6 +89,20 @@ internal fun SettingsDialogHost(
     val noAppForLinkMessage = stringResource(R.string.error_no_app_for_link)
 
     when (activeDialog) {
+        SettingsDialog.THEME_MODE -> {
+            SettingsRadioPickerDialog(
+                title = stringResource(R.string.settings_theme),
+                icon = Icons.Outlined.Contrast,
+                options = ThemeMode.entries,
+                selected = state.themeMode,
+                labelOf = { stringResource(it.labelRes) },
+                onSelect = {
+                    onAction(SettingsAction.SelectThemeMode(it))
+                    onDismissDialog()
+                },
+                onDismiss = onDismissDialog,
+            )
+        }
         SettingsDialog.LANGUAGE -> {
             LanguagePickerDialog(
                 selected = state.selectedLanguage,

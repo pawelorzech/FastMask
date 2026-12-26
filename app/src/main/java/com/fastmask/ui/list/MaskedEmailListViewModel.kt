@@ -97,19 +97,19 @@ class MaskedEmailListViewModel @Inject constructor(
                 )
             }
         },
-        onDestroyed = { id, eventGeneration ->
+        onDestroyed = { ids, eventGeneration ->
+            if (ids.isEmpty()) return@ListSyncCoordinator
             val generation = eventGeneration ?: sessionRepository.accountGeneration
             if (sessionRepository.accountGeneration != generation) return@ListSyncCoordinator
             viewModelScope.launch(QuietWriteFailure) {
                 if (sessionRepository.accountGeneration != generation) return@launch
                 pinnedMasksRepository.setPinned(
-                    id = id,
+                    ids = ids,
                     pinned = false,
                     expectedGeneration = generation,
                 )
-                watchedMasksRepository.setWatched(
-                    id = id,
-                    watched = false,
+                watchedMasksRepository.unwatchAll(
+                    ids = ids,
                     expectedGeneration = generation,
                 )
             }

@@ -6,6 +6,7 @@ import com.fastmask.core.runSuspendCatching
 import com.fastmask.core.sha256Hex
 import com.fastmask.data.api.JmapApi
 import com.fastmask.data.local.PinnedMasksStore
+import com.fastmask.data.local.SettingsDataStore
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.local.WatchedMasksStore
 import com.fastmask.domain.model.Accent
@@ -21,16 +22,11 @@ import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.ACCOUNT_OWNER_PREFIX
-import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.LanguageSetting
-import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SettingsBackupRepository
-import com.fastmask.domain.repository.SwipeActionSetting
-import com.fastmask.domain.repository.WatchSettings
 import com.fastmask.domain.repository.WatchedMaskSyncScheduler
-import com.fastmask.domain.repository.WidgetSetting
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
@@ -40,11 +36,7 @@ import javax.inject.Singleton
 
 @Singleton
 class SettingsBackupRepositoryImpl internal constructor(
-    private val accentSetting: AccentSetting,
-    private val maskSortSetting: MaskSortSetting,
-    private val swipeActionSetting: SwipeActionSetting,
-    private val widgetSetting: WidgetSetting,
-    private val watchSettings: WatchSettings,
+    private val settingsDataStore: SettingsDataStore,
     private val languageSetting: LanguageSetting,
     private val appLockSetting: AppLockSetting,
     private val pinnedMasksStore: PinnedMasksStore,
@@ -61,11 +53,7 @@ class SettingsBackupRepositoryImpl internal constructor(
 
     @Inject
     constructor(
-        accentSetting: AccentSetting,
-        maskSortSetting: MaskSortSetting,
-        swipeActionSetting: SwipeActionSetting,
-        widgetSetting: WidgetSetting,
-        watchSettings: WatchSettings,
+        settingsDataStore: SettingsDataStore,
         languageSetting: LanguageSetting,
         appLockSetting: AppLockSetting,
         pinnedMasksStore: PinnedMasksStore,
@@ -77,11 +65,7 @@ class SettingsBackupRepositoryImpl internal constructor(
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
         @DefaultDispatcher defaultDispatcher: CoroutineDispatcher,
     ) : this(
-        accentSetting = accentSetting,
-        maskSortSetting = maskSortSetting,
-        swipeActionSetting = swipeActionSetting,
-        widgetSetting = widgetSetting,
-        watchSettings = watchSettings,
+        settingsDataStore = settingsDataStore,
         languageSetting = languageSetting,
         appLockSetting = appLockSetting,
         pinnedMasksStore = pinnedMasksStore,
@@ -116,12 +100,7 @@ class SettingsBackupRepositoryImpl internal constructor(
                         val liveToken = currentToken() ?: error("No active account token")
                         check(liveToken == token) { "Active account token changed during backup" }
                         val localOwnerHash = localOwner(liveToken)
-                        val accent = accentSetting.accent.first()
-                        val sort = maskSortSetting.sort.first()
-                        val swipeStartToEnd = swipeActionSetting.swipeStartToEnd.first()
-                        val swipeEndToStart = swipeActionSetting.swipeEndToStart.first()
-                        val widgetShowAddresses = widgetSetting.showAddresses.first()
-                        val watchInterval = watchSettings.currentCheckInterval()
+                        val settings = settingsDataStore.readBackupSnapshot()
                         val language = languageSetting.language.first()
                         val pinnedIds = pinnedMasksStore.readPinnedIds(localOwnerHash).sorted()
                         val watchedWatermarks = watchedMasksStore.readWatchedMasks(localOwnerHash)
@@ -130,13 +109,13 @@ class SettingsBackupRepositoryImpl internal constructor(
                             version = SettingsBackupPayload.CURRENT_SCHEMA_VERSION,
                             createdAtEpochMs = nowEpochMs(),
                             preferences = SettingsBackupPreferences(
-                                accent = accent.name,
-                                sortField = sort.field.name,
-                                sortDirection = sort.direction.name,
-                                swipeStartToEnd = swipeStartToEnd.name,
-                                swipeEndToStart = swipeEndToStart.name,
-                                widgetShowAddresses = widgetShowAddresses,
-                                watchCheckInterval = watchInterval.name,
+                                accent = settings.accent.name,
+                                sortField = settings.sort.field.name,
+                                sortDirection = settings.sort.direction.name,
+                                swipeStartToEnd = settings.swipeStartToEnd.name,
+                                swipeEndToStart = settings.swipeEndToStart.name,
+                                widgetShowAddresses = settings.widgetShowAddresses,
+                                watchCheckInterval = settings.watchCheckInterval.name,
                                 languageCode = language?.code,
                             ),
                             pinnedMasks = PinnedMasksBackup(
@@ -314,34 +293,42 @@ class SettingsBackupRepositoryImpl internal constructor(
                 try {
                     withContext(ioDispatcher) {
                         val prefs = backup.preferences
-                        val oldAccent = accentSetting.accent.first()
-                        val oldSort = maskSortSetting.sort.first()
-                        val oldStartToEnd = swipeActionSetting.swipeStartToEnd.first()
-                        val oldEndToStart = swipeActionSetting.swipeEndToStart.first()
-                        val oldInterval = watchSettings.currentCheckInterval()
+                        val oldSettings = settingsDataStore.readBackupSnapshot()
                         val oldPinned = pinnedMasksStore.readPinnedIds(localOwnerHash)
                         val oldWatched = watchedMasksStore.readWatchedMasks(localOwnerHash)
 
-                        undo += { accentSetting.setAccent(oldAccent) }
-                        accentSetting.setAccent(prefs.accent)
-                        undo += { maskSortSetting.setSort(oldSort) }
-                        maskSortSetting.setSort(prefs.sort)
-                        undo += { swipeActionSetting.setSwipeStartToEnd(oldStartToEnd) }
-                        swipeActionSetting.setSwipeStartToEnd(prefs.swipeStartToEnd)
-                        undo += { swipeActionSetting.setSwipeEndToStart(oldEndToStart) }
-                        swipeActionSetting.setSwipeEndToStart(prefs.swipeEndToStart)
-                        undo += { watchSettings.setCheckInterval(oldInterval) }
-                        watchSettings.setCheckInterval(prefs.watchCheckInterval)
-
                         // widgetShowAddresses is an account-specific privacy choice; never copy it
                         // across accounts (even in PREFERENCES_ONLY) and keep it off when app lock is armed.
-                        if (!isDifferentAccountNow && effectiveMode != RestoreMode.PREFERENCES_ONLY) {
-                            val appLockArmed = appLockSetting.lockAtLaunch()
-                            val effectiveShowAddresses = if (appLockArmed) false else prefs.widgetShowAddresses
-                            val oldShowAddresses = widgetSetting.showAddresses.first()
-                            undo += { widgetSetting.setShowAddresses(oldShowAddresses) }
-                            widgetSetting.setShowAddresses(effectiveShowAddresses)
+                        val writesWidgetShowAddresses =
+                            !isDifferentAccountNow && effectiveMode != RestoreMode.PREFERENCES_ONLY
+                        val effectiveShowAddresses = if (writesWidgetShowAddresses) {
+                            if (appLockSetting.lockAtLaunch()) false else prefs.widgetShowAddresses
+                        } else {
+                            null
                         }
+
+                        undo += {
+                            settingsDataStore.applyBackupSnapshot(
+                                accent = oldSettings.accent,
+                                sort = oldSettings.sort,
+                                swipeStartToEnd = oldSettings.swipeStartToEnd,
+                                swipeEndToStart = oldSettings.swipeEndToStart,
+                                watchCheckInterval = oldSettings.watchCheckInterval,
+                                widgetShowAddresses = if (writesWidgetShowAddresses) {
+                                    oldSettings.widgetShowAddresses
+                                } else {
+                                    null
+                                },
+                            )
+                        }
+                        settingsDataStore.applyBackupSnapshot(
+                            accent = prefs.accent,
+                            sort = prefs.sort,
+                            swipeStartToEnd = prefs.swipeStartToEnd,
+                            swipeEndToStart = prefs.swipeEndToStart,
+                            watchCheckInterval = prefs.watchCheckInterval,
+                            widgetShowAddresses = effectiveShowAddresses,
+                        )
 
                         // Mail that arrived before this restore is old news: a watch new to this
                         // device starts now, and one already here never moves backwards.
@@ -372,7 +359,7 @@ class SettingsBackupRepositoryImpl internal constructor(
 
                         undo += {
                             if (oldWatched.isNotEmpty()) {
-                                watchedMaskSyncScheduler.schedule(oldInterval)
+                                watchedMaskSyncScheduler.schedule(oldSettings.watchCheckInterval)
                             } else {
                                 watchedMaskSyncScheduler.cancel()
                             }

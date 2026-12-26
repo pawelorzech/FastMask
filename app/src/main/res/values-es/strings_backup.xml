@@ -37,4 +37,6 @@
     <string name="restore_api_token_notice">Los tokens de API nunca se guardan en los respaldos. Tu sesión actual permanece activa.</string>
     <string name="restore_action_confirm">Restaurar</string>
     <string name="restore_action_preferences_only">Restaurar preferencias</string>
+    <string name="restore_action_replace">Reemplazar y restaurar</string>
+    <string name="restore_account_changed_snackbar">La cuenta de Fastmail cambió. Revisa las opciones de restauración e inténtalo de nuevo.</string>
 </resources>

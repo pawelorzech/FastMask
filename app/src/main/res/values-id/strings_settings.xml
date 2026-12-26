@@ -42,4 +42,8 @@
     <string name="settings_quick_access_custom_shortcut_description">Sematkan pintasan Masker kustom langsung ke layar utama</string>
     <string name="settings_quick_access_custom_shortcut_manual_summary">Tekan dan tahan ikon FastMask untuk menyeret Masker kustom ke layar utama</string>
     <string name="settings_quick_access_custom_shortcut_manual_instructions">Peluncur Anda tidak mendukung penyematan satu ketukan. Tekan dan tahan ikon aplikasi FastMask, lalu seret Masker kustom ke layar utama Anda.</string>
+    <string name="settings_theme">Tema</string>
+    <string name="theme_mode_system">Default sistem</string>
+    <string name="theme_mode_light">Terang</string>
+    <string name="theme_mode_dark">Gelap</string>
 </resources>

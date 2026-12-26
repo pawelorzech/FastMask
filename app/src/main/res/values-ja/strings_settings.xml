@@ -42,4 +42,8 @@
     <string name="settings_quick_access_custom_shortcut_description">カスタムマスクのショートカットをホーム画面に直接固定</string>
     <string name="settings_quick_access_custom_shortcut_manual_summary">FastMaskアイコンを長押ししてカスタムマスクをホーム画面へドラッグ</string>
     <string name="settings_quick_access_custom_shortcut_manual_instructions">お使いのランチャーはワンタップ固定に対応していません。FastMaskのアプリアイコンを長押しして、カスタムマスクをホーム画面にドラッグしてください。</string>
+    <string name="settings_theme">テーマ</string>
+    <string name="theme_mode_system">システムの既定</string>
+    <string name="theme_mode_light">ライト</string>
+    <string name="theme_mode_dark">ダーク</string>
 </resources>

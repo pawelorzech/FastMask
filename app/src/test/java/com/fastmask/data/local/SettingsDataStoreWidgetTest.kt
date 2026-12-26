@@ -1,5 +1,6 @@
 package com.fastmask.data.local
 
+import android.app.Application
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.test.core.app.ApplicationProvider
@@ -16,7 +17,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+// A plain Application: the real one registers the widget preview at start-up and saves its own fingerprint.
+@Config(application = Application::class, sdk = [35])
 class SettingsDataStoreWidgetTest {
 
     private lateinit var context: Context

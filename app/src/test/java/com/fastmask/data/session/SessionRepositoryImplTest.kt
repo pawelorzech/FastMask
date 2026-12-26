@@ -37,6 +37,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.justRun
 import io.mockk.mockk
+import io.mockk.spyk
 import io.mockk.verify
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +72,7 @@ class SessionRepositoryImplTest {
         }
     private var storedDemo = false
     private var storedAccountBinding: AccountOwnerBinding? = null
+    private var storedOnboardingOwner: String? = null
     private var storedOnboarding = AccountOnboardingState()
 
     private val tokenStorage = mockk<TokenStorage> {
@@ -90,28 +92,62 @@ class SessionRepositoryImplTest {
         coEvery { startDemo() } answers {
             storedDemo = true
             storedAccountBinding = null
+            storedOnboardingOwner = null
+            storedOnboarding = AccountOnboardingState()
         }
         coEvery { endDemo() } answers {
             storedDemo = false
             storedAccountBinding = null
+            storedOnboardingOwner = null
+            storedOnboarding = AccountOnboardingState()
         }
-        coEvery { completeSignIn(any()) } answers {
+        coEvery { completeSignIn(any(), any()) } answers {
             storedDemo = false
             storedAccountBinding = firstArg()
+            if (secondArg<Boolean>()) {
+                storedOnboardingOwner = null
+                storedOnboarding = AccountOnboardingState()
+            }
         }
         every { tutorialCompleted } returns flowOf(false)
         coJustRun { completeTutorial() }
-        every { accountOnboarding } answers { flowOf(storedOnboarding) }
-        coEvery { markQuickAccessPromptShown() } answers {
-            storedOnboarding = storedOnboarding.copy(quickAccessPromptShown = true)
+        every { accountOnboarding(any()) } answers {
+            val owner = firstArg<String?>()
+            val state = if (!owner.isNullOrBlank() && storedOnboardingOwner == owner) {
+                storedOnboarding
+            } else {
+                AccountOnboardingState()
+            }
+            flowOf(state)
         }
-        coEvery { setWorkflowTipIndex(any()) } answers {
-            storedOnboarding = storedOnboarding.copy(tipIndex = firstArg<Int>().coerceAtLeast(0))
+        coEvery { readAccountOnboarding(any()) } answers {
+            val owner = firstArg<String?>()
+            if (!owner.isNullOrBlank() && storedOnboardingOwner == owner) {
+                storedOnboarding
+            } else {
+                AccountOnboardingState()
+            }
         }
-        coEvery { dismissWorkflowTips() } answers {
-            storedOnboarding = storedOnboarding.copy(tipsDismissed = true)
+        coEvery { markQuickAccessPromptShown(any()) } answers {
+            val owner = firstArg<String>()
+            val base = if (storedOnboardingOwner == owner) storedOnboarding else AccountOnboardingState()
+            storedOnboardingOwner = owner
+            storedOnboarding = base.copy(quickAccessPromptShown = true)
+        }
+        coEvery { setWorkflowTipIndex(any(), any()) } answers {
+            val owner = firstArg<String>()
+            val base = if (storedOnboardingOwner == owner) storedOnboarding else AccountOnboardingState()
+            storedOnboardingOwner = owner
+            storedOnboarding = base.copy(tipIndex = secondArg<Int>().coerceAtLeast(0))
+        }
+        coEvery { dismissWorkflowTips(any()) } answers {
+            val owner = firstArg<String>()
+            val base = if (storedOnboardingOwner == owner) storedOnboarding else AccountOnboardingState()
+            storedOnboardingOwner = owner
+            storedOnboarding = base.copy(tipsDismissed = true)
         }
         coEvery { resetAccountOnboarding() } answers {
+            storedOnboardingOwner = null
             storedOnboarding = AccountOnboardingState()
         }
     }
@@ -554,7 +590,7 @@ class SessionRepositoryImplTest {
         every { maskCache.clear() } answers {
             order += "clearCache"
         }
-        coEvery { store.completeSignIn(any()) } answers {
+        coEvery { store.completeSignIn(any(), any()) } answers {
             order += "completeSignIn"
             storedDemo = false
             storedAccountBinding = firstArg()
@@ -589,7 +625,7 @@ class SessionRepositoryImplTest {
         val first = repository()
         assertTrue(first.signIn("fmu1-token-old").isSuccess)
         val owner = first.accountOwner
-        coEvery { store.completeSignIn(any()) } throws java.io.IOException("killed")
+        coEvery { store.completeSignIn(any(), any()) } throws java.io.IOException("killed")
 
         assertTrue(first.signIn("fmu1-token-new").isFailure)
         assertEquals(owner, first.accountOwnerFor("fmu1-token-new"))
@@ -895,8 +931,12 @@ class SessionRepositoryImplTest {
                 ioDispatcher = dispatcher,
             )
 
-            // 1. Sign in as A and populate offline masks, pins, and watches under A's stable owner.
+            // 1. Sign in as A and populate offline masks, pins, watches, and onboarding under A's stable owner.
             assertTrue(initialSessionRepo.signIn(tokenA).isSuccess)
+            val genA = initialSessionRepo.accountGeneration
+            assertTrue(initialSessionRepo.markQuickAccessPromptShown(genA))
+            assertTrue(initialSessionRepo.setWorkflowTipIndex(4, genA))
+            assertTrue(initialSessionRepo.dismissWorkflowTips(genA))
             assertTrue(initialMasksRepo.getMaskedEmails().isSuccess)
             initialCache.awaitPendingWrites()
             assertTrue(initialPinsRepo.togglePinned("mask-a1"))
@@ -966,6 +1006,7 @@ class SessionRepositoryImplTest {
             assertEquals(Session.ACCOUNT, restartedSessionRepo.current())
             assertNull(restartedSessionRepo.accountOwner)
             assertNull(restartedSessionRepo.accountOwnerFor(tokenB))
+            assertEquals(AccountOnboardingState(), restartedSessionRepo.accountOnboarding.value)
             assertNull(restartedMasksRepo.cachedMaskedEmails())
             assertEquals(emptySet<String>(), restartedPinsRepo.pinnedIds.first())
             assertEquals(emptyMap<String, Long>(), restartedWatchesRepo.watchedWatermarks.first())
@@ -1018,6 +1059,7 @@ class SessionRepositoryImplTest {
             assertEquals(Session.ACCOUNT, mismatchRestartSessionRepo.current())
             assertNull(mismatchRestartSessionRepo.accountOwner)
             assertNull(mismatchRestartSessionRepo.accountOwnerFor(tokenB))
+            assertEquals(AccountOnboardingState(), mismatchRestartSessionRepo.accountOnboarding.value)
             assertNull(mismatchMasksRepo.cachedMaskedEmails())
             assertEquals(emptySet<String>(), mismatchPinsRepo.pinnedIds.first())
             assertEquals(emptyMap<String, Long>(), mismatchWatchesRepo.watchedWatermarks.first())
@@ -1029,6 +1071,7 @@ class SessionRepositoryImplTest {
     @Test
     fun `loads persisted account onboarding state when signed in`() = runTest {
         hasToken = true
+        storedOnboardingOwner = "fmu1-existing-token".sha256Hex()
         storedOnboarding = AccountOnboardingState(
             quickAccessPromptShown = true,
             tipIndex = 2,
@@ -1041,7 +1084,7 @@ class SessionRepositoryImplTest {
     }
 
     @Test
-    fun `updates persist account onboarding state and only explicit sign out resets it`() = runTest {
+    fun `updates persist account onboarding state and demo entry or sign out resets it`() = runTest {
         hasToken = true
         val repository = repository()
         assertEquals(Session.ACCOUNT, repository.current())
@@ -1059,18 +1102,251 @@ class SessionRepositoryImplTest {
         assertEquals(expected, repository.accountOnboarding.value)
         assertEquals(expected, storedOnboarding)
 
-        // Entering demo does not reset persisted signed-in onboarding flags.
+        // Entering demo resets both in-memory and persisted onboarding flags.
         repository.enterDemo()
-        assertEquals(expected, storedOnboarding)
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+        assertEquals(AccountOnboardingState(), storedOnboarding)
 
-        // Re-signing in preserves persisted onboarding flags.
+        // Re-entering an account starts with clean onboarding state.
         assertTrue(repository.signIn("fmu1-account-a").isSuccess)
-        assertEquals(expected, repository.accountOnboarding.value)
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+        val genReentered = repository.accountGeneration
+        assertTrue(repository.markQuickAccessPromptShown(genReentered))
+        assertTrue(repository.dismissWorkflowTips(genReentered))
 
-        // Explicit sign-out resets onboarding flags.
+        // Explicit sign-out also resets onboarding flags.
         repository.signOut()
         assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
         assertEquals(AccountOnboardingState(), storedOnboarding)
+    }
+
+    @Test
+    fun `cross-account sign-in resets persisted and in-memory onboarding state`() = runTest {
+        val tokenA = "fmu1-account-a"
+        val tokenB = "fmu1-account-b"
+        coEvery { jmapApi.getSession(tokenA) } returns Result.success(jmapSession("account-a"))
+        coEvery { jmapApi.getSession(tokenB) } returns Result.success(jmapSession("account-b"))
+
+        val repository = repository()
+        assertTrue(repository.signIn(tokenA).isSuccess)
+        val genA = repository.accountGeneration
+
+        assertTrue(repository.markQuickAccessPromptShown(genA))
+        assertTrue(repository.setWorkflowTipIndex(3, genA))
+        assertTrue(repository.dismissWorkflowTips(genA))
+        val expectedA = AccountOnboardingState(
+            quickAccessPromptShown = true,
+            tipIndex = 3,
+            tipsDismissed = true,
+        )
+        assertEquals(expectedA, repository.accountOnboarding.value)
+        assertEquals(expectedA, storedOnboarding)
+
+        // Direct cross-account sign-in into Account B must reset onboarding state.
+        assertTrue(repository.signIn(tokenB).isSuccess)
+        assertTrue(repository.accountGeneration > genA)
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+        assertEquals(AccountOnboardingState(), storedOnboarding)
+    }
+
+    @Test
+    fun `same-account token rotation preserves persisted and in-memory onboarding state`() = runTest {
+        val tokenA1 = "fmu1-account-a-1"
+        val tokenA2 = "fmu1-account-a-2"
+        coEvery { jmapApi.getSession(tokenA1) } returns Result.success(jmapSession("account-a"))
+        coEvery { jmapApi.getSession(tokenA2) } returns Result.success(jmapSession("account-a"))
+
+        val repository = repository()
+        assertTrue(repository.signIn(tokenA1).isSuccess)
+        val genA = repository.accountGeneration
+
+        assertTrue(repository.markQuickAccessPromptShown(genA))
+        assertTrue(repository.setWorkflowTipIndex(2, genA))
+        assertTrue(repository.dismissWorkflowTips(genA))
+        val expected = AccountOnboardingState(
+            quickAccessPromptShown = true,
+            tipIndex = 2,
+            tipsDismissed = true,
+        )
+        assertEquals(expected, repository.accountOnboarding.value)
+        assertEquals(expected, storedOnboarding)
+
+        // Rotating token for the same account preserves onboarding state.
+        assertTrue(repository.signIn(tokenA2).isSuccess)
+        assertEquals(genA, repository.accountGeneration)
+        assertEquals(expected, repository.accountOnboarding.value)
+        assertEquals(expected, storedOnboarding)
+
+        // Rotating token on a fresh repository (before current() loads state) also reloads it.
+        val freshRepository = repository()
+        assertTrue(freshRepository.signIn(tokenA1).isSuccess)
+        assertEquals(expected, freshRepository.accountOnboarding.value)
+        assertEquals(expected, storedOnboarding)
+    }
+
+    @Test
+    fun `failed resetAccountOnboarding keeps B clean across restart and subsequent B writes do not merge A fields`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val dataStore = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { File(temp.newFolder("ds-onboarding-restart"), "settings.preferences_pb") },
+        )
+        val realStore = SessionStore(dataStore)
+        val spyingStore = spyk(realStore)
+
+        val tokenA = "fmu1-account-a"
+        val tokenB = "fmu1-account-b"
+        coEvery { jmapApi.getSession(tokenA) } returns Result.success(jmapSession("account-a"))
+        coEvery { jmapApi.getSession(tokenB) } returns Result.success(jmapSession("account-b"))
+
+        fun repoWith(sessionStore: SessionStore) = SessionRepositoryImpl(
+            tokenStorage = tokenStorage,
+            jmapApi = jmapApi,
+            store = sessionStore,
+            demoRepository = demoRepository,
+            exportCache = exportCache,
+            maskCache = maskCache,
+            pinnedMasksStore = pinnedMasksStore,
+            watchedMasksStore = watchedMasksStore,
+            watchedMaskSyncScheduler = watchedMaskSyncScheduler,
+            watchedMaskAlertNotifier = watchedMaskAlertNotifier,
+            widgetSetting = widgetSetting,
+            ioDispatcher = dispatcher,
+        )
+
+        val repo = repoWith(spyingStore)
+        assertTrue(repo.signIn(tokenA).isSuccess)
+        val genA = repo.accountGeneration
+        assertTrue(repo.markQuickAccessPromptShown(genA))
+        assertTrue(repo.setWorkflowTipIndex(5, genA))
+        assertTrue(repo.dismissWorkflowTips(genA))
+        val staleA = AccountOnboardingState(
+            quickAccessPromptShown = true,
+            tipIndex = 5,
+            tipsDismissed = true,
+        )
+        assertEquals(staleA, repo.accountOnboarding.value)
+
+        // Simulate resetAccountOnboarding() failing with IOException during A -> B switch.
+        coEvery { spyingStore.resetAccountOnboarding() } throws java.io.IOException("disk full")
+
+        assertTrue(repo.signIn(tokenB).isSuccess)
+        assertEquals(AccountOnboardingState(), repo.accountOnboarding.value)
+
+        // Restarting into B must still observe clean defaults (both via atomic reset and owner binding).
+        val restartedB = repoWith(realStore)
+        assertEquals(Session.ACCOUNT, restartedB.current())
+        assertEquals(AccountOnboardingState(), restartedB.accountOnboarding.value)
+
+        // Even if stale A onboarding records remained on disk under A's owner, B restart and writes stay isolated.
+        val ownerA = "account:${"account-a".sha256Hex()}"
+        realStore.markQuickAccessPromptShown(ownerA)
+        realStore.setWorkflowTipIndex(ownerA, 5)
+        realStore.dismissWorkflowTips(ownerA)
+
+        val restartedWithStaleA = repoWith(realStore)
+        assertEquals(Session.ACCOUNT, restartedWithStaleA.current())
+        assertEquals(AccountOnboardingState(), restartedWithStaleA.accountOnboarding.value)
+
+        // Subsequent B write must not merge stale A fields (tipIndex=5, tipsDismissed=true).
+        val genB = restartedWithStaleA.accountGeneration
+        assertTrue(restartedWithStaleA.markQuickAccessPromptShown(genB))
+        val expectedB = AccountOnboardingState(
+            quickAccessPromptShown = true,
+            tipIndex = 0,
+            tipsDismissed = false,
+        )
+        assertEquals(expectedB, restartedWithStaleA.accountOnboarding.value)
+
+        val restartedAfterBWrite = repoWith(realStore)
+        assertEquals(Session.ACCOUNT, restartedAfterBWrite.current())
+        assertEquals(expectedB, restartedAfterBWrite.accountOnboarding.value)
+    }
+
+    @Test
+    fun `failed resetAccountOnboarding keeps B clean across same-account token rotation and subsequent B writes`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val dataStore = PreferenceDataStoreFactory.create(
+            scope = backgroundScope,
+            produceFile = { File(temp.newFolder("ds-onboarding-rotation"), "settings.preferences_pb") },
+        )
+        val realStore = SessionStore(dataStore)
+        val spyingStore = spyk(realStore)
+
+        val tokenA = "fmu1-account-a"
+        val tokenB1 = "fmu1-account-b-1"
+        val tokenB2 = "fmu1-account-b-2"
+        val tokenB3 = "fmu1-account-b-3"
+        coEvery { jmapApi.getSession(tokenA) } returns Result.success(jmapSession("account-a"))
+        coEvery { jmapApi.getSession(tokenB1) } returns Result.success(jmapSession("account-b"))
+        coEvery { jmapApi.getSession(tokenB2) } returns Result.success(jmapSession("account-b"))
+        coEvery { jmapApi.getSession(tokenB3) } returns Result.success(jmapSession("account-b"))
+
+        fun repoWith(sessionStore: SessionStore) = SessionRepositoryImpl(
+            tokenStorage = tokenStorage,
+            jmapApi = jmapApi,
+            store = sessionStore,
+            demoRepository = demoRepository,
+            exportCache = exportCache,
+            maskCache = maskCache,
+            pinnedMasksStore = pinnedMasksStore,
+            watchedMasksStore = watchedMasksStore,
+            watchedMaskSyncScheduler = watchedMaskSyncScheduler,
+            watchedMaskAlertNotifier = watchedMaskAlertNotifier,
+            widgetSetting = widgetSetting,
+            ioDispatcher = dispatcher,
+        )
+
+        val repo = repoWith(spyingStore)
+        assertTrue(repo.signIn(tokenA).isSuccess)
+        val genA = repo.accountGeneration
+        assertTrue(repo.markQuickAccessPromptShown(genA))
+        assertTrue(repo.setWorkflowTipIndex(5, genA))
+        assertTrue(repo.dismissWorkflowTips(genA))
+
+        // Simulate resetAccountOnboarding() failing during A -> B switch.
+        coEvery { spyingStore.resetAccountOnboarding() } throws java.io.IOException("disk full")
+        assertTrue(repo.signIn(tokenB1).isSuccess)
+        assertEquals(AccountOnboardingState(), repo.accountOnboarding.value)
+
+        // Same-account token rotation for B must keep clean defaults.
+        val genB = repo.accountGeneration
+        assertTrue(repo.signIn(tokenB2).isSuccess)
+        assertEquals(genB, repo.accountGeneration)
+        assertEquals(AccountOnboardingState(), repo.accountOnboarding.value)
+
+        // Even if stale A onboarding records remained on disk under A's owner, rotating B must still stay clean
+        // and subsequent B writes must not merge stale A fields.
+        val ownerA = "account:${"account-a".sha256Hex()}"
+        realStore.markQuickAccessPromptShown(ownerA)
+        realStore.setWorkflowTipIndex(ownerA, 5)
+        realStore.dismissWorkflowTips(ownerA)
+
+        val freshRepo = repoWith(realStore)
+        assertTrue(freshRepo.signIn(tokenB3).isSuccess)
+        assertEquals(AccountOnboardingState(), freshRepo.accountOnboarding.value)
+
+        val genRotatedB = freshRepo.accountGeneration
+        assertTrue(freshRepo.setWorkflowTipIndex(1, genRotatedB))
+        val expectedB = AccountOnboardingState(
+            quickAccessPromptShown = false,
+            tipIndex = 1,
+            tipsDismissed = false,
+        )
+        assertEquals(expectedB, freshRepo.accountOnboarding.value)
+
+        // Rotating B again reloads only B's persisted field without merging A's flags.
+        assertTrue(freshRepo.signIn(tokenB2).isSuccess)
+        assertEquals(expectedB, freshRepo.accountOnboarding.value)
+
+        // enterDemo with failing resetAccountOnboarding still clears persisted onboarding via startDemo().
+        val demoRepo = repoWith(spyingStore)
+        assertEquals(Session.ACCOUNT, demoRepo.current())
+        assertEquals(expectedB, demoRepo.accountOnboarding.value)
+        demoRepo.enterDemo()
+        assertEquals(AccountOnboardingState(), demoRepo.accountOnboarding.value)
+        assertTrue(demoRepo.signIn(tokenB1).isSuccess)
+        assertEquals(AccountOnboardingState(), demoRepo.accountOnboarding.value)
     }
 
     @Test

@@ -6,6 +6,7 @@ import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.ProStatus
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SessionSnapshot
@@ -21,6 +22,7 @@ import com.fastmask.testutil.FakeNotificationStatusProvider
 import com.fastmask.testutil.FakeProRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeSwipeActionSetting
+import com.fastmask.testutil.FakeThemeModeSetting
 import com.fastmask.testutil.FakeWidgetSetting
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.failureForStatus
@@ -59,6 +61,7 @@ class SettingsViewModelTest {
     private val analytics = FakeMonetizationAnalytics()
     private val maskRepository = FakeMaskedEmailRepository()
     private val accentSetting = FakeAccentSetting(Accent.AMBER)
+    private val themeModeSetting = FakeThemeModeSetting(ThemeMode.SYSTEM)
     private val appLockSetting = FakeAppLockSetting(enabled = false)
     private val languageSetting = FakeLanguageSetting(null)
     private var crashReportingSetting = FakeCrashReportingSetting(initial = true)
@@ -76,6 +79,7 @@ class SettingsViewModelTest {
             languageSetting = languageSetting,
             sessionRepository = sessionRepository,
             accentSetting = accentSetting,
+            themeModeSetting = themeModeSetting,
             appLockSetting = appLockSetting,
             proRepository = proRepository,
             maskedEmailRepository = maskRepository,
@@ -847,5 +851,25 @@ class SettingsViewModelTest {
 
         assertEquals(listOf(AppLockTimeout.FIVE_MINUTES), appLockSetting.setTimeoutCalls)
         assertEquals(AppLockTimeout.FIVE_MINUTES, vm.uiState.value.appLockTimeout)
+    }
+
+    @Test
+    fun `selecting theme mode persists and updates ui state`() = runTest {
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+        assertEquals(ThemeMode.SYSTEM, vm.uiState.value.themeMode)
+
+        vm.onAction(SettingsAction.SelectThemeMode(ThemeMode.DARK))
+        advanceUntilIdle()
+
+        assertEquals(listOf(ThemeMode.DARK), themeModeSetting.setCalls)
+        assertEquals(ThemeMode.DARK, vm.uiState.value.themeMode)
+
+        vm.onAction(SettingsAction.SelectThemeMode(ThemeMode.LIGHT))
+        advanceUntilIdle()
+
+        assertEquals(listOf(ThemeMode.DARK, ThemeMode.LIGHT), themeModeSetting.setCalls)
+        assertEquals(ThemeMode.LIGHT, vm.uiState.value.themeMode)
     }
 }
