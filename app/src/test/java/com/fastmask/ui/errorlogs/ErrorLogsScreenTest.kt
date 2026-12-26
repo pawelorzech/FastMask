@@ -41,6 +41,7 @@ import com.fastmask.ui.settings.SettingsScreen
 import com.fastmask.ui.settings.SettingsViewModel
 import com.fastmask.ui.theme.FastMaskTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -218,5 +219,64 @@ class ErrorLogsScreenTest {
             .performClick()
 
         assertTrue(navigatedToErrorLogs)
+    }
+
+    @Test
+    fun jmapSetErrorWithUnlabeledPrivateTextNeverAppearsInDiskClipboardOrSupportMail() {
+        val secretPhrase = "my private recovery phrase"
+        val logFile = File(temp.root, "local_error_logs.json")
+        val dataStore = com.fastmask.testutil.FakePreferencesDataStore()
+        val store = kotlinx.coroutines.runBlocking {
+            val s = com.fastmask.data.diagnostics.LocalErrorLogStore(
+                dataStore = dataStore,
+                logFile = logFile,
+                ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
+                appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
+                nowEpochMs = { 1_700_000_000_000L },
+            )
+            s.setEnabled(true)
+            s.record(
+                subsystem = LocalErrorSubsystem.SYNC,
+                source = "Update masked email",
+                throwable = com.fastmask.data.api.JmapException(
+                    message = "Failed to update: invalidProperties - Notes must not contain $secretPhrase",
+                    errorType = "invalidProperties",
+                ),
+            )
+            s
+        }
+
+        // Disk file must not contain the unlabeled private text.
+        assertTrue(logFile.exists())
+        assertFalse(logFile.readText().contains(secretPhrase))
+
+        val viewModel = ErrorLogsViewModel(store)
+        composeRule.setContent {
+            FastMaskTheme {
+                ErrorLogsScreen(
+                    onNavigateBack = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Clipboard export must not contain the unlabeled private text.
+        composeRule.onNodeWithText(string(R.string.error_logs_copy)).performClick()
+        composeRule.waitForIdle()
+        val clipboard = composeRule.activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val copied = clipboard.primaryClip?.getItemAt(0)?.text?.toString().orEmpty()
+        assertTrue(copied.contains("Fastmail rejected the JMAP request (invalidProperties)"))
+        assertFalse(copied.contains(secretPhrase))
+
+        // Support email intent body must not contain the unlabeled private text.
+        val emailIntent = buildSupportEmailIntent(
+            supportEmail = string(R.string.support_email),
+            subject = string(R.string.error_logs_support_subject),
+            body = viewModel.formatDiagnostics("1.2.3"),
+        )
+        val emailBody = emailIntent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+        assertTrue(emailBody.contains("Fastmail rejected the JMAP request (invalidProperties)"))
+        assertFalse(emailBody.contains(secretPhrase))
     }
 }

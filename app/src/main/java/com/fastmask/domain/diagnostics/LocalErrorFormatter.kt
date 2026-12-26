@@ -25,10 +25,12 @@ object LocalErrorFormatter {
                 val timestamp = utcFormatter.format(
                     Instant.ofEpochMilli(entry.timestampEpochMs).atOffset(ZoneOffset.UTC),
                 )
+                val safeCategory = LocalErrorRedactor.redact(entry.category).ifEmpty { "Operation failed" }
+                val safeExceptionClass = LocalErrorRedactor.redact(entry.exceptionClass).ifEmpty { "DiagnosticError" }
                 val statusPart = entry.httpStatus?.let { " (HTTP $it)" }.orEmpty()
-                val codePart = entry.httpStatus?.let { "${entry.exceptionClass} ($it)" }
-                    ?: entry.exceptionClass
-                appendLine("[$timestamp] ${entry.subsystem.name} · ${entry.category}$statusPart")
+                val codePart = entry.httpStatus?.let { "$safeExceptionClass ($it)" }
+                    ?: safeExceptionClass
+                appendLine("[$timestamp] ${entry.subsystem.name} · $safeCategory$statusPart")
                 appendLine("Source: ${LocalErrorRedactor.redact(entry.source)}")
                 appendLine("Code: $codePart")
                 val detail = LocalErrorRedactor.redact(entry.message)

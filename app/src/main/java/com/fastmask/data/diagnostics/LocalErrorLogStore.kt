@@ -8,8 +8,10 @@ import androidx.datastore.preferences.core.edit
 import com.fastmask.core.ApplicationScope
 import com.fastmask.core.IoDispatcher
 import com.fastmask.core.runSuspendCatching
+import com.fastmask.data.api.JmapException
 import com.fastmask.data.local.GenerationGuard
 import com.fastmask.data.local.settingsDataStore
+import com.fastmask.domain.auth.MaskedEmailScopeMissingException
 import com.fastmask.domain.diagnostics.LocalErrorEntry
 import com.fastmask.domain.diagnostics.LocalErrorLogRepository
 import com.fastmask.domain.diagnostics.LocalErrorRedactor
@@ -35,10 +37,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import retrofit2.HttpException
 import java.io.File
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.SocketTimeoutException
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -49,9 +54,11 @@ import javax.inject.Singleton
  * - Preference defaults to `false` (off). When off, [record] is a no-op and writes nothing to disk.
  * - Entries live in `noBackupFilesDir/local_error_logs.json`, excluded from Android Auto Backup
  *   and device transfers, and are never uploaded to any remote server.
- * - Mandatory [LocalErrorRedactor.redact] runs before any entry is persisted.
+ * - Persisted entries use strictly allowlisted, app-generated categories/messages (never arbitrary
+ *   `Throwable.message` or server-provided descriptions) and pass through [LocalErrorRedactor.redact].
  * - Bounded to the newest [MAX_ENTRIES] entries with atomic temp-file replacement.
- * - Disabling logging, tapping Clear, or signing out advances [guard] and deletes the file immediately.
+ * - Disabling logging, tapping Clear, or signing out advances [guard], durably marks a pending
+ *   purge before deleting files, and fails closed on startup if any leftover files remain.
  */
 @Singleton
 class LocalErrorLogStore internal constructor(
@@ -60,6 +67,7 @@ class LocalErrorLogStore internal constructor(
     private val ioDispatcher: CoroutineDispatcher,
     private val appScope: CoroutineScope,
     private val nowEpochMs: () -> Long = System::currentTimeMillis,
+    private val deleteFile: (File) -> Boolean = { it.delete() },
 ) : LocalErrorLogRepository {
 
     @Inject
@@ -73,6 +81,7 @@ class LocalErrorLogStore internal constructor(
         ioDispatcher = ioDispatcher,
         appScope = appScope,
         nowEpochMs = System::currentTimeMillis,
+        deleteFile = { it.delete() },
     )
 
     private val mutex = Mutex()
@@ -103,13 +112,41 @@ class LocalErrorLogStore internal constructor(
             if (!enabled) {
                 cachedEnabled = false
                 guard.advance()
-                dataStore.edit { prefs -> prefs[ENABLED_KEY] = false }
-                withContext(ioDispatcher) { deleteFiles() }
-                loaded = true
+                loaded = false
                 _entries.value = emptyList()
+                dataStore.edit { prefs ->
+                    prefs[ENABLED_KEY] = false
+                    prefs[PURGE_PENDING_KEY] = true
+                }
+                val deleted = withContext(ioDispatcher) { deleteFiles() }
+                if (!deleted) {
+                    throw IOException("Failed to delete local error log files")
+                }
+                dataStore.edit { prefs -> prefs[PURGE_PENDING_KEY] = false }
             } else {
-                dataStore.edit { prefs -> prefs[ENABLED_KEY] = true }
-                cachedEnabled = true
+                guard.advance()
+                val (wasEnabled, purgePending) = readPrefsOrFailClosed()
+                if (!wasEnabled || purgePending) {
+                    loaded = false
+                    _entries.value = emptyList()
+                    val deleted = withContext(ioDispatcher) { deleteFiles() }
+                    if (!deleted) {
+                        cachedEnabled = false
+                        dataStore.edit { prefs ->
+                            prefs[ENABLED_KEY] = false
+                            prefs[PURGE_PENDING_KEY] = true
+                        }
+                        throw IOException("Failed to purge retained local error log files before enabling")
+                    }
+                    dataStore.edit { prefs ->
+                        prefs[ENABLED_KEY] = true
+                        prefs[PURGE_PENDING_KEY] = false
+                    }
+                    cachedEnabled = true
+                    loaded = true
+                } else {
+                    cachedEnabled = true
+                }
             }
         }
     }
@@ -117,9 +154,17 @@ class LocalErrorLogStore internal constructor(
     override suspend fun clear() {
         mutex.withLock {
             guard.advance()
-            withContext(ioDispatcher) { deleteFiles() }
-            loaded = true
+            loaded = false
             _entries.value = emptyList()
+            dataStore.edit { prefs -> prefs[PURGE_PENDING_KEY] = true }
+            val deleted = withContext(ioDispatcher) { deleteFiles() }
+            if (!deleted) {
+                throw IOException("Failed to delete local error log files")
+            }
+            dataStore.edit { prefs -> prefs[PURGE_PENDING_KEY] = false }
+            if (cachedEnabled == true) {
+                loaded = true
+            }
         }
     }
 
@@ -130,28 +175,15 @@ class LocalErrorLogStore internal constructor(
         messageOverride: String?,
         httpStatusOverride: Int?,
     ) {
-        if (!isLoggingEnabled()) return
-        val generation = guard.current()
-        val entry = buildRedactedEntry(
+        val enqueueGeneration = guard.current()
+        recordWithGeneration(
+            expectedGeneration = enqueueGeneration,
             subsystem = subsystem,
             source = source,
             throwable = throwable,
             messageOverride = messageOverride,
             httpStatusOverride = httpStatusOverride,
         )
-        runSuspendCatching {
-            withContext(ioDispatcher) {
-                mutex.withLock {
-                    if (!guard.isCurrent(generation) || !isLoggingEnabledLocked()) {
-                        return@withLock
-                    }
-                    ensureLoadedLocked()
-                    val updated = (listOf(entry) + _entries.value).take(MAX_ENTRIES)
-                    writeToDiskLocked(updated)
-                    _entries.value = updated
-                }
-            }
-        }
     }
 
     override fun recordAsync(
@@ -162,8 +194,10 @@ class LocalErrorLogStore internal constructor(
         httpStatusOverride: Int?,
     ) {
         if (cachedEnabled == false) return
+        val enqueueGeneration = guard.current()
         appScope.launch(ioDispatcher) {
-            record(
+            recordWithGeneration(
+                expectedGeneration = enqueueGeneration,
                 subsystem = subsystem,
                 source = source,
                 throwable = throwable,
@@ -173,8 +207,40 @@ class LocalErrorLogStore internal constructor(
         }
     }
 
+    private suspend fun recordWithGeneration(
+        expectedGeneration: Long,
+        subsystem: LocalErrorSubsystem,
+        source: String,
+        throwable: Throwable?,
+        messageOverride: String?,
+        httpStatusOverride: Int?,
+    ) {
+        if (!guard.isCurrent(expectedGeneration) || !isLoggingEnabled()) return
+        val entry = buildRedactedEntry(
+            subsystem = subsystem,
+            source = source,
+            throwable = throwable,
+            messageOverride = messageOverride,
+            httpStatusOverride = httpStatusOverride,
+        )
+        runSuspendCatching {
+            withContext(ioDispatcher) {
+                mutex.withLock {
+                    if (!guard.isCurrent(expectedGeneration)) {
+                        return@withLock
+                    }
+                    if (!ensureLoadedLocked()) {
+                        return@withLock
+                    }
+                    val updated = (listOf(entry) + _entries.value).take(MAX_ENTRIES)
+                    writeToDiskLocked(updated)
+                    _entries.value = updated
+                }
+            }
+        }
+    }
+
     private suspend fun ensureLoaded() {
-        if (loaded) return
         withContext(ioDispatcher) {
             mutex.withLock {
                 ensureLoadedLocked()
@@ -182,26 +248,64 @@ class LocalErrorLogStore internal constructor(
         }
     }
 
-    private fun ensureLoadedLocked() {
-        if (loaded) return
+    /**
+     * Loads persisted entries only when consent is enabled and no purge is pending.
+     * Returns `true` when the store is enabled, clean, and ready for reads/writes;
+     * returns `false` when disabled or when a pending purge could not complete (fail closed).
+     */
+    private suspend fun ensureLoadedLocked(): Boolean {
+        if (loaded && cachedEnabled == true) return true
+        val (isEnabled, purgePending) = readPrefsOrFailClosed()
+        cachedEnabled = isEnabled
+        if (!isEnabled) {
+            loaded = false
+            _entries.value = emptyList()
+            val deleted = deleteFiles()
+            if (deleted && purgePending) {
+                runSuspendCatching {
+                    dataStore.edit { prefs -> prefs[PURGE_PENDING_KEY] = false }
+                }
+            }
+            return false
+        }
+        if (purgePending) {
+            loaded = false
+            _entries.value = emptyList()
+            val deleted = deleteFiles()
+            if (!deleted) {
+                return false
+            }
+            val clearedFlag = runSuspendCatching {
+                dataStore.edit { prefs -> prefs[PURGE_PENDING_KEY] = false }
+            }.isSuccess
+            if (!clearedFlag) {
+                return false
+            }
+            loaded = true
+            return true
+        }
+        deleteFileIfPresent(tmpFile())
         _entries.value = readFromDiskLocked()
         loaded = true
+        return true
     }
 
     private suspend fun isLoggingEnabled(): Boolean {
         cachedEnabled?.let { return it }
         return withContext(ioDispatcher) {
-            isLoggingEnabledLocked()
+            val (isEnabled, _) = readPrefsOrFailClosed()
+            cachedEnabled = isEnabled
+            isEnabled
         }
     }
 
-    private suspend fun isLoggingEnabledLocked(): Boolean {
-        cachedEnabled?.let { return it }
-        val stored = runSuspendCatching { dataStore.data.first()[ENABLED_KEY] ?: false }
-            .getOrDefault(false)
-        cachedEnabled = stored
-        return stored
-    }
+    private suspend fun readPrefsOrFailClosed(): Pair<Boolean, Boolean> =
+        runSuspendCatching {
+            val prefs = dataStore.data.first()
+            val isEnabled = prefs[ENABLED_KEY] ?: false
+            val purgePending = prefs[PURGE_PENDING_KEY] ?: false
+            isEnabled to purgePending
+        }.getOrDefault(false to false)
 
     private fun buildRedactedEntry(
         subsystem: LocalErrorSubsystem,
@@ -216,11 +320,10 @@ class LocalErrorLogStore internal constructor(
         val exceptionClass = throwable?.javaClass?.simpleName?.takeIf { it.isNotBlank() }
             ?: "DiagnosticError"
         val (category, isWarning) = classifyFailure(subsystem, throwable, httpStatus)
-        val rawMessage = messageOverride?.takeIf { it.isNotBlank() }
-            ?: throwable?.message?.takeIf { it.isNotBlank() }
-            ?: defaultMessageFor(throwable, httpStatus)
+        val safeMessage = messageOverride?.takeIf { it.isNotBlank() }
+            ?: safeMessageFor(subsystem, throwable, httpStatus)
         val redactedSource = LocalErrorRedactor.redact(source).ifEmpty { subsystem.name }
-        val redactedMessage = LocalErrorRedactor.redact(rawMessage).ifEmpty { category }
+        val redactedMessage = LocalErrorRedactor.redact(safeMessage).ifEmpty { category }
 
         return LocalErrorEntry(
             id = "$now-$seq",
@@ -252,13 +355,21 @@ class LocalErrorLogStore internal constructor(
         tmpFile.writeText(encoded, Charsets.UTF_8)
         if (!tmpFile.renameTo(logFile)) {
             tmpFile.copyTo(logFile, overwrite = true)
-            tmpFile.delete()
+            deleteFileIfPresent(tmpFile)
         }
     }
 
-    private fun deleteFiles() {
-        runCatching { tmpFile().delete() }
-        runCatching { logFile.delete() }
+    private fun deleteFiles(): Boolean {
+        val tmpDeleted = deleteFileIfPresent(tmpFile())
+        val logDeleted = deleteFileIfPresent(logFile)
+        return tmpDeleted && logDeleted
+    }
+
+    private fun deleteFileIfPresent(file: File): Boolean {
+        if (!file.exists()) return true
+        return runCatching {
+            deleteFile(file) || !file.exists()
+        }.getOrDefault(false)
     }
 
     private fun tmpFile(): File = File(logFile.parentFile, "${logFile.name}.tmp")
@@ -268,6 +379,7 @@ class LocalErrorLogStore internal constructor(
         const val LOG_FILE_NAME = "local_error_logs.json"
 
         internal val ENABLED_KEY = booleanPreferencesKey("local_error_logs_enabled")
+        internal val PURGE_PENDING_KEY = booleanPreferencesKey("local_error_logs_purge_pending")
 
         private val serializerJson = Json {
             ignoreUnknownKeys = true
@@ -275,6 +387,28 @@ class LocalErrorLogStore internal constructor(
         }
     }
 }
+
+private val ALLOWED_JMAP_ERROR_TYPES = setOf(
+    "accountNotFound",
+    "accountNotSupportedByMethod",
+    "accountReadOnly",
+    "alreadyExists",
+    "cannotCalculateChanges",
+    "forbidden",
+    "invalidArguments",
+    "invalidProperties",
+    "notFound",
+    "overQuota",
+    "rateLimit",
+    "requestTooLarge",
+    "serverFail",
+    "serverPartialFail",
+    "serverUnavailable",
+    "singleton",
+    "stateMismatch",
+    "tooLarge",
+    "unknownMethod",
+)
 
 private fun extractHttpStatus(throwable: Throwable?): Int? {
     var current = throwable
@@ -299,12 +433,18 @@ private fun classifyFailure(
 ): Pair<String, Boolean> = when {
     throwable is AuthRejectedException || httpStatus == 401 || httpStatus == 403 ->
         "Token rejected" to false
+    throwable is MaskedEmailScopeMissingException ->
+        "Permission missing" to false
     throwable is RateLimitedException || httpStatus == 429 ->
         "Rate limited" to false
     throwable is ServerErrorException || (httpStatus != null && httpStatus in 500..599) ->
         "Server unavailable" to false
+    throwable is SocketTimeoutException || throwable is InterruptedIOException ->
+        "Timeout" to true
     throwable is IOException ->
         "No connection" to true
+    throwable is SerializationException ->
+        "Invalid response" to false
     throwable is RequestRejectedException || throwable is InvalidRequestException ->
         "Request rejected" to false
     subsystem == LocalErrorSubsystem.BACKUP ->
@@ -313,15 +453,37 @@ private fun classifyFailure(
         "Operation failed" to false
 }
 
-private fun defaultMessageFor(throwable: Throwable?, httpStatus: Int?): String = when {
+private fun safeMessageFor(
+    subsystem: LocalErrorSubsystem,
+    throwable: Throwable?,
+    httpStatus: Int?,
+): String = when {
     throwable is AuthRejectedException || httpStatus == 401 || httpStatus == 403 ->
         "Fastmail rejected the API token"
+    throwable is MaskedEmailScopeMissingException ->
+        "API token lacks Masked Email permission"
     throwable is RateLimitedException || httpStatus == 429 ->
         "Fastmail throttled requests"
     throwable is ServerErrorException || (httpStatus != null && httpStatus in 500..599) ->
         "Upstream JMAP endpoint returned HTTP ${httpStatus ?: 500}"
+    throwable is SocketTimeoutException || throwable is InterruptedIOException ->
+        "Network request timed out"
     throwable is IOException ->
         "Network unavailable"
+    throwable is SerializationException ->
+        "Unexpected response format from server"
+    throwable is JmapException -> {
+        val allowedType = throwable.errorType?.takeIf { it in ALLOWED_JMAP_ERROR_TYPES }
+        if (allowedType != null) {
+            "Fastmail rejected the JMAP request ($allowedType)"
+        } else {
+            "Fastmail rejected the JMAP request"
+        }
+    }
+    throwable is RequestRejectedException || throwable is InvalidRequestException ->
+        "Request was rejected"
+    subsystem == LocalErrorSubsystem.BACKUP ->
+        "Encrypted backup operation failed"
     else ->
         "Operation failed"
 }
