@@ -31,6 +31,7 @@ import java.security.GeneralSecurityException
 import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.KeyGenerator
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -41,8 +42,10 @@ import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.CreateMaskedEmailParams
+import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskedEmailChange
+import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.review.ReviewTrigger
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -2091,6 +2094,55 @@ class MaskedEmailRepositoryImplTest {
         currentToken = null
         sessionRepository.enterDemo()
 
+        collectorGate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(1, delivered.size)
+    }
+
+    @Test
+    fun `dispatcher drops buffered demo event if session switches to Account with same generation`() = runTest {
+        val mutableSession = MutableStateFlow(Session.DEMO)
+        val sameGenSessionRepo = object : SessionRepository by sessionRepository {
+            override val session: StateFlow<Session> = mutableSession
+            override val accountGeneration: Long = 5L
+        }
+        val demoRepo = DemoMaskedEmailRepositoryImpl()
+        val realRepo = MaskedEmailRepositoryImpl(
+            jmapApi = jmapApi,
+            tokenStorage = tokenStorage,
+            cache = cache,
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+            appScope = appScope,
+            reviewTrigger = reviewTrigger,
+            sessionRepository = sameGenSessionRepo,
+        )
+        val dispatcher = MaskedEmailRepositoryDispatcher(
+            realRepo = realRepo,
+            demoRepo = demoRepo,
+            sessionRepository = sameGenSessionRepo,
+        )
+
+        val collectorGate = CompletableDeferred<Unit>()
+        val delivered = mutableListOf<MaskedEmailChange>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            dispatcher.changes.collect { change ->
+                delivered += change
+                if (delivered.size == 1) {
+                    collectorGate.await()
+                }
+            }
+        }
+
+        // Event 1 blocks downstream; event 2 is tagged with generation 5 while Session.DEMO is still
+        // published (simulating the clearAccountCaches() -> publish(Session.ACCOUNT) transition window).
+        demoRepo.createMaskedEmail(CreateMaskedEmailParams(forDomain = "demo-win-1.example")).getOrThrow()
+        demoRepo.createMaskedEmail(CreateMaskedEmailParams(forDomain = "demo-win-2.example")).getOrThrow()
+        runCurrent()
+        assertEquals(1, delivered.size)
+
+        // Publish Session.ACCOUNT with the same generation 5 before downstream resumes.
+        mutableSession.value = Session.ACCOUNT
         collectorGate.complete(Unit)
         testScheduler.advanceUntilIdle()
 
