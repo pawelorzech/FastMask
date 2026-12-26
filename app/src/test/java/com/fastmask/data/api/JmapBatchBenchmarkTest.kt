@@ -3,6 +3,8 @@
 package com.fastmask.data.api
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.fastmask.data.local.CachedSnapshotState
 import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.SyncedMasks
@@ -26,7 +28,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -251,6 +255,7 @@ class JmapBatchBenchmarkTest {
         val (client, service) = buildClientAndService(interceptor)
         val api = JmapApi(service, json)
         val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val viewModels = mutableListOf<ViewModel>()
 
         try {
             // Warm session so both before & after measure only mutation traffic.
@@ -310,7 +315,7 @@ class JmapBatchBenchmarkTest {
                 swipeActionSetting = FakeSwipeActionSetting(),
                 savedStateHandle = SavedStateHandle(),
                 defaultDispatcher = Dispatchers.Default,
-            )
+            ).also { viewModels += it }
             val detailVm = MaskedEmailDetailViewModel(
                 savedStateHandle = SavedStateHandle(mapOf("emailId" to "mask-42")),
                 maskedEmailRepository = repo,
@@ -320,7 +325,7 @@ class JmapBatchBenchmarkTest {
                 sessionRepository = sessionRepo,
                 notificationPromptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(),
                 notificationStatusProvider = com.fastmask.testutil.FakeNotificationStatusProvider(),
-            )
+            ).also { viewModels += it }
 
             withTimeout(5_000L) {
                 listVm.uiState.first { it.emails.size == 200 }
@@ -370,6 +375,9 @@ class JmapBatchBenchmarkTest {
                 afterMs < beforeMs,
             )
         } finally {
+            // As when the screens close. Work left on Dispatchers.Default would resume on Main after
+            // resetMain() and fail whichever test runs next.
+            viewModels.forEach { it.viewModelScope.coroutineContext.job.cancelAndJoin() }
             appScope.cancel()
             client.dispatcher.executorService.shutdown()
             client.connectionPool.evictAll()
