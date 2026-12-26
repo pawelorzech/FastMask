@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,7 +44,6 @@ private fun reflow(text: String): String =
         .replace(HORIZONTAL_RULE_REGEX, "———")
 
 /** Both licenses (SIL OFL 1.1 font, Apache 2.0 icon glyph) require their text to accompany the software. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun LicensesDialog(onDismiss: () -> Unit) {
     val resources = LocalContext.current.resources

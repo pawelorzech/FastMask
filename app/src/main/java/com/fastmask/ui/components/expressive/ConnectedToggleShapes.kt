@@ -2,7 +2,6 @@ package com.fastmask.ui.components.expressive
 
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -14,7 +13,6 @@ val ConnectedGap = 2.dp
  * one segmented unit; the checked button rounds its inner corners further, but never to
  * a full pill, which would make two buttons look like two separate pills.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 fun connectedToggleShapes(index: Int, count: Int, vertical: Boolean = false): ToggleButtonShapes {
     val full = CornerSize(50)
     val first = index == 0
