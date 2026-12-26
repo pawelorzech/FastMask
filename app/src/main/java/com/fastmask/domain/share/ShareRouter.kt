@@ -1,6 +1,8 @@
 package com.fastmask.domain.share
 
 import com.fastmask.domain.model.MaskedEmail
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -63,6 +65,8 @@ class ShareInbox {
 
 object ShareRouter {
 
+    const val DEFAULT_REFRESH_TIMEOUT_MS = 3_000L
+
     // The routing input is the LIVE session state, never a launch-time snapshot.
     fun route(
         request: ShareRequest?,
@@ -83,6 +87,55 @@ object ShareRouter {
                 }
             }
         }
+
+    /**
+     * Resolves an incoming [ShareRequest] checking the local cache first, and performing one
+     * bounded network refresh via [refreshMasks] only when [request] contains a candidate email
+     * address that missed the local cache.
+     *
+     * Biometric app-lock and signed-out guards are enforced before any cache read or network call.
+     */
+    suspend fun resolve(
+        request: ShareRequest?,
+        signedIn: Boolean,
+        locked: Boolean,
+        loadCachedMasks: suspend () -> List<MaskedEmail>,
+        refreshMasks: suspend () -> Result<List<MaskedEmail>>,
+        refreshTimeoutMs: Long = DEFAULT_REFRESH_TIMEOUT_MS,
+    ): ShareRoute {
+        if (request == null) return ShareRoute.Idle
+        if (locked) return ShareRoute.WaitForUnlock
+        if (!signedIn) return ShareRoute.RejectSignedOut
+
+        val cachedMasks = loadCachedMasks()
+        val cachedMatch = ShareMaskResolver.findMaskByEmail(request.rawText, cachedMasks)
+        if (cachedMatch != null) {
+            return ShareRoute.OpenDetail(cachedMatch.id)
+        }
+
+        // Skip blocking network calls when shared text carries no candidate email address.
+        if (ShareMaskResolver.extractEmails(request.rawText).isEmpty()) {
+            return ShareRoute.OpenCreate(request.prefill)
+        }
+
+        val refreshedMasks = withTimeoutOrNull(refreshTimeoutMs) {
+            try {
+                refreshMasks().getOrNull()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                null
+            }
+        }
+        val refreshedMatch = refreshedMasks?.let {
+            ShareMaskResolver.findMaskByEmail(request.rawText, it)
+        }
+        return if (refreshedMatch != null) {
+            ShareRoute.OpenDetail(refreshedMatch.id)
+        } else {
+            ShareRoute.OpenCreate(request.prefill)
+        }
+    }
 
     /**
      * A held share ([ShareRoute.WaitForUnlock]) must survive: clearing it would
