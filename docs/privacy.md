@@ -7,8 +7,8 @@ permalink: /privacy.html
 
 # Privacy Policy
 
-**Last updated: 2026-12-25**
-**Effective date: 2026-12-25**
+**Last updated: 2026-12-26**
+**Effective date: 2026-12-26**
 
 This Privacy Policy explains how the FastMask Android application ("FastMask", "the app", "we", "our") handles your personal information. FastMask is an unofficial, open‑source client for [Fastmail](https://www.fastmail.com) masked email addresses. It is not affiliated with or endorsed by Fastmail Pty Ltd.
 
@@ -73,7 +73,7 @@ We never sell or rent your personal data, and we do not share it for advertising
 
 **2a. GlitchTip — crash diagnostics (self‑hosted).** If crash reporting is on, a crash report is also sent to a GlitchTip server that the developer (Paweł Orzech) runs himself at `errors.orzech.me`, on his own server in Germany (EU), only to find and fix bugs. The report holds the stack trace, the device model, the Android and app version and the build identifier; the app removes any user and installation identifier before sending it, and the server does not store your IP address. It is not a third party, uses no third‑party cloud, and nothing is sold or shared. The same Settings switch turns it off: when you switch crash reporting off, the app stops the GlitchTip client too.
 
-**3. Google Play — purchases (independent controller).** If you buy the optional **FastMask Pro** in-app purchase, the transaction is handled by **Google Play** (Google LLC / Google Ireland Ltd.), acting as an independent data controller under its own privacy policy: <https://policies.google.com/privacy>. FastMask receives only a purchase confirmation — never your payment details.
+**3. Google Play — purchases (independent controller).** If you buy the optional **FastMask Pro** in-app purchase, the transaction is handled by **Google Play** (Google LLC / Google Ireland Ltd.), acting as an independent data controller under its own privacy policy: <https://policies.google.com/privacy>. FastMask receives only a purchase confirmation — never your payment details. Update offers and rating prompts inside the app are also handled by Google Play, under the same policy.
 
 Your Fastmail account, including all masked emails, is governed by Fastmail's own privacy policy: <https://www.fastmail.com/about/privacy/>.
 
