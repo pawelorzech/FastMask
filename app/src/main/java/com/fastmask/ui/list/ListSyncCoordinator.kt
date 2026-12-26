@@ -142,10 +142,13 @@ internal class ListSyncCoordinator(
         }
     }
 
+    private fun isStaleChange(change: MaskedEmailChange): Boolean =
+        change.accountGeneration != null && change.accountGeneration != currentAccountGeneration()
+
     private suspend fun applyChange(change: MaskedEmailChange) {
         when (change) {
             is MaskedEmailChange.Upserted -> {
-                if (change.accountGeneration != null && change.accountGeneration != currentAccountGeneration()) return
+                if (isStaleChange(change)) return
                 if (fetchInFlight) pendingDeltas.add(PendingDelta(change))
                 _emailsFlow.update { current ->
                     VersionedEmails(
@@ -156,7 +159,7 @@ internal class ListSyncCoordinator(
             }
             is MaskedEmailChange.BatchUpserted -> {
                 if (change.masks.isEmpty()) return
-                if (change.accountGeneration != null && change.accountGeneration != currentAccountGeneration()) return
+                if (isStaleChange(change)) return
                 val pending = if (fetchInFlight) {
                     PendingDelta(change).also { pendingDeltas.add(it) }
                 } else {
@@ -168,7 +171,7 @@ internal class ListSyncCoordinator(
                         snapshot.emails.applyBatchUpsert(change.masks)
                     }
                     if (pending?.reconciled == true) break
-                    if (change.accountGeneration != null && change.accountGeneration != currentAccountGeneration()) break
+                    if (isStaleChange(change)) break
                     val updated = VersionedEmails(
                         version = snapshot.version + 1L,
                         emails = updatedEmails,
@@ -177,7 +180,7 @@ internal class ListSyncCoordinator(
                 }
             }
             is MaskedEmailChange.Destroyed -> {
-                if (change.accountGeneration != null && change.accountGeneration != currentAccountGeneration()) return
+                if (isStaleChange(change)) return
                 if (fetchInFlight) pendingDeltas.add(PendingDelta(change))
                 _emailsFlow.update { current ->
                     val updated = current.emails.applyDelta(change)
@@ -194,7 +197,7 @@ internal class ListSyncCoordinator(
             }
             is MaskedEmailChange.BatchDestroyed -> {
                 if (change.ids.isEmpty()) return
-                if (change.accountGeneration != null && change.accountGeneration != currentAccountGeneration()) return
+                if (isStaleChange(change)) return
                 if (fetchInFlight) pendingDeltas.add(PendingDelta(change))
                 _emailsFlow.update { current ->
                     val updated = current.emails.applyDelta(change)
@@ -209,7 +212,10 @@ internal class ListSyncCoordinator(
                 }
                 change.ids.forEach { onDestroyed(it, change.accountGeneration) }
             }
-            MaskedEmailChange.FullRefresh -> refreshMaskedEmails()
+            is MaskedEmailChange.FullRefresh -> {
+                if (isStaleChange(change)) return
+                refreshMaskedEmails()
+            }
         }
     }
 
@@ -425,7 +431,7 @@ internal fun List<MaskedEmail>.applyDelta(change: MaskedEmailChange): List<Maske
             if (updated.size == size) this else updated
         }
     }
-    MaskedEmailChange.FullRefresh -> this
+    is MaskedEmailChange.FullRefresh -> this
 }
 
 internal fun List<MaskedEmail>.applyBatchUpsert(masks: List<MaskedEmail>): List<MaskedEmail> {

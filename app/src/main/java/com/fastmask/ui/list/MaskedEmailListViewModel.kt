@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.fastmask.R
 import com.fastmask.core.DefaultDispatcher
 import com.fastmask.core.QuietWriteFailure
+import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.hygiene.MaskHygieneAnalyzer
 import com.fastmask.domain.hygiene.MaskHygieneBucket
 import com.fastmask.domain.hygiene.MaskHygieneReport
@@ -189,6 +190,7 @@ class MaskedEmailListViewModel @Inject constructor(
                     _events.send(MaskedEmailListEvent.RandomCreated(id = created.id, email = created.email))
                 },
                 onFailure = { error ->
+                    if (error is StaleAccountException) return@fold
                     _events.send(
                         MaskedEmailListEvent.RandomFailed(
                             UiErrors.messageRes(error, R.string.error_create_mask),
@@ -307,6 +309,7 @@ class MaskedEmailListViewModel @Inject constructor(
                         )
                     },
                     onFailure = { error ->
+                        if (error is StaleAccountException) return@fold
                         _uiState.update {
                             it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
                         }
@@ -375,6 +378,7 @@ class MaskedEmailListViewModel @Inject constructor(
             }
             if (nextRestore == null) {
                 result.onFailure { error ->
+                    if (error is StaleAccountException) return@onFailure
                     // Undo silently "succeeding" while the mask stays archived is worse than an error banner.
                     _uiState.update {
                         it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
@@ -445,6 +449,7 @@ class MaskedEmailListViewModel @Inject constructor(
                         )
                     },
                     onFailure = { error ->
+                        if (error is StaleAccountException) return@fold
                         _uiState.update {
                             it.copy(error = UiErrors.of(error, R.string.email_detail_error_delete, retryable = false))
                         }

@@ -597,12 +597,19 @@ class MaskedEmailDetailViewModel @Inject constructor(
         val state = _uiState.value
         if (targetId.isEmpty() || state.isUpdating || state.isDeleting || state.isDestroying || state.isRotating) return
         val requestGeneration = generation
+        val accountGeneration = sessionRepository.accountGeneration
         lastFailedOperation = null
         _uiState.update { it.copy(updateOperation = operation, error = null) }
         viewModelScope.launch {
-            maskedEmailRepository.updateMaskedEmail(targetId, params).fold(
+            maskedEmailRepository.updateMaskedEmail(targetId, params, expectedGeneration = accountGeneration).fold(
                 onSuccess = { updated ->
-                    if (targetId != currentEmailId || requestGeneration != generation) return@fold
+                    if (
+                        targetId != currentEmailId ||
+                        requestGeneration != generation ||
+                        sessionRepository.accountGeneration != accountGeneration
+                    ) {
+                        return@fold
+                    }
                     lastFailedOperation = null
                     applyMutationResult(
                         targetId = targetId,
@@ -612,7 +619,15 @@ class MaskedEmailDetailViewModel @Inject constructor(
                     )
                 },
                 onFailure = { error ->
-                    if (targetId != currentEmailId || requestGeneration != generation) return@fold
+                    if (
+                        targetId != currentEmailId ||
+                        requestGeneration != generation ||
+                        sessionRepository.accountGeneration != accountGeneration ||
+                        error is StaleAccountException
+                    ) {
+                        _uiState.update { it.copy(updateOperation = null) }
+                        return@fold
+                    }
                     val uiError = UiErrors.of(error, fallbackError, retryable = true)
                     lastFailedOperation = if (uiError.action == UiErrorAction.RETRY) {
                         failedOperation
@@ -681,7 +696,13 @@ class MaskedEmailDetailViewModel @Inject constructor(
         viewModelScope.launch {
             maskedEmailRepository.archiveMaskedEmail(targetId).fold(
                 onSuccess = {
-                    if (targetId != currentEmailId || requestGeneration != generation) return@fold
+                    if (
+                        targetId != currentEmailId ||
+                        requestGeneration != generation ||
+                        sessionRepository.accountGeneration != accountGeneration
+                    ) {
+                        return@fold
+                    }
                     lastFailedOperation = null
                     val removedWatch = runSuspendCatching {
                         watchedMasksRepository.unwatchAll(
@@ -703,7 +724,15 @@ class MaskedEmailDetailViewModel @Inject constructor(
                     _uiState.update { it.copy(isDeleting = false, isOffline = false) }
                 },
                 onFailure = { error ->
-                    if (targetId != currentEmailId || requestGeneration != generation) return@fold
+                    if (
+                        targetId != currentEmailId ||
+                        requestGeneration != generation ||
+                        sessionRepository.accountGeneration != accountGeneration ||
+                        error is StaleAccountException
+                    ) {
+                        _uiState.update { it.copy(isDeleting = false) }
+                        return@fold
+                    }
                     val uiError = UiErrors.of(error, R.string.email_detail_error_delete, retryable = true)
                     lastFailedOperation = if (uiError.action == UiErrorAction.RETRY) {
                         FailedOperation.Delete
@@ -891,10 +920,22 @@ class MaskedEmailDetailViewModel @Inject constructor(
         viewModelScope.launch {
             maskedEmailRepository.createMaskedEmail(createParams).fold(
                 onSuccess = { created ->
+                    if (sessionRepository.accountGeneration != accountGeneration) {
+                        _uiState.update { it.copy(rotation = it.rotation.copy(isRotating = false)) }
+                        return@fold
+                    }
                     if (wasPinned) {
                         runSuspendCatching {
-                            pinnedMasksRepository.setPinned(created.id, true)
-                            pinnedMasksRepository.setPinned(oldId, false)
+                            pinnedMasksRepository.setPinned(
+                                id = created.id,
+                                pinned = true,
+                                expectedGeneration = accountGeneration,
+                            )
+                            pinnedMasksRepository.setPinned(
+                                id = oldId,
+                                pinned = false,
+                                expectedGeneration = accountGeneration,
+                            )
                         }
                     }
                     if (wasWatched) {
@@ -911,17 +952,33 @@ class MaskedEmailDetailViewModel @Inject constructor(
                     var oldMaskPaused = false
                     var oldMaskPauseFailed = false
                     if (mode == RotateOldMaskMode.PAUSE_NOW) {
+                        if (sessionRepository.accountGeneration != accountGeneration) {
+                            _uiState.update { it.copy(rotation = it.rotation.copy(isRotating = false)) }
+                            return@fold
+                        }
                         val pauseResult = maskedEmailRepository.updateMaskedEmail(
-                            oldId,
-                            UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                            id = oldId,
+                            params = UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                            expectedGeneration = accountGeneration,
                         )
+                        if (
+                            sessionRepository.accountGeneration != accountGeneration ||
+                            pauseResult.exceptionOrNull() is StaleAccountException
+                        ) {
+                            _uiState.update { it.copy(rotation = it.rotation.copy(isRotating = false)) }
+                            return@fold
+                        }
                         oldMaskPaused = pauseResult.isSuccess
                         oldMaskPauseFailed = pauseResult.isFailure
                     }
                     // A mask that still receives mail stays watched.
                     if (wasWatched && oldMaskPaused) unwatchOldMask(oldId, accountGeneration)
 
-                    if (targetId == currentEmailId && requestGeneration == generation) {
+                    if (
+                        targetId == currentEmailId &&
+                        requestGeneration == generation &&
+                        sessionRepository.accountGeneration == accountGeneration
+                    ) {
                         _uiState.update { it.copy(rotation = RotateMaskUiState()) }
                         _events.send(
                             MaskedEmailDetailEvent.Rotated(
@@ -937,7 +994,15 @@ class MaskedEmailDetailViewModel @Inject constructor(
                     }
                 },
                 onFailure = { error ->
-                    if (targetId != currentEmailId || requestGeneration != generation) return@fold
+                    if (
+                        targetId != currentEmailId ||
+                        requestGeneration != generation ||
+                        sessionRepository.accountGeneration != accountGeneration ||
+                        error is StaleAccountException
+                    ) {
+                        _uiState.update { it.copy(rotation = it.rotation.copy(isRotating = false)) }
+                        return@fold
+                    }
                     val definitiveRejection = error.isDefinitiveRejection()
                     val uiError = if (definitiveRejection) {
                         UiErrors.of(
@@ -981,10 +1046,12 @@ class MaskedEmailDetailViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 maskedEmailRepository.updateMaskedEmail(
-                    oldEmailId,
-                    UpdateMaskedEmailParams(state = previousState),
+                    id = oldEmailId,
+                    params = UpdateMaskedEmailParams(state = previousState),
+                    expectedGeneration = accountGeneration,
                 ).fold(
                     onSuccess = { restored ->
+                        if (sessionRepository.accountGeneration != accountGeneration) return@fold
                         if (restoreWatch) {
                             runSuspendCatching {
                                 watchedMasksRepository.setWatched(
@@ -998,7 +1065,10 @@ class MaskedEmailDetailViewModel @Inject constructor(
                         }
                         _events.send(MaskedEmailDetailEvent.OldMaskRestored)
                     },
-                    onFailure = {
+                    onFailure = { error ->
+                        if (sessionRepository.accountGeneration != accountGeneration || error is StaleAccountException) {
+                            return@fold
+                        }
                         _events.send(MaskedEmailDetailEvent.OldMaskRestoreFailed)
                     },
                 )
@@ -1014,10 +1084,12 @@ class MaskedEmailDetailViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 maskedEmailRepository.updateMaskedEmail(
-                    oldEmailId,
-                    UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                    id = oldEmailId,
+                    params = UpdateMaskedEmailParams(state = EmailState.DISABLED),
+                    expectedGeneration = accountGeneration,
                 ).fold(
                     onSuccess = {
+                        if (sessionRepository.accountGeneration != accountGeneration) return@fold
                         val wasWatched = !sessionRepository.session.value.isDemo &&
                             runSuspendCatching { oldEmailId in watchedMasksRepository.watchedIds.first() }
                                 .getOrDefault(false)
@@ -1026,7 +1098,10 @@ class MaskedEmailDetailViewModel @Inject constructor(
                             MaskedEmailDetailEvent.OldMaskPaused(oldEmailId, previousState, wasWatched),
                         )
                     },
-                    onFailure = {
+                    onFailure = { error ->
+                        if (sessionRepository.accountGeneration != accountGeneration || error is StaleAccountException) {
+                            return@fold
+                        }
                         _events.send(MaskedEmailDetailEvent.OldMaskPauseFailed(oldEmailId, previousState))
                     },
                 )

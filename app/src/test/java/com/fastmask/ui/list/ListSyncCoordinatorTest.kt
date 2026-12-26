@@ -163,7 +163,7 @@ class ListSyncCoordinatorTest {
             assertEquals(1, repo.getCalls)
 
             repo.emails = listOf(mask("m1"), mask("m2"))
-            repo.emitChange(MaskedEmailChange.FullRefresh)
+            repo.emitChange(MaskedEmailChange.FullRefresh())
             advanceUntilIdle()
 
             assertEquals(2, repo.getCalls)
@@ -773,6 +773,51 @@ class ListSyncCoordinatorTest {
 
             assertEquals(listOf("b1"), coordinator.emailsFlow.value.emails.map { it.id })
             assertEquals(EmailState.ENABLED, coordinator.emailsFlow.value.emails.single().state)
+        }
+    }
+
+    @Test
+    fun `gated account A FullRefresh event delivered after switching to account B does not trigger refresh`() = runTest {
+        withScope { scope ->
+            val b1 = mask("b1", state = EmailState.ENABLED, createdAt = t1, lastMessageAt = null)
+            val baseRepo = FakeMaskedEmailRepository(emails = listOf(b1))
+            val gate = CompletableDeferred<Unit>()
+            val rawChanges = kotlinx.coroutines.flow.MutableSharedFlow<MaskedEmailChange>(extraBufferCapacity = 8)
+            val gatedRepo = object : com.fastmask.domain.repository.MaskedEmailRepository by baseRepo {
+                override val changes: kotlinx.coroutines.flow.Flow<MaskedEmailChange> = kotlinx.coroutines.flow.flow {
+                    rawChanges.collect { change ->
+                        gate.await()
+                        emit(change)
+                    }
+                }
+            }
+            var generation = 1L
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = gatedRepo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+                currentAccountGeneration = { generation },
+            )
+
+            coordinator.start()
+            runCurrent()
+            assertEquals(1, baseRepo.getCalls)
+
+            // Account A emits FullRefresh buffered behind the gate.
+            assertTrue(rawChanges.tryEmit(MaskedEmailChange.FullRefresh(accountGeneration = 1L)))
+            runCurrent()
+
+            // Switch to Account B / Demo Mode (generation 2).
+            generation = 2L
+
+            // Deliver Account A's buffered FullRefresh after the switch.
+            gate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(1, baseRepo.getCalls)
         }
     }
 

@@ -303,7 +303,7 @@ class MaskedEmailListViewModelTest {
         assertEquals(1, repo.getCalls)
 
         repo.emails = listOf(mask("m1"), mask("m2"))
-        repo.emitChange(MaskedEmailChange.FullRefresh)
+        repo.emitChange(MaskedEmailChange.FullRefresh())
         advanceUntilIdle()
         assertEquals(2, repo.getCalls)
         assertEquals(setOf("m1", "m2"), viewModel.uiState.value.emails.map { it.id }.toSet())
@@ -2234,7 +2234,7 @@ class MaskedEmailListViewModelTest {
         drainAll()
         assertEquals(3, repo.getCalls)
 
-        repo.emitChange(MaskedEmailChange.FullRefresh)
+        repo.emitChange(MaskedEmailChange.FullRefresh())
         drainAll()
         assertEquals(4, repo.getCalls)
 
