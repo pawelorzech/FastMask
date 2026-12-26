@@ -1,6 +1,7 @@
 package com.fastmask.di
 
 import com.fastmask.data.backup.SettingsBackupRepositoryImpl
+import com.fastmask.data.diagnostics.LocalErrorLogStore
 import com.fastmask.data.local.AppLockStore
 import com.fastmask.data.local.ExportCache
 import com.fastmask.data.local.LanguageSettings
@@ -10,6 +11,9 @@ import com.fastmask.data.repository.MaskedEmailRepositoryDispatcher
 import com.fastmask.data.repository.PinnedMasksRepositoryImpl
 import com.fastmask.data.repository.WatchedMasksRepositoryImpl
 import com.fastmask.data.session.SessionRepositoryImpl
+import com.fastmask.domain.diagnostics.LocalErrorLogRepository
+import com.fastmask.domain.diagnostics.LocalErrorLogSetting
+import com.fastmask.domain.diagnostics.LocalErrorLogger
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.LanguageSetting
@@ -92,4 +96,13 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindSettingsBackupRepository(impl: SettingsBackupRepositoryImpl): SettingsBackupRepository
+
+    @Binds
+    abstract fun bindLocalErrorLogRepository(impl: LocalErrorLogStore): LocalErrorLogRepository
+
+    @Binds
+    abstract fun bindLocalErrorLogSetting(impl: LocalErrorLogStore): LocalErrorLogSetting
+
+    @Binds
+    abstract fun bindLocalErrorLogger(impl: LocalErrorLogStore): LocalErrorLogger
 }

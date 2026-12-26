@@ -27,10 +27,12 @@ internal fun dispatchSettingsAction(
     scope: CoroutineScope,
     snackbarHostState: SnackbarHostState,
     onNavigateBack: () -> Unit,
+    onNavigateToErrorLogs: () -> Unit,
     onViewModelAction: (SettingsAction) -> Unit,
 ) {
     when (action) {
         SettingsAction.NavigateBack -> onNavigateBack()
+        SettingsAction.OpenErrorLogs -> onNavigateToErrorLogs()
         is SettingsAction.AddQuickSettingsTile -> handleQuickAccessTilePin(
             context, scope, snackbarHostState, action.onFallbackToManual,
         ) { onViewModelAction(SettingsAction.QuickAccessPinned(it)) }

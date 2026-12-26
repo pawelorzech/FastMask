@@ -409,4 +409,37 @@
     <plurals name="list_bulk_destroyed_snackbar">
         <item quantity="other">ลบหน้ากาก %d รายการอย่างถาวรแล้ว</item>
     </plurals>
+
+    <!-- Local error logs -->
+    <string name="settings_local_error_logs">บันทึกข้อผิดพลาดในเครื่อง</string>
+    <string name="settings_local_error_logs_description">จัดเก็บบันทึกข้อผิดพลาดของการซิงค์ การเฝ้าดู และ Quick Mask ที่ปกปิดข้อมูลแล้วไว้บนอุปกรณ์นี้เท่านั้น การปิดจะลบบันทึกที่เก็บไว้</string>
+    <string name="settings_view_error_logs">ดูบันทึกข้อผิดพลาด</string>
+    <string name="settings_view_error_logs_description">ตรวจสอบ คัดลอก หรือส่งข้อมูลวินิจฉัยที่ปกปิดแล้ว</string>
+    <string name="error_logs_title">บันทึกข้อผิดพลาด</string>
+    <string name="error_logs_subtitle">จัดเก็บไว้บนอุปกรณ์นี้เท่านั้น โทเค็นและอีเมลถูกปกปิดแล้ว</string>
+    <string name="error_logs_filter_all">ทั้งหมด</string>
+    <string name="error_logs_filter_sync">ซิงค์</string>
+    <string name="error_logs_filter_watch">เฝ้าดู</string>
+    <string name="error_logs_filter_quick_mask">Quick Mask</string>
+    <string name="error_logs_subsystem_backup">สำรองข้อมูล</string>
+    <string name="error_logs_detail_source">แหล่งที่มา:</string>
+    <string name="error_logs_detail_code">รหัส:</string>
+    <string name="error_logs_detail_message">รายละเอียด:</string>
+    <string name="error_logs_copy">คัดลอก</string>
+    <string name="error_logs_send_support">ส่งถึงฝ่ายสนับสนุน</string>
+    <string name="error_logs_clear">ล้าง</string>
+    <string name="error_logs_copied">คัดลอกบันทึกข้อผิดพลาดแล้ว</string>
+    <string name="error_logs_no_mail_app_copied">ไม่พบแอปอีเมล — คัดลอกบันทึกที่ปกปิดแล้วไปยังคลิปบอร์ดแล้ว</string>
+    <string name="error_logs_cleared">ล้างบันทึกข้อผิดพลาดแล้ว</string>
+    <string name="error_logs_support_subject">บันทึกข้อผิดพลาด FastMask</string>
+    <string name="error_logs_today">วันนี้</string>
+    <string name="error_logs_yesterday">เมื่อวาน</string>
+    <string name="error_logs_row_expanded">ขยายอยู่</string>
+    <string name="error_logs_row_collapsed">ยุบอยู่</string>
+    <string name="error_logs_empty_disabled_title">การบันทึกข้อผิดพลาดในเครื่องปิดอยู่</string>
+    <string name="error_logs_empty_disabled_body">เปิดบันทึกข้อผิดพลาดในเครื่องในการตั้งค่าความเป็นส่วนตัวเพื่อบันทึกข้อผิดพลาดที่ปกปิดข้อมูลบนอุปกรณ์นี้</string>
+    <string name="error_logs_empty_title">ยังไม่มีบันทึกข้อผิดพลาด</string>
+    <string name="error_logs_empty_body">ข้อผิดพลาดจากการซิงค์ การเฝ้าดู Quick Mask และการสำรองข้อมูลจะปรากฏที่นี่โดยปกปิดข้อมูลสำคัญ</string>
+    <string name="error_logs_empty_filtered_title">ไม่มีบันทึกข้อผิดพลาดที่ตรงกัน</string>
+    <string name="error_logs_empty_filtered_body">ไม่มีข้อผิดพลาดที่บันทึกไว้ตรงกับตัวกรองที่เลือก</string>
 </resources>

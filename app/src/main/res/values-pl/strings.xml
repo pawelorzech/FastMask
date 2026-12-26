@@ -450,4 +450,37 @@
         <item quantity="many">Trwale usunięto %d masek</item>
         <item quantity="other">Trwale usunięto %d maski</item>
     </plurals>
+
+    <!-- Local error logs -->
+    <string name="settings_local_error_logs">Lokalne logi błędów</string>
+    <string name="settings_local_error_logs_description">Zapisuj zanonimizowane błędy synchronizacji, obserwacji i Quick Mask tylko na tym urządzeniu. Wyłączenie usuwa zapisane logi.</string>
+    <string name="settings_view_error_logs">Zobacz logi błędów</string>
+    <string name="settings_view_error_logs_description">Przeglądaj, kopiuj lub wyślij zanonimizowaną diagnostykę</string>
+    <string name="error_logs_title">Logi błędów</string>
+    <string name="error_logs_subtitle">Przechowywane tylko na tym urządzeniu. Tokeny i adresy są ukryte.</string>
+    <string name="error_logs_filter_all">Wszystkie</string>
+    <string name="error_logs_filter_sync">Sync</string>
+    <string name="error_logs_filter_watch">Obserwacja</string>
+    <string name="error_logs_filter_quick_mask">Quick Mask</string>
+    <string name="error_logs_subsystem_backup">Kopia</string>
+    <string name="error_logs_detail_source">Źródło:</string>
+    <string name="error_logs_detail_code">Kod:</string>
+    <string name="error_logs_detail_message">Szczegóły:</string>
+    <string name="error_logs_copy">Kopiuj</string>
+    <string name="error_logs_send_support">Wyślij do wsparcia</string>
+    <string name="error_logs_clear">Wyczyść</string>
+    <string name="error_logs_copied">Skopiowano logi błędów</string>
+    <string name="error_logs_no_mail_app_copied">Nie znaleziono aplikacji pocztowej — skopiowano zanonimizowane logi do schowka</string>
+    <string name="error_logs_cleared">Wyczyszczono logi błędów</string>
+    <string name="error_logs_support_subject">Logi błędów FastMask</string>
+    <string name="error_logs_today">Dzisiaj</string>
+    <string name="error_logs_yesterday">Wczoraj</string>
+    <string name="error_logs_row_expanded">Rozwinięty</string>
+    <string name="error_logs_row_collapsed">Zwinięty</string>
+    <string name="error_logs_empty_disabled_title">Lokalne logowanie błędów jest wyłączone</string>
+    <string name="error_logs_empty_disabled_body">Włącz lokalne logi błędów w ustawieniach prywatności, aby zapisywać zanonimizowane błędy na tym urządzeniu.</string>
+    <string name="error_logs_empty_title">Brak logów błędów</string>
+    <string name="error_logs_empty_body">Błędy synchronizacji, obserwacji, Quick Mask i kopii zapasowych pojawią się tutaj bez wrażliwych danych.</string>
+    <string name="error_logs_empty_filtered_title">Brak pasujących logów błędów</string>
+    <string name="error_logs_empty_filtered_body">Żaden zapisany błąd nie pasuje do wybranego filtra.</string>
 </resources>

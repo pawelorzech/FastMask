@@ -409,4 +409,37 @@
     <plurals name="list_bulk_destroyed_snackbar">
         <item quantity="other">Đã xóa vĩnh viễn %d mặt nạ</item>
     </plurals>
+
+    <!-- Local error logs -->
+    <string name="settings_local_error_logs">Nhật ký lỗi cục bộ</string>
+    <string name="settings_local_error_logs_description">Chỉ lưu lỗi đồng bộ, theo dõi và Quick Mask đã ẩn dữ liệu trên thiết bị này. Tắt sẽ xóa nhật ký đã lưu.</string>
+    <string name="settings_view_error_logs">Xem nhật ký lỗi</string>
+    <string name="settings_view_error_logs_description">Kiểm tra, sao chép hoặc gửi chẩn đoán đã ẩn dữ liệu</string>
+    <string name="error_logs_title">Nhật ký lỗi</string>
+    <string name="error_logs_subtitle">Chỉ lưu trên thiết bị này. Token và địa chỉ đã được ẩn.</string>
+    <string name="error_logs_filter_all">Tất cả</string>
+    <string name="error_logs_filter_sync">Đồng bộ</string>
+    <string name="error_logs_filter_watch">Theo dõi</string>
+    <string name="error_logs_filter_quick_mask">Quick Mask</string>
+    <string name="error_logs_subsystem_backup">Sao lưu</string>
+    <string name="error_logs_detail_source">Nguồn:</string>
+    <string name="error_logs_detail_code">Mã:</string>
+    <string name="error_logs_detail_message">Chi tiết:</string>
+    <string name="error_logs_copy">Sao chép</string>
+    <string name="error_logs_send_support">Gửi hỗ trợ</string>
+    <string name="error_logs_clear">Xóa</string>
+    <string name="error_logs_copied">Đã sao chép nhật ký lỗi</string>
+    <string name="error_logs_no_mail_app_copied">Không tìm thấy ứng dụng email — đã sao chép nhật ký ẩn dữ liệu vào bộ nhớ tạm</string>
+    <string name="error_logs_cleared">Đã xóa nhật ký lỗi</string>
+    <string name="error_logs_support_subject">Nhật ký lỗi FastMask</string>
+    <string name="error_logs_today">Hôm nay</string>
+    <string name="error_logs_yesterday">Hôm qua</string>
+    <string name="error_logs_row_expanded">Đã mở rộng</string>
+    <string name="error_logs_row_collapsed">Đã thu gọn</string>
+    <string name="error_logs_empty_disabled_title">Ghi nhật ký lỗi cục bộ đang tắt</string>
+    <string name="error_logs_empty_disabled_body">Bật Nhật ký lỗi cục bộ trong cài đặt Quyền riêng tư để ghi lại lỗi đã ẩn dữ liệu trên thiết bị này.</string>
+    <string name="error_logs_empty_title">Chưa có nhật ký lỗi</string>
+    <string name="error_logs_empty_body">Lỗi từ Đồng bộ, Theo dõi, Quick Mask và Sao lưu sẽ hiển thị tại đây sau khi ẩn dữ liệu nhạy cảm.</string>
+    <string name="error_logs_empty_filtered_title">Không có nhật ký lỗi phù hợp</string>
+    <string name="error_logs_empty_filtered_body">Không có lỗi nào đã ghi khớp với bộ lọc đã chọn.</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.fastmask.quickmask
 
+import com.fastmask.domain.diagnostics.LocalErrorLoggingSuppression
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.Session
@@ -7,6 +8,7 @@ import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /** Every non-[Created] branch means NO mask was created. */
@@ -60,7 +62,9 @@ class QuickMaskCreator @Inject constructor(
 
     private suspend fun createMask(): QuickMaskResult {
         val params = CreateMaskedEmailParams(state = EmailState.ENABLED)
-        return maskedEmailRepository.createMaskedEmail(params).fold(
+        return withContext(LocalErrorLoggingSuppression()) {
+            maskedEmailRepository.createMaskedEmail(params)
+        }.fold(
             onSuccess = { mask ->
                 QuickMaskResult.Created(id = mask.id, email = mask.email)
             },
@@ -80,13 +84,15 @@ class QuickMaskCreator @Inject constructor(
     ): Boolean {
         if (sessionRepository.current() != Session.ACCOUNT) return false
         if (forDomain == null && description == null) return false
-        return maskedEmailRepository.updateMaskedEmail(
-            id = id,
-            params = UpdateMaskedEmailParams(
-                forDomain = forDomain,
-                description = description,
-            ),
-        ).isSuccess
+        return withContext(LocalErrorLoggingSuppression()) {
+            maskedEmailRepository.updateMaskedEmail(
+                id = id,
+                params = UpdateMaskedEmailParams(
+                    forDomain = forDomain,
+                    description = description,
+                ),
+            )
+        }.isSuccess
     }
 
     /**

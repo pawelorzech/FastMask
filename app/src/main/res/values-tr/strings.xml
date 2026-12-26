@@ -422,4 +422,37 @@
         <item quantity="one">%d maske kalıcı olarak silindi</item>
         <item quantity="other">%d maske kalıcı olarak silindi</item>
     </plurals>
+
+    <!-- Local error logs -->
+    <string name="settings_local_error_logs">Yerel hata günlükleri</string>
+    <string name="settings_local_error_logs_description">Gizlenmiş eşitleme, izleme ve Quick Mask hatalarını yalnızca bu cihazda saklayın. Kapatmak kayıtlı günlükleri siler.</string>
+    <string name="settings_view_error_logs">Hata günlüklerini görüntüle</string>
+    <string name="settings_view_error_logs_description">Gizlenmiş tanılama kayıtlarını inceleyin, kopyalayın veya gönderin</string>
+    <string name="error_logs_title">Hata günlükleri</string>
+    <string name="error_logs_subtitle">Yalnızca bu cihazda saklanır. Belirteçler ve adresler gizlenir.</string>
+    <string name="error_logs_filter_all">Tümü</string>
+    <string name="error_logs_filter_sync">Eşitleme</string>
+    <string name="error_logs_filter_watch">İzleme</string>
+    <string name="error_logs_filter_quick_mask">Quick Mask</string>
+    <string name="error_logs_subsystem_backup">Yedekleme</string>
+    <string name="error_logs_detail_source">Kaynak:</string>
+    <string name="error_logs_detail_code">Kod:</string>
+    <string name="error_logs_detail_message">Ayrıntı:</string>
+    <string name="error_logs_copy">Kopyala</string>
+    <string name="error_logs_send_support">Desteğe gönder</string>
+    <string name="error_logs_clear">Temizle</string>
+    <string name="error_logs_copied">Hata günlükleri kopyalandı</string>
+    <string name="error_logs_no_mail_app_copied">E-posta uygulaması bulunamadı — gizlenmiş günlükler panoya kopyalandı</string>
+    <string name="error_logs_cleared">Hata günlükleri temizlendi</string>
+    <string name="error_logs_support_subject">FastMask Hata Günlükleri</string>
+    <string name="error_logs_today">Bugün</string>
+    <string name="error_logs_yesterday">Dün</string>
+    <string name="error_logs_row_expanded">Genişletildi</string>
+    <string name="error_logs_row_collapsed">Daraltıldı</string>
+    <string name="error_logs_empty_disabled_title">Yerel hata günlüğü kapalı</string>
+    <string name="error_logs_empty_disabled_body">Bu cihazda gizlenmiş hataları kaydetmek için Gizlilik ayarlarından Yerel hata günlüklerini açın.</string>
+    <string name="error_logs_empty_title">Henüz hata günlüğü yok</string>
+    <string name="error_logs_empty_body">Eşitleme, İzleme, Quick Mask ve Yedekleme hataları hassas veriler gizlenerek burada görünür.</string>
+    <string name="error_logs_empty_filtered_title">Eşleşen hata günlüğü yok</string>
+    <string name="error_logs_empty_filtered_body">Seçilen filtreyle eşleşen kayıtlı hata yok.</string>
 </resources>

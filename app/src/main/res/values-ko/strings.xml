@@ -409,4 +409,37 @@
     <plurals name="list_bulk_destroyed_snackbar">
         <item quantity="other">마스크 %d개가 영구 삭제되었습니다</item>
     </plurals>
+
+    <!-- Local error logs -->
+    <string name="settings_local_error_logs">로컬 오류 로그</string>
+    <string name="settings_local_error_logs_description">민감 정보가 가려진 동기화, 감시, 퀵 마스크 오류를 이 기기에만 저장합니다. 끄면 저장된 로그가 삭제됩니다.</string>
+    <string name="settings_view_error_logs">오류 로그 보기</string>
+    <string name="settings_view_error_logs_description">가려진 진단 로그 확인, 복사 또는 전송</string>
+    <string name="error_logs_title">오류 로그</string>
+    <string name="error_logs_subtitle">이 기기에만 저장됩니다. 토큰과 주소는 가려집니다.</string>
+    <string name="error_logs_filter_all">전체</string>
+    <string name="error_logs_filter_sync">동기화</string>
+    <string name="error_logs_filter_watch">감시</string>
+    <string name="error_logs_filter_quick_mask">Quick Mask</string>
+    <string name="error_logs_subsystem_backup">백업</string>
+    <string name="error_logs_detail_source">출처:</string>
+    <string name="error_logs_detail_code">코드:</string>
+    <string name="error_logs_detail_message">상세:</string>
+    <string name="error_logs_copy">복사</string>
+    <string name="error_logs_send_support">지원팀에 보내기</string>
+    <string name="error_logs_clear">지우기</string>
+    <string name="error_logs_copied">오류 로그가 복사되었습니다</string>
+    <string name="error_logs_no_mail_app_copied">메일 앱을 찾을 수 없습니다 — 가려진 로그가 클립보드에 복사되었습니다</string>
+    <string name="error_logs_cleared">오류 로그가 지워졌습니다</string>
+    <string name="error_logs_support_subject">FastMask 오류 로그</string>
+    <string name="error_logs_today">오늘</string>
+    <string name="error_logs_yesterday">어제</string>
+    <string name="error_logs_row_expanded">펼쳐짐</string>
+    <string name="error_logs_row_collapsed">접힘</string>
+    <string name="error_logs_empty_disabled_title">로컬 오류 기록이 꺼져 있습니다</string>
+    <string name="error_logs_empty_disabled_body">개인정보 설정에서 로컬 오류 로그를 켜면 이 기기에 가려진 오류가 기록됩니다.</string>
+    <string name="error_logs_empty_title">아직 오류 로그가 없습니다</string>
+    <string name="error_logs_empty_body">동기화, 감시, Quick Mask 및 백업 오류가 민감 정보를 가린 상태로 여기에 표시됩니다.</string>
+    <string name="error_logs_empty_filtered_title">일치하는 오류 로그가 없습니다</string>
+    <string name="error_logs_empty_filtered_body">선택한 필터와 일치하는 기록된 오류가 없습니다.</string>
 </resources>

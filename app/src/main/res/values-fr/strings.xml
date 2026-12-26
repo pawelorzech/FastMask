@@ -425,4 +425,37 @@
         <item quantity="one">%d masque supprimé définitivement</item>
         <item quantity="other">%d masques supprimés définitivement</item>
     </plurals>
+
+    <!-- Local error logs -->
+    <string name="settings_local_error_logs">Journaux d\'erreurs locaux</string>
+    <string name="settings_local_error_logs_description">Enregistre sur cet appareil uniquement les erreurs expurgées de synchronisation, surveillance et Quick Mask. La désactivation efface les journaux.</string>
+    <string name="settings_view_error_logs">Voir les journaux d\'erreurs</string>
+    <string name="settings_view_error_logs_description">Consulter, copier ou envoyer les diagnostics expurgés</string>
+    <string name="error_logs_title">Journaux d\'erreurs</string>
+    <string name="error_logs_subtitle">Stockés uniquement sur cet appareil. Les jetons et adresses sont masqués.</string>
+    <string name="error_logs_filter_all">Tous</string>
+    <string name="error_logs_filter_sync">Synchro</string>
+    <string name="error_logs_filter_watch">Veille</string>
+    <string name="error_logs_filter_quick_mask">Quick Mask</string>
+    <string name="error_logs_subsystem_backup">Sauvegarde</string>
+    <string name="error_logs_detail_source">Source :</string>
+    <string name="error_logs_detail_code">Code :</string>
+    <string name="error_logs_detail_message">Détail :</string>
+    <string name="error_logs_copy">Copier</string>
+    <string name="error_logs_send_support">Envoyer au support</string>
+    <string name="error_logs_clear">Effacer</string>
+    <string name="error_logs_copied">Journaux d\'erreurs copiés</string>
+    <string name="error_logs_no_mail_app_copied">Aucune application e-mail trouvée — journaux expurgés copiés dans le presse-papiers</string>
+    <string name="error_logs_cleared">Journaux d\'erreurs effacés</string>
+    <string name="error_logs_support_subject">Journaux d\'erreurs FastMask</string>
+    <string name="error_logs_today">Aujourd\'hui</string>
+    <string name="error_logs_yesterday">Hier</string>
+    <string name="error_logs_row_expanded">Déplié</string>
+    <string name="error_logs_row_collapsed">Replié</string>
+    <string name="error_logs_empty_disabled_title">La journalisation locale des erreurs est désactivée</string>
+    <string name="error_logs_empty_disabled_body">Activez les journaux d\'erreurs locaux dans Confidentialité pour enregistrer les erreurs expurgées sur cet appareil.</string>
+    <string name="error_logs_empty_title">Aucun journal d\'erreurs</string>
+    <string name="error_logs_empty_body">Les échecs de synchronisation, veille, Quick Mask et sauvegarde apparaîtront ici sans données sensibles.</string>
+    <string name="error_logs_empty_filtered_title">Aucun journal correspondant</string>
+    <string name="error_logs_empty_filtered_body">Aucune erreur enregistrée ne correspond au filtre sélectionné.</string>
 </resources>

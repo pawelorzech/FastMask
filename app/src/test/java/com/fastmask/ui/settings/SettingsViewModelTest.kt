@@ -62,6 +62,7 @@ class SettingsViewModelTest {
     private val appLockSetting = FakeAppLockSetting(enabled = false)
     private val languageSetting = FakeLanguageSetting(null)
     private var crashReportingSetting = FakeCrashReportingSetting(initial = true)
+    private var localErrorLogSetting = com.fastmask.testutil.FakeLocalErrorLogRepository(initialEnabled = false)
     private var notificationPromptSetting = FakeNotificationPromptSetting()
     private var notificationStatusProvider = FakeNotificationStatusProvider()
     private val widgetSetting = FakeWidgetSetting()
@@ -82,6 +83,7 @@ class SettingsViewModelTest {
             maskExporter = maskExporter,
             analytics = analytics,
             crashReportingSetting = crashReportingSetting,
+            localErrorLogSetting = localErrorLogSetting,
             notificationPromptSetting = notificationPromptSetting,
             notificationStatusProvider = notificationStatusProvider,
             widgetSetting = widgetSetting,
@@ -847,5 +849,32 @@ class SettingsViewModelTest {
 
         assertEquals(listOf(AppLockTimeout.FIVE_MINUTES), appLockSetting.setTimeoutCalls)
         assertEquals(AppLockTimeout.FIVE_MINUTES, vm.uiState.value.appLockTimeout)
+    }
+
+    @Test
+    fun `local error logs defaults off and toggles independently of crash reporting without pro`() = runTest {
+        proRepository.statusFlow.value = ProStatus.FREE
+        crashReportingSetting = FakeCrashReportingSetting(initial = false)
+        localErrorLogSetting = com.fastmask.testutil.FakeLocalErrorLogRepository(initialEnabled = false)
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+
+        assertEquals(false, vm.uiState.value.crashReportingEnabled)
+        assertEquals(false, vm.uiState.value.localErrorLogsEnabled)
+
+        vm.onAction(SettingsAction.ToggleLocalErrorLogs(true))
+        advanceUntilIdle()
+
+        assertEquals(listOf(true), localErrorLogSetting.setEnabledCalls)
+        assertTrue(crashReportingSetting.setCalls.isEmpty())
+        assertEquals(false, vm.uiState.value.crashReportingEnabled)
+        assertEquals(true, vm.uiState.value.localErrorLogsEnabled)
+
+        vm.onAction(SettingsAction.ToggleLocalErrorLogs(false))
+        advanceUntilIdle()
+
+        assertEquals(listOf(true, false), localErrorLogSetting.setEnabledCalls)
+        assertEquals(false, vm.uiState.value.localErrorLogsEnabled)
     }
 }

@@ -61,6 +61,7 @@ fun SettingsScreen(
     onLogout: () -> Unit,
     onSignInFromDemo: () -> Unit,
     onNavigateToPro: (String) -> Unit,
+    onNavigateToErrorLogs: () -> Unit = {},
     focusSection: SettingsSectionFocus? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -179,7 +180,7 @@ fun SettingsScreen(
         focusSection = focusSection,
         onAction = { action ->
             dispatchSettingsAction(
-                action, context, scope, snackbarHostState, onNavigateBack, viewModel::onAction,
+                action, context, scope, snackbarHostState, onNavigateBack, onNavigateToErrorLogs, viewModel::onAction,
             )
         },
     )
@@ -321,6 +322,7 @@ internal fun SettingsContent(
                 appLockEnabled = state.appLockEnabled,
                 appLockTimeout = state.appLockTimeout,
                 crashReportingEnabled = state.crashReportingEnabled,
+                localErrorLogsEnabled = state.localErrorLogsEnabled,
                 exportInFlight = state.exportInFlight,
                 backupInFlight = state.backupRestore.backupInFlight,
                 restoreInFlight = state.backupRestore.restoreInFlight,

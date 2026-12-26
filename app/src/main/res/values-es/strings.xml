@@ -425,4 +425,37 @@
         <item quantity="one">%d máscara eliminada permanentemente</item>
         <item quantity="other">%d máscaras eliminadas permanentemente</item>
     </plurals>
+
+    <!-- Local error logs -->
+    <string name="settings_local_error_logs">Registros de errores locales</string>
+    <string name="settings_local_error_logs_description">Guarda errores censurados de sincronización, vigilancia y máscara rápida solo en este dispositivo. Al desactivarlo se borran los registros.</string>
+    <string name="settings_view_error_logs">Ver registros de errores</string>
+    <string name="settings_view_error_logs_description">Inspeccionar, copiar o enviar diagnósticos censurados</string>
+    <string name="error_logs_title">Registros de errores</string>
+    <string name="error_logs_subtitle">Guardados solo en este dispositivo. Los tokens y direcciones están censurados.</string>
+    <string name="error_logs_filter_all">Todos</string>
+    <string name="error_logs_filter_sync">Sync</string>
+    <string name="error_logs_filter_watch">Vigilancia</string>
+    <string name="error_logs_filter_quick_mask">Quick Mask</string>
+    <string name="error_logs_subsystem_backup">Copia</string>
+    <string name="error_logs_detail_source">Origen:</string>
+    <string name="error_logs_detail_code">Código:</string>
+    <string name="error_logs_detail_message">Detalle:</string>
+    <string name="error_logs_copy">Copiar</string>
+    <string name="error_logs_send_support">Enviar a soporte</string>
+    <string name="error_logs_clear">Borrar</string>
+    <string name="error_logs_copied">Registros de errores copiados</string>
+    <string name="error_logs_no_mail_app_copied">No se encontró ninguna app de correo — registros censurados copiados al portapapeles</string>
+    <string name="error_logs_cleared">Registros de errores borrados</string>
+    <string name="error_logs_support_subject">Registros de errores de FastMask</string>
+    <string name="error_logs_today">Hoy</string>
+    <string name="error_logs_yesterday">Ayer</string>
+    <string name="error_logs_row_expanded">Expandido</string>
+    <string name="error_logs_row_collapsed">Contraído</string>
+    <string name="error_logs_empty_disabled_title">El registro local de errores está desactivado</string>
+    <string name="error_logs_empty_disabled_body">Activa los registros de errores locales en Privacidad para guardar fallos censurados en este dispositivo.</string>
+    <string name="error_logs_empty_title">Aún no hay registros de errores</string>
+    <string name="error_logs_empty_body">Los fallos de sincronización, vigilancia, Quick Mask y copias aparecerán aquí sin datos sensibles.</string>
+    <string name="error_logs_empty_filtered_title">No hay registros coincidentes</string>
+    <string name="error_logs_empty_filtered_body">Ningún error registrado coincide con el filtro seleccionado.</string>
 </resources>

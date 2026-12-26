@@ -426,4 +426,37 @@
     <string name="presentation_text_size_sp">%1$d sp</string>
     <string name="presentation_qr_mailto_toggle">Include mailto:</string>
     <string name="presentation_qr_code_cd">QR code for %1$s</string>
+
+    <!-- Local error logs -->
+    <string name="settings_local_error_logs">Local error logs</string>
+    <string name="settings_local_error_logs_description">Store redacted sync, watch, and Quick Mask errors on this device only. Turning off clears saved logs.</string>
+    <string name="settings_view_error_logs">View error logs</string>
+    <string name="settings_view_error_logs_description">Inspect, copy, or send redacted diagnostics</string>
+    <string name="error_logs_title">Error logs</string>
+    <string name="error_logs_subtitle">Stored on this device only. Tokens and addresses are redacted.</string>
+    <string name="error_logs_filter_all">All</string>
+    <string name="error_logs_filter_sync">Sync</string>
+    <string name="error_logs_filter_watch">Watch</string>
+    <string name="error_logs_filter_quick_mask">Quick Mask</string>
+    <string name="error_logs_subsystem_backup">Backup</string>
+    <string name="error_logs_detail_source">Source:</string>
+    <string name="error_logs_detail_code">Code:</string>
+    <string name="error_logs_detail_message">Detail:</string>
+    <string name="error_logs_copy">Copy</string>
+    <string name="error_logs_send_support">Send to support</string>
+    <string name="error_logs_clear">Clear</string>
+    <string name="error_logs_copied">Error logs copied</string>
+    <string name="error_logs_no_mail_app_copied">No mail app found — redacted logs copied to clipboard</string>
+    <string name="error_logs_cleared">Error logs cleared</string>
+    <string name="error_logs_support_subject">FastMask Error Logs</string>
+    <string name="error_logs_today">Today</string>
+    <string name="error_logs_yesterday">Yesterday</string>
+    <string name="error_logs_row_expanded">Expanded</string>
+    <string name="error_logs_row_collapsed">Collapsed</string>
+    <string name="error_logs_empty_disabled_title">Local error logging is off</string>
+    <string name="error_logs_empty_disabled_body">Turn on Local error logs in Privacy settings to record redacted failures on this device.</string>
+    <string name="error_logs_empty_title">No error logs yet</string>
+    <string name="error_logs_empty_body">Failures from Sync, Watch, Quick Mask, and Backup will appear here with sensitive data redacted.</string>
+    <string name="error_logs_empty_filtered_title">No matching error logs</string>
+    <string name="error_logs_empty_filtered_body">No recorded failures match the selected filter.</string>
 </resources>

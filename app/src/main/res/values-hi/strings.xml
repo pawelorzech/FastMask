@@ -422,4 +422,37 @@
         <item quantity="one">%d मास्क स्थायी रूप से हटाया गया</item>
         <item quantity="other">%d मास्क स्थायी रूप से हटाए गए</item>
     </plurals>
+
+    <!-- Local error logs -->
+    <string name="settings_local_error_logs">स्थानीय त्रुटि लॉग</string>
+    <string name="settings_local_error_logs_description">सिंक, वॉच और क्विक मास्क की संपादित त्रुटियाँ केवल इस डिवाइस पर सहेजें। बंद करने पर सहेजे गए लॉग हट जाते हैं।</string>
+    <string name="settings_view_error_logs">त्रुटि लॉग देखें</string>
+    <string name="settings_view_error_logs_description">संपादित डायग्नोस्टिक्स देखें, कॉपी करें या भेजें</string>
+    <string name="error_logs_title">त्रुटि लॉग</string>
+    <string name="error_logs_subtitle">केवल इस डिवाइस पर सहेजे गए। टोकन और पते हटा दिए गए हैं।</string>
+    <string name="error_logs_filter_all">सभी</string>
+    <string name="error_logs_filter_sync">सिंक</string>
+    <string name="error_logs_filter_watch">वॉच</string>
+    <string name="error_logs_filter_quick_mask">क्विक मास्क</string>
+    <string name="error_logs_subsystem_backup">बैकअप</string>
+    <string name="error_logs_detail_source">स्रोत:</string>
+    <string name="error_logs_detail_code">कोड:</string>
+    <string name="error_logs_detail_message">विवरण:</string>
+    <string name="error_logs_copy">कॉपी</string>
+    <string name="error_logs_send_support">सपोर्ट को भेजें</string>
+    <string name="error_logs_clear">साफ़ करें</string>
+    <string name="error_logs_copied">त्रुटि लॉग कॉपी किए गए</string>
+    <string name="error_logs_no_mail_app_copied">कोई मेल ऐप नहीं मिला — संपादित लॉग क्लिपबोर्ड पर कॉपी किए गए</string>
+    <string name="error_logs_cleared">त्रुटि लॉग साफ़ किए गए</string>
+    <string name="error_logs_support_subject">FastMask त्रुटि लॉग</string>
+    <string name="error_logs_today">आज</string>
+    <string name="error_logs_yesterday">कल</string>
+    <string name="error_logs_row_expanded">विस्तृत</string>
+    <string name="error_logs_row_collapsed">संक्षिप्त</string>
+    <string name="error_logs_empty_disabled_title">स्थानीय त्रुटि लॉगिंग बंद है</string>
+    <string name="error_logs_empty_disabled_body">इस डिवाइस पर संपादित विफलताएँ रिकॉर्ड करने के लिए गोपनीयता सेटिंग्स में स्थानीय त्रुटि लॉग चालू करें।</string>
+    <string name="error_logs_empty_title">अभी कोई त्रुटि लॉग नहीं</string>
+    <string name="error_logs_empty_body">सिंक, वॉच, क्विक मास्क और बैकअप की विफलताएँ संवेदनशील डेटा हटाकर यहाँ दिखाई देंगी।</string>
+    <string name="error_logs_empty_filtered_title">कोई मेल खाने वाला त्रुटि लॉग नहीं</string>
+    <string name="error_logs_empty_filtered_body">चयनित फ़िल्टर से कोई रिकॉर्ड की गई त्रुटि मेल नहीं खाती।</string>
 </resources>

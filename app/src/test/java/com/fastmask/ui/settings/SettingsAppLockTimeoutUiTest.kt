@@ -65,6 +65,7 @@ class SettingsAppLockTimeoutUiTest {
         maskExporter = FakeMaskExporter { File(temp.root, "exports") },
         analytics = FakeMonetizationAnalytics(),
         crashReportingSetting = FakeCrashReportingSetting(initial = true),
+        localErrorLogSetting = com.fastmask.testutil.FakeLocalErrorLogRepository(),
         notificationPromptSetting = FakeNotificationPromptSetting(),
         notificationStatusProvider = FakeNotificationStatusProvider(),
         widgetSetting = FakeWidgetSetting(),

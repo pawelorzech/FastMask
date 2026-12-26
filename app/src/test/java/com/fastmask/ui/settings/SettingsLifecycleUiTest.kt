@@ -71,6 +71,7 @@ class SettingsLifecycleUiTest {
             maskExporter = FakeMaskExporter { File(temp.root, "exports") },
             analytics = FakeMonetizationAnalytics(),
             crashReportingSetting = crashReportingSetting,
+            localErrorLogSetting = com.fastmask.testutil.FakeLocalErrorLogRepository(),
             notificationPromptSetting = FakeNotificationPromptSetting(),
             notificationStatusProvider = FakeNotificationStatusProvider(),
             widgetSetting = FakeWidgetSetting(),

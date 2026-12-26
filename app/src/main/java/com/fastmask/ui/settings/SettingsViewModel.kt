@@ -7,6 +7,7 @@ import com.fastmask.core.QuietWriteFailure
 import com.fastmask.domain.analytics.MonetizationAnalytics
 import com.fastmask.domain.analytics.MonetizationEvent
 import com.fastmask.domain.crash.CrashReportingSetting
+import com.fastmask.domain.diagnostics.LocalErrorLogSetting
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.Language
@@ -63,6 +64,7 @@ class SettingsViewModel @Inject constructor(
     private val maskExporter: MaskExporter,
     private val analytics: MonetizationAnalytics,
     private val crashReportingSetting: CrashReportingSetting,
+    private val localErrorLogSetting: LocalErrorLogSetting,
     private val notificationPromptSetting: NotificationPromptSetting,
     private val notificationStatusProvider: NotificationStatusProvider,
     private val widgetSetting: WidgetSetting,
@@ -84,7 +86,7 @@ class SettingsViewModel @Inject constructor(
         val accent: Accent,
         val appLockEnabled: Boolean?,
         val widgetShowAddresses: Boolean?,
-        val crashReportingEnabled: Boolean?,
+        val privacyToggles: Pair<Boolean?, Boolean?>,
         val selectedLanguage: Language?,
     )
 
@@ -118,7 +120,11 @@ class SettingsViewModel @Inject constructor(
         accentSetting.accent.onStart { emit(Accent.DEFAULT) },
         appLockSetting.appLockEnabled.map<Boolean, Boolean?> { it }.onStart { emit(null) },
         widgetSetting.showAddresses.map<Boolean, Boolean?> { it }.onStart { emit(null) },
-        crashReportingSetting.enabled.map<Boolean, Boolean?> { it }.onStart { emit(null) },
+        combine(
+            crashReportingSetting.enabled.map<Boolean, Boolean?> { it }.onStart { emit(null) },
+            localErrorLogSetting.enabled.map<Boolean, Boolean?> { it }.onStart { emit(null) },
+            ::Pair,
+        ),
         languageSetting.language.onStart { emit(null) },
         ::PreferencesSnapshot,
     )
@@ -164,7 +170,8 @@ class SettingsViewModel @Inject constructor(
             swipeEndToStart = interactions.rowActions.third,
             watchInterval = interactions.watchInterval,
             watchedCount = interactions.watchedCount,
-            crashReportingEnabled = prefs.crashReportingEnabled,
+            crashReportingEnabled = prefs.privacyToggles.first,
+            localErrorLogsEnabled = prefs.privacyToggles.second,
             notificationStatus = local.notificationStatus,
             selectedLanguage = prefs.selectedLanguage,
             showExportConfirmation = local.showExportConfirmation,
@@ -193,6 +200,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsAction.ToggleAppLock -> onAppLockToggled(action.enabled)
             is SettingsAction.SelectAppLockTimeout -> writeSetting { appLockSetting.setAppLockTimeout(action.timeout) }
             is SettingsAction.ToggleCrashReporting -> writeSetting { crashReportingSetting.setEnabled(action.enabled) }
+            is SettingsAction.ToggleLocalErrorLogs -> writeSetting { localErrorLogSetting.setEnabled(action.enabled) }
             SettingsAction.RequestExport -> onExportClick()
             SettingsAction.ConfirmExport -> onExportConfirmed()
             SettingsAction.DismissExportConfirmation -> onExportConfirmationDismissed()

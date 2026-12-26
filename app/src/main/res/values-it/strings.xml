@@ -425,4 +425,37 @@
         <item quantity="one">%d maschera eliminata definitivamente</item>
         <item quantity="other">%d maschere eliminate definitivamente</item>
     </plurals>
+
+    <!-- Local error logs -->
+    <string name="settings_local_error_logs">Log errori locali</string>
+    <string name="settings_local_error_logs_description">Salva solo su questo dispositivo gli errori oscurati di sincronizzazione, monitoraggio e Quick Mask. Disattivando vengono eliminati.</string>
+    <string name="settings_view_error_logs">Visualizza log errori</string>
+    <string name="settings_view_error_logs_description">Esamina, copia o invia la diagnostica oscurata</string>
+    <string name="error_logs_title">Log errori</string>
+    <string name="error_logs_subtitle">Salvati solo su questo dispositivo. Token e indirizzi sono oscurati.</string>
+    <string name="error_logs_filter_all">Tutti</string>
+    <string name="error_logs_filter_sync">Sync</string>
+    <string name="error_logs_filter_watch">Monitor</string>
+    <string name="error_logs_filter_quick_mask">Quick Mask</string>
+    <string name="error_logs_subsystem_backup">Backup</string>
+    <string name="error_logs_detail_source">Origine:</string>
+    <string name="error_logs_detail_code">Codice:</string>
+    <string name="error_logs_detail_message">Dettaglio:</string>
+    <string name="error_logs_copy">Copia</string>
+    <string name="error_logs_send_support">Invia al supporto</string>
+    <string name="error_logs_clear">Cancella</string>
+    <string name="error_logs_copied">Log errori copiati</string>
+    <string name="error_logs_no_mail_app_copied">Nessuna app e-mail trovata — log oscurati copiati negli appunti</string>
+    <string name="error_logs_cleared">Log errori cancellati</string>
+    <string name="error_logs_support_subject">Log errori FastMask</string>
+    <string name="error_logs_today">Oggi</string>
+    <string name="error_logs_yesterday">Ieri</string>
+    <string name="error_logs_row_expanded">Espanso</string>
+    <string name="error_logs_row_collapsed">Compresso</string>
+    <string name="error_logs_empty_disabled_title">La registrazione locale degli errori è disattivata</string>
+    <string name="error_logs_empty_disabled_body">Attiva i log errori locali nelle impostazioni Privacy per registrare gli errori oscurati su questo dispositivo.</string>
+    <string name="error_logs_empty_title">Nessun log errori</string>
+    <string name="error_logs_empty_body">Gli errori di Sync, Monitor, Quick Mask e Backup appariranno qui senza dati sensibili.</string>
+    <string name="error_logs_empty_filtered_title">Nessun log corrispondente</string>
+    <string name="error_logs_empty_filtered_body">Nessun errore registrato corrisponde al filtro selezionato.</string>
 </resources>

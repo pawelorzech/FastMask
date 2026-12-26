@@ -1,6 +1,10 @@
 package com.fastmask.watch
 
 import com.fastmask.core.runSuspendCatching
+import com.fastmask.domain.diagnostics.LocalErrorLogger
+import com.fastmask.domain.diagnostics.LocalErrorLoggingSuppression
+import com.fastmask.domain.diagnostics.LocalErrorSubsystem
+import com.fastmask.domain.diagnostics.NoOpLocalErrorLogger
 import com.fastmask.domain.error.AuthRejectedException
 import com.fastmask.domain.error.RateLimitedException
 import com.fastmask.domain.model.EmailState
@@ -15,6 +19,7 @@ import com.fastmask.domain.repository.WatchedMasksRepository
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -32,6 +37,7 @@ class WatchedMaskSyncEngine @Inject constructor(
     private val appLockSetting: AppLockSetting,
     private val syncScheduler: WatchedMaskSyncScheduler,
     private val alertNotifier: WatchedMaskAlertNotifier,
+    private val localErrorLogger: LocalErrorLogger = NoOpLocalErrorLogger,
 ) {
     private val runMutex = Mutex()
 
@@ -54,7 +60,9 @@ class WatchedMaskSyncEngine @Inject constructor(
             return@withLock WatchSyncOutcome.SUCCESS
         }
 
-        val fetchResult = maskedEmailRepository.getMaskedEmails()
+        val fetchResult = withContext(LocalErrorLoggingSuppression()) {
+            maskedEmailRepository.getMaskedEmails()
+        }
 
         // Refuse stale results if the account switched or signed out while fetching.
         if (!watchedMasksRepository.isCurrentAccount(snapshot.owner, snapshot.generation)) {
@@ -62,6 +70,11 @@ class WatchedMaskSyncEngine @Inject constructor(
         }
 
         val masks = fetchResult.getOrElse { error ->
+            localErrorLogger.record(
+                subsystem = LocalErrorSubsystem.WATCH,
+                source = "Background watch check",
+                throwable = error,
+            )
             return@withLock when (error) {
                 is AuthRejectedException -> WatchSyncOutcome.FAILURE
                 is RateLimitedException -> WatchSyncOutcome.RETRY

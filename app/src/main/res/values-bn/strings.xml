@@ -422,4 +422,37 @@
         <item quantity="one">%dটি মাস্ক স্থায়ীভাবে মোছা হয়েছে</item>
         <item quantity="other">%dটি মাস্ক স্থায়ীভাবে মোছা হয়েছে</item>
     </plurals>
+
+    <!-- Local error logs -->
+    <string name="settings_local_error_logs">স্থানীয় ত্রুটি লগ</string>
+    <string name="settings_local_error_logs_description">শুধুমাত্র এই ডিভাইসে গোপন তথ্য মুছে ফেলা সিঙ্ক, ওয়াচ এবং কুইক মাস্ক ত্রুটি সংরক্ষণ করুন। বন্ধ করলে সংরক্ষিত লগ মুছে যাবে।</string>
+    <string name="settings_view_error_logs">ত্রুটি লগ দেখুন</string>
+    <string name="settings_view_error_logs_description">সম্পাদিত ডায়াগনস্টিকস দেখুন, কপি করুন বা পাঠান</string>
+    <string name="error_logs_title">ত্রুটি লগ</string>
+    <string name="error_logs_subtitle">শুধুমাত্র এই ডিভাইসে সংরক্ষিত। টোকেন এবং ঠিকানা গোপন করা হয়েছে।</string>
+    <string name="error_logs_filter_all">সব</string>
+    <string name="error_logs_filter_sync">সিঙ্ক</string>
+    <string name="error_logs_filter_watch">ওয়াচ</string>
+    <string name="error_logs_filter_quick_mask">কুইক মাস্ক</string>
+    <string name="error_logs_subsystem_backup">ব্যাকআপ</string>
+    <string name="error_logs_detail_source">উৎস:</string>
+    <string name="error_logs_detail_code">কোড:</string>
+    <string name="error_logs_detail_message">বিস্তারিত:</string>
+    <string name="error_logs_copy">কপি</string>
+    <string name="error_logs_send_support">সহায়তায় পাঠান</string>
+    <string name="error_logs_clear">মুছুন</string>
+    <string name="error_logs_copied">ত্রুটি লগ কপি করা হয়েছে</string>
+    <string name="error_logs_no_mail_app_copied">কোনো মেইল অ্যাপ পাওয়া যায়নি — সম্পাদিত লগ ক্লিপবোর্ডে কপি করা হয়েছে</string>
+    <string name="error_logs_cleared">ত্রুটি লগ মুছে ফেলা হয়েছে</string>
+    <string name="error_logs_support_subject">FastMask ত্রুটি লগ</string>
+    <string name="error_logs_today">আজ</string>
+    <string name="error_logs_yesterday">গতকাল</string>
+    <string name="error_logs_row_expanded">বিস্তৃত</string>
+    <string name="error_logs_row_collapsed">সংকুচিত</string>
+    <string name="error_logs_empty_disabled_title">স্থানীয় ত্রুটি লগিং বন্ধ আছে</string>
+    <string name="error_logs_empty_disabled_body">এই ডিভাইসে সম্পাদিত ত্রুটি রেকর্ড করতে গোপনীয়তা সেটিংসে স্থানীয় ত্রুটি লগ চালু করুন।</string>
+    <string name="error_logs_empty_title">এখনও কোনো ত্রুটি লগ নেই</string>
+    <string name="error_logs_empty_body">সিঙ্ক, ওয়াচ, কুইক মাস্ক এবং ব্যাকআপের ত্রুটিগুলো সংবেদনশীল তথ্য মুছে এখানে দেখানো হবে।</string>
+    <string name="error_logs_empty_filtered_title">মিলে যাওয়া কোনো ত্রুটি লগ নেই</string>
+    <string name="error_logs_empty_filtered_body">নির্বাচিত ফিল্টারের সাথে কোনো রেকর্ডকৃত ত্রুটি মেলেনি।</string>
 </resources>

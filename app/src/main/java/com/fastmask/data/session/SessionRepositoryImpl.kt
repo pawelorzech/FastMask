@@ -11,6 +11,8 @@ import com.fastmask.data.local.PinnedMasksStore
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.local.WatchedMasksStore
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
+import com.fastmask.domain.diagnostics.LocalErrorLogRepository
+import com.fastmask.domain.diagnostics.NoOpLocalErrorLogRepository
 import com.fastmask.domain.model.AccountOnboardingState
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.ACCOUNT_OWNER_PREFIX
@@ -47,6 +49,7 @@ class SessionRepositoryImpl @Inject constructor(
     private val watchedMaskAlertNotifier: WatchedMaskAlertNotifier,
     private val widgetSetting: WidgetSetting,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    private val localErrorLogRepository: LocalErrorLogRepository = NoOpLocalErrorLogRepository,
 ) : SessionRepository {
 
     private val mutex = Mutex()
@@ -278,6 +281,7 @@ class SessionRepositoryImpl @Inject constructor(
         _accountGeneration.incrementAndGet()
         exportCache.clear()
         maskCache.clear()
+        runSuspendCatching { localErrorLogRepository.clear() }
         runSuspendCatching { pinnedMasksStore.clear() }
         runSuspendCatching { watchedMasksStore.clear() }
         runSuspendCatching { watchedMaskSyncScheduler.cancel() }

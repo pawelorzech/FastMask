@@ -422,4 +422,37 @@
         <item quantity="one">%d Maske endgültig gelöscht</item>
         <item quantity="other">%d Masken endgültig gelöscht</item>
     </plurals>
+
+    <!-- Local error logs -->
+    <string name="settings_local_error_logs">Lokale Fehlerprotokolle</string>
+    <string name="settings_local_error_logs_description">Speichere geschwärzte Sync-, Watch- und Quick-Mask-Fehler nur auf diesem Gerät. Beim Ausschalten werden gespeicherte Protokolle gelöscht.</string>
+    <string name="settings_view_error_logs">Fehlerprotokolle anzeigen</string>
+    <string name="settings_view_error_logs_description">Geschwärzte Diagnosedaten prüfen, kopieren oder senden</string>
+    <string name="error_logs_title">Fehlerprotokolle</string>
+    <string name="error_logs_subtitle">Nur auf diesem Gerät gespeichert. Token und Adressen sind geschwärzt.</string>
+    <string name="error_logs_filter_all">Alle</string>
+    <string name="error_logs_filter_sync">Sync</string>
+    <string name="error_logs_filter_watch">Watch</string>
+    <string name="error_logs_filter_quick_mask">Quick Mask</string>
+    <string name="error_logs_subsystem_backup">Backup</string>
+    <string name="error_logs_detail_source">Quelle:</string>
+    <string name="error_logs_detail_code">Code:</string>
+    <string name="error_logs_detail_message">Detail:</string>
+    <string name="error_logs_copy">Kopieren</string>
+    <string name="error_logs_send_support">An Support senden</string>
+    <string name="error_logs_clear">Leeren</string>
+    <string name="error_logs_copied">Fehlerprotokolle kopiert</string>
+    <string name="error_logs_no_mail_app_copied">Keine Mail-App gefunden — geschwärzte Protokolle in die Zwischenablage kopiert</string>
+    <string name="error_logs_cleared">Fehlerprotokolle gelöscht</string>
+    <string name="error_logs_support_subject">FastMask-Fehlerprotokolle</string>
+    <string name="error_logs_today">Heute</string>
+    <string name="error_logs_yesterday">Gestern</string>
+    <string name="error_logs_row_expanded">Ausgeklappt</string>
+    <string name="error_logs_row_collapsed">Eingeklappt</string>
+    <string name="error_logs_empty_disabled_title">Lokale Fehlerprotokollierung ist aus</string>
+    <string name="error_logs_empty_disabled_body">Aktiviere lokale Fehlerprotokolle in den Datenschutzeinstellungen, um geschwärzte Fehler auf diesem Gerät aufzuzeichnen.</string>
+    <string name="error_logs_empty_title">Noch keine Fehlerprotokolle</string>
+    <string name="error_logs_empty_body">Fehler aus Sync, Watch, Quick Mask und Backup erscheinen hier mit geschwärzten sensiblen Daten.</string>
+    <string name="error_logs_empty_filtered_title">Keine passenden Fehlerprotokolle</string>
+    <string name="error_logs_empty_filtered_body">Keine aufgezeichneten Fehler entsprechen dem ausgewählten Filter.</string>
 </resources>

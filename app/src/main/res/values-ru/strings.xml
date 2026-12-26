@@ -448,4 +448,37 @@
         <item quantity="many">%d масок удалено навсегда</item>
         <item quantity="other">%d маски удалено навсегда</item>
     </plurals>
+
+    <!-- Local error logs -->
+    <string name="settings_local_error_logs">Локальные журналы ошибок</string>
+    <string name="settings_local_error_logs_description">Сохранять обезличенные ошибки синхронизации, отслеживания и Quick Mask только на этом устройстве. Отключение удаляет журналы.</string>
+    <string name="settings_view_error_logs">Просмотр журналов ошибок</string>
+    <string name="settings_view_error_logs_description">Просмотр, копирование и отправка обезличенной диагностики</string>
+    <string name="error_logs_title">Журналы ошибок</string>
+    <string name="error_logs_subtitle">Хранятся только на этом устройстве. Токены и адреса скрыты.</string>
+    <string name="error_logs_filter_all">Все</string>
+    <string name="error_logs_filter_sync">Синхр.</string>
+    <string name="error_logs_filter_watch">Слежение</string>
+    <string name="error_logs_filter_quick_mask">Quick Mask</string>
+    <string name="error_logs_subsystem_backup">Резервная копия</string>
+    <string name="error_logs_detail_source">Источник:</string>
+    <string name="error_logs_detail_code">Код:</string>
+    <string name="error_logs_detail_message">Детали:</string>
+    <string name="error_logs_copy">Копировать</string>
+    <string name="error_logs_send_support">Отправить в поддержку</string>
+    <string name="error_logs_clear">Очистить</string>
+    <string name="error_logs_copied">Журналы ошибок скопированы</string>
+    <string name="error_logs_no_mail_app_copied">Почтовое приложение не найдено — обезличенные журналы скопированы в буфер обмена</string>
+    <string name="error_logs_cleared">Журналы ошибок очищены</string>
+    <string name="error_logs_support_subject">Журналы ошибок FastMask</string>
+    <string name="error_logs_today">Сегодня</string>
+    <string name="error_logs_yesterday">Вчера</string>
+    <string name="error_logs_row_expanded">Развёрнуто</string>
+    <string name="error_logs_row_collapsed">Свёрнуто</string>
+    <string name="error_logs_empty_disabled_title">Локальная запись ошибок отключена</string>
+    <string name="error_logs_empty_disabled_body">Включите локальные журналы ошибок в настройках приватности, чтобы записывать обезличенные сбои на устройстве.</string>
+    <string name="error_logs_empty_title">Журналов ошибок пока нет</string>
+    <string name="error_logs_empty_body">Сбои синхронизации, слежения, Quick Mask и резервного копирования появятся здесь без личных данных.</string>
+    <string name="error_logs_empty_filtered_title">Нет подходящих записей</string>
+    <string name="error_logs_empty_filtered_body">Нет записанных ошибок, соответствующих выбранному фильтру.</string>
 </resources>

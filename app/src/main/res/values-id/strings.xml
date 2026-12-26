@@ -409,4 +409,37 @@
     <plurals name="list_bulk_destroyed_snackbar">
         <item quantity="other">%d topeng dihapus permanen</item>
     </plurals>
+
+    <!-- Local error logs -->
+    <string name="settings_local_error_logs">Log kesalahan lokal</string>
+    <string name="settings_local_error_logs_description">Simpan kesalahan sinkronisasi, pantauan, dan Quick Mask yang telah disunting hanya di perangkat ini. Mematikannya menghapus log tersimpan.</string>
+    <string name="settings_view_error_logs">Lihat log kesalahan</string>
+    <string name="settings_view_error_logs_description">Periksa, salin, atau kirim diagnostik yang disunting</string>
+    <string name="error_logs_title">Log kesalahan</string>
+    <string name="error_logs_subtitle">Hanya disimpan di perangkat ini. Token dan alamat disunting.</string>
+    <string name="error_logs_filter_all">Semua</string>
+    <string name="error_logs_filter_sync">Sinkron</string>
+    <string name="error_logs_filter_watch">Pantau</string>
+    <string name="error_logs_filter_quick_mask">Quick Mask</string>
+    <string name="error_logs_subsystem_backup">Cadangan</string>
+    <string name="error_logs_detail_source">Sumber:</string>
+    <string name="error_logs_detail_code">Kode:</string>
+    <string name="error_logs_detail_message">Detail:</string>
+    <string name="error_logs_copy">Salin</string>
+    <string name="error_logs_send_support">Kirim ke dukungan</string>
+    <string name="error_logs_clear">Hapus</string>
+    <string name="error_logs_copied">Log kesalahan disalin</string>
+    <string name="error_logs_no_mail_app_copied">Tidak ada aplikasi email — log tersunting disalin ke papan klip</string>
+    <string name="error_logs_cleared">Log kesalahan dihapus</string>
+    <string name="error_logs_support_subject">Log Kesalahan FastMask</string>
+    <string name="error_logs_today">Hari ini</string>
+    <string name="error_logs_yesterday">Kemarin</string>
+    <string name="error_logs_row_expanded">Diperluas</string>
+    <string name="error_logs_row_collapsed">Diciutkan</string>
+    <string name="error_logs_empty_disabled_title">Pencatatan kesalahan lokal mati</string>
+    <string name="error_logs_empty_disabled_body">Aktifkan Log kesalahan lokal di pengaturan Privasi untuk mencatat kegagalan tersunting di perangkat ini.</string>
+    <string name="error_logs_empty_title">Belum ada log kesalahan</string>
+    <string name="error_logs_empty_body">Kegagalan dari Sinkron, Pantau, Quick Mask, dan Cadangan akan muncul di sini tanpa data sensitif.</string>
+    <string name="error_logs_empty_filtered_title">Tidak ada log yang cocok</string>
+    <string name="error_logs_empty_filtered_body">Tidak ada kegagalan tercatat yang cocok dengan filter yang dipilih.</string>
 </resources>

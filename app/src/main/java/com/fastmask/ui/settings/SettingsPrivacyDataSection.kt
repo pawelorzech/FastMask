@@ -2,8 +2,10 @@ package com.fastmask.ui.settings
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.outlined.Article
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Icon
@@ -25,6 +27,7 @@ internal fun SettingsPrivacyDataSection(
     appLockEnabled: Boolean?,
     appLockTimeout: AppLockTimeout,
     crashReportingEnabled: Boolean?,
+    localErrorLogsEnabled: Boolean?,
     exportInFlight: Boolean,
     backupInFlight: Boolean,
     restoreInFlight: Boolean,
@@ -107,6 +110,30 @@ internal fun SettingsPrivacyDataSection(
                 leading = { Icon(Icons.Outlined.BugReport, contentDescription = null) },
                 checked = crashReportingEnabled,
                 onCheckedChange = { onAction(SettingsAction.ToggleCrashReporting(it)) },
+            )
+        }
+        add { index, count ->
+            // Not gated on Pro: local diagnostic logging is available to every user.
+            SettingsToggleRow(
+                index = index,
+                count = count,
+                label = stringResource(R.string.settings_local_error_logs),
+                supporting = stringResource(R.string.settings_local_error_logs_description),
+                leading = { Icon(Icons.Outlined.Article, contentDescription = null) },
+                checked = localErrorLogsEnabled,
+                onCheckedChange = { onAction(SettingsAction.ToggleLocalErrorLogs(it)) },
+            )
+        }
+        add { index, count ->
+            // Not gated on Pro: every user can inspect, share, or clear local error logs.
+            SettingsRow(
+                index = index,
+                count = count,
+                label = stringResource(R.string.settings_view_error_logs),
+                supporting = stringResource(R.string.settings_view_error_logs_description),
+                leading = { Icon(Icons.Outlined.ReceiptLong, contentDescription = null) },
+                trailing = { ChevronIcon() },
+                onClick = { onAction(SettingsAction.OpenErrorLogs) },
             )
         }
     }

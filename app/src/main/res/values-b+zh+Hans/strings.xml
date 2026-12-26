@@ -409,4 +409,37 @@
     <plurals name="list_bulk_destroyed_snackbar">
         <item quantity="other">已永久删除 %d 个掩码</item>
     </plurals>
+
+    <!-- Local error logs -->
+    <string name="settings_local_error_logs">本地错误日志</string>
+    <string name="settings_local_error_logs_description">仅在此设备上保存已脱敏的同步、监控和快捷掩码错误。关闭时会清除已保存的日志。</string>
+    <string name="settings_view_error_logs">查看错误日志</string>
+    <string name="settings_view_error_logs_description">查看、复制或发送已脱敏的诊断信息</string>
+    <string name="error_logs_title">错误日志</string>
+    <string name="error_logs_subtitle">仅存储在此设备上。令牌和地址均已脱敏。</string>
+    <string name="error_logs_filter_all">全部</string>
+    <string name="error_logs_filter_sync">同步</string>
+    <string name="error_logs_filter_watch">监控</string>
+    <string name="error_logs_filter_quick_mask">快捷掩码</string>
+    <string name="error_logs_subsystem_backup">备份</string>
+    <string name="error_logs_detail_source">来源：</string>
+    <string name="error_logs_detail_code">代码：</string>
+    <string name="error_logs_detail_message">详情：</string>
+    <string name="error_logs_copy">复制</string>
+    <string name="error_logs_send_support">发送给支持</string>
+    <string name="error_logs_clear">清除</string>
+    <string name="error_logs_copied">已复制错误日志</string>
+    <string name="error_logs_no_mail_app_copied">未找到邮件应用 — 已将脱敏日志复制到剪贴板</string>
+    <string name="error_logs_cleared">已清除错误日志</string>
+    <string name="error_logs_support_subject">FastMask 错误日志</string>
+    <string name="error_logs_today">今天</string>
+    <string name="error_logs_yesterday">昨天</string>
+    <string name="error_logs_row_expanded">已展开</string>
+    <string name="error_logs_row_collapsed">已折叠</string>
+    <string name="error_logs_empty_disabled_title">本地错误日志已关闭</string>
+    <string name="error_logs_empty_disabled_body">在隐私设置中开启本地错误日志，以在此设备上记录已脱敏的错误。</string>
+    <string name="error_logs_empty_title">暂无错误日志</string>
+    <string name="error_logs_empty_body">同步、监控、快捷掩码和备份的错误会在脱敏后显示在这里。</string>
+    <string name="error_logs_empty_filtered_title">没有匹配的错误日志</string>
+    <string name="error_logs_empty_filtered_body">没有与所选筛选条件匹配的错误记录。</string>
 </resources>

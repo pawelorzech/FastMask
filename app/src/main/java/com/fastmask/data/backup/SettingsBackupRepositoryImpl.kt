@@ -8,6 +8,9 @@ import com.fastmask.data.api.JmapApi
 import com.fastmask.data.local.PinnedMasksStore
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.local.WatchedMasksStore
+import com.fastmask.domain.diagnostics.LocalErrorLogger
+import com.fastmask.domain.diagnostics.LocalErrorSubsystem
+import com.fastmask.domain.diagnostics.NoOpLocalErrorLogger
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.BackupDecryptResult
 import com.fastmask.domain.model.BackupRestoreResult
@@ -57,6 +60,7 @@ class SettingsBackupRepositoryImpl internal constructor(
     private val crypto: SettingsBackupCrypto,
     private val nowEpochMs: () -> Long,
     private val resolveAccountId: suspend (String) -> String?,
+    private val localErrorLogger: LocalErrorLogger = NoOpLocalErrorLogger,
 ) : SettingsBackupRepository {
 
     @Inject
@@ -76,6 +80,7 @@ class SettingsBackupRepositoryImpl internal constructor(
         watchedMaskSyncScheduler: WatchedMaskSyncScheduler,
         @IoDispatcher ioDispatcher: CoroutineDispatcher,
         @DefaultDispatcher defaultDispatcher: CoroutineDispatcher,
+        localErrorLogger: LocalErrorLogger,
     ) : this(
         accentSetting = accentSetting,
         maskSortSetting = maskSortSetting,
@@ -94,6 +99,7 @@ class SettingsBackupRepositoryImpl internal constructor(
         crypto = SettingsBackupCrypto(),
         nowEpochMs = System::currentTimeMillis,
         resolveAccountId = { token -> jmapApi.getAccountId(token).getOrNull() },
+        localErrorLogger = localErrorLogger,
     )
 
     override suspend fun createEncryptedBackup(passphrase: CharArray): Result<ByteArray> {
@@ -155,6 +161,12 @@ class SettingsBackupRepositoryImpl internal constructor(
                     val serialized = SettingsBackupSerializer.encode(payload)
                     crypto.encrypt(serialized, passphrase)
                 }
+            }.onFailure { error ->
+                localErrorLogger.record(
+                    subsystem = LocalErrorSubsystem.BACKUP,
+                    source = "Encrypted backup creation",
+                    throwable = error,
+                )
             }
         } finally {
             passphrase.fill('\u0000')
@@ -170,17 +182,41 @@ class SettingsBackupRepositoryImpl internal constructor(
                 withContext(defaultDispatcher) {
                     crypto.decrypt(bytes, passphrase)
                 }
-            } catch (_: WrongBackupPassphraseException) {
+            } catch (error: WrongBackupPassphraseException) {
+                localErrorLogger.record(
+                    subsystem = LocalErrorSubsystem.BACKUP,
+                    source = "Encrypted backup decryption",
+                    throwable = error,
+                    messageOverride = "Wrong backup passphrase",
+                )
                 return BackupDecryptResult.WrongPassphrase
-            } catch (_: InvalidBackupEnvelopeException) {
+            } catch (error: InvalidBackupEnvelopeException) {
+                localErrorLogger.record(
+                    subsystem = LocalErrorSubsystem.BACKUP,
+                    source = "Encrypted backup decryption",
+                    throwable = error,
+                    messageOverride = "Invalid backup format",
+                )
                 return BackupDecryptResult.InvalidFormat
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                localErrorLogger.record(
+                    subsystem = LocalErrorSubsystem.BACKUP,
+                    source = "Encrypted backup decryption",
+                    throwable = error,
+                    messageOverride = "Backup decryption failed",
+                )
                 return BackupDecryptResult.InvalidFormat
             }
 
             val payload = try {
                 SettingsBackupSerializer.decode(plaintext)
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                localErrorLogger.record(
+                    subsystem = LocalErrorSubsystem.BACKUP,
+                    source = "Encrypted backup decode",
+                    throwable = error,
+                    messageOverride = "Invalid backup payload",
+                )
                 return BackupDecryptResult.InvalidFormat
             } finally {
                 plaintext.fill(0)
@@ -397,7 +433,17 @@ class SettingsBackupRepositoryImpl internal constructor(
             outcome = guardedOutcome ?: BackupRestoreResult.NotSignedIn
         }
 
-        return if (applied.isSuccess) outcome else BackupRestoreResult.Failed
+        return if (applied.isSuccess) {
+            outcome
+        } else {
+            localErrorLogger.record(
+                subsystem = LocalErrorSubsystem.BACKUP,
+                source = "Encrypted backup restore",
+                throwable = applied.exceptionOrNull(),
+                messageOverride = "Failed to apply restored settings",
+            )
+            BackupRestoreResult.Failed
+        }
     }
 
     /** The key the pin and watch repositories store under: the bound account, else the token. */

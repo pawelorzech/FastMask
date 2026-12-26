@@ -11,6 +11,9 @@ import com.fastmask.core.runSuspendCatching
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.core.IoDispatcher
+import com.fastmask.domain.diagnostics.LocalErrorLogger
+import com.fastmask.domain.diagnostics.LocalErrorSubsystem
+import com.fastmask.domain.diagnostics.NoOpLocalErrorLogger
 import com.fastmask.domain.error.AuthRejectedException
 import com.fastmask.domain.repository.NotificationPromptSetting
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -72,6 +75,7 @@ class QuickMaskRunner internal constructor(
     private val nonceStore: QuickMaskNonceStore = QuickMaskHandoffNonces,
     private val notificationPromptSetting: NotificationPromptSetting? = null,
     private val sdkInt: Int = Build.VERSION.SDK_INT,
+    private val localErrorLogger: LocalErrorLogger = NoOpLocalErrorLogger,
 ) {
     @Inject
     constructor(
@@ -81,6 +85,7 @@ class QuickMaskRunner internal constructor(
         @IoDispatcher dispatcher: CoroutineDispatcher,
         nonceStore: QuickMaskNonceStore,
         notificationPromptSetting: NotificationPromptSetting,
+        localErrorLogger: LocalErrorLogger,
     ) : this(
         context = context,
         quickMaskCreator = quickMaskCreator,
@@ -89,6 +94,7 @@ class QuickMaskRunner internal constructor(
         nonceStore = nonceStore,
         notificationPromptSetting = notificationPromptSetting,
         sdkInt = Build.VERSION.SDK_INT,
+        localErrorLogger = localErrorLogger,
     )
 
     /**
@@ -386,6 +392,11 @@ class QuickMaskRunner internal constructor(
                 throw cancellation
             } catch (throwable: Throwable) {
                 if (BuildConfig.DEBUG) Log.w(TAG, "undo failed", throwable)
+                localErrorLogger.recordAsync(
+                    subsystem = LocalErrorSubsystem.QUICK_MASK,
+                    source = "Quick Mask undo",
+                    throwable = throwable,
+                )
                 UndoOutcome.FAILED
             }
             if (outcome != UndoOutcome.DONE) unlatchUndone(id)
@@ -427,6 +438,11 @@ class QuickMaskRunner internal constructor(
                 throw cancellation
             } catch (throwable: Throwable) {
                 if (BuildConfig.DEBUG) Log.w(TAG, "label failed", throwable)
+                localErrorLogger.recordAsync(
+                    subsystem = LocalErrorSubsystem.QUICK_MASK,
+                    source = "Quick Mask label",
+                    throwable = throwable,
+                )
                 LabelOutcome.FAILED
             }
             publishCreatedIfNotUndone(id) {
@@ -439,6 +455,11 @@ class QuickMaskRunner internal constructor(
         withContext(Dispatchers.Main) {
             val opened = runCatching { handOff.open(target) }.getOrElse { throwable ->
                 if (BuildConfig.DEBUG) Log.w(TAG, "could not open the app", throwable)
+                localErrorLogger.recordAsync(
+                    subsystem = LocalErrorSubsystem.QUICK_MASK,
+                    source = "Quick Mask app handoff",
+                    throwable = throwable,
+                )
                 false
             }
             if (!opened) {
@@ -455,6 +476,11 @@ class QuickMaskRunner internal constructor(
     }
 
     private fun notifyFailure(throwable: Throwable?): Int {
+        localErrorLogger.recordAsync(
+            subsystem = LocalErrorSubsystem.QUICK_MASK,
+            source = "Quick Mask action",
+            throwable = throwable,
+        )
         // A timed-out create may still have landed on Fastmail: a plain Retry could make a second mask.
         val unconfirmed = throwable is InterruptedIOException
         val messageRes = if (unconfirmed) {

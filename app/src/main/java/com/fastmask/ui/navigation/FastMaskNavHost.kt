@@ -24,6 +24,7 @@ import com.fastmask.ui.detail.MaskedEmailDetailScreen
 import com.fastmask.ui.detail.consumeRotationNotice
 import com.fastmask.ui.detail.pendingRotationNotice
 import com.fastmask.ui.detail.postRotationNotice
+import com.fastmask.ui.errorlogs.ErrorLogsScreen
 import com.fastmask.ui.list.ListResult
 import com.fastmask.ui.list.MaskedEmailListScreen
 import com.fastmask.ui.list.consumeListResult
@@ -316,7 +317,18 @@ fun FastMaskNavHost(
                 onNavigateToPro = { source ->
                     navController.navigate(NavRoutes.pro(source)) { launchSingleTop = true }
                 },
+                onNavigateToErrorLogs = {
+                    navController.navigate(NavRoutes.ERROR_LOGS) { launchSingleTop = true }
+                },
                 focusSection = focusSection,
+            )
+        }
+
+        appScreen(route = NavRoutes.ERROR_LOGS, layerRoles = layerRoles) {
+            ErrorLogsScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
             )
         }
 

@@ -30,6 +30,7 @@ object NavRoutes {
     const val CREATE_EMAIL = "create_email?$ARG_FOR_DOMAIN={$ARG_FOR_DOMAIN}&$ARG_EXPAND_CUSTOM={$ARG_EXPAND_CUSTOM}"
     const val EMAIL_DETAIL = "email_detail/{$ARG_EMAIL_ID}"
     const val SETTINGS = "settings?$ARG_SETTINGS_SECTION={$ARG_SETTINGS_SECTION}"
+    const val ERROR_LOGS = "error_logs"
     const val PRO = "pro?$ARG_SOURCE={$ARG_SOURCE}"
 
     fun login(modal: Boolean = false): String = "login?$ARG_LOGIN_MODAL=$modal"

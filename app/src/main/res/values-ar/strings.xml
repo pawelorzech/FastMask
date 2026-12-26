@@ -474,4 +474,37 @@
         <item quantity="many">تم حذف %d قناعًا نهائيًا</item>
         <item quantity="other">تم حذف %d قناع نهائيًا</item>
     </plurals>
+
+    <!-- Local error logs -->
+    <string name="settings_local_error_logs">سجلات الأخطاء المحلية</string>
+    <string name="settings_local_error_logs_description">احفظ أخطاء المزامنة والمراقبة والقناع السريع المنقّحة على هذا الجهاز فقط. إيقاف التشغيل يمسح السجلات المحفوظة.</string>
+    <string name="settings_view_error_logs">عرض سجلات الأخطاء</string>
+    <string name="settings_view_error_logs_description">فحص التشخيصات المنقّحة أو نسخها أو إرسالها</string>
+    <string name="error_logs_title">سجلات الأخطاء</string>
+    <string name="error_logs_subtitle">مخزّنة على هذا الجهاز فقط. يتم حجب الرموز والعناوين.</string>
+    <string name="error_logs_filter_all">الكل</string>
+    <string name="error_logs_filter_sync">المزامنة</string>
+    <string name="error_logs_filter_watch">المراقبة</string>
+    <string name="error_logs_filter_quick_mask">القناع السريع</string>
+    <string name="error_logs_subsystem_backup">النسخ الاحتياطي</string>
+    <string name="error_logs_detail_source">المصدر:</string>
+    <string name="error_logs_detail_code">الرمز:</string>
+    <string name="error_logs_detail_message">التفاصيل:</string>
+    <string name="error_logs_copy">نسخ</string>
+    <string name="error_logs_send_support">إرسال إلى الدعم</string>
+    <string name="error_logs_clear">مسح</string>
+    <string name="error_logs_copied">تم نسخ سجلات الأخطاء</string>
+    <string name="error_logs_no_mail_app_copied">لم يتم العثور على تطبيق بريد — تم نسخ السجلات المنقّحة إلى الحافظة</string>
+    <string name="error_logs_cleared">تم مسح سجلات الأخطاء</string>
+    <string name="error_logs_support_subject">سجلات أخطاء FastMask</string>
+    <string name="error_logs_today">اليوم</string>
+    <string name="error_logs_yesterday">أمس</string>
+    <string name="error_logs_row_expanded">موسّع</string>
+    <string name="error_logs_row_collapsed">مطوي</string>
+    <string name="error_logs_empty_disabled_title">تسجيل الأخطاء المحلي متوقف</string>
+    <string name="error_logs_empty_disabled_body">فعّل سجلات الأخطاء المحلية في إعدادات الخصوصية لتسجيل الأخطاء المنقّحة على هذا الجهاز.</string>
+    <string name="error_logs_empty_title">لا توجد سجلات أخطاء بعد</string>
+    <string name="error_logs_empty_body">ستظهر أخطاء المزامنة والمراقبة والقناع السريع والنسخ الاحتياطي هنا بعد حجب البيانات الحساسة.</string>
+    <string name="error_logs_empty_filtered_title">لا توجد سجلات أخطاء مطابقة</string>
+    <string name="error_logs_empty_filtered_body">لا توجد أخطاء مسجلة تطابق الفلتر المحدد.</string>
 </resources>

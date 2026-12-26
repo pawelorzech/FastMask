@@ -409,4 +409,37 @@
     <plurals name="list_bulk_destroyed_snackbar">
         <item quantity="other">%d 件のマスクを完全に削除しました</item>
     </plurals>
+
+    <!-- Local error logs -->
+    <string name="settings_local_error_logs">ローカルエラーログ</string>
+    <string name="settings_local_error_logs_description">マスク処理済みの同期・監視・クイックマスクのエラーをこの端末のみに保存します。オフにすると保存済みログを削除します。</string>
+    <string name="settings_view_error_logs">エラーログを表示</string>
+    <string name="settings_view_error_logs_description">マスク済みの診断ログを確認・コピー・送信</string>
+    <string name="error_logs_title">エラーログ</string>
+    <string name="error_logs_subtitle">この端末のみに保存されます。トークンとアドレスは伏せられます。</string>
+    <string name="error_logs_filter_all">すべて</string>
+    <string name="error_logs_filter_sync">同期</string>
+    <string name="error_logs_filter_watch">監視</string>
+    <string name="error_logs_filter_quick_mask">Quick Mask</string>
+    <string name="error_logs_subsystem_backup">バックアップ</string>
+    <string name="error_logs_detail_source">発生元:</string>
+    <string name="error_logs_detail_code">コード:</string>
+    <string name="error_logs_detail_message">詳細:</string>
+    <string name="error_logs_copy">コピー</string>
+    <string name="error_logs_send_support">サポートに送信</string>
+    <string name="error_logs_clear">消去</string>
+    <string name="error_logs_copied">エラーログをコピーしました</string>
+    <string name="error_logs_no_mail_app_copied">メールアプリが見つかりません — マスク済みログをクリップボードにコピーしました</string>
+    <string name="error_logs_cleared">エラーログを消去しました</string>
+    <string name="error_logs_support_subject">FastMask エラーログ</string>
+    <string name="error_logs_today">今日</string>
+    <string name="error_logs_yesterday">昨日</string>
+    <string name="error_logs_row_expanded">展開済み</string>
+    <string name="error_logs_row_collapsed">折りたたみ済み</string>
+    <string name="error_logs_empty_disabled_title">ローカルエラーログはオフです</string>
+    <string name="error_logs_empty_disabled_body">プライバシー設定でローカルエラーログをオンにすると、この端末にマスク済みエラーを記録できます。</string>
+    <string name="error_logs_empty_title">エラーログはまだありません</string>
+    <string name="error_logs_empty_body">同期・監視・Quick Mask・バックアップのエラーは機密情報を伏せてここに表示されます。</string>
+    <string name="error_logs_empty_filtered_title">一致するエラーログがありません</string>
+    <string name="error_logs_empty_filtered_body">選択したフィルターに一致するエラー記録はありません。</string>
 </resources>

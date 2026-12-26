@@ -448,4 +448,37 @@
         <item quantity="many">%d масок видалено назавжди</item>
         <item quantity="other">%d маски видалено назавжди</item>
     </plurals>
+
+    <!-- Local error logs -->
+    <string name="settings_local_error_logs">Локальні журнали помилок</string>
+    <string name="settings_local_error_logs_description">Зберігайте знеособлені помилки синхронізації, відстеження та Quick Mask лише на цьому пристрої. Вимкнення видаляє журнали.</string>
+    <string name="settings_view_error_logs">Переглянути журнали помилок</string>
+    <string name="settings_view_error_logs_description">Переглядайте, копіюйте або надсилайте знеособлену діагностику</string>
+    <string name="error_logs_title">Журнали помилок</string>
+    <string name="error_logs_subtitle">Зберігаються лише на цьому пристрої. Токени й адреси приховано.</string>
+    <string name="error_logs_filter_all">Усі</string>
+    <string name="error_logs_filter_sync">Синхр.</string>
+    <string name="error_logs_filter_watch">Стеження</string>
+    <string name="error_logs_filter_quick_mask">Quick Mask</string>
+    <string name="error_logs_subsystem_backup">Резервна копія</string>
+    <string name="error_logs_detail_source">Джерело:</string>
+    <string name="error_logs_detail_code">Код:</string>
+    <string name="error_logs_detail_message">Деталі:</string>
+    <string name="error_logs_copy">Копіювати</string>
+    <string name="error_logs_send_support">Надіслати в підтримку</string>
+    <string name="error_logs_clear">Очистити</string>
+    <string name="error_logs_copied">Журнали помилок скопійовано</string>
+    <string name="error_logs_no_mail_app_copied">Поштовий додаток не знайдено — знеособлені журнали скопійовано в буфер обміну</string>
+    <string name="error_logs_cleared">Журнали помилок очищено</string>
+    <string name="error_logs_support_subject">Журнали помилок FastMask</string>
+    <string name="error_logs_today">Сьогодні</string>
+    <string name="error_logs_yesterday">Учора</string>
+    <string name="error_logs_row_expanded">Розгорнуто</string>
+    <string name="error_logs_row_collapsed">Згорнуто</string>
+    <string name="error_logs_empty_disabled_title">Локальний запис помилок вимкнено</string>
+    <string name="error_logs_empty_disabled_body">Увімкніть локальні журнали помилок у налаштуваннях приватності, щоб записувати знеособлені збої на пристрої.</string>
+    <string name="error_logs_empty_title">Журналів помилок ще немає</string>
+    <string name="error_logs_empty_body">Збої синхронізації, стеження, Quick Mask і резервного копіювання з\'являться тут без чутливих даних.</string>
+    <string name="error_logs_empty_filtered_title">Немає відповідних записів</string>
+    <string name="error_logs_empty_filtered_body">Жодна записана помилка не відповідає вибраному фільтру.</string>
 </resources>

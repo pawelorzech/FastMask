@@ -3,6 +3,7 @@
   Inert while android:allowBackup="false" (see AndroidManifest), kept as the
   safety net if that flag is ever flipped back. Mirrors backup_rules.xml: the
   token was never the only copy of the account's data on disk.
+  Local diagnostic error logs live in noBackupFilesDir, excluded automatically.
 -->
 <data-extraction-rules>
     <cloud-backup>

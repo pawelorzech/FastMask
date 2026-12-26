@@ -11,6 +11,10 @@ import com.fastmask.core.IoDispatcher
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.core.sha256Hex
 import com.fastmask.data.local.TokenStorage
+import com.fastmask.domain.diagnostics.LocalErrorLogger
+import com.fastmask.domain.diagnostics.LocalErrorLoggingSuppression
+import com.fastmask.domain.diagnostics.LocalErrorSubsystem
+import com.fastmask.domain.diagnostics.NoOpLocalErrorLogger
 import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.CachedMasks
@@ -35,6 +39,7 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.coroutineContext
 
 /**
  * Every method runs on the injected IO dispatcher: Retrofit resumes a suspend call
@@ -56,6 +61,7 @@ class MaskedEmailRepositoryImpl @Inject constructor(
     @ApplicationScope private val appScope: CoroutineScope,
     private val reviewTrigger: ReviewTrigger,
     private val sessionRepository: SessionRepository,
+    private val localErrorLogger: LocalErrorLogger = NoOpLocalErrorLogger,
 ) : MaskedEmailRepository {
 
     private val _changes = MutableSharedFlow<MaskedEmailChange>(
@@ -116,9 +122,18 @@ class MaskedEmailRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getMaskedEmails(): Result<List<MaskedEmail>> = withContext(ioDispatcher) {
+        val suppressSyncLog = coroutineContext[LocalErrorLoggingSuppression] != null
         withToken { token ->
             cache.refreshWithState(owner = cacheOwner(token)) { current ->
                 syncMasks(token, current)
+            }
+        }.onFailure { error ->
+            if (!suppressSyncLog) {
+                localErrorLogger.record(
+                    subsystem = LocalErrorSubsystem.SYNC,
+                    source = "Mask list sync",
+                    throwable = error,
+                )
             }
         }
     }
@@ -223,8 +238,9 @@ class MaskedEmailRepositoryImpl @Inject constructor(
     private fun cacheOwner(token: String): String =
         sessionRepository.accountOwnerFor(token) ?: token.sha256Hex()
 
-    override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> =
-        mutation(changeOf = { MaskedEmailChange.Upserted(it) }) {
+    override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> {
+        val suppressSyncLog = coroutineContext[LocalErrorLoggingSuppression] != null
+        return mutation(changeOf = { MaskedEmailChange.Upserted(it) }) {
             withToken { token ->
                 val create = params.normalized().getOrElse { return@withToken Result.failure(it) }
                 jmapApi.createMaskedEmail(token, create)
@@ -235,22 +251,44 @@ class MaskedEmailRepositoryImpl @Inject constructor(
                             runSuspendCatching { reviewTrigger.onMaskCreated() }
                         }
                     }
+                    .onFailure { error ->
+                        if (!suppressSyncLog) {
+                            localErrorLogger.record(
+                                subsystem = LocalErrorSubsystem.SYNC,
+                                source = "Create masked email",
+                                throwable = error,
+                            )
+                        }
+                    }
             }
         }
+    }
 
     override suspend fun updateMaskedEmail(
         id: String,
         params: UpdateMaskedEmailParams,
-    ): Result<MaskedEmail?> = mutation(changeOf = ::updateChange) {
-        withToken { token ->
-            val normalized = params.normalized().getOrElse { return@withToken Result.failure(it) }
-            jmapApi.updateMaskedEmail(token, id, normalized)
-                .map { it?.toDomain() }
-                .onSuccess { updated ->
-                    if (updated != null) {
-                        cache.upsert(cacheOwner(token), updated)
+    ): Result<MaskedEmail?> {
+        val suppressSyncLog = coroutineContext[LocalErrorLoggingSuppression] != null
+        return mutation(changeOf = ::updateChange) {
+            withToken { token ->
+                val normalized = params.normalized().getOrElse { return@withToken Result.failure(it) }
+                jmapApi.updateMaskedEmail(token, id, normalized)
+                    .map { it?.toDomain() }
+                    .onSuccess { updated ->
+                        if (updated != null) {
+                            cache.upsert(cacheOwner(token), updated)
+                        }
                     }
-                }
+                    .onFailure { error ->
+                        if (!suppressSyncLog) {
+                            localErrorLogger.record(
+                                subsystem = LocalErrorSubsystem.SYNC,
+                                source = "Update masked email",
+                                throwable = error,
+                            )
+                        }
+                    }
+            }
         }
     }
 

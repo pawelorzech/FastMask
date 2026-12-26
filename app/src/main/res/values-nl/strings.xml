@@ -422,4 +422,37 @@
         <item quantity="one">%d masker permanent verwijderd</item>
         <item quantity="other">%d maskers permanent verwijderd</item>
     </plurals>
+
+    <!-- Local error logs -->
+    <string name="settings_local_error_logs">Lokale foutlogboeken</string>
+    <string name="settings_local_error_logs_description">Sla geanonimiseerde sync-, watch- en Quick Mask-fouten alleen op dit apparaat op. Uitschakelen wist opgeslagen logboeken.</string>
+    <string name="settings_view_error_logs">Foutlogboeken bekijken</string>
+    <string name="settings_view_error_logs_description">Geanonimiseerde diagnostiek bekijken, kopiëren of verzenden</string>
+    <string name="error_logs_title">Foutlogboeken</string>
+    <string name="error_logs_subtitle">Alleen op dit apparaat opgeslagen. Tokens en adressen zijn verborgen.</string>
+    <string name="error_logs_filter_all">Alle</string>
+    <string name="error_logs_filter_sync">Sync</string>
+    <string name="error_logs_filter_watch">Watch</string>
+    <string name="error_logs_filter_quick_mask">Quick Mask</string>
+    <string name="error_logs_subsystem_backup">Back-up</string>
+    <string name="error_logs_detail_source">Bron:</string>
+    <string name="error_logs_detail_code">Code:</string>
+    <string name="error_logs_detail_message">Detail:</string>
+    <string name="error_logs_copy">Kopiëren</string>
+    <string name="error_logs_send_support">Naar support sturen</string>
+    <string name="error_logs_clear">Wissen</string>
+    <string name="error_logs_copied">Foutlogboeken gekopieerd</string>
+    <string name="error_logs_no_mail_app_copied">Geen e-mailapp gevonden — geanonimiseerde logboeken gekopieerd naar klembord</string>
+    <string name="error_logs_cleared">Foutlogboeken gewist</string>
+    <string name="error_logs_support_subject">FastMask-foutlogboeken</string>
+    <string name="error_logs_today">Vandaag</string>
+    <string name="error_logs_yesterday">Gisteren</string>
+    <string name="error_logs_row_expanded">Uitgevouwen</string>
+    <string name="error_logs_row_collapsed">Ingevouwen</string>
+    <string name="error_logs_empty_disabled_title">Lokale foutregistratie staat uit</string>
+    <string name="error_logs_empty_disabled_body">Schakel Lokale foutlogboeken in bij Privacy-instellingen om geanonimiseerde fouten op dit apparaat vast te leggen.</string>
+    <string name="error_logs_empty_title">Nog geen foutlogboeken</string>
+    <string name="error_logs_empty_body">Fouten van Sync, Watch, Quick Mask en Back-up verschijnen hier zonder gevoelige gegevens.</string>
+    <string name="error_logs_empty_filtered_title">Geen overeenkomende foutlogboeken</string>
+    <string name="error_logs_empty_filtered_body">Geen geregistreerde fouten komen overeen met het geselecteerde filter.</string>
 </resources>

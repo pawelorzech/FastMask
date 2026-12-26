@@ -6,6 +6,9 @@
 
   The CSV export needs no rule: it lives in cacheDir, which Android never backs
   up. Its protection is ExportCache's retention, not this file.
+
+  Local diagnostic error logs live in noBackupFilesDir (local_error_logs.json),
+  which Android Auto Backup and device transfer exclude automatically.
 -->
 <full-backup-content>
     <!-- Fastmail API token (Keystore AES-256-GCM + atomic temp file). -->
