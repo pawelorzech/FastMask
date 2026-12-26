@@ -676,4 +676,265 @@ class ListSyncCoordinatorTest {
             assertTrue(destroyedCallbacks.isEmpty())
         }
     }
+
+    @Test
+    fun `start pre-seeds cached masks while initial sync is in flight and replaces them on success`() = runTest {
+        withScope { scope ->
+            val fetchGate = CompletableDeferred<Unit>()
+            val cachedTime = Instant.parse("2026-03-01T08:00:00Z")
+            val cachedOld = mask("cached-old", createdAt = t1, lastMessageAt = t1)
+            val cachedNew = mask("cached-new", createdAt = t2, lastMessageAt = t2)
+            val freshMask = mask("fresh-1", createdAt = t3, lastMessageAt = t3)
+            val repo = FakeMaskedEmailRepository(
+                emails = listOf(freshMask),
+                cached = CachedMasks(masks = listOf(cachedOld, cachedNew), cachedAt = cachedTime),
+            )
+            repo.beforeGet = { fetchGate.await() }
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val freshFetches = mutableListOf<Pair<List<String>, Long>>()
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+                currentAccountGeneration = { 7L },
+                onFreshFetch = { emails, generation -> freshFetches += emails.map { it.id } to generation },
+            )
+
+            coordinator.start()
+            runCurrent()
+
+            // Pre-seeded from cache while JMAP fetch is still in flight.
+            assertEquals(listOf("cached-new", "cached-old"), coordinator.emailsFlow.value.emails.map { it.id })
+            assertEquals(listOf("cached-new", "cached-old"), uiState.value.emails.map { it.id })
+            assertTrue(uiState.value.isLoading)
+            assertNull(uiState.value.cachedAt)
+            assertNull(uiState.value.error)
+            assertTrue(freshFetches.isEmpty())
+
+            // Complete initial JMAP fetch: fresh data replaces cache and runs onFreshFetch.
+            fetchGate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(listOf("fresh-1"), coordinator.emailsFlow.value.emails.map { it.id })
+            assertEquals(listOf("fresh-1"), uiState.value.emails.map { it.id })
+            assertFalse(uiState.value.isLoading)
+            assertNull(uiState.value.cachedAt)
+            assertNull(uiState.value.error)
+            assertEquals(listOf(listOf("fresh-1") to 7L), freshFetches)
+        }
+    }
+
+    @Test
+    fun `io failure over pre-seeded cached masks transitions to offline banner without error`() = runTest {
+        withScope { scope ->
+            val fetchGate = CompletableDeferred<Unit>()
+            val cachedTime = Instant.parse("2026-03-01T08:00:00Z")
+            val cachedMask = mask("cached-1", createdAt = t1, lastMessageAt = t1)
+            val repo = FakeMaskedEmailRepository(
+                failure = IOException("offline"),
+                cached = CachedMasks(masks = listOf(cachedMask), cachedAt = cachedTime),
+            )
+            repo.beforeGet = { fetchGate.await() }
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+            )
+
+            coordinator.start()
+            runCurrent()
+
+            // During active sync: cached masks visible, refresh indicator on, OfflineBanner hidden.
+            assertEquals(listOf("cached-1"), uiState.value.emails.map { it.id })
+            assertTrue(uiState.value.isLoading)
+            assertNull(uiState.value.cachedAt)
+            assertNull(uiState.value.error)
+
+            // Initial sync fails with IOException: keep cached masks, stop loading, show OfflineBanner.
+            fetchGate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(listOf("cached-1"), coordinator.emailsFlow.value.emails.map { it.id })
+            assertEquals(listOf("cached-1"), uiState.value.emails.map { it.id })
+            assertFalse(uiState.value.isLoading)
+            assertEquals(cachedTime, uiState.value.cachedAt)
+            assertNull(uiState.value.error)
+            assertNull(uiState.value.inlineError)
+        }
+    }
+
+    @Test
+    fun `non-io failure over pre-seeded cached masks surfaces inline error while keeping cached masks`() = runTest {
+        withScope { scope ->
+            val fetchGate = CompletableDeferred<Unit>()
+            val cachedTime = Instant.parse("2026-03-01T08:00:00Z")
+            val cachedMask = mask("cached-1", createdAt = t1, lastMessageAt = t1)
+            val repo = FakeMaskedEmailRepository(
+                failure = IllegalStateException("server error"),
+                cached = CachedMasks(masks = listOf(cachedMask), cachedAt = cachedTime),
+            )
+            repo.beforeGet = { fetchGate.await() }
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+            )
+
+            coordinator.start()
+            runCurrent()
+
+            assertEquals(listOf("cached-1"), uiState.value.emails.map { it.id })
+            assertTrue(uiState.value.isLoading)
+            assertNull(uiState.value.cachedAt)
+
+            fetchGate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(listOf("cached-1"), coordinator.emailsFlow.value.emails.map { it.id })
+            assertEquals(listOf("cached-1"), uiState.value.emails.map { it.id })
+            assertFalse(uiState.value.isLoading)
+            assertEquals(cachedTime, uiState.value.cachedAt)
+            assertNotNull(uiState.value.error)
+            assertEquals(uiState.value.error, uiState.value.inlineError)
+            assertEquals(UiErrorAction.RETRY, uiState.value.error?.action)
+        }
+    }
+
+    @Test
+    fun `delayed cache read never overwrites faster live network response`() = runTest {
+        withScope { scope ->
+            val cacheGate = CompletableDeferred<Unit>()
+            val cachedTime = Instant.parse("2026-03-01T08:00:00Z")
+            val repo = FakeMaskedEmailRepository(
+                emails = listOf(mask("fresh-1", createdAt = t2, lastMessageAt = t2)),
+                cached = CachedMasks(masks = listOf(mask("stale-cached", createdAt = t1, lastMessageAt = t1)), cachedAt = cachedTime),
+            )
+            repo.beforeCachedRead = { cacheGate.await() }
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+            )
+
+            coordinator.start()
+            runCurrent()
+
+            assertEquals(listOf("fresh-1"), coordinator.emailsFlow.value.emails.map { it.id })
+            assertFalse(uiState.value.isLoading)
+            assertNull(uiState.value.cachedAt)
+
+            // Unblock slow cache read after live fetch already completed.
+            cacheGate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(listOf("fresh-1"), coordinator.emailsFlow.value.emails.map { it.id })
+            assertEquals(listOf("fresh-1"), uiState.value.emails.map { it.id })
+            assertNull(uiState.value.cachedAt)
+        }
+    }
+
+    @Test
+    fun `cache seed is discarded when account generation changes during cache read`() = runTest {
+        withScope { scope ->
+            val fetchGate = CompletableDeferred<Unit>()
+            val cacheGate = CompletableDeferred<Unit>()
+            val cachedTime = Instant.parse("2026-03-01T08:00:00Z")
+            val repo = FakeMaskedEmailRepository(
+                emails = listOf(mask("account-b-mask", createdAt = t2, lastMessageAt = t2)),
+                cached = CachedMasks(masks = listOf(mask("account-a-cached", createdAt = t1, lastMessageAt = t1)), cachedAt = cachedTime),
+            )
+            repo.beforeGet = { fetchGate.await() }
+            repo.beforeCachedRead = { cacheGate.await() }
+            var generation = 1L
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+                currentAccountGeneration = { generation },
+            )
+
+            coordinator.start()
+            runCurrent()
+            assertTrue(uiState.value.emails.isEmpty())
+
+            // Account switches before the cache read finishes.
+            generation = 2L
+            cacheGate.complete(Unit)
+            runCurrent()
+
+            assertTrue(coordinator.emailsFlow.value.emails.isEmpty())
+            assertTrue(uiState.value.emails.isEmpty())
+            assertTrue(uiState.value.isLoading)
+
+            fetchGate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(listOf("account-b-mask"), coordinator.emailsFlow.value.emails.map { it.id })
+            assertFalse(uiState.value.isLoading)
+        }
+    }
+
+    @Test
+    fun `cache seed reconciles pending deltas without clearing them for the in-flight server fetch`() = runTest {
+        withScope { scope ->
+            val fetchGate = CompletableDeferred<Unit>()
+            val cacheGate = CompletableDeferred<Unit>()
+            val cachedTime = Instant.parse("2026-03-01T08:00:00Z")
+            val c1 = mask("c1", createdAt = t1, lastMessageAt = t1)
+            val c2 = mask("c2", createdAt = t2, lastMessageAt = t2)
+            val mNew = mask("mNew", createdAt = t3, lastMessageAt = t3)
+            val repo = FakeMaskedEmailRepository(
+                emails = listOf(c1, c2),
+                cached = CachedMasks(masks = listOf(c1, c2), cachedAt = cachedTime),
+            )
+            repo.beforeGet = { fetchGate.await() }
+            repo.beforeCachedRead = { cacheGate.await() }
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+            )
+
+            coordinator.start()
+            runCurrent()
+
+            // Deltas arrive while both cache read and network fetch are in flight.
+            repo.emitChange(MaskedEmailChange.Upserted(mNew))
+            repo.emitChange(MaskedEmailChange.Destroyed("c1"))
+            runCurrent()
+
+            // Cache read finishes first: must reflect both pending deltas.
+            cacheGate.complete(Unit)
+            runCurrent()
+
+            assertEquals(listOf("mNew", "c2"), coordinator.emailsFlow.value.emails.map { it.id })
+            assertTrue(uiState.value.isLoading)
+            assertNull(uiState.value.cachedAt)
+
+            // Network fetch finishes later: pending deltas must still be reconciled onto server snapshot.
+            fetchGate.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(listOf("mNew", "c2"), coordinator.emailsFlow.value.emails.map { it.id })
+            assertFalse(uiState.value.isLoading)
+            assertNull(uiState.value.cachedAt)
+        }
+    }
 }
