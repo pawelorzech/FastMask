@@ -2,7 +2,6 @@ package com.fastmask.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -25,7 +24,6 @@ import org.junit.runner.RunWith
  * the list was reduced to "sha…" because the time label and state chip beside it were
  * measured first. The address is the row's identity and must stay readable.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @RunWith(AndroidJUnit4::class)
 class MaskRowLargeFontTest {
 
