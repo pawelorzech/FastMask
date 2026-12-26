@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fastmask.R
 import com.fastmask.core.DefaultDispatcher
+import com.fastmask.core.runSuspendCatching
+import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskPrefix
@@ -20,6 +22,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import javax.inject.Inject
 
 @HiltViewModel
@@ -60,23 +64,70 @@ class CreateMaskedEmailViewModel @Inject constructor(
     private val _events = Channel<CreateMaskedEmailEvent>(Channel.BUFFERED)
     val events: Flow<CreateMaskedEmailEvent> = _events.receiveAsFlow()
 
+    internal var nowProvider: () -> Instant = Instant::now
+
     private var cachedMasksByHost: Map<String, List<MaskedEmail>> = emptyMap()
     private var cacheLoadJob: Job? = null
+    private var masksApplyJob: Job? = null
+    private var backgroundRefreshJob: Job? = null
 
     init {
+        observeCacheUpdates()
         loadCachedMasks()
+    }
+
+    private fun observeCacheUpdates() {
+        viewModelScope.launch {
+            maskedEmailRepository.cachedSnapshotUpdates.collectLatest {
+                val cached = maskedEmailRepository.cachedMaskedEmails()
+                updateMasksIndex(cached?.masks.orEmpty())
+            }
+        }
     }
 
     private fun loadCachedMasks() {
         cacheLoadJob?.cancel()
         cacheLoadJob = viewModelScope.launch {
-            val masks = maskedEmailRepository.cachedMaskedEmails()?.masks.orEmpty()
-            cachedMasksByHost = withContext(defaultDispatcher) {
-                ShareMaskResolver.indexMasksByHost(masks)
+            val cached = maskedEmailRepository.cachedMaskedEmails()
+            if (cached != null) {
+                updateMasksIndex(cached.masks)
+            } else if (cachedMasksByHost.isNotEmpty()) {
+                updateMasksIndex(emptyList())
             }
+            if (isCacheMissingOrStale(cached)) {
+                refreshMasksInBackground()
+            }
+        }
+    }
+
+    private fun isCacheMissingOrStale(cached: CachedMasks?): Boolean {
+        if (cached == null) return true
+        return cached.cachedAt.isBefore(nowProvider().minusMillis(CACHE_STALE_AFTER_MS))
+    }
+
+    private fun refreshMasksInBackground() {
+        if (backgroundRefreshJob?.isActive == true) return
+        backgroundRefreshJob = viewModelScope.launch {
+            runSuspendCatching { maskedEmailRepository.getMaskedEmails() }
+                .getOrNull()
+                ?.onSuccess { masks -> updateMasksIndex(masks) }
+        }
+    }
+
+    private fun updateMasksIndex(masks: List<MaskedEmail>) {
+        masksApplyJob?.cancel()
+        masksApplyJob = viewModelScope.launch {
+            val indexed = if (masks.isEmpty()) {
+                emptyMap()
+            } else {
+                withContext(defaultDispatcher) {
+                    ShareMaskResolver.indexMasksByHost(masks)
+                }
+            }
+            cachedMasksByHost = indexed
             _uiState.update { state ->
                 state.copy(
-                    duplicateMasks = ShareMaskResolver.findMasksForDomain(state.forDomain, cachedMasksByHost),
+                    duplicateMasks = ShareMaskResolver.findMasksForDomain(state.forDomain, indexed),
                 )
             }
         }
@@ -181,6 +232,10 @@ class CreateMaskedEmailViewModel @Inject constructor(
                 }
             )
         }
+    }
+
+    companion object {
+        internal const val CACHE_STALE_AFTER_MS = 30_000L
     }
 }
 

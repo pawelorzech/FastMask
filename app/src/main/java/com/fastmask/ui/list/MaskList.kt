@@ -3,7 +3,6 @@ package com.fastmask.ui.list
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -36,6 +35,7 @@ import com.fastmask.domain.model.SwipeAction
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.components.expressive.SectionHeader
 import com.fastmask.ui.components.expressive.SegmentedGap
+import com.fastmask.ui.theme.LocalReducedMotion
 import com.fastmask.ui.util.RelativeTimeBuckets
 
 @Immutable
@@ -85,8 +85,9 @@ internal fun MaskList(
     val lastAppliedQuery = remember { arrayOf(appliedQuery) }
     val searching = state.isSearching || appliedQuery != lastAppliedQuery[0]
     SideEffect { lastAppliedQuery[0] = appliedQuery }
-    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>().takeUnless { searching }
-    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>().takeUnless { searching }
+    val reducedMotion = LocalReducedMotion.current
+    val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>().takeUnless { searching || reducedMotion }
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>().takeUnless { searching || reducedMotion }
 
     val sharedTextMeasurer = rememberTextMeasurer(cacheSize = 64)
 
@@ -119,7 +120,7 @@ internal fun MaskList(
                 },
         ) {
             item(key = "demo-banner", contentType = "demo-banner") {
-                Column(
+                Box(
                     Modifier.animateItem(
                         fadeInSpec = effects,
                         placementSpec = spatial,
@@ -127,6 +128,16 @@ internal fun MaskList(
                     ),
                 ) {
                     demoBanner()
+                }
+            }
+            item(key = "workflow-tip-card", contentType = "workflow-tip-card") {
+                Box(
+                    Modifier.animateItem(
+                        fadeInSpec = effects,
+                        placementSpec = spatial,
+                        fadeOutSpec = effects,
+                    ),
+                ) {
                     workflowTipCard()
                 }
             }
@@ -214,13 +225,13 @@ internal fun MaskList(
     }
 }
 
-internal const val MASK_LIST_LEADING_ITEM_COUNT = 1
+internal const val MASK_LIST_LEADING_ITEM_COUNT = 2
 
 internal fun MaskListSection.hasHeader(): Boolean = titleRes != null
 
 /**
  * Maps [targetEmail] to its rendered item index in [MaskList]'s `LazyColumn`,
- * accounting for the leading demo-banner slot and any section headers.
+ * accounting for the leading demo-banner and workflow-tip-card slots and any section headers.
  * Returns `null` when [targetEmail] is not present in [sections].
  */
 internal fun findMaskListItemIndex(

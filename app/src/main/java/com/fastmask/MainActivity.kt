@@ -394,6 +394,9 @@ class MainActivity : AppCompatActivity() {
                                         loadCachedMasks = {
                                             maskedEmailRepository.cachedMaskedEmails()?.masks.orEmpty()
                                         },
+                                        refreshMasks = {
+                                            maskedEmailRepository.getMaskedEmails()
+                                        },
                                     )
                                     val quickMaskPostUnlockState by quickMaskRunner.postUnlockState.collectAsStateWithLifecycle()
                                     RoutePendingQuickMask(

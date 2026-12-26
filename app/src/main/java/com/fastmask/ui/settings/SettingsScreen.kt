@@ -51,6 +51,7 @@ import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
 import com.fastmask.ui.routes.SettingsSectionFocus
+import com.fastmask.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -202,9 +203,15 @@ internal fun SettingsContent(
     val sectionOffsets = remember { mutableStateMapOf<SettingsSectionFocus, Int>() }
     var scrolledToFocus by rememberSaveable(focusSection) { mutableStateOf(false) }
     val targetOffset = focusSection?.let { sectionOffsets[it] }
+    val reducedMotion = LocalReducedMotion.current
+    val focusScrollSpec = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
     LaunchedEffect(focusSection, targetOffset, scrolledToFocus) {
         if (focusSection != null && !scrolledToFocus && targetOffset != null) {
-            scrollState.animateScrollTo(targetOffset)
+            if (reducedMotion) {
+                scrollState.scrollTo(targetOffset)
+            } else {
+                scrollState.animateScrollTo(targetOffset, focusScrollSpec)
+            }
             scrolledToFocus = true
         }
     }

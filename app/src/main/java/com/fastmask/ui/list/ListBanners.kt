@@ -1,13 +1,25 @@
 package com.fastmask.ui.list
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
@@ -18,17 +30,25 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
+import com.fastmask.ui.theme.LocalReducedMotion
 
 @Composable
 internal fun OfflineBanner(text: String, modifier: Modifier = Modifier) {
@@ -74,87 +94,151 @@ internal fun WorkflowTipCard(
 ) {
     val dismissDesc = stringResource(R.string.list_tip_dismiss_cd)
     val nextLabel = stringResource(R.string.list_tip_next)
-    val stepText = stringResource(R.string.list_tip_step_indicator, stepNumber, totalSteps)
+    val reducedMotion = LocalReducedMotion.current
+    val motion = MaterialTheme.motionScheme
+    val enterEffects = motion.defaultEffectsSpec<Float>()
+    val exitEffects = motion.fastEffectsSpec<Float>()
+    val enterSpatial = motion.defaultSpatialSpec<IntOffset>()
+    val exitSpatial = motion.fastSpatialSpec<IntOffset>()
+    val sizeSpec = motion.defaultSpatialSpec<IntSize>()
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = ListGutter, vertical = 4.dp)
             .clip(MaterialTheme.shapes.large)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(start = 16.dp, top = 10.dp, end = 8.dp, bottom = 10.dp)
+            .padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 10.dp)
             .testTag("workflow_tip_card"),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Icon(
-                imageVector = tip.icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp),
-            )
-            Text(
-                text = stringResource(tip.titleRes),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = stepText,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            IconButton(
-                onClick = onDismiss,
-                modifier = Modifier
-                    .size(36.dp)
-                    .testTag("workflow_tip_dismiss"),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Close,
-                    contentDescription = dismissDesc,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-        Text(
-            text = stringResource(tip.bodyRes),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(end = 8.dp),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (onActionClick != null) {
-                FilledTonalButton(
-                    onClick = onActionClick,
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                    modifier = Modifier.testTag("workflow_tip_action"),
-                ) {
-                    Text(
-                        text = stringResource(tip.actionLabelRes),
-                        style = MaterialTheme.typography.labelLarge,
+        AnimatedContent(
+            targetState = tip,
+            transitionSpec = {
+                if (reducedMotion) {
+                    (EnterTransition.None togetherWith ExitTransition.None).using(null)
+                } else {
+                    val enter = slideIntoContainer(
+                        towards = SlideDirection.Start,
+                        animationSpec = enterSpatial,
+                    ) { it / 12 } + fadeIn(enterEffects)
+                    val exit = slideOutOfContainer(
+                        towards = SlideDirection.Start,
+                        animationSpec = exitSpatial,
+                    ) { it / 12 } + fadeOut(exitEffects)
+                    (enter togetherWith exit).using(
+                        SizeTransform(clip = false) { _, _ -> sizeSpec },
                     )
                 }
+            },
+            label = "workflowTipContent",
+            modifier = Modifier.fillMaxWidth(),
+        ) { activeTip ->
+            // AnimatedContent keeps outgoing and incoming tip content mounted during the
+            // crossfade; strip the exiting instance out of the accessibility tree so screen
+            // readers never read duplicate tip text.
+            val isEntering = transition.targetState == EnterExitState.Visible
+            val activeStepNumber = if (activeTip == tip) stepNumber else activeTip.ordinal + 1
+            val activeStepText = stringResource(
+                R.string.list_tip_step_indicator,
+                activeStepNumber,
+                totalSteps,
+            )
+            var lastHasAction by remember(activeTip) { mutableStateOf(onActionClick != null) }
+            if (activeTip == tip) {
+                lastHasAction = onActionClick != null
             }
-            TextButton(
-                onClick = onNextTip,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                modifier = Modifier.testTag("workflow_tip_next"),
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (isEntering) Modifier else Modifier.clearAndSetSemantics { }),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .padding(end = 52.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = activeTip.icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = stringResource(activeTip.titleRes),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = activeStepText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Text(
-                    text = nextLabel,
-                    style = MaterialTheme.typography.labelLarge,
+                    text = stringResource(activeTip.bodyRes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 12.dp),
                 )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, end = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (lastHasAction) {
+                        FilledTonalButton(
+                            onClick = {
+                                if (isEntering) {
+                                    onActionClick?.invoke()
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            modifier = Modifier.testTag("workflow_tip_action"),
+                        ) {
+                            Text(
+                                text = stringResource(activeTip.actionLabelRes),
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
+                    TextButton(
+                        onClick = {
+                            if (isEntering) {
+                                onNextTip()
+                            }
+                        },
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        modifier = Modifier.testTag("workflow_tip_next"),
+                    ) {
+                        Text(
+                            text = nextLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
             }
+        }
+        IconButton(
+            onClick = onDismiss,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                .testTag("workflow_tip_dismiss"),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Close,
+                contentDescription = dismissDesc,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }
