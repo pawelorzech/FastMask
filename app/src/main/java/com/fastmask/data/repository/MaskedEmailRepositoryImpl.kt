@@ -17,6 +17,7 @@ import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.model.normalized
 import com.fastmask.domain.repository.MaskedEmailChange
@@ -66,48 +67,70 @@ class MaskedEmailRepositoryImpl @Inject constructor(
 
     override val cachedSnapshotUpdates: Flow<Unit> = cache.snapshotUpdates
 
-    private fun emitChange(change: MaskedEmailChange) {
+    private fun isCurrentAccount(expectedGeneration: Long, expectedOwner: String): Boolean =
+        sessionRepository.session.value == Session.ACCOUNT &&
+            sessionRepository.accountGeneration == expectedGeneration &&
+            tokenStorage.getToken()?.let(::cacheOwner) == expectedOwner
+
+    private fun emitChange(
+        change: MaskedEmailChange,
+        expectedGeneration: Long,
+        expectedOwner: String,
+    ) {
         if (!_changes.tryEmit(change)) {
             // Buffer is full under a slow collector: deliver FullRefresh once space opens
             // rather than silently dropping a typed delta or blocking the mutation caller.
-            appScope.launch { _changes.emit(MaskedEmailChange.FullRefresh) }
+            appScope.launch {
+                if (isCurrentAccount(expectedGeneration, expectedOwner)) {
+                    _changes.emit(MaskedEmailChange.FullRefresh(accountGeneration = expectedGeneration))
+                }
+            }
         }
     }
-
-    private suspend fun <T> mutation(
-        changeOf: (T) -> MaskedEmailChange,
-        block: suspend () -> Result<T>,
-    ): Result<T> =
-        appScope.async(ioDispatcher) {
-            block().also { result ->
-                result.onSuccess { value -> emitChange(changeOf(value)) }
-            }
-        }.await()
 
     private suspend fun batchMutation(
         token: String,
         normalized: Map<String, UpdateMaskedEmailParams>,
-    ): Result<BatchMutationResult> =
-        jmapApi.updateMaskedEmails(token, normalized).also { result ->
-            val batch = result.getOrNull() ?: return@also
-            if (!batch.hasSuccesses) return@also
-            val confirmedPatches = LinkedHashMap<String, UpdateMaskedEmailParams>(batch.succeededIds.size)
-            for (id in batch.succeededIds) {
-                val params = normalized[id] ?: break
-                confirmedPatches[id] = params
+        targetGeneration: Long,
+        acceptedOwner: String,
+    ): Result<BatchMutationResult> {
+        val batch = jmapApi.updateMaskedEmails(token, normalized)
+            .getOrElse { return Result.failure(it) }
+        val confirmedPatches = if (batch.hasSuccesses) {
+            LinkedHashMap<String, UpdateMaskedEmailParams>(batch.succeededIds.size).apply {
+                for (id in batch.succeededIds) {
+                    val params = normalized[id] ?: break
+                    this[id] = params
+                }
             }
-            val patched = if (confirmedPatches.size == batch.succeededIds.size) {
-                cache.patchAll(cacheOwner(token), confirmedPatches)
-            } else {
-                null
-            }
-            val change = if (patched != null && patched.size == batch.succeededIds.size) {
-                MaskedEmailChange.BatchUpserted(patched)
-            } else {
-                MaskedEmailChange.FullRefresh
-            }
-            emitChange(change)
+        } else {
+            null
         }
+        var committed = false
+        sessionRepository.runIfCurrentAccount(targetGeneration) {
+            if (tokenStorage.getToken()?.let(::cacheOwner) == acceptedOwner) {
+                committed = true
+                if (batch.hasSuccesses && confirmedPatches != null) {
+                    val patched = if (confirmedPatches.size == batch.succeededIds.size) {
+                        cache.patchAll(acceptedOwner, confirmedPatches)
+                    } else {
+                        null
+                    }
+                    val change = if (patched != null && patched.size == batch.succeededIds.size) {
+                        MaskedEmailChange.BatchUpserted(patched, accountGeneration = targetGeneration)
+                    } else {
+                        MaskedEmailChange.FullRefresh(accountGeneration = targetGeneration)
+                    }
+                    emitChange(
+                        change,
+                        expectedGeneration = targetGeneration,
+                        expectedOwner = acceptedOwner,
+                    )
+                }
+            }
+        }
+        return if (committed) Result.success(batch) else Result.failure(StaleAccountException())
+    }
 
     private inline fun <T> withToken(block: (token: String) -> Result<T>): Result<T> {
         val token = tokenStorage.getToken()
@@ -223,35 +246,85 @@ class MaskedEmailRepositoryImpl @Inject constructor(
     private fun cacheOwner(token: String): String =
         sessionRepository.accountOwnerFor(token) ?: token.sha256Hex()
 
-    override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> =
-        mutation(changeOf = { MaskedEmailChange.Upserted(it) }) {
-            withToken { token ->
-                val create = params.normalized().getOrElse { return@withToken Result.failure(it) }
-                jmapApi.createMaskedEmail(token, create)
-                    .map { it.toDomain() }
-                    .onSuccess { created ->
-                        cache.upsert(cacheOwner(token), created)
-                        appScope.launch(ioDispatcher) {
-                            runSuspendCatching { reviewTrigger.onMaskCreated() }
-                        }
-                    }
+    override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> {
+        val targetGeneration = sessionRepository.accountGeneration
+        val acceptedToken = tokenStorage.getToken()
+            ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val acceptedOwner = cacheOwner(acceptedToken)
+        return appScope.async(ioDispatcher) {
+            val create = params.normalized().getOrElse { return@async Result.failure(it) }
+            val token = sessionRepository.withCurrentAccount(targetGeneration) {
+                tokenStorage.getToken()?.takeIf { cacheOwner(it) == acceptedOwner }
+            } ?: return@async Result.failure(StaleAccountException())
+
+            val created = jmapApi.createMaskedEmail(token, create)
+                .map { it.toDomain() }
+                .getOrElse { return@async Result.failure(it) }
+            var committed = false
+            sessionRepository.runIfCurrentAccount(targetGeneration) {
+                if (tokenStorage.getToken()?.let(::cacheOwner) == acceptedOwner) {
+                    committed = true
+                    cache.upsert(acceptedOwner, created)
+                    emitChange(
+                        MaskedEmailChange.Upserted(created, accountGeneration = targetGeneration),
+                        expectedGeneration = targetGeneration,
+                        expectedOwner = acceptedOwner,
+                    )
+                }
             }
-        }
+            if (!committed) return@async Result.failure(StaleAccountException())
+            appScope.launch(ioDispatcher) {
+                if (isCurrentAccount(targetGeneration, acceptedOwner)) {
+                    runSuspendCatching { reviewTrigger.onMaskCreated() }
+                }
+            }
+            Result.success(created)
+        }.await()
+    }
 
     override suspend fun updateMaskedEmail(
         id: String,
         params: UpdateMaskedEmailParams,
-    ): Result<MaskedEmail?> = mutation(changeOf = ::updateChange) {
-        withToken { token ->
-            val normalized = params.normalized().getOrElse { return@withToken Result.failure(it) }
-            jmapApi.updateMaskedEmail(token, id, normalized)
-                .map { it?.toDomain() }
-                .onSuccess { updated ->
-                    if (updated != null) {
-                        cache.upsert(cacheOwner(token), updated)
-                    }
-                }
+    ): Result<MaskedEmail?> = updateMaskedEmail(id, params, expectedGeneration = null)
+
+    override suspend fun updateMaskedEmail(
+        id: String,
+        params: UpdateMaskedEmailParams,
+        expectedGeneration: Long?,
+    ): Result<MaskedEmail?> {
+        val targetGeneration = expectedGeneration ?: sessionRepository.accountGeneration
+        if (expectedGeneration != null && sessionRepository.accountGeneration != expectedGeneration) {
+            return Result.failure(StaleAccountException())
         }
+        val acceptedToken = tokenStorage.getToken()
+            ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val acceptedOwner = cacheOwner(acceptedToken)
+        return appScope.async(ioDispatcher) {
+            val normalized = params.normalized().getOrElse { return@async Result.failure(it) }
+            val token = sessionRepository.withCurrentAccount(targetGeneration) {
+                tokenStorage.getToken()?.takeIf { cacheOwner(it) == acceptedOwner }
+            } ?: return@async Result.failure(StaleAccountException())
+
+            val updated = jmapApi.updateMaskedEmail(token, id, normalized)
+                .map { it?.toDomain() }
+                .getOrElse { return@async Result.failure(it) }
+            var committed = false
+            sessionRepository.runIfCurrentAccount(targetGeneration) {
+                if (tokenStorage.getToken()?.let(::cacheOwner) == acceptedOwner) {
+                    committed = true
+                    if (updated != null) {
+                        cache.upsert(acceptedOwner, updated)
+                    }
+                    emitChange(
+                        updateChange(updated, targetGeneration),
+                        expectedGeneration = targetGeneration,
+                        expectedOwner = acceptedOwner,
+                    )
+                }
+            }
+            if (!committed) return@async Result.failure(StaleAccountException())
+            Result.success(updated)
+        }.await()
     }
 
     override suspend fun updateMaskedEmailForAccount(
@@ -265,18 +338,25 @@ class MaskedEmailRepositoryImpl @Inject constructor(
             tokenStorage.getToken()?.takeIf { cacheOwner(it) == expectedOwner }
         } ?: return@async Result.failure(StaleAccountException())
 
-        jmapApi.updateMaskedEmail(token, id, normalized)
+        val updated = jmapApi.updateMaskedEmail(token, id, normalized)
             .map { it?.toDomain() }
-            .onSuccess { updated ->
-                sessionRepository.runIfCurrentAccount(expectedGeneration) {
-                    if (tokenStorage.getToken()?.let(::cacheOwner) == expectedOwner) {
-                        if (updated != null) {
-                            cache.upsert(expectedOwner, updated)
-                        }
-                        emitChange(updateChange(updated))
-                    }
+            .getOrElse { return@async Result.failure(it) }
+        var committed = false
+        sessionRepository.runIfCurrentAccount(expectedGeneration) {
+            if (tokenStorage.getToken()?.let(::cacheOwner) == expectedOwner) {
+                committed = true
+                if (updated != null) {
+                    cache.upsert(expectedOwner, updated)
                 }
+                emitChange(
+                    updateChange(updated, expectedGeneration),
+                    expectedGeneration = expectedGeneration,
+                    expectedOwner = expectedOwner,
+                )
             }
+        }
+        if (!committed) return@async Result.failure(StaleAccountException())
+        Result.success(updated)
     }.await()
 
     override suspend fun updateMaskedEmails(
@@ -285,14 +365,19 @@ class MaskedEmailRepositoryImpl @Inject constructor(
         if (updates.isEmpty()) {
             return Result.success(BatchMutationResult(emptySet(), emptySet()))
         }
+        val targetGeneration = sessionRepository.accountGeneration
+        val acceptedToken = tokenStorage.getToken()
+            ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val acceptedOwner = cacheOwner(acceptedToken)
         return appScope.async(ioDispatcher) {
-            withToken { token ->
-                val normalized = LinkedHashMap<String, UpdateMaskedEmailParams>(updates.size)
-                for ((id, params) in updates) {
-                    normalized[id] = params.normalized().getOrElse { return@withToken Result.failure(it) }
-                }
-                batchMutation(token, normalized)
+            val normalized = LinkedHashMap<String, UpdateMaskedEmailParams>(updates.size)
+            for ((id, params) in updates) {
+                normalized[id] = params.normalized().getOrElse { return@async Result.failure(it) }
             }
+            val token = sessionRepository.withCurrentAccount(targetGeneration) {
+                tokenStorage.getToken()?.takeIf { cacheOwner(it) == acceptedOwner }
+            } ?: return@async Result.failure(StaleAccountException())
+            batchMutation(token, normalized, targetGeneration, acceptedOwner)
         }.await()
     }
 
@@ -304,33 +389,57 @@ class MaskedEmailRepositoryImpl @Inject constructor(
      * promise. `destroy` removes the record outright and leaves Undo updating
      * an id the server no longer knows.
      */
-    override suspend fun archiveMaskedEmail(id: String): Result<MaskedEmail?> =
-        mutation(changeOf = ::updateChange) {
-            withToken { token ->
-                jmapApi.updateMaskedEmail(
-                    token = token,
-                    id = id,
-                    params = UpdateMaskedEmailParams(state = EmailState.DELETED),
-                )
-                    .map { it?.toDomain() }
-                    .onSuccess { archived ->
-                        if (archived != null) {
-                            cache.upsert(cacheOwner(token), archived)
-                        }
+    override suspend fun archiveMaskedEmail(id: String): Result<MaskedEmail?> {
+        val targetGeneration = sessionRepository.accountGeneration
+        val acceptedToken = tokenStorage.getToken()
+            ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val acceptedOwner = cacheOwner(acceptedToken)
+        return appScope.async(ioDispatcher) {
+            val token = sessionRepository.withCurrentAccount(targetGeneration) {
+                tokenStorage.getToken()?.takeIf { cacheOwner(it) == acceptedOwner }
+            } ?: return@async Result.failure(StaleAccountException())
+
+            val archived = jmapApi.updateMaskedEmail(
+                token = token,
+                id = id,
+                params = UpdateMaskedEmailParams(state = EmailState.DELETED),
+            )
+                .map { it?.toDomain() }
+                .getOrElse { return@async Result.failure(it) }
+            var committed = false
+            sessionRepository.runIfCurrentAccount(targetGeneration) {
+                if (tokenStorage.getToken()?.let(::cacheOwner) == acceptedOwner) {
+                    committed = true
+                    if (archived != null) {
+                        cache.upsert(acceptedOwner, archived)
                     }
+                    emitChange(
+                        updateChange(archived, targetGeneration),
+                        expectedGeneration = targetGeneration,
+                        expectedOwner = acceptedOwner,
+                    )
+                }
             }
-        }
+            if (!committed) return@async Result.failure(StaleAccountException())
+            Result.success(archived)
+        }.await()
+    }
 
     override suspend fun archiveMaskedEmails(ids: Collection<String>): Result<BatchMutationResult> {
         val uniqueIds = ids.toSet()
         if (uniqueIds.isEmpty()) {
             return Result.success(BatchMutationResult(emptySet(), emptySet()))
         }
+        val targetGeneration = sessionRepository.accountGeneration
+        val acceptedToken = tokenStorage.getToken()
+            ?: return Result.failure(IllegalStateException("Not authenticated"))
+        val acceptedOwner = cacheOwner(acceptedToken)
         return appScope.async(ioDispatcher) {
-            withToken { token ->
-                val archiveParams = UpdateMaskedEmailParams(state = EmailState.DELETED)
-                batchMutation(token, uniqueIds.associateWith { archiveParams })
-            }
+            val token = sessionRepository.withCurrentAccount(targetGeneration) {
+                tokenStorage.getToken()?.takeIf { cacheOwner(it) == acceptedOwner }
+            } ?: return@async Result.failure(StaleAccountException())
+            val archiveParams = UpdateMaskedEmailParams(state = EmailState.DELETED)
+            batchMutation(token, uniqueIds.associateWith { archiveParams }, targetGeneration, acceptedOwner)
         }.await()
     }
 
@@ -357,20 +466,24 @@ class MaskedEmailRepositoryImpl @Inject constructor(
                 token = token,
                 id = id,
                 beforeRemoteCall = acceptedAccountGuard(targetGeneration, acceptedOwner),
-            )
-                .onSuccess {
-                    sessionRepository.runIfCurrentAccount(targetGeneration) {
-                        if (tokenStorage.getToken()?.let(::cacheOwner) == acceptedOwner) {
-                            cache.remove(acceptedOwner, id)
-                            emitChange(
-                                MaskedEmailChange.Destroyed(
-                                    id = id,
-                                    accountGeneration = targetGeneration,
-                                ),
-                            )
-                        }
-                    }
+            ).getOrElse { return@async Result.failure(it) }
+            var committed = false
+            sessionRepository.runIfCurrentAccount(targetGeneration) {
+                if (tokenStorage.getToken()?.let(::cacheOwner) == acceptedOwner) {
+                    committed = true
+                    cache.remove(acceptedOwner, id)
+                    emitChange(
+                        MaskedEmailChange.Destroyed(
+                            id = id,
+                            accountGeneration = targetGeneration,
+                        ),
+                        expectedGeneration = targetGeneration,
+                        expectedOwner = acceptedOwner,
+                    )
                 }
+            }
+            if (!committed) return@async Result.failure(StaleAccountException())
+            Result.success(Unit)
         }.await()
     }
 
@@ -397,30 +510,37 @@ class MaskedEmailRepositoryImpl @Inject constructor(
                 tokenStorage.getToken()?.takeIf { cacheOwner(it) == acceptedOwner }
             } ?: return@async Result.failure(StaleAccountException())
 
-            jmapApi.deleteMaskedEmails(
+            val batch = jmapApi.deleteMaskedEmails(
                 token = token,
                 ids = uniqueIds,
                 beforeRemoteCall = acceptedAccountGuard(targetGeneration, acceptedOwner),
-            ).also { result ->
-                val batch = result.getOrNull() ?: return@also
-                if (!batch.hasSuccesses && !batch.hasUnknowns) return@also
-                sessionRepository.runIfCurrentAccount(targetGeneration) {
-                    if (tokenStorage.getToken()?.let(::cacheOwner) == acceptedOwner) {
-                        if (batch.hasSuccesses) {
-                            cache.removeAll(acceptedOwner, batch.succeededIds)
-                            emitChange(
-                                MaskedEmailChange.BatchDestroyed(
-                                    ids = batch.succeededIds,
-                                    accountGeneration = targetGeneration,
-                                ),
-                            )
-                        }
-                        if (batch.hasUnknowns) {
-                            emitChange(MaskedEmailChange.FullRefresh)
-                        }
+            ).getOrElse { return@async Result.failure(it) }
+            var committed = false
+            sessionRepository.runIfCurrentAccount(targetGeneration) {
+                if (tokenStorage.getToken()?.let(::cacheOwner) == acceptedOwner) {
+                    committed = true
+                    if (batch.hasSuccesses) {
+                        cache.removeAll(acceptedOwner, batch.succeededIds)
+                        emitChange(
+                            MaskedEmailChange.BatchDestroyed(
+                                ids = batch.succeededIds,
+                                accountGeneration = targetGeneration,
+                            ),
+                            expectedGeneration = targetGeneration,
+                            expectedOwner = acceptedOwner,
+                        )
+                    }
+                    if (batch.hasUnknowns) {
+                        emitChange(
+                            MaskedEmailChange.FullRefresh(accountGeneration = targetGeneration),
+                            expectedGeneration = targetGeneration,
+                            expectedOwner = acceptedOwner,
+                        )
                     }
                 }
             }
+            if (!committed) return@async Result.failure(StaleAccountException())
+            Result.success(batch)
         }.await()
     }
 
@@ -434,8 +554,12 @@ class MaskedEmailRepositoryImpl @Inject constructor(
         if (active == null) throw StaleAccountException()
     }
 
-    private fun updateChange(updated: MaskedEmail?): MaskedEmailChange =
-        if (updated != null) MaskedEmailChange.Upserted(updated) else MaskedEmailChange.FullRefresh
+    private fun updateChange(updated: MaskedEmail?, accountGeneration: Long): MaskedEmailChange =
+        if (updated != null) {
+            MaskedEmailChange.Upserted(updated, accountGeneration = accountGeneration)
+        } else {
+            MaskedEmailChange.FullRefresh(accountGeneration = accountGeneration)
+        }
 
     private companion object {
         const val MAX_DELTA_PAGES = 5

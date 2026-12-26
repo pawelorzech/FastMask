@@ -49,7 +49,7 @@ class DemoMaskedEmailRepositoryImpl @Inject constructor() : MaskedEmailRepositor
 
     private suspend fun emitChange(change: MaskedEmailChange) {
         if (!_changes.tryEmit(change)) {
-            _changes.emit(MaskedEmailChange.FullRefresh)
+            _changes.emit(MaskedEmailChange.FullRefresh())
         }
     }
 
@@ -61,7 +61,7 @@ class DemoMaskedEmailRepositoryImpl @Inject constructor() : MaskedEmailRepositor
     /** [reset] plus a change signal, so an open list picks up a fixture swap at once. */
     internal fun reseed(now: Instant = Instant.now()) {
         reset(now)
-        _changes.tryEmit(MaskedEmailChange.FullRefresh)
+        _changes.tryEmit(MaskedEmailChange.FullRefresh())
     }
 
     override suspend fun getMaskedEmails(): Result<List<MaskedEmail>> {

@@ -5,11 +5,14 @@ import com.fastmask.domain.model.BatchMutationResult
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.withAccountGeneration
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -21,12 +24,83 @@ class MaskedEmailRepositoryDispatcher @Inject constructor(
     private val sessionRepository: SessionRepository,
 ) : MaskedEmailRepository {
 
-    override val changes: Flow<MaskedEmailChange> = merge(realRepo.changes, demoRepo.changes)
+    private data class TaggedChange(
+        val fromDemo: Boolean,
+        val change: MaskedEmailChange,
+    )
+
+    private data class TaggedSnapshotUpdate(
+        val fromDemo: Boolean,
+        val generation: Long,
+    )
+
+    override val changes: Flow<MaskedEmailChange> = merge(
+        realRepo.changes.mapNotNull { change ->
+            val session = sessionRepository.session.value
+            val currentGen = sessionRepository.accountGeneration
+            if (session != Session.ACCOUNT) {
+                null
+            } else {
+                val eventGen = change.accountGeneration
+                if (eventGen != null && eventGen != currentGen) {
+                    null
+                } else {
+                    TaggedChange(
+                        fromDemo = false,
+                        change = change.withAccountGeneration(eventGen ?: currentGen),
+                    )
+                }
+            }
+        },
+        demoRepo.changes.mapNotNull { change ->
+            val session = sessionRepository.session.value
+            val currentGen = sessionRepository.accountGeneration
+            if (!session.isDemo) {
+                null
+            } else {
+                val eventGen = change.accountGeneration
+                if (eventGen != null && eventGen != currentGen) {
+                    null
+                } else {
+                    TaggedChange(
+                        fromDemo = true,
+                        change = change.withAccountGeneration(eventGen ?: currentGen),
+                    )
+                }
+            }
+        },
+    ).mapNotNull { tagged ->
+        val session = sessionRepository.session.value
+        val currentGen = sessionRepository.accountGeneration
+        val sessionMatches = if (tagged.fromDemo) session.isDemo else session == Session.ACCOUNT
+        val eventGen = tagged.change.accountGeneration
+        if (sessionMatches && eventGen != null && eventGen == currentGen) {
+            tagged.change
+        } else {
+            null
+        }
+    }
 
     override val cachedSnapshotUpdates: Flow<Unit> = merge(
-        realRepo.cachedSnapshotUpdates,
-        demoRepo.cachedSnapshotUpdates,
-    )
+        realRepo.cachedSnapshotUpdates.mapNotNull {
+            if (sessionRepository.session.value == Session.ACCOUNT) {
+                TaggedSnapshotUpdate(fromDemo = false, generation = sessionRepository.accountGeneration)
+            } else {
+                null
+            }
+        },
+        demoRepo.cachedSnapshotUpdates.mapNotNull {
+            if (sessionRepository.session.value.isDemo) {
+                TaggedSnapshotUpdate(fromDemo = true, generation = sessionRepository.accountGeneration)
+            } else {
+                null
+            }
+        },
+    ).mapNotNull { tagged ->
+        val session = sessionRepository.session.value
+        val sessionMatches = if (tagged.fromDemo) session.isDemo else session == Session.ACCOUNT
+        if (sessionMatches && tagged.generation == sessionRepository.accountGeneration) Unit else null
+    }
 
     private suspend fun current(): MaskedEmailRepository =
         if (sessionRepository.current().isDemo) demoRepo else realRepo
@@ -53,7 +127,20 @@ class MaskedEmailRepositoryDispatcher @Inject constructor(
         current().createMaskedEmail(params)
 
     override suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<MaskedEmail?> =
-        current().updateMaskedEmail(id, params)
+        updateMaskedEmail(id, params, expectedGeneration = null)
+
+    override suspend fun updateMaskedEmail(
+        id: String,
+        params: UpdateMaskedEmailParams,
+        expectedGeneration: Long?,
+    ): Result<MaskedEmail?> {
+        val snapshot = sessionRepository.currentSnapshot()
+        if (expectedGeneration != null && snapshot.accountGeneration != expectedGeneration) {
+            return Result.failure(StaleAccountException())
+        }
+        val target = if (snapshot.session.isDemo) demoRepo else realRepo
+        return target.updateMaskedEmail(id, params, expectedGeneration ?: snapshot.accountGeneration)
+    }
 
     override suspend fun updateMaskedEmailForAccount(
         id: String,

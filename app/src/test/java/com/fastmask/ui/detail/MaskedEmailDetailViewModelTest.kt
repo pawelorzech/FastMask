@@ -2167,6 +2167,76 @@ class MaskedEmailDetailViewModelTest {
         assertEquals(2, repo.destroyCalls)
         assertNull(viewModel.uiState.value.error)
     }
+
+    @Test
+    fun `delayed Account A confirmRotate completing after switch to Account B with colliding mask ID does not pin, disable, or emit Rotated`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val sessionRepo = com.fastmask.testutil.FakeSessionRepository(
+            initial = com.fastmask.domain.model.Session.ACCOUNT,
+        )
+        val pinnedRepo = com.fastmask.testutil.FakePinnedMasksRepository(initial = setOf("m1"))
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository(initial = mapOf("m1" to 0L))
+        val baseRepo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", email = "shared@fastmail.com", state = EmailState.ENABLED)),
+        )
+        val gatedRepo = object : MaskedEmailRepository by baseRepo {
+            override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> {
+                gate.await()
+                return Result.success(mask("alice-new", email = "alice.new@fastmail.com", state = EmailState.ENABLED))
+            }
+
+            override suspend fun updateMaskedEmail(
+                id: String,
+                params: com.fastmask.domain.model.UpdateMaskedEmailParams,
+                expectedGeneration: Long?,
+            ): Result<MaskedEmail?> {
+                if (expectedGeneration != null && expectedGeneration != sessionRepo.accountGeneration) {
+                    return Result.failure(com.fastmask.domain.error.StaleAccountException())
+                }
+                return baseRepo.updateMaskedEmail(id, params)
+            }
+        }
+        val viewModel = MaskedEmailDetailViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("emailId" to "m1")),
+            maskedEmailRepository = gatedRepo,
+            pinnedMasksRepository = pinnedRepo,
+            watchedMasksRepository = watchedRepo,
+            watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+            sessionRepository = sessionRepo,
+            notificationPromptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(),
+            notificationStatusProvider = com.fastmask.testutil.FakeNotificationStatusProvider(),
+        )
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailDetailEvent>()
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.events.collect { events += it }
+        }
+
+        viewModel.openRotateSheet()
+        viewModel.confirmRotate()
+        runCurrent()
+        assertTrue(viewModel.uiState.value.rotation.isRotating)
+
+        // Switch from Account A to Account B (which also has mask "m1") while A's create is in flight.
+        sessionRepo.signOut()
+        sessionRepo.signIn("token-b")
+        // Account B has "m1" pinned.
+        pinnedRepo.setPinned("m1", true)
+
+        // Complete Account A's create response after switching to B.
+        gate.complete(Unit)
+        advanceUntilIdle()
+        collector.cancel()
+
+        // No Rotated event with Account A's address, no B pin contamination, no B disable call.
+        assertTrue(events.isEmpty())
+        assertEquals(0, baseRepo.updateCalls)
+        assertTrue("m1" in pinnedRepo.pinnedIds.value)
+        org.junit.Assert.assertFalse("alice-new" in pinnedRepo.pinnedIds.value)
+        org.junit.Assert.assertFalse(viewModel.uiState.value.rotation.isRotating)
+        assertNull(viewModel.uiState.value.rotation.error)
+    }
 }
 
 private class ArchiveHookRepository(

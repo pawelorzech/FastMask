@@ -550,9 +550,10 @@ class WatchedMaskDisableReceiverTest {
             ),
         )
 
-        // Release the stale gen-1 DISABLED completion and verify the new session's alert survives.
+        // Release the stale gen-1 completion and verify it fails closed as REJECTED_STALE
+        // while the new session's alert survives.
         releaseUpdate.complete(Unit)
-        assertEquals(WatchDisableOutcome.DISABLED, disabledDeferred.await())
+        assertEquals(WatchDisableOutcome.REJECTED_STALE, disabledDeferred.await())
 
         val afterDisabled = shadowOf(notificationManager).allNotifications
         assertEquals("New session's alert must not be cancelled by stale DISABLED completion", 1, afterDisabled.size)

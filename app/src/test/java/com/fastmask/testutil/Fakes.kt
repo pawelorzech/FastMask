@@ -204,7 +204,7 @@ class FakeMaskedEmailRepository(
                     emails = emails.map { if (it.id == id) updated else it }
                     _changes.tryEmit(MaskedEmailChange.Upserted(updated))
                 } else {
-                    _changes.tryEmit(MaskedEmailChange.FullRefresh)
+                    _changes.tryEmit(MaskedEmailChange.FullRefresh())
                 }
             }
             return result
@@ -224,7 +224,7 @@ class FakeMaskedEmailRepository(
             emails = emails.map { if (it.id == id) updated else it }
             _changes.tryEmit(MaskedEmailChange.Upserted(updated))
         } else {
-            _changes.tryEmit(MaskedEmailChange.FullRefresh)
+            _changes.tryEmit(MaskedEmailChange.FullRefresh())
         }
         return Result.success(updated)
     }
@@ -236,11 +236,11 @@ class FakeMaskedEmailRepository(
         lastBatchUpdates = updates
         beforeBatchUpdate?.invoke()
         batchResult?.let { result ->
-            if (result.getOrNull()?.hasSuccesses == true) _changes.tryEmit(MaskedEmailChange.FullRefresh)
+            if (result.getOrNull()?.hasSuccesses == true) _changes.tryEmit(MaskedEmailChange.FullRefresh())
             return result
         }
         failure?.let { return Result.failure(it) }
-        if (updates.isNotEmpty()) _changes.tryEmit(MaskedEmailChange.FullRefresh)
+        if (updates.isNotEmpty()) _changes.tryEmit(MaskedEmailChange.FullRefresh())
         return Result.success(BatchMutationResult(succeededIds = updates.keys.toSet(), failedIds = emptySet()))
     }
 
@@ -254,7 +254,7 @@ class FakeMaskedEmailRepository(
                     emails = emails.map { if (it.id == id) archived else it }
                     _changes.tryEmit(MaskedEmailChange.Upserted(archived))
                 } else {
-                    _changes.tryEmit(MaskedEmailChange.FullRefresh)
+                    _changes.tryEmit(MaskedEmailChange.FullRefresh())
                 }
             }
             return result
@@ -264,7 +264,7 @@ class FakeMaskedEmailRepository(
             emails = emails.map { if (it.id == id) updated else it }
             _changes.tryEmit(MaskedEmailChange.Upserted(updated))
         } else {
-            _changes.tryEmit(MaskedEmailChange.FullRefresh)
+            _changes.tryEmit(MaskedEmailChange.FullRefresh())
         }
         return Result.success(updated)
     }
@@ -274,11 +274,11 @@ class FakeMaskedEmailRepository(
         lastBatchArchiveIds = ids.toList()
         beforeBatchUpdate?.invoke()
         batchResult?.let { result ->
-            if (result.getOrNull()?.hasSuccesses == true) _changes.tryEmit(MaskedEmailChange.FullRefresh)
+            if (result.getOrNull()?.hasSuccesses == true) _changes.tryEmit(MaskedEmailChange.FullRefresh())
             return result
         }
         failure?.let { return Result.failure(it) }
-        if (ids.isNotEmpty()) _changes.tryEmit(MaskedEmailChange.FullRefresh)
+        if (ids.isNotEmpty()) _changes.tryEmit(MaskedEmailChange.FullRefresh())
         return Result.success(BatchMutationResult(succeededIds = ids.toSet(), failedIds = emptySet()))
     }
 

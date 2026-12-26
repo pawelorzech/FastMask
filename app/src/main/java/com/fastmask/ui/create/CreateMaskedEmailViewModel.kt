@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.fastmask.R
 import com.fastmask.core.DefaultDispatcher
 import com.fastmask.core.runSuspendCatching
+import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
@@ -223,6 +224,10 @@ class CreateMaskedEmailViewModel @Inject constructor(
                     _events.send(CreateMaskedEmailEvent.Created(id = email.id, email = email.email))
                 },
                 onFailure = { error ->
+                    if (error is StaleAccountException) {
+                        _uiState.update { it.copy(isLoading = false) }
+                        return@fold
+                    }
                     _uiState.update {
                         it.copy(
                             isLoading = false,

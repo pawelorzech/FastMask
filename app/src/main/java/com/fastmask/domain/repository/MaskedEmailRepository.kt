@@ -8,17 +8,35 @@ import com.fastmask.domain.model.UpdateMaskedEmailParams
 import kotlinx.coroutines.flow.Flow
 
 sealed interface MaskedEmailChange {
-    data class Upserted(val mask: MaskedEmail) : MaskedEmailChange
-    data class BatchUpserted(val masks: List<MaskedEmail>) : MaskedEmailChange
+    val accountGeneration: Long?
+
+    data class Upserted(
+        val mask: MaskedEmail,
+        override val accountGeneration: Long? = null,
+    ) : MaskedEmailChange
+    data class BatchUpserted(
+        val masks: List<MaskedEmail>,
+        override val accountGeneration: Long? = null,
+    ) : MaskedEmailChange
     data class Destroyed(
         val id: String,
-        val accountGeneration: Long? = null,
+        override val accountGeneration: Long? = null,
     ) : MaskedEmailChange
     data class BatchDestroyed(
         val ids: Set<String>,
-        val accountGeneration: Long? = null,
+        override val accountGeneration: Long? = null,
     ) : MaskedEmailChange
-    data object FullRefresh : MaskedEmailChange
+    data class FullRefresh(
+        override val accountGeneration: Long? = null,
+    ) : MaskedEmailChange
+}
+
+fun MaskedEmailChange.withAccountGeneration(generation: Long): MaskedEmailChange = when (this) {
+    is MaskedEmailChange.Upserted -> copy(accountGeneration = generation)
+    is MaskedEmailChange.BatchUpserted -> copy(accountGeneration = generation)
+    is MaskedEmailChange.Destroyed -> copy(accountGeneration = generation)
+    is MaskedEmailChange.BatchDestroyed -> copy(accountGeneration = generation)
+    is MaskedEmailChange.FullRefresh -> copy(accountGeneration = generation)
 }
 
 interface MaskedEmailRepository {
@@ -64,6 +82,16 @@ interface MaskedEmailRepository {
      *   mutation succeeded on the server but the batched read-back was unavailable.
      */
     suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<MaskedEmail?>
+
+    /**
+     * Generation-bound variant of [updateMaskedEmail] that rejects execution if the active
+     * session generation changed before dispatch or before response commit.
+     */
+    suspend fun updateMaskedEmail(
+        id: String,
+        params: UpdateMaskedEmailParams,
+        expectedGeneration: Long?,
+    ): Result<MaskedEmail?> = updateMaskedEmail(id, params)
 
     /**
      * Account-bound variant of [updateMaskedEmail] that captures the active account's
