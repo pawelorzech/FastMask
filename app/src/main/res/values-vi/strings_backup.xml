@@ -37,4 +37,6 @@
     <string name="restore_api_token_notice">Mã thông báo API không bao giờ được lưu trong bản sao lưu. Phiên đăng nhập hiện tại của bạn vẫn hoạt động.</string>
     <string name="restore_action_confirm">Khôi phục</string>
     <string name="restore_action_preferences_only">Khôi phục tùy chọn</string>
+    <string name="restore_action_replace">Thay thế và khôi phục</string>
+    <string name="restore_account_changed_snackbar">Tài khoản Fastmail đã thay đổi. Hãy xem lại tùy chọn khôi phục và thử lại.</string>
 </resources>

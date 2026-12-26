@@ -37,4 +37,6 @@
     <string name="restore_api_token_notice">Les jetons API ne sont jamais stockés dans les sauvegardes. Votre connexion actuelle reste active.</string>
     <string name="restore_action_confirm">Restaurer</string>
     <string name="restore_action_preferences_only">Restaurer les préférences</string>
+    <string name="restore_action_replace">Remplacer et restaurer</string>
+    <string name="restore_account_changed_snackbar">Le compte Fastmail a changé. Vérifiez les options de restauration et réessayez.</string>
 </resources>

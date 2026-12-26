@@ -37,4 +37,6 @@
     <string name="restore_api_token_notice">โทเค็น API จะไม่ถูกจัดเก็บในข้อมูลสำรอง การลงชื่อเข้าใช้ปัจจุบันของคุณจะยังคงใช้งานได้</string>
     <string name="restore_action_confirm">กู้คืน</string>
     <string name="restore_action_preferences_only">กู้คืนการตั้งค่า</string>
+    <string name="restore_action_replace">แทนที่และกู้คืน</string>
+    <string name="restore_account_changed_snackbar">บัญชี Fastmail เปลี่ยนไปแล้ว โปรดตรวจสอบตัวเลือกการกู้คืนแล้วลองอีกครั้ง</string>
 </resources>
