@@ -1041,7 +1041,7 @@ class SessionRepositoryImplTest {
     }
 
     @Test
-    fun `updates persist account onboarding state and only explicit sign out resets it`() = runTest {
+    fun `updates persist account onboarding state and demo entry or sign out resets it`() = runTest {
         hasToken = true
         val repository = repository()
         assertEquals(Session.ACCOUNT, repository.current())
@@ -1059,18 +1059,123 @@ class SessionRepositoryImplTest {
         assertEquals(expected, repository.accountOnboarding.value)
         assertEquals(expected, storedOnboarding)
 
-        // Entering demo does not reset persisted signed-in onboarding flags.
+        // Entering demo resets both in-memory and persisted onboarding flags.
         repository.enterDemo()
-        assertEquals(expected, storedOnboarding)
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+        assertEquals(AccountOnboardingState(), storedOnboarding)
 
-        // Re-signing in preserves persisted onboarding flags.
+        // Re-entering an account starts with clean onboarding state.
         assertTrue(repository.signIn("fmu1-account-a").isSuccess)
-        assertEquals(expected, repository.accountOnboarding.value)
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+        val genReentered = repository.accountGeneration
+        assertTrue(repository.markQuickAccessPromptShown(genReentered))
+        assertTrue(repository.dismissWorkflowTips(genReentered))
 
-        // Explicit sign-out resets onboarding flags.
+        // Explicit sign-out also resets onboarding flags.
         repository.signOut()
         assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
         assertEquals(AccountOnboardingState(), storedOnboarding)
+    }
+
+    @Test
+    fun `cross-account sign-in resets persisted and in-memory onboarding state`() = runTest {
+        val tokenA = "fmu1-account-a"
+        val tokenB = "fmu1-account-b"
+        coEvery { jmapApi.getSession(tokenA) } returns Result.success(jmapSession("account-a"))
+        coEvery { jmapApi.getSession(tokenB) } returns Result.success(jmapSession("account-b"))
+
+        val repository = repository()
+        assertTrue(repository.signIn(tokenA).isSuccess)
+        val genA = repository.accountGeneration
+
+        assertTrue(repository.markQuickAccessPromptShown(genA))
+        assertTrue(repository.setWorkflowTipIndex(3, genA))
+        assertTrue(repository.dismissWorkflowTips(genA))
+        val expectedA = AccountOnboardingState(
+            quickAccessPromptShown = true,
+            tipIndex = 3,
+            tipsDismissed = true,
+        )
+        assertEquals(expectedA, repository.accountOnboarding.value)
+        assertEquals(expectedA, storedOnboarding)
+
+        // Direct cross-account sign-in into Account B must reset onboarding state.
+        assertTrue(repository.signIn(tokenB).isSuccess)
+        assertTrue(repository.accountGeneration > genA)
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+        assertEquals(AccountOnboardingState(), storedOnboarding)
+    }
+
+    @Test
+    fun `same-account token rotation preserves persisted and in-memory onboarding state`() = runTest {
+        val tokenA1 = "fmu1-account-a-1"
+        val tokenA2 = "fmu1-account-a-2"
+        coEvery { jmapApi.getSession(tokenA1) } returns Result.success(jmapSession("account-a"))
+        coEvery { jmapApi.getSession(tokenA2) } returns Result.success(jmapSession("account-a"))
+
+        val repository = repository()
+        assertTrue(repository.signIn(tokenA1).isSuccess)
+        val genA = repository.accountGeneration
+
+        assertTrue(repository.markQuickAccessPromptShown(genA))
+        assertTrue(repository.setWorkflowTipIndex(2, genA))
+        assertTrue(repository.dismissWorkflowTips(genA))
+        val expected = AccountOnboardingState(
+            quickAccessPromptShown = true,
+            tipIndex = 2,
+            tipsDismissed = true,
+        )
+        assertEquals(expected, repository.accountOnboarding.value)
+        assertEquals(expected, storedOnboarding)
+
+        // Rotating token for the same account preserves onboarding state.
+        assertTrue(repository.signIn(tokenA2).isSuccess)
+        assertEquals(genA, repository.accountGeneration)
+        assertEquals(expected, repository.accountOnboarding.value)
+        assertEquals(expected, storedOnboarding)
+
+        // Rotating token on a fresh repository (before current() loads state) also reloads it.
+        val freshRepository = repository()
+        assertTrue(freshRepository.signIn(tokenA1).isSuccess)
+        assertEquals(expected, freshRepository.accountOnboarding.value)
+        assertEquals(expected, storedOnboarding)
+    }
+
+    @Test
+    fun `in-memory onboarding state resets when store resetAccountOnboarding throws`() = runTest {
+        val tokenA = "fmu1-account-a"
+        val tokenB = "fmu1-account-b"
+        coEvery { jmapApi.getSession(tokenA) } returns Result.success(jmapSession("account-a"))
+        coEvery { jmapApi.getSession(tokenB) } returns Result.success(jmapSession("account-b"))
+
+        val repository = repository()
+        assertTrue(repository.signIn(tokenA).isSuccess)
+        val genA = repository.accountGeneration
+        assertTrue(repository.markQuickAccessPromptShown(genA))
+        assertTrue(repository.setWorkflowTipIndex(5, genA))
+        assertTrue(repository.dismissWorkflowTips(genA))
+        val stale = AccountOnboardingState(
+            quickAccessPromptShown = true,
+            tipIndex = 5,
+            tipsDismissed = true,
+        )
+        assertEquals(stale, repository.accountOnboarding.value)
+        assertEquals(stale, storedOnboarding)
+
+        coEvery { store.resetAccountOnboarding() } throws java.io.IOException("disk full")
+
+        // Cross-account sign-in must keep in-memory onboarding clean instead of reloading stale flags.
+        assertTrue(repository.signIn(tokenB).isSuccess)
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
+        assertEquals(stale, storedOnboarding)
+
+        // Mark flags for Account B, then verify enterDemo also resets in-memory state on IOException.
+        val genB = repository.accountGeneration
+        assertTrue(repository.markQuickAccessPromptShown(genB))
+        assertTrue(repository.accountOnboarding.value.quickAccessPromptShown)
+
+        repository.enterDemo()
+        assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
     }
 
     @Test

@@ -209,8 +209,10 @@ class SessionRepositoryImpl @Inject constructor(
                     }
                     _accountBinding = newBinding
                 }
-                _accountOnboarding.value = runSuspendCatching { store.accountOnboarding.first() }
-                    .getOrDefault(AccountOnboardingState())
+                if (isSameAccount) {
+                    _accountOnboarding.value = runSuspendCatching { store.accountOnboarding.first() }
+                        .getOrDefault(AccountOnboardingState())
+                }
                 publish(Session.ACCOUNT)
             }
         }.onFailure { if (it is CancellationException) throw it }
@@ -239,9 +241,7 @@ class SessionRepositoryImpl @Inject constructor(
             tokenStorage.clearToken()
             clearAccountData()
             store.endDemo()
-            runSuspendCatching { store.resetAccountOnboarding() }
             _tutorialCompleted.value = false
-            _accountOnboarding.value = AccountOnboardingState()
             publish(Session.SIGNED_OUT)
         }
     }
@@ -283,6 +283,8 @@ class SessionRepositoryImpl @Inject constructor(
         runSuspendCatching { watchedMaskSyncScheduler.cancel() }
         runSuspendCatching { watchedMaskAlertNotifier.cancelAllAlerts() }
         runSuspendCatching { widgetSetting.setShowAddresses(false) }
+        runSuspendCatching { store.resetAccountOnboarding() }
+        _accountOnboarding.value = AccountOnboardingState()
     }
 
     private suspend fun clearAccountData() {

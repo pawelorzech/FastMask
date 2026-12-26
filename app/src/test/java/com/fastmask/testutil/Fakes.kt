@@ -388,6 +388,7 @@ class FakeSessionRepository(
         enterDemoFailure?.let { throw it }
         _accountGeneration++
         tutorial.value = false
+        onboarding.value = AccountOnboardingState()
         _session.value = Session.DEMO
     }
 
