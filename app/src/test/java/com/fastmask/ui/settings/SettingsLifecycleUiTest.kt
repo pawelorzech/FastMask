@@ -23,6 +23,7 @@ import com.fastmask.testutil.FakeNotificationStatusProvider
 import com.fastmask.testutil.FakeProRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeSwipeActionSetting
+import com.fastmask.testutil.FakeThemeModeSetting
 import com.fastmask.testutil.FakeWidgetSetting
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.ui.theme.FastMaskTheme
@@ -65,6 +66,7 @@ class SettingsLifecycleUiTest {
             languageSetting = FakeLanguageSetting(null),
             sessionRepository = FakeSessionRepository(),
             accentSetting = accentSetting,
+            themeModeSetting = FakeThemeModeSetting(),
             appLockSetting = appLockSetting,
             proRepository = FakeProRepository(),
             maskedEmailRepository = FakeMaskedEmailRepository(),

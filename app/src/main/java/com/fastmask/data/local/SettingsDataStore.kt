@@ -13,11 +13,13 @@ import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
+import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.SwipeActionSetting
+import com.fastmask.domain.repository.ThemeModeSetting
 import com.fastmask.domain.repository.WatchSettings
 import com.fastmask.domain.repository.WidgetPreviewStore
 import com.fastmask.domain.repository.WidgetSetting
@@ -49,7 +51,7 @@ private const val READ_RETRY_MS = 5_000L
 @Singleton
 class SettingsDataStore @Inject constructor(
     @ApplicationContext private val context: Context
-) : NotificationPromptSetting, AccentSetting, MaskSortSetting, WidgetSetting, WidgetPreviewStore, SwipeActionSetting, WatchSettings {
+) : NotificationPromptSetting, AccentSetting, ThemeModeSetting, MaskSortSetting, WidgetSetting, WidgetPreviewStore, SwipeActionSetting, WatchSettings {
 
     private val accentKey = stringPreferencesKey("accent")
 
@@ -60,6 +62,18 @@ class SettingsDataStore @Inject constructor(
     override suspend fun setAccent(accent: Accent) {
         context.settingsDataStore.edit { preferences ->
             preferences[accentKey] = accent.name
+        }
+    }
+
+    private val themeModeKey = stringPreferencesKey("theme_mode")
+
+    override val themeMode: Flow<ThemeMode> = context.settingsDataStore.data
+        .map { preferences -> ThemeMode.fromName(preferences[themeModeKey]) }
+        .distinctUntilChanged()
+
+    override suspend fun setThemeMode(mode: ThemeMode) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[themeModeKey] = mode.name
         }
     }
 

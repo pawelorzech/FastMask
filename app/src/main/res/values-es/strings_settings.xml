@@ -42,4 +42,8 @@
     <string name="settings_quick_access_custom_shortcut_description">Fija un acceso directo de Máscara personalizada en tu pantalla de inicio</string>
     <string name="settings_quick_access_custom_shortcut_manual_summary">Mantén pulsado el icono de FastMask para arrastrar Máscara personalizada al inicio</string>
     <string name="settings_quick_access_custom_shortcut_manual_instructions">Tu lanzador no admite fijar con un toque. Mantén pulsado el icono de FastMask y arrastra Máscara personalizada a tu pantalla de inicio.</string>
+    <string name="settings_theme">Tema</string>
+    <string name="theme_mode_system">Predeterminado del sistema</string>
+    <string name="theme_mode_light">Claro</string>
+    <string name="theme_mode_dark">Oscuro</string>
 </resources>

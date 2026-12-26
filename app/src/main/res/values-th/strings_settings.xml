@@ -42,4 +42,8 @@
     <string name="settings_quick_access_custom_shortcut_description">ปักหมุดทางลัดมาสก์กำหนดเองลงบนหน้าจอหลักโดยตรง</string>
     <string name="settings_quick_access_custom_shortcut_manual_summary">แตะไอคอน FastMask ค้างไว้เพื่อลากมาสก์กำหนดเองไปยังหน้าจอหลัก</string>
     <string name="settings_quick_access_custom_shortcut_manual_instructions">ตัวเรียกใช้งานของคุณไม่รองรับการปักหมุดด้วยการแตะครั้งเดียว แตะไอคอนแอป FastMask ค้างไว้ แล้วลากมาสก์กำหนดเองไปยังหน้าจอหลัก</string>
+    <string name="settings_theme">ธีม</string>
+    <string name="theme_mode_system">ค่าเริ่มต้นของระบบ</string>
+    <string name="theme_mode_light">สว่าง</string>
+    <string name="theme_mode_dark">มืด</string>
 </resources>

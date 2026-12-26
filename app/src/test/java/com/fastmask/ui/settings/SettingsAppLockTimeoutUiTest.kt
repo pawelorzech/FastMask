@@ -25,6 +25,7 @@ import com.fastmask.testutil.FakeProRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeSettingsBackupRepository
 import com.fastmask.testutil.FakeSwipeActionSetting
+import com.fastmask.testutil.FakeThemeModeSetting
 import com.fastmask.testutil.FakeWatchSettings
 import com.fastmask.testutil.FakeWatchedMaskSyncScheduler
 import com.fastmask.testutil.FakeWatchedMasksRepository
@@ -59,6 +60,7 @@ class SettingsAppLockTimeoutUiTest {
         languageSetting = FakeLanguageSetting(null),
         sessionRepository = FakeSessionRepository(),
         accentSetting = FakeAccentSetting(),
+        themeModeSetting = FakeThemeModeSetting(),
         appLockSetting = appLockSetting,
         proRepository = FakeProRepository(proStatus),
         maskedEmailRepository = FakeMaskedEmailRepository(),
