@@ -3,7 +3,6 @@ package com.fastmask.ui.list
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,7 +42,6 @@ import org.junit.runner.RunWith
  * - At 200% font even the plain labels overflow; then, and only then, the row
  *   scrolls edge to edge and the selected filter scrolls fully into view.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @RunWith(AndroidJUnit4::class)
 class FilterGroupLayoutTest {
 
