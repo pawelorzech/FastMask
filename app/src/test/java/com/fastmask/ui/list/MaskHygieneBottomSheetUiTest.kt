@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isNotEnabled
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -840,7 +841,7 @@ class MaskHygieneBottomSheetUiTest {
         composeRule.onNodeWithText("Archive 1 mask?").assertIsDisplayed()
         composeRule.onNodeWithTag("hygiene_bulk_bar").assertIsDisplayed()
         composeRule.onNodeWithTag("hygiene_checkbox_p1")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, string(R.string.list_hygiene_selected_state)))
+            .assert(isOn())
 
         // An actual bucket transition clears selection and archive confirmation.
         composeRule.runOnIdle { selectedBucket = MaskHygieneBucket.DORMANT }

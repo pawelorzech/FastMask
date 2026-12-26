@@ -37,4 +37,6 @@
     <string name="restore_api_token_notice">Tokeny API nigdy nie są zapisywane w kopiach. Twoje bieżące logowanie pozostanie aktywne.</string>
     <string name="restore_action_confirm">Przywróć</string>
     <string name="restore_action_preferences_only">Przywróć preferencje</string>
+    <string name="restore_action_replace">Zastąp i przywróć</string>
+    <string name="restore_account_changed_snackbar">Konto Fastmail uległo zmianie. Sprawdź opcje przywracania i spróbuj ponownie.</string>
 </resources>

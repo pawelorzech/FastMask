@@ -37,4 +37,6 @@
     <string name="restore_api_token_notice">API-tokens worden nooit opgeslagen in back-ups. Je huidige aanmelding blijft actief.</string>
     <string name="restore_action_confirm">Herstellen</string>
     <string name="restore_action_preferences_only">Voorkeuren herstellen</string>
+    <string name="restore_action_replace">Vervangen en herstellen</string>
+    <string name="restore_account_changed_snackbar">Het Fastmail-account is gewijzigd. Controleer de herstelopties en probeer het opnieuw.</string>
 </resources>

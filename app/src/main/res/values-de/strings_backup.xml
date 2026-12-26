@@ -37,4 +37,6 @@
     <string name="restore_api_token_notice">API-Tokens werden niemals in Sicherungen gespeichert. Deine aktuelle Anmeldung bleibt aktiv.</string>
     <string name="restore_action_confirm">Wiederherstellen</string>
     <string name="restore_action_preferences_only">Einstellungen wiederherstellen</string>
+    <string name="restore_action_replace">Ersetzen und wiederherstellen</string>
+    <string name="restore_account_changed_snackbar">Das Fastmail-Konto hat sich geändert. Prüfe die Wiederherstellungsoptionen und versuche es erneut.</string>
 </resources>

@@ -42,4 +42,8 @@
     <string name="settings_quick_access_custom_shortcut_description">Épinglez un raccourci Masque personnalisé directement sur l’écran d’accueil</string>
     <string name="settings_quick_access_custom_shortcut_manual_summary">Appuyez longuement sur l’icône FastMask pour faire glisser Masque personnalisé</string>
     <string name="settings_quick_access_custom_shortcut_manual_instructions">Votre lanceur ne prend pas en charge l’épinglage en un geste. Appuyez longuement sur l’icône FastMask, puis faites glisser Masque personnalisé sur l’écran d’accueil.</string>
+    <string name="settings_theme">Thème</string>
+    <string name="theme_mode_system">Par défaut du système</string>
+    <string name="theme_mode_light">Clair</string>
+    <string name="theme_mode_dark">Sombre</string>
 </resources>

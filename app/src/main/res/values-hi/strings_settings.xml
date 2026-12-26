@@ -42,4 +42,8 @@
     <string name="settings_quick_access_custom_shortcut_description">सीधे अपनी होम स्क्रीन पर कस्टम मास्क शॉर्टकट पिन करें</string>
     <string name="settings_quick_access_custom_shortcut_manual_summary">होम स्क्रीन पर कस्टम मास्क खींचने के लिए FastMask आइकन दबाकर रखें</string>
     <string name="settings_quick_access_custom_shortcut_manual_instructions">आपका लॉन्चर एक-टैप पिनिंग का समर्थन नहीं करता। FastMask ऐप आइकन को दबाकर रखें, फिर कस्टम मास्क को अपनी होम स्क्रीन पर खींचें।</string>
+    <string name="settings_theme">थीम</string>
+    <string name="theme_mode_system">सिस्टम डिफ़ॉल्ट</string>
+    <string name="theme_mode_light">हल्का</string>
+    <string name="theme_mode_dark">गहरा</string>
 </resources>

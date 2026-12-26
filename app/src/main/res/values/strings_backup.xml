@@ -36,5 +36,7 @@
     <string name="restore_different_account_message">This backup belongs to a different Fastmail account. Pinned and watched masks will not be restored, but you can still restore general preferences.</string>
     <string name="restore_api_token_notice">API tokens are never stored in backups. Your current sign-in stays active.</string>
     <string name="restore_action_confirm">Restore</string>
+    <string name="restore_action_replace">Replace and restore</string>
     <string name="restore_action_preferences_only">Restore preferences</string>
+    <string name="restore_account_changed_snackbar">Fastmail account changed. Review the restore options and try again.</string>
 </resources>

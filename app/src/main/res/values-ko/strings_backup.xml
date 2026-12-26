@@ -37,4 +37,6 @@
     <string name="restore_api_token_notice">API 토큰은 백업에 저장되지 않습니다. 현재 로그인 상태가 유지됩니다.</string>
     <string name="restore_action_confirm">복원</string>
     <string name="restore_action_preferences_only">환경설정 복원</string>
+    <string name="restore_action_replace">교체 후 복원</string>
+    <string name="restore_account_changed_snackbar">Fastmail 계정이 변경되었습니다. 복원 옵션을 확인한 후 다시 시도하세요.</string>
 </resources>

@@ -13,6 +13,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -48,10 +48,12 @@ import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.ProRepository
 import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.domain.repository.ThemeModeSetting
 import com.fastmask.domain.repository.WidgetSetting
 import com.fastmask.quickmask.createAppLaunchIntent
 import com.fastmask.ui.components.expressive.ExpressiveModalBottomSheet
@@ -158,6 +160,9 @@ class WidgetOptInActivity : ComponentActivity() {
     @Inject
     lateinit var proRepository: ProRepository
 
+    @Inject
+    lateinit var themeModeSetting: ThemeModeSetting
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -188,6 +193,7 @@ class WidgetOptInActivity : ComponentActivity() {
                         val storedAccent by accentSetting.accent.collectAsStateWithLifecycle(initialValue = Accent.DEFAULT)
                         val proStatus by proRepository.proStatus.collectAsStateWithLifecycle()
                         val accent = storedAccent.shownFor(proStatus)
+                        val themeMode by themeModeSetting.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.DEFAULT)
                         var confirming by remember { mutableStateOf(false) }
                         var saveError by remember { mutableStateOf(false) }
                         var sheetVisible by remember { mutableStateOf(true) }
@@ -206,7 +212,7 @@ class WidgetOptInActivity : ComponentActivity() {
                             finish()
                         }
 
-                        FastMaskTheme(accent = accent) {
+                        FastMaskTheme(darkTheme = themeMode.resolveDarkTheme(isSystemInDarkTheme()), accent = accent) {
                             WidgetOptInSheet(
                                 visible = sheetVisible,
                                 confirming = confirming,
@@ -287,7 +293,6 @@ internal fun WidgetOptInSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun WidgetOptInSheetContent(
     confirming: Boolean,
