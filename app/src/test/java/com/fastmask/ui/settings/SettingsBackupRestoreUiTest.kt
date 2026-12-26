@@ -4,13 +4,20 @@ import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fastmask.R
@@ -18,13 +25,14 @@ import com.fastmask.domain.model.BackupSummary
 import com.fastmask.domain.model.RestoreMode
 import com.fastmask.ui.theme.FastMaskTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w411dp-h891dp")
 class SettingsBackupRestoreUiTest {
 
     @get:Rule
@@ -171,5 +179,144 @@ class SettingsBackupRestoreUiTest {
 
         composeRule.onNodeWithText(string(R.string.backup_passphrase_dialog_message)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.backup_passphrase_continue)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun restoreBackupBottomSheetIgnoresDismissWhileApplyingAndRoutesCancelThroughRequestDismiss() {
+        val summary = BackupSummary(
+            createdAtEpochMs = 1_798_099_200_000L,
+            pinnedCount = 5,
+            watchedCount = 2,
+            preferencesCount = 8,
+            isDifferentAccount = false,
+        )
+        var fileName by mutableStateOf<String?>("backup.fastmask-backup")
+        var currentSummary by mutableStateOf<BackupSummary?>(summary)
+        var isApplying by mutableStateOf(true)
+        var dismissCalls = 0
+
+        composeRule.setContent {
+            FastMaskTheme {
+                RestoreBackupBottomSheet(
+                    fileName = fileName,
+                    summary = currentSummary,
+                    selectedMode = RestoreMode.MERGE,
+                    isApplying = isApplying,
+                    onSelectMode = {},
+                    onConfirm = {},
+                    onDismiss = {
+                        dismissCalls++
+                        fileName = null
+                        currentSummary = null
+                    },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.restore_sheet_title)).assertIsDisplayed()
+
+        // While applying, Cancel is disabled and dismiss requests are ignored.
+        composeRule.onNodeWithText(string(R.string.action_cancel))
+            .assertIsNotEnabled()
+            .performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.restore_sheet_title)).assertIsDisplayed()
+        assertEquals(0, dismissCalls)
+
+        // Once applying finishes, Cancel routes through requestDismiss (animates hide before onDismiss).
+        composeRule.runOnIdle { isApplying = false }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.action_cancel)).assertIsEnabled()
+
+        try {
+            composeRule.mainClock.autoAdvance = false
+            composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            // Mid-hide: sheet remains mounted and onDismiss has not fired yet.
+            composeRule.onNodeWithText(string(R.string.restore_sheet_title)).assertExists()
+            assertEquals(0, dismissCalls)
+
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithText(string(R.string.restore_sheet_title)).assertDoesNotExist()
+            assertEquals(1, dismissCalls)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun backupPassphraseDialogDefersLengthErrorUntilBlurOrSubmitAndSubmitsOnDone() {
+        var submitted: String? = null
+        composeRule.setContent {
+            FastMaskTheme {
+                BackupPassphraseDialog(
+                    onConfirm = { chars ->
+                        submitted = String(chars)
+                        chars.fill('\u0000')
+                    },
+                    onDismiss = {},
+                )
+            }
+        }
+
+        val passphraseField = composeRule.onNodeWithText(string(R.string.backup_passphrase_label))
+        val confirmField = composeRule.onNodeWithText(string(R.string.backup_passphrase_confirm_label))
+
+        // First typed character must not flash the short-passphrase error.
+        passphraseField.performClick()
+        passphraseField.performTextInput("a")
+        composeRule.onNodeWithText(string(R.string.backup_passphrase_error_short)).assertDoesNotExist()
+
+        // Leaving the passphrase field via IME Next shows the short-passphrase error.
+        passphraseField.performImeAction()
+        composeRule.onNodeWithText(string(R.string.backup_passphrase_error_short)).assertIsDisplayed()
+
+        // Pressing Done while invalid does not submit.
+        confirmField.performImeAction()
+        assertNull(submitted)
+
+        // Completing a valid matching passphrase and pressing Done submits immediately.
+        passphraseField.performClick()
+        passphraseField.performTextInput("bcdefgh")
+        confirmField.performClick()
+        confirmField.performTextInput("abcdefgh")
+        confirmField.performImeAction()
+
+        assertEquals("abcdefgh", submitted)
+    }
+
+    @Test
+    fun restorePassphraseDialogSubmitsOnImeDoneAndShowsLoadingLabelWhileDecrypting() {
+        var isDecrypting by mutableStateOf(false)
+        var submitted: String? = null
+
+        composeRule.setContent {
+            FastMaskTheme {
+                RestorePassphraseDialog(
+                    fileName = "backup.fastmask-backup",
+                    errorRes = null,
+                    isDecrypting = isDecrypting,
+                    onConfirm = { chars ->
+                        submitted = String(chars)
+                        chars.fill('\u0000')
+                    },
+                    onDismiss = {},
+                )
+            }
+        }
+
+        val passphraseField = composeRule.onNodeWithText(string(R.string.backup_passphrase_label))
+        passphraseField.performClick()
+        passphraseField.performTextInput("secret-pass")
+        passphraseField.performImeAction()
+        assertEquals("secret-pass", submitted)
+
+        composeRule.runOnIdle { isDecrypting = true }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription(string(R.string.state_working)).assertIsDisplayed()
     }
 }

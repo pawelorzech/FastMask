@@ -2,7 +2,7 @@ package com.fastmask.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
@@ -12,15 +12,16 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -30,6 +31,9 @@ import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.domain.model.MIN_BACKUP_PASSPHRASE_LENGTH
 import com.fastmask.ui.adaptive.HingeAwareAlertDialog
+import com.fastmask.ui.components.ButtonLoadingLabel
+import com.fastmask.ui.components.DialogTextButton
+import com.fastmask.ui.components.expressive.ExpressiveTextField
 
 @Composable
 internal fun BackupPassphraseDialog(
@@ -41,12 +45,25 @@ internal fun BackupPassphraseDialog(
     var confirmPassphrase by remember { mutableStateOf("") }
     var showPassphrase by remember { mutableStateOf(false) }
     var attemptedSubmit by remember { mutableStateOf(false) }
+    var passphraseHadFocus by remember { mutableStateOf(false) }
+    var passphraseBlurredWithText by remember { mutableStateOf(false) }
+    val confirmFocusRequester = remember { FocusRequester() }
 
     val tooShort = passphrase.length < MIN_BACKUP_PASSPHRASE_LENGTH
     val mismatch = passphrase != confirmPassphrase
-    val showLengthError = (attemptedSubmit || passphrase.isNotEmpty()) && tooShort
+    val showLengthError = (attemptedSubmit || passphraseBlurredWithText || confirmPassphrase.isNotEmpty()) && tooShort
     val showMismatchError = (attemptedSubmit || confirmPassphrase.isNotEmpty()) && !tooShort && mismatch
     val canSubmit = !tooShort && !mismatch
+
+    val submit = {
+        attemptedSubmit = true
+        if (canSubmit) {
+            val chars = passphrase.toCharArray()
+            passphrase = ""
+            confirmPassphrase = ""
+            onConfirm(chars)
+        }
+    }
 
     HingeAwareAlertDialog(
         onDismissRequest = onDismiss,
@@ -60,7 +77,10 @@ internal fun BackupPassphraseDialog(
                 )
                 PassphraseField(
                     value = passphrase,
-                    onValueChange = { passphrase = it },
+                    onValueChange = {
+                        passphrase = it
+                        if (it.isEmpty()) passphraseBlurredWithText = false
+                    },
                     label = stringResource(R.string.backup_passphrase_label),
                     visible = showPassphrase,
                     onToggleVisibility = { showPassphrase = !showPassphrase },
@@ -71,6 +91,16 @@ internal fun BackupPassphraseDialog(
                         null
                     },
                     imeAction = ImeAction.Next,
+                    keyboardActions = KeyboardActions(
+                        onNext = { confirmFocusRequester.requestFocus() },
+                    ),
+                    modifier = Modifier.onFocusChanged { focusState ->
+                        if (focusState.isFocused) {
+                            passphraseHadFocus = true
+                        } else if (passphraseHadFocus && passphrase.isNotEmpty()) {
+                            passphraseBlurredWithText = true
+                        }
+                    },
                 )
                 PassphraseField(
                     value = confirmPassphrase,
@@ -85,35 +115,27 @@ internal fun BackupPassphraseDialog(
                         null
                     },
                     imeAction = ImeAction.Done,
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    modifier = Modifier.focusRequester(confirmFocusRequester),
                 )
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = {
-                    attemptedSubmit = true
-                    if (canSubmit) {
-                        val chars = passphrase.toCharArray()
-                        passphrase = ""
-                        confirmPassphrase = ""
-                        onConfirm(chars)
-                    }
-                },
+            DialogTextButton(
+                text = stringResource(R.string.backup_passphrase_continue),
+                onClick = submit,
                 enabled = canSubmit,
-            ) {
-                Text(stringResource(R.string.backup_passphrase_continue))
-            }
+            )
         },
         dismissButton = {
-            TextButton(
+            DialogTextButton(
+                text = stringResource(R.string.action_cancel),
                 onClick = {
                     passphrase = ""
                     confirmPassphrase = ""
                     onDismiss()
                 },
-            ) {
-                Text(stringResource(R.string.action_cancel))
-            }
+            )
         },
     )
 }
@@ -128,6 +150,13 @@ internal fun RestorePassphraseDialog(
 ) {
     var passphrase by remember { mutableStateOf("") }
     var showPassphrase by remember { mutableStateOf(false) }
+
+    val canSubmit = passphrase.isNotEmpty() && !isDecrypting
+    val submit = {
+        if (canSubmit) {
+            onConfirm(passphrase.toCharArray())
+        }
+    }
 
     HingeAwareAlertDialog(
         onDismissRequest = { if (!isDecrypting) onDismiss() },
@@ -154,37 +183,31 @@ internal fun RestorePassphraseDialog(
                     supportingText = errorRes?.let { stringResource(it) },
                     enabled = !isDecrypting,
                     imeAction = ImeAction.Done,
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
                 )
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = {
-                    if (passphrase.isNotEmpty() && !isDecrypting) {
-                        onConfirm(passphrase.toCharArray())
-                    }
-                },
-                enabled = passphrase.isNotEmpty() && !isDecrypting,
+            DialogTextButton(
+                onClick = submit,
+                enabled = canSubmit,
             ) {
-                Text(
-                    if (isDecrypting) {
-                        stringResource(R.string.state_working)
-                    } else {
-                        stringResource(R.string.restore_passphrase_unlock)
-                    },
+                ButtonLoadingLabel(
+                    loading = isDecrypting,
+                    loadingDescription = stringResource(R.string.state_working),
+                    label = stringResource(R.string.restore_passphrase_unlock),
                 )
             }
         },
         dismissButton = {
-            TextButton(
+            DialogTextButton(
+                text = stringResource(R.string.action_cancel),
                 onClick = {
                     passphrase = ""
                     onDismiss()
                 },
                 enabled = !isDecrypting,
-            ) {
-                Text(stringResource(R.string.action_cancel))
-            }
+            )
         },
     )
 }
@@ -199,22 +222,17 @@ private fun PassphraseField(
     isError: Boolean,
     supportingText: String?,
     imeAction: ImeAction,
+    modifier: Modifier = Modifier,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
     enabled: Boolean = true,
 ) {
-    OutlinedTextField(
+    ExpressiveTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
-        singleLine = true,
+        modifier = modifier,
         enabled = enabled,
-        isError = isError,
+        label = label,
         supportingText = supportingText?.let { text -> { Text(text) } },
-        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(
-            keyboardType = KeyboardType.Password,
-            autoCorrectEnabled = false,
-            imeAction = imeAction,
-        ),
         trailingIcon = {
             IconButton(onClick = onToggleVisibility, enabled = enabled) {
                 Icon(
@@ -225,7 +243,14 @@ private fun PassphraseField(
                 )
             }
         },
-        modifier = Modifier.fillMaxWidth(),
+        isError = isError,
+        visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Password,
+            autoCorrectEnabled = false,
+            imeAction = imeAction,
+        ),
+        keyboardActions = keyboardActions,
     )
 }
 
@@ -252,17 +277,13 @@ internal fun SettingsBackupDialogHost(
         )
     }
 
-    val previewSummary = backupState.restorePreviewSummary
-    val previewFileName = backupState.restorePreviewFileName
-    if (previewSummary != null && previewFileName != null) {
-        RestoreBackupBottomSheet(
-            fileName = previewFileName,
-            summary = previewSummary,
-            selectedMode = backupState.restoreSelectedMode,
-            isApplying = backupState.restoreApplying,
-            onSelectMode = { onAction(SettingsAction.SelectRestoreMode(it)) },
-            onConfirm = { onAction(SettingsAction.ConfirmRestore) },
-            onDismiss = { onAction(SettingsAction.DismissRestorePreview) },
-        )
-    }
+    RestoreBackupBottomSheet(
+        fileName = backupState.restorePreviewFileName,
+        summary = backupState.restorePreviewSummary,
+        selectedMode = backupState.restoreSelectedMode,
+        isApplying = backupState.restoreApplying,
+        onSelectMode = { onAction(SettingsAction.SelectRestoreMode(it)) },
+        onConfirm = { onAction(SettingsAction.ConfirmRestore) },
+        onDismiss = { onAction(SettingsAction.DismissRestorePreview) },
+    )
 }
