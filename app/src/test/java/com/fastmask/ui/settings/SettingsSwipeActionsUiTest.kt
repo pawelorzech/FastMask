@@ -26,6 +26,7 @@ import com.fastmask.testutil.FakeNotificationStatusProvider
 import com.fastmask.testutil.FakeProRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeSwipeActionSetting
+import com.fastmask.testutil.FakeThemeModeSetting
 import com.fastmask.testutil.FakeWidgetSetting
 import com.fastmask.ui.theme.FastMaskTheme
 import java.io.File
@@ -55,6 +56,7 @@ class SettingsSwipeActionsUiTest {
             languageSetting = FakeLanguageSetting(null),
             sessionRepository = FakeSessionRepository(),
             accentSetting = FakeAccentSetting(),
+            themeModeSetting = FakeThemeModeSetting(),
             appLockSetting = FakeAppLockSetting(enabled = false),
             proRepository = FakeProRepository(),
             maskedEmailRepository = FakeMaskedEmailRepository(),

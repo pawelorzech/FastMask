@@ -68,7 +68,7 @@ class SessionStoreOnboardingTest {
     }
 
     @Test
-    fun failsClosedForMismatchedNullOrUnownedOnboardingRecords() = runTest {
+    fun failsClosedForMismatchedOrNullOwnerAndKeepsUnownedRecords() = runTest {
         store.markQuickAccessPromptShown(OWNER_A)
         store.setWorkflowTipIndex(OWNER_A, 4)
         store.dismissWorkflowTips(OWNER_A)
@@ -77,14 +77,17 @@ class SessionStoreOnboardingTest {
         assertEquals(AccountOnboardingState(), store.readAccountOnboarding(null))
         assertEquals(AccountOnboardingState(), store.readAccountOnboarding(""))
 
-        // Legacy or unowned records without account_onboarding_owner must also fail closed.
+        // Records from before account_onboarding_owner survive the update for the signed-in account.
         context.settingsDataStore.edit { prefs ->
             prefs.remove(stringPreferencesKey("account_onboarding_owner"))
             prefs[booleanPreferencesKey("quick_access_prompt_shown")] = true
             prefs[intPreferencesKey("workflow_tip_index")] = 2
             prefs[booleanPreferencesKey("workflow_tips_dismissed")] = true
         }
-        assertEquals(AccountOnboardingState(), store.readAccountOnboarding(OWNER_A))
+        assertEquals(
+            AccountOnboardingState(quickAccessPromptShown = true, tipIndex = 2, tipsDismissed = true),
+            store.readAccountOnboarding(OWNER_A),
+        )
         assertEquals(AccountOnboardingState(), store.readAccountOnboarding(null))
     }
 

@@ -277,6 +277,7 @@ internal class SettingsBackupCoordinator(
                                 restoreInFlight = false,
                             )
                         }
+                        sendEvent(SettingsEvent.ShowSnackbar(R.string.restore_account_changed_snackbar))
                     }
                     BackupRestoreResult.Restored,
                     BackupRestoreResult.NotSignedIn,

@@ -37,4 +37,6 @@
     <string name="restore_api_token_notice">Token API tidak pernah disimpan dalam cadangan. Sesi masuk Anda saat ini tetap aktif.</string>
     <string name="restore_action_confirm">Pulihkan</string>
     <string name="restore_action_preferences_only">Pulihkan preferensi</string>
+    <string name="restore_action_replace">Ganti dan pulihkan</string>
+    <string name="restore_account_changed_snackbar">Akun Fastmail berubah. Tinjau opsi pemulihan lalu coba lagi.</string>
 </resources>

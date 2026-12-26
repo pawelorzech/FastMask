@@ -2,7 +2,6 @@ package com.fastmask.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
@@ -31,7 +30,6 @@ import org.junit.runner.RunWith
  * Device audit: at the 200% font scale the redesigned detail/create screens clipped the
  * state chip's label and broke the status toggles' labels mid-word ("Aktywn|a").
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @RunWith(AndroidJUnit4::class)
 class LargeFontLayoutTest {
 

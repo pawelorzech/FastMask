@@ -16,6 +16,7 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
+import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
@@ -32,6 +33,7 @@ import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SessionSnapshot
 import com.fastmask.domain.repository.SwipeActionSetting
+import com.fastmask.domain.repository.ThemeModeSetting
 import com.fastmask.domain.repository.WidgetSetting
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
@@ -480,6 +482,18 @@ class FakeAccentSetting(initial: Accent = Accent.AMBER) : AccentSetting {
     override suspend fun setAccent(accent: Accent) {
         setCalls += accent
         state.value = accent
+    }
+}
+
+class FakeThemeModeSetting(initial: ThemeMode = ThemeMode.DEFAULT) : ThemeModeSetting {
+    val state = MutableStateFlow(initial)
+    val setCalls = mutableListOf<ThemeMode>()
+
+    override val themeMode: Flow<ThemeMode> = state
+
+    override suspend fun setThemeMode(mode: ThemeMode) {
+        setCalls += mode
+        state.value = mode
     }
 }
 

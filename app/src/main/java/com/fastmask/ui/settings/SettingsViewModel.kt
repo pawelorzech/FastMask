@@ -14,6 +14,7 @@ import com.fastmask.domain.model.ProFeature
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.SwipeAction
+import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
@@ -28,6 +29,7 @@ import com.fastmask.domain.repository.ProRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SettingsBackupRepository
 import com.fastmask.domain.repository.SwipeActionSetting
+import com.fastmask.domain.repository.ThemeModeSetting
 import com.fastmask.domain.repository.WatchSettings
 import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.domain.repository.WatchedMasksRepository
@@ -57,6 +59,7 @@ class SettingsViewModel @Inject constructor(
     private val languageSetting: LanguageSetting,
     private val sessionRepository: SessionRepository,
     private val accentSetting: AccentSetting,
+    private val themeModeSetting: ThemeModeSetting,
     private val appLockSetting: AppLockSetting,
     private val proRepository: ProRepository,
     private val maskedEmailRepository: MaskedEmailRepository,
@@ -81,7 +84,7 @@ class SettingsViewModel @Inject constructor(
     )
 
     private data class PreferencesSnapshot(
-        val accent: Accent,
+        val appearance: Pair<Accent, ThemeMode>,
         val appLockEnabled: Boolean?,
         val widgetShowAddresses: Boolean?,
         val crashReportingEnabled: Boolean?,
@@ -115,7 +118,7 @@ class SettingsViewModel @Inject constructor(
      * before DataStore emits.
      */
     private val preferencesFlow: Flow<PreferencesSnapshot> = combine(
-        accentSetting.accent.onStart { emit(Accent.DEFAULT) },
+        combine(accentSetting.accent.onStart { emit(Accent.DEFAULT) }, themeModeSetting.themeMode.onStart { emit(ThemeMode.DEFAULT) }, ::Pair),
         appLockSetting.appLockEnabled.map<Boolean, Boolean?> { it }.onStart { emit(null) },
         widgetSetting.showAddresses.map<Boolean, Boolean?> { it }.onStart { emit(null) },
         crashReportingSetting.enabled.map<Boolean, Boolean?> { it }.onStart { emit(null) },
@@ -155,7 +158,8 @@ class SettingsViewModel @Inject constructor(
         SettingsUiState(
             isDemo = session.isDemo,
             isPro = proStatus.isPro,
-            accent = prefs.accent.shownFor(proStatus),
+            accent = prefs.appearance.first.shownFor(proStatus),
+            themeMode = prefs.appearance.second,
             appLockEnabled = prefs.appLockEnabled,
             appLockTimeout = interactions.appLockTimeout,
             widgetShowAddresses = prefs.widgetShowAddresses,
@@ -189,6 +193,7 @@ class SettingsViewModel @Inject constructor(
             SettingsAction.SignOut -> signOut(SettingsEvent.LoggedOut)
             SettingsAction.OpenPro -> onProRowClick()
             is SettingsAction.SelectAccent -> onAccentSelected(action.accent)
+            is SettingsAction.SelectThemeMode -> writeSetting { themeModeSetting.setThemeMode(action.mode) }
             SettingsAction.UnlockColors -> hasPro(ProFeature.ACCENT)
             is SettingsAction.ToggleAppLock -> onAppLockToggled(action.enabled)
             is SettingsAction.SelectAppLockTimeout -> writeSetting { appLockSetting.setAppLockTimeout(action.timeout) }

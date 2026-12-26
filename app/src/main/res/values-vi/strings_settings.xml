@@ -42,4 +42,8 @@
     <string name="settings_quick_access_custom_shortcut_description">Ghim lối tắt Mặt nạ tùy chỉnh trực tiếp lên màn hình chính</string>
     <string name="settings_quick_access_custom_shortcut_manual_summary">Chạm và giữ biểu tượng FastMask để kéo Mặt nạ tùy chỉnh ra màn hình chính</string>
     <string name="settings_quick_access_custom_shortcut_manual_instructions">Trình khởi chạy của bạn không hỗ trợ ghim một chạm. Chạm và giữ biểu tượng ứng dụng FastMask, sau đó kéo Mặt nạ tùy chỉnh ra màn hình chính.</string>
+    <string name="settings_theme">Giao diện</string>
+    <string name="theme_mode_system">Mặc định hệ thống</string>
+    <string name="theme_mode_light">Sáng</string>
+    <string name="theme_mode_dark">Tối</string>
 </resources>

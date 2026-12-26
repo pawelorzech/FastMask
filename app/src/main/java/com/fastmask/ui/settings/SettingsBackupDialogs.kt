@@ -2,8 +2,10 @@ package com.fastmask.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
@@ -27,6 +29,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.domain.model.MIN_BACKUP_PASSPHRASE_LENGTH
@@ -70,7 +73,10 @@ internal fun BackupPassphraseDialog(
         icon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
         title = { Text(stringResource(R.string.backup_passphrase_dialog_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Text(
                     text = stringResource(R.string.backup_passphrase_dialog_message),
                     style = MaterialTheme.typography.bodyMedium,
@@ -163,11 +169,16 @@ internal fun RestorePassphraseDialog(
         icon = { Icon(Icons.Outlined.LockOpen, contentDescription = null) },
         title = { Text(stringResource(R.string.restore_passphrase_dialog_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Text(
                     text = fileName,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = stringResource(R.string.restore_passphrase_dialog_message),
@@ -244,6 +255,7 @@ private fun PassphraseField(
             }
         },
         isError = isError,
+        errorText = if (isError) supportingText else null,
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Password,

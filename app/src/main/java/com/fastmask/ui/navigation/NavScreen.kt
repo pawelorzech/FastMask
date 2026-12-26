@@ -8,7 +8,6 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +30,7 @@ import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.fastmask.ui.theme.LocalDarkTheme
 
 internal fun NavGraphBuilder.screen(
     route: String,
@@ -69,7 +69,7 @@ private fun AnimatedContentScope.ScreenTransitionLayer(
     layerRole: (String) -> TransitionLayerRole,
     content: @Composable () -> Unit,
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = LocalDarkTheme.current
     val maxScrim = if (dark) 0.28f else 0.12f
     val outlineColor = MaterialTheme.colorScheme.outlineVariant
     val progressSpec = remember {

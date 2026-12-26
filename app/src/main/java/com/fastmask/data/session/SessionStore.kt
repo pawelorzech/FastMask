@@ -140,9 +140,11 @@ class SessionStore internal constructor(
     }
 
     private fun Preferences.accountOnboardingFor(owner: String?): AccountOnboardingState {
-        if (owner.isNullOrBlank() || this[ONBOARDING_OWNER] != owner) {
-            return AccountOnboardingState()
-        }
+        if (owner.isNullOrBlank()) return AccountOnboardingState()
+        // Records written before the owner was stored have none: they stay, so an update does not
+        // show dismissed tips again. Every reset zeroes the flags and every write stamps the owner.
+        val stored = this[ONBOARDING_OWNER]
+        if (stored != null && stored != owner) return AccountOnboardingState()
         return AccountOnboardingState(
             quickAccessPromptShown = this[QUICK_ACCESS_PROMPT_SHOWN] ?: false,
             tipIndex = (this[WORKFLOW_TIP_INDEX] ?: 0).coerceAtLeast(0),

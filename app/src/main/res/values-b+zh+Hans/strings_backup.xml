@@ -37,4 +37,6 @@
     <string name="restore_api_token_notice">备份中绝不会保存 API 令牌。您当前的登录状态将保持有效。</string>
     <string name="restore_action_confirm">恢复</string>
     <string name="restore_action_preferences_only">恢复偏好设置</string>
+    <string name="restore_action_replace">替换并恢复</string>
+    <string name="restore_account_changed_snackbar">Fastmail 账户已更改。请检查恢复选项后重试。</string>
 </resources>
