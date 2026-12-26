@@ -62,27 +62,32 @@ class SessionStore internal constructor(
     val tutorialCompleted: Flow<Boolean> =
         dataStore.data.map { it[TUTORIAL_COMPLETED] ?: false }
 
-    val accountOnboarding: Flow<AccountOnboardingState> =
-        dataStore.data.map { prefs ->
-            AccountOnboardingState(
-                quickAccessPromptShown = prefs[QUICK_ACCESS_PROMPT_SHOWN] ?: false,
-                tipIndex = (prefs[WORKFLOW_TIP_INDEX] ?: 0).coerceAtLeast(0),
-                tipsDismissed = prefs[WORKFLOW_TIPS_DISMISSED] ?: false,
-            )
-        }
+    fun accountOnboarding(owner: String?): Flow<AccountOnboardingState> =
+        dataStore.data.map { prefs -> prefs.accountOnboardingFor(owner) }
 
-    suspend fun startDemo() = setMode(DEMO)
+    suspend fun readAccountOnboarding(owner: String?): AccountOnboardingState =
+        accountOnboarding(owner).first()
 
-    suspend fun endDemo() = setMode(REAL)
+    suspend fun startDemo() = setMode(DEMO, resetOnboarding = true)
+
+    suspend fun endDemo() = setMode(REAL, resetOnboarding = true)
 
     /** [endDemo] and the owner of the just-saved token in a single write. */
-    suspend fun completeSignIn(binding: AccountOwnerBinding) = setMode(REAL, binding)
+    suspend fun completeSignIn(
+        binding: AccountOwnerBinding,
+        resetOnboarding: Boolean = false,
+    ) = setMode(REAL, binding, resetOnboarding = resetOnboarding)
 
-    private suspend fun setMode(mode: String, binding: AccountOwnerBinding? = null) {
+    private suspend fun setMode(
+        mode: String,
+        binding: AccountOwnerBinding? = null,
+        resetOnboarding: Boolean = false,
+    ) {
         dataStore.edit {
             it[APP_MODE] = mode
             it[TUTORIAL_COMPLETED] = false
             if (binding == null) it.removeBinding() else it.putBinding(binding)
+            if (resetOnboarding) it.clearAccountOnboarding()
         }
     }
 
@@ -103,24 +108,53 @@ class SessionStore internal constructor(
         dataStore.edit { it[TUTORIAL_COMPLETED] = true }
     }
 
-    suspend fun markQuickAccessPromptShown() {
-        dataStore.edit { it[QUICK_ACCESS_PROMPT_SHOWN] = true }
+    suspend fun markQuickAccessPromptShown(owner: String) {
+        editAccountOnboarding(owner) { it.copy(quickAccessPromptShown = true) }
     }
 
-    suspend fun setWorkflowTipIndex(index: Int) {
-        dataStore.edit { it[WORKFLOW_TIP_INDEX] = index.coerceAtLeast(0) }
+    suspend fun setWorkflowTipIndex(owner: String, index: Int) {
+        val clamped = index.coerceAtLeast(0)
+        editAccountOnboarding(owner) { it.copy(tipIndex = clamped) }
     }
 
-    suspend fun dismissWorkflowTips() {
-        dataStore.edit { it[WORKFLOW_TIPS_DISMISSED] = true }
+    suspend fun dismissWorkflowTips(owner: String) {
+        editAccountOnboarding(owner) { it.copy(tipsDismissed = true) }
     }
 
     suspend fun resetAccountOnboarding() {
-        dataStore.edit {
-            it[QUICK_ACCESS_PROMPT_SHOWN] = false
-            it[WORKFLOW_TIP_INDEX] = 0
-            it[WORKFLOW_TIPS_DISMISSED] = false
+        dataStore.edit { it.clearAccountOnboarding() }
+    }
+
+    private suspend fun editAccountOnboarding(
+        owner: String,
+        transform: (AccountOnboardingState) -> AccountOnboardingState,
+    ) {
+        if (owner.isBlank()) return
+        dataStore.edit { prefs ->
+            val updated = transform(prefs.accountOnboardingFor(owner))
+            prefs[ONBOARDING_OWNER] = owner
+            prefs[QUICK_ACCESS_PROMPT_SHOWN] = updated.quickAccessPromptShown
+            prefs[WORKFLOW_TIP_INDEX] = updated.tipIndex.coerceAtLeast(0)
+            prefs[WORKFLOW_TIPS_DISMISSED] = updated.tipsDismissed
         }
+    }
+
+    private fun Preferences.accountOnboardingFor(owner: String?): AccountOnboardingState {
+        if (owner.isNullOrBlank() || this[ONBOARDING_OWNER] != owner) {
+            return AccountOnboardingState()
+        }
+        return AccountOnboardingState(
+            quickAccessPromptShown = this[QUICK_ACCESS_PROMPT_SHOWN] ?: false,
+            tipIndex = (this[WORKFLOW_TIP_INDEX] ?: 0).coerceAtLeast(0),
+            tipsDismissed = this[WORKFLOW_TIPS_DISMISSED] ?: false,
+        )
+    }
+
+    private fun MutablePreferences.clearAccountOnboarding() {
+        remove(ONBOARDING_OWNER)
+        this[QUICK_ACCESS_PROMPT_SHOWN] = false
+        this[WORKFLOW_TIP_INDEX] = 0
+        this[WORKFLOW_TIPS_DISMISSED] = false
     }
 
     private companion object {
@@ -129,6 +163,7 @@ class SessionStore internal constructor(
         val ACCOUNT_OWNER = stringPreferencesKey("account_owner")
         val ACCOUNT_TOKEN_FINGERPRINT = stringPreferencesKey("account_token_fingerprint")
         val ACCOUNT_PENDING_FINGERPRINT = stringPreferencesKey("account_pending_token_fingerprint")
+        val ONBOARDING_OWNER = stringPreferencesKey("account_onboarding_owner")
         val QUICK_ACCESS_PROMPT_SHOWN = booleanPreferencesKey("quick_access_prompt_shown")
         val WORKFLOW_TIP_INDEX = intPreferencesKey("workflow_tip_index")
         val WORKFLOW_TIPS_DISMISSED = booleanPreferencesKey("workflow_tips_dismissed")

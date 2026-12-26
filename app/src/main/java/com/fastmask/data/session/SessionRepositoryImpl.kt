@@ -124,8 +124,9 @@ class SessionRepositoryImpl @Inject constructor(
             } else {
                 null
             }
-            _accountOnboarding.value = runSuspendCatching { store.accountOnboarding.first() }
-                .getOrDefault(AccountOnboardingState())
+            _accountOnboarding.value = runSuspendCatching {
+                store.readAccountOnboarding(currentOnboardingOwner(token))
+            }.getOrDefault(AccountOnboardingState())
             Session.ACCOUNT
         }
         else -> {
@@ -200,18 +201,19 @@ class SessionRepositoryImpl @Inject constructor(
                         clearAccountCaches()
                     }
                     // A real account ends any demo: read() checks the demo first, so a
-                    // leftover DEMO mode would boot the next cold start into it. Mode and
-                    // binding are one write.
+                    // leftover DEMO mode would boot the next cold start into it. Mode,
+                    // binding, and cross-account onboarding reset are one atomic write.
                     if (newBinding != null) {
-                        store.completeSignIn(newBinding)
+                        store.completeSignIn(newBinding, resetOnboarding = !isSameAccount)
                     } else {
                         store.endDemo()
                     }
                     _accountBinding = newBinding
                 }
                 if (isSameAccount) {
-                    _accountOnboarding.value = runSuspendCatching { store.accountOnboarding.first() }
-                        .getOrDefault(AccountOnboardingState())
+                    _accountOnboarding.value = runSuspendCatching {
+                        store.readAccountOnboarding(currentOnboardingOwner(token))
+                    }.getOrDefault(AccountOnboardingState())
                 }
                 publish(Session.ACCOUNT)
             }
@@ -253,22 +255,37 @@ class SessionRepositoryImpl @Inject constructor(
 
     override suspend fun markQuickAccessPromptShown(expectedGeneration: Long): Boolean =
         runIfCurrentAccount(expectedGeneration) {
-            store.markQuickAccessPromptShown()
+            currentOnboardingOwner()?.let { owner ->
+                store.markQuickAccessPromptShown(owner)
+            }
             _accountOnboarding.value = _accountOnboarding.value.copy(quickAccessPromptShown = true)
         }
 
     override suspend fun setWorkflowTipIndex(index: Int, expectedGeneration: Long): Boolean =
         runIfCurrentAccount(expectedGeneration) {
             val clamped = index.coerceAtLeast(0)
-            store.setWorkflowTipIndex(clamped)
+            currentOnboardingOwner()?.let { owner ->
+                store.setWorkflowTipIndex(owner, clamped)
+            }
             _accountOnboarding.value = _accountOnboarding.value.copy(tipIndex = clamped)
         }
 
     override suspend fun dismissWorkflowTips(expectedGeneration: Long): Boolean =
         runIfCurrentAccount(expectedGeneration) {
-            store.dismissWorkflowTips()
+            currentOnboardingOwner()?.let { owner ->
+                store.dismissWorkflowTips(owner)
+            }
             _accountOnboarding.value = _accountOnboarding.value.copy(tipsDismissed = true)
         }
+
+    private fun currentOnboardingOwner(
+        token: String? = runCatching { tokenStorage.getToken() }.getOrNull(),
+    ): String? {
+        val activeToken = token ?: return null
+        val fingerprint = activeToken.sha256Hex()
+        val binding = _accountBinding
+        return binding?.owner?.takeIf { binding.covers(fingerprint) } ?: fingerprint
+    }
 
     // The offline snapshot, CSV exports, and pinned IDs belong to the account
     // they came from and must not outlive it. Showing addresses in the widget is a choice

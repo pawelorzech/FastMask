@@ -1,8 +1,10 @@
 package com.fastmask.data.session
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.data.local.settingsDataStore
 import com.fastmask.domain.model.AccountOnboardingState
@@ -31,14 +33,15 @@ class SessionStoreOnboardingTest {
 
     @Test
     fun defaultsToFreshOnboardingState() = runTest {
-        assertEquals(AccountOnboardingState(), store.accountOnboarding.first())
+        assertEquals(AccountOnboardingState(), store.readAccountOnboarding(OWNER_A))
+        assertEquals(AccountOnboardingState(), store.readAccountOnboarding(null))
     }
 
     @Test
     fun persistsOnboardingFlagsAcrossReopenedStoreAndResetsCleanly() = runTest {
-        store.markQuickAccessPromptShown()
-        store.setWorkflowTipIndex(3)
-        store.dismissWorkflowTips()
+        store.markQuickAccessPromptShown(OWNER_A)
+        store.setWorkflowTipIndex(OWNER_A, 3)
+        store.dismissWorkflowTips(OWNER_A)
 
         val reopened = SessionStore(context)
         assertEquals(
@@ -47,19 +50,99 @@ class SessionStoreOnboardingTest {
                 tipIndex = 3,
                 tipsDismissed = true,
             ),
-            reopened.accountOnboarding.first(),
+            reopened.accountOnboarding(OWNER_A).first(),
         )
 
         reopened.resetAccountOnboarding()
-        assertEquals(AccountOnboardingState(), SessionStore(context).accountOnboarding.first())
+        assertEquals(AccountOnboardingState(), SessionStore(context).readAccountOnboarding(OWNER_A))
     }
 
     @Test
     fun clampsNegativeStoredTipIndexToZero() = runTest {
         context.settingsDataStore.edit { prefs ->
+            prefs[stringPreferencesKey("account_onboarding_owner")] = OWNER_A
             prefs[intPreferencesKey("workflow_tip_index")] = -5
         }
 
-        assertEquals(0, store.accountOnboarding.first().tipIndex)
+        assertEquals(0, store.readAccountOnboarding(OWNER_A).tipIndex)
+    }
+
+    @Test
+    fun failsClosedForMismatchedNullOrUnownedOnboardingRecords() = runTest {
+        store.markQuickAccessPromptShown(OWNER_A)
+        store.setWorkflowTipIndex(OWNER_A, 4)
+        store.dismissWorkflowTips(OWNER_A)
+
+        assertEquals(AccountOnboardingState(), store.readAccountOnboarding(OWNER_B))
+        assertEquals(AccountOnboardingState(), store.readAccountOnboarding(null))
+        assertEquals(AccountOnboardingState(), store.readAccountOnboarding(""))
+
+        // Legacy or unowned records without account_onboarding_owner must also fail closed.
+        context.settingsDataStore.edit { prefs ->
+            prefs.remove(stringPreferencesKey("account_onboarding_owner"))
+            prefs[booleanPreferencesKey("quick_access_prompt_shown")] = true
+            prefs[intPreferencesKey("workflow_tip_index")] = 2
+            prefs[booleanPreferencesKey("workflow_tips_dismissed")] = true
+        }
+        assertEquals(AccountOnboardingState(), store.readAccountOnboarding(OWNER_A))
+        assertEquals(AccountOnboardingState(), store.readAccountOnboarding(null))
+    }
+
+    @Test
+    fun subsequentWriteForDifferentOwnerDoesNotMergeStaleFields() = runTest {
+        store.markQuickAccessPromptShown(OWNER_A)
+        store.setWorkflowTipIndex(OWNER_A, 5)
+        store.dismissWorkflowTips(OWNER_A)
+
+        // Writing a single field for Owner B must start from clean defaults and overwrite A's flags.
+        store.markQuickAccessPromptShown(OWNER_B)
+
+        assertEquals(
+            AccountOnboardingState(
+                quickAccessPromptShown = true,
+                tipIndex = 0,
+                tipsDismissed = false,
+            ),
+            SessionStore(context).readAccountOnboarding(OWNER_B),
+        )
+        assertEquals(AccountOnboardingState(), SessionStore(context).readAccountOnboarding(OWNER_A))
+    }
+
+    @Test
+    fun modeTransitionsAndCompleteSignInResetOnboardingAtomicallyWhenRequested() = runTest {
+        val bindingA = AccountOwnerBinding(OWNER_A, "fp-a")
+        val bindingB = AccountOwnerBinding(OWNER_B, "fp-b")
+        val expectedA = AccountOnboardingState(
+            quickAccessPromptShown = true,
+            tipIndex = 2,
+            tipsDismissed = true,
+        )
+
+        store.markQuickAccessPromptShown(OWNER_A)
+        store.setWorkflowTipIndex(OWNER_A, 2)
+        store.dismissWorkflowTips(OWNER_A)
+
+        // Same-account completeSignIn (resetOnboarding = false) preserves onboarding.
+        store.completeSignIn(bindingA, resetOnboarding = false)
+        assertEquals(expectedA, SessionStore(context).readAccountOnboarding(OWNER_A))
+
+        // Cross-account completeSignIn (resetOnboarding = true) clears onboarding atomically.
+        store.completeSignIn(bindingB, resetOnboarding = true)
+        assertEquals(AccountOnboardingState(), SessionStore(context).readAccountOnboarding(OWNER_A))
+        assertEquals(AccountOnboardingState(), SessionStore(context).readAccountOnboarding(OWNER_B))
+
+        // startDemo and endDemo also clear onboarding atomically.
+        store.markQuickAccessPromptShown(OWNER_B)
+        store.startDemo()
+        assertEquals(AccountOnboardingState(), SessionStore(context).readAccountOnboarding(OWNER_B))
+
+        store.markQuickAccessPromptShown(OWNER_B)
+        store.endDemo()
+        assertEquals(AccountOnboardingState(), SessionStore(context).readAccountOnboarding(OWNER_B))
+    }
+
+    private companion object {
+        const val OWNER_A = "account:owner-a"
+        const val OWNER_B = "account:owner-b"
     }
 }
