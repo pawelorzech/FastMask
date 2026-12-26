@@ -37,4 +37,6 @@
     <string name="restore_api_token_notice">API टोकन कभी बैकअप में सहेजे नहीं जाते। आपका वर्तमान साइन-इन सक्रिय रहता है।</string>
     <string name="restore_action_confirm">पुनर्स्थापित करें</string>
     <string name="restore_action_preferences_only">प्राथमिकताएँ पुनर्स्थापित करें</string>
+    <string name="restore_action_replace">बदलें और पुनर्स्थापित करें</string>
+    <string name="restore_account_changed_snackbar">Fastmail खाता बदल गया है। पुनर्स्थापना विकल्पों की समीक्षा करें और पुनः प्रयास करें।</string>
 </resources>

@@ -24,8 +24,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.error
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.fastmask.ui.accessibility.politeLiveRegion
 
 @Composable
 fun ExpressiveTextField(
@@ -38,6 +41,7 @@ fun ExpressiveTextField(
     supportingText: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
     isError: Boolean = false,
+    errorText: String? = null,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
@@ -61,6 +65,11 @@ fun ExpressiveTextField(
         label = "fieldOutline",
     )
     val container = MaterialTheme.colorScheme.surfaceContainerHigh
+    val errorSemanticsModifier = if (isError && !errorText.isNullOrBlank()) {
+        Modifier.semantics { error(errorText) }
+    } else {
+        Modifier
+    }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         TextField(
@@ -68,7 +77,8 @@ fun ExpressiveTextField(
             onValueChange = onValueChange,
             modifier = modifier
                 .fillMaxWidth()
-                .border(width = 2.dp, color = outline, shape = shape),
+                .border(width = 2.dp, color = outline, shape = shape)
+                .then(errorSemanticsModifier),
             enabled = enabled,
             singleLine = true,
             isError = isError,
@@ -92,7 +102,11 @@ fun ExpressiveTextField(
             ),
         )
         if (supportingText != null) {
-            Box(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp)) {
+            Box(
+                modifier = Modifier
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp)
+                    .then(if (isError) Modifier.politeLiveRegion() else Modifier),
+            ) {
                 ProvideTextStyle(MaterialTheme.typography.bodySmall) {
                     CompositionLocalProvider(
                         LocalContentColor provides if (isError) {
