@@ -102,7 +102,12 @@ class FakeMaskedEmailRepository(
         _cachedSnapshotUpdates.tryEmit(Unit)
     }
 
-    override suspend fun cachedMaskedEmails(): CachedMasks? = cached
+    var beforeCachedRead: (suspend () -> Unit)? = null
+
+    override suspend fun cachedMaskedEmails(): CachedMasks? {
+        beforeCachedRead?.invoke()
+        return cached
+    }
 
     /** Synchronous memory-cache snapshot returned by [peekMaskedEmail]; null skips frame-0 seeding. */
     var peeked: MaskedEmail? = null
