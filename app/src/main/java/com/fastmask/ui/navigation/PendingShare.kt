@@ -95,21 +95,19 @@ fun RoutePendingShare(
     navController: NavController,
     useWorkspace: Boolean = false,
     loadCachedMasks: suspend () -> List<MaskedEmail> = { emptyList() },
+    refreshMasks: suspend () -> Result<List<MaskedEmail>> = { Result.success(emptyList()) },
 ) {
     val context = LocalContext.current
     val currentUseWorkspace by rememberUpdatedState(useWorkspace)
+    val currentLoadCachedMasks by rememberUpdatedState(loadCachedMasks)
+    val currentRefreshMasks by rememberUpdatedState(refreshMasks)
     LaunchedEffect(pending.request, signedIn, locked) {
-        val request = pending.request
-        val cachedMasks = if (request != null && signedIn && !locked) {
-            loadCachedMasks()
-        } else {
-            emptyList()
-        }
-        val route = ShareRouter.route(
-            request = request,
+        val route = ShareRouter.resolve(
+            request = pending.request,
             signedIn = signedIn,
             locked = locked,
-            cachedMasks = cachedMasks,
+            loadCachedMasks = { currentLoadCachedMasks() },
+            refreshMasks = { currentRefreshMasks() },
         )
         when (route) {
             is ShareRoute.OpenCreate ->
