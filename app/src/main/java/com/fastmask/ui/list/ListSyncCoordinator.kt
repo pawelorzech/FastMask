@@ -2,6 +2,7 @@ package com.fastmask.ui.list
 
 import com.fastmask.R
 import com.fastmask.core.SingleFlight
+import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
@@ -10,6 +11,7 @@ import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.ui.common.UiErrors
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -48,6 +50,10 @@ internal class ListSyncCoordinator(
     private var lastFetchStartedAt: Long? = null
     private var fetchInFlight = false
     private val pendingDeltas = mutableListOf<PendingDelta>()
+    private var cacheSeedJob: Job? = null
+    private var hasFreshFetch = false
+    private var initialFetchSettled = false
+    private var seededCachedAt: Instant? = null
 
     private val fetchFlight = SingleFlight<Boolean>(
         scope = scope,
@@ -66,10 +72,55 @@ internal class ListSyncCoordinator(
 
     fun start() {
         loadMaskedEmails()
+        cacheSeedJob = scope.launch {
+            seedFromCache()
+        }
         scope.launch {
             maskedEmailRepository.changes.collect { change ->
                 applyChange(change)
             }
+        }
+    }
+
+    private suspend fun seedFromCache() {
+        val seedGeneration = currentAccountGeneration()
+        val cached = runSuspendCatching { maskedEmailRepository.cachedMaskedEmails() }.getOrNull() ?: return
+        if (cached.masks.isEmpty() || hasFreshFetch || initialFetchSettled) return
+        if (currentAccountGeneration() != seedGeneration) return
+
+        var appliedCount = 0
+        var reconciled = cached.masks
+        var sorted = false
+        while (!sorted || appliedCount < pendingDeltas.size) {
+            val deltas = if (appliedCount < pendingDeltas.size) {
+                pendingDeltas.subList(appliedCount, pendingDeltas.size).toList()
+            } else {
+                emptyList()
+            }
+            appliedCount += deltas.size
+            reconciled = withContext(defaultDispatcher) {
+                val withDeltas = if (deltas.isEmpty()) {
+                    reconciled
+                } else {
+                    deltas.fold(reconciled) { list, delta -> list.applyDelta(delta.change) }
+                }
+                withDeltas.mostRecentFirst()
+            }
+            sorted = true
+            if (hasFreshFetch || initialFetchSettled || currentAccountGeneration() != seedGeneration) return
+        }
+        if (reconciled.isEmpty()) return
+
+        seededCachedAt = cached.cachedAt
+        _emailsFlow.update { current ->
+            if (reconciled != current.emails) {
+                VersionedEmails(version = current.version + 1L, emails = reconciled)
+            } else {
+                current
+            }
+        }
+        if (awaitEmailsApplied == null) {
+            uiState.update { it.copy(emails = _emailsFlow.value.emails) }
         }
     }
 
@@ -192,6 +243,10 @@ internal class ListSyncCoordinator(
             }
         }
         fetchInFlight = false
+        if (cachedAt == null) hasFreshFetch = true
+        seededCachedAt = null
+        cacheSeedJob?.cancel()
+        cacheSeedJob = null
         if (cachedAt == null) onFreshFetch(reconciled, fetchGeneration)
         onRefreshMinuteEpoch()
         reconciledDeltas.forEach { it.reconciled = true }
@@ -235,9 +290,10 @@ internal class ListSyncCoordinator(
                 },
                 onFailure = { error ->
                     lastFetchStartedAt = null
+                    val preSeededAt = seededCachedAt.also { seededCachedAt = null }
                     // The most common reason to open the app is reading back an address
                     // already created, which must not require a connection.
-                    val cached = if (_emailsFlow.value.emails.isEmpty() && uiState.value.emails.isEmpty()) {
+                    val cached = if (preSeededAt == null && _emailsFlow.value.emails.isEmpty() && uiState.value.emails.isEmpty()) {
                         maskedEmailRepository.cachedMaskedEmails()
                     } else {
                         null
@@ -252,6 +308,26 @@ internal class ListSyncCoordinator(
                         // on top of it would only repeat it.
                         current.cachedAt != null && error is IOException -> {
                             uiState.update { it.copy(isLoading = false) }
+                        }
+                        preSeededAt != null && _emailsFlow.value.emails.isNotEmpty() -> {
+                            val awaiter = awaitEmailsApplied
+                            if (awaiter != null) {
+                                awaiter(_emailsFlow.value.version)
+                            } else {
+                                uiState.update { it.copy(emails = _emailsFlow.value.emails) }
+                            }
+                            val fallbackError = if (error is IOException) {
+                                null
+                            } else {
+                                UiErrors.of(error, R.string.error_load_emails, retryable = true)
+                            }
+                            uiState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    cachedAt = preSeededAt,
+                                    error = fallbackError,
+                                )
+                            }
                         }
                         cached != null && reconciledCached != null && reconciledCached.isNotEmpty() -> {
                             // Shown, never hidden: presenting stale masks as current
@@ -287,6 +363,9 @@ internal class ListSyncCoordinator(
             )
         } finally {
             fetchInFlight = false
+            initialFetchSettled = true
+            cacheSeedJob?.cancel()
+            cacheSeedJob = null
             pendingDeltas.clear()
         }
     }

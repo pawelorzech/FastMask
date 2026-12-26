@@ -364,23 +364,23 @@ class PinnedMasksUiTest {
 
         assertNull(findMaskListItemIndex(emptyList(), "u1@fastmail.com"))
 
-        // With titled sections: [demo-banner(0), Pinned header(1), p1(2), p2(3), Today header(4), u1(5), u2(6)]
+        // With titled sections: [demo-banner(0), workflow-tip-card(1), Pinned header(2), p1(3), p2(4), Today header(5), u1(6), u2(7)]
         val titledSections = listOf(
             MaskListSection(key = "pinned", titleRes = R.string.list_section_pinned, items = listOf(p1, p2)),
             MaskListSection(key = "time-TODAY", titleRes = R.string.list_section_today, items = listOf(u1, u2)),
         )
-        assertEquals(2, findMaskListItemIndex(titledSections, "p1@fastmail.com"))
-        assertEquals(3, findMaskListItemIndex(titledSections, "p2@fastmail.com"))
-        assertEquals(5, findMaskListItemIndex(titledSections, "u1@fastmail.com"))
-        assertEquals(6, findMaskListItemIndex(titledSections, "u2@fastmail.com"))
+        assertEquals(3, findMaskListItemIndex(titledSections, "p1@fastmail.com"))
+        assertEquals(4, findMaskListItemIndex(titledSections, "p2@fastmail.com"))
+        assertEquals(6, findMaskListItemIndex(titledSections, "u1@fastmail.com"))
+        assertEquals(7, findMaskListItemIndex(titledSections, "u2@fastmail.com"))
         assertNull(findMaskListItemIndex(titledSections, "missing@fastmail.com"))
 
-        // With flat section (titleRes == null): [demo-banner(0), u1(1), u2(2)]
+        // With flat section (titleRes == null): [demo-banner(0), workflow-tip-card(1), u1(2), u2(3)]
         val flatSections = listOf(
             MaskListSection(key = "flat", titleRes = null, items = listOf(u1, u2)),
         )
-        assertEquals(1, findMaskListItemIndex(flatSections, "u1@fastmail.com"))
-        assertEquals(2, findMaskListItemIndex(flatSections, "u2@fastmail.com"))
+        assertEquals(2, findMaskListItemIndex(flatSections, "u1@fastmail.com"))
+        assertEquals(3, findMaskListItemIndex(flatSections, "u2@fastmail.com"))
     }
 
     @Test

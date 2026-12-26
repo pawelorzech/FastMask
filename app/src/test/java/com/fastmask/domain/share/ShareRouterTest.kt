@@ -1,5 +1,8 @@
 package com.fastmask.domain.share
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.runTest
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -241,5 +244,203 @@ class ShareRouterTest {
             ShareRoute.RejectSignedOut,
             ShareRouter.route(req, signedIn = false, locked = false, cachedMasks = cached),
         )
+    }
+
+    // --- on-demand bounded refresh fallback ----------------------------------
+
+    @Test
+    fun `resolve refreshes on cold cache and opens detail when shared masked email exists on server`() = runTest {
+        val remoteMask = com.fastmask.testutil.mask(id = "mask-cold").copy(email = "quiet.harbor942@fastmail.com")
+        val raw = "quiet.harbor942@fastmail.com"
+        val req = ShareInbox().offer(prefill = SharedLinkParser.parse(raw), rawText = raw)
+        var cacheReads = 0
+        var refreshCalls = 0
+
+        val route = ShareRouter.resolve(
+            request = req,
+            signedIn = true,
+            locked = false,
+            loadCachedMasks = {
+                cacheReads++
+                emptyList()
+            },
+            refreshMasks = {
+                refreshCalls++
+                Result.success(listOf(remoteMask))
+            },
+        )
+
+        assertEquals(ShareRoute.OpenDetail("mask-cold"), route)
+        assertEquals(1, cacheReads)
+        assertEquals(1, refreshCalls)
+    }
+
+    @Test
+    fun `resolve refreshes on stale cache miss and opens detail when shared masked email arrives`() = runTest {
+        val staleMask = com.fastmask.testutil.mask(id = "mask-old").copy(email = "older.mask@fastmail.com")
+        val newMask = com.fastmask.testutil.mask(id = "mask-new").copy(email = "fresh.mask@fastmail.com")
+        val raw = "Contact: fresh.mask@fastmail.com"
+        val req = ShareInbox().offer(prefill = SharedLinkParser.parse(raw), rawText = raw)
+        var refreshCalls = 0
+
+        val route = ShareRouter.resolve(
+            request = req,
+            signedIn = true,
+            locked = false,
+            loadCachedMasks = { listOf(staleMask) },
+            refreshMasks = {
+                refreshCalls++
+                Result.success(listOf(staleMask, newMask))
+            },
+        )
+
+        assertEquals(ShareRoute.OpenDetail("mask-new"), route)
+        assertEquals(1, refreshCalls)
+    }
+
+    @Test
+    fun `resolve opens detail on warm cache hit with zero network calls`() = runTest {
+        val cachedMask = com.fastmask.testutil.mask(id = "mask-warm").copy(email = "quiet.harbor942@fastmail.com")
+        val raw = "quiet.harbor942@fastmail.com"
+        val req = ShareInbox().offer(prefill = SharedLinkParser.parse(raw), rawText = raw)
+        var refreshCalls = 0
+
+        val route = ShareRouter.resolve(
+            request = req,
+            signedIn = true,
+            locked = false,
+            loadCachedMasks = { listOf(cachedMask) },
+            refreshMasks = {
+                refreshCalls++
+                Result.success(listOf(cachedMask))
+            },
+        )
+
+        assertEquals(ShareRoute.OpenDetail("mask-warm"), route)
+        assertEquals(0, refreshCalls)
+    }
+
+    @Test
+    fun `resolve opens create immediately for website URL or plain text with zero network calls`() = runTest {
+        var refreshCalls = 0
+
+        val urlRaw = "https://www.github.com/settings"
+        val urlPrefill = SharedLinkParser.parse(urlRaw)
+        val urlRoute = ShareRouter.resolve(
+            request = ShareInbox().offer(prefill = urlPrefill, rawText = urlRaw),
+            signedIn = true,
+            locked = false,
+            loadCachedMasks = { emptyList() },
+            refreshMasks = {
+                refreshCalls++
+                Result.success(emptyList())
+            },
+        )
+        assertEquals(ShareRoute.OpenCreate(urlPrefill), urlRoute)
+
+        val textRaw = "just some highlighted notes"
+        val textRoute = ShareRouter.resolve(
+            request = ShareInbox().offer(prefill = SharedLinkParser.parse(textRaw), rawText = textRaw),
+            signedIn = true,
+            locked = false,
+            loadCachedMasks = { emptyList() },
+            refreshMasks = {
+                refreshCalls++
+                Result.success(emptyList())
+            },
+        )
+        assertEquals(ShareRoute.OpenCreate(null), textRoute)
+        assertEquals(0, refreshCalls)
+    }
+
+    @Test
+    fun `resolve falls back to create when offline refresh fails or misses`() = runTest {
+        val raw = "unknown.mask@fastmail.com"
+        val prefill = SharedLinkParser.parse(raw)
+        val req = ShareInbox().offer(prefill = prefill, rawText = raw)
+
+        val failedRoute = ShareRouter.resolve(
+            request = req,
+            signedIn = true,
+            locked = false,
+            loadCachedMasks = { emptyList() },
+            refreshMasks = { Result.failure(IOException("offline")) },
+        )
+        assertEquals(ShareRoute.OpenCreate(prefill), failedRoute)
+
+        val missedRoute = ShareRouter.resolve(
+            request = req,
+            signedIn = true,
+            locked = false,
+            loadCachedMasks = { emptyList() },
+            refreshMasks = {
+                Result.success(listOf(com.fastmask.testutil.mask(id = "m1").copy(email = "other@fastmail.com")))
+            },
+        )
+        assertEquals(ShareRoute.OpenCreate(prefill), missedRoute)
+    }
+
+    @Test
+    fun `resolve falls back to create when refresh exceeds timeout`() = runTest {
+        val raw = "slow.mask@fastmail.com"
+        val prefill = SharedLinkParser.parse(raw)
+        val req = ShareInbox().offer(prefill = prefill, rawText = raw)
+
+        val route = ShareRouter.resolve(
+            request = req,
+            signedIn = true,
+            locked = false,
+            loadCachedMasks = { emptyList() },
+            refreshMasks = {
+                delay(10_000L)
+                Result.success(listOf(com.fastmask.testutil.mask(id = "m-late").copy(email = raw)))
+            },
+            refreshTimeoutMs = 1_000L,
+        )
+
+        assertEquals(ShareRoute.OpenCreate(prefill), route)
+    }
+
+    @Test
+    fun `resolve enforces lock and signed-out guards before cache read or refresh`() = runTest {
+        val raw = "quiet.harbor942@fastmail.com"
+        val req = ShareInbox().offer(prefill = SharedLinkParser.parse(raw), rawText = raw)
+        var cacheReads = 0
+        var refreshCalls = 0
+
+        assertEquals(
+            ShareRoute.WaitForUnlock,
+            ShareRouter.resolve(
+                request = req,
+                signedIn = true,
+                locked = true,
+                loadCachedMasks = {
+                    cacheReads++
+                    emptyList()
+                },
+                refreshMasks = {
+                    refreshCalls++
+                    Result.success(emptyList())
+                },
+            ),
+        )
+        assertEquals(
+            ShareRoute.RejectSignedOut,
+            ShareRouter.resolve(
+                request = req,
+                signedIn = false,
+                locked = false,
+                loadCachedMasks = {
+                    cacheReads++
+                    emptyList()
+                },
+                refreshMasks = {
+                    refreshCalls++
+                    Result.success(emptyList())
+                },
+            ),
+        )
+        assertEquals(0, cacheReads)
+        assertEquals(0, refreshCalls)
     }
 }

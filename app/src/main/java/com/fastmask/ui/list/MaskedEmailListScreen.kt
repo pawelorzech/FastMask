@@ -1,6 +1,13 @@
 package com.fastmask.ui.list
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,6 +43,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -51,6 +59,7 @@ import com.fastmask.ui.common.isCompactHeight
 import com.fastmask.ui.components.DemoBanner
 import com.fastmask.ui.components.MaskPresentationDialog
 import com.fastmask.ui.routes.SettingsSectionFocus
+import com.fastmask.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -213,7 +222,26 @@ fun MaskedEmailListScreen(
         uiState.filteredEmails.firstOrNull() ?: uiState.emails.firstOrNull()
     }
     val workflowTipCard: @Composable () -> Unit = {
-        if (showWorkflowTip) {
+        val reducedMotion = LocalReducedMotion.current
+        val motion = MaterialTheme.motionScheme
+        val expandSpatial = motion.defaultSpatialSpec<IntSize>()
+        val shrinkSpatial = motion.fastSpatialSpec<IntSize>()
+        val enterEffects = motion.defaultEffectsSpec<Float>()
+        val exitEffects = motion.fastEffectsSpec<Float>()
+        AnimatedVisibility(
+            visible = showWorkflowTip,
+            enter = if (reducedMotion) {
+                EnterTransition.None
+            } else {
+                expandVertically(expandSpatial) + fadeIn(enterEffects)
+            },
+            exit = if (reducedMotion) {
+                ExitTransition.None
+            } else {
+                shrinkVertically(shrinkSpatial) + fadeOut(exitEffects)
+            },
+            label = "workflowTipVisibility",
+        ) {
             val tipAction: (() -> Unit)? = when (currentTip) {
                 WorkflowTip.QUICK_ACCESS,
                 WorkflowTip.SHARE_TO_FASTMASK,

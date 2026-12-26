@@ -1,5 +1,7 @@
 package com.fastmask.ui.settings
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -26,16 +28,15 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,39 +48,55 @@ import com.fastmask.R
 import com.fastmask.domain.model.BackupSummary
 import com.fastmask.domain.model.RestoreMode
 import com.fastmask.ui.components.ButtonLoadingLabel
+import com.fastmask.ui.components.expressive.ExpressiveModalBottomSheet
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 
+private data class RestoreBackupSheetSnapshot(
+    val fileName: String,
+    val summary: BackupSummary,
+    val selectedMode: RestoreMode,
+    val isApplying: Boolean,
+)
+
 @Composable
 internal fun RestoreBackupBottomSheet(
-    fileName: String,
-    summary: BackupSummary,
+    fileName: String?,
+    summary: BackupSummary?,
     selectedMode: RestoreMode,
     isApplying: Boolean,
     onSelectMode: (RestoreMode) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        confirmValueChange = { target -> !isApplying || target != SheetValue.Hidden },
-    )
-    ModalBottomSheet(
-        onDismissRequest = { if (!isApplying) onDismiss() },
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
-        RestoreBackupSheetContent(
+    val snapshot = if (fileName != null && summary != null) {
+        RestoreBackupSheetSnapshot(
             fileName = fileName,
             summary = summary,
             selectedMode = selectedMode,
             isApplying = isApplying,
-            onSelectMode = onSelectMode,
-            onConfirm = onConfirm,
-            onDismiss = onDismiss,
+        )
+    } else {
+        null
+    }
+    ExpressiveModalBottomSheet(
+        data = snapshot,
+        onDismissRequest = onDismiss,
+        dismissEnabled = !isApplying,
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) { current ->
+        RestoreBackupSheetContent(
+            fileName = current.fileName,
+            summary = current.summary,
+            selectedMode = current.selectedMode,
+            isApplying = current.isApplying,
+            onSelectMode = { mode -> if (isActive) onSelectMode(mode) },
+            onConfirm = { if (isActive) onConfirm() },
+            onDismiss = requestDismiss,
+            interactive = isActive,
         )
     }
 }
@@ -95,6 +112,7 @@ internal fun RestoreBackupSheetContent(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    interactive: Boolean = true,
 ) {
     val formattedDate = remember(summary.createdAtEpochMs) {
         formatBackupDate(summary.createdAtEpochMs)
@@ -201,14 +219,14 @@ internal fun RestoreBackupSheetContent(
                     title = stringResource(R.string.restore_mode_merge_title),
                     description = stringResource(R.string.restore_mode_merge_description),
                     selected = selectedMode == RestoreMode.MERGE,
-                    enabled = !isApplying,
+                    enabled = interactive && !isApplying,
                     onClick = { onSelectMode(RestoreMode.MERGE) },
                 )
                 RestoreModeRadioCard(
                     title = stringResource(R.string.restore_mode_replace_title),
                     description = stringResource(R.string.restore_mode_replace_description),
                     selected = selectedMode == RestoreMode.REPLACE,
-                    enabled = !isApplying,
+                    enabled = interactive && !isApplying,
                     onClick = { onSelectMode(RestoreMode.REPLACE) },
                 )
             }
@@ -243,14 +261,16 @@ internal fun RestoreBackupSheetContent(
         ) {
             TextButton(
                 onClick = onDismiss,
-                enabled = !isApplying,
+                enabled = interactive && !isApplying,
+                shapes = ButtonDefaults.shapes(),
             ) {
                 Text(stringResource(R.string.action_cancel))
             }
             Spacer(Modifier.width(8.dp))
             Button(
                 onClick = onConfirm,
-                enabled = !isApplying,
+                enabled = interactive && !isApplying,
+                shapes = ButtonDefaults.shapes(),
             ) {
                 val confirmLabel = if (summary.isDifferentAccount) {
                     stringResource(R.string.restore_action_preferences_only)
@@ -295,21 +315,34 @@ private fun RestoreModeRadioCard(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val border = if (selected) {
-        BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
-    } else {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    }
-    val containerColor = if (selected) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    }
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 2.dp else 1.dp,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "restoreModeBorderWidth",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.outlineVariant
+        },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "restoreModeBorderColor",
+    )
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "restoreModeContainerColor",
+    )
 
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = containerColor,
-        border = border,
+        border = BorderStroke(borderWidth.coerceAtLeast(0.dp), borderColor),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))

@@ -442,6 +442,137 @@ class CreateMaskedEmailViewModelTest {
         )
         assertEquals(listOf("m-figma"), viewModel.uiState.value.duplicateMasks.map { it.id })
     }
+
+    @Test
+    fun `cold cache triggers background refresh and populates duplicateMasks once masks arrive`() = runTest {
+        val githubMask = com.fastmask.testutil.mask(
+            id = "m-github",
+            state = EmailState.ENABLED,
+            forDomain = "https://github.com",
+        )
+        val refreshGate = CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(githubMask),
+            cached = null,
+        ).apply {
+            beforeGet = { refreshGate.await() }
+        }
+
+        val viewModel = vm(repo, forDomain = "https://www.github.com")
+        runCurrent()
+
+        // Non-blocking: form is immediately usable while background refresh is in flight.
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertNull(viewModel.uiState.value.error)
+        assertTrue(viewModel.uiState.value.duplicateMasks.isEmpty())
+        assertEquals(1, repo.getCalls)
+
+        // User can type drafts while refresh is in flight without losing input.
+        viewModel.onDescriptionChange("Work account")
+        viewModel.onPrefixChange("gh")
+
+        refreshGate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("m-github"), viewModel.uiState.value.duplicateMasks.map { it.id })
+        assertEquals("Work account", viewModel.uiState.value.description)
+        assertEquals("gh", viewModel.uiState.value.emailPrefix)
+        assertEquals("https://www.github.com", viewModel.uiState.value.forDomain)
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `stale cache shows cached duplicates immediately and refreshes in background`() = runTest {
+        val oldMask = com.fastmask.testutil.mask(
+            id = "m-old",
+            state = EmailState.DISABLED,
+            forDomain = "https://github.com",
+        )
+        val newMask = com.fastmask.testutil.mask(
+            id = "m-new",
+            state = EmailState.ENABLED,
+            forDomain = "https://github.com",
+        )
+        val refreshGate = CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(oldMask, newMask),
+            cached = com.fastmask.domain.model.CachedMasks(
+                masks = listOf(oldMask),
+                cachedAt = java.time.Instant.now().minusSeconds(120),
+            ),
+        ).apply {
+            beforeGet = { refreshGate.await() }
+        }
+
+        val viewModel = vm(repo, forDomain = "https://github.com")
+        runCurrent()
+
+        // Existing cached duplicate is surfaced immediately before refresh completes.
+        assertEquals(listOf("m-old"), viewModel.uiState.value.duplicateMasks.map { it.id })
+        assertEquals(1, repo.getCalls)
+
+        refreshGate.complete(Unit)
+        advanceUntilIdle()
+
+        // Once refreshed masks arrive, enabled mask is sorted first ahead of disabled mask.
+        assertEquals(listOf("m-new", "m-old"), viewModel.uiState.value.duplicateMasks.map { it.id })
+    }
+
+    @Test
+    fun `offline background refresh failure on cold cache fails silently without touching drafts or error`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            cached = null,
+            failure = IOException("offline"),
+        )
+
+        val viewModel = vm(repo, forDomain = "https://github.com")
+        viewModel.onDescriptionChange("Offline draft")
+        advanceUntilIdle()
+
+        assertEquals(1, repo.getCalls)
+        assertTrue(viewModel.uiState.value.duplicateMasks.isEmpty())
+        assertNull(viewModel.uiState.value.error)
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertEquals("Offline draft", viewModel.uiState.value.description)
+    }
+
+    @Test
+    fun `cachedSnapshotUpdates recomputes duplicateMasks live while create screen is open`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            cached = com.fastmask.domain.model.CachedMasks(
+                masks = emptyList(),
+                cachedAt = java.time.Instant.now(),
+            ),
+        )
+
+        val viewModel = vm(repo, forDomain = "https://linear.app")
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.duplicateMasks.isEmpty())
+        assertEquals(0, repo.getCalls)
+
+        // Another sync or device updates the local cache while the screen is open.
+        val linearMask = com.fastmask.testutil.mask(
+            id = "m-linear",
+            state = EmailState.ENABLED,
+            forDomain = "https://www.linear.app",
+        )
+        repo.cached = com.fastmask.domain.model.CachedMasks(
+            masks = listOf(linearMask),
+            cachedAt = java.time.Instant.now(),
+        )
+        repo.emitCachedSnapshotUpdate()
+        advanceUntilIdle()
+
+        assertEquals(listOf("m-linear"), viewModel.uiState.value.duplicateMasks.map { it.id })
+        assertEquals(0, repo.getCalls)
+
+        // Clearing the cache updates duplicateMasks back to empty automatically.
+        repo.cached = null
+        repo.emitCachedSnapshotUpdate()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.duplicateMasks.isEmpty())
+    }
 }
 
 /** Holds createMaskedEmail until [gate] completes, so a test can act while the request is in flight. */
