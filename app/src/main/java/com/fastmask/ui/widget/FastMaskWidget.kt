@@ -841,32 +841,10 @@ private fun ColumnScope.ExpandedMessageState(
                 if (showTitle || showSubtitle) {
                     Spacer(modifier = GlanceModifier.height(4.dp))
                 }
-                Box(
-                    modifier = GlanceModifier
-                        .height(MIN_TOUCH_TARGET_DP.dp)
-                        .clickable(action),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Spacer(modifier = GlanceModifier.size(MIN_TOUCH_TARGET_DP.dp))
-                    Box(
-                        modifier = GlanceModifier
-                            .height(36.dp)
-                            .cornerRadius(18.dp)
-                            .background(GlanceTheme.colors.primary)
-                            .padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = context.getString(actionLabelRes),
-                            style = TextStyle(
-                                color = GlanceTheme.colors.onPrimary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                            ),
-                            maxLines = 1,
-                        )
-                    }
-                }
+                ExpandedPrimaryPill(
+                    labelRes = actionLabelRes,
+                    action = action,
+                )
             }
         }
     }
@@ -929,31 +907,43 @@ private fun ExpandedStatusCard(
             )
         }
         Spacer(modifier = GlanceModifier.height(6.dp))
+        ExpandedPrimaryPill(
+            labelRes = actionLabelRes,
+            action = action,
+        )
+    }
+}
+
+@Composable
+private fun ExpandedPrimaryPill(
+    @StringRes labelRes: Int,
+    action: androidx.glance.action.Action,
+) {
+    val context = LocalContext.current
+    Box(
+        modifier = GlanceModifier
+            .height(MIN_TOUCH_TARGET_DP.dp)
+            .clickable(action),
+        contentAlignment = Alignment.Center,
+    ) {
+        Spacer(modifier = GlanceModifier.size(MIN_TOUCH_TARGET_DP.dp))
         Box(
             modifier = GlanceModifier
-                .height(MIN_TOUCH_TARGET_DP.dp)
-                .clickable(action),
+                .height(36.dp)
+                .cornerRadius(18.dp)
+                .background(GlanceTheme.colors.primary)
+                .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Spacer(modifier = GlanceModifier.size(MIN_TOUCH_TARGET_DP.dp))
-            Box(
-                modifier = GlanceModifier
-                    .height(36.dp)
-                    .cornerRadius(18.dp)
-                    .background(GlanceTheme.colors.primary)
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = context.getString(actionLabelRes),
-                    style = TextStyle(
-                        color = GlanceTheme.colors.onPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    maxLines = 1,
-                )
-            }
+            Text(
+                text = context.getString(labelRes),
+                style = TextStyle(
+                    color = GlanceTheme.colors.onPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                maxLines = 1,
+            )
         }
     }
 }
