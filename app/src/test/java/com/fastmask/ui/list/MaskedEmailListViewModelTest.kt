@@ -869,6 +869,37 @@ class MaskedEmailListViewModelTest {
         assertEquals(false, state.isLoading)
     }
 
+    @Test
+    fun `cold start with cached masks transitions out of loading mode before initial sync completes`() = runTest {
+        val fetchGate = CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("fresh1")),
+            cached = CachedMasks(listOf(mask("cached1"), mask("cached2")), cachedAt),
+        )
+        repo.beforeGet = { fetchGate.await() }
+        val viewModel = vm(repo)
+        runCurrent()
+
+        val duringSync = viewModel.uiState.value
+        assertEquals(ListContentMode.LIST, duringSync.contentMode())
+        assertEquals(listOf("cached1", "cached2"), duringSync.emails.map { it.id }.sorted())
+        assertEquals(listOf("cached1", "cached2"), duringSync.filteredEmails.map { it.id }.sorted())
+        assertEquals(true, duringSync.isLoading)
+        assertEquals(null, duringSync.cachedAt)
+        assertEquals(null, duringSync.error)
+
+        fetchGate.complete(Unit)
+        advanceUntilIdle()
+
+        val afterSync = viewModel.uiState.value
+        assertEquals(ListContentMode.LIST, afterSync.contentMode())
+        assertEquals(listOf("fresh1"), afterSync.emails.map { it.id })
+        assertEquals(listOf("fresh1"), afterSync.filteredEmails.map { it.id })
+        assertEquals(false, afterSync.isLoading)
+        assertEquals(null, afterSync.cachedAt)
+        assertEquals(null, afterSync.error)
+    }
+
     /** With masks already on screen a background failure changes nothing. */
     @Test
     fun `a silent refresh failure does not swap good data for the cache`() = runTest {
