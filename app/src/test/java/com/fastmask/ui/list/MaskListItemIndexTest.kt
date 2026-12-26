@@ -17,7 +17,7 @@ class MaskListItemIndexTest {
     private fun ago(seconds: Long): Instant = now.minusSeconds(seconds)
 
     @Test
-    fun `flat section without header offsets only by demo banner`() {
+    fun `flat section without header offsets by leading banner and tip slots`() {
         val masks = listOf(
             mask("a", email = "alpha@fastmail.com", forDomain = "alpha.com"),
             mask("b", email = "beta@fastmail.com", forDomain = "beta.com"),
@@ -29,10 +29,10 @@ class MaskListItemIndexTest {
             nowSec = nowSec,
         )
 
-        // 0: demo-banner, 1: alpha, 2: beta, 3: gamma
-        assertEquals(1, findMaskListItemIndex(sections, "alpha@fastmail.com"))
-        assertEquals(2, findMaskListItemIndex(sections, "beta@fastmail.com"))
-        assertEquals(3, findMaskListItemIndex(sections, "gamma@fastmail.com"))
+        // 0: demo-banner, 1: workflow-tip-card, 2: alpha, 3: beta, 4: gamma
+        assertEquals(2, findMaskListItemIndex(sections, "alpha@fastmail.com"))
+        assertEquals(3, findMaskListItemIndex(sections, "beta@fastmail.com"))
+        assertEquals(4, findMaskListItemIndex(sections, "gamma@fastmail.com"))
     }
 
     @Test
@@ -51,14 +51,14 @@ class MaskListItemIndexTest {
             selectedFilter = EmailFilter.ALL,
         )
 
-        // 0: demo-banner
-        // 1: Pinned header, 2: pin1, 3: pin2
-        // 4: Today header, 5: new
-        // 6: Earlier header, 7: old
-        assertEquals(2, findMaskListItemIndex(sections, "pin1@fastmail.com"))
-        assertEquals(3, findMaskListItemIndex(sections, "pin2@fastmail.com"))
-        assertEquals(5, findMaskListItemIndex(sections, "new@fastmail.com"))
-        assertEquals(7, findMaskListItemIndex(sections, "old@fastmail.com"))
+        // 0: demo-banner, 1: workflow-tip-card
+        // 2: Pinned header, 3: pin1, 4: pin2
+        // 5: Today header, 6: new
+        // 7: Earlier header, 8: old
+        assertEquals(3, findMaskListItemIndex(sections, "pin1@fastmail.com"))
+        assertEquals(4, findMaskListItemIndex(sections, "pin2@fastmail.com"))
+        assertEquals(6, findMaskListItemIndex(sections, "new@fastmail.com"))
+        assertEquals(8, findMaskListItemIndex(sections, "old@fastmail.com"))
     }
 
     @Test
@@ -76,12 +76,12 @@ class MaskListItemIndexTest {
             selectedFilter = EmailFilter.ALL,
         )
 
-        // 0: demo-banner
-        // 1: Pinned header, 2: gamma
-        // (no header for flat section) 3: alpha, 4: beta
-        assertEquals(2, findMaskListItemIndex(sections, "gamma@fastmail.com"))
-        assertEquals(3, findMaskListItemIndex(sections, "alpha@fastmail.com"))
-        assertEquals(4, findMaskListItemIndex(sections, "beta@fastmail.com"))
+        // 0: demo-banner, 1: workflow-tip-card
+        // 2: Pinned header, 3: gamma
+        // (no header for flat section) 4: alpha, 5: beta
+        assertEquals(3, findMaskListItemIndex(sections, "gamma@fastmail.com"))
+        assertEquals(4, findMaskListItemIndex(sections, "alpha@fastmail.com"))
+        assertEquals(5, findMaskListItemIndex(sections, "beta@fastmail.com"))
     }
 
     @Test
@@ -97,13 +97,13 @@ class MaskListItemIndexTest {
             nowSec = nowSec,
         )
 
-        // 0: demo-banner
-        // 1: Today header, 2: today
-        // 3: Earlier header, 4: earlier
-        // 5: Never used header, 6: fresh
-        assertEquals(2, findMaskListItemIndex(sections, "today@fastmail.com"))
-        assertEquals(4, findMaskListItemIndex(sections, "earlier@fastmail.com"))
-        assertEquals(6, findMaskListItemIndex(sections, "fresh@fastmail.com"))
+        // 0: demo-banner, 1: workflow-tip-card
+        // 2: Today header, 3: today
+        // 4: Earlier header, 5: earlier
+        // 6: Never used header, 7: fresh
+        assertEquals(3, findMaskListItemIndex(sections, "today@fastmail.com"))
+        assertEquals(5, findMaskListItemIndex(sections, "earlier@fastmail.com"))
+        assertEquals(7, findMaskListItemIndex(sections, "fresh@fastmail.com"))
     }
 
     @Test

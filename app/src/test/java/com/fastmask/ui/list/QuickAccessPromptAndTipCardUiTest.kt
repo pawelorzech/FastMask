@@ -16,12 +16,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
@@ -38,6 +41,7 @@ import com.fastmask.testutil.FakeWatchedMasksRepository
 import com.fastmask.testutil.mask
 import com.fastmask.ui.routes.SettingsSectionFocus
 import com.fastmask.ui.theme.FastMaskTheme
+import com.fastmask.ui.theme.LocalReducedMotion
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -326,6 +330,146 @@ class QuickAccessPromptAndTipCardUiTest {
             .performClick()
         composeRule.waitForIdle()
         assertTrue(sessionRepo.accountOnboarding.value.tipsDismissed)
+        composeRule.onNodeWithTag("workflow_tip_card").assertDoesNotExist()
+    }
+
+    @Test
+    fun workflowTipDismissButtonMeets48dpMinimumTouchTarget() {
+        val sessionRepo = FakeSessionRepository(
+            initial = Session.ACCOUNT,
+            initialOnboarding = AccountOnboardingState(quickAccessPromptShown = true),
+        )
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", email = "shop@fastmail.com", createdAt = Instant.now())),
+        )
+        val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListScreen(
+                    onNavigateToCreate = {},
+                    onNavigateToDetail = {},
+                    onNavigateToSettings = {},
+                    onSignInFromBanner = {},
+                    onReauthenticate = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("workflow_tip_dismiss")
+            .assertIsDisplayed()
+            .assertWidthIsAtLeast(48.dp)
+            .assertHeightIsAtLeast(48.dp)
+    }
+
+    @Test
+    fun workflowTipCyclingStripsOutgoingSemanticsKeepsNoLiveRegionAndHandlesEmptyQrTip() {
+        val sessionRepo = FakeSessionRepository(
+            initial = Session.ACCOUNT,
+            initialOnboarding = AccountOnboardingState(quickAccessPromptShown = true),
+        )
+        val viewModel = createViewModel(repo = FakeMaskedEmailRepository(), sessionRepo = sessionRepo)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListScreen(
+                    onNavigateToCreate = {},
+                    onNavigateToDetail = {},
+                    onNavigateToSettings = {},
+                    onSignInFromBanner = {},
+                    onReauthenticate = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        val firstTitle = appContext.getString(R.string.list_tip_quick_access_title)
+        val secondTitle = appContext.getString(R.string.list_tip_share_title)
+        composeRule.onNodeWithText(firstTitle).assertIsDisplayed()
+
+        // Mid-crossfade: outgoing tip content must be stripped from semantics so TalkBack
+        // does not read duplicate tip text while the card stays free of LiveRegion.
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithTag("workflow_tip_next").performClick()
+        composeRule.mainClock.advanceTimeBy(32L)
+        composeRule.onNodeWithText(firstTitle).assertDoesNotExist()
+        composeRule.onNodeWithText(secondTitle).assertIsDisplayed()
+        composeRule.onNodeWithTag("workflow_tip_card")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
+
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+
+        // Cycle to QR_PRESENTATION (tip 6) on an empty list where action is unavailable.
+        repeat(4) {
+            composeRule.onNodeWithTag("workflow_tip_next").performClick()
+            composeRule.waitForIdle()
+        }
+        composeRule.onNodeWithText(appContext.getString(R.string.list_tip_qr_title)).assertIsDisplayed()
+        composeRule.onNodeWithTag("workflow_tip_action").assertDoesNotExist()
+        composeRule.onNodeWithTag("workflow_tip_next").assertIsDisplayed()
+        composeRule.onNodeWithTag("workflow_tip_dismiss").assertIsDisplayed()
+        composeRule.onNodeWithTag("workflow_tip_card")
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
+    }
+
+    @Test
+    fun workflowTipCardSettlesImmediatelyUnderReducedMotionAndTogglesWithSelectionMode() {
+        val sessionRepo = FakeSessionRepository(
+            initial = Session.ACCOUNT,
+            initialOnboarding = AccountOnboardingState(quickAccessPromptShown = true),
+        )
+        val sampleMask = mask("m1", email = "shop@fastmail.com", createdAt = Instant.now())
+        val viewModel = createViewModel(
+            repo = FakeMaskedEmailRepository(emails = listOf(sampleMask)),
+            sessionRepo = sessionRepo,
+        )
+
+        composeRule.setContent {
+            FastMaskTheme {
+                CompositionLocalProvider(LocalReducedMotion provides true) {
+                    MaskedEmailListScreen(
+                        onNavigateToCreate = {},
+                        onNavigateToDetail = {},
+                        onNavigateToSettings = {},
+                        onSignInFromBanner = {},
+                        onReauthenticate = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        val firstTitle = appContext.getString(R.string.list_tip_quick_access_title)
+        val secondTitle = appContext.getString(R.string.list_tip_share_title)
+        composeRule.onNodeWithText(firstTitle).assertIsDisplayed()
+
+        // Tip cycling settles immediately on the next frame when reduced motion is enabled.
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithTag("workflow_tip_next").performClick()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithText(firstTitle).assertDoesNotExist()
+        composeRule.onNodeWithText(secondTitle).assertIsDisplayed()
+
+        // Entering selection mode hides the card immediately; exiting restores it immediately.
+        composeRule.runOnUiThread { viewModel.enterSelectionMode(sampleMask.id) }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithTag("workflow_tip_card").assertDoesNotExist()
+
+        composeRule.runOnUiThread { viewModel.exitSelectionMode() }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithTag("workflow_tip_card").assertIsDisplayed()
+
+        // Dismissing settles immediately without multi-frame exit animation.
+        composeRule.onNodeWithTag("workflow_tip_dismiss").performClick()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.mainClock.advanceTimeByFrame()
         composeRule.onNodeWithTag("workflow_tip_card").assertDoesNotExist()
     }
 }
