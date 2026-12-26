@@ -42,4 +42,8 @@
     <string name="settings_quick_access_custom_shortcut_description">홈 화면에 맞춤 마스크 바로가기를 직접 고정</string>
     <string name="settings_quick_access_custom_shortcut_manual_summary">FastMask 아이콘을 길게 눌러 맞춤 마스크를 홈 화면으로 드래그하세요</string>
     <string name="settings_quick_access_custom_shortcut_manual_instructions">런처가 원탭 고정을 지원하지 않습니다. FastMask 앱 아이콘을 길게 누른 다음 맞춤 마스크를 홈 화면으로 드래그하세요.</string>
+    <string name="settings_theme">테마</string>
+    <string name="theme_mode_system">시스템 기본값</string>
+    <string name="theme_mode_light">라이트</string>
+    <string name="theme_mode_dark">다크</string>
 </resources>

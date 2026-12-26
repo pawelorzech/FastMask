@@ -37,4 +37,6 @@
     <string name="restore_api_token_notice">ব্যাকআপে কখনোই API টোকেন সংরক্ষণ করা হয় না। আপনার বর্তমান সাইন-ইন সক্রিয় থাকবে।</string>
     <string name="restore_action_confirm">পুনরুদ্ধার করুন</string>
     <string name="restore_action_preferences_only">পছন্দ পুনরুদ্ধার করুন</string>
+    <string name="restore_action_replace">প্রতিস্থাপন ও পুনরুদ্ধার করুন</string>
+    <string name="restore_account_changed_snackbar">Fastmail অ্যাকাউন্ট পরিবর্তিত হয়েছে। পুনরুদ্ধারের বিকল্পগুলি পর্যালোচনা করে আবার চেষ্টা করুন।</string>
 </resources>

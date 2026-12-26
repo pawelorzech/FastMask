@@ -92,7 +92,7 @@ class SettingsBackupCoordinatorTest {
         assertEquals(RestoreMode.PREFERENCES_ONLY, coordinator.state.value.restoreSelectedMode)
         assertFalse(coordinator.state.value.restoreApplying)
         assertFalse(coordinator.state.value.restoreInFlight)
-        assertTrue(events.isEmpty())
+        assertEquals(listOf(SettingsEvent.ShowSnackbar(R.string.restore_account_changed_snackbar)), events)
 
         // User gives fresh consent -> applies PREFERENCES_ONLY with the refreshed backup and closes sheet.
         repo.restoreResult = BackupRestoreResult.Restored
@@ -102,7 +102,13 @@ class SettingsBackupCoordinatorTest {
         assertEquals(RestoreMode.PREFERENCES_ONLY, repo.lastRestoreMode)
         assertEquals(1L, repo.lastRestoredBackup?.previewAccountGeneration)
         assertNull(coordinator.state.value.restorePreviewSummary)
-        assertEquals(listOf(SettingsEvent.ShowSnackbar(R.string.restore_completed_snackbar)), events)
+        assertEquals(
+            listOf(
+                SettingsEvent.ShowSnackbar(R.string.restore_account_changed_snackbar),
+                SettingsEvent.ShowSnackbar(R.string.restore_completed_snackbar),
+            ),
+            events,
+        )
     }
 
     @Test

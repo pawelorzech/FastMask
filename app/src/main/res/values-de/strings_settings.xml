@@ -42,4 +42,8 @@
     <string name="settings_quick_access_custom_shortcut_description">Verknüpfung für „Eigene Maske“ direkt auf dem Startbildschirm anheften</string>
     <string name="settings_quick_access_custom_shortcut_manual_summary">Halte das FastMask-Symbol gedrückt, um „Eigene Maske“ auf den Startbildschirm zu ziehen</string>
     <string name="settings_quick_access_custom_shortcut_manual_instructions">Dein Launcher unterstützt kein direktes Anheften. Halte das FastMask-App-Symbol gedrückt und ziehe dann „Eigene Maske“ auf deinen Startbildschirm.</string>
+    <string name="settings_theme">Design</string>
+    <string name="theme_mode_system">Systemstandard</string>
+    <string name="theme_mode_light">Hell</string>
+    <string name="theme_mode_dark">Dunkel</string>
 </resources>

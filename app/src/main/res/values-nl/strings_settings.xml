@@ -42,4 +42,8 @@
     <string name="settings_quick_access_custom_shortcut_description">Zet een snelkoppeling voor Aangepast masker direct op je startscherm</string>
     <string name="settings_quick_access_custom_shortcut_manual_summary">Houd het FastMask-pictogram ingedrukt om Aangepast masker naar je startscherm te slepen</string>
     <string name="settings_quick_access_custom_shortcut_manual_instructions">Je launcher ondersteunt vastzetten met één tik niet. Houd het FastMask-app-pictogram ingedrukt en sleep Aangepast masker naar je startscherm.</string>
+    <string name="settings_theme">Thema</string>
+    <string name="theme_mode_system">Systeemstandaard</string>
+    <string name="theme_mode_light">Licht</string>
+    <string name="theme_mode_dark">Donker</string>
 </resources>

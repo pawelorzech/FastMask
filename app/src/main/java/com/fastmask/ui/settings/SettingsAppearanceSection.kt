@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.Icon
@@ -24,6 +25,8 @@ import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
+import com.fastmask.domain.model.ThemeMode
+import com.fastmask.ui.common.labelRes
 import com.fastmask.ui.theme.style
 import kotlinx.coroutines.launch
 
@@ -32,6 +35,7 @@ internal fun SettingsAppearanceSection(
     monetizationEnabled: Boolean,
     isPro: Boolean,
     accent: Accent,
+    themeMode: ThemeMode,
     selectedLanguage: Language?,
     rowTapAction: RowTapAction,
     swipeStartToEnd: SwipeAction,
@@ -84,6 +88,17 @@ internal fun SettingsAppearanceSection(
                     }
                 }
             }
+        }
+        add { index, count ->
+            SettingsRow(
+                index = index,
+                count = count,
+                label = stringResource(R.string.settings_theme),
+                supporting = stringResource(themeMode.labelRes),
+                leading = { Icon(Icons.Outlined.Contrast, contentDescription = null) },
+                trailing = { ChevronIcon() },
+                onClick = { onOpenDialog(SettingsDialog.THEME_MODE) },
+            )
         }
         add { index, count ->
             SettingsRow(

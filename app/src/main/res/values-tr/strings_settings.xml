@@ -42,4 +42,8 @@
     <string name="settings_quick_access_custom_shortcut_description">Özel maske kısayolunu doğrudan ana ekranınıza sabitleyin</string>
     <string name="settings_quick_access_custom_shortcut_manual_summary">Özel maske kısayolunu ana ekrana sürüklemek için FastMask simgesine basılı tutun</string>
     <string name="settings_quick_access_custom_shortcut_manual_instructions">Başlatıcınız tek dokunuşla sabitlemeyi desteklemiyor. FastMask uygulama simgesine basılı tutun, ardından Özel maske kısayolunu ana ekranınıza sürükleyin.</string>
+    <string name="settings_theme">Tema</string>
+    <string name="theme_mode_system">Sistem varsayılanı</string>
+    <string name="theme_mode_light">Açık</string>
+    <string name="theme_mode_dark">Koyu</string>
 </resources>

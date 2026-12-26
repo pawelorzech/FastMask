@@ -42,4 +42,8 @@
     <string name="settings_quick_access_custom_shortcut_description">ثبّت اختصار «قناع مخصص» مباشرة على الشاشة الرئيسية</string>
     <string name="settings_quick_access_custom_shortcut_manual_summary">اضغط مطولاً على أيقونة FastMask لسحب «قناع مخصص» إلى الشاشة الرئيسية</string>
     <string name="settings_quick_access_custom_shortcut_manual_instructions">المشغّل لديك لا يدعم التثبيت بنقرة واحدة. اضغط مطولاً على أيقونة تطبيق FastMask ثم اسحب «قناع مخصص» إلى الشاشة الرئيسية.</string>
+    <string name="settings_theme">المظهر</string>
+    <string name="theme_mode_system">الافتراضي للنظام</string>
+    <string name="theme_mode_light">فاتح</string>
+    <string name="theme_mode_dark">داكن</string>
 </resources>
