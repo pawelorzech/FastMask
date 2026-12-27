@@ -51,6 +51,8 @@ We do **not** collect or process any of the following:
 - Payment or card data (purchases are processed entirely by Google Play; the app only receives a purchase confirmation)
 - Biometric data (the optional app lock uses Android's system `BiometricPrompt`; authentication happens inside the operating system and the app never accesses fingerprint or face data)
 
+**Sharing into FastMask while signed out:** the app holds what you shared for up to five minutes so you can finish signing in, and sends nothing before you do.
+
 **CSV export** (a Pro feature) is generated locally, on your explicit request, and handed to the app *you* choose in the share sheet — nothing is uploaded anywhere by FastMask.
 
 ## 3. Legal Basis for Processing (GDPR)

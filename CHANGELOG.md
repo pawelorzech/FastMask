@@ -6,6 +6,22 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.24.0] — 2026-12-27
+
+### Added
+- **Shares survive sign-in.** Something shared into FastMask while signed out waits up to five minutes and continues after you sign in.
+- One sheet in Settings for adding Quick Settings tiles, home screen shortcuts and the widget.
+- Settings backups include the theme and what a tap on a mask does.
+
+### Changed
+- Simpler top bar on the mask list; Mask hygiene moved to Settings, under Data.
+- Pin sits in the top bar of a mask; Full screen, Share, Rotate and Watch are in its menu.
+- A mask that cannot be deleted explains why, also when offline.
+
+### Fixed
+- Quick masks respect app lock and always belong to the account that started them.
+- Lists, shares and pinned masks no longer carry over when you switch Fastmail accounts.
+
 ## [1.23.0] — 2026-12-26
 
 ### Added

@@ -1,8 +1,7 @@
-What's new in 1.23.0
+What's new in 1.24.0
 
-• Choose the theme: system, light or dark
-• Your masks show up right away while the list refreshes
-• Share an address and FastMask checks Fastmail for its mask before offering a new one
-• Clearer backup and restore screens
-• Better screen reader support
-• Safer switching between Fastmail accounts
+• Share into FastMask while signed out: it waits and continues after you sign in
+• Add tiles, shortcuts and the widget from one place in Settings
+• Simpler mask list; Mask hygiene is now in Settings, under Data
+• Pin a mask from its top bar, more actions in the menu
+• Quick masks respect app lock and always stay with the right account

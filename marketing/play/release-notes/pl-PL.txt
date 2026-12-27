@@ -1,8 +1,7 @@
-Nowości w 1.23.0
+Nowości w 1.24.0
 
-• Wybierasz motyw: systemowy, jasny albo ciemny
-• Maski widać od razu, a lista odświeża się w tle
-• Po udostępnieniu adresu FastMask najpierw szuka jego maski w Fastmailu, dopiero potem proponuje nową
-• Czytelniejsze ekrany kopii i przywracania
-• Lepsza obsługa czytnika ekranu
-• Bezpieczniejsza zmiana konta Fastmail
+• Udostępnisz coś do FastMask bez logowania? Poczeka i ruszy dalej po zalogowaniu
+• Kafelki, skróty i widżet dodasz z jednego miejsca w Ustawieniach
+• Prostsza lista masek, a higiena masek jest teraz w Ustawieniach, w sekcji Dane
+• Maskę przypniesz z górnego paska, reszta akcji czeka w menu
+• Szybkie maski pilnują blokady aplikacji i właściwego konta
