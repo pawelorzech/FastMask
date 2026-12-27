@@ -237,6 +237,7 @@ internal class ListSelectionBulkCoordinator(
                                 failedCount = batch.failedIds.size,
                             ),
                         )
+                        if (currentAccountGeneration() != generation) return@fold
                     }
                     when {
                         batch.hasUnknowns -> {
@@ -292,6 +293,7 @@ internal class ListSelectionBulkCoordinator(
                 } else {
                     null
                 }
+                if (currentAccountGeneration() != generation) return@runBulkMutation
                 val archivedPrevious = targets
                     .asSequence()
                     .filter { it.id in batch.succeededIds }
@@ -325,7 +327,7 @@ internal class ListSelectionBulkCoordinator(
     private fun launchHandoffRestores(
         restores: Map<String, QueuedRestore>,
         unwatchOnFailureIds: Set<String> = emptySet(),
-        expectedGeneration: Long = currentAccountGeneration(),
+        expectedGeneration: Long,
     ) {
         restores.forEach { (id, restore) ->
             val unwatchOnFailure = id in unwatchOnFailureIds
@@ -337,7 +339,7 @@ internal class ListSelectionBulkCoordinator(
                 val restored = runSuspendCatching {
                     onHandoffRestore(id, restore, expectedGeneration)
                 }.getOrDefault(false)
-                if (unwatchOnFailure && !restored) {
+                if (unwatchOnFailure && !restored && currentAccountGeneration() == expectedGeneration) {
                     unwatchMasks(setOf(id), expectedGeneration)
                 }
             }
@@ -391,7 +393,10 @@ internal class ListSelectionBulkCoordinator(
                             pinned = pinned,
                         ),
                     )
-                    if (selectionSessionId == requestSessionId && uiState.value.isSelectionMode) {
+                    if (currentAccountGeneration() == generation &&
+                        selectionSessionId == requestSessionId &&
+                        uiState.value.isSelectionMode
+                    ) {
                         exitSelectionMode()
                     }
                 },
@@ -455,12 +460,14 @@ internal class ListSelectionBulkCoordinator(
                     val batch = outcome.getOrNull()
                     val archivedIds = batch?.succeededIds.orEmpty()
                         .filterTo(LinkedHashSet()) { acquired[it]?.targetState == EmailState.DELETED }
-                    if (archivedIds.isNotEmpty()) {
+                    if (archivedIds.isNotEmpty() && currentAccountGeneration() == generation) {
                         runSuspendCatching {
                             watchedMasksRepository.unwatchAll(archivedIds, expectedGeneration = generation)
                         }
                     }
-                    if (removedWatches != null && batch != null && batch.succeededIds.isNotEmpty()) {
+                    if (removedWatches != null && batch != null && batch.succeededIds.isNotEmpty() &&
+                        currentAccountGeneration() == generation
+                    ) {
                         val toRestore = removedWatches.watermarks.filterKeys { id ->
                             id in batch.succeededIds &&
                                 acquired[id]?.targetState != EmailState.DELETED
@@ -609,6 +616,7 @@ internal class ListSelectionBulkCoordinator(
                         batch.copy(succeededIds = batch.succeededIds - handoffRestores.keys)
                     }
                     onSuccess(targets, filteredBatch)
+                    if (currentAccountGeneration() != accountGeneration) return@fold
                     applyBulkOutcome(batch, requestSessionId, fromSelectionMode)
                 },
                 onFailure = { error ->

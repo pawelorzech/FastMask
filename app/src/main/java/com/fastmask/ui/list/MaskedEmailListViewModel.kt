@@ -494,7 +494,7 @@ class MaskedEmailListViewModel @Inject constructor(
     private suspend fun runRestoreMutation(
         id: String,
         initialRestore: QueuedRestore,
-        expectedGeneration: Long = sessionRepository.accountGeneration,
+        expectedGeneration: Long,
     ): Boolean {
         var currentRestore: QueuedRestore? = initialRestore
         var pendingWatch: WatchUndoSnapshot? = initialRestore.removedWatch
@@ -521,7 +521,7 @@ class MaskedEmailListViewModel @Inject constructor(
                     onSuccess = { it },
                     onFailure = { Result.failure(it) },
                 )
-                if (callResult.isSuccess) {
+                if (callResult.isSuccess && sessionRepository.accountGeneration == generation) {
                     if (target == EmailState.DELETED) {
                         // A queued Undo can rearchive after an intermediate watch restore.
                         // Remove the watch before handing off/releasing this mask's lock.
@@ -618,7 +618,7 @@ class MaskedEmailListViewModel @Inject constructor(
             val restore = handoffRestore
             if (restore != null) {
                 val restored = runRestoreMutation(email.id, restore, generation)
-                if (result?.isSuccess == true && !restored) {
+                if (result?.isSuccess == true && !restored && sessionRepository.accountGeneration == generation) {
                     viewModelScope.launch(QuietWriteFailure) {
                         if (sessionRepository.accountGeneration != generation) return@launch
                         watchedMasksRepository.setWatched(
@@ -637,6 +637,7 @@ class MaskedEmailListViewModel @Inject constructor(
                                 expectedGeneration = generation,
                             )
                         }.getOrNull()
+                        if (sessionRepository.accountGeneration != generation) return@fold
                         _events.send(
                             MaskedEmailListEvent.MaskArchived(
                                 id = email.id,
