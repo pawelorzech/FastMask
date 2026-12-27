@@ -30,8 +30,6 @@
     <string name="email_list_no_pinned_body">Sematkan alamat dari menu baris atau layar detail agar tetap berada di bagian atas.</string>
     <string name="list_hygiene_title">Kebersihan mask</string>
     <string name="list_hygiene_action_description">Audit kebersihan mask</string>
-    <string name="list_hygiene_action_state_findings">%1$d item perlu ditinjau</string>
-    <string name="list_hygiene_action_state_clean">Tidak ada masalah ditemukan</string>
     <string name="list_hygiene_bucket_pending">Tertunda</string>
     <string name="list_hygiene_bucket_unlabeled">Tanpa label</string>
     <string name="list_hygiene_bucket_duplicates">Duplikat</string>

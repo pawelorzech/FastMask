@@ -30,8 +30,6 @@
     <string name="email_list_no_pinned_body">Закрепляйте маски через меню строки или экран сведений, чтобы держать их сверху.</string>
     <string name="list_hygiene_title">Порядок в масках</string>
     <string name="list_hygiene_action_description">Проверка порядка в масках</string>
-    <string name="list_hygiene_action_state_findings">Элементов для проверки: %1$d</string>
-    <string name="list_hygiene_action_state_clean">Проблем не найдено</string>
     <string name="list_hygiene_bucket_pending">Ожидающие</string>
     <string name="list_hygiene_bucket_unlabeled">Без метки</string>
     <string name="list_hygiene_bucket_duplicates">Дубликаты</string>

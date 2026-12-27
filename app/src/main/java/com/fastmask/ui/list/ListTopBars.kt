@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Casino
-import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Deselect
 import androidx.compose.material.icons.filled.SelectAll
@@ -57,7 +55,6 @@ internal fun ListTopBar(
     scrollBehavior: TopAppBarScrollBehavior,
     selectionActions: ListSelectionActions,
     onRandomMask: () -> Unit,
-    onOpenHygieneSheet: () -> Unit,
     onOpenSortSheet: () -> Unit,
     onNavigateToSettings: () -> Unit,
 ) {
@@ -97,8 +94,6 @@ internal fun ListTopBar(
                 compactHeight = compactHeight,
                 scrollBehavior = scrollBehavior,
                 onRandomMask = onRandomMask,
-                onEnterSelectionMode = selectionActions.onEnterSelectionMode,
-                onOpenHygieneSheet = onOpenHygieneSheet,
                 onOpenSortSheet = onOpenSortSheet,
                 onNavigateToSettings = onNavigateToSettings,
             )
@@ -171,8 +166,6 @@ private fun NormalListTopBar(
     compactHeight: Boolean,
     scrollBehavior: TopAppBarScrollBehavior,
     onRandomMask: () -> Unit,
-    onEnterSelectionMode: (() -> Unit)?,
-    onOpenHygieneSheet: () -> Unit,
     onOpenSortSheet: () -> Unit,
     onNavigateToSettings: () -> Unit,
 ) {
@@ -239,56 +232,6 @@ private fun NormalListTopBar(
                         Icon(
                             imageVector = Icons.Filled.Casino,
                             contentDescription = null,
-                        )
-                    }
-                }
-            }
-        }
-        if (uiState.emails.isNotEmpty() && onEnterSelectionMode != null) {
-            val selectLabel = stringResource(R.string.list_selection_select)
-            ActionTooltip(label = selectLabel) {
-                IconButton(onClick = onEnterSelectionMode) {
-                    Icon(
-                        imageVector = Icons.Filled.Checklist,
-                        contentDescription = selectLabel,
-                    )
-                }
-            }
-        }
-        val hygieneTooltip = stringResource(R.string.list_hygiene_title)
-        val hygieneDescription = stringResource(R.string.list_hygiene_action_description)
-        val hygieneSummary = uiState.hygieneSummary
-        val hygieneStateDescription = if (hygieneSummary.hasFindings) {
-            stringResource(R.string.list_hygiene_action_state_findings, hygieneSummary.totalFlaggedCount)
-        } else {
-            stringResource(R.string.list_hygiene_action_state_clean)
-        }
-        ActionTooltip(label = hygieneTooltip) {
-            IconButton(
-                onClick = onOpenHygieneSheet,
-                modifier = Modifier
-                    .testTag("hygiene_audit_action")
-                    .semantics {
-                        contentDescription = hygieneDescription
-                        stateDescription = hygieneStateDescription
-                    },
-            ) {
-                Box(modifier = Modifier.size(28.dp)) {
-                    Icon(
-                        imageVector = Icons.Filled.CleaningServices,
-                        contentDescription = null,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
-                    if (hygieneSummary.hasFindings) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .size(8.dp)
-                                .testTag("hygiene_audit_badge")
-                                .background(
-                                    color = MaterialTheme.colorScheme.primary,
-                                    shape = CircleShape,
-                                ),
                         )
                     }
                 }
