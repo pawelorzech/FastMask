@@ -8,6 +8,8 @@
     <string name="settings_about_section">About</string>
     <string name="settings_quick_access_section">Quick access</string>
     <string name="settings_quick_access_demo_note">Quick-created masks require a real Fastmail account. Sign in to pin shortcuts and enable Undo notifications.</string>
+    <string name="settings_quick_access_pin_title">Add tiles, shortcuts &amp; widget</string>
+    <string name="settings_quick_access_pin_description">Pin Quick Settings tiles, home screen shortcuts, or a widget</string>
     <string name="settings_quick_access_tile_title">Quick Settings tile</string>
     <string name="settings_quick_access_tile_description">Add New mask to Quick Settings for one-tap creation</string>
     <string name="settings_quick_access_tile_manual_summary">Add New mask from your Quick Settings edit panel</string>
@@ -27,8 +29,6 @@
     <string name="settings_quick_access_custom_shortcut_manual_summary">Touch and hold the FastMask icon to drag Custom mask to your home screen</string>
     <string name="settings_quick_access_custom_shortcut_manual_instructions">Your launcher does not support one-tap pinning. Touch and hold the FastMask app icon, then drag Custom mask onto your home screen.</string>
     <string name="settings_quick_access_shortcut_requested">Shortcut ready to place on your home screen</string>
-    <string name="settings_quick_access_share_title">Share to FastMask</string>
-    <string name="settings_quick_access_share_description">Share any link from your browser to FastMask to pre-fill the domain</string>
     <string name="settings_licenses_title">Open-source licenses</string>
     <string name="settings_licenses_description">Fonts and icons used in FastMask</string>
     <string name="settings_row_actions_section">Row actions</string>

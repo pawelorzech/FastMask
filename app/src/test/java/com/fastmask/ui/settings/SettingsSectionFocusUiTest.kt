@@ -44,9 +44,9 @@ class SettingsSectionFocusUiTest {
 
         composeRule.waitForIdle()
         val quickAccessHeader = composeRule.activity.getString(R.string.settings_quick_access_section)
-        val tileTitle = composeRule.activity.getString(R.string.settings_quick_access_tile_title)
+        val pinTitle = composeRule.activity.getString(R.string.settings_quick_access_pin_title)
         composeRule.onNodeWithText(quickAccessHeader).assertIsDisplayed()
-        composeRule.onNodeWithText(tileTitle).assertIsDisplayed()
+        composeRule.onNodeWithText(pinTitle).assertIsDisplayed()
     }
 
     @Test

@@ -8,6 +8,8 @@
     <string name="settings_about_section">เกี่ยวกับ</string>
     <string name="settings_quick_access_section">การเข้าถึงด่วน</string>
     <string name="settings_quick_access_demo_note">การสร้างมาสก์ด่วนต้องใช้บัญชี Fastmail จริง ลงชื่อเข้าใช้เพื่อปักหมุดทางลัดและเปิดการแจ้งเตือนพร้อมปุ่มเลิกทำ</string>
+    <string name="settings_quick_access_pin_title">เพิ่มไทล์ ทางลัด และวิดเจ็ต</string>
+    <string name="settings_quick_access_pin_description">ปักหมุดไทล์การตั้งค่าด่วน ทางลัดหน้าจอหลัก หรือวิดเจ็ต</string>
     <string name="settings_quick_access_tile_title">ไทล์การตั้งค่าด่วน</string>
     <string name="settings_quick_access_tile_description">เพิ่ม มาสก์ใหม่ ไปยังการตั้งค่าด่วนเพื่อสร้างได้ในแตะเดียว</string>
     <string name="settings_quick_access_tile_manual_summary">เพิ่ม มาสก์ใหม่ จากแผงแก้ไขการตั้งค่าด่วนของคุณ</string>
@@ -19,8 +21,6 @@
     <string name="settings_quick_access_shortcut_manual_summary">แตะค้างที่ไอคอน FastMask เพื่อลาก มาสก์ใหม่ ไปยังหน้าจอหลัก</string>
     <string name="settings_quick_access_shortcut_manual_instructions">ตัวเปิดแอปของคุณไม่รองรับการปักหมุดในแตะเดียว แตะค้างที่ไอคอนแอป FastMask แล้วลาก มาสก์ใหม่ ไปวางบนหน้าจอหลัก</string>
     <string name="settings_quick_access_shortcut_requested">ทางลัดพร้อมวางบนหน้าจอหลักของคุณแล้ว</string>
-    <string name="settings_quick_access_share_title">แชร์ไปยัง FastMask</string>
-    <string name="settings_quick_access_share_description">แชร์ลิงก์ใดก็ได้จากเบราว์เซอร์ไปยัง FastMask เพื่อกรอกโดเมนล่วงหน้า</string>
     <string name="settings_licenses_title">สัญญาอนุญาตโอเพนซอร์ส</string>
     <string name="settings_licenses_description">ฟอนต์และไอคอนที่ใช้ใน FastMask</string>
     <string name="settings_row_actions_section">การทำงานของแถว</string>

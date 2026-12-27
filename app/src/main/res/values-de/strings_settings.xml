@@ -8,6 +8,8 @@
     <string name="settings_about_section">Info</string>
     <string name="settings_quick_access_section">Schnellzugriff</string>
     <string name="settings_quick_access_demo_note">Für schnell erstellte Masken ist ein echtes Fastmail-Konto erforderlich. Melde dich an, um Verknüpfungen anzuheften und Rückgängig-Benachrichtigungen zu aktivieren.</string>
+    <string name="settings_quick_access_pin_title">Kacheln, Verknüpfungen &amp; Widget hinzufügen</string>
+    <string name="settings_quick_access_pin_description">Schnelleinstellungen-Kacheln, Startbildschirm-Verknüpfungen oder ein Widget anheften</string>
     <string name="settings_quick_access_tile_title">Schnelleinstellungen-Kachel</string>
     <string name="settings_quick_access_tile_description">Füge „Neue Maske“ den Schnelleinstellungen für das Erstellen mit einem Tipp hinzu</string>
     <string name="settings_quick_access_tile_manual_summary">Füge „Neue Maske“ über das Bearbeiten-Menü der Schnelleinstellungen hinzu</string>
@@ -19,8 +21,6 @@
     <string name="settings_quick_access_shortcut_manual_summary">Halte das FastMask-Symbol gedrückt, um „Neue Maske“ auf den Startbildschirm zu ziehen</string>
     <string name="settings_quick_access_shortcut_manual_instructions">Dein Launcher unterstützt das Anheften mit einem Tipp nicht. Halte das FastMask-App-Symbol gedrückt und ziehe dann „Neue Maske“ auf deinen Startbildschirm.</string>
     <string name="settings_quick_access_shortcut_requested">Verknüpfung bereit zum Platzieren auf dem Startbildschirm</string>
-    <string name="settings_quick_access_share_title">An FastMask teilen</string>
-    <string name="settings_quick_access_share_description">Teile einen Link aus deinem Browser an FastMask, um die Domain vorab auszufüllen</string>
     <string name="settings_licenses_title">Open-Source-Lizenzen</string>
     <string name="settings_licenses_description">In FastMask verwendete Schriften und Symbole</string>
     <string name="settings_row_actions_section">Zeilenaktionen</string>

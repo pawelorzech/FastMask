@@ -8,6 +8,8 @@
     <string name="settings_about_section">このアプリについて</string>
     <string name="settings_quick_access_section">クイックアクセス</string>
     <string name="settings_quick_access_demo_note">クイック作成には実際の Fastmail アカウントが必要です。ログインするとショートカットの固定や取り消し通知を有効にできます。</string>
+    <string name="settings_quick_access_pin_title">タイル・ショートカット・ウィジェットを追加</string>
+    <string name="settings_quick_access_pin_description">クイック設定タイル、ホーム画面のショートカット、またはウィジェットを追加</string>
     <string name="settings_quick_access_tile_title">クイック設定タイル</string>
     <string name="settings_quick_access_tile_description">ワンタップ作成用に「新しいマスク」をクイック設定へ追加します</string>
     <string name="settings_quick_access_tile_manual_summary">クイック設定の編集パネルから「新しいマスク」を追加します</string>
@@ -19,8 +21,6 @@
     <string name="settings_quick_access_shortcut_manual_summary">FastMask アイコンを長押しして「新しいマスク」をホーム画面にドラッグします</string>
     <string name="settings_quick_access_shortcut_manual_instructions">お使いのランチャーはワンタップ固定に対応していません。FastMask アプリアイコンを長押しし、「新しいマスク」をホーム画面へドラッグしてください。</string>
     <string name="settings_quick_access_shortcut_requested">ショートカットをホーム画面に配置できます</string>
-    <string name="settings_quick_access_share_title">FastMask に共有</string>
-    <string name="settings_quick_access_share_description">ブラウザからリンクを FastMask に共有するとドメインが自動入力されます</string>
     <string name="settings_licenses_title">オープンソースライセンス</string>
     <string name="settings_licenses_description">FastMaskで使用しているフォントとアイコン</string>
     <string name="settings_row_actions_section">行の操作</string>
