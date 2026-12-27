@@ -55,6 +55,7 @@ import com.fastmask.testutil.mask
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
@@ -65,6 +66,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -2338,7 +2340,7 @@ class MaskedEmailListViewModelTest {
     }
 
     @Test
-    fun `fresh list prune delayed across account switch preserves B watch and schedule`() = runTest {
+    fun `fresh list prune delayed across account switch preserves B watch and schedule`() = runTest(mainDispatcherRule.dispatcher) {
         val tempDir = Files.createTempDirectory("list-vm-gated-prune").toFile()
         try {
             val dispatcher = mainDispatcherRule.dispatcher
@@ -2400,10 +2402,10 @@ class MaskedEmailListViewModelTest {
             val releasePinnedPrune = CompletableDeferred<Unit>()
             val delegatePinned = FakePinnedMasksRepository()
             val gatedPinnedRepo = object : PinnedMasksRepository by delegatePinned {
-                override suspend fun prune(validIds: Set<String>) {
+                override suspend fun prune(validIds: Set<String>, expectedGeneration: Long?) {
                     pinnedPrunePaused.complete(Unit)
                     releasePinnedPrune.await()
-                    delegatePinned.prune(validIds)
+                    delegatePinned.prune(validIds, expectedGeneration)
                 }
             }
 
@@ -2425,6 +2427,7 @@ class MaskedEmailListViewModelTest {
             pinnedPrunePaused.await()
 
             // Account B signs in and adds its own watch while A's onFreshFetch is paused.
+            repo.emails = listOf(mask("mask-b", createdAt = t2))
             assertTrue(sessionRepo.signIn("token-b").isSuccess)
             watchedRepo.setWatched("mask-b", true, t2)
             val cancelsBeforeRelease = scheduler.cancelCalls
@@ -3297,6 +3300,187 @@ class MaskedEmailListViewModelTest {
     }
 
     @Test
+    fun `stale generation fresh fetch passes expectedGeneration to pin prune and does not prune new account pins`() = runTest(mainDispatcherRule.dispatcher) {
+        val tempDir = Files.createTempDirectory("stale-pin-prune-repro").toFile()
+        val dataStoreScope = kotlinx.coroutines.CoroutineScope(mainDispatcherRule.dispatcher + kotlinx.coroutines.SupervisorJob())
+        try {
+            val pinStore = PinnedMasksStore(
+                PreferenceDataStoreFactory.create(
+                    scope = dataStoreScope,
+                    produceFile = { File(tempDir, "pinned.preferences_pb") },
+                ),
+            )
+            var activeToken: String? = "fmu1-account-a"
+            val tokenStorage = mockk<TokenStorage> {
+                every { getToken() } answers { activeToken }
+            }
+            val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+            val pinnedRepo = com.fastmask.data.repository.PinnedMasksRepositoryImpl(
+                store = pinStore,
+                tokenStorage = tokenStorage,
+                sessionRepository = sessionRepo,
+                ioDispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            // Account A starts a fetch that pauses in flight.
+            val fetchGateA = CompletableDeferred<Unit>()
+            val fetchGateB = CompletableDeferred<Unit>()
+            val repo = FakeMaskedEmailRepository(
+                emails = listOf(mask("alice-1", createdAt = t1)),
+            )
+            repo.beforeGet = {
+                if (repo.getCalls == 1) fetchGateA.await() else fetchGateB.await()
+            }
+
+            val viewModel = MaskedEmailListViewModel(
+                maskedEmailRepository = repo,
+                sessionRepository = sessionRepo,
+                maskSortSetting = FakeMaskSortSetting(),
+                pinnedMasksRepository = pinnedRepo,
+                watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+                swipeActionSetting = FakeSwipeActionSetting(),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+            )
+            runCurrent()
+
+            // Switch to Account B and pin B's mask while Account A's fetch is still in flight.
+            sessionRepo.signOut()
+            activeToken = "fmu1-account-b"
+            repo.emails = listOf(mask("bob-1", createdAt = t2))
+            sessionRepo.signIn("fmu1-account-b")
+            pinnedRepo.setPinned(setOf("bob-1"), pinned = true)
+            assertEquals(setOf("bob-1"), pinnedRepo.pinnedIds.first())
+
+            // Complete Account A's stale fetch before B's network response arrives:
+            // neither uiState nor Account B's pins may be affected.
+            fetchGateA.complete(Unit)
+            runCurrent()
+
+            assertTrue(viewModel.uiState.value.emails.isEmpty())
+            assertEquals(
+                "Account B's pinned mask must survive Account A's stale in-flight fetch",
+                setOf("bob-1"),
+                pinnedRepo.pinnedIds.first(),
+            )
+
+            // Releasing Account B's fetch loads B's own mask cleanly.
+            fetchGateB.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(listOf("bob-1"), viewModel.uiState.value.emails.map { it.id })
+            assertEquals(setOf("bob-1"), pinnedRepo.pinnedIds.first())
+        } finally {
+            dataStoreScope.cancel()
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `fresh fetch passes current account generation to pinnedMasksRepository prune`() = runTest {
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1", "stale-pin"))
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", createdAt = t1)))
+        val expectedGen = session.accountGeneration
+
+        vm(repo = repo, pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        assertEquals(listOf(setOf("m1")), pinnedRepo.pruneCalls)
+        assertEquals(listOf<Long?>(expectedGen), pinnedRepo.pruneGenerations)
+        assertEquals(setOf("m1"), pinnedRepo.pinnedIds.value)
+    }
+
+    @Test
+    fun `paused onFreshFetch followed by account A to B switch does not publish A masks into uiState and preserves B pins`() = runTest(mainDispatcherRule.dispatcher) {
+        val tempDir = Files.createTempDirectory("paused-onfreshfetch-switch").toFile()
+        val dataStoreScope = kotlinx.coroutines.CoroutineScope(mainDispatcherRule.dispatcher + kotlinx.coroutines.SupervisorJob())
+        try {
+            val pinStore = PinnedMasksStore(
+                PreferenceDataStoreFactory.create(
+                    scope = dataStoreScope,
+                    produceFile = { File(tempDir, "pinned.preferences_pb") },
+                ),
+            )
+            var activeToken: String? = "fmu1-account-a"
+            val tokenStorage = mockk<TokenStorage> {
+                every { getToken() } answers { activeToken }
+            }
+            val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+            val realPinnedRepo = com.fastmask.data.repository.PinnedMasksRepositoryImpl(
+                store = pinStore,
+                tokenStorage = tokenStorage,
+                sessionRepository = sessionRepo,
+                ioDispatcher = mainDispatcherRule.dispatcher,
+            )
+            val prunePaused = CompletableDeferred<Unit>()
+            val releasePrune = CompletableDeferred<Unit>()
+            val gatedPinnedRepo = object : PinnedMasksRepository by realPinnedRepo {
+                override suspend fun prune(validIds: Set<String>, expectedGeneration: Long?) {
+                    prunePaused.complete(Unit)
+                    releasePrune.await()
+                    realPinnedRepo.prune(validIds, expectedGeneration)
+                }
+            }
+            val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository()
+            val fetchGateB = CompletableDeferred<Unit>()
+            val repo = FakeMaskedEmailRepository(
+                emails = listOf(mask("alice-1", createdAt = t1)),
+            )
+            repo.beforeGet = {
+                if (repo.getCalls > 1) fetchGateB.await()
+            }
+
+            val viewModel = MaskedEmailListViewModel(
+                maskedEmailRepository = repo,
+                sessionRepository = sessionRepo,
+                maskSortSetting = FakeMaskSortSetting(),
+                pinnedMasksRepository = gatedPinnedRepo,
+                watchedMasksRepository = watchedRepo,
+                swipeActionSetting = FakeSwipeActionSetting(),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+            )
+            runCurrent()
+            prunePaused.await()
+
+            // Switch from Account A to Account B while Account A's onFreshFetch is suspended in pin pruning.
+            sessionRepo.signOut()
+            activeToken = "fmu1-account-b"
+            repo.emails = listOf(mask("bob-1", createdAt = t2))
+            sessionRepo.signIn("fmu1-account-b")
+            realPinnedRepo.setPinned(setOf("bob-1"), pinned = true)
+            assertEquals(setOf("bob-1"), realPinnedRepo.pinnedIds.first())
+
+            // Resume Account A's paused onFreshFetch before B's network response arrives;
+            // A's reconciled masks must NOT be published under B.
+            releasePrune.complete(Unit)
+            runCurrent()
+
+            assertTrue(
+                "Account A's reconciled masks must not be published into uiState under Account B",
+                viewModel.uiState.value.emails.isEmpty(),
+            )
+            assertTrue(viewModel.uiState.value.filteredEmails.isEmpty())
+            assertTrue(viewModel.uiState.value.isLoading)
+            assertEquals(sessionRepo.accountGeneration, viewModel.uiState.value.accountGeneration)
+            assertEquals(
+                "Account B's pinned mask must survive Account A's paused onFreshFetch",
+                setOf("bob-1"),
+                realPinnedRepo.pinnedIds.first(),
+            )
+
+            // Releasing Account B's fetch completes cleanly with B's masks.
+            fetchGateB.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(listOf("bob-1"), viewModel.uiState.value.emails.map { it.id })
+            assertFalse(viewModel.uiState.value.isLoading)
+            assertEquals(setOf("bob-1"), realPinnedRepo.pinnedIds.first())
+        } finally {
+            dataStoreScope.cancel()
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `account switch while currentSnapshot is blocked during createRandomMask rejects without write or event`() = runTest {
         val sessionDelegate = FakeSessionRepository(initial = Session.ACCOUNT).apply {
             accountOwner = "account:a"
@@ -3342,6 +3526,1020 @@ class MaskedEmailListViewModelTest {
         assertEquals(0, repo.createCalls)
         assertTrue(events.isEmpty())
         assertFalse(viewModel.uiState.value.isCreatingRandom)
+    }
+
+    @Test
+    fun `idle direct account A to B switch invalidates visible state and triggers B reload before response`() = runTest {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val maskA = mask("shared-1", email = "alice.shared@fastmail.com", createdAt = t1)
+        val maskB = mask("shared-1", email = "bob.shared@fastmail.com", createdAt = t2)
+        val fetchGateB = CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(emails = listOf(maskA))
+        repo.beforeGet = {
+            if (repo.getCalls > 1) fetchGateB.await()
+        }
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("shared-1"))
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = pinnedRepo,
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        advanceUntilIdle()
+
+        assertEquals(listOf(maskA), viewModel.uiState.value.emails)
+        assertFalse(viewModel.uiState.value.isLoading)
+        viewModel.enterSelectionMode("shared-1")
+        assertTrue(viewModel.uiState.value.isSelectionMode)
+
+        // Direct A -> B switch while idle (Session.ACCOUNT unchanged, no signOut, no onScreenResumed).
+        repo.emails = listOf(maskB)
+        sessionRepo.accountOwner = "account:b"
+        sessionRepo.signIn("token-b")
+        runCurrent()
+
+        // Before B's network response arrives: A's masks & selection are gone, B is loading.
+        assertEquals(Session.ACCOUNT, sessionRepo.session.value)
+        assertEquals(sessionRepo.accountGeneration, viewModel.uiState.value.accountGeneration)
+        assertTrue(viewModel.uiState.value.emails.isEmpty())
+        assertTrue(viewModel.uiState.value.filteredEmails.isEmpty())
+        assertTrue(viewModel.uiState.value.sections.isEmpty())
+        assertFalse(viewModel.uiState.value.isSelectionMode)
+        assertTrue(viewModel.uiState.value.selectedIds.isEmpty())
+        assertTrue(viewModel.uiState.value.isLoading)
+        assertEquals(2, repo.getCalls)
+
+        // Release B's network response and verify B's recycled-ID mask renders cleanly.
+        fetchGateB.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf(maskB), viewModel.uiState.value.emails)
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertFalse(viewModel.uiState.value.isSelectionMode)
+    }
+
+    @Test
+    fun `stale row actions for recycled mask ID are rejected immediately after account generation change`() = runTest {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val maskA = mask("shared-1", email = "alice.shared@fastmail.com", createdAt = t1)
+        val maskB = mask("shared-1", email = "bob.shared@fastmail.com", createdAt = t2)
+        val fetchGateB = CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(emails = listOf(maskA))
+        repo.beforeGet = {
+            if (repo.getCalls > 1) fetchGateB.await()
+        }
+        val pinnedRepo = FakePinnedMasksRepository()
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = pinnedRepo,
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        advanceUntilIdle()
+        assertEquals(listOf(maskA), viewModel.uiState.value.emails)
+
+        // Advance account generation directly A -> B WITHOUT running the collector yet (pre-invalidation race).
+        repo.emails = listOf(maskB)
+        sessionRepo.accountOwner = "account:b"
+        sessionRepo.signIn("token-b")
+
+        // Stale row actions invoked with Account A's recycled mask ID must all be rejected.
+        viewModel.togglePin(maskA)
+        viewModel.toggleMaskState(maskA)
+        viewModel.archiveMask(maskA)
+        viewModel.enterSelectionMode(maskA.id)
+        viewModel.toggleSelection(maskA.id)
+        viewModel.openHygieneSheet()
+        runCurrent()
+
+        assertEquals(0, repo.updateCalls)
+        assertEquals(0, repo.archiveCalls)
+        assertTrue(pinnedRepo.pinnedIds.value.isEmpty())
+        assertFalse(viewModel.uiState.value.isSelectionMode)
+        assertFalse(viewModel.uiState.value.hygieneSheetVisible)
+        assertTrue(viewModel.uiState.value.emails.isEmpty())
+
+        fetchGateB.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf(maskB), viewModel.uiState.value.emails)
+    }
+
+    @Test
+    fun `SIGNED_OUT to ACCOUNT with delayed SessionRepositoryImpl publish still reloads once finalized`() = runTest(mainDispatcherRule.dispatcher) {
+        val tempDir = Files.createTempDirectory("delayed-signin-publish").toFile()
+        try {
+            val dispatcher = mainDispatcherRule.dispatcher
+            var storedToken: String? = null
+            val tokenStorage = mockk<TokenStorage> {
+                every { hasToken() } answers { storedToken != null }
+                every { getToken() } answers { storedToken }
+                every { saveToken(any()) } answers { storedToken = firstArg() }
+                every { clearToken() } answers { storedToken = null }
+            }
+            val jmapApi = mockk<JmapApi> {
+                justRun { clearSession() }
+                coEvery { getSession(any()) } returns Result.success(mockk(relaxed = true))
+            }
+            var storedDemo = false
+            val sessionStore = mockk<SessionStore>(relaxed = true) {
+                coEvery { isDemo() } answers { storedDemo }
+                coEvery { endDemo() } answers { storedDemo = false }
+                coEvery { accountBinding() } returns null
+                every { tutorialCompleted } returns flowOf(true)
+            }
+            val clearEntered = CompletableDeferred<Unit>()
+            val releaseClear = CompletableDeferred<Unit>()
+            val pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true) {
+                coEvery { clear() } coAnswers {
+                    clearEntered.complete(Unit)
+                    releaseClear.await()
+                }
+            }
+            val cacheDir = File(tempDir, "export-cache").apply { mkdirs() }
+            val mockContext = mockk<Context> { every { this@mockk.cacheDir } returns cacheDir }
+            val sessionRepo = SessionRepositoryImpl(
+                tokenStorage = tokenStorage,
+                jmapApi = jmapApi,
+                store = sessionStore,
+                demoRepository = DemoMaskedEmailRepositoryImpl(),
+                exportCache = ExportCache(mockContext, dispatcher),
+                maskCache = mockk<MaskedEmailCache>(relaxed = true),
+                pinnedMasksStore = pinnedMasksStore,
+                watchedMasksStore = mockk<WatchedMasksStore>(relaxed = true),
+                watchedMaskSyncScheduler = FakeWatchedMaskSyncScheduler(),
+                watchedMaskAlertNotifier = FakeWatchedMaskAlertNotifier(),
+                widgetSetting = FakeWidgetSetting(),
+                ioDispatcher = dispatcher,
+            )
+            // Start signed out.
+            assertEquals(Session.SIGNED_OUT, sessionRepo.current())
+
+            val maskA = mask("alice-1", email = "alice@fastmail.com", createdAt = t1)
+            val repo = FakeMaskedEmailRepository(emails = listOf(maskA))
+            val viewModel = MaskedEmailListViewModel(
+                maskedEmailRepository = repo,
+                sessionRepository = sessionRepo,
+                maskSortSetting = FakeMaskSortSetting(),
+                pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+                swipeActionSetting = FakeSwipeActionSetting(),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = dispatcher,
+            )
+            advanceUntilIdle()
+            val initialGets = repo.getCalls
+
+            // Sign in and pause inside clearAccountCaches() AFTER _accountGeneration increments
+            // and BEFORE final publish(Session.ACCOUNT).
+            val signInJob = backgroundScope.launch {
+                try {
+                    assertTrue(sessionRepo.signIn("token-a").isSuccess)
+                } catch (t: Throwable) {
+                    clearEntered.completeExceptionally(t)
+                    throw t
+                }
+            }
+            runCurrent()
+            clearEntered.await()
+
+            // Generation has already bumped while session.value is still SIGNED_OUT.
+            assertEquals(Session.SIGNED_OUT, sessionRepo.session.value)
+            assertEquals(sessionRepo.accountGeneration, viewModel.uiState.value.accountGeneration)
+            assertEquals(initialGets, repo.getCalls)
+
+            // Release clearAccountCaches() -> publish(Session.ACCOUNT) finishes -> ViewModel must reload.
+            releaseClear.complete(Unit)
+            signInJob.join()
+            advanceUntilIdle()
+
+            assertEquals(Session.ACCOUNT, sessionRepo.session.value)
+            assertEquals(initialGets + 1, repo.getCalls)
+            assertEquals(listOf(maskA), viewModel.uiState.value.emails)
+            assertFalse(viewModel.uiState.value.isLoading)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `ACCOUNT to SIGNED_OUT with delayed SessionRepositoryImpl publish clears search and enqueues no fetch`() = runTest(mainDispatcherRule.dispatcher) {
+        val tempDir = Files.createTempDirectory("delayed-signout-publish").toFile()
+        try {
+            val dispatcher = mainDispatcherRule.dispatcher
+            var storedToken: String? = null
+            val tokenStorage = mockk<TokenStorage> {
+                every { hasToken() } answers { storedToken != null }
+                every { getToken() } answers { storedToken }
+                every { saveToken(any()) } answers { storedToken = firstArg() }
+                every { clearToken() } answers { storedToken = null }
+            }
+            val jmapApi = mockk<JmapApi> {
+                justRun { clearSession() }
+                coEvery { getSession(any()) } returns Result.success(mockk(relaxed = true))
+            }
+            var storedDemo = false
+            val sessionStore = mockk<SessionStore>(relaxed = true) {
+                coEvery { isDemo() } answers { storedDemo }
+                coEvery { endDemo() } answers { storedDemo = false }
+                coEvery { accountBinding() } returns null
+                every { tutorialCompleted } returns flowOf(true)
+            }
+            var gateSignOutClear = false
+            val clearEntered = CompletableDeferred<Unit>()
+            val releaseClear = CompletableDeferred<Unit>()
+            val pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true) {
+                coEvery { clear() } coAnswers {
+                    if (gateSignOutClear) {
+                        clearEntered.complete(Unit)
+                        releaseClear.await()
+                    }
+                }
+            }
+            val cacheDir = File(tempDir, "export-cache").apply { mkdirs() }
+            val mockContext = mockk<Context> { every { this@mockk.cacheDir } returns cacheDir }
+            val sessionRepo = SessionRepositoryImpl(
+                tokenStorage = tokenStorage,
+                jmapApi = jmapApi,
+                store = sessionStore,
+                demoRepository = DemoMaskedEmailRepositoryImpl(),
+                exportCache = ExportCache(mockContext, dispatcher),
+                maskCache = mockk<MaskedEmailCache>(relaxed = true),
+                pinnedMasksStore = pinnedMasksStore,
+                watchedMasksStore = mockk<WatchedMasksStore>(relaxed = true),
+                watchedMaskSyncScheduler = FakeWatchedMaskSyncScheduler(),
+                watchedMaskAlertNotifier = FakeWatchedMaskAlertNotifier(),
+                widgetSetting = FakeWidgetSetting(),
+                ioDispatcher = dispatcher,
+            )
+            assertTrue(sessionRepo.signIn("token-a").isSuccess)
+
+            val savedStateHandle = SavedStateHandle()
+            val maskA = mask("alice-1", email = "alice.secret@fastmail.com", createdAt = t1)
+            val repo = FakeMaskedEmailRepository(emails = listOf(maskA))
+            val viewModel = MaskedEmailListViewModel(
+                maskedEmailRepository = repo,
+                sessionRepository = sessionRepo,
+                maskSortSetting = FakeMaskSortSetting(),
+                pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+                swipeActionSetting = FakeSwipeActionSetting(),
+                savedStateHandle = savedStateHandle,
+                defaultDispatcher = dispatcher,
+            )
+            advanceUntilIdle()
+            viewModel.onSearchQueryChange("alice.secret")
+            advanceUntilIdle()
+            assertEquals("alice.secret", viewModel.searchQuery.value)
+            assertEquals("alice.secret", viewModel.uiState.value.appliedSearchQuery)
+            assertEquals("alice.secret", savedStateHandle.get<String>(ListDerivationPipeline.KEY_SEARCH_QUERY))
+            val getsBeforeSignOut = repo.getCalls
+
+            // Sign out and pause inside clearAccountCaches() AFTER _accountGeneration increments
+            // and BEFORE final publish(Session.SIGNED_OUT).
+            gateSignOutClear = true
+            val signOutJob = backgroundScope.launch {
+                try {
+                    sessionRepo.signOut()
+                } catch (t: Throwable) {
+                    clearEntered.completeExceptionally(t)
+                    throw t
+                }
+            }
+            runCurrent()
+            clearEntered.await()
+
+            // Generation bumped while session.value is still ACCOUNT: state & search must clear immediately
+            // and NO fetch may be enqueued.
+            assertEquals(Session.ACCOUNT, sessionRepo.session.value)
+            assertTrue(viewModel.uiState.value.emails.isEmpty())
+            assertEquals("", viewModel.searchQuery.value)
+            assertEquals("", viewModel.uiState.value.appliedSearchQuery)
+            assertFalse(savedStateHandle.contains(ListDerivationPipeline.KEY_SEARCH_QUERY))
+            assertEquals(getsBeforeSignOut, repo.getCalls)
+
+            // Release clearAccountCaches() -> publish(Session.SIGNED_OUT) finishes -> STILL zero fetches.
+            releaseClear.complete(Unit)
+            signOutJob.join()
+            advanceUntilIdle()
+
+            assertEquals(Session.SIGNED_OUT, sessionRepo.session.value)
+            assertEquals(getsBeforeSignOut, repo.getCalls)
+            assertTrue(viewModel.uiState.value.emails.isEmpty())
+            assertEquals("", viewModel.searchQuery.value)
+            assertEquals("", viewModel.uiState.value.appliedSearchQuery)
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `direct account A to B switch clears search query so Account A text cannot leak or filter Account B`() = runTest {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val maskA = mask("a1", email = "alice.private@fastmail.com", createdAt = t1)
+        val maskB = mask("b1", email = "bob.work@fastmail.com", createdAt = t2)
+        val savedStateHandle = SavedStateHandle()
+        val repo = FakeMaskedEmailRepository(emails = listOf(maskA))
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = savedStateHandle,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        advanceUntilIdle()
+
+        viewModel.onSearchQueryChange("alice.private")
+        advanceUntilIdle()
+        assertEquals("alice.private", viewModel.searchQuery.value)
+        assertEquals("alice.private", viewModel.uiState.value.appliedSearchQuery)
+        assertEquals(listOf(maskA), viewModel.uiState.value.filteredEmails)
+
+        repo.emails = listOf(maskB)
+        sessionRepo.accountOwner = "account:b"
+        sessionRepo.signIn("token-b")
+        advanceUntilIdle()
+
+        assertEquals("", viewModel.searchQuery.value)
+        assertEquals("", viewModel.uiState.value.appliedSearchQuery)
+        assertFalse(savedStateHandle.contains(ListDerivationPipeline.KEY_SEARCH_QUERY))
+        assertEquals(listOf(maskB), viewModel.uiState.value.emails)
+        assertEquals(listOf(maskB), viewModel.uiState.value.filteredEmails)
+    }
+
+    @Test
+    fun `mutations queued before direct A to B switch cannot execute with Account B credentials on recycled mask IDs`() = runTest(mainDispatcherRule.dispatcher) {
+        val tempDir = Files.createTempDirectory("queued-before-switch-recycled").toFile()
+        val dataStoreScope = kotlinx.coroutines.CoroutineScope(mainDispatcherRule.dispatcher + kotlinx.coroutines.SupervisorJob())
+        try {
+            val dispatcher = mainDispatcherRule.dispatcher
+            var storedToken: String? = null
+            val tokenStorage = mockk<TokenStorage> {
+                every { hasToken() } answers { storedToken != null }
+                every { getToken() } answers { storedToken }
+                every { saveToken(any()) } answers { storedToken = firstArg() }
+                every { clearToken() } answers { storedToken = null }
+            }
+            val tokenBMutationCalls = mutableListOf<String>()
+            val jmapApi = mockk<JmapApi> {
+                justRun { clearSession() }
+                coEvery { getSession(any()) } returns Result.success(mockk(relaxed = true))
+                coEvery { getMaskedEmailsWithState("token-a") } returns Result.success(
+                    com.fastmask.data.api.MaskedEmailGetResponse(
+                        state = "state-a",
+                        list = listOf(
+                            com.fastmask.data.api.MaskedEmailDto(id = "shared-toggle", email = "a.toggle@fastmail.com", state = EmailState.ENABLED),
+                            com.fastmask.data.api.MaskedEmailDto(id = "shared-archive", email = "a.archive@fastmail.com", state = EmailState.ENABLED),
+                            com.fastmask.data.api.MaskedEmailDto(id = "shared-pin", email = "a.pin@fastmail.com", state = EmailState.ENABLED),
+                            com.fastmask.data.api.MaskedEmailDto(id = "shared-bulk-disable", email = "a.bdis@fastmail.com", state = EmailState.ENABLED),
+                            com.fastmask.data.api.MaskedEmailDto(id = "shared-bulk-archive", email = "a.barch@fastmail.com", state = EmailState.ENABLED),
+                            com.fastmask.data.api.MaskedEmailDto(id = "shared-restore", email = "a.restore@fastmail.com", state = EmailState.DELETED),
+                        ),
+                    ),
+                )
+                coEvery { getMaskedEmailsWithState("token-b") } returns Result.success(
+                    com.fastmask.data.api.MaskedEmailGetResponse(
+                        state = "state-b",
+                        list = listOf(
+                            com.fastmask.data.api.MaskedEmailDto(id = "shared-toggle", email = "b.toggle@fastmail.com", state = EmailState.ENABLED),
+                            com.fastmask.data.api.MaskedEmailDto(id = "shared-archive", email = "b.archive@fastmail.com", state = EmailState.ENABLED),
+                            com.fastmask.data.api.MaskedEmailDto(id = "shared-pin", email = "b.pin@fastmail.com", state = EmailState.ENABLED),
+                            com.fastmask.data.api.MaskedEmailDto(id = "shared-bulk-disable", email = "b.bdis@fastmail.com", state = EmailState.ENABLED),
+                            com.fastmask.data.api.MaskedEmailDto(id = "shared-bulk-archive", email = "b.barch@fastmail.com", state = EmailState.ENABLED),
+                            com.fastmask.data.api.MaskedEmailDto(id = "shared-restore", email = "b.restore@fastmail.com", state = EmailState.ENABLED),
+                        ),
+                    ),
+                )
+                coEvery { updateMaskedEmail(any(), any(), any()) } answers {
+                    val token = firstArg<String>()
+                    val id = secondArg<String>()
+                    if (token == "token-b") tokenBMutationCalls += "update:$id"
+                    Result.success(com.fastmask.data.api.MaskedEmailDto(id = id, email = "$id@fastmail.com", state = EmailState.DISABLED))
+                }
+                coEvery { updateMaskedEmails(any(), any()) } answers {
+                    val token = firstArg<String>()
+                    val updates = secondArg<Map<String, UpdateMaskedEmailParams>>()
+                    if (token == "token-b") tokenBMutationCalls += "batch:${updates.keys.sorted()}"
+                    Result.success(BatchMutationResult(succeededIds = updates.keys, failedIds = emptySet()))
+                }
+            }
+            var storedDemo = false
+            val sessionStore = mockk<SessionStore>(relaxed = true) {
+                coEvery { isDemo() } answers { storedDemo }
+                coEvery { endDemo() } answers { storedDemo = false }
+                coEvery { accountBinding() } returns null
+                every { tutorialCompleted } returns flowOf(true)
+            }
+            val pinStore = PinnedMasksStore(
+                PreferenceDataStoreFactory.create(
+                    scope = dataStoreScope,
+                    produceFile = { File(tempDir, "pinned.preferences_pb") },
+                ),
+            )
+            val cacheDir = File(tempDir, "export-cache").apply { mkdirs() }
+            val mockContext = mockk<Context> { every { this@mockk.cacheDir } returns cacheDir }
+            val maskCache = mockk<MaskedEmailCache>(relaxed = true) {
+                every { snapshotUpdates } returns kotlinx.coroutines.flow.emptyFlow()
+                coEvery { refreshWithState(any(), any(), any()) } coAnswers {
+                    val block = thirdArg<suspend (com.fastmask.data.local.CachedSnapshotState?) -> Result<com.fastmask.data.local.SyncedMasks>>()
+                    block(null).map { it.masks }
+                }
+            }
+            val sessionRepo = SessionRepositoryImpl(
+                tokenStorage = tokenStorage,
+                jmapApi = jmapApi,
+                store = sessionStore,
+                demoRepository = DemoMaskedEmailRepositoryImpl(),
+                exportCache = ExportCache(mockContext, dispatcher),
+                maskCache = maskCache,
+                pinnedMasksStore = pinStore,
+                watchedMasksStore = mockk<WatchedMasksStore>(relaxed = true),
+                watchedMaskSyncScheduler = FakeWatchedMaskSyncScheduler(),
+                watchedMaskAlertNotifier = FakeWatchedMaskAlertNotifier(),
+                widgetSetting = FakeWidgetSetting(),
+                ioDispatcher = dispatcher,
+            )
+            val pinnedRepo = com.fastmask.data.repository.PinnedMasksRepositoryImpl(
+                store = pinStore,
+                tokenStorage = tokenStorage,
+                sessionRepository = sessionRepo,
+                ioDispatcher = dispatcher,
+            )
+            val realRepo = com.fastmask.data.repository.MaskedEmailRepositoryImpl(
+                jmapApi = jmapApi,
+                tokenStorage = tokenStorage,
+                cache = maskCache,
+                ioDispatcher = dispatcher,
+                appScope = backgroundScope,
+                reviewTrigger = mockk(relaxed = true),
+                sessionRepository = sessionRepo,
+            )
+            val dispatcherRepo = com.fastmask.data.repository.MaskedEmailRepositoryDispatcher(
+                sessionRepository = sessionRepo,
+                realRepo = realRepo,
+                demoRepo = DemoMaskedEmailRepositoryImpl(),
+            )
+
+            assertTrue(sessionRepo.signIn("token-a").isSuccess)
+            val viewModel = MaskedEmailListViewModel(
+                maskedEmailRepository = dispatcherRepo,
+                sessionRepository = sessionRepo,
+                maskSortSetting = FakeMaskSortSetting(),
+                pinnedMasksRepository = pinnedRepo,
+                watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+                swipeActionSetting = FakeSwipeActionSetting(),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = dispatcher,
+            )
+            advanceUntilIdle()
+            assertEquals(6, viewModel.uiState.value.emails.size)
+
+            // Hold lock on "shared-restore" so restoreMask queues behind it.
+            val holdJob = backgroundScope.launch {
+                viewModel.holdWhile("shared-restore")
+            }
+            runCurrent()
+
+            val byId = viewModel.uiState.value.emails.associateBy { it.id }
+            // Queue ALL Account A mutations BEFORE switching to Account B (StandardTestDispatcher holds them queued).
+            viewModel.toggleMaskState(byId.getValue("shared-toggle"))
+            viewModel.archiveMask(byId.getValue("shared-archive"))
+            viewModel.togglePin(byId.getValue("shared-pin"))
+            viewModel.bulkDisableMasks(setOf("shared-bulk-disable"))
+            viewModel.bulkArchiveMasks(setOf("shared-bulk-archive"))
+            viewModel.restoreMask("shared-restore", EmailState.ENABLED)
+
+            // Switch directly Account A -> Account B BEFORE any of the queued mutation coroutines run.
+            assertTrue(sessionRepo.signIn("token-b").isSuccess)
+            holdJob.cancel()
+            advanceUntilIdle()
+
+            assertTrue(
+                "No queued Account A mutation may run against Account B's credentials, got: $tokenBMutationCalls",
+                tokenBMutationCalls.isEmpty(),
+            )
+            assertTrue(
+                "Queued Account A togglePin must not pin Account B's recycled mask ID",
+                pinnedRepo.pinnedIds.first().isEmpty(),
+            )
+            assertEquals(null, viewModel.uiState.value.error)
+            assertEquals(
+                setOf(
+                    "b.toggle@fastmail.com",
+                    "b.archive@fastmail.com",
+                    "b.pin@fastmail.com",
+                    "b.bdis@fastmail.com",
+                    "b.barch@fastmail.com",
+                    "b.restore@fastmail.com",
+                ),
+                viewModel.uiState.value.emails.mapTo(mutableSetOf()) { it.email },
+            )
+        } finally {
+            dataStoreScope.cancel()
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `gated A bulk mutation across direct A to B switch with recycled ID lets B restore and Undo progress and unlock without A touching B lock`() = runTest {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val maskA = mask("shared-x", email = "alice.shared@fastmail.com", state = EmailState.ENABLED, createdAt = t1)
+        val maskB = mask("shared-x", email = "bob.shared@fastmail.com", state = EmailState.DELETED, createdAt = t2)
+
+        val aBulkStarted = CompletableDeferred<Unit>()
+        val releaseABulk = CompletableDeferred<Unit>()
+        val bFirstRestoreStarted = CompletableDeferred<Unit>()
+        val releaseBFirstRestore = CompletableDeferred<Unit>()
+        val bRecordedUpdates = mutableListOf<Pair<String, EmailState?>>()
+
+        val repo = FakeMaskedEmailRepository(emails = listOf(maskA)).apply {
+            beforeBatchUpdate = {
+                if (aBulkStarted.complete(Unit)) {
+                    releaseABulk.await()
+                }
+            }
+            beforeUpdate = {
+                if (bFirstRestoreStarted.complete(Unit)) {
+                    releaseBFirstRestore.await()
+                }
+            }
+        }
+        val trackingRepo = object : com.fastmask.domain.repository.MaskedEmailRepository by repo {
+            override suspend fun updateMaskedEmail(
+                id: String,
+                params: UpdateMaskedEmailParams,
+                expectedGeneration: Long?,
+            ): Result<com.fastmask.domain.model.MaskedEmail?> {
+                val result = repo.updateMaskedEmail(id, params, expectedGeneration)
+                if (expectedGeneration == sessionRepo.accountGeneration) {
+                    bRecordedUpdates += id to params.state
+                }
+                return result
+            }
+        }
+
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = trackingRepo,
+            sessionRepository = sessionRepo,
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        advanceUntilIdle()
+        assertEquals(listOf(maskA), viewModel.uiState.value.emails)
+
+        // 1. Start a gated bulk mutation for recycled ID "shared-x" on Account A.
+        viewModel.bulkDisableMasks(setOf("shared-x"))
+        runCurrent()
+        aBulkStarted.await()
+        assertEquals(setOf("shared-x"), viewModel.uiState.value.pendingMutationIds)
+        assertTrue(viewModel.uiState.value.isBulkUpdating)
+
+        // 2. Switch directly Account A -> Account B with the same recycled mask ID "shared-x".
+        repo.emails = listOf(maskB)
+        sessionRepo.accountOwner = "account:b"
+        sessionRepo.signIn("token-b")
+        advanceUntilIdle()
+
+        val generationB = sessionRepo.accountGeneration
+        assertEquals(generationB, viewModel.uiState.value.accountGeneration)
+        assertEquals(listOf(maskB), viewModel.uiState.value.emails)
+        assertTrue(
+            "Stale Account A lock must be invalidated on switch to Account B",
+            viewModel.uiState.value.pendingMutationIds.isEmpty(),
+        )
+        assertFalse(viewModel.uiState.value.isBulkUpdating)
+
+        // 3. While Account A's bulk mutation is STILL in flight, Account B triggers restore/Undo
+        //    on recycled ID "shared-x" (and queues a follow-up Undo behind B's active restore).
+        viewModel.restoreMask("shared-x", EmailState.ENABLED)
+        runCurrent()
+        bFirstRestoreStarted.await()
+        assertEquals(setOf("shared-x"), viewModel.uiState.value.pendingMutationIds)
+
+        viewModel.restoreMask("shared-x", EmailState.DISABLED)
+        runCurrent()
+
+        // 4. Release Account A's gated bulk mutation while Account B's restore is still active.
+        releaseABulk.complete(Unit)
+        runCurrent()
+
+        // Account A's completion must NOT release B's active lock, promote/drop B's queued Undo, or set an error.
+        assertEquals(
+            "Account A completion must not release Account B's lock",
+            setOf("shared-x"),
+            viewModel.uiState.value.pendingMutationIds,
+        )
+        assertTrue("Account B's first restore should still be waiting", bRecordedUpdates.isEmpty())
+        assertEquals(null, viewModel.uiState.value.error)
+
+        // 5. Release Account B's first restore -> B's queued Undo is promoted, executes, and unlocks cleanly.
+        releaseBFirstRestore.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("shared-x" to EmailState.ENABLED, "shared-x" to EmailState.DISABLED),
+            bRecordedUpdates,
+        )
+        assertTrue(
+            "Account B's recycled mask ID must unlock after its restore/Undo completes",
+            viewModel.uiState.value.pendingMutationIds.isEmpty(),
+        )
+        assertEquals(null, viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `PendingMutationLock binds active and queued ownership to generation and invalidates only old generations`() {
+        var liveGeneration = 1L
+        val uiState = kotlinx.coroutines.flow.MutableStateFlow(MaskedEmailListUiState(accountGeneration = 1L))
+        val mutationLock = PendingMutationLock(uiState) { liveGeneration }
+
+        // Generation 1 acquires lock on "x".
+        assertTrue(mutationLock.tryAcquireAll(setOf("x"), generation = 1L))
+        assertEquals(setOf("x"), uiState.value.pendingMutationIds)
+
+        // Switch live generation to 2; Generation 2 acquires "x" and queues a follow-up restore.
+        liveGeneration = 2L
+        val restoreB1 = QueuedRestore(targetState = EmailState.ENABLED)
+        val restoreB2 = QueuedRestore(targetState = EmailState.DISABLED)
+        assertTrue(mutationLock.tryAcquireOrQueueRestore("x", restoreB1, expectedGeneration = 2L))
+        assertFalse(mutationLock.tryAcquireOrQueueRestore("x", restoreB2, expectedGeneration = 2L))
+        assertEquals(setOf("x"), uiState.value.pendingMutationIds)
+
+        // Old generation 1 cannot finish, handoff, or clear generation 2's active lock or queued restore.
+        assertEquals(
+            emptyMap<String, QueuedRestore>(),
+            mutationLock.finishOrHandoffAll(setOf("x"), generation = 1L) { _, _ -> true },
+        )
+        mutationLock.clearAll(setOf("x"), generation = 1L)
+        assertEquals(setOf("x"), uiState.value.pendingMutationIds)
+
+        // Invalidating stale generations for active generation 2 must preserve generation 2's locks.
+        mutationLock.invalidateStaleGenerations(activeGeneration = 2L)
+        assertEquals(setOf("x"), uiState.value.pendingMutationIds)
+
+        // Generation 2 finishes its first restore -> promotes its own queued restoreB2.
+        assertEquals(
+            mapOf("x" to restoreB2),
+            mutationLock.finishOrHandoffAll(setOf("x"), generation = 2L) { _, _ -> true },
+        )
+        assertEquals(setOf("x"), uiState.value.pendingMutationIds)
+
+        // Generation 2 completes restoreB2 -> unlocks cleanly.
+        assertEquals(null, mutationLock.finishOrHandoff("x", generation = 2L) { false })
+        assertTrue(uiState.value.pendingMutationIds.isEmpty())
+    }
+
+    @Test
+    fun `A bulk handoff queued immediately before direct A to B switch with recycled ID makes no B mutation on release`() = runTest {
+        val scheduler = TestCoroutineScheduler()
+        val delegateMain = StandardTestDispatcher(scheduler)
+        val heldDispatches = ArrayDeque<Pair<kotlin.coroutines.CoroutineContext, Runnable>>()
+        var holdNextDispatches = false
+        val gatedMain = object : CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) {
+                if (holdNextDispatches) {
+                    heldDispatches.addLast(context to block)
+                } else {
+                    delegateMain.dispatch(context, block)
+                }
+            }
+        }
+        fun releaseGatedDispatches() {
+            holdNextDispatches = false
+            while (heldDispatches.isNotEmpty()) {
+                val (ctx, runnable) = heldDispatches.removeFirst()
+                delegateMain.dispatch(ctx, runnable)
+            }
+        }
+
+        Dispatchers.setMain(gatedMain)
+        try {
+            val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+                accountOwner = "account:a"
+            }
+            val maskA = mask("shared-x", email = "alice.shared@fastmail.com", state = EmailState.ENABLED, createdAt = t1)
+            val maskB = mask("shared-x", email = "bob.shared@fastmail.com", state = EmailState.DISABLED, createdAt = t2)
+
+            val aBulkStarted = CompletableDeferred<Unit>()
+            val releaseABulk = CompletableDeferred<Unit>()
+            val repo = FakeMaskedEmailRepository(emails = listOf(maskA)).apply {
+                beforeBatchUpdate = {
+                    if (aBulkStarted.complete(Unit)) {
+                        releaseABulk.await()
+                        // Hold any coroutines launched right after mutate() finishes (including A's handoff Undo).
+                        holdNextDispatches = true
+                    }
+                }
+            }
+
+            val viewModel = MaskedEmailListViewModel(
+                maskedEmailRepository = repo,
+                sessionRepository = sessionRepo,
+                maskSortSetting = FakeMaskSortSetting(),
+                pinnedMasksRepository = FakePinnedMasksRepository(),
+                watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+                swipeActionSetting = FakeSwipeActionSetting(),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = delegateMain,
+            )
+            scheduler.advanceUntilIdle()
+            assertEquals(listOf(maskA), viewModel.uiState.value.emails)
+
+            // 1. Start gated bulk disable on Account A for recycled ID "shared-x".
+            viewModel.bulkDisableMasks(setOf("shared-x"))
+            scheduler.runCurrent()
+            aBulkStarted.await()
+            assertEquals(setOf("shared-x"), viewModel.uiState.value.pendingMutationIds)
+
+            // 2. Queue Account A's Undo restore while Account A's bulk mutation is in flight.
+            viewModel.restoreMask("shared-x", EmailState.ENABLED)
+            scheduler.runCurrent()
+
+            // 3. Complete Account A's bulk batch so launchHandoffRestores queues A's Undo coroutine on gatedMain.
+            releaseABulk.complete(Unit)
+            scheduler.runCurrent()
+            assertTrue(
+                "Account A's handoff Undo coroutine should be queued on the gated dispatcher",
+                heldDispatches.isNotEmpty(),
+            )
+            assertEquals(0, repo.updateCalls)
+
+            // 4. Switch directly Account A -> Account B with the same recycled ID "shared-x" BEFORE releasing gatedMain.
+            repo.emails = listOf(maskB)
+            sessionRepo.accountOwner = "account:b"
+            sessionRepo.signIn("token-b")
+            val generationB = sessionRepo.accountGeneration
+
+            // 5. Release the gated dispatcher so A's queued handoff coroutine executes after the switch.
+            releaseGatedDispatches()
+            scheduler.advanceUntilIdle()
+
+            assertEquals(
+                "Stale Account A handoff Undo must not execute any repository mutation after switching to B",
+                0,
+                repo.updateCalls,
+            )
+            assertEquals(generationB, viewModel.uiState.value.accountGeneration)
+            assertEquals(listOf(maskB), viewModel.uiState.value.emails)
+            assertTrue(viewModel.uiState.value.pendingMutationIds.isEmpty())
+            assertEquals(null, viewModel.uiState.value.error)
+        } finally {
+            Dispatchers.setMain(mainDispatcherRule.dispatcher)
+        }
+    }
+
+    @Test
+    fun `archiveMask rechecks account generation after suspended watch cleanup before emitting MaskArchived`() = runTest {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val maskA = mask("shared-x", email = "alice.shared@fastmail.com", state = EmailState.ENABLED, createdAt = t1)
+        val maskB = mask("shared-x", email = "bob.shared@fastmail.com", state = EmailState.ENABLED, createdAt = t2)
+        val repo = FakeMaskedEmailRepository(emails = listOf(maskA))
+
+        val unwatchStarted = CompletableDeferred<Unit>()
+        val releaseUnwatch = CompletableDeferred<Unit>()
+        val delegateWatched = com.fastmask.testutil.FakeWatchedMasksRepository(
+            initial = mapOf("shared-x" to 1_234L),
+            currentOwner = "account:a",
+            currentGeneration = sessionRepo.accountGeneration,
+        )
+        val gatedWatched = object : com.fastmask.domain.repository.WatchedMasksRepository by delegateWatched {
+            override suspend fun unwatchAll(
+                ids: Set<String>,
+                expectedGeneration: Long?,
+            ): com.fastmask.domain.repository.WatchUndoSnapshot? {
+                if (unwatchStarted.complete(Unit)) {
+                    releaseUnwatch.await()
+                }
+                return delegateWatched.unwatchAll(ids, expectedGeneration)
+            }
+        }
+
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = gatedWatched,
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collectJob = backgroundScope.launch(mainDispatcherRule.dispatcher) {
+            viewModel.events.collect { events += it }
+        }
+
+        viewModel.archiveMask(maskA)
+        runCurrent()
+        unwatchStarted.await()
+
+        // Switch directly A -> B while unwatchAll is suspended.
+        repo.emails = listOf(maskB)
+        sessionRepo.accountOwner = "account:b"
+        sessionRepo.signIn("token-b")
+        advanceUntilIdle()
+
+        // Release suspended watch cleanup; stale MaskArchived Undo event must NOT be emitted into Account B.
+        releaseUnwatch.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(
+            "Stale MaskArchived Undo event must not be emitted after A->B switch during watch cleanup",
+            events.filterIsInstance<MaskedEmailListEvent.MaskArchived>().isEmpty(),
+        )
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `bulkArchiveMasks rechecks account generation after suspended watch cleanup before emitting MasksBulkArchived`() = runTest {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val maskA = mask("shared-x", email = "alice.shared@fastmail.com", state = EmailState.ENABLED, createdAt = t1)
+        val maskB = mask("shared-x", email = "bob.shared@fastmail.com", state = EmailState.ENABLED, createdAt = t2)
+        val repo = FakeMaskedEmailRepository(emails = listOf(maskA))
+
+        val unwatchStarted = CompletableDeferred<Unit>()
+        val releaseUnwatch = CompletableDeferred<Unit>()
+        val delegateWatched = com.fastmask.testutil.FakeWatchedMasksRepository(
+            initial = mapOf("shared-x" to 1_234L),
+            currentOwner = "account:a",
+            currentGeneration = sessionRepo.accountGeneration,
+        )
+        val gatedWatched = object : com.fastmask.domain.repository.WatchedMasksRepository by delegateWatched {
+            override suspend fun unwatchAll(
+                ids: Set<String>,
+                expectedGeneration: Long?,
+            ): com.fastmask.domain.repository.WatchUndoSnapshot? {
+                if (unwatchStarted.complete(Unit)) {
+                    releaseUnwatch.await()
+                }
+                return delegateWatched.unwatchAll(ids, expectedGeneration)
+            }
+        }
+
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = gatedWatched,
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        advanceUntilIdle()
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collectJob = backgroundScope.launch(mainDispatcherRule.dispatcher) {
+            viewModel.events.collect { events += it }
+        }
+
+        viewModel.bulkArchiveMasks(setOf("shared-x"))
+        runCurrent()
+        unwatchStarted.await()
+
+        // Switch directly A -> B while bulk unwatchAll is suspended.
+        repo.emails = listOf(maskB)
+        sessionRepo.accountOwner = "account:b"
+        sessionRepo.signIn("token-b")
+        advanceUntilIdle()
+
+        // Release suspended watch cleanup; stale MasksBulkArchived Undo event must NOT be emitted into Account B.
+        releaseUnwatch.complete(Unit)
+        advanceUntilIdle()
+
+        assertTrue(
+            "Stale MasksBulkArchived Undo event must not be emitted after A->B switch during watch cleanup",
+            events.filterIsInstance<MaskedEmailListEvent.MasksBulkArchived>().isEmpty(),
+        )
+        assertEquals(null, viewModel.uiState.value.error)
+        collectJob.cancel()
+    }
+
+
+    @Test
+    fun `buffered single mutation event from A is not delivered to recycled ID on B`() = runTest {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val maskA = mask("shared-x", email = "alice.shared@fastmail.com", state = EmailState.ENABLED)
+        val maskB = mask("shared-x", email = "bob.shared@fastmail.com", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(maskA))
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        advanceUntilIdle()
+
+        // Complete the action while A owns the row, with no active event collector.
+        viewModel.toggleMaskState(maskA)
+        advanceUntilIdle()
+        assertEquals(1, repo.updateCalls)
+
+        repo.emails = listOf(maskB)
+        sessionRepo.accountOwner = "account:b"
+        sessionRepo.signIn("token-b")
+        advanceUntilIdle()
+        assertEquals(listOf(maskB), viewModel.uiState.value.emails)
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collectJob = backgroundScope.launch(mainDispatcherRule.dispatcher) {
+            viewModel.events.collect { events += it }
+        }
+        runCurrent()
+        assertTrue("An Undo from A was delivered after B took ownership", events.isEmpty())
+        assertEquals(1, repo.updateCalls)
+
+        // The current account must continue to receive its own Undo events.
+        viewModel.toggleMaskState(maskB)
+        advanceUntilIdle()
+        assertEquals(2, repo.updateCalls)
+        assertEquals(
+            listOf(MaskedEmailListEvent.MaskStateUpdated("shared-x", EmailState.DISABLED, EmailState.ENABLED)),
+            events.filterIsInstance<MaskedEmailListEvent.MaskStateUpdated>(),
+        )
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `buffered bulk mutation event from A is ignored after B reuses the mask ID`() = runTest {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val maskA = mask("shared-x", email = "alice.shared@fastmail.com", state = EmailState.ENABLED)
+        val maskB = mask("shared-x", email = "bob.shared@fastmail.com", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(maskA))
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        advanceUntilIdle()
+
+        viewModel.bulkDisableMasks(setOf("shared-x"))
+        advanceUntilIdle()
+        assertEquals(1, repo.batchUpdateCalls)
+
+        repo.emails = listOf(maskB)
+        sessionRepo.accountOwner = "account:b"
+        sessionRepo.signIn("token-b")
+        advanceUntilIdle()
+        assertEquals(listOf(maskB), viewModel.uiState.value.emails)
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collectJob = backgroundScope.launch(mainDispatcherRule.dispatcher) {
+            viewModel.events.collect { events += it }
+        }
+        runCurrent()
+        assertTrue("A bulk Undo was delivered to B's recycled IDs", events.isEmpty())
+        assertEquals(1, repo.batchUpdateCalls)
+
+        viewModel.bulkDisableMasks(setOf("shared-x"))
+        advanceUntilIdle()
+        assertEquals(2, repo.batchUpdateCalls)
+        assertEquals(
+            listOf(MaskedEmailListEvent.MasksBulkStateUpdated(EmailState.DISABLED, mapOf("shared-x" to EmailState.ENABLED))),
+            events.filterIsInstance<MaskedEmailListEvent.MasksBulkStateUpdated>(),
+        )
+        collectJob.cancel()
     }
 
 }

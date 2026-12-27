@@ -36,13 +36,16 @@ import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrors
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -61,8 +64,21 @@ class MaskedEmailListViewModel @Inject constructor(
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
-    private val _events = Channel<MaskedEmailListEvent>(Channel.BUFFERED)
+    private data class AccountStampedListEvent(
+        val event: MaskedEmailListEvent,
+        val generation: Long,
+    )
+
+    private val _events = Channel<AccountStampedListEvent>(Channel.BUFFERED)
     val events: Flow<MaskedEmailListEvent> = _events.receiveAsFlow()
+        .filter { it.generation == sessionRepository.accountGeneration }
+        .map { it.event }
+
+    private suspend fun sendEvent(event: MaskedEmailListEvent, generation: Long) {
+        if (sessionRepository.accountGeneration == generation) {
+            _events.send(AccountStampedListEvent(event, generation))
+        }
+    }
 
     val session: StateFlow<Session> = sessionRepository.session
 
@@ -77,6 +93,14 @@ class MaskedEmailListViewModel @Inject constructor(
     internal fun currentAccountOwner(): String? = sessionRepository.accountOwner
 
     internal fun isDemoSession(): Boolean = sessionRepository.session.value == Session.DEMO
+
+    internal fun matchesCurrentAccountBinding(
+        expectedSession: Session,
+        expectedGeneration: Long,
+        expectedOwner: String?,
+    ): Boolean = sessionRepository.session.value == expectedSession &&
+        sessionRepository.accountGeneration == expectedGeneration &&
+        sessionRepository.accountOwner == expectedOwner
 
     internal suspend fun runIfCurrentAccount(
         expectedGeneration: Long,
@@ -94,7 +118,16 @@ class MaskedEmailListViewModel @Inject constructor(
 
     internal var processNonceProvider: () -> String = { QuickMaskProcessSession.nonce }
 
-    private val _uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(savedStateHandle))
+    private val initialAccountGeneration: Long = sessionRepository.accountGeneration
+    private var lastObservedGeneration: Long = initialAccountGeneration
+    private var pendingGenerationReloadJob: Job? = null
+
+    private val _uiState = MutableStateFlow(
+        ListDerivationPipeline.initialUiState(
+            savedStateHandle = savedStateHandle,
+            accountGeneration = initialAccountGeneration,
+        ),
+    )
     val uiState: StateFlow<MaskedEmailListUiState> = _uiState.asStateFlow()
 
     private val syncCoordinator: ListSyncCoordinator = ListSyncCoordinator(
@@ -109,10 +142,17 @@ class MaskedEmailListViewModel @Inject constructor(
         },
         currentAccountGeneration = { sessionRepository.accountGeneration },
         onFreshFetch = { emails, fetchGeneration ->
+            if (sessionRepository.accountGeneration != fetchGeneration) return@ListSyncCoordinator
             val validIds = emails.mapTo(HashSet(emails.size)) { it.id }
             val nonArchivedIds = emails.filter { it.state != EmailState.DELETED }
                 .mapTo(HashSet(emails.size)) { it.id }
-            runSuspendCatching { pinnedMasksRepository.prune(validIds) }
+            runSuspendCatching {
+                pinnedMasksRepository.prune(
+                    validIds = validIds,
+                    expectedGeneration = fetchGeneration,
+                )
+            }
+            if (sessionRepository.accountGeneration != fetchGeneration) return@ListSyncCoordinator
             runSuspendCatching {
                 watchedMasksRepository.prune(
                     validIds = nonArchivedIds,
@@ -149,10 +189,11 @@ class MaskedEmailListViewModel @Inject constructor(
         clockMillis = { clockMillis() },
         pinnedIdsFlow = pinnedMasksRepository.pinnedIds,
         watchedIdsFlow = watchedMasksRepository.watchedIds,
-        onSelectionPruned = { count -> _events.send(MaskedEmailListEvent.SelectionPruned(count)) },
+        currentAccountGeneration = { sessionRepository.accountGeneration },
+        onSelectionPruned = { count, generation -> sendEvent(MaskedEmailListEvent.SelectionPruned(count), generation) },
     )
 
-    private val pendingMutations = PendingMutationLock(_uiState)
+    private val pendingMutations = PendingMutationLock(_uiState) { sessionRepository.accountGeneration }
 
     val searchQuery: StateFlow<String> = derivationPipeline.searchQueryFlow
 
@@ -166,17 +207,51 @@ class MaskedEmailListViewModel @Inject constructor(
         uiState = _uiState,
         pendingMutations = pendingMutations,
         currentAccountGeneration = { sessionRepository.accountGeneration },
-        emitEvent = _events::send,
+        emitEvent = ::sendEvent,
         clearMutationError = ::clearMutationError,
-        onHandoffRestore = { id, restore ->
-            runRestoreMutation(id, restore)
+        onHandoffRestore = { id, restore, expectedGeneration ->
+            runRestoreMutation(id, restore, expectedGeneration)
         },
     )
 
     init {
         derivationPipeline.start()
         syncCoordinator.start()
+        observeAccountGeneration()
         observeSwipeActions()
+    }
+
+    private fun observeAccountGeneration() {
+        viewModelScope.launch {
+            sessionRepository.accountGenerationFlow.collect { generation ->
+                syncAccountGenerationIfNeeded(generation)
+            }
+        }
+    }
+
+    internal fun syncAccountGenerationIfNeeded(
+        generation: Long = sessionRepository.accountGeneration,
+    ) {
+        if (generation == lastObservedGeneration || generation != sessionRepository.accountGeneration) return
+        lastObservedGeneration = generation
+        derivationPipeline.clearSearchQuery()
+        savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE] = false
+        savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = false
+        savedStateHandle.remove<String>(ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET)
+        pendingMutations.invalidateStaleGenerations(generation)
+        selectionBulkCoordinator.resetForAccountSwitch()
+        syncCoordinator.onAccountGenerationChanged(generation = generation)
+        pendingGenerationReloadJob?.cancel()
+        pendingGenerationReloadJob = viewModelScope.launch {
+            val snapshot = sessionRepository.currentSnapshot()
+            if (snapshot.accountGeneration != generation ||
+                sessionRepository.accountGeneration != generation ||
+                snapshot.session == Session.SIGNED_OUT
+            ) {
+                return@launch
+            }
+            syncCoordinator.reloadForGeneration(generation)
+        }
     }
 
     private fun observeSwipeActions() {
@@ -235,7 +310,15 @@ class MaskedEmailListViewModel @Inject constructor(
                     expectedGeneration = originGeneration,
                 )
             } finally {
-                _uiState.update { it.copy(isCreatingRandom = false) }
+                _uiState.update { state ->
+                    if (state.accountGeneration == entryGeneration &&
+                        sessionRepository.accountGeneration == entryGeneration
+                    ) {
+                        state.copy(isCreatingRandom = false)
+                    } else {
+                        state
+                    }
+                }
             }
             result.fold(
                 onSuccess = { created ->
@@ -246,7 +329,7 @@ class MaskedEmailListViewModel @Inject constructor(
                     ) {
                         return@fold
                     }
-                    _events.send(
+                    sendEvent(
                         MaskedEmailListEvent.RandomCreated(
                             id = created.id,
                             email = created.email,
@@ -255,6 +338,7 @@ class MaskedEmailListViewModel @Inject constructor(
                             accountOwner = originOwner,
                             processNonce = originProcessNonce,
                         ),
+                        originGeneration,
                     )
                 },
                 onFailure = { error ->
@@ -266,10 +350,11 @@ class MaskedEmailListViewModel @Inject constructor(
                     ) {
                         return@fold
                     }
-                    _events.send(
+                    sendEvent(
                         MaskedEmailListEvent.RandomFailed(
                             UiErrors.messageRes(error, R.string.error_create_mask),
                         ),
+                        originGeneration,
                     )
                 },
             )
@@ -314,42 +399,61 @@ class MaskedEmailListViewModel @Inject constructor(
         restoreTo: EmailState,
         removedWatch: WatchUndoSnapshot? = null,
     ) {
+        val generation = sessionRepository.accountGeneration
+        if (_uiState.value.accountGeneration != generation) return
         val request = QueuedRestore(
             targetState = restoreTo,
             removedWatch = if (restoreTo != EmailState.DELETED) removedWatch?.forId(id) else null,
         )
-        if (!pendingMutations.tryAcquireOrQueueRestore(id, request)) return
+        if (!pendingMutations.tryAcquireOrQueueRestore(id, request, generation)) return
         clearMutationError()
         viewModelScope.launch {
-            runRestoreMutation(id, request)
+            runRestoreMutation(id, request, generation)
         }
     }
 
     /** Holds [id]'s mutation lock until cancelled, waiting first for any mutation already running on it. */
     suspend fun holdWhile(id: String): Nothing {
-        while (!pendingMutations.tryAcquire(id)) {
-            uiState.first { id !in it.pendingMutationIds }
+        val generation = sessionRepository.accountGeneration
+        var acquired = false
+        while (sessionRepository.accountGeneration == generation) {
+            if (pendingMutations.tryAcquire(id, generation)) {
+                acquired = true
+                break
+            }
+            uiState.first {
+                id !in it.pendingMutationIds || sessionRepository.accountGeneration != generation
+            }
         }
         try {
             awaitCancellation()
         } finally {
-            val restore = pendingMutations.finishOrHandoff(id) { true }
-            if (restore != null) {
-                viewModelScope.launch { runRestoreMutation(id, restore) }
+            if (acquired) {
+                val restore = pendingMutations.finishOrHandoff(id, generation) { true }
+                if (restore != null && sessionRepository.accountGeneration == generation) {
+                    viewModelScope.launch { runRestoreMutation(id, restore, generation) }
+                } else if (restore != null) {
+                    pendingMutations.clear(id, generation)
+                }
             }
         }
     }
 
     fun togglePin(email: MaskedEmail) {
         if (email.state == EmailState.DELETED) return
+        val generation = sessionRepository.accountGeneration
+        if (_uiState.value.accountGeneration != generation) return
         viewModelScope.launch(QuietWriteFailure) {
-            pinnedMasksRepository.togglePinned(email.id)
+            if (sessionRepository.accountGeneration != generation) return@launch
+            pinnedMasksRepository.togglePinned(email.id, expectedGeneration = generation)
         }
     }
 
     fun toggleMaskState(email: MaskedEmail) {
         if (email.state == EmailState.DELETED) return
-        if (!pendingMutations.tryAcquire(email.id)) return
+        val generation = sessionRepository.accountGeneration
+        if (_uiState.value.accountGeneration != generation) return
+        if (!pendingMutations.tryAcquire(email.id, generation)) return
         val next = if (email.state.isActive) EmailState.DISABLED else EmailState.ENABLED
         clearMutationError()
         viewModelScope.launch {
@@ -358,29 +462,40 @@ class MaskedEmailListViewModel @Inject constructor(
             var result: Result<MaskedEmail?>? = null
             var finished = false
             try {
-                result = maskedEmailRepository.updateMaskedEmail(email.id, UpdateMaskedEmailParams(state = next))
-                handoffRestore = pendingMutations.finishOrHandoff(email.id) { queued ->
+                result = maskedEmailRepository.updateMaskedEmail(
+                    id = email.id,
+                    params = UpdateMaskedEmailParams(state = next),
+                    expectedGeneration = generation,
+                )
+                handoffRestore = pendingMutations.finishOrHandoff(email.id, generation) { queued ->
                     consumedByQueuedRestore = true
                     !(result.isSuccess && next == queued.targetState && queued.removedWatch == null)
                 }
                 finished = true
             } finally {
                 if (!finished) {
-                    pendingMutations.clear(email.id)
+                    pendingMutations.clear(email.id, generation)
                 }
+            }
+            if (sessionRepository.accountGeneration != generation) {
+                if (handoffRestore != null) {
+                    pendingMutations.clear(email.id, generation)
+                }
+                return@launch
             }
             val restore = handoffRestore
             if (restore != null) {
-                runRestoreMutation(email.id, restore)
+                runRestoreMutation(email.id, restore, generation)
             } else if (!consumedByQueuedRestore) {
                 result?.fold(
                     onSuccess = {
-                        _events.send(
+                        sendEvent(
                             MaskedEmailListEvent.MaskStateUpdated(
                                 id = email.id,
                                 targetState = next,
                                 previousState = email.state,
                             ),
+                            generation,
                         )
                     },
                     onFailure = { error ->
@@ -397,12 +512,17 @@ class MaskedEmailListViewModel @Inject constructor(
     private suspend fun runRestoreMutation(
         id: String,
         initialRestore: QueuedRestore,
+        expectedGeneration: Long,
     ): Boolean {
-        val generation = initialRestore.removedWatch?.generation ?: sessionRepository.accountGeneration
         var currentRestore: QueuedRestore? = initialRestore
         var pendingWatch: WatchUndoSnapshot? = initialRestore.removedWatch
         var isArchived = true
         while (currentRestore != null) {
+            val generation = expectedGeneration
+            if (sessionRepository.accountGeneration != generation) {
+                pendingMutations.clear(id, generation)
+                return !isArchived
+            }
             val target = currentRestore.targetState
             val activeWatch = pendingWatch
             clearMutationError()
@@ -410,12 +530,16 @@ class MaskedEmailListViewModel @Inject constructor(
             var finished = false
             val result = try {
                 val callResult = runSuspendCatching {
-                    maskedEmailRepository.updateMaskedEmail(id, UpdateMaskedEmailParams(state = target))
+                    maskedEmailRepository.updateMaskedEmail(
+                        id = id,
+                        params = UpdateMaskedEmailParams(state = target),
+                        expectedGeneration = generation,
+                    )
                 }.fold(
                     onSuccess = { it },
                     onFailure = { Result.failure(it) },
                 )
-                if (callResult.isSuccess) {
+                if (callResult.isSuccess && sessionRepository.accountGeneration == generation) {
                     if (target == EmailState.DELETED) {
                         // A queued Undo can rearchive after an intermediate watch restore.
                         // Remove the watch before handing off/releasing this mask's lock.
@@ -437,7 +561,7 @@ class MaskedEmailListViewModel @Inject constructor(
                         pendingWatch = null
                     }
                 }
-                nextRestore = pendingMutations.finishOrHandoff(id) { queued ->
+                nextRestore = pendingMutations.finishOrHandoff(id, generation) { queued ->
                     queued.targetState != target ||
                         (queued.removedWatch != null && queued.removedWatch != activeWatch)
                 }
@@ -445,8 +569,14 @@ class MaskedEmailListViewModel @Inject constructor(
                 callResult
             } finally {
                 if (!finished) {
-                    pendingMutations.clear(id)
+                    pendingMutations.clear(id, generation)
                 }
+            }
+            if (sessionRepository.accountGeneration != generation) {
+                if (nextRestore != null) {
+                    pendingMutations.clear(id, generation)
+                }
+                return !isArchived
             }
             if (result.isSuccess) {
                 isArchived = target == EmailState.DELETED
@@ -473,8 +603,9 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun archiveMask(email: MaskedEmail) {
         if (email.state == EmailState.DELETED) return
-        if (!pendingMutations.tryAcquire(email.id)) return
         val generation = sessionRepository.accountGeneration
+        if (_uiState.value.accountGeneration != generation) return
+        if (!pendingMutations.tryAcquire(email.id, generation)) return
         clearMutationError()
         viewModelScope.launch {
             var handoffRestore: QueuedRestore? = null
@@ -482,21 +613,30 @@ class MaskedEmailListViewModel @Inject constructor(
             var result: Result<MaskedEmail?>? = null
             var finished = false
             try {
-                result = maskedEmailRepository.archiveMaskedEmail(email.id)
-                handoffRestore = pendingMutations.finishOrHandoff(email.id) { queued ->
+                result = maskedEmailRepository.archiveMaskedEmail(
+                    id = email.id,
+                    expectedGeneration = generation,
+                )
+                handoffRestore = pendingMutations.finishOrHandoff(email.id, generation) { queued ->
                     consumedByQueuedRestore = true
                     !(result.isSuccess && EmailState.DELETED == queued.targetState && queued.removedWatch == null)
                 }
                 finished = true
             } finally {
                 if (!finished) {
-                    pendingMutations.clear(email.id)
+                    pendingMutations.clear(email.id, generation)
                 }
+            }
+            if (sessionRepository.accountGeneration != generation) {
+                if (handoffRestore != null) {
+                    pendingMutations.clear(email.id, generation)
+                }
+                return@launch
             }
             val restore = handoffRestore
             if (restore != null) {
-                val restored = runRestoreMutation(email.id, restore)
-                if (result?.isSuccess == true && !restored) {
+                val restored = runRestoreMutation(email.id, restore, generation)
+                if (result?.isSuccess == true && !restored && sessionRepository.accountGeneration == generation) {
                     viewModelScope.launch(QuietWriteFailure) {
                         if (sessionRepository.accountGeneration != generation) return@launch
                         watchedMasksRepository.setWatched(
@@ -515,12 +655,14 @@ class MaskedEmailListViewModel @Inject constructor(
                                 expectedGeneration = generation,
                             )
                         }.getOrNull()
-                        _events.send(
+                        if (sessionRepository.accountGeneration != generation) return@fold
+                        sendEvent(
                             MaskedEmailListEvent.MaskArchived(
                                 id = email.id,
                                 previousState = email.state,
                                 removedWatch = removedWatch,
                             ),
+                            generation,
                         )
                     },
                     onFailure = { error ->
@@ -532,6 +674,7 @@ class MaskedEmailListViewModel @Inject constructor(
                 )
             } else if (result?.isSuccess == true) {
                 viewModelScope.launch(QuietWriteFailure) {
+                    if (sessionRepository.accountGeneration != generation) return@launch
                     watchedMasksRepository.setWatched(
                         id = email.id,
                         watched = false,
@@ -601,6 +744,8 @@ class MaskedEmailListViewModel @Inject constructor(
     fun refreshHygieneIfDue() = derivationPipeline.refreshHygieneIfDue()
 
     fun openHygieneSheet() {
+        val generation = sessionRepository.accountGeneration
+        if (_uiState.value.accountGeneration != generation) return
         refreshHygieneIfDue()
         if (_uiState.value.isSelectionMode) return
         val bucket = _uiState.value.selectedHygieneBucket
@@ -648,6 +793,11 @@ class MaskedEmailListViewModel @Inject constructor(
     }
 
     fun onScreenResumed() {
+        val currentGeneration = sessionRepository.accountGeneration
+        if (currentGeneration != lastObservedGeneration || _uiState.value.accountGeneration != currentGeneration) {
+            syncAccountGenerationIfNeeded(currentGeneration)
+            return
+        }
         refreshHygieneIfDue()
         if (savedStateHandle.get<Boolean>(ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME) == true) {
             savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = false
@@ -710,6 +860,7 @@ data class MaskedEmailListUiState(
     val hygieneReport: MaskHygieneReport = MaskHygieneAnalyzer.analyze(emails, Instant.now()),
     val hygieneSheetVisible: Boolean = false,
     val selectedHygieneBucket: MaskHygieneBucket? = null,
+    val accountGeneration: Long = 0L,
 ) {
     val hygieneSummary: MaskHygieneSummary
         get() = hygieneReport.summary
@@ -763,139 +914,218 @@ internal fun WatchUndoSnapshot.forId(id: String): WatchUndoSnapshot? {
  */
 internal class PendingMutationLock(
     private val uiState: MutableStateFlow<MaskedEmailListUiState>,
+    private val currentAccountGeneration: () -> Long = { uiState.value.accountGeneration },
 ) {
+    private data class ActiveLock(
+        val generation: Long,
+        val restore: QueuedRestore? = null,
+    )
+
+    private data class QueuedEntry(
+        val generation: Long,
+        val restore: QueuedRestore,
+    )
+
     private val lock = Any()
-    private val activeRestores = mutableMapOf<String, QueuedRestore>()
-    private val queuedRestores = mutableMapOf<String, QueuedRestore>()
+    private val activeLocks = mutableMapOf<String, ActiveLock>()
+    private val queuedRestores = mutableMapOf<String, QueuedEntry>()
 
-    fun tryAcquire(id: String): Boolean = tryAcquireAll(setOf(id))
+    private fun syncPendingMutationIdsLocked() {
+        val activeIds = activeLocks.keys.toSet()
+        uiState.update { state ->
+            if (state.pendingMutationIds == activeIds) {
+                state
+            } else {
+                state.copy(pendingMutationIds = activeIds)
+            }
+        }
+    }
 
-    fun tryAcquireAll(ids: Set<String>): Boolean = synchronized(lock) {
-        if (ids.isEmpty() || ids.any { it in uiState.value.pendingMutationIds }) {
+    private fun pruneStaleLocked(liveGeneration: Long) {
+        val removedActive = activeLocks.entries.removeAll { it.value.generation != liveGeneration }
+        queuedRestores.entries.removeAll { it.value.generation != liveGeneration }
+        if (removedActive) {
+            syncPendingMutationIdsLocked()
+        }
+    }
+
+    fun invalidateStaleGenerations(activeGeneration: Long = currentAccountGeneration()) {
+        synchronized(lock) {
+            activeLocks.entries.removeAll { it.value.generation != activeGeneration }
+            queuedRestores.entries.removeAll { it.value.generation != activeGeneration }
+            syncPendingMutationIdsLocked()
+        }
+    }
+
+    fun tryAcquire(
+        id: String,
+        generation: Long = currentAccountGeneration(),
+    ): Boolean = tryAcquireAll(setOf(id), generation)
+
+    fun tryAcquireAll(
+        ids: Set<String>,
+        generation: Long = currentAccountGeneration(),
+    ): Boolean = synchronized(lock) {
+        val liveGeneration = currentAccountGeneration()
+        if (ids.isEmpty() || generation != liveGeneration) {
+            return@synchronized false
+        }
+        pruneStaleLocked(liveGeneration)
+        if (ids.any { it in activeLocks }) {
             false
         } else {
-            uiState.update { state ->
-                state.copy(pendingMutationIds = state.pendingMutationIds + ids)
+            for (id in ids) {
+                activeLocks[id] = ActiveLock(generation = generation)
             }
+            syncPendingMutationIdsLocked()
             true
         }
     }
 
-    fun tryAcquireOrQueueRestore(id: String, restore: QueuedRestore): Boolean = synchronized(lock) {
-        if (id in uiState.value.pendingMutationIds) {
-            if (activeRestores[id] != restore) {
-                val existingQueued = queuedRestores[id]
+    fun tryAcquireOrQueueRestore(
+        id: String,
+        restore: QueuedRestore,
+        expectedGeneration: Long = currentAccountGeneration(),
+    ): Boolean = synchronized(lock) {
+        val liveGeneration = currentAccountGeneration()
+        if (expectedGeneration != liveGeneration) {
+            return@synchronized false
+        }
+        pruneStaleLocked(liveGeneration)
+        val active = activeLocks[id]
+        if (active != null) {
+            if (active.restore != restore) {
+                val existingQueued = queuedRestores[id]?.takeIf { it.generation == expectedGeneration }?.restore
                 val mergedWatch = if (restore.targetState != EmailState.DELETED) {
                     restore.removedWatch ?: existingQueued?.removedWatch
                 } else {
                     null
                 }
-                queuedRestores[id] = restore.copy(removedWatch = mergedWatch)
+                queuedRestores[id] = QueuedEntry(
+                    generation = expectedGeneration,
+                    restore = restore.copy(removedWatch = mergedWatch),
+                )
             }
             false
         } else {
-            activeRestores[id] = restore
-            uiState.update { state ->
-                state.copy(pendingMutationIds = state.pendingMutationIds + id)
-            }
+            activeLocks[id] = ActiveLock(generation = expectedGeneration, restore = restore)
+            syncPendingMutationIdsLocked()
             true
         }
     }
 
-    fun acquireOrQueueRestores(requests: Map<String, QueuedRestore>): Map<String, QueuedRestore> =
+    fun acquireOrQueueRestores(
+        requests: Map<String, QueuedRestore>,
+        expectedGeneration: Long = currentAccountGeneration(),
+    ): Map<String, QueuedRestore> =
         synchronized(lock) {
+            val liveGeneration = currentAccountGeneration()
+            if (requests.isEmpty() || expectedGeneration != liveGeneration) {
+                return@synchronized emptyMap()
+            }
+            pruneStaleLocked(liveGeneration)
             val acquired = LinkedHashMap<String, QueuedRestore>()
-            val pending = uiState.value.pendingMutationIds
             for ((id, restore) in requests) {
-                if (id in pending) {
-                    if (activeRestores[id] != restore) {
-                        val existingQueued = queuedRestores[id]
+                val active = activeLocks[id]
+                if (active != null) {
+                    if (active.restore != restore) {
+                        val existingQueued = queuedRestores[id]?.takeIf { it.generation == expectedGeneration }?.restore
                         val mergedWatch = if (restore.targetState != EmailState.DELETED) {
                             restore.removedWatch ?: existingQueued?.removedWatch
                         } else {
                             null
                         }
-                        queuedRestores[id] = restore.copy(removedWatch = mergedWatch)
+                        queuedRestores[id] = QueuedEntry(
+                            generation = expectedGeneration,
+                            restore = restore.copy(removedWatch = mergedWatch),
+                        )
                     }
                 } else {
-                    activeRestores[id] = restore
+                    activeLocks[id] = ActiveLock(generation = expectedGeneration, restore = restore)
                     acquired[id] = restore
                 }
             }
             if (acquired.isNotEmpty()) {
-                uiState.update { state ->
-                    state.copy(pendingMutationIds = state.pendingMutationIds + acquired.keys)
-                }
+                syncPendingMutationIdsLocked()
             }
             acquired
         }
 
     fun finishOrHandoff(
         id: String,
+        generation: Long = currentAccountGeneration(),
         shouldRunQueued: (QueuedRestore) -> Boolean,
     ): QueuedRestore? = synchronized(lock) {
-        val queued = queuedRestores.remove(id)
-        if (queued != null && shouldRunQueued(queued)) {
-            activeRestores[id] = queued
-            queued
+        val active = activeLocks[id] ?: return@synchronized null
+        if (active.generation != generation) return@synchronized null
+        val liveGeneration = currentAccountGeneration()
+        val queued = queuedRestores[id]?.takeIf { it.generation == generation }
+        if (queued != null) {
+            queuedRestores.remove(id)
+        }
+        if (queued != null && liveGeneration == generation && shouldRunQueued(queued.restore)) {
+            activeLocks[id] = ActiveLock(generation = generation, restore = queued.restore)
+            queued.restore
         } else {
-            activeRestores.remove(id)
-            uiState.update { state ->
-                if (id !in state.pendingMutationIds) {
-                    state
-                } else {
-                    state.copy(pendingMutationIds = state.pendingMutationIds - id)
-                }
-            }
+            activeLocks.remove(id)
+            syncPendingMutationIdsLocked()
             null
         }
     }
 
     fun finishOrHandoffAll(
         ids: Set<String>,
+        generation: Long = currentAccountGeneration(),
         shouldRunQueued: (id: String, queued: QueuedRestore) -> Boolean,
     ): Map<String, QueuedRestore> = synchronized(lock) {
+        if (ids.isEmpty()) return@synchronized emptyMap()
         val handoff = LinkedHashMap<String, QueuedRestore>()
-        val toRelease = LinkedHashSet<String>()
+        var releasedAny = false
+        val liveGeneration = currentAccountGeneration()
         for (id in ids) {
-            val queued = queuedRestores.remove(id)
-            if (queued != null && shouldRunQueued(id, queued)) {
-                activeRestores[id] = queued
-                handoff[id] = queued
+            val active = activeLocks[id] ?: continue
+            if (active.generation != generation) continue
+            val queued = queuedRestores[id]?.takeIf { it.generation == generation }
+            if (queued != null) {
+                queuedRestores.remove(id)
+            }
+            if (queued != null && liveGeneration == generation && shouldRunQueued(id, queued.restore)) {
+                activeLocks[id] = ActiveLock(generation = generation, restore = queued.restore)
+                handoff[id] = queued.restore
             } else {
-                activeRestores.remove(id)
-                toRelease.add(id)
+                activeLocks.remove(id)
+                releasedAny = true
             }
         }
-        if (toRelease.isNotEmpty()) {
-            uiState.update { state ->
-                val remaining = state.pendingMutationIds - toRelease
-                if (remaining.size == state.pendingMutationIds.size) {
-                    state
-                } else {
-                    state.copy(pendingMutationIds = remaining)
-                }
-            }
+        if (releasedAny) {
+            syncPendingMutationIdsLocked()
         }
         handoff
     }
 
-    fun clear(id: String) = clearAll(setOf(id))
+    fun clear(
+        id: String,
+        generation: Long = currentAccountGeneration(),
+    ) = clearAll(setOf(id), generation)
 
-    fun clearAll(ids: Set<String>) {
+    fun clearAll(
+        ids: Set<String>,
+        generation: Long = currentAccountGeneration(),
+    ) {
         if (ids.isEmpty()) return
         synchronized(lock) {
+            var removedActive = false
             for (id in ids) {
-                activeRestores.remove(id)
-                queuedRestores.remove(id)
-            }
-            uiState.update { state ->
-                val remaining = state.pendingMutationIds - ids
-                if (remaining.size == state.pendingMutationIds.size) {
-                    state
-                } else {
-                    state.copy(pendingMutationIds = remaining)
+                if (activeLocks[id]?.generation == generation) {
+                    activeLocks.remove(id)
+                    removedActive = true
                 }
+                if (queuedRestores[id]?.generation == generation) {
+                    queuedRestores.remove(id)
+                }
+            }
+            if (removedActive) {
+                syncPendingMutationIdsLocked()
             }
         }
     }

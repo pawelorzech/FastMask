@@ -133,6 +133,10 @@ class FakeMaskedEmailRepository(
     var lastBatchArchiveIds: List<String>? = null
     var lastCreateParams: CreateMaskedEmailParams? = null
     var lastCreateExpectedGeneration: Long? = null
+    var lastUpdateExpectedGeneration: Long? = null
+    var lastArchiveExpectedGeneration: Long? = null
+    var lastBatchUpdateExpectedGeneration: Long? = null
+    var lastBatchArchiveExpectedGeneration: Long? = null
     var lastGetSingleId: String? = null
     var batchResult: Result<BatchMutationResult>? = null
     var batchDestroyResult: Result<BatchMutationResult>? = null
@@ -199,10 +203,18 @@ class FakeMaskedEmailRepository(
         return Result.success(created)
     }
 
-    override suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<MaskedEmail?> {
+    override suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<MaskedEmail?> =
+        updateMaskedEmail(id, params, expectedGeneration = null)
+
+    override suspend fun updateMaskedEmail(
+        id: String,
+        params: UpdateMaskedEmailParams,
+        expectedGeneration: Long?,
+    ): Result<MaskedEmail?> {
         updateCalls++
         lastUpdateId = id
         lastUpdateParams = params
+        lastUpdateExpectedGeneration = expectedGeneration
         val before = emails.find { it.id == id }
         beforeUpdate?.invoke()
         (updateFailure ?: failure)?.let { return Result.failure(it) }
@@ -239,9 +251,15 @@ class FakeMaskedEmailRepository(
 
     override suspend fun updateMaskedEmails(
         updates: Map<String, UpdateMaskedEmailParams>,
+    ): Result<BatchMutationResult> = updateMaskedEmails(updates, expectedGeneration = null)
+
+    override suspend fun updateMaskedEmails(
+        updates: Map<String, UpdateMaskedEmailParams>,
+        expectedGeneration: Long?,
     ): Result<BatchMutationResult> {
         batchUpdateCalls++
         lastBatchUpdates = updates
+        lastBatchUpdateExpectedGeneration = expectedGeneration
         beforeBatchUpdate?.invoke()
         batchResult?.let { result ->
             if (result.getOrNull()?.hasSuccesses == true) _changes.tryEmit(MaskedEmailChange.FullRefresh())
@@ -252,8 +270,15 @@ class FakeMaskedEmailRepository(
         return Result.success(BatchMutationResult(succeededIds = updates.keys.toSet(), failedIds = emptySet()))
     }
 
-    override suspend fun archiveMaskedEmail(id: String): Result<MaskedEmail?> {
+    override suspend fun archiveMaskedEmail(id: String): Result<MaskedEmail?> =
+        archiveMaskedEmail(id, expectedGeneration = null)
+
+    override suspend fun archiveMaskedEmail(
+        id: String,
+        expectedGeneration: Long?,
+    ): Result<MaskedEmail?> {
         archiveCalls++
+        lastArchiveExpectedGeneration = expectedGeneration
         beforeArchive?.invoke()
         failure?.let { return Result.failure(it) }
         updateResult?.let { result ->
@@ -277,9 +302,16 @@ class FakeMaskedEmailRepository(
         return Result.success(updated)
     }
 
-    override suspend fun archiveMaskedEmails(ids: Collection<String>): Result<BatchMutationResult> {
+    override suspend fun archiveMaskedEmails(ids: Collection<String>): Result<BatchMutationResult> =
+        archiveMaskedEmails(ids, expectedGeneration = null)
+
+    override suspend fun archiveMaskedEmails(
+        ids: Collection<String>,
+        expectedGeneration: Long?,
+    ): Result<BatchMutationResult> {
         batchArchiveCalls++
         lastBatchArchiveIds = ids.toList()
+        lastBatchArchiveExpectedGeneration = expectedGeneration
         beforeBatchUpdate?.invoke()
         batchResult?.let { result ->
             if (result.getOrNull()?.hasSuccesses == true) _changes.tryEmit(MaskedEmailChange.FullRefresh())
@@ -657,6 +689,8 @@ class FakePinnedMasksRepository(
     override val pinnedIds: StateFlow<Set<String>> = state
 
     val pruneCalls = mutableListOf<Set<String>>()
+    val pruneGenerations = mutableListOf<Long?>()
+    val toggleGenerations = mutableListOf<Long?>()
     var batchSetPinnedCalls = 0
     var clearCalls = 0
     var writeFailure: Throwable? = null
@@ -675,15 +709,20 @@ class FakePinnedMasksRepository(
         state.value = if (pinned) state.value + ids else state.value - ids
     }
 
-    override suspend fun togglePinned(id: String): Boolean {
+    override suspend fun togglePinned(id: String): Boolean =
+        togglePinned(id, expectedGeneration = null)
+
+    override suspend fun togglePinned(id: String, expectedGeneration: Long?): Boolean {
+        toggleGenerations += expectedGeneration
         writeFailure?.let { throw it }
         val nowPinned = id !in state.value
         state.value = if (nowPinned) state.value + id else state.value - id
         return nowPinned
     }
 
-    override suspend fun prune(validIds: Set<String>) {
+    override suspend fun prune(validIds: Set<String>, expectedGeneration: Long?) {
         pruneCalls += validIds
+        pruneGenerations += expectedGeneration
         writeFailure?.let { throw it }
         state.value = state.value.filterTo(LinkedHashSet()) { it in validIds }
     }

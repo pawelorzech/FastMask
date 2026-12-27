@@ -79,8 +79,13 @@ internal fun rememberListDialogsAndTutorialState(
     val bulkArchiveHasActive = remember(uiState.selectedIds, uiState.filteredEmails) {
         uiState.selectedEmails.any { it.state.isActive }
     }
-    LaunchedEffect(bulkArchiveCount, bulkArchiveHasActive) {
+    LaunchedEffect(uiState.accountGeneration, bulkArchiveCount, bulkArchiveHasActive) {
         if ((bulkArchiveCount == 0 || !bulkArchiveHasActive) && state.showBulkArchiveConfirm) {
+            state.showBulkArchiveConfirm = false
+        }
+    }
+    LaunchedEffect(uiState.accountGeneration) {
+        if (state.showBulkArchiveConfirm) {
             state.showBulkArchiveConfirm = false
         }
     }

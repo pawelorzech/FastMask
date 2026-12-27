@@ -56,7 +56,7 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
-                emitEvent = {},
+                emitEvent = { _, _ -> },
                 clearMutationError = {},
             )
 
@@ -98,7 +98,7 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
-                emitEvent = {},
+                emitEvent = { _, _ -> },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -132,7 +132,7 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
-                emitEvent = {},
+                emitEvent = { _, _ -> },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -163,7 +163,7 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
-                emitEvent = {},
+                emitEvent = { _, _ -> },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -207,7 +207,7 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
-                emitEvent = { events.add(it) },
+                emitEvent = { event, _ -> events.add(event) },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -239,7 +239,7 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
-                emitEvent = {},
+                emitEvent = { _, _ -> },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -279,7 +279,7 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
-                emitEvent = {},
+                emitEvent = { _, _ -> },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -315,7 +315,7 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = pinnedRepo,
                 watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
-                emitEvent = { events.add(it) },
+                emitEvent = { event, _ -> events.add(event) },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -386,7 +386,7 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = pinnedRepo,
                 watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
-                emitEvent = {},
+                emitEvent = { _, _ -> },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -439,7 +439,7 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = pinnedRepo,
                 watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
-                emitEvent = {},
+                emitEvent = { _, _ -> },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -484,7 +484,7 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = pinnedRepo,
                 watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
-                emitEvent = { events.add(it) },
+                emitEvent = { event, _ -> events.add(event) },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -520,7 +520,7 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
-                emitEvent = { events.add(it) },
+                emitEvent = { event, _ -> events.add(event) },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -578,6 +578,7 @@ class ListSelectionBulkCoordinatorTest {
                     emails = listOf(m1, m2, m3),
                     isSelectionMode = true,
                     selectedIds = setOf("m1", "m2", "m3"),
+                    accountGeneration = 5L,
                 ),
             )
             val coordinator = ListSelectionBulkCoordinator(
@@ -587,7 +588,7 @@ class ListSelectionBulkCoordinatorTest {
                 watchedMasksRepository = watchedRepo,
                 currentAccountGeneration = { 5L },
                 uiState = uiState,
-                emitEvent = {},
+                emitEvent = { _, _ -> },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -618,7 +619,7 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = watchedRepo,
                 uiState = uiState,
-                emitEvent = {},
+                emitEvent = { _, _ -> },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -658,9 +659,9 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = watchedRepo,
                 uiState = uiState,
-                emitEvent = {},
+                emitEvent = { _, _ -> },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
-                onHandoffRestore = { id, restore ->
+                onHandoffRestore = { id, restore, _ ->
                     handedOff += id to restore.targetState
                     true
                 },
@@ -710,9 +711,9 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = watchedRepo,
                 uiState = uiState,
-                emitEvent = {},
+                emitEvent = { _, _ -> },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
-                onHandoffRestore = { id, _ ->
+                onHandoffRestore = { id, _, _ ->
                     when (id) {
                         "m1" -> false
                         "m2" -> throw IllegalStateException("restore exploded")
@@ -760,6 +761,7 @@ class ListSelectionBulkCoordinatorTest {
                     emails = listOf(m1),
                     isSelectionMode = true,
                     selectedIds = setOf("m1"),
+                    accountGeneration = generation,
                 ),
             )
             val coordinator = ListSelectionBulkCoordinator(
@@ -768,10 +770,10 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = watchedRepo,
                 uiState = uiState,
-                emitEvent = {},
+                emitEvent = { _, _ -> },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
                 currentAccountGeneration = { generation },
-                onHandoffRestore = { _, _ ->
+                onHandoffRestore = { _, _, _ ->
                     restoreGate.await()
                     false
                 },
@@ -830,7 +832,7 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = watchedRepo,
                 uiState = uiState,
-                emitEvent = {},
+                emitEvent = { _, _ -> },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -864,6 +866,7 @@ class ListSelectionBulkCoordinatorTest {
                     emails = listOf(m1),
                     isSelectionMode = true,
                     selectedIds = setOf("m1"),
+                    accountGeneration = generation,
                 ),
             )
             val coordinator = ListSelectionBulkCoordinator(
@@ -872,7 +875,7 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = watchedRepo,
                 uiState = uiState,
-                emitEvent = {},
+                emitEvent = { _, _ -> },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
                 currentAccountGeneration = { generation },
             )
@@ -914,6 +917,7 @@ class ListSelectionBulkCoordinatorTest {
                     emails = listOf(m1, m2, m3),
                     isSelectionMode = true,
                     selectedIds = setOf("m1", "m2", "m3"),
+                    accountGeneration = 7L,
                 ),
             )
             val events = mutableListOf<MaskedEmailListEvent>()
@@ -924,7 +928,7 @@ class ListSelectionBulkCoordinatorTest {
                 watchedMasksRepository = watchedRepo,
                 currentAccountGeneration = { 7L },
                 uiState = uiState,
-                emitEvent = { events.add(it) },
+                emitEvent = { event, _ -> events.add(event) },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -969,6 +973,7 @@ class ListSelectionBulkCoordinatorTest {
                     emails = listOf(m1, m2),
                     isSelectionMode = true,
                     selectedIds = setOf("m1", "m2"),
+                    accountGeneration = 3L,
                 ),
             )
             val events = mutableListOf<MaskedEmailListEvent>()
@@ -979,7 +984,7 @@ class ListSelectionBulkCoordinatorTest {
                 watchedMasksRepository = watchedRepo,
                 currentAccountGeneration = { 3L },
                 uiState = uiState,
-                emitEvent = { events.add(it) },
+                emitEvent = { event, _ -> events.add(event) },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -1018,6 +1023,7 @@ class ListSelectionBulkCoordinatorTest {
                     emails = listOf(m1, m2),
                     isSelectionMode = true,
                     selectedIds = setOf("m1", "m2"),
+                    accountGeneration = 3L,
                 ),
             )
             val events = mutableListOf<MaskedEmailListEvent>()
@@ -1028,7 +1034,7 @@ class ListSelectionBulkCoordinatorTest {
                 watchedMasksRepository = watchedRepo,
                 currentAccountGeneration = { 3L },
                 uiState = uiState,
-                emitEvent = { events.add(it) },
+                emitEvent = { event, _ -> events.add(event) },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -1061,6 +1067,7 @@ class ListSelectionBulkCoordinatorTest {
                     emails = listOf(m1),
                     isSelectionMode = true,
                     selectedIds = setOf("m1"),
+                    accountGeneration = currentGen,
                 ),
             )
             val events = mutableListOf<MaskedEmailListEvent>()
@@ -1071,7 +1078,7 @@ class ListSelectionBulkCoordinatorTest {
                 watchedMasksRepository = watchedRepo,
                 currentAccountGeneration = { currentGen },
                 uiState = uiState,
-                emitEvent = { events.add(it) },
+                emitEvent = { event, _ -> events.add(event) },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -1105,7 +1112,12 @@ class ListSelectionBulkCoordinatorTest {
                 currentOwner = "owner-a",
                 currentGeneration = 4L,
             )
-            val uiState = MutableStateFlow(MaskedEmailListUiState(emails = listOf(m1, m2)))
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1, m2),
+                    accountGeneration = 4L,
+                ),
+            )
             val handedOff = mutableMapOf<String, QueuedRestore>()
             val coordinator = ListSelectionBulkCoordinator(
                 scope = scope,
@@ -1113,10 +1125,10 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = watchedRepo,
                 uiState = uiState,
-                emitEvent = {},
+                emitEvent = { _, _ -> },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
                 currentAccountGeneration = { 4L },
-                onHandoffRestore = { id, restore ->
+                onHandoffRestore = { id, restore, _ ->
                     handedOff[id] = restore
                     true
                 },
@@ -1178,6 +1190,7 @@ class ListSelectionBulkCoordinatorTest {
                     emails = listOf(m1, m2),
                     isSelectionMode = true,
                     selectedIds = setOf("m1", "m2"),
+                    accountGeneration = 7L,
                 ),
             )
             val events = mutableListOf<MaskedEmailListEvent>()
@@ -1188,7 +1201,7 @@ class ListSelectionBulkCoordinatorTest {
                 watchedMasksRepository = watchedRepo,
                 currentAccountGeneration = { 7L },
                 uiState = uiState,
-                emitEvent = { events.add(it) },
+                emitEvent = { event, _ -> events.add(event) },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -1251,7 +1264,7 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = pinnedRepo,
                 watchedMasksRepository = watchedRepo,
                 uiState = uiState,
-                emitEvent = { events.add(it) },
+                emitEvent = { event, _ -> events.add(event) },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -1293,7 +1306,7 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
-                emitEvent = { events.add(it) },
+                emitEvent = { event, _ -> events.add(event) },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 
@@ -1329,7 +1342,12 @@ class ListSelectionBulkCoordinatorTest {
             var generation = 1L
             val pinnedRepo = FakePinnedMasksRepository(initial = setOf("p1"))
             val watchedRepo = FakeWatchedMasksRepository(initial = mapOf("p1" to 10L))
-            val uiState = MutableStateFlow(MaskedEmailListUiState(emails = listOf(p1)))
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(p1),
+                    accountGeneration = generation,
+                ),
+            )
             val events = mutableListOf<MaskedEmailListEvent>()
             val coordinator = ListSelectionBulkCoordinator(
                 scope = scope,
@@ -1337,7 +1355,7 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = pinnedRepo,
                 watchedMasksRepository = watchedRepo,
                 uiState = uiState,
-                emitEvent = { events.add(it) },
+                emitEvent = { event, _ -> events.add(event) },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
                 currentAccountGeneration = { generation },
             )
@@ -1386,7 +1404,7 @@ class ListSelectionBulkCoordinatorTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = FakeWatchedMasksRepository(),
                 uiState = uiState,
-                emitEvent = { events.add(it) },
+                emitEvent = { event, _ -> events.add(event) },
                 clearMutationError = { uiState.update { it.copy(error = null) } },
             )
 

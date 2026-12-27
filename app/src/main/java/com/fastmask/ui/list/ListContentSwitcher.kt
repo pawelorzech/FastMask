@@ -51,7 +51,7 @@ internal fun ListContentSwitcher(
 
     val allMatchesCount = uiState.filterCounts[EmailFilter.ALL] ?: 0
     val listMode = uiState.contentMode()
-    var lastFullError by remember { mutableStateOf(uiState.error) }
+    var lastFullError by remember(uiState.accountGeneration) { mutableStateOf(uiState.error) }
     if (uiState.error != null) lastFullError = uiState.error
 
     AnimatedContent(

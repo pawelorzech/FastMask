@@ -124,6 +124,15 @@ interface MaskedEmailRepository {
     suspend fun updateMaskedEmails(updates: Map<String, UpdateMaskedEmailParams>): Result<BatchMutationResult>
 
     /**
+     * Generation-bound variant of [updateMaskedEmails] that rejects execution if the active
+     * session generation changed before dispatch or before response commit.
+     */
+    suspend fun updateMaskedEmails(
+        updates: Map<String, UpdateMaskedEmailParams>,
+        expectedGeneration: Long?,
+    ): Result<BatchMutationResult> = updateMaskedEmails(updates)
+
+    /**
      * REVERSIBLE archive: moves the mask to [com.fastmask.domain.model.EmailState.DELETED].
      * Mail bounces, the address stays on the account, and restoring it is a
      * state flip back.
@@ -131,10 +140,28 @@ interface MaskedEmailRepository {
     suspend fun archiveMaskedEmail(id: String): Result<MaskedEmail?>
 
     /**
+     * Generation-bound variant of [archiveMaskedEmail] that rejects execution if the active
+     * session generation changed before dispatch or before response commit.
+     */
+    suspend fun archiveMaskedEmail(
+        id: String,
+        expectedGeneration: Long?,
+    ): Result<MaskedEmail?> = archiveMaskedEmail(id)
+
+    /**
      * REVERSIBLE bulk archive: moves all given masks to [com.fastmask.domain.model.EmailState.DELETED]
      * in a batched `MaskedEmail/set` update.
      */
     suspend fun archiveMaskedEmails(ids: Collection<String>): Result<BatchMutationResult>
+
+    /**
+     * Generation-bound variant of [archiveMaskedEmails] that rejects execution if the active
+     * session generation changed before dispatch or before response commit.
+     */
+    suspend fun archiveMaskedEmails(
+        ids: Collection<String>,
+        expectedGeneration: Long?,
+    ): Result<BatchMutationResult> = archiveMaskedEmails(ids)
 
     /**
      * IRREVERSIBLE removal (JMAP `destroy`). The mask stops existing.

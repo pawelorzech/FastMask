@@ -138,10 +138,21 @@ class MaskedEmailRepositoryImpl @Inject constructor(
         return block(token)
     }
 
-    override suspend fun getMaskedEmails(): Result<List<MaskedEmail>> = withContext(ioDispatcher) {
-        withToken { token ->
-            cache.refreshWithState(owner = cacheOwner(token)) { current ->
-                syncMasks(token, current)
+    override suspend fun getMaskedEmails(): Result<List<MaskedEmail>> {
+        val accountGeneration = sessionRepository.accountGeneration
+        return withContext(ioDispatcher) {
+            if (sessionRepository.accountGeneration != accountGeneration) {
+                return@withContext Result.failure(StaleAccountException())
+            }
+            withToken { token ->
+                val result = cache.refreshWithState(owner = cacheOwner(token)) { current ->
+                    syncMasks(token, current)
+                }
+                if (sessionRepository.accountGeneration != accountGeneration) {
+                    Result.failure(StaleAccountException())
+                } else {
+                    result
+                }
             }
         }
     }
@@ -370,11 +381,19 @@ class MaskedEmailRepositoryImpl @Inject constructor(
 
     override suspend fun updateMaskedEmails(
         updates: Map<String, UpdateMaskedEmailParams>,
+    ): Result<BatchMutationResult> = updateMaskedEmails(updates, expectedGeneration = null)
+
+    override suspend fun updateMaskedEmails(
+        updates: Map<String, UpdateMaskedEmailParams>,
+        expectedGeneration: Long?,
     ): Result<BatchMutationResult> {
         if (updates.isEmpty()) {
             return Result.success(BatchMutationResult(emptySet(), emptySet()))
         }
-        val targetGeneration = sessionRepository.accountGeneration
+        val targetGeneration = expectedGeneration ?: sessionRepository.accountGeneration
+        if (expectedGeneration != null && sessionRepository.accountGeneration != expectedGeneration) {
+            return Result.failure(StaleAccountException())
+        }
         val acceptedToken = tokenStorage.getToken()
             ?: return Result.failure(IllegalStateException("Not authenticated"))
         val acceptedOwner = cacheOwner(acceptedToken)
@@ -398,8 +417,17 @@ class MaskedEmailRepositoryImpl @Inject constructor(
      * promise. `destroy` removes the record outright and leaves Undo updating
      * an id the server no longer knows.
      */
-    override suspend fun archiveMaskedEmail(id: String): Result<MaskedEmail?> {
-        val targetGeneration = sessionRepository.accountGeneration
+    override suspend fun archiveMaskedEmail(id: String): Result<MaskedEmail?> =
+        archiveMaskedEmail(id, expectedGeneration = null)
+
+    override suspend fun archiveMaskedEmail(
+        id: String,
+        expectedGeneration: Long?,
+    ): Result<MaskedEmail?> {
+        val targetGeneration = expectedGeneration ?: sessionRepository.accountGeneration
+        if (expectedGeneration != null && sessionRepository.accountGeneration != expectedGeneration) {
+            return Result.failure(StaleAccountException())
+        }
         val acceptedToken = tokenStorage.getToken()
             ?: return Result.failure(IllegalStateException("Not authenticated"))
         val acceptedOwner = cacheOwner(acceptedToken)
@@ -434,12 +462,21 @@ class MaskedEmailRepositoryImpl @Inject constructor(
         }.await()
     }
 
-    override suspend fun archiveMaskedEmails(ids: Collection<String>): Result<BatchMutationResult> {
+    override suspend fun archiveMaskedEmails(ids: Collection<String>): Result<BatchMutationResult> =
+        archiveMaskedEmails(ids, expectedGeneration = null)
+
+    override suspend fun archiveMaskedEmails(
+        ids: Collection<String>,
+        expectedGeneration: Long?,
+    ): Result<BatchMutationResult> {
         val uniqueIds = ids.toSet()
         if (uniqueIds.isEmpty()) {
             return Result.success(BatchMutationResult(emptySet(), emptySet()))
         }
-        val targetGeneration = sessionRepository.accountGeneration
+        val targetGeneration = expectedGeneration ?: sessionRepository.accountGeneration
+        if (expectedGeneration != null && sessionRepository.accountGeneration != expectedGeneration) {
+            return Result.failure(StaleAccountException())
+        }
         val acceptedToken = tokenStorage.getToken()
             ?: return Result.failure(IllegalStateException("Not authenticated"))
         val acceptedOwner = cacheOwner(acceptedToken)

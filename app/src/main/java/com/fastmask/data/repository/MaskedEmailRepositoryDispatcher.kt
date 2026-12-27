@@ -168,13 +168,49 @@ class MaskedEmailRepositoryDispatcher @Inject constructor(
 
     override suspend fun updateMaskedEmails(
         updates: Map<String, UpdateMaskedEmailParams>,
-    ): Result<BatchMutationResult> = current().updateMaskedEmails(updates)
+    ): Result<BatchMutationResult> = updateMaskedEmails(updates, expectedGeneration = null)
+
+    override suspend fun updateMaskedEmails(
+        updates: Map<String, UpdateMaskedEmailParams>,
+        expectedGeneration: Long?,
+    ): Result<BatchMutationResult> {
+        val snapshot = sessionRepository.currentSnapshot()
+        if (expectedGeneration != null && snapshot.accountGeneration != expectedGeneration) {
+            return Result.failure(StaleAccountException())
+        }
+        val target = if (snapshot.session.isDemo) demoRepo else realRepo
+        return target.updateMaskedEmails(updates, expectedGeneration ?: snapshot.accountGeneration)
+    }
 
     override suspend fun archiveMaskedEmail(id: String): Result<MaskedEmail?> =
-        current().archiveMaskedEmail(id)
+        archiveMaskedEmail(id, expectedGeneration = null)
+
+    override suspend fun archiveMaskedEmail(
+        id: String,
+        expectedGeneration: Long?,
+    ): Result<MaskedEmail?> {
+        val snapshot = sessionRepository.currentSnapshot()
+        if (expectedGeneration != null && snapshot.accountGeneration != expectedGeneration) {
+            return Result.failure(StaleAccountException())
+        }
+        val target = if (snapshot.session.isDemo) demoRepo else realRepo
+        return target.archiveMaskedEmail(id, expectedGeneration ?: snapshot.accountGeneration)
+    }
 
     override suspend fun archiveMaskedEmails(ids: Collection<String>): Result<BatchMutationResult> =
-        current().archiveMaskedEmails(ids)
+        archiveMaskedEmails(ids, expectedGeneration = null)
+
+    override suspend fun archiveMaskedEmails(
+        ids: Collection<String>,
+        expectedGeneration: Long?,
+    ): Result<BatchMutationResult> {
+        val snapshot = sessionRepository.currentSnapshot()
+        if (expectedGeneration != null && snapshot.accountGeneration != expectedGeneration) {
+            return Result.failure(StaleAccountException())
+        }
+        val target = if (snapshot.session.isDemo) demoRepo else realRepo
+        return target.archiveMaskedEmails(ids, expectedGeneration ?: snapshot.accountGeneration)
+    }
 
     override suspend fun destroyMaskedEmail(id: String): Result<Unit> =
         destroyMaskedEmail(id, expectedGeneration = null)
