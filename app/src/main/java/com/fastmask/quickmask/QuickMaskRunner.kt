@@ -61,6 +61,7 @@ sealed interface QuickMaskPostUnlockState {
         val email: String,
         val deliveryId: Long,
         val accountGeneration: Long = 0L,
+        val copied: Boolean = false,
     ) : QuickMaskPostUnlockState
     data class Failed(
         @param:StringRes val messageRes: Int,
@@ -488,6 +489,7 @@ class QuickMaskRunner internal constructor(
                     email = result.email,
                     deliveryId = nextPostUnlockDeliveryId.incrementAndGet(),
                     accountGeneration = result.accountGeneration,
+                    copied = copied,
                 )
             }
         }

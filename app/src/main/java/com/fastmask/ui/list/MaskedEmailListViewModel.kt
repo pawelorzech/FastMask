@@ -65,9 +65,29 @@ class MaskedEmailListViewModel @Inject constructor(
 
     val session: StateFlow<Session> = sessionRepository.session
 
+    val accountGeneration: StateFlow<Long> = sessionRepository.accountGenerationFlow
+
     val tutorialCompleted: StateFlow<Boolean> = sessionRepository.tutorialCompleted
 
     val accountOnboarding: StateFlow<AccountOnboardingState> = sessionRepository.accountOnboarding
+
+    internal fun currentAccountGeneration(): Long = sessionRepository.accountGeneration
+
+    internal fun currentAccountOwner(): String? = sessionRepository.accountOwner
+
+    internal fun isDemoSession(): Boolean = sessionRepository.session.value == Session.DEMO
+
+    internal suspend fun runIfCurrentAccount(
+        expectedGeneration: Long,
+        action: suspend () -> Unit,
+    ): Boolean = sessionRepository.runIfCurrentAccount(expectedGeneration, action)
+
+    internal suspend fun runIfNotAccount(
+        expectedGeneration: Long,
+        action: suspend () -> Unit,
+    ): Boolean = sessionRepository.runIfNotAccount(expectedGeneration) {
+        action()
+    } != null
 
     internal var clockMillis: () -> Long = System::currentTimeMillis
 

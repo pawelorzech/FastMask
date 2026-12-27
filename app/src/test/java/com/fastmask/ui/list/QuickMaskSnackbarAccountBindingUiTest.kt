@@ -1,0 +1,549 @@
+package com.fastmask.ui.list
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.SavedStateHandle
+import androidx.test.core.app.ApplicationProvider
+import com.fastmask.R
+import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.SessionRepository
+import com.fastmask.quickmask.QuickMaskPostUnlockState
+import com.fastmask.testutil.FakeMaskSortSetting
+import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakePinnedMasksRepository
+import com.fastmask.testutil.FakeSessionRepository
+import com.fastmask.testutil.FakeSwipeActionSetting
+import com.fastmask.testutil.FakeWatchedMasksRepository
+import com.fastmask.ui.theme.FastMaskTheme
+import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class QuickMaskSnackbarAccountBindingUiTest {
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val appContext: Context
+        get() = ApplicationProvider.getApplicationContext()
+
+    private class RecordingHapticFeedback : HapticFeedback {
+        val events = mutableListOf<HapticFeedbackType>()
+        override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+            events += hapticFeedbackType
+        }
+    }
+
+    private fun createViewModel(
+        sessionRepository: SessionRepository,
+        repo: FakeMaskedEmailRepository = FakeMaskedEmailRepository(),
+    ): MaskedEmailListViewModel = MaskedEmailListViewModel(
+        maskedEmailRepository = repo,
+        sessionRepository = sessionRepository,
+        maskSortSetting = FakeMaskSortSetting(),
+        pinnedMasksRepository = FakePinnedMasksRepository(),
+        watchedMasksRepository = FakeWatchedMasksRepository(),
+        swipeActionSetting = FakeSwipeActionSetting(),
+        savedStateHandle = SavedStateHandle(),
+        defaultDispatcher = Dispatchers.Unconfined,
+    )
+
+    @Test
+    fun postUnlockCreatedAlreadyCopiedByRunnerDoesNotDuplicateClipboardWrite() {
+        val emailA = "already.copied.a@fastmail.com"
+        val clipboard = mockk<ClipboardManager>(relaxed = true)
+        val haptics = RecordingHapticFeedback()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val viewModel = createViewModel(sessionRepo)
+        var postUnlockState by mutableStateOf<QuickMaskPostUnlockState>(
+            QuickMaskPostUnlockState.Created(
+                id = "m-a1",
+                email = emailA,
+                deliveryId = 1L,
+                accountGeneration = sessionRepo.accountGeneration,
+                copied = true,
+            ),
+        )
+
+        composeRule.setContent {
+            val baseContext = LocalContext.current
+            val wrappedContext = object : ContextWrapper(baseContext) {
+                override fun getSystemService(name: String): Any? =
+                    if (name == Context.CLIPBOARD_SERVICE) clipboard else super.getSystemService(name)
+            }
+            CompositionLocalProvider(
+                LocalContext provides wrappedContext,
+                LocalHapticFeedback provides haptics,
+            ) {
+                FastMaskTheme {
+                    MaskedEmailListScreen(
+                        onNavigateToCreate = {},
+                        onNavigateToDetail = {},
+                        onNavigateToSettings = {},
+                        onSignInFromBanner = {},
+                        onReauthenticate = {},
+                        quickMaskPostUnlockState = postUnlockState,
+                        onQuickMaskPostUnlockStateConsumed = {
+                            postUnlockState = QuickMaskPostUnlockState.Idle
+                            true
+                        },
+                        viewModel = viewModel,
+                    )
+                }
+            }
+        }
+
+        val expectedMessage = appContext.getString(R.string.create_email_created_and_copied, emailA)
+        composeRule.onNodeWithText(expectedMessage).assertIsDisplayed()
+        verify(exactly = 0) { clipboard.setPrimaryClip(any()) }
+        assertEquals(listOf(HapticFeedbackType.Confirm), haptics.events)
+    }
+
+    @Test
+    fun accountSwitchWhileSnackbarVisibleDismissesAccountASnackbarAndCopyAction() {
+        val emailA = "visible.a@fastmail.com"
+        val clipboard = mockk<ClipboardManager>(relaxed = true)
+        val haptics = RecordingHapticFeedback()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val viewModel = createViewModel(sessionRepo)
+        var postUnlockState by mutableStateOf<QuickMaskPostUnlockState>(
+            QuickMaskPostUnlockState.Created(
+                id = "m-a2",
+                email = emailA,
+                deliveryId = 2L,
+                accountGeneration = sessionRepo.accountGeneration,
+                copied = false,
+            ),
+        )
+
+        composeRule.setContent {
+            val baseContext = LocalContext.current
+            val wrappedContext = object : ContextWrapper(baseContext) {
+                override fun getSystemService(name: String): Any? =
+                    if (name == Context.CLIPBOARD_SERVICE) clipboard else super.getSystemService(name)
+            }
+            CompositionLocalProvider(
+                LocalContext provides wrappedContext,
+                LocalHapticFeedback provides haptics,
+            ) {
+                FastMaskTheme {
+                    MaskedEmailListScreen(
+                        onNavigateToCreate = {},
+                        onNavigateToDetail = {},
+                        onNavigateToSettings = {},
+                        onSignInFromBanner = {},
+                        onReauthenticate = {},
+                        quickMaskPostUnlockState = postUnlockState,
+                        onQuickMaskPostUnlockStateConsumed = {
+                            postUnlockState = QuickMaskPostUnlockState.Idle
+                            true
+                        },
+                        viewModel = viewModel,
+                    )
+                }
+            }
+        }
+
+        val createdMessage = appContext.getString(R.string.create_email_created, emailA)
+        val copyAction = appContext.getString(R.string.create_email_copy_action)
+        composeRule.onNodeWithText(createdMessage).assertIsDisplayed()
+        composeRule.onNodeWithText(copyAction).assertIsDisplayed()
+
+        // Switch Account A -> Account B while session remains Session.ACCOUNT and NavHost stays on list.
+        composeRule.runOnIdle {
+            runBlocking {
+                sessionRepo.accountOwner = "account:b"
+                sessionRepo.signIn("token-b")
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(createdMessage).assertDoesNotExist()
+        composeRule.onNodeWithText(copyAction).assertDoesNotExist()
+        verify(exactly = 0) { clipboard.setPrimaryClip(any()) }
+        assertTrue(haptics.events.isEmpty())
+    }
+
+    @Test
+    fun accountSwitchWhileSnackbarQueuedPreventsAccountASnackbarFromAppearing() {
+        val emailA = "queued.a@fastmail.com"
+        val clipboard = mockk<ClipboardManager>(relaxed = true)
+        val haptics = RecordingHapticFeedback()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val viewModel = createViewModel(sessionRepo)
+        var postUnlockState by mutableStateOf<QuickMaskPostUnlockState>(QuickMaskPostUnlockState.Idle)
+        var pendingResult by mutableStateOf<ListResult?>(
+            ListResult.Archived(id = "prior-mask", previousState = com.fastmask.domain.model.EmailState.ENABLED),
+        )
+
+        composeRule.setContent {
+            val baseContext = LocalContext.current
+            val wrappedContext = object : ContextWrapper(baseContext) {
+                override fun getSystemService(name: String): Any? =
+                    if (name == Context.CLIPBOARD_SERVICE) clipboard else super.getSystemService(name)
+            }
+            CompositionLocalProvider(
+                LocalContext provides wrappedContext,
+                LocalHapticFeedback provides haptics,
+            ) {
+                FastMaskTheme {
+                    MaskedEmailListScreen(
+                        onNavigateToCreate = {},
+                        onNavigateToDetail = {},
+                        onNavigateToSettings = {},
+                        onSignInFromBanner = {},
+                        onReauthenticate = {},
+                        pendingResult = pendingResult,
+                        onResultConsumed = { pendingResult = null },
+                        quickMaskPostUnlockState = postUnlockState,
+                        onQuickMaskPostUnlockStateConsumed = {
+                            postUnlockState = QuickMaskPostUnlockState.Idle
+                            true
+                        },
+                        viewModel = viewModel,
+                    )
+                }
+            }
+        }
+
+        // First snackbar ("Mask archived") is occupying SnackbarHostState so the next snackbar queues.
+        composeRule.onNodeWithText(appContext.getString(R.string.list_archived_snackbar)).assertIsDisplayed()
+
+        // Legally consume Account A's post-unlock Created state while the archive snackbar is up.
+        composeRule.runOnIdle {
+            postUnlockState = QuickMaskPostUnlockState.Created(
+                id = "m-a3",
+                email = emailA,
+                deliveryId = 3L,
+                accountGeneration = sessionRepo.accountGeneration,
+                copied = false,
+            )
+        }
+        composeRule.waitForIdle()
+        assertEquals(QuickMaskPostUnlockState.Idle, postUnlockState)
+
+        // Switch Account A -> Account B while Account A's snackbar is queued behind the archive snackbar.
+        composeRule.runOnIdle {
+            runBlocking {
+                sessionRepo.accountOwner = "account:b"
+                sessionRepo.signIn("token-b")
+            }
+        }
+        composeRule.waitForIdle()
+
+        val createdMessage = appContext.getString(R.string.create_email_created, emailA)
+        val copyAction = appContext.getString(R.string.create_email_copy_action)
+        composeRule.onNodeWithText(createdMessage).assertDoesNotExist()
+        composeRule.onNodeWithText(copyAction).assertDoesNotExist()
+        verify(exactly = 0) { clipboard.setPrimaryClip(any()) }
+        assertTrue(haptics.events.isEmpty())
+    }
+
+    @Test
+    fun raceBetweenConsumptionCheckAndExecutionDropsSnackbarClipboardAndSelection() {
+        val emailA = "race.consume.a@fastmail.com"
+        val clipboard = mockk<ClipboardManager>(relaxed = true)
+        val haptics = RecordingHapticFeedback()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val viewModel = createViewModel(sessionRepo)
+        val randomCreatedCallbacks = mutableListOf<Pair<String, String>>()
+        var postUnlockState by mutableStateOf<QuickMaskPostUnlockState>(
+            QuickMaskPostUnlockState.Created(
+                id = "m-race",
+                email = emailA,
+                deliveryId = 4L,
+                accountGeneration = sessionRepo.accountGeneration,
+                copied = true,
+            ),
+        )
+
+        composeRule.setContent {
+            val baseContext = LocalContext.current
+            val wrappedContext = object : ContextWrapper(baseContext) {
+                override fun getSystemService(name: String): Any? =
+                    if (name == Context.CLIPBOARD_SERVICE) clipboard else super.getSystemService(name)
+            }
+            CompositionLocalProvider(
+                LocalContext provides wrappedContext,
+                LocalHapticFeedback provides haptics,
+            ) {
+                FastMaskTheme {
+                    MaskedEmailListScreen(
+                        onNavigateToCreate = {},
+                        onNavigateToDetail = {},
+                        onNavigateToSettings = {},
+                        onSignInFromBanner = {},
+                        onReauthenticate = {},
+                        quickMaskPostUnlockState = postUnlockState,
+                        onQuickMaskPostUnlockStateConsumed = {
+                            // Legal consumption succeeds for A, then A -> B races immediately before execution.
+                            postUnlockState = QuickMaskPostUnlockState.Idle
+                            runBlocking {
+                                sessionRepo.accountOwner = "account:b"
+                                sessionRepo.signIn("token-b")
+                            }
+                            true
+                        },
+                        onRandomCreated = { id, email -> randomCreatedCallbacks += id to email },
+                        viewModel = viewModel,
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(appContext.getString(R.string.create_email_created_and_copied, emailA))
+            .assertDoesNotExist()
+        composeRule.onNodeWithText(appContext.getString(R.string.create_email_created, emailA))
+            .assertDoesNotExist()
+        verify(exactly = 0) { clipboard.setPrimaryClip(any()) }
+        assertTrue(haptics.events.isEmpty())
+        assertTrue(randomCreatedCallbacks.isEmpty())
+    }
+
+    @Test
+    fun raceBetweenCopyActionTapAndAccountSwitchBlocksClipboardWrite() {
+        val emailA = "race.copy.a@fastmail.com"
+        val clipboard = mockk<ClipboardManager>(relaxed = true)
+        val haptics = RecordingHapticFeedback()
+        val delegate = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        var switchOnNextGuard = false
+        val racingSessionRepo = object : SessionRepository by delegate {
+            override suspend fun runIfCurrentAccount(
+                expectedGeneration: Long,
+                action: suspend () -> Unit,
+            ): Boolean {
+                if (switchOnNextGuard) {
+                    switchOnNextGuard = false
+                    delegate.accountOwner = "account:b"
+                    delegate.signIn("token-b")
+                }
+                return delegate.runIfCurrentAccount(expectedGeneration, action)
+            }
+        }
+        val viewModel = createViewModel(racingSessionRepo)
+        var postUnlockState by mutableStateOf<QuickMaskPostUnlockState>(
+            QuickMaskPostUnlockState.Created(
+                id = "m-copy-race",
+                email = emailA,
+                deliveryId = 5L,
+                accountGeneration = delegate.accountGeneration,
+                copied = false,
+            ),
+        )
+
+        composeRule.setContent {
+            val baseContext = LocalContext.current
+            val wrappedContext = object : ContextWrapper(baseContext) {
+                override fun getSystemService(name: String): Any? =
+                    if (name == Context.CLIPBOARD_SERVICE) clipboard else super.getSystemService(name)
+            }
+            CompositionLocalProvider(
+                LocalContext provides wrappedContext,
+                LocalHapticFeedback provides haptics,
+            ) {
+                FastMaskTheme {
+                    MaskedEmailListScreen(
+                        onNavigateToCreate = {},
+                        onNavigateToDetail = {},
+                        onNavigateToSettings = {},
+                        onSignInFromBanner = {},
+                        onReauthenticate = {},
+                        quickMaskPostUnlockState = postUnlockState,
+                        onQuickMaskPostUnlockStateConsumed = {
+                            postUnlockState = QuickMaskPostUnlockState.Idle
+                            true
+                        },
+                        viewModel = viewModel,
+                    )
+                }
+            }
+        }
+
+        val copyAction = appContext.getString(R.string.create_email_copy_action)
+        composeRule.onNodeWithText(copyAction).assertIsDisplayed()
+
+        // Simulate A -> B winning the mutex race right as the user taps Copy.
+        switchOnNextGuard = true
+        composeRule.onNodeWithText(copyAction).performClick()
+        composeRule.waitForIdle()
+
+        verify(exactly = 0) { clipboard.setPrimaryClip(any()) }
+        assertTrue(haptics.events.isEmpty())
+    }
+
+    @Test
+    fun recreationAfterAccountSwitchDoesNotRestoreAccountASnackbar() {
+        val emailA = "recreate.switch.a@fastmail.com"
+        val clipboard = mockk<ClipboardManager>(relaxed = true)
+        val haptics = RecordingHapticFeedback()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val viewModel = createViewModel(sessionRepo)
+        var postUnlockState by mutableStateOf<QuickMaskPostUnlockState>(
+            QuickMaskPostUnlockState.Created(
+                id = "m-recreate",
+                email = emailA,
+                deliveryId = 6L,
+                accountGeneration = sessionRepo.accountGeneration,
+                copied = false,
+            ),
+        )
+        val restorationTester = StateRestorationTester(composeRule)
+
+        restorationTester.setContent {
+            val baseContext = LocalContext.current
+            val wrappedContext = object : ContextWrapper(baseContext) {
+                override fun getSystemService(name: String): Any? =
+                    if (name == Context.CLIPBOARD_SERVICE) clipboard else super.getSystemService(name)
+            }
+            CompositionLocalProvider(
+                LocalContext provides wrappedContext,
+                LocalHapticFeedback provides haptics,
+            ) {
+                FastMaskTheme {
+                    MaskedEmailListScreen(
+                        onNavigateToCreate = {},
+                        onNavigateToDetail = {},
+                        onNavigateToSettings = {},
+                        onSignInFromBanner = {},
+                        onReauthenticate = {},
+                        quickMaskPostUnlockState = postUnlockState,
+                        onQuickMaskPostUnlockStateConsumed = {
+                            postUnlockState = QuickMaskPostUnlockState.Idle
+                            true
+                        },
+                        viewModel = viewModel,
+                    )
+                }
+            }
+        }
+
+        val createdMessage = appContext.getString(R.string.create_email_created, emailA)
+        val copyAction = appContext.getString(R.string.create_email_copy_action)
+        composeRule.onNodeWithText(createdMessage).assertIsDisplayed()
+
+        // Switch to Account B and simulate Activity recreation.
+        composeRule.runOnIdle {
+            runBlocking {
+                sessionRepo.accountOwner = "account:b"
+                sessionRepo.signIn("token-b")
+            }
+        }
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(createdMessage).assertDoesNotExist()
+        composeRule.onNodeWithText(copyAction).assertDoesNotExist()
+        verify(exactly = 0) { clipboard.setPrimaryClip(any()) }
+        assertTrue(haptics.events.isEmpty())
+    }
+
+    @Test
+    fun processDeathRecreationWithResetGenerationZeroDropsAccountASnackbar() {
+        val emailA = "process.death.a@fastmail.com"
+        val clipboard = mockk<ClipboardManager>(relaxed = true)
+        val haptics = RecordingHapticFeedback()
+        val process1SessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val process1ViewModel = createViewModel(process1SessionRepo)
+        var currentViewModel by mutableStateOf(process1ViewModel)
+        var currentProcessNonce by mutableStateOf("process-nonce-1")
+        var postUnlockState by mutableStateOf<QuickMaskPostUnlockState>(
+            QuickMaskPostUnlockState.Created(
+                id = "m-proc-death",
+                email = emailA,
+                deliveryId = 7L,
+                accountGeneration = process1SessionRepo.accountGeneration,
+                copied = false,
+            ),
+        )
+        val restorationTester = StateRestorationTester(composeRule)
+
+        restorationTester.setContent {
+            val baseContext = LocalContext.current
+            val wrappedContext = object : ContextWrapper(baseContext) {
+                override fun getSystemService(name: String): Any? =
+                    if (name == Context.CLIPBOARD_SERVICE) clipboard else super.getSystemService(name)
+            }
+            CompositionLocalProvider(
+                LocalContext provides wrappedContext,
+                LocalHapticFeedback provides haptics,
+                LocalAccountSessionProcessNonce provides currentProcessNonce,
+            ) {
+                FastMaskTheme {
+                    MaskedEmailListScreen(
+                        onNavigateToCreate = {},
+                        onNavigateToDetail = {},
+                        onNavigateToSettings = {},
+                        onSignInFromBanner = {},
+                        onReauthenticate = {},
+                        quickMaskPostUnlockState = postUnlockState,
+                        onQuickMaskPostUnlockStateConsumed = {
+                            postUnlockState = QuickMaskPostUnlockState.Idle
+                            true
+                        },
+                        viewModel = currentViewModel,
+                    )
+                }
+            }
+        }
+
+        val createdMessage = appContext.getString(R.string.create_email_created, emailA)
+        val copyAction = appContext.getString(R.string.create_email_copy_action)
+        composeRule.onNodeWithText(createdMessage).assertIsDisplayed()
+        composeRule.onNodeWithText(copyAction).assertIsDisplayed()
+
+        // Simulate OS process death into Account B where accountGeneration resets to 0L
+        // (same numeric generation as Account A in Process 1) and processNonce is fresh.
+        val process2SessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        assertEquals(0L, process1SessionRepo.accountGeneration)
+        assertEquals(0L, process2SessionRepo.accountGeneration)
+        currentViewModel = createViewModel(process2SessionRepo)
+        currentProcessNonce = "process-nonce-2"
+
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(createdMessage).assertDoesNotExist()
+        composeRule.onNodeWithText(copyAction).assertDoesNotExist()
+        verify(exactly = 0) { clipboard.setPrimaryClip(any()) }
+        assertTrue(haptics.events.isEmpty())
+    }
+}
