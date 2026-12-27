@@ -427,4 +427,8 @@
         <item quantity="one">%d máscara excluída permanentemente</item>
         <item quantity="other">%d máscaras excluídas permanentemente</item>
     </plurals>
+    <string name="quick_mask_copied_subtitle">Copiado para a área de transferência</string>
+    <string name="login_pending_share_domain">Entre para criar uma máscara para %1$s</string>
+    <string name="login_pending_share_generic">Entre para continuar com o item compartilhado</string>
+    <string name="login_pending_share_dismiss">Dispensar</string>
 </resources>

@@ -15,6 +15,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.navArgument
 import com.fastmask.domain.share.SharePrefill
+import com.fastmask.domain.share.ShareRequest
 import com.fastmask.quickmask.QuickMaskPostUnlockState
 import com.fastmask.ui.adaptive.FastMaskAdaptiveRules
 import com.fastmask.ui.adaptive.currentFastMaskAdaptiveInfo
@@ -151,6 +152,8 @@ fun FastMaskNavHost(
     modifier: Modifier = Modifier,
     quickMaskPostUnlockState: QuickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
     onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Boolean = { true },
+    heldShare: ShareRequest? = null,
+    onDismissHeldShare: () -> Unit = {},
 ) {
     val specs = rememberNavMotionSpecs()
     val layerRoles = remember { mutableMapOf<String, TransitionLayerRole>() }
@@ -219,6 +222,8 @@ fun FastMaskNavHost(
                     { navController.resetTo(NavRoutes.EMAIL_LIST) }
                 },
                 isModal = isModal,
+                heldShare = if (isModal) null else heldShare,
+                onDismissHeldShare = onDismissHeldShare,
                 onNavigateBack = if (isModal || canNavigateBack) {
                     {
                         if (navController.previousBackStackEntry != null) {

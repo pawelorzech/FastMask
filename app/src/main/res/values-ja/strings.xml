@@ -411,4 +411,8 @@
     <plurals name="list_bulk_destroyed_snackbar">
         <item quantity="other">%d 件のマスクを完全に削除しました</item>
     </plurals>
+    <string name="quick_mask_copied_subtitle">クリップボードにコピーしました</string>
+    <string name="login_pending_share_domain">サインインして %1$s のマスクを作成</string>
+    <string name="login_pending_share_generic">サインインして共有された項目を続行</string>
+    <string name="login_pending_share_dismiss">閉じる</string>
 </resources>

@@ -411,4 +411,8 @@
     <plurals name="list_bulk_destroyed_snackbar">
         <item quantity="other">Đã xóa vĩnh viễn %d mặt nạ</item>
     </plurals>
+    <string name="quick_mask_copied_subtitle">Đã sao chép vào clipboard</string>
+    <string name="login_pending_share_domain">Đăng nhập để tạo mặt nạ cho %1$s</string>
+    <string name="login_pending_share_generic">Đăng nhập để tiếp tục với mục đã chia sẻ</string>
+    <string name="login_pending_share_dismiss">Bỏ qua</string>
 </resources>

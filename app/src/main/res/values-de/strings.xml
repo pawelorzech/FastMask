@@ -424,4 +424,8 @@
         <item quantity="one">%d Maske endgültig gelöscht</item>
         <item quantity="other">%d Masken endgültig gelöscht</item>
     </plurals>
+    <string name="quick_mask_copied_subtitle">In Zwischenablage kopiert</string>
+    <string name="login_pending_share_domain">Melde dich an, um eine Maske für %1$s zu erstellen</string>
+    <string name="login_pending_share_generic">Melde dich an, um mit dem geteilten Inhalt fortzufahren</string>
+    <string name="login_pending_share_dismiss">Schließen</string>
 </resources>

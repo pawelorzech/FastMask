@@ -411,4 +411,8 @@
     <plurals name="list_bulk_destroyed_snackbar">
         <item quantity="other">ลบหน้ากาก %d รายการอย่างถาวรแล้ว</item>
     </plurals>
+    <string name="quick_mask_copied_subtitle">คัดลอกไปยังคลิปบอร์ดแล้ว</string>
+    <string name="login_pending_share_domain">ลงชื่อเข้าใช้เพื่อสร้างมาสก์สำหรับ %1$s</string>
+    <string name="login_pending_share_generic">ลงชื่อเข้าใช้เพื่อดำเนินการต่อกับรายการที่แชร์</string>
+    <string name="login_pending_share_dismiss">ปิด</string>
 </resources>

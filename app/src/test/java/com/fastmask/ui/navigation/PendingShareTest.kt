@@ -157,12 +157,111 @@ class PendingShareTest {
         recreated.onCreate(intent, state)
         assertNull(recreated.request)
 
-        // Signed-out request is rejected and consumed so it does not replay after later sign-in.
-        val signedOutPending = PendingShare()
+        // Signed-out request is held with expiry and routes once signedIn transitions to true.
+        var nowMs = 1_000L
+        val signedOutPending = PendingShare(
+            clock = { nowMs },
+            signedOutHoldTimeoutMs = 5_000L,
+            processNonce = "proc-1",
+        )
         signedOutPending.onCreate(intent, null)
-        val rejected = ShareRouter.route(signedOutPending.request, signedIn = false, locked = false)
-        assertEquals(ShareRoute.RejectSignedOut, rejected)
-        signedOutPending.onRouted(rejected)
+        val waiting = ShareRouter.route(signedOutPending.request, signedIn = false, locked = false)
+        assertEquals(ShareRoute.WaitForSignIn, waiting)
+        signedOutPending.onRouted(waiting)
+        assertNotNull(signedOutPending.request)
+        assertEquals(6_000L, signedOutPending.holdExpiresAtMs)
+        assertFalse(signedOutPending.isExpired())
+
+        // Routing after sign-in within the hold window opens detail and consumes.
+        nowMs = 4_000L
+        val signedInRoute = ShareRouter.route(
+            signedOutPending.request,
+            signedIn = true,
+            locked = false,
+            cachedMasks = cached,
+            expired = signedOutPending.isExpired(),
+        )
+        assertEquals(ShareRoute.OpenDetail("mask-99"), signedInRoute)
+        signedOutPending.onRouted(signedInRoute)
         assertNull(signedOutPending.request)
+        assertNull(signedOutPending.holdExpiresAtMs)
+    }
+
+    @Test
+    fun `signed-out held share expires after timeout and does not survive recreation past deadline`() {
+        var nowMs = 10_000L
+        val intent = shareIntent("https://example.com/signup")
+        val pending = PendingShare(
+            clock = { nowMs },
+            signedOutHoldTimeoutMs = 300_000L,
+            processNonce = "proc-1",
+        )
+        pending.onCreate(intent, null)
+        pending.onRouted(ShareRoute.WaitForSignIn)
+        assertNotNull(pending.request)
+        assertEquals(310_000L, pending.holdExpiresAtMs)
+
+        // Rotation before deadline keeps the share with the SAME deadline.
+        nowMs = 100_000L
+        val state = Bundle()
+        pending.save(state)
+        val rotated = PendingShare(
+            clock = { nowMs },
+            signedOutHoldTimeoutMs = 300_000L,
+            processNonce = "proc-1",
+        )
+        rotated.onCreate(intent, state)
+        assertNotNull(rotated.request)
+        assertEquals(310_000L, rotated.holdExpiresAtMs)
+        assertEquals(210_000L, rotated.remainingHoldMs())
+
+        // Advancing past deadline expires and clears the held share.
+        nowMs = 310_000L
+        assertTrue(rotated.isExpired())
+        assertTrue(rotated.expireIfNeeded())
+        assertNull(rotated.request)
+        assertNull(rotated.holdExpiresAtMs)
+
+        // Recreating from the saved state after the deadline also drops the stale share.
+        val recreatedLate = PendingShare(
+            clock = { nowMs },
+            signedOutHoldTimeoutMs = 300_000L,
+            processNonce = "proc-1",
+        )
+        recreatedLate.onCreate(intent, state)
+        assertNull(recreatedLate.request)
+    }
+
+    @Test
+    fun `signed-out held share is cleared on explicit dismiss and on sign-out`() {
+        var nowMs = 1_000L
+        val intent = shareIntent("https://github.com/signup")
+        val pending = PendingShare(
+            clock = { nowMs },
+            signedOutHoldTimeoutMs = 300_000L,
+            processNonce = "proc-1",
+        )
+        pending.onCreate(intent, null)
+        pending.onRouted(ShareRoute.WaitForSignIn)
+        assertNotNull(pending.request)
+
+        pending.dismiss()
+        assertNull(pending.request)
+        assertNull(pending.holdExpiresAtMs)
+
+        val state = Bundle()
+        pending.save(state)
+        val recreated = PendingShare(clock = { nowMs }, processNonce = "proc-1")
+        recreated.onCreate(intent, state)
+        assertNull(recreated.request)
+
+        // Sign-out clears any pending share so it never replays later.
+        val signOutPending = PendingShare(clock = { nowMs }, processNonce = "proc-1")
+        signOutPending.onCreate(intent, null)
+        signOutPending.onRouted(ShareRoute.WaitForSignIn)
+        assertNotNull(signOutPending.request)
+        signOutPending.clearOnSignOut()
+        assertNull(signOutPending.request)
+        assertNull(signOutPending.holdExpiresAtMs)
     }
 }

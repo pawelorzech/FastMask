@@ -411,4 +411,8 @@
     <plurals name="list_bulk_destroyed_snackbar">
         <item quantity="other">%d topeng dihapus permanen</item>
     </plurals>
+    <string name="quick_mask_copied_subtitle">Disalin ke papan klip</string>
+    <string name="login_pending_share_domain">Masuk untuk membuat mask bagi %1$s</string>
+    <string name="login_pending_share_generic">Masuk untuk melanjutkan item yang dibagikan</string>
+    <string name="login_pending_share_dismiss">Tutup</string>
 </resources>

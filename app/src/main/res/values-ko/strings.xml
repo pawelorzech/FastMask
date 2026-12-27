@@ -411,4 +411,8 @@
     <plurals name="list_bulk_destroyed_snackbar">
         <item quantity="other">마스크 %d개가 영구 삭제되었습니다</item>
     </plurals>
+    <string name="quick_mask_copied_subtitle">클립보드에 복사됨</string>
+    <string name="login_pending_share_domain">로그인하여 %1$s용 마스크 만들기</string>
+    <string name="login_pending_share_generic">로그인하여 공유한 항목 계속하기</string>
+    <string name="login_pending_share_dismiss">닫기</string>
 </resources>

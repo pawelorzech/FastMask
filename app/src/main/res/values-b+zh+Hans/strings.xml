@@ -411,4 +411,8 @@
     <plurals name="list_bulk_destroyed_snackbar">
         <item quantity="other">已永久删除 %d 个掩码</item>
     </plurals>
+    <string name="quick_mask_copied_subtitle">已复制到剪贴板</string>
+    <string name="login_pending_share_domain">登录以为 %1$s 创建掩码邮箱</string>
+    <string name="login_pending_share_generic">登录以继续处理你分享的内容</string>
+    <string name="login_pending_share_dismiss">关闭</string>
 </resources>

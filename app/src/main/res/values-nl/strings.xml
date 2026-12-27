@@ -424,4 +424,8 @@
         <item quantity="one">%d masker permanent verwijderd</item>
         <item quantity="other">%d maskers permanent verwijderd</item>
     </plurals>
+    <string name="quick_mask_copied_subtitle">Gekopieerd naar klembord</string>
+    <string name="login_pending_share_domain">Log in om een masker voor %1$s aan te maken</string>
+    <string name="login_pending_share_generic">Log in om verder te gaan met het gedeelde item</string>
+    <string name="login_pending_share_dismiss">Sluiten</string>
 </resources>

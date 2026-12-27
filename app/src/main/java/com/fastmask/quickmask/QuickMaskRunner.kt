@@ -30,6 +30,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,6 +52,13 @@ sealed interface AppHandOffTarget {
 
 fun interface AppHandOff {
     fun open(target: AppHandOffTarget): Boolean
+}
+
+enum class QuickMaskTileState {
+    IDLE,
+    CREATING,
+    COPIED,
+    CREATED,
 }
 
 sealed interface QuickMaskPostUnlockState {
@@ -131,6 +139,10 @@ class QuickMaskRunner internal constructor(
 
     private val _isCreating = MutableStateFlow(false)
     val isCreating: StateFlow<Boolean> = _isCreating.asStateFlow()
+
+    private val _tileState = MutableStateFlow(QuickMaskTileState.IDLE)
+    val tileState: StateFlow<QuickMaskTileState> = _tileState.asStateFlow()
+    private var tileFeedbackResetJob: Job? = null
 
     private val nextPostUnlockDeliveryId = AtomicLong(0)
     private val _postUnlockState = MutableStateFlow<QuickMaskPostUnlockState>(QuickMaskPostUnlockState.Idle)
@@ -265,17 +277,29 @@ class QuickMaskRunner internal constructor(
     }
 
     fun createFromTile(handOff: AppHandOff) {
-        launchCreate(handOff = handOff, toastFallbackOnProgress = false)
+        launchCreate(
+            handOff = handOff,
+            toastFallbackOnProgress = false,
+            emitTileFeedback = true,
+        )
     }
 
     fun createFromShortcut() {
-        launchCreate(handOff = shortcutHandOff(), toastFallbackOnProgress = true)
+        launchCreate(
+            handOff = shortcutHandOff(),
+            toastFallbackOnProgress = true,
+            emitTileFeedback = false,
+        )
     }
 
     /** Dismisses the failure notification and re-runs Quick Mask creation. */
     fun retry() {
         notifier.cancelFailure()
-        launchCreate(handOff = shortcutHandOff(), toastFallbackOnProgress = false)
+        launchCreate(
+            handOff = shortcutHandOff(),
+            toastFallbackOnProgress = false,
+            emitTileFeedback = false,
+        )
     }
 
     private fun shortcutHandOff(): AppHandOff = AppHandOff { target ->
@@ -308,7 +332,10 @@ class QuickMaskRunner internal constructor(
             }
         }
         if (startNow) {
+            tileFeedbackResetJob?.cancel()
+            tileFeedbackResetJob = null
             _isCreating.value = true
+            _tileState.value = QuickMaskTileState.CREATING
         }
         _postUnlockState.value = QuickMaskPostUnlockState.Creating
         if (startNow) {
@@ -320,15 +347,20 @@ class QuickMaskRunner internal constructor(
     private fun launchCreate(
         handOff: AppHandOff,
         toastFallbackOnProgress: Boolean,
+        emitTileFeedback: Boolean,
     ) {
         synchronized(createLock) {
             if (createInFlight) return
             createInFlight = true
         }
+        tileFeedbackResetJob?.cancel()
+        tileFeedbackResetJob = null
         _isCreating.value = true
+        _tileState.value = QuickMaskTileState.CREATING
         notifier.showCreating(fallbackToToast = toastFallbackOnProgress)
         scope.launch {
             var progressCleared = false
+            var settledTileState = QuickMaskTileState.IDLE
             fun clearProgress() {
                 if (!progressCleared) {
                     progressCleared = true
@@ -348,7 +380,16 @@ class QuickMaskRunner internal constructor(
 
                 clearProgress()
                 when (result) {
-                    is QuickMaskResult.Created -> deliverCreated(result)
+                    is QuickMaskResult.Created -> {
+                        val delivery = deliverCreated(result)
+                        if (delivery.delivered && emitTileFeedback && !delivery.posted && sdkInt >= Build.VERSION_CODES.Q) {
+                            settledTileState = if (delivery.copied) {
+                                QuickMaskTileState.COPIED
+                            } else {
+                                QuickMaskTileState.CREATED
+                            }
+                        }
+                    }
                     // Nothing was created on any of these. Signed-out uses a plain app
                     // launch; DemoMode carries a one-time nonce to open modal sign-in;
                     // LockRequired carries a one-time nonce so MainActivity can resume
@@ -372,7 +413,7 @@ class QuickMaskRunner internal constructor(
                 }
             } finally {
                 clearProgress()
-                if (finishCreateStep()) {
+                if (finishCreateStep(settledTileState = settledTileState)) {
                     launchAuthenticatedCreate()
                 }
             }
@@ -388,7 +429,7 @@ class QuickMaskRunner internal constructor(
 
                 when (result) {
                     is QuickMaskResult.Created -> {
-                        if (!deliverCreated(result, publishPostUnlockState = true)) {
+                        if (!deliverCreated(result, publishPostUnlockState = true).delivered) {
                             _postUnlockState.compareAndSet(
                                 QuickMaskPostUnlockState.Creating,
                                 QuickMaskPostUnlockState.Idle,
@@ -439,7 +480,10 @@ class QuickMaskRunner internal constructor(
         }
     }
 
-    private fun finishCreateStep(resetPostUnlockIfUnsettled: Boolean = false): Boolean {
+    private fun finishCreateStep(
+        resetPostUnlockIfUnsettled: Boolean = false,
+        settledTileState: QuickMaskTileState = QuickMaskTileState.IDLE,
+    ): Boolean {
         val runQueued = synchronized(createLock) {
             if (queuedAuthenticatedCreate) {
                 queuedAuthenticatedCreate = false
@@ -451,6 +495,18 @@ class QuickMaskRunner internal constructor(
         }
         if (!runQueued) {
             _isCreating.value = false
+            if (settledTileState != QuickMaskTileState.IDLE) {
+                _tileState.value = settledTileState
+                tileFeedbackResetJob?.cancel()
+                tileFeedbackResetJob = scope.launch {
+                    delay(TILE_CONFIRMATION_DURATION_MS)
+                    _tileState.compareAndSet(settledTileState, QuickMaskTileState.IDLE)
+                }
+            } else {
+                tileFeedbackResetJob?.cancel()
+                tileFeedbackResetJob = null
+                _tileState.value = QuickMaskTileState.IDLE
+            }
         }
         if (resetPostUnlockIfUnsettled && !runQueued) {
             _postUnlockState.compareAndSet(
@@ -461,12 +517,19 @@ class QuickMaskRunner internal constructor(
         return runQueued
     }
 
+    private data class DeliveryOutcome(
+        val delivered: Boolean,
+        val posted: Boolean,
+        val copied: Boolean,
+    )
+
     private suspend fun deliverCreated(
         result: QuickMaskResult.Created,
         publishPostUnlockState: Boolean = false,
-    ): Boolean {
+    ): DeliveryOutcome {
         val allowBackgroundActions = !isAppLockEnabledFailClosed()
         var posted = false
+        var copied = false
         val delivered = runIfCurrentAccount(result.accountGeneration) {
             // Run clipboard access on Main and guard it: some OEM
             // ClipboardManager implementations construct a Handler on
@@ -474,7 +537,7 @@ class QuickMaskRunner internal constructor(
             // after the mask is already live on Fastmail must never
             // suppress showCreated() (with its Undo button) or report
             // a false creation error.
-            val copied = withContext(Dispatchers.Main) {
+            copied = withContext(Dispatchers.Main) {
                 copyToClipboard(context, result.email)
             }
             posted = notifier.showCreated(
@@ -494,14 +557,14 @@ class QuickMaskRunner internal constructor(
             }
         }
         if (!delivered) {
-            return false
+            return DeliveryOutcome(delivered = false, posted = false, copied = false)
         }
         if (!posted && sdkInt >= QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK) {
             notificationPromptSetting?.let { setting ->
                 runSuspendCatching { setting.setQuickMaskUsed(true) }
             }
         }
-        return true
+        return DeliveryOutcome(delivered = true, posted = posted, copied = copied)
     }
 
     /**
@@ -732,9 +795,11 @@ class QuickMaskRunner internal constructor(
         return messageRes
     }
 
-    private companion object {
+    internal companion object {
         const val TAG = "QuickMask"
 
         const val UNDONE_LATCH_LIMIT = 256
+
+        const val TILE_CONFIRMATION_DURATION_MS = 2_500L
     }
 }

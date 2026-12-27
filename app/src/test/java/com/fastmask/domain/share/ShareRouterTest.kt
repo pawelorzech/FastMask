@@ -154,14 +154,88 @@ class ShareRouterTest {
     // --- no session ----------------------------------------------------------
 
     @Test
-    fun `a signed out share does not open a form that cannot be submitted`() {
+    fun `a signed out share waits for sign in instead of opening a form that cannot be submitted`() {
         val route = ShareRouter.route(request(), signedIn = false, locked = false)
 
         assertFalse(
             "a create form with no session behind it cannot be saved: $route",
             route is ShareRoute.OpenCreate,
         )
-        assertEquals(ShareRoute.RejectSignedOut, route)
+        assertEquals(ShareRoute.WaitForSignIn, route)
+        assertFalse(
+            "a share waiting for sign-in must survive until sign-in, dismissal, or expiry",
+            ShareRouter.consumes(route),
+        )
+    }
+
+    @Test
+    fun `a held signed out share routes to OpenCreate or OpenDetail once signedIn becomes true`() = runTest {
+        val urlReq = request()
+        assertEquals(ShareRoute.WaitForSignIn, ShareRouter.route(urlReq, signedIn = false, locked = false))
+        assertEquals(
+            ShareRoute.OpenCreate(github),
+            ShareRouter.resolve(
+                request = urlReq,
+                signedIn = true,
+                locked = false,
+                loadCachedMasks = { emptyList() },
+                refreshMasks = { Result.success(emptyList()) },
+            ),
+        )
+
+        val cached = listOf(
+            com.fastmask.testutil.mask(id = "mask-42").copy(email = "quiet.harbor942@fastmail.com"),
+        )
+        val raw = "quiet.harbor942@fastmail.com"
+        val emailReq = ShareInbox().offer(prefill = SharedLinkParser.parse(raw), rawText = raw)
+        assertEquals(ShareRoute.WaitForSignIn, ShareRouter.route(emailReq, signedIn = false, locked = false))
+        assertEquals(
+            ShareRoute.OpenDetail("mask-42"),
+            ShareRouter.resolve(
+                request = emailReq,
+                signedIn = true,
+                locked = false,
+                loadCachedMasks = { cached },
+                refreshMasks = { Result.success(cached) },
+            ),
+        )
+    }
+
+    @Test
+    fun `an expired share returns Expired even after sign-in without touching cache or network`() = runTest {
+        val raw = "quiet.harbor942@fastmail.com"
+        val req = ShareInbox().offer(prefill = SharedLinkParser.parse(raw), rawText = raw)
+        var cacheReads = 0
+        var refreshCalls = 0
+
+        assertEquals(
+            ShareRoute.Expired,
+            ShareRouter.route(req, signedIn = false, locked = false, expired = true),
+        )
+        assertEquals(
+            ShareRoute.Expired,
+            ShareRouter.resolve(
+                request = req,
+                signedIn = true,
+                locked = false,
+                expired = true,
+                loadCachedMasks = {
+                    cacheReads++
+                    emptyList()
+                },
+                refreshMasks = {
+                    refreshCalls++
+                    Result.success(emptyList())
+                },
+            ),
+        )
+        assertEquals(0, cacheReads)
+        assertEquals(0, refreshCalls)
+        // Lock still takes precedence over expiry so no state leaks through the lock gate.
+        assertEquals(
+            ShareRoute.WaitForUnlock,
+            ShareRouter.route(req, signedIn = false, locked = true, expired = true),
+        )
     }
 
     // --- text with no link ---------------------------------------------------
@@ -192,7 +266,7 @@ class ShareRouterTest {
             ShareRoute.OpenCreate(github),
             ShareRoute.OpenCreate(null),
             ShareRoute.OpenDetail("mask-1"),
-            ShareRoute.RejectSignedOut,
+            ShareRoute.Expired,
             ShareRoute.Idle,
         ).forEach { route ->
             assertTrue("$route leaves the share pending forever", ShareRouter.consumes(route))
@@ -241,7 +315,7 @@ class ShareRouterTest {
             ShareRouter.route(req, signedIn = true, locked = true, cachedMasks = cached),
         )
         assertEquals(
-            ShareRoute.RejectSignedOut,
+            ShareRoute.WaitForSignIn,
             ShareRouter.route(req, signedIn = false, locked = false, cachedMasks = cached),
         )
     }
@@ -425,7 +499,7 @@ class ShareRouterTest {
             ),
         )
         assertEquals(
-            ShareRoute.RejectSignedOut,
+            ShareRoute.WaitForSignIn,
             ShareRouter.resolve(
                 request = req,
                 signedIn = false,

@@ -17,6 +17,7 @@ import com.fastmask.domain.error.ServerErrorException
 import com.fastmask.testutil.MainDispatcherRule
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.mockk.verifyOrder
@@ -25,7 +26,9 @@ import java.net.SocketTimeoutException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -367,5 +370,138 @@ class QuickMaskProgressAndRetryTest {
         assertNull(tile.subtitle)
 
         service.onStopListening()
+    }
+
+    @Test
+    fun `tile service shows brief copied confirmation without email when notification is not posted then returns to idle`() = runTest {
+        val creator = mockk<QuickMaskCreator>()
+        val notifier = mockk<QuickMaskNotifier>(relaxed = true)
+        val pending = CompletableDeferred<QuickMaskResult>()
+        val secretEmail = "secret.tile.mask@fastmail.com"
+        coEvery { creator.create() } coAnswers { pending.await() }
+        every {
+            notifier.showCreated(
+                id = "m-tile-no-notif",
+                copied = any(),
+                accountGeneration = any(),
+                allowBackgroundActions = any(),
+            )
+        } returns false
+
+        val runner = QuickMaskRunner(
+            context = context,
+            quickMaskCreator = creator,
+            notifier = notifier,
+            dispatcher = mainDispatcherRule.dispatcher,
+            nonceStore = QuickMaskNonceStore(),
+            sdkInt = android.os.Build.VERSION_CODES.TIRAMISU,
+        )
+
+        val controller = Robolectric.buildService(QuickMaskTileService::class.java).create()
+        val service = controller.get()
+        service.runner = runner
+
+        service.onStartListening()
+        val tile = requireNotNull(service.qsTile)
+        assertEquals(Tile.STATE_ACTIVE, tile.state)
+        assertNull(tile.subtitle)
+
+        service.onClick()
+        assertEquals(Tile.STATE_UNAVAILABLE, tile.state)
+        assertEquals(context.getString(R.string.quick_mask_creating_subtitle), tile.subtitle)
+
+        pending.complete(QuickMaskResult.Created(id = "m-tile-no-notif", email = secretEmail))
+        runCurrent()
+
+        assertEquals(Tile.STATE_ACTIVE, tile.state)
+        assertEquals(context.getString(R.string.quick_mask_copied_subtitle), tile.subtitle)
+        assertFalse(
+            "Tile subtitle must never expose the masked email address",
+            tile.subtitle.toString().contains(secretEmail),
+        )
+        assertFalse(
+            "Tile label must never expose the masked email address",
+            tile.label.toString().contains(secretEmail),
+        )
+
+        advanceTimeBy(QuickMaskRunner.TILE_CONFIRMATION_DURATION_MS)
+        runCurrent()
+
+        assertEquals(Tile.STATE_ACTIVE, tile.state)
+        assertNull(tile.subtitle)
+
+        service.onStopListening()
+    }
+
+    @Test
+    fun `tile service skips confirmation subtitle when notification was posted`() = runTest {
+        val creator = mockk<QuickMaskCreator>()
+        val notifier = mockk<QuickMaskNotifier>(relaxed = true)
+        val pending = CompletableDeferred<QuickMaskResult>()
+        coEvery { creator.create() } coAnswers { pending.await() }
+        every {
+            notifier.showCreated(
+                id = "m-tile-notif",
+                copied = any(),
+                accountGeneration = any(),
+                allowBackgroundActions = any(),
+            )
+        } returns true
+
+        val runner = QuickMaskRunner(
+            context = context,
+            quickMaskCreator = creator,
+            notifier = notifier,
+            dispatcher = mainDispatcherRule.dispatcher,
+            nonceStore = QuickMaskNonceStore(),
+            sdkInt = android.os.Build.VERSION_CODES.TIRAMISU,
+        )
+
+        val controller = Robolectric.buildService(QuickMaskTileService::class.java).create()
+        val service = controller.get()
+        service.runner = runner
+
+        service.onStartListening()
+        val tile = requireNotNull(service.qsTile)
+
+        service.onClick()
+        assertEquals(Tile.STATE_UNAVAILABLE, tile.state)
+
+        pending.complete(QuickMaskResult.Created(id = "m-tile-notif", email = "posted@fastmail.com"))
+        runCurrent()
+
+        assertEquals(Tile.STATE_ACTIVE, tile.state)
+        assertNull(tile.subtitle)
+
+        service.onStopListening()
+    }
+
+    @Test
+    fun `runner skips tile confirmation state below API 29`() = runTest {
+        val creator = mockk<QuickMaskCreator>()
+        val notifier = mockk<QuickMaskNotifier>(relaxed = true)
+        coEvery { creator.create() } returns QuickMaskResult.Created(id = "m-pre-q", email = "preq@fastmail.com")
+        every {
+            notifier.showCreated(
+                id = "m-pre-q",
+                copied = any(),
+                accountGeneration = any(),
+                allowBackgroundActions = any(),
+            )
+        } returns false
+
+        val runner = QuickMaskRunner(
+            context = context,
+            quickMaskCreator = creator,
+            notifier = notifier,
+            dispatcher = mainDispatcherRule.dispatcher,
+            nonceStore = QuickMaskNonceStore(),
+            sdkInt = android.os.Build.VERSION_CODES.P,
+        )
+
+        runner.createFromTile { true }
+        runCurrent()
+
+        assertEquals(QuickMaskTileState.IDLE, runner.tileState.value)
     }
 }

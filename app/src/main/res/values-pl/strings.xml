@@ -452,4 +452,8 @@
         <item quantity="many">Trwale usunięto %d masek</item>
         <item quantity="other">Trwale usunięto %d maski</item>
     </plurals>
+    <string name="quick_mask_copied_subtitle">Skopiowano</string>
+    <string name="login_pending_share_domain">Zaloguj się, aby utworzyć maskę dla %1$s</string>
+    <string name="login_pending_share_generic">Zaloguj się, aby kontynuować z udostępnionym elementem</string>
+    <string name="login_pending_share_dismiss">Odrzuć</string>
 </resources>

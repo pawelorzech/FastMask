@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -86,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fastmask.domain.auth.TokenFormat
+import com.fastmask.domain.share.ShareRequest
 import com.fastmask.R
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
@@ -105,6 +107,8 @@ fun LoginScreen(
     onLoginSuccess: () -> Unit,
     onEnterDemo: () -> Unit,
     isModal: Boolean = false,
+    heldShare: ShareRequest? = null,
+    onDismissHeldShare: () -> Unit = {},
     onNavigateBack: (() -> Unit)? = null,
     viewModel: LoginViewModel = hiltViewModel(),
 ) {
@@ -130,6 +134,8 @@ fun LoginScreen(
         showToken = showToken,
         settingsOpenFailed = settingsOpenFailed,
         isModal = isModal,
+        heldShare = heldShare,
+        onDismissHeldShare = onDismissHeldShare,
         onTokenChange = viewModel::onTokenChange,
         onToggleShowToken = { showToken = !showToken },
         // Reads the clipboard ONLY from this tap: Android 12+ shows a system
@@ -171,6 +177,8 @@ internal fun LoginContent(
     onEnterDemo: () -> Unit,
     onBack: (() -> Unit)? = null,
     isModal: Boolean = false,
+    heldShare: ShareRequest? = null,
+    onDismissHeldShare: () -> Unit = {},
     initiallyExpanded: Boolean = false,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -228,6 +236,50 @@ internal fun LoginContent(
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(top = 16.dp),
             )
+
+            val liveHeldShare = if (isModal) null else heldShare
+            SpringVisibility(visible = liveHeldShare != null) {
+                val displayedShare = rememberLast(liveHeldShare)
+                val sharedDomain = displayedShare?.prefill?.forDomain
+                    ?.removePrefix("https://")
+                    ?.removePrefix("http://")
+                    ?.takeIf { it.isNotBlank() }
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Share,
+                            contentDescription = null,
+                        )
+                        Text(
+                            text = if (sharedDomain != null) {
+                                stringResource(R.string.login_pending_share_domain, sharedDomain)
+                            } else {
+                                stringResource(R.string.login_pending_share_generic)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f).politeLiveRegion(),
+                        )
+                        IconButton(
+                            onClick = onDismissHeldShare,
+                            shapes = IconButtonDefaults.shapes(),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Close,
+                                contentDescription = stringResource(R.string.login_pending_share_dismiss),
+                            )
+                        }
+                    }
+                }
+            }
 
             // Token input. Paste and show/hide both live in the field's trailing
             // slot rather than beside the field, so nothing jumps down at exactly

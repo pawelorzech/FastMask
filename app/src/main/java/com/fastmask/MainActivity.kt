@@ -457,6 +457,12 @@ class MainActivity : AppCompatActivity() {
                                         startDestination = startDestination,
                                         quickMaskPostUnlockState = quickMaskPostUnlockState,
                                         onQuickMaskPostUnlockStateConsumed = quickMaskRunner::consumePostUnlockState,
+                                        heldShare = if (!signedIn) {
+                                            pendingShare.request?.takeIf { !pendingShare.isExpired() }
+                                        } else {
+                                            null
+                                        },
+                                        onDismissHeldShare = pendingShare::dismiss,
                                     )
 
                                     // Inside the unlocked branch on purpose: a restart
