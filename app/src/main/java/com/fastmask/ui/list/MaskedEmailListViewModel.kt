@@ -43,7 +43,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -62,8 +64,21 @@ class MaskedEmailListViewModel @Inject constructor(
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
-    private val _events = Channel<MaskedEmailListEvent>(Channel.BUFFERED)
+    private data class AccountStampedListEvent(
+        val event: MaskedEmailListEvent,
+        val generation: Long,
+    )
+
+    private val _events = Channel<AccountStampedListEvent>(Channel.BUFFERED)
     val events: Flow<MaskedEmailListEvent> = _events.receiveAsFlow()
+        .filter { it.generation == sessionRepository.accountGeneration }
+        .map { it.event }
+
+    private suspend fun sendEvent(event: MaskedEmailListEvent, generation: Long) {
+        if (sessionRepository.accountGeneration == generation) {
+            _events.send(AccountStampedListEvent(event, generation))
+        }
+    }
 
     val session: StateFlow<Session> = sessionRepository.session
 
@@ -175,7 +190,7 @@ class MaskedEmailListViewModel @Inject constructor(
         pinnedIdsFlow = pinnedMasksRepository.pinnedIds,
         watchedIdsFlow = watchedMasksRepository.watchedIds,
         currentAccountGeneration = { sessionRepository.accountGeneration },
-        onSelectionPruned = { count -> _events.send(MaskedEmailListEvent.SelectionPruned(count)) },
+        onSelectionPruned = { count, generation -> sendEvent(MaskedEmailListEvent.SelectionPruned(count), generation) },
     )
 
     private val pendingMutations = PendingMutationLock(_uiState) { sessionRepository.accountGeneration }
@@ -192,7 +207,7 @@ class MaskedEmailListViewModel @Inject constructor(
         uiState = _uiState,
         pendingMutations = pendingMutations,
         currentAccountGeneration = { sessionRepository.accountGeneration },
-        emitEvent = _events::send,
+        emitEvent = ::sendEvent,
         clearMutationError = ::clearMutationError,
         onHandoffRestore = { id, restore, expectedGeneration ->
             runRestoreMutation(id, restore, expectedGeneration)
@@ -314,7 +329,7 @@ class MaskedEmailListViewModel @Inject constructor(
                     ) {
                         return@fold
                     }
-                    _events.send(
+                    sendEvent(
                         MaskedEmailListEvent.RandomCreated(
                             id = created.id,
                             email = created.email,
@@ -323,6 +338,7 @@ class MaskedEmailListViewModel @Inject constructor(
                             accountOwner = originOwner,
                             processNonce = originProcessNonce,
                         ),
+                        originGeneration,
                     )
                 },
                 onFailure = { error ->
@@ -334,10 +350,11 @@ class MaskedEmailListViewModel @Inject constructor(
                     ) {
                         return@fold
                     }
-                    _events.send(
+                    sendEvent(
                         MaskedEmailListEvent.RandomFailed(
                             UiErrors.messageRes(error, R.string.error_create_mask),
                         ),
+                        originGeneration,
                     )
                 },
             )
@@ -472,12 +489,13 @@ class MaskedEmailListViewModel @Inject constructor(
             } else if (!consumedByQueuedRestore) {
                 result?.fold(
                     onSuccess = {
-                        _events.send(
+                        sendEvent(
                             MaskedEmailListEvent.MaskStateUpdated(
                                 id = email.id,
                                 targetState = next,
                                 previousState = email.state,
                             ),
+                            generation,
                         )
                     },
                     onFailure = { error ->
@@ -638,12 +656,13 @@ class MaskedEmailListViewModel @Inject constructor(
                             )
                         }.getOrNull()
                         if (sessionRepository.accountGeneration != generation) return@fold
-                        _events.send(
+                        sendEvent(
                             MaskedEmailListEvent.MaskArchived(
                                 id = email.id,
                                 previousState = email.state,
                                 removedWatch = removedWatch,
                             ),
+                            generation,
                         )
                     },
                     onFailure = { error ->

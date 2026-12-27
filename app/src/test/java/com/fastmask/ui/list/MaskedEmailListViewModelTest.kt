@@ -4443,4 +4443,103 @@ class MaskedEmailListViewModelTest {
         collectJob.cancel()
     }
 
+
+    @Test
+    fun `buffered single mutation event from A is not delivered to recycled ID on B`() = runTest {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val maskA = mask("shared-x", email = "alice.shared@fastmail.com", state = EmailState.ENABLED)
+        val maskB = mask("shared-x", email = "bob.shared@fastmail.com", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(maskA))
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        advanceUntilIdle()
+
+        // Complete the action while A owns the row, with no active event collector.
+        viewModel.toggleMaskState(maskA)
+        advanceUntilIdle()
+        assertEquals(1, repo.updateCalls)
+
+        repo.emails = listOf(maskB)
+        sessionRepo.accountOwner = "account:b"
+        sessionRepo.signIn("token-b")
+        advanceUntilIdle()
+        assertEquals(listOf(maskB), viewModel.uiState.value.emails)
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collectJob = backgroundScope.launch(mainDispatcherRule.dispatcher) {
+            viewModel.events.collect { events += it }
+        }
+        runCurrent()
+        assertTrue("An Undo from A was delivered after B took ownership", events.isEmpty())
+        assertEquals(1, repo.updateCalls)
+
+        // The current account must continue to receive its own Undo events.
+        viewModel.toggleMaskState(maskB)
+        advanceUntilIdle()
+        assertEquals(2, repo.updateCalls)
+        assertEquals(
+            listOf(MaskedEmailListEvent.MaskStateUpdated("shared-x", EmailState.DISABLED, EmailState.ENABLED)),
+            events.filterIsInstance<MaskedEmailListEvent.MaskStateUpdated>(),
+        )
+        collectJob.cancel()
+    }
+
+    @Test
+    fun `buffered bulk mutation event from A is ignored after B reuses the mask ID`() = runTest {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val maskA = mask("shared-x", email = "alice.shared@fastmail.com", state = EmailState.ENABLED)
+        val maskB = mask("shared-x", email = "bob.shared@fastmail.com", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(maskA))
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        advanceUntilIdle()
+
+        viewModel.bulkDisableMasks(setOf("shared-x"))
+        advanceUntilIdle()
+        assertEquals(1, repo.batchUpdateCalls)
+
+        repo.emails = listOf(maskB)
+        sessionRepo.accountOwner = "account:b"
+        sessionRepo.signIn("token-b")
+        advanceUntilIdle()
+        assertEquals(listOf(maskB), viewModel.uiState.value.emails)
+
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collectJob = backgroundScope.launch(mainDispatcherRule.dispatcher) {
+            viewModel.events.collect { events += it }
+        }
+        runCurrent()
+        assertTrue("A bulk Undo was delivered to B's recycled IDs", events.isEmpty())
+        assertEquals(1, repo.batchUpdateCalls)
+
+        viewModel.bulkDisableMasks(setOf("shared-x"))
+        advanceUntilIdle()
+        assertEquals(2, repo.batchUpdateCalls)
+        assertEquals(
+            listOf(MaskedEmailListEvent.MasksBulkStateUpdated(EmailState.DISABLED, mapOf("shared-x" to EmailState.ENABLED))),
+            events.filterIsInstance<MaskedEmailListEvent.MasksBulkStateUpdated>(),
+        )
+        collectJob.cancel()
+    }
+
 }

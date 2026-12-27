@@ -43,7 +43,7 @@ internal class ListDerivationPipeline(
     private val pinnedIdsFlow: Flow<Set<String>> = flowOf(emptySet()),
     private val watchedIdsFlow: Flow<Set<String>> = flowOf(emptySet()),
     private val currentAccountGeneration: () -> Long = { 0L },
-    private val onSelectionPruned: suspend (Int) -> Unit = {},
+    private val onSelectionPruned: suspend (Int, Long) -> Unit = { _, _ -> },
 ) {
     private val _searchQueryFlow = MutableStateFlow(readInitialSearchQuery(savedStateHandle))
     val searchQueryFlow: StateFlow<String> = _searchQueryFlow.asStateFlow()
@@ -262,7 +262,7 @@ internal class ListDerivationPipeline(
                 }
                 _appliedEmailsVersion.value = derived.version
                 if (droppedCount > 0) {
-                    onSelectionPruned(droppedCount)
+                    onSelectionPruned(droppedCount, derived.accountGeneration)
                 }
             }
         }

@@ -265,7 +265,7 @@ class ListDerivationPipelineTest {
                 savedStateHandle = handle,
                 defaultDispatcher = mainDispatcherRule.dispatcher,
                 clockMillis = { Instant.parse("2026-06-15T12:00:00Z").toEpochMilli() },
-                onSelectionPruned = { prunedCounts.add(it) },
+                onSelectionPruned = { count, _ -> prunedCounts.add(count) },
             )
 
             pipeline.start()

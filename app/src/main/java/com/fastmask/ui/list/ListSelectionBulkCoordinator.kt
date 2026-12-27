@@ -27,7 +27,7 @@ internal class ListSelectionBulkCoordinator(
     private val pinnedMasksRepository: PinnedMasksRepository,
     private val watchedMasksRepository: WatchedMasksRepository,
     private val uiState: MutableStateFlow<MaskedEmailListUiState>,
-    private val emitEvent: suspend (MaskedEmailListEvent) -> Unit,
+    private val emitEvent: suspend (MaskedEmailListEvent, Long) -> Unit,
     private val clearMutationError: () -> Unit,
     pendingMutations: PendingMutationLock? = null,
     private val currentAccountGeneration: () -> Long = { 0L },
@@ -171,6 +171,7 @@ internal class ListSelectionBulkCoordinator(
                             targetState = targetState,
                             previousStates = updatedPrevious,
                         ),
+                        generation,
                     )
                 }
             },
@@ -236,6 +237,7 @@ internal class ListSelectionBulkCoordinator(
                                 ids = batch.succeededIds,
                                 failedCount = batch.failedIds.size,
                             ),
+                            generation,
                         )
                         if (currentAccountGeneration() != generation) return@fold
                     }
@@ -304,6 +306,7 @@ internal class ListSelectionBulkCoordinator(
                             previousStates = archivedPrevious,
                             removedWatches = removedWatches,
                         ),
+                        generation,
                     )
                 }
             },
@@ -392,6 +395,7 @@ internal class ListSelectionBulkCoordinator(
                             ids = targetIds,
                             pinned = pinned,
                         ),
+                        generation,
                     )
                     if (currentAccountGeneration() == generation &&
                         selectionSessionId == requestSessionId &&
