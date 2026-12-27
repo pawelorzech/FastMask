@@ -432,6 +432,8 @@
     <string name="email_detail_destroy_confirm">Удалить навсегда</string>
     <string name="email_detail_error_destroy">Не удалось удалить маску</string>
     <string name="email_detail_error_destroy_has_mail">Маски, получавшие письма, нельзя удалить навсегда. Вместо этого архивируйте её.</string>
+    <string name="email_detail_destroy_archived_has_mail_caption">Маски, получавшие письма, остаются в архиве и не могут быть удалены навсегда.</string>
+    <string name="email_detail_destroy_offline_caption">Офлайн · Подключитесь снова, чтобы удалить эту маску навсегда.</string>
     <string name="list_destroyed_snackbar">Маска удалена навсегда</string>
     <string name="list_bulk_delete">Удалить</string>
     <string name="list_bulk_destroy_dialog_message">Эти адреса будут удалены безвозвратно и их нельзя будет восстановить.</string>

@@ -413,6 +413,8 @@
     <string name="email_detail_destroy_confirm">Supprimer définitivement</string>
     <string name="email_detail_error_destroy">Impossible de supprimer le masque</string>
     <string name="email_detail_error_destroy_has_mail">Les masques ayant reçu des e-mails ne peuvent pas être supprimés définitivement. Archivez-le plutôt.</string>
+    <string name="email_detail_destroy_archived_has_mail_caption">Les masques ayant reçu des e-mails restent archivés et ne peuvent pas être supprimés définitivement.</string>
+    <string name="email_detail_destroy_offline_caption">Hors ligne · Reconnectez-vous pour supprimer ce masque définitivement.</string>
     <string name="list_destroyed_snackbar">Masque supprimé définitivement</string>
     <string name="list_bulk_delete">Supprimer</string>
     <string name="list_bulk_destroy_dialog_message">Ces adresses seront supprimées définitivement et ne pourront pas être restaurées.</string>

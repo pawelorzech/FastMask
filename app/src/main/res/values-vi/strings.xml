@@ -399,6 +399,8 @@
     <string name="email_detail_destroy_confirm">Xóa vĩnh viễn</string>
     <string name="email_detail_error_destroy">Không thể xóa mặt nạ</string>
     <string name="email_detail_error_destroy_has_mail">Không thể xóa vĩnh viễn mặt nạ đã nhận thư. Hãy lưu trữ thay thế.</string>
+    <string name="email_detail_destroy_archived_has_mail_caption">Mặt nạ đã nhận thư vẫn được lưu trữ và không thể xóa vĩnh viễn.</string>
+    <string name="email_detail_destroy_offline_caption">Ngoại tuyến · Kết nối lại để xóa vĩnh viễn mặt nạ này.</string>
     <string name="list_destroyed_snackbar">Đã xóa mặt nạ vĩnh viễn</string>
     <string name="list_bulk_delete">Xóa</string>
     <string name="list_bulk_destroy_dialog_message">Các địa chỉ này sẽ bị xóa vĩnh viễn và không thể khôi phục.</string>

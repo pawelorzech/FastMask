@@ -399,6 +399,8 @@
     <string name="email_detail_destroy_confirm">完全に削除</string>
     <string name="email_detail_error_destroy">マスクを削除できませんでした</string>
     <string name="email_detail_error_destroy_has_mail">メールを受信したマスクは完全に削除できません。代わりにアーカイブしてください。</string>
+    <string name="email_detail_destroy_archived_has_mail_caption">メールを受信したマスクはアーカイブされたままとなり、完全に削除できません。</string>
+    <string name="email_detail_destroy_offline_caption">オフライン · このマスクを完全に削除するには再接続してください。</string>
     <string name="list_destroyed_snackbar">マスクを完全に削除しました</string>
     <string name="list_bulk_delete">削除</string>
     <string name="list_bulk_destroy_dialog_message">これらのアドレスは完全に削除され、復元できません。</string>

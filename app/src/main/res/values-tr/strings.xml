@@ -410,6 +410,8 @@
     <string name="email_detail_destroy_confirm">Kalıcı olarak sil</string>
     <string name="email_detail_error_destroy">Maske silinemedi</string>
     <string name="email_detail_error_destroy_has_mail">E-posta almış maskeler kalıcı olarak silinemez. Bunun yerine arşivleyin.</string>
+    <string name="email_detail_destroy_archived_has_mail_caption">E-posta almış maskeler arşivlenmiş olarak kalır ve kalıcı olarak silinemez.</string>
+    <string name="email_detail_destroy_offline_caption">Çevrimdışı · Bu maskeyi kalıcı olarak silmek için yeniden bağlanın.</string>
     <string name="list_destroyed_snackbar">Maske kalıcı olarak silindi</string>
     <string name="list_bulk_delete">Sil</string>
     <string name="list_bulk_destroy_dialog_message">Bu adresler kalıcı olarak kaldırılacak ve geri yüklenemeyecek.</string>

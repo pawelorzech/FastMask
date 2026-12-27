@@ -410,6 +410,8 @@
     <string name="email_detail_destroy_confirm">Endgültig löschen</string>
     <string name="email_detail_error_destroy">Maske konnte nicht gelöscht werden</string>
     <string name="email_detail_error_destroy_has_mail">Masken mit empfangenen E-Mails können nicht endgültig gelöscht werden. Archiviere sie stattdessen.</string>
+    <string name="email_detail_destroy_archived_has_mail_caption">Masken mit empfangenen E-Mails bleiben archiviert und können nicht endgültig gelöscht werden.</string>
+    <string name="email_detail_destroy_offline_caption">Offline · Zum endgültigen Löschen dieser Maske wieder verbinden.</string>
     <string name="list_destroyed_snackbar">Maske endgültig gelöscht</string>
     <string name="list_bulk_delete">Löschen</string>
     <string name="list_bulk_destroy_dialog_message">Diese Adressen werden dauerhaft entfernt und können nicht wiederhergestellt werden.</string>

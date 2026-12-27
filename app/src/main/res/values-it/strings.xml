@@ -413,6 +413,8 @@
     <string name="email_detail_destroy_confirm">Elimina definitivamente</string>
     <string name="email_detail_error_destroy">Impossibile eliminare la maschera</string>
     <string name="email_detail_error_destroy_has_mail">Le maschere che hanno ricevuto email non possono essere eliminate definitivamente. Archiviala invece.</string>
+    <string name="email_detail_destroy_archived_has_mail_caption">Le maschere che hanno ricevuto email restano archiviate e non possono essere eliminate definitivamente.</string>
+    <string name="email_detail_destroy_offline_caption">Offline · Riconnettiti per eliminare definitivamente questa maschera.</string>
     <string name="list_destroyed_snackbar">Maschera eliminata definitivamente</string>
     <string name="list_bulk_delete">Elimina</string>
     <string name="list_bulk_destroy_dialog_message">Questi indirizzi verranno rimossi definitivamente e non potranno essere ripristinati.</string>

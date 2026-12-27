@@ -413,6 +413,8 @@
     <string name="email_detail_destroy_confirm">Eliminar permanentemente</string>
     <string name="email_detail_error_destroy">No se pudo eliminar la máscara</string>
     <string name="email_detail_error_destroy_has_mail">Las máscaras que han recibido correo no se pueden eliminar permanentemente. Archívala en su lugar.</string>
+    <string name="email_detail_destroy_archived_has_mail_caption">Las máscaras que han recibido correo permanecen archivadas y no se pueden eliminar permanentemente.</string>
+    <string name="email_detail_destroy_offline_caption">Sin conexión · Vuelve a conectarte para eliminar esta máscara permanentemente.</string>
     <string name="list_destroyed_snackbar">Máscara eliminada permanentemente</string>
     <string name="list_bulk_delete">Eliminar</string>
     <string name="list_bulk_destroy_dialog_message">Estas direcciones se eliminarán permanentemente y no se podrán restaurar.</string>

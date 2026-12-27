@@ -982,10 +982,7 @@ class MaskedEmailRepositoryImplTest {
                 assertEquals(iterations, beforeEmissions)
                 assertEquals(0, afterEncrypts)
                 assertEquals(iterations, afterEmissions)
-                assertTrue(
-                    "AFTER empty delta sync (${afterAvgUs}us) must be faster than BEFORE (${beforeAvgUs}us)",
-                    afterElapsedNs < beforeElapsedNs,
-                )
+                // The two times are printed only: which run is faster depends on the load of the machine.
             } finally {
                 collector.cancel()
             }

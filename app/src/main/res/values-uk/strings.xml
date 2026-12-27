@@ -432,6 +432,8 @@
     <string name="email_detail_destroy_confirm">Видалити назавжди</string>
     <string name="email_detail_error_destroy">Не вдалося видалити маску</string>
     <string name="email_detail_error_destroy_has_mail">Маски, які отримували листи, не можна видалити назавжди. Натомість архівуйте її.</string>
+    <string name="email_detail_destroy_archived_has_mail_caption">Маски, які отримували листи, залишаються в архіві й не можуть бути видалені назавжди.</string>
+    <string name="email_detail_destroy_offline_caption">Офлайн · Підключіться знову, щоб видалити цю маску назавжди.</string>
     <string name="list_destroyed_snackbar">Маску видалено назавжди</string>
     <string name="list_bulk_delete">Видалити</string>
     <string name="list_bulk_destroy_dialog_message">Ці адреси буде видалено назавжди без можливості відновлення.</string>

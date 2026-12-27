@@ -434,6 +434,8 @@
     <string name="email_detail_destroy_confirm">Usuń na stałe</string>
     <string name="email_detail_error_destroy">Nie udało się usunąć maski</string>
     <string name="email_detail_error_destroy_has_mail">Maski, na które dotarły wiadomości, nie mogą zostać trwale usunięte. Zamiast tego zarchiwizuj ją.</string>
+    <string name="email_detail_destroy_archived_has_mail_caption">Maski, na które dotarły wiadomości, pozostają zarchiwizowane i nie mogą zostać trwale usunięte.</string>
+    <string name="email_detail_destroy_offline_caption">Offline · Połącz ponownie, aby trwale usunąć tę maskę.</string>
     <string name="list_destroyed_snackbar">Maska usunięta na stałe</string>
     <string name="list_bulk_delete">Usuń</string>
     <string name="list_bulk_destroy_dialog_message">Te adresy zostaną trwale usunięte i nie będzie można ich przywrócić.</string>
