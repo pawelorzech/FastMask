@@ -1429,21 +1429,30 @@ class SessionRepositoryImplTest {
         // Initial sign-in from signed-out cancels any stale notifications.
         assertTrue(repository.signIn("token-a-1").isSuccess)
         verify(exactly = 1) { quickMaskNotificationCleaner.cancelAll() }
+        val genA = repository.accountGenerationFlow.value
+        assertEquals(repository.accountGeneration, genA)
 
-        // Same-account token rotation must preserve active notifications.
+        // Same-account token rotation must preserve active notifications and generation.
         assertTrue(repository.signIn("token-a-2").isSuccess)
         verify(exactly = 1) { quickMaskNotificationCleaner.cancelAll() }
+        assertEquals(genA, repository.accountGenerationFlow.value)
 
-        // Switching to Account B cancels Account A's notifications.
+        // Switching to Account B cancels Account A's notifications and advances generationFlow.
         assertTrue(repository.signIn("token-b-1").isSuccess)
         verify(exactly = 2) { quickMaskNotificationCleaner.cancelAll() }
+        val genB = repository.accountGenerationFlow.value
+        assertTrue(genB > genA)
+        assertEquals(repository.accountGeneration, genB)
 
-        // Entering demo mode cancels active notifications.
+        // Entering demo mode cancels active notifications and advances generationFlow.
         repository.enterDemo()
         verify(exactly = 3) { quickMaskNotificationCleaner.cancelAll() }
+        val genDemo = repository.accountGenerationFlow.value
+        assertTrue(genDemo > genB)
 
-        // Explicit sign-out cancels active notifications.
+        // Explicit sign-out cancels active notifications and advances generationFlow.
         repository.signOut()
         verify(exactly = 4) { quickMaskNotificationCleaner.cancelAll() }
+        assertTrue(repository.accountGenerationFlow.value > genDemo)
     }
 }

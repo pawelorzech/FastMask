@@ -60,10 +60,12 @@ sealed interface QuickMaskPostUnlockState {
         val id: String,
         val email: String,
         val deliveryId: Long,
+        val accountGeneration: Long = 0L,
     ) : QuickMaskPostUnlockState
     data class Failed(
         @param:StringRes val messageRes: Int,
         val deliveryId: Long,
+        val accountGeneration: Long? = null,
     ) : QuickMaskPostUnlockState
 }
 
@@ -133,8 +135,87 @@ class QuickMaskRunner internal constructor(
     private val _postUnlockState = MutableStateFlow<QuickMaskPostUnlockState>(QuickMaskPostUnlockState.Idle)
     val postUnlockState: StateFlow<QuickMaskPostUnlockState> = _postUnlockState.asStateFlow()
 
-    fun consumePostUnlockState(state: QuickMaskPostUnlockState) {
-        _postUnlockState.compareAndSet(state, QuickMaskPostUnlockState.Idle)
+    /**
+     * Returns [state] only if it belongs to the active [Session.ACCOUNT] at
+     * [accountGeneration] (and still matches the live [sessionRepository] snapshot
+     * when wired); otherwise returns [QuickMaskPostUnlockState.Idle] so an already
+     * published Account A state can never be rendered or replayed in Account B,
+     * demo mode, or signed-out UI.
+     */
+    fun visiblePostUnlockState(
+        state: QuickMaskPostUnlockState = _postUnlockState.value,
+        session: Session,
+        accountGeneration: Long,
+    ): QuickMaskPostUnlockState =
+        if (isPostUnlockStateValidFor(state, session, accountGeneration)) {
+            state
+        } else {
+            QuickMaskPostUnlockState.Idle
+        }
+
+    /**
+     * Clears [state] from [postUnlockState] if it no longer belongs to the active
+     * [session] / [accountGeneration], preventing stale published states from
+     * lingering in memory or replaying on later recompositions.
+     */
+    fun discardStalePostUnlockState(
+        state: QuickMaskPostUnlockState = _postUnlockState.value,
+        session: Session,
+        accountGeneration: Long,
+    ): Boolean {
+        if (state == QuickMaskPostUnlockState.Idle || state == QuickMaskPostUnlockState.Creating) {
+            return false
+        }
+        if (isPostUnlockStateValidFor(state, session, accountGeneration)) {
+            return false
+        }
+        return _postUnlockState.compareAndSet(state, QuickMaskPostUnlockState.Idle)
+    }
+
+    /**
+     * Atomically consumes [state] (resetting [postUnlockState] to [QuickMaskPostUnlockState.Idle])
+     * and returns `true` only when [state] was still active AND still belongs to the
+     * currently active account generation. Stale states are still cleared to `Idle`
+     * (so they cannot replay) while returning `false` so callers do not surface them.
+     */
+    fun consumePostUnlockState(state: QuickMaskPostUnlockState): Boolean {
+        if (state == QuickMaskPostUnlockState.Idle || state == QuickMaskPostUnlockState.Creating) {
+            return false
+        }
+        if (!_postUnlockState.compareAndSet(state, QuickMaskPostUnlockState.Idle)) {
+            return false
+        }
+        val repo = sessionRepository ?: return true
+        return isPostUnlockStateValidFor(
+            state = state,
+            session = repo.session.value,
+            accountGeneration = repo.accountGeneration,
+        )
+    }
+
+    private fun isPostUnlockStateValidFor(
+        state: QuickMaskPostUnlockState,
+        session: Session,
+        accountGeneration: Long,
+    ): Boolean {
+        val liveSession = sessionRepository?.session?.value ?: session
+        val liveGeneration = sessionRepository?.accountGeneration ?: accountGeneration
+        return when (state) {
+            QuickMaskPostUnlockState.Idle -> true
+            QuickMaskPostUnlockState.Creating ->
+                session == Session.ACCOUNT && liveSession == Session.ACCOUNT
+            is QuickMaskPostUnlockState.Created ->
+                session == Session.ACCOUNT &&
+                    liveSession == Session.ACCOUNT &&
+                    state.accountGeneration == accountGeneration &&
+                    state.accountGeneration == liveGeneration
+            is QuickMaskPostUnlockState.Failed ->
+                session == Session.ACCOUNT &&
+                    liveSession == Session.ACCOUNT &&
+                    (state.accountGeneration == null ||
+                        (state.accountGeneration == accountGeneration &&
+                            state.accountGeneration == liveGeneration))
+        }
     }
 
     /**
@@ -261,7 +342,7 @@ class QuickMaskRunner internal constructor(
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (throwable: Throwable) {
-                    QuickMaskResult.Failed(cause = throwable)
+                    QuickMaskResult.Failed(cause = throwable, accountGeneration = null)
                 }
 
                 clearProgress()
@@ -282,7 +363,9 @@ class QuickMaskRunner internal constructor(
                     }
                     is QuickMaskResult.Failed -> {
                         if (result.cause !is StaleAccountException) {
-                            notifyFailure(result.cause)
+                            runIfCurrentAccount(result.accountGeneration) {
+                                notifyFailure(result.cause)
+                            }
                         }
                     }
                 }
@@ -300,17 +383,11 @@ class QuickMaskRunner internal constructor(
             var settled = false
             try {
                 val result = runSuspendCatching { quickMaskCreator.createAfterUnlock() }
-                    .getOrElse { throwable -> QuickMaskResult.Failed(cause = throwable) }
+                    .getOrElse { throwable -> QuickMaskResult.Failed(cause = throwable, accountGeneration = null) }
 
                 when (result) {
                     is QuickMaskResult.Created -> {
-                        if (deliverCreated(result)) {
-                            _postUnlockState.value = QuickMaskPostUnlockState.Created(
-                                id = result.id,
-                                email = result.email,
-                                deliveryId = nextPostUnlockDeliveryId.incrementAndGet(),
-                            )
-                        } else {
+                        if (!deliverCreated(result, publishPostUnlockState = true)) {
                             _postUnlockState.compareAndSet(
                                 QuickMaskPostUnlockState.Creating,
                                 QuickMaskPostUnlockState.Idle,
@@ -334,11 +411,20 @@ class QuickMaskRunner internal constructor(
                                 QuickMaskPostUnlockState.Idle,
                             )
                         } else {
-                            val messageRes = notifyFailure(result.cause)
-                            _postUnlockState.value = QuickMaskPostUnlockState.Failed(
-                                messageRes = messageRes,
-                                deliveryId = nextPostUnlockDeliveryId.incrementAndGet(),
-                            )
+                            val published = runIfCurrentAccount(result.accountGeneration) {
+                                val messageRes = notifyFailure(result.cause)
+                                _postUnlockState.value = QuickMaskPostUnlockState.Failed(
+                                    messageRes = messageRes,
+                                    deliveryId = nextPostUnlockDeliveryId.incrementAndGet(),
+                                    accountGeneration = result.accountGeneration,
+                                )
+                            }
+                            if (!published) {
+                                _postUnlockState.compareAndSet(
+                                    QuickMaskPostUnlockState.Creating,
+                                    QuickMaskPostUnlockState.Idle,
+                                )
+                            }
                         }
                         settled = true
                     }
@@ -374,7 +460,10 @@ class QuickMaskRunner internal constructor(
         return runQueued
     }
 
-    private suspend fun deliverCreated(result: QuickMaskResult.Created): Boolean {
+    private suspend fun deliverCreated(
+        result: QuickMaskResult.Created,
+        publishPostUnlockState: Boolean = false,
+    ): Boolean {
         val allowBackgroundActions = !isAppLockEnabledFailClosed()
         var posted = false
         val delivered = runIfCurrentAccount(result.accountGeneration) {
@@ -393,6 +482,14 @@ class QuickMaskRunner internal constructor(
                 accountGeneration = result.accountGeneration,
                 allowBackgroundActions = allowBackgroundActions,
             )
+            if (publishPostUnlockState) {
+                _postUnlockState.value = QuickMaskPostUnlockState.Created(
+                    id = result.id,
+                    email = result.email,
+                    deliveryId = nextPostUnlockDeliveryId.incrementAndGet(),
+                    accountGeneration = result.accountGeneration,
+                )
+            }
         }
         if (!delivered) {
             return false

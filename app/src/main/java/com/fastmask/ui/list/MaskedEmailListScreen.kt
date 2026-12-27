@@ -74,7 +74,7 @@ fun MaskedEmailListScreen(
     pendingResult: ListResult? = null,
     onResultConsumed: (ListResult) -> Unit = {},
     quickMaskPostUnlockState: QuickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
-    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit = {},
+    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Boolean = { true },
     selectedEmailId: String? = null,
     inPane: Boolean = false,
     onNavigateToCreateForQuery: ((String) -> Unit)? = null,

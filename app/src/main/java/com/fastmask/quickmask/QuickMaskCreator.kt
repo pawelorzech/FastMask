@@ -28,7 +28,10 @@ sealed interface QuickMaskResult {
     /** Biometric app lock is armed — the tile must not be a way around it. */
     data object LockRequired : QuickMaskResult
 
-    data class Failed(val cause: Throwable) : QuickMaskResult
+    data class Failed(
+        val cause: Throwable,
+        val accountGeneration: Long? = 0L,
+    ) : QuickMaskResult
 }
 
 class QuickMaskCreator @Inject constructor(
@@ -83,7 +86,12 @@ class QuickMaskCreator @Inject constructor(
                     accountGeneration = accountGeneration,
                 )
             },
-            onFailure = { error -> QuickMaskResult.Failed(cause = error) }
+            onFailure = { error ->
+                QuickMaskResult.Failed(
+                    cause = error,
+                    accountGeneration = accountGeneration,
+                )
+            }
         )
     }
 

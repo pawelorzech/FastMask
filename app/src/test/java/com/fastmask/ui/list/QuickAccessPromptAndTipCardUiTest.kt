@@ -170,7 +170,7 @@ class QuickAccessPromptAndTipCardUiTest {
                     pendingResult = pendingResult,
                     onResultConsumed = { pendingResult = null },
                     quickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
-                    onQuickMaskPostUnlockStateConsumed = {},
+                    onQuickMaskPostUnlockStateConsumed = { true },
                     onNavigateToQuickAccess = { quickAccessTapped = true },
                     onRandomCreated = null,
                     onMaskArchived = null,

@@ -150,7 +150,7 @@ fun FastMaskNavHost(
     startDestination: String,
     modifier: Modifier = Modifier,
     quickMaskPostUnlockState: QuickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
-    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit = {},
+    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Boolean = { true },
 ) {
     val specs = rememberNavMotionSpecs()
     val layerRoles = remember { mutableMapOf<String, TransitionLayerRole>() }

@@ -52,7 +52,7 @@ internal fun rememberListSnackbarCoordinator(
     pendingResult: ListResult?,
     onResultConsumed: (ListResult) -> Unit,
     quickMaskPostUnlockState: QuickMaskPostUnlockState,
-    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit,
+    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Boolean,
     onNavigateToQuickAccess: () -> Unit,
     onRandomCreated: ((id: String, email: String) -> Unit)?,
     onMaskArchived: ((id: String) -> Unit)?,
@@ -221,20 +221,22 @@ internal fun rememberListSnackbarCoordinator(
             QuickMaskPostUnlockState.Idle,
             QuickMaskPostUnlockState.Creating -> Unit
             is QuickMaskPostUnlockState.Created -> {
-                announceCreated(state.email)
-                if (state.id.isNotBlank()) {
-                    currentOnRandomCreated?.invoke(state.id, state.email)
+                if (currentOnQuickMaskPostUnlockStateConsumed(state)) {
+                    announceCreated(state.email)
+                    if (state.id.isNotBlank()) {
+                        currentOnRandomCreated?.invoke(state.id, state.email)
+                    }
                 }
-                currentOnQuickMaskPostUnlockStateConsumed(state)
             }
             is QuickMaskPostUnlockState.Failed -> {
-                scope.launch {
-                    snackbarHostState.showSnackbar(
-                        message = resources.getString(state.messageRes),
-                        duration = SnackbarDuration.Short,
-                    )
+                if (currentOnQuickMaskPostUnlockStateConsumed(state)) {
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            message = resources.getString(state.messageRes),
+                            duration = SnackbarDuration.Short,
+                        )
+                    }
                 }
-                currentOnQuickMaskPostUnlockStateConsumed(state)
             }
         }
     }

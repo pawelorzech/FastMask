@@ -100,7 +100,7 @@ fun MasksWorkspace(
     externalPendingCreate: PendingWorkspaceCreate? = null,
     onExternalCreateConsumed: (PendingWorkspaceCreate) -> Unit = {},
     quickMaskPostUnlockState: QuickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
-    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit = {},
+    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Boolean = { true },
     workspaceViewModel: WorkspaceViewModel = hiltViewModel(),
     listViewModel: MaskedEmailListViewModel = hiltViewModel(),
     createViewModel: CreateMaskedEmailViewModel = hiltViewModel(key = "ws_create"),
