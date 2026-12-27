@@ -19,9 +19,11 @@ import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.RestoreMode
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.SortDirection
 import com.fastmask.domain.model.SwipeAction
+import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.LanguageSetting
 import com.fastmask.testutil.FakeAppLockSetting
@@ -36,6 +38,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -171,7 +174,9 @@ class SettingsBackupRepositoryImplTest {
             val source = createHarness(dispatcher, token = token, appLockEnabled = true)
 
             source.settingsDataStore.setAccent(Accent.PLUM)
+            source.settingsDataStore.setThemeMode(ThemeMode.DARK)
             source.settingsDataStore.setSort(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.DESCENDING))
+            source.settingsDataStore.setRowTapAction(RowTapAction.COPY_EMAIL)
             source.settingsDataStore.setSwipeStartToEnd(SwipeAction.PIN_UNPIN)
             source.settingsDataStore.setSwipeEndToStart(SwipeAction.NONE)
             source.settingsDataStore.setShowAddresses(true)
@@ -203,7 +208,9 @@ class SettingsBackupRepositoryImplTest {
             assertEquals(BackupRestoreResult.Restored, restoreResult)
 
             assertEquals(Accent.PLUM, target.settingsDataStore.accent.first())
+            assertEquals(ThemeMode.DARK, target.settingsDataStore.themeMode.first())
             assertEquals(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.DESCENDING), target.settingsDataStore.sort.first())
+            assertEquals(RowTapAction.COPY_EMAIL, target.settingsDataStore.rowTapAction.first())
             assertEquals(SwipeAction.PIN_UNPIN, target.settingsDataStore.swipeStartToEnd.first())
             assertEquals(SwipeAction.NONE, target.settingsDataStore.swipeEndToStart.first())
             assertEquals(true, target.settingsDataStore.showAddresses.first())
@@ -613,7 +620,9 @@ class SettingsBackupRepositoryImplTest {
         val ownerHash = token.sha256Hex()
         val source = createHarness(dispatcher, token = token)
         source.settingsDataStore.setAccent(Accent.PLUM)
+        source.settingsDataStore.setThemeMode(ThemeMode.DARK)
         source.settingsDataStore.setSort(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.DESCENDING))
+        source.settingsDataStore.setRowTapAction(RowTapAction.COPY_EMAIL)
         source.settingsDataStore.setSwipeStartToEnd(SwipeAction.PIN_UNPIN)
         source.settingsDataStore.setSwipeEndToStart(SwipeAction.NONE)
         source.settingsDataStore.setShowAddresses(true)
@@ -624,7 +633,9 @@ class SettingsBackupRepositoryImplTest {
 
         val target = createHarness(dispatcher, token = token)
         target.settingsDataStore.setAccent(Accent.AMBER)
+        target.settingsDataStore.setThemeMode(ThemeMode.LIGHT)
         target.settingsDataStore.setSort(MaskSort.DEFAULT)
+        target.settingsDataStore.setRowTapAction(RowTapAction.OPEN_DETAILS)
         target.settingsDataStore.setSwipeStartToEnd(SwipeAction.DEFAULT_START_TO_END)
         target.settingsDataStore.setSwipeEndToStart(SwipeAction.DEFAULT_END_TO_START)
         target.settingsDataStore.setShowAddresses(false)
@@ -658,7 +669,9 @@ class SettingsBackupRepositoryImplTest {
         // 1 edit for the batched restore write + 1 edit for the batched rollback write.
         assertEquals(2, target.settingsCounter.editCount)
         assertEquals(Accent.AMBER, target.settingsDataStore.accent.first())
+        assertEquals(ThemeMode.LIGHT, target.settingsDataStore.themeMode.first())
         assertEquals(MaskSort.DEFAULT, target.settingsDataStore.sort.first())
+        assertEquals(RowTapAction.OPEN_DETAILS, target.settingsDataStore.rowTapAction.first())
         assertEquals(SwipeAction.DEFAULT_START_TO_END, target.settingsDataStore.swipeStartToEnd.first())
         assertEquals(SwipeAction.DEFAULT_END_TO_START, target.settingsDataStore.swipeEndToStart.first())
         assertFalse(target.settingsDataStore.showAddresses.first())
@@ -769,4 +782,57 @@ class SettingsBackupRepositoryImplTest {
         sortJob.cancel()
         quickMaskJob.cancel()
     }
+
+    @Test
+    fun `legacy v1 backup without theme_mode or row_tap_action decodes cleanly reports 8 preferences and preserves local values`() =
+        runTest {
+            val dispatcher = StandardTestDispatcher(testScheduler)
+            val token = "fmu1-legacy-v1-token"
+            val accountId = "u-legacy-v1"
+            val accountHash = accountId.sha256Hex()
+            val legacyJson = """
+                {
+                  "version": 1,
+                  "created_at_epoch_ms": 1798099200000,
+                  "preferences": {
+                    "accent": "PLUM",
+                    "sort_field": "SITE_DOMAIN",
+                    "sort_direction": "DESCENDING",
+                    "swipe_start_to_end": "PIN_UNPIN",
+                    "swipe_end_to_start": "NONE",
+                    "widget_show_addresses": true,
+                    "watch_check_interval": "ONE_HOUR",
+                    "language_code": "pl"
+                  },
+                  "pinned_masks": {
+                    "owner_hash": "$accountHash",
+                    "pinned_ids": ["mask-legacy"]
+                  },
+                  "watched_masks": {
+                    "owner_hash": "$accountHash",
+                    "watermarks": {}
+                  }
+                }
+            """.trimIndent()
+            val crypto = SettingsBackupCrypto(defaultIterations = SettingsBackupCrypto.MIN_KDF_ITERATIONS)
+            val encrypted = crypto.encrypt(legacyJson.toByteArray(Charsets.UTF_8), "legacy-passphrase".toCharArray())
+
+            val target = createHarness(dispatcher, token = token, accountId = accountId)
+            target.settingsDataStore.setThemeMode(ThemeMode.DARK)
+            target.settingsDataStore.setRowTapAction(RowTapAction.COPY_EMAIL)
+
+            val decryptResult = target.repo.decryptBackup(encrypted, "legacy-passphrase".toCharArray())
+            assertTrue(decryptResult is BackupDecryptResult.Success)
+            val backup = (decryptResult as BackupDecryptResult.Success).backup
+
+            assertEquals(8, backup.summary.preferencesCount)
+            assertNull(backup.preferences.themeMode)
+            assertNull(backup.preferences.rowTapAction)
+
+            assertEquals(BackupRestoreResult.Restored, target.repo.applyRestore(backup, RestoreMode.REPLACE))
+            assertEquals(Accent.PLUM, target.settingsDataStore.accent.first())
+            assertEquals(Language.POLISH, target.languageSetting.language.first())
+            assertEquals(ThemeMode.DARK, target.settingsDataStore.themeMode.first())
+            assertEquals(RowTapAction.COPY_EMAIL, target.settingsDataStore.rowTapAction.first())
+        }
 }

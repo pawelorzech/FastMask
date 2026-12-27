@@ -91,10 +91,11 @@ fun SettingsScreen(
         if (uri == null) {
             viewModel.onAction(SettingsAction.BackupDestinationCancelled)
         } else {
+            val appContext = context.applicationContext
             viewModel.onAction(
                 SettingsAction.BackupDestinationSelected(
-                    discard = { onlyIfEmpty -> deleteBackupDocument(context, uri, onlyIfEmpty) },
-                    writeBytes = { bytes -> writeBackupBytesToUri(context, uri, bytes) },
+                    discard = { onlyIfEmpty -> deleteBackupDocument(appContext, uri, onlyIfEmpty) },
+                    writeBytes = { bytes -> writeBackupBytesToUri(appContext, uri, bytes) },
                 ),
             )
         }
@@ -104,14 +105,10 @@ fun SettingsScreen(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) {
-            scope.launch {
-                val loaded = readBackupFromUri(context, uri)
-                if (loaded != null) {
-                    viewModel.onAction(SettingsAction.RestoreFileLoaded(loaded.first, loaded.second))
-                } else {
-                    viewModel.onAction(SettingsAction.RestoreFileReadFailed)
-                }
-            }
+            val appContext = context.applicationContext
+            viewModel.onAction(
+                SettingsAction.RestoreFileSelected { readBackupFromUri(appContext, uri) },
+            )
         }
     }
 

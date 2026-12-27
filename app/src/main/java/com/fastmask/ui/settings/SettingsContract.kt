@@ -118,6 +118,7 @@ sealed interface SettingsAction {
     ) : SettingsAction
     data object BackupDestinationCancelled : SettingsAction
     data object RequestRestore : SettingsAction
+    data class RestoreFileSelected(val readFile: suspend () -> Pair<String, ByteArray>?) : SettingsAction
     data class RestoreFileLoaded(val fileName: String, val bytes: ByteArray) : SettingsAction
     data object RestoreFileReadFailed : SettingsAction
     data object DismissRestorePassphraseDialog : SettingsAction

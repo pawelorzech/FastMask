@@ -24,18 +24,21 @@ internal data class SettingsBackupPayload(
 
         /**
          * Number of portable preference fields carried by [SettingsBackupPreferences]:
-         * accent, sort field, sort direction, swipe start-to-end, swipe end-to-start,
-         * widget show-addresses, watch check interval, and app language.
+         * accent, theme mode, sort field, sort direction, row tap action,
+         * swipe start-to-end, swipe end-to-start, widget show-addresses,
+         * watch check interval, and app language.
          */
-        const val PORTABLE_PREFERENCES_COUNT = 8
+        const val PORTABLE_PREFERENCES_COUNT = 10
     }
 }
 
 @Serializable
 internal data class SettingsBackupPreferences(
     @SerialName("accent") val accent: String,
+    @SerialName("theme_mode") val themeMode: String? = null,
     @SerialName("sort_field") val sortField: String,
     @SerialName("sort_direction") val sortDirection: String,
+    @SerialName("row_tap_action") val rowTapAction: String? = null,
     @SerialName("swipe_start_to_end") val swipeStartToEnd: String,
     @SerialName("swipe_end_to_start") val swipeEndToStart: String,
     @SerialName("widget_show_addresses") val widgetShowAddresses: Boolean,

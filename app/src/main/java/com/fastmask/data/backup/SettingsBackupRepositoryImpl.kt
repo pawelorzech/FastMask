@@ -18,8 +18,10 @@ import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.PortableSettingsSnapshot
 import com.fastmask.domain.model.RestoreMode
+import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.SwipeAction
+import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.ACCOUNT_OWNER_PREFIX
 import com.fastmask.domain.repository.AppLockSetting
@@ -110,8 +112,10 @@ class SettingsBackupRepositoryImpl internal constructor(
                             createdAtEpochMs = nowEpochMs(),
                             preferences = SettingsBackupPreferences(
                                 accent = settings.accent.name,
+                                themeMode = settings.themeMode.name,
                                 sortField = settings.sort.field.name,
                                 sortDirection = settings.sort.direction.name,
+                                rowTapAction = settings.rowTapAction.name,
                                 swipeStartToEnd = settings.swipeStartToEnd.name,
                                 swipeEndToStart = settings.swipeEndToStart.name,
                                 widgetShowAddresses = settings.widgetShowAddresses,
@@ -211,6 +215,8 @@ class SettingsBackupRepositoryImpl internal constructor(
                 widgetShowAddresses = payload.preferences.widgetShowAddresses,
                 watchCheckInterval = WatchInterval.fromName(payload.preferences.watchCheckInterval),
                 language = Language.fromCode(payload.preferences.languageCode),
+                themeMode = payload.preferences.themeMode?.let(ThemeMode::fromName),
+                rowTapAction = payload.preferences.rowTapAction?.let(RowTapAction::fromName),
             )
 
             val pinnedIds = payload.pinnedMasks.pinnedIds
@@ -219,11 +225,12 @@ class SettingsBackupRepositoryImpl internal constructor(
             val watchedWatermarks = payload.watchedMasks.watermarks
                 .filterKeys { it.isNotBlank() }
 
+            val omittedOptionalPrefs = listOf(prefs.themeMode, prefs.rowTapAction).count { it == null }
             val summary = BackupSummary(
                 createdAtEpochMs = payload.createdAtEpochMs,
                 pinnedCount = pinnedIds.size,
                 watchedCount = watchedWatermarks.size,
-                preferencesCount = SettingsBackupPayload.PORTABLE_PREFERENCES_COUNT,
+                preferencesCount = SettingsBackupPayload.PORTABLE_PREFERENCES_COUNT - omittedOptionalPrefs,
                 isDifferentAccount = isDifferentAccount,
             )
 
@@ -319,6 +326,8 @@ class SettingsBackupRepositoryImpl internal constructor(
                                 } else {
                                     null
                                 },
+                                themeMode = if (prefs.themeMode != null) oldSettings.themeMode else null,
+                                rowTapAction = if (prefs.rowTapAction != null) oldSettings.rowTapAction else null,
                             )
                         }
                         settingsDataStore.applyBackupSnapshot(
@@ -328,6 +337,8 @@ class SettingsBackupRepositoryImpl internal constructor(
                             swipeEndToStart = prefs.swipeEndToStart,
                             watchCheckInterval = prefs.watchCheckInterval,
                             widgetShowAddresses = effectiveShowAddresses,
+                            themeMode = prefs.themeMode,
+                            rowTapAction = prefs.rowTapAction,
                         )
 
                         // Mail that arrived before this restore is old news: a watch new to this
