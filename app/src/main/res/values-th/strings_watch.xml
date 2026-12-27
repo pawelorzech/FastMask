@@ -3,6 +3,7 @@
     <string name="filter_watched">ที่ติดตาม</string>
     <string name="action_watch">ติดตาม</string>
     <string name="action_watching">กำลังติดตาม</string>
+    <string name="action_stop_watching">หยุดติดตาม</string>
     <string name="watch_detail_cadence_caption">ตรวจสอบทุก %1$s ในพื้นหลัง · เปลี่ยนในการตั้งค่า</string>
     <string name="watch_interval_15m">15 นาที</string>
     <string name="watch_interval_30m">30 นาที</string>

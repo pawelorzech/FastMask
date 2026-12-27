@@ -3,6 +3,7 @@
     <string name="filter_watched">監視中</string>
     <string name="action_watch">監視する</string>
     <string name="action_watching">監視中</string>
+    <string name="action_stop_watching">監視を停止</string>
     <string name="watch_detail_cadence_caption">バックグラウンドで %1$s ごとに確認 · 設定で変更</string>
     <string name="watch_interval_15m">15 分</string>
     <string name="watch_interval_30m">30 分</string>

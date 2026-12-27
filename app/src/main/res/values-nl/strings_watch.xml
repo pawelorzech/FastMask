@@ -3,6 +3,7 @@
     <string name="filter_watched">Gevolgd</string>
     <string name="action_watch">Volgen</string>
     <string name="action_watching">Gevolgd</string>
+    <string name="action_stop_watching">Stoppen met volgen</string>
     <string name="watch_detail_cadence_caption">Controleert elke %1$s op de achtergrond · Wijzigen in Instellingen</string>
     <string name="watch_interval_15m">15 minuten</string>
     <string name="watch_interval_30m">30 minuten</string>

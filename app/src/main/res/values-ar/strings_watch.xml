@@ -3,6 +3,7 @@
     <string name="filter_watched">مُراقَبة</string>
     <string name="action_watch">مراقبة</string>
     <string name="action_watching">تتم المراقبة</string>
+    <string name="action_stop_watching">إيقاف المراقبة</string>
     <string name="watch_detail_cadence_caption">الفحص كل %1$s في الخلفية · التغيير في الإعدادات</string>
     <string name="watch_interval_15m">15 دقيقة</string>
     <string name="watch_interval_30m">30 دقيقة</string>

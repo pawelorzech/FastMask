@@ -3,6 +3,7 @@
     <string name="filter_watched">İzlenen</string>
     <string name="action_watch">İzle</string>
     <string name="action_watching">İzleniyor</string>
+    <string name="action_stop_watching">İzlemeyi durdur</string>
     <string name="watch_detail_cadence_caption">Arka planda her %1$s kontrol edilir · Ayarlardan değiştirin</string>
     <string name="watch_interval_15m">15 dakika</string>
     <string name="watch_interval_30m">30 dakika</string>
