@@ -2,7 +2,6 @@
 <resources>
     <string name="filter_watched">Beobachtet</string>
     <string name="action_watch">Beobachten</string>
-    <string name="action_watching">Beobachtet</string>
     <string name="action_stop_watching">Nicht mehr beobachten</string>
     <string name="watch_detail_cadence_caption">Prüft alle %1$s im Hintergrund · In Einstellungen ändern</string>
     <string name="watch_interval_15m">15 Minuten</string>

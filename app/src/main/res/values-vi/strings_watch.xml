@@ -2,7 +2,6 @@
 <resources>
     <string name="filter_watched">Đang theo dõi</string>
     <string name="action_watch">Theo dõi</string>
-    <string name="action_watching">Đang theo dõi</string>
     <string name="action_stop_watching">Ngừng theo dõi</string>
     <string name="watch_detail_cadence_caption">Kiểm tra mỗi %1$s trong nền · Thay đổi trong Cài đặt</string>
     <string name="watch_interval_15m">15 phút</string>

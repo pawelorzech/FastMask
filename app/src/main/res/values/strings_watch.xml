@@ -2,7 +2,6 @@
 <resources>
     <string name="filter_watched">Watched</string>
     <string name="action_watch">Watch</string>
-    <string name="action_watching">Watching</string>
     <string name="action_stop_watching">Stop watching</string>
     <string name="watch_detail_cadence_caption">Checking every %1$s in background · Change in Settings</string>
     <string name="watch_detail_notifications_paused_caption">Watch alerts paused · Notifications off · Tap to enable</string>

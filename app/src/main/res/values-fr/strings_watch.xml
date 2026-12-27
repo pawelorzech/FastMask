@@ -2,7 +2,6 @@
 <resources>
     <string name="filter_watched">Suivis</string>
     <string name="action_watch">Suivre</string>
-    <string name="action_watching">Suivi</string>
     <string name="action_stop_watching">Ne plus suivre</string>
     <string name="watch_detail_cadence_caption">Vérification toutes les %1$s en arrière-plan · Modifier dans Réglages</string>
     <string name="watch_interval_15m">15 minutes</string>

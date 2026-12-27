@@ -2,7 +2,6 @@
 <resources>
     <string name="filter_watched">নজরদারিতে</string>
     <string name="action_watch">নজর রাখুন</string>
-    <string name="action_watching">নজর রাখা হচ্ছে</string>
     <string name="action_stop_watching">নজর রাখা বন্ধ করুন</string>
     <string name="watch_detail_cadence_caption">প্রতি %1$s পর ব্যাকগ্রাউন্ডে যাচাই করা হচ্ছে · সেটিংসে পরিবর্তন করুন</string>
     <string name="watch_interval_15m">15 মিনিট</string>

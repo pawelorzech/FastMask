@@ -2,7 +2,6 @@
 <resources>
     <string name="filter_watched">관심</string>
     <string name="action_watch">주시</string>
-    <string name="action_watching">주시 중</string>
     <string name="action_stop_watching">주시 중지</string>
     <string name="watch_detail_cadence_caption">백그라운드에서 %1$s마다 확인 · 설정에서 변경</string>
     <string name="watch_interval_15m">15분</string>

@@ -2,7 +2,6 @@
 <resources>
     <string name="filter_watched">निगरानी में</string>
     <string name="action_watch">निगरानी करें</string>
-    <string name="action_watching">निगरानी चालू</string>
     <string name="action_stop_watching">निगरानी बंद करें</string>
     <string name="watch_detail_cadence_caption">बैकग्राउंड में हर %1$s में जाँच · सेटिंग्स में बदलें</string>
     <string name="watch_interval_15m">15 मिनट</string>

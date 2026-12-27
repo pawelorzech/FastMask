@@ -2,7 +2,6 @@
 <resources>
     <string name="filter_watched">Dipantau</string>
     <string name="action_watch">Pantau</string>
-    <string name="action_watching">Memantau</string>
     <string name="action_stop_watching">Berhenti memantau</string>
     <string name="watch_detail_cadence_caption">Memeriksa setiap %1$s di latar belakang · Ubah di Setelan</string>
     <string name="watch_interval_15m">15 menit</string>

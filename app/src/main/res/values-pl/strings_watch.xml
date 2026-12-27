@@ -2,7 +2,6 @@
 <resources>
     <string name="filter_watched">Obserwowane</string>
     <string name="action_watch">Obserwuj</string>
-    <string name="action_watching">Obserwowana</string>
     <string name="action_stop_watching">Przestań obserwować</string>
     <string name="watch_detail_cadence_caption">Sprawdzanie co %1$s w tle · Zmień w Ustawieniach</string>
     <string name="watch_interval_15m">15 minut</string>

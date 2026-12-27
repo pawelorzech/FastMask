@@ -2,7 +2,6 @@
 <resources>
     <string name="filter_watched">Monitorati</string>
     <string name="action_watch">Monitora</string>
-    <string name="action_watching">Monitorato</string>
     <string name="action_stop_watching">Smetti di monitorare</string>
     <string name="watch_detail_cadence_caption">Controllo ogni %1$s in background · Modifica in Impostazioni</string>
     <string name="watch_interval_15m">15 minuti</string>

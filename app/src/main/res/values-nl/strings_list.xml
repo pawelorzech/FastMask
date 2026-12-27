@@ -30,8 +30,6 @@
     <string name="email_list_no_pinned_body">Zet maskers vast via het rijmenu of het detailscherm om ze bovenaan te houden.</string>
     <string name="list_hygiene_title">Maskerhygiëne</string>
     <string name="list_hygiene_action_description">Maskerhygiëne controleren</string>
-    <string name="list_hygiene_action_state_findings">%1$d items om te bekijken</string>
-    <string name="list_hygiene_action_state_clean">Geen problemen gevonden</string>
     <string name="list_hygiene_bucket_pending">In afwachting</string>
     <string name="list_hygiene_bucket_unlabeled">Zonder label</string>
     <string name="list_hygiene_bucket_duplicates">Duplicaten</string>

@@ -3,6 +3,7 @@ package com.fastmask.ui.list
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.scaleIn
@@ -511,6 +512,8 @@ internal fun MaskRow(
                                     isPending = isPending,
                                     openDetailsLabel = openDetailsLabel,
                                     onOpen = onOpen,
+                                    selectLabel = selectLabel,
+                                    onSelect = onLongClick,
                                     onCopy = onCopy,
                                     presentActionLabel = presentActionLabel,
                                     onPresent = onPresent,
@@ -575,6 +578,8 @@ internal fun MaskRow(
             isPending = isPending,
             openDetailsLabel = openDetailsLabel,
             onOpen = onOpen,
+            selectLabel = selectLabel,
+            onSelect = onLongClick,
             onCopy = onCopy,
             presentActionLabel = presentActionLabel,
             onPresent = onPresent,
@@ -598,6 +603,8 @@ private fun MaskRowContextMenu(
     isPending: Boolean,
     openDetailsLabel: String,
     onOpen: (MaskedEmail) -> Unit,
+    selectLabel: String,
+    onSelect: ((MaskedEmail) -> Unit)?,
     onCopy: (MaskedEmail) -> Boolean,
     presentActionLabel: String?,
     onPresent: ((MaskedEmail) -> Unit)?,
@@ -620,6 +627,17 @@ private fun MaskRowContextMenu(
                 onOpen(email)
             },
         )
+        // The way into multi-select for keyboard and mouse; touch and TalkBack also have long-press.
+        if (onSelect != null) {
+            DropdownMenuItem(
+                text = { Text(selectLabel) },
+                leadingIcon = { Icon(Icons.Filled.Checklist, contentDescription = null) },
+                onClick = {
+                    onDismissRequest()
+                    onSelect(email)
+                },
+            )
+        }
         DropdownMenuItem(
             text = { Text(stringResource(R.string.email_detail_copy_email)) },
             leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },

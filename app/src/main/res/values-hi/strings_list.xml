@@ -30,8 +30,6 @@
     <string name="email_list_no_pinned_body">मास्क को ऊपर रखने के लिए पंक्ति के मेनू या विवरण स्क्रीन से पिन करें।</string>
     <string name="list_hygiene_title">मास्क स्वच्छता</string>
     <string name="list_hygiene_action_description">मास्क स्वच्छता जांच</string>
-    <string name="list_hygiene_action_state_findings">समीक्षा के लिए %1$d आइटम</string>
-    <string name="list_hygiene_action_state_clean">कोई समस्या नहीं मिली</string>
     <string name="list_hygiene_bucket_pending">लंबित</string>
     <string name="list_hygiene_bucket_unlabeled">बिना लेबल</string>
     <string name="list_hygiene_bucket_duplicates">डुप्लिकेट</string>

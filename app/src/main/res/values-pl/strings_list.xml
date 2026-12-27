@@ -30,8 +30,6 @@
     <string name="email_list_no_pinned_body">Przypnij maski z menu wiersza lub ekranu szczegółów, aby trzymać je na górze.</string>
     <string name="list_hygiene_title">Porządek masek</string>
     <string name="list_hygiene_action_description">Audyt porządku masek</string>
-    <string name="list_hygiene_action_state_findings">%1$d elementów do przeglądu</string>
-    <string name="list_hygiene_action_state_clean">Nie znaleziono problemów</string>
     <string name="list_hygiene_bucket_pending">Oczekujące</string>
     <string name="list_hygiene_bucket_unlabeled">Bez etykiety</string>
     <string name="list_hygiene_bucket_duplicates">Duplikaty</string>

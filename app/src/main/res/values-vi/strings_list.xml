@@ -30,8 +30,6 @@
     <string name="email_list_no_pinned_body">Ghim email ẩn danh từ menu của hàng hoặc màn hình chi tiết để giữ chúng ở trên cùng.</string>
     <string name="list_hygiene_title">Dọn dẹp mặt nạ</string>
     <string name="list_hygiene_action_description">Kiểm tra vệ sinh mặt nạ</string>
-    <string name="list_hygiene_action_state_findings">%1$d mục cần xem lại</string>
-    <string name="list_hygiene_action_state_clean">Không phát hiện vấn đề</string>
     <string name="list_hygiene_bucket_pending">Đang chờ</string>
     <string name="list_hygiene_bucket_unlabeled">Chưa gắn nhãn</string>
     <string name="list_hygiene_bucket_duplicates">Trùng lặp</string>

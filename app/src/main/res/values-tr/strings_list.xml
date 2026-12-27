@@ -30,8 +30,6 @@
     <string name="email_list_no_pinned_body">Maskeleri üstte tutmak için satır menüsünden veya ayrıntı ekranından sabitleyin.</string>
     <string name="list_hygiene_title">Maske temizliği</string>
     <string name="list_hygiene_action_description">Maske temizliği denetimi</string>
-    <string name="list_hygiene_action_state_findings">İncelenecek %1$d öğe</string>
-    <string name="list_hygiene_action_state_clean">Sorun bulunamadı</string>
     <string name="list_hygiene_bucket_pending">Bekleyen</string>
     <string name="list_hygiene_bucket_unlabeled">Etiketsiz</string>
     <string name="list_hygiene_bucket_duplicates">Yinelenen</string>
