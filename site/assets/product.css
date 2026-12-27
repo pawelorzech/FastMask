@@ -1,0 +1,16 @@
+.pn-intro {
+  --pn-accent: #883d05;
+  --pn-on: #fff8ef;
+  --pn-width: 100%;
+  --pn-top: 0%;
+  --pn-ratio: 1 / 2.11;
+}
+.pn-intro {
+  width: min(91%, 71rem);
+}
+@media (prefers-color-scheme: dark) {
+  .pn-intro {
+    --pn-accent: #ffca90;
+    --pn-on: #14171a;
+  }
+}

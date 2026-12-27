@@ -12,7 +12,11 @@ import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.core.IoDispatcher
 import com.fastmask.domain.error.AuthRejectedException
+import com.fastmask.domain.error.StaleAccountException
+import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.NotificationPromptSetting
+import com.fastmask.domain.repository.SessionRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.InterruptedIOException
 import java.util.concurrent.atomic.AtomicLong
@@ -56,10 +60,13 @@ sealed interface QuickMaskPostUnlockState {
         val id: String,
         val email: String,
         val deliveryId: Long,
+        val accountGeneration: Long = 0L,
+        val copied: Boolean = false,
     ) : QuickMaskPostUnlockState
     data class Failed(
         @param:StringRes val messageRes: Int,
         val deliveryId: Long,
+        val accountGeneration: Long? = null,
     ) : QuickMaskPostUnlockState
 }
 
@@ -72,6 +79,9 @@ class QuickMaskRunner internal constructor(
     private val nonceStore: QuickMaskNonceStore = QuickMaskHandoffNonces,
     private val notificationPromptSetting: NotificationPromptSetting? = null,
     private val sdkInt: Int = Build.VERSION.SDK_INT,
+    private val sessionRepository: SessionRepository? = null,
+    private val appLockSetting: AppLockSetting? = null,
+    internal val processNonce: String = QuickMaskProcessSession.nonce,
 ) {
     @Inject
     constructor(
@@ -81,6 +91,8 @@ class QuickMaskRunner internal constructor(
         @IoDispatcher dispatcher: CoroutineDispatcher,
         nonceStore: QuickMaskNonceStore,
         notificationPromptSetting: NotificationPromptSetting,
+        sessionRepository: SessionRepository,
+        appLockSetting: AppLockSetting,
     ) : this(
         context = context,
         quickMaskCreator = quickMaskCreator,
@@ -89,6 +101,9 @@ class QuickMaskRunner internal constructor(
         nonceStore = nonceStore,
         notificationPromptSetting = notificationPromptSetting,
         sdkInt = Build.VERSION.SDK_INT,
+        sessionRepository = sessionRepository,
+        appLockSetting = appLockSetting,
+        processNonce = QuickMaskProcessSession.nonce,
     )
 
     /**
@@ -121,8 +136,87 @@ class QuickMaskRunner internal constructor(
     private val _postUnlockState = MutableStateFlow<QuickMaskPostUnlockState>(QuickMaskPostUnlockState.Idle)
     val postUnlockState: StateFlow<QuickMaskPostUnlockState> = _postUnlockState.asStateFlow()
 
-    fun consumePostUnlockState(state: QuickMaskPostUnlockState) {
-        _postUnlockState.compareAndSet(state, QuickMaskPostUnlockState.Idle)
+    /**
+     * Returns [state] only if it belongs to the active [Session.ACCOUNT] at
+     * [accountGeneration] (and still matches the live [sessionRepository] snapshot
+     * when wired); otherwise returns [QuickMaskPostUnlockState.Idle] so an already
+     * published Account A state can never be rendered or replayed in Account B,
+     * demo mode, or signed-out UI.
+     */
+    fun visiblePostUnlockState(
+        state: QuickMaskPostUnlockState = _postUnlockState.value,
+        session: Session,
+        accountGeneration: Long,
+    ): QuickMaskPostUnlockState =
+        if (isPostUnlockStateValidFor(state, session, accountGeneration)) {
+            state
+        } else {
+            QuickMaskPostUnlockState.Idle
+        }
+
+    /**
+     * Clears [state] from [postUnlockState] if it no longer belongs to the active
+     * [session] / [accountGeneration], preventing stale published states from
+     * lingering in memory or replaying on later recompositions.
+     */
+    fun discardStalePostUnlockState(
+        state: QuickMaskPostUnlockState = _postUnlockState.value,
+        session: Session,
+        accountGeneration: Long,
+    ): Boolean {
+        if (state == QuickMaskPostUnlockState.Idle || state == QuickMaskPostUnlockState.Creating) {
+            return false
+        }
+        if (isPostUnlockStateValidFor(state, session, accountGeneration)) {
+            return false
+        }
+        return _postUnlockState.compareAndSet(state, QuickMaskPostUnlockState.Idle)
+    }
+
+    /**
+     * Atomically consumes [state] (resetting [postUnlockState] to [QuickMaskPostUnlockState.Idle])
+     * and returns `true` only when [state] was still active AND still belongs to the
+     * currently active account generation. Stale states are still cleared to `Idle`
+     * (so they cannot replay) while returning `false` so callers do not surface them.
+     */
+    fun consumePostUnlockState(state: QuickMaskPostUnlockState): Boolean {
+        if (state == QuickMaskPostUnlockState.Idle || state == QuickMaskPostUnlockState.Creating) {
+            return false
+        }
+        if (!_postUnlockState.compareAndSet(state, QuickMaskPostUnlockState.Idle)) {
+            return false
+        }
+        val repo = sessionRepository ?: return true
+        return isPostUnlockStateValidFor(
+            state = state,
+            session = repo.session.value,
+            accountGeneration = repo.accountGeneration,
+        )
+    }
+
+    private fun isPostUnlockStateValidFor(
+        state: QuickMaskPostUnlockState,
+        session: Session,
+        accountGeneration: Long,
+    ): Boolean {
+        val liveSession = sessionRepository?.session?.value ?: session
+        val liveGeneration = sessionRepository?.accountGeneration ?: accountGeneration
+        return when (state) {
+            QuickMaskPostUnlockState.Idle -> true
+            QuickMaskPostUnlockState.Creating ->
+                session == Session.ACCOUNT && liveSession == Session.ACCOUNT
+            is QuickMaskPostUnlockState.Created ->
+                session == Session.ACCOUNT &&
+                    liveSession == Session.ACCOUNT &&
+                    state.accountGeneration == accountGeneration &&
+                    state.accountGeneration == liveGeneration
+            is QuickMaskPostUnlockState.Failed ->
+                session == Session.ACCOUNT &&
+                    liveSession == Session.ACCOUNT &&
+                    (state.accountGeneration == null ||
+                        (state.accountGeneration == accountGeneration &&
+                            state.accountGeneration == liveGeneration))
+        }
     }
 
     /**
@@ -131,12 +225,17 @@ class QuickMaskRunner internal constructor(
      * broadcasts would run `destroy` twice for one id; the second comes back
      * `notFound`, is reported as a failure and overwrites the truthful "Undone".
      */
-    private val undoneLock = Any()
-    private val undoneIds = LinkedHashMap<String, Unit>(64)
+    private data class UndoneKey(
+        val id: String,
+        val accountGeneration: Long?,
+    )
 
-    private fun latchUndoneLocked(id: String): Boolean {
-        if (undoneIds.containsKey(id)) return false
-        undoneIds[id] = Unit
+    private val undoneLock = Any()
+    private val undoneIds = LinkedHashMap<UndoneKey, Unit>(64)
+
+    private fun latchUndoneLocked(key: UndoneKey): Boolean {
+        if (undoneIds.containsKey(key)) return false
+        undoneIds[key] = Unit
         if (undoneIds.size > UNDONE_LATCH_LIMIT) {
             val eldest = undoneIds.keys.iterator()
             eldest.next()
@@ -145,19 +244,19 @@ class QuickMaskRunner internal constructor(
         return true
     }
 
-    private fun unlatchUndone(id: String) {
-        synchronized(undoneLock) { undoneIds.remove(id) }
+    private fun unlatchUndone(key: UndoneKey) {
+        synchronized(undoneLock) { undoneIds.remove(key) }
     }
 
-    private fun cancelIfUndone(id: String): Boolean = synchronized(undoneLock) {
-        if (!undoneIds.containsKey(id)) return false
+    private fun cancelIfUndone(id: String, key: UndoneKey): Boolean = synchronized(undoneLock) {
+        if (!undoneIds.containsKey(key)) return false
         notifier.cancelCreated(id)
         true
     }
 
-    private inline fun publishCreatedIfNotUndone(id: String, publish: () -> Unit) {
+    private inline fun publishCreatedIfNotUndone(id: String, key: UndoneKey, publish: () -> Unit) {
         synchronized(undoneLock) {
-            if (undoneIds.containsKey(id)) {
+            if (undoneIds.containsKey(key)) {
                 notifier.cancelCreated(id)
             } else {
                 publish()
@@ -244,7 +343,7 @@ class QuickMaskRunner internal constructor(
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (throwable: Throwable) {
-                    QuickMaskResult.Failed(cause = throwable)
+                    QuickMaskResult.Failed(cause = throwable, accountGeneration = null)
                 }
 
                 clearProgress()
@@ -263,7 +362,13 @@ class QuickMaskRunner internal constructor(
                         val nonce = nonceStore.issue()
                         handOffToApp(handOff, AppHandOffTarget.CreateMask(nonce))
                     }
-                    is QuickMaskResult.Failed -> notifyFailure(result.cause)
+                    is QuickMaskResult.Failed -> {
+                        if (result.cause !is StaleAccountException) {
+                            runIfCurrentAccount(result.accountGeneration) {
+                                notifyFailure(result.cause)
+                            }
+                        }
+                    }
                 }
             } finally {
                 clearProgress()
@@ -279,16 +384,16 @@ class QuickMaskRunner internal constructor(
             var settled = false
             try {
                 val result = runSuspendCatching { quickMaskCreator.createAfterUnlock() }
-                    .getOrElse { throwable -> QuickMaskResult.Failed(cause = throwable) }
+                    .getOrElse { throwable -> QuickMaskResult.Failed(cause = throwable, accountGeneration = null) }
 
                 when (result) {
                     is QuickMaskResult.Created -> {
-                        deliverCreated(result)
-                        _postUnlockState.value = QuickMaskPostUnlockState.Created(
-                            id = result.id,
-                            email = result.email,
-                            deliveryId = nextPostUnlockDeliveryId.incrementAndGet(),
-                        )
+                        if (!deliverCreated(result, publishPostUnlockState = true)) {
+                            _postUnlockState.compareAndSet(
+                                QuickMaskPostUnlockState.Creating,
+                                QuickMaskPostUnlockState.Idle,
+                            )
+                        }
                         settled = true
                     }
                     QuickMaskResult.NotSignedIn,
@@ -301,11 +406,27 @@ class QuickMaskRunner internal constructor(
                         settled = true
                     }
                     is QuickMaskResult.Failed -> {
-                        val messageRes = notifyFailure(result.cause)
-                        _postUnlockState.value = QuickMaskPostUnlockState.Failed(
-                            messageRes = messageRes,
-                            deliveryId = nextPostUnlockDeliveryId.incrementAndGet(),
-                        )
+                        if (result.cause is StaleAccountException) {
+                            _postUnlockState.compareAndSet(
+                                QuickMaskPostUnlockState.Creating,
+                                QuickMaskPostUnlockState.Idle,
+                            )
+                        } else {
+                            val published = runIfCurrentAccount(result.accountGeneration) {
+                                val messageRes = notifyFailure(result.cause)
+                                _postUnlockState.value = QuickMaskPostUnlockState.Failed(
+                                    messageRes = messageRes,
+                                    deliveryId = nextPostUnlockDeliveryId.incrementAndGet(),
+                                    accountGeneration = result.accountGeneration,
+                                )
+                            }
+                            if (!published) {
+                                _postUnlockState.compareAndSet(
+                                    QuickMaskPostUnlockState.Creating,
+                                    QuickMaskPostUnlockState.Idle,
+                                )
+                            }
+                        }
                         settled = true
                     }
                 }
@@ -340,22 +461,47 @@ class QuickMaskRunner internal constructor(
         return runQueued
     }
 
-    private suspend fun deliverCreated(result: QuickMaskResult.Created) {
-        // Run clipboard access on Main and guard it: some OEM
-        // ClipboardManager implementations construct a Handler on
-        // the calling thread's Looper, and a clipboard failure
-        // after the mask is already live on Fastmail must never
-        // suppress showCreated() (with its Undo button) or report
-        // a false creation error.
-        val copied = withContext(Dispatchers.Main) {
-            copyToClipboard(context, result.email)
+    private suspend fun deliverCreated(
+        result: QuickMaskResult.Created,
+        publishPostUnlockState: Boolean = false,
+    ): Boolean {
+        val allowBackgroundActions = !isAppLockEnabledFailClosed()
+        var posted = false
+        val delivered = runIfCurrentAccount(result.accountGeneration) {
+            // Run clipboard access on Main and guard it: some OEM
+            // ClipboardManager implementations construct a Handler on
+            // the calling thread's Looper, and a clipboard failure
+            // after the mask is already live on Fastmail must never
+            // suppress showCreated() (with its Undo button) or report
+            // a false creation error.
+            val copied = withContext(Dispatchers.Main) {
+                copyToClipboard(context, result.email)
+            }
+            posted = notifier.showCreated(
+                id = result.id,
+                copied = copied,
+                accountGeneration = result.accountGeneration,
+                allowBackgroundActions = allowBackgroundActions,
+            )
+            if (publishPostUnlockState) {
+                _postUnlockState.value = QuickMaskPostUnlockState.Created(
+                    id = result.id,
+                    email = result.email,
+                    deliveryId = nextPostUnlockDeliveryId.incrementAndGet(),
+                    accountGeneration = result.accountGeneration,
+                    copied = copied,
+                )
+            }
         }
-        val posted = notifier.showCreated(id = result.id, copied = copied)
+        if (!delivered) {
+            return false
+        }
         if (!posted && sdkInt >= QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK) {
             notificationPromptSetting?.let { setting ->
                 runSuspendCatching { setting.setQuickMaskUsed(true) }
             }
         }
+        return true
     }
 
     /**
@@ -363,32 +509,71 @@ class QuickMaskRunner internal constructor(
      * finishes its `BroadcastReceiver.goAsync` result from it, so the process keeps
      * a live component and the delete is not racing the low-memory killer.
      */
-    fun undo(id: String): Job {
-        val newlyLatched = synchronized(undoneLock) {
-            // Dismiss FIRST and atomically with the latch so a concurrent label
-            // publication on the IO dispatcher can never resurrect the notification.
-            notifier.cancelCreated(id)
-            latchUndoneLocked(id)
-        }
-        if (!newlyLatched) {
+    fun undo(
+        id: String,
+        expectedGeneration: Long? = null,
+        expectedProcessNonce: String? = null,
+    ): Job {
+        if (expectedProcessNonce != null && expectedProcessNonce != processNonce) {
             return Job().apply { complete() }
         }
-        return scope.launch {
-            val outcome = try {
-                withTimeout(QuickMaskUndoReceiver.UNDO_TIMEOUT_MS) {
-                    if (quickMaskCreator.undo(id)) UndoOutcome.DONE else UndoOutcome.FAILED
-                }
-            } catch (_: TimeoutCancellationException) {
-                // The request may still have reached the server.
-                UndoOutcome.UNCONFIRMED
-            } catch (cancellation: CancellationException) {
-                unlatchUndone(id)
-                throw cancellation
-            } catch (throwable: Throwable) {
-                if (BuildConfig.DEBUG) Log.w(TAG, "undo failed", throwable)
-                UndoOutcome.FAILED
+        val key = UndoneKey(id = id, accountGeneration = expectedGeneration)
+        if (expectedGeneration == null) {
+            val newlyLatched = synchronized(undoneLock) {
+                // Dismiss FIRST and atomically with the latch so a concurrent label
+                // publication on the IO dispatcher can never resurrect the notification.
+                notifier.cancelCreated(id)
+                latchUndoneLocked(key)
             }
-            if (outcome != UndoOutcome.DONE) unlatchUndone(id)
+            if (!newlyLatched) {
+                return Job().apply { complete() }
+            }
+            return scope.launch {
+                executeUndo(id = id, key = key, expectedGeneration = null)
+            }
+        }
+        return scope.launch {
+            var newlyLatched = false
+            val isCurrent = runIfCurrentAccount(expectedGeneration) {
+                newlyLatched = synchronized(undoneLock) {
+                    notifier.cancelCreated(id)
+                    latchUndoneLocked(key)
+                }
+            }
+            if (!isCurrent) {
+                if (expectedProcessNonce != null) {
+                    notifier.cancelCreatedIfOwned(id, expectedGeneration, expectedProcessNonce)
+                }
+                return@launch
+            }
+            if (!newlyLatched) {
+                return@launch
+            }
+            executeUndo(id = id, key = key, expectedGeneration = expectedGeneration)
+        }
+    }
+
+    private suspend fun executeUndo(
+        id: String,
+        key: UndoneKey,
+        expectedGeneration: Long?,
+    ) {
+        val outcome = try {
+            withTimeout(QuickMaskUndoReceiver.UNDO_TIMEOUT_MS) {
+                if (quickMaskCreator.undo(id, expectedGeneration)) UndoOutcome.DONE else UndoOutcome.FAILED
+            }
+        } catch (_: TimeoutCancellationException) {
+            // The request may still have reached the server.
+            UndoOutcome.UNCONFIRMED
+        } catch (cancellation: CancellationException) {
+            unlatchUndone(key)
+            throw cancellation
+        } catch (throwable: Throwable) {
+            if (BuildConfig.DEBUG) Log.w(TAG, "undo failed", throwable)
+            UndoOutcome.FAILED
+        }
+        if (outcome != UndoOutcome.DONE) unlatchUndone(key)
+        runIfCurrentAccount(expectedGeneration) {
             notifier.showUndoResult(outcome)
         }
     }
@@ -398,24 +583,66 @@ class QuickMaskRunner internal constructor(
      * notification restore) has finished; [QuickMaskLabelReceiver] finishes its
      * `BroadcastReceiver.goAsync` result from it.
      */
-    fun label(id: String, rawInput: CharSequence?, copied: Boolean): Job {
-        if (cancelIfUndone(id)) {
+    fun label(
+        id: String,
+        rawInput: CharSequence?,
+        copied: Boolean,
+        expectedGeneration: Long? = null,
+        expectedProcessNonce: String? = null,
+    ): Job {
+        if (expectedProcessNonce != null && expectedProcessNonce != processNonce) {
+            return Job().apply { complete() }
+        }
+        val key = UndoneKey(id = id, accountGeneration = expectedGeneration)
+        if (expectedGeneration == null && cancelIfUndone(id, key)) {
             return Job().apply { complete() }
         }
         return scope.launch {
-            val parsed = QuickMaskLabelParser.parse(rawInput)
-            if (parsed == null) {
-                publishCreatedIfNotUndone(id) {
-                    notifier.showCreated(id = id, copied = copied)
+            if (!isCurrentAccount(expectedGeneration)) {
+                if (expectedGeneration != null && expectedProcessNonce != null) {
+                    notifier.cancelCreatedIfOwned(id, expectedGeneration, expectedProcessNonce)
                 }
                 return@launch
             }
-            if (cancelIfUndone(id)) {
+            if (expectedGeneration != null) {
+                var alreadyUndone = false
+                val stillCurrent = runIfCurrentAccount(expectedGeneration) {
+                    alreadyUndone = cancelIfUndone(id, key)
+                }
+                if (!stillCurrent) {
+                    if (expectedProcessNonce != null) {
+                        notifier.cancelCreatedIfOwned(id, expectedGeneration, expectedProcessNonce)
+                    }
+                    return@launch
+                }
+                if (alreadyUndone) {
+                    return@launch
+                }
+            }
+            val parsed = QuickMaskLabelParser.parse(rawInput)
+            if (parsed == null) {
+                val allowBackgroundActions = !isAppLockEnabledFailClosed()
+                val published = runIfCurrentAccount(expectedGeneration) {
+                    publishCreatedIfNotUndone(id, key) {
+                        notifier.showCreated(
+                            id = id,
+                            copied = copied,
+                            accountGeneration = expectedGeneration ?: 0L,
+                            allowBackgroundActions = allowBackgroundActions,
+                        )
+                    }
+                }
+                if (!published && expectedGeneration != null && expectedProcessNonce != null) {
+                    notifier.cancelCreatedIfOwned(id, expectedGeneration, expectedProcessNonce)
+                }
+                return@launch
+            }
+            if (expectedGeneration == null && cancelIfUndone(id, key)) {
                 return@launch
             }
             val outcome = try {
                 withTimeout(QuickMaskLabelReceiver.LABEL_TIMEOUT_MS) {
-                    if (quickMaskCreator.label(id, parsed.forDomain, parsed.description)) {
+                    if (quickMaskCreator.label(id, parsed.forDomain, parsed.description, expectedGeneration)) {
                         LabelOutcome.SAVED
                     } else {
                         LabelOutcome.FAILED
@@ -429,10 +656,48 @@ class QuickMaskRunner internal constructor(
                 if (BuildConfig.DEBUG) Log.w(TAG, "label failed", throwable)
                 LabelOutcome.FAILED
             }
-            publishCreatedIfNotUndone(id) {
-                notifier.showLabelResult(id = id, outcome = outcome, copied = copied)
+            val allowBackgroundActions = !isAppLockEnabledFailClosed()
+            val published = runIfCurrentAccount(expectedGeneration) {
+                publishCreatedIfNotUndone(id, key) {
+                    notifier.showLabelResult(
+                        id = id,
+                        outcome = outcome,
+                        copied = copied,
+                        accountGeneration = expectedGeneration ?: 0L,
+                        allowBackgroundActions = allowBackgroundActions,
+                    )
+                }
+            }
+            if (!published && expectedGeneration != null && expectedProcessNonce != null) {
+                notifier.cancelCreatedIfOwned(id, expectedGeneration, expectedProcessNonce)
             }
         }
+    }
+
+    private suspend fun isAppLockEnabledFailClosed(): Boolean =
+        appLockSetting?.let { setting ->
+            runSuspendCatching { setting.isAppLockEnabled() }.getOrDefault(true)
+        } ?: false
+
+    private suspend fun isCurrentAccount(expectedGeneration: Long?): Boolean {
+        if (expectedGeneration == null) return true
+        val repo = sessionRepository ?: return true
+        val snapshot = runSuspendCatching { repo.currentSnapshot() }.getOrNull() ?: return false
+        return snapshot.session == Session.ACCOUNT && snapshot.accountGeneration == expectedGeneration
+    }
+
+    private suspend fun runIfCurrentAccount(
+        expectedGeneration: Long?,
+        action: suspend () -> Unit,
+    ): Boolean {
+        val repo = sessionRepository
+        if (expectedGeneration == null || repo == null) {
+            action()
+            return true
+        }
+        return runSuspendCatching {
+            repo.runIfCurrentAccount(expectedGeneration, action)
+        }.getOrDefault(false)
     }
 
     private suspend fun handOffToApp(handOff: AppHandOff, target: AppHandOffTarget) {

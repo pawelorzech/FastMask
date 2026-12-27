@@ -14,6 +14,7 @@ import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.domain.model.AccountOnboardingState
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.ACCOUNT_OWNER_PREFIX
+import com.fastmask.domain.repository.QuickMaskNotificationCleaner
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SessionSnapshot
 import com.fastmask.domain.repository.WatchedMaskAlertNotifier
@@ -21,7 +22,6 @@ import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.domain.repository.WidgetSetting
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
-import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,11 +47,42 @@ class SessionRepositoryImpl @Inject constructor(
     private val watchedMaskAlertNotifier: WatchedMaskAlertNotifier,
     private val widgetSetting: WidgetSetting,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    private val quickMaskNotificationCleaner: QuickMaskNotificationCleaner,
 ) : SessionRepository {
 
+    internal constructor(
+        tokenStorage: TokenStorage,
+        jmapApi: JmapApi,
+        store: SessionStore,
+        demoRepository: DemoMaskedEmailRepositoryImpl,
+        exportCache: ExportCache,
+        maskCache: MaskedEmailCache,
+        pinnedMasksStore: PinnedMasksStore,
+        watchedMasksStore: WatchedMasksStore,
+        watchedMaskSyncScheduler: WatchedMaskSyncScheduler,
+        watchedMaskAlertNotifier: WatchedMaskAlertNotifier,
+        widgetSetting: WidgetSetting,
+        ioDispatcher: CoroutineDispatcher,
+    ) : this(
+        tokenStorage = tokenStorage,
+        jmapApi = jmapApi,
+        store = store,
+        demoRepository = demoRepository,
+        exportCache = exportCache,
+        maskCache = maskCache,
+        pinnedMasksStore = pinnedMasksStore,
+        watchedMasksStore = watchedMasksStore,
+        watchedMaskSyncScheduler = watchedMaskSyncScheduler,
+        watchedMaskAlertNotifier = watchedMaskAlertNotifier,
+        widgetSetting = widgetSetting,
+        ioDispatcher = ioDispatcher,
+        quickMaskNotificationCleaner = QuickMaskNotificationCleaner {},
+    )
+
     private val mutex = Mutex()
-    private val _accountGeneration = AtomicLong(0L)
-    override val accountGeneration: Long get() = _accountGeneration.get()
+    private val _accountGeneration = MutableStateFlow(0L)
+    override val accountGeneration: Long get() = _accountGeneration.value
+    override val accountGenerationFlow: StateFlow<Long> = _accountGeneration.asStateFlow()
     @Volatile
     private var _accountBinding: AccountOwnerBinding? = null
     override val accountOwner: String? get() = _accountBinding?.owner
@@ -74,7 +105,7 @@ class SessionRepositoryImpl @Inject constructor(
 
     override suspend fun currentSnapshot(): SessionSnapshot = mutex.withLock {
         if (!loaded) publish(withContext(ioDispatcher) { read() })
-        SessionSnapshot(_session.value, _accountGeneration.get())
+        SessionSnapshot(_session.value, _accountGeneration.value)
     }
 
     override suspend fun runIfCurrentAccount(
@@ -87,7 +118,7 @@ class SessionRepositoryImpl @Inject constructor(
         block: suspend () -> T,
     ): T? = mutex.withLock {
         if (!loaded) publish(withContext(ioDispatcher) { read() })
-        if (_session.value != Session.ACCOUNT || _accountGeneration.get() != expectedGeneration) {
+        if (_session.value != Session.ACCOUNT || _accountGeneration.value != expectedGeneration) {
             return@withLock null
         }
         block()
@@ -98,7 +129,7 @@ class SessionRepositoryImpl @Inject constructor(
         block: suspend () -> T,
     ): T? = mutex.withLock {
         if (!loaded) publish(withContext(ioDispatcher) { read() })
-        if (_session.value == Session.ACCOUNT || _accountGeneration.get() != expectedGeneration) {
+        if (_session.value == Session.ACCOUNT || _accountGeneration.value != expectedGeneration) {
             return@withLock null
         }
         block()
@@ -292,13 +323,14 @@ class SessionRepositoryImpl @Inject constructor(
     // made for that account, so the next one starts with it off.
     private suspend fun clearAccountCaches() {
         _accountBinding = null
-        _accountGeneration.incrementAndGet()
+        _accountGeneration.value = _accountGeneration.value + 1L
         exportCache.clear()
         maskCache.clear()
         runSuspendCatching { pinnedMasksStore.clear() }
         runSuspendCatching { watchedMasksStore.clear() }
         runSuspendCatching { watchedMaskSyncScheduler.cancel() }
         runSuspendCatching { watchedMaskAlertNotifier.cancelAllAlerts() }
+        runSuspendCatching { quickMaskNotificationCleaner.cancelAll() }
         runSuspendCatching { widgetSetting.setShowAddresses(false) }
         runSuspendCatching { store.resetAccountOnboarding() }
         _accountOnboarding.value = AccountOnboardingState()

@@ -23,6 +23,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import com.fastmask.domain.hygiene.MaskHygieneBucket
 import com.fastmask.domain.model.AccountOnboardingState
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
@@ -61,6 +63,7 @@ import com.fastmask.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.io.Serializable
 import java.time.Instant
 
 @Composable
@@ -74,7 +77,7 @@ fun MaskedEmailListScreen(
     pendingResult: ListResult? = null,
     onResultConsumed: (ListResult) -> Unit = {},
     quickMaskPostUnlockState: QuickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
-    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit = {},
+    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Boolean = { true },
     selectedEmailId: String? = null,
     inPane: Boolean = false,
     onNavigateToCreateForQuery: ((String) -> Unit)? = null,
@@ -86,8 +89,26 @@ fun MaskedEmailListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val session by viewModel.session.collectAsStateWithLifecycle()
+    val accountGeneration by viewModel.accountGeneration.collectAsStateWithLifecycle()
     val tutorialCompleted by viewModel.tutorialCompleted.collectAsStateWithLifecycle()
     val accountOnboarding by viewModel.accountOnboarding.collectAsStateWithLifecycle()
+    val accountOwner = viewModel.currentAccountOwner()
+    val processNonce = LocalAccountSessionProcessNonce.current
+    val uiStateMatchesAccount = uiState.accountGeneration == accountGeneration &&
+        viewModel.currentAccountGeneration() == accountGeneration
+    val effectiveUiState = remember(uiState, uiStateMatchesAccount, accountGeneration, session) {
+        if (uiStateMatchesAccount) {
+            uiState
+        } else {
+            uiState.resetForGeneration(
+                generation = accountGeneration,
+                isLoading = session != Session.SIGNED_OUT,
+            ).copy(pendingMutationIds = emptySet())
+        }
+    }
+    LaunchedEffect(accountGeneration) {
+        viewModel.syncAccountGenerationIfNeeded(accountGeneration)
+    }
     val listState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
     val hygieneSnackbarHostState = remember { SnackbarHostState() }
@@ -102,12 +123,13 @@ fun MaskedEmailListScreen(
     }
     val snackbarCoordinator = rememberListSnackbarCoordinator(
         viewModel = viewModel,
-        uiState = uiState,
+        uiState = effectiveUiState,
         session = session,
+        accountGeneration = accountGeneration,
         accountOnboarding = accountOnboarding,
         snackbarHostState = snackbarHostState,
         hygieneSnackbarHostState = hygieneSnackbarHostState,
-        hygieneSheetVisible = uiState.hygieneSheetVisible,
+        hygieneSheetVisible = effectiveUiState.hygieneSheetVisible,
         listState = listState,
         pendingResult = pendingResult,
         onResultConsumed = onResultConsumed,
@@ -119,19 +141,24 @@ fun MaskedEmailListScreen(
         onMasksArchived = onMasksArchived,
     )
 
-    // Lambdas created inside itemsIndexed capture the row's `email`, so each
-    // recomposition (every search keystroke) hands every MaskRow a fresh pair and
-    // defeats skipping. Take the mask as a parameter and remember one pair.
-    val currentOnNavigateToDetail by rememberUpdatedState(onNavigateToDetail)
-    val onRowOpen = remember {
-        { email: MaskedEmail -> currentOnNavigateToDetail(email.id) }
+    var presentedMask by rememberSaveable { mutableStateOf<PresentedMaskBinding?>(null) }
+    val renderedBinding = RenderedAccountBinding(
+        session = session,
+        accountGeneration = accountGeneration,
+        accountOwner = accountOwner,
+        processNonce = processNonce,
+    )
+    LaunchedEffect(renderedBinding) {
+        val current = presentedMask ?: return@LaunchedEffect
+        if (!current.matches(renderedBinding)) {
+            presentedMask = null
+        }
     }
-    var presentedEmailId by rememberSaveable { mutableStateOf<String?>(null) }
-    val onRowPresent = remember {
-        { email: MaskedEmail -> presentedEmailId = email.id }
-    }
-    val presentedEmail = remember(presentedEmailId, uiState.emails) {
-        presentedEmailId?.let { id -> uiState.emails.firstOrNull { it.id == id } }
+    val activePresentedEmailId = presentedMask
+        ?.takeIf { it.matches(renderedBinding) }
+        ?.emailId
+    val presentedEmail = remember(activePresentedEmailId, effectiveUiState.emails) {
+        activePresentedEmailId?.let { id -> effectiveUiState.emails.firstOrNull { it.id == id } }
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -144,9 +171,20 @@ fun MaskedEmailListScreen(
     }
 
     val dialogsAndTutorial = rememberListDialogsAndTutorialState(
-        uiState = uiState,
+        uiState = effectiveUiState,
         session = session,
         tutorialCompleted = tutorialCompleted,
+    )
+
+    val callbacks = rememberAccountBoundListCallbacks(
+        viewModel = viewModel,
+        renderedBinding = renderedBinding,
+        currentProcessNonceValue = processNonce,
+        snackbarCoordinator = snackbarCoordinator,
+        dialogsAndTutorial = dialogsAndTutorial,
+        onNavigateToDetail = onNavigateToDetail,
+        inPane = inPane,
+        onPresentMask = { binding -> presentedMask = binding },
     )
 
     val onSearchQueryChange = remember(viewModel) { viewModel::onSearchQueryChange }
@@ -159,46 +197,8 @@ fun MaskedEmailListScreen(
     }
     val onSortFieldSelect = remember(viewModel) { viewModel::onSortFieldChange }
     val onSortDirectionSelect = remember(viewModel) { viewModel::onSortDirectionChange }
-    val onRowLongClick = remember(viewModel) { { email: MaskedEmail -> viewModel.enterSelectionMode(email.id) } }
-    val onRowToggleSelection = remember(viewModel) { { email: MaskedEmail -> viewModel.toggleSelection(email.id) } }
-    val onRowTogglePin = remember(viewModel) { viewModel::togglePin }
-    val onRowToggleState = remember(viewModel) { viewModel::toggleMaskState }
-    val onRowRequestArchive = remember(viewModel) { viewModel::archiveMask }
-    val onEnterSelectionMode = remember(viewModel) { { viewModel.enterSelectionMode() } }
-    val onExitSelectionMode = remember(viewModel) { viewModel::exitSelectionMode }
-    val onToggleSelectAllVisible = remember(viewModel) { viewModel::toggleSelectAllVisible }
-    val onBulkPin = remember(viewModel) { viewModel::bulkPinSelected }
-    val onBulkUnpin = remember(viewModel) { viewModel::bulkUnpinSelected }
-    val onBulkEnable = remember(viewModel) { viewModel::bulkEnableSelected }
-    val onBulkDisable = remember(viewModel) { viewModel::bulkDisableSelected }
-    val onBulkDisableMasks = remember(viewModel) { viewModel::bulkDisableMasks }
-    val onBulkArchiveMasks = remember(viewModel) { viewModel::bulkArchiveMasks }
-    val onBulkDeleteMasks = remember(viewModel) { viewModel::bulkDestroyMasks }
-    val onBulkArchiveSelected = remember(viewModel) { viewModel::bulkArchiveSelected }
-    val onBulkRequestArchive = remember(viewModel, dialogsAndTutorial) {
-        {
-            val targets = viewModel.uiState.value.selectedEmails.filter { it.state != EmailState.DELETED }
-            when {
-                targets.isEmpty() -> Unit
-                targets.any { it.state.isActive } -> dialogsAndTutorial.requestBulkArchive()
-                else -> viewModel.bulkArchiveSelected()
-            }
-        }
-    }
     val onCompleteTutorial = remember(viewModel) { viewModel::markTutorialCompleted }
     val onRefresh = remember(viewModel) { viewModel::loadMaskedEmails }
-    val onDismissError = remember(viewModel) { viewModel::dismissError }
-    val onRandomMask = remember(viewModel) { viewModel::createRandomMask }
-    val onOpenHygieneSheet = remember(viewModel) { viewModel::openHygieneSheet }
-    val onDismissHygieneSheet = remember(viewModel) { viewModel::dismissHygieneSheet }
-    val onSelectHygieneBucket = remember(viewModel) { viewModel::selectHygieneBucket }
-    val currentInPane by rememberUpdatedState(inPane)
-    val onOpenHygieneMask = remember(viewModel) {
-        { email: MaskedEmail ->
-            viewModel.openMaskFromHygiene(inPane = currentInPane)
-            onRowOpen(email)
-        }
-    }
     val onTutorialBounds = remember(dialogsAndTutorial) { dialogsAndTutorial::recordTutorialBounds }
     val isDemo = session.isDemo
     val demoBanner: @Composable () -> Unit = remember(isDemo, onSignInFromBanner) {
@@ -208,16 +208,14 @@ fun MaskedEmailListScreen(
             }
         }
     }
-    val onNextWorkflowTip = remember(viewModel) { { viewModel.nextWorkflowTip() } }
-    val onDismissWorkflowTips = remember(viewModel) { viewModel::dismissWorkflowTips }
     val showWorkflowTip = shouldShowWorkflowTip(
         session = session,
         accountOnboarding = accountOnboarding,
-        isSelectionMode = uiState.isSelectionMode,
+        isSelectionMode = effectiveUiState.isSelectionMode,
     )
     val currentTip = WorkflowTip.at(accountOnboarding.tipIndex)
-    val presentableMask = remember(uiState.filteredEmails, uiState.emails) {
-        uiState.filteredEmails.firstOrNull() ?: uiState.emails.firstOrNull()
+    val presentableMask = remember(effectiveUiState.filteredEmails, effectiveUiState.emails) {
+        effectiveUiState.filteredEmails.firstOrNull() ?: effectiveUiState.emails.firstOrNull()
     }
     val workflowTipCard: @Composable () -> Unit = {
         val reducedMotion = LocalReducedMotion.current
@@ -249,19 +247,19 @@ fun MaskedEmailListScreen(
                 WorkflowTip.SWIPE_ACTIONS -> {
                     { currentOnNavigateToSettingsSection(SettingsSectionFocus.APPEARANCE) }
                 }
-                WorkflowTip.HYGIENE_AUDIT -> onOpenHygieneSheet
+                WorkflowTip.HYGIENE_AUDIT -> callbacks.onOpenHygieneSheet
                 WorkflowTip.WATCH_ALERTS -> {
                     { currentOnNavigateToSettingsSection(SettingsSectionFocus.WATCH_ALERTS) }
                 }
-                WorkflowTip.QR_PRESENTATION -> presentableMask?.let { mask -> { onRowPresent(mask) } }
+                WorkflowTip.QR_PRESENTATION -> presentableMask?.let { mask -> { callbacks.rowActions.onPresent?.invoke(mask) } }
             }
             WorkflowTipCard(
                 tip = currentTip,
                 stepNumber = currentTip.ordinal + 1,
                 totalSteps = WorkflowTip.entries.size,
                 onActionClick = tipAction,
-                onNextTip = onNextWorkflowTip,
-                onDismiss = onDismissWorkflowTips,
+                onNextTip = callbacks.onNextWorkflowTip,
+                onDismiss = callbacks.onDismissWorkflowTips,
             )
         }
     }
@@ -271,12 +269,12 @@ fun MaskedEmailListScreen(
             .fillMaxSize()
             .listKeyShortcuts(
                 inPane = inPane,
-                isSelectionMode = uiState.isSelectionMode,
+                isSelectionMode = effectiveUiState.isSelectionMode,
                 searchQueryFlow = viewModel.searchQuery,
                 searchFocusRequester = effectiveSearchFocus,
                 focusManager = focusManager,
                 onNavigateToCreate = onNavigateToCreate,
-                onExitSelectionMode = onExitSelectionMode,
+                onExitSelectionMode = callbacks.selectionActions.onExitSelectionMode ?: viewModel::exitSelectionMode,
                 onClearSearch = onClearSearch,
             )
             .onGloballyPositioned { coords ->
@@ -284,7 +282,7 @@ fun MaskedEmailListScreen(
             },
     ) {
         MaskedEmailListContent(
-            uiState = uiState,
+            uiState = effectiveUiState,
             searchQueryFlow = viewModel.searchQuery,
             nowSecFlow = viewModel.nowSec,
             snackbarHostState = snackbarHostState,
@@ -303,40 +301,19 @@ fun MaskedEmailListScreen(
                 onSortFieldSelect = onSortFieldSelect,
                 onSortDirectionSelect = onSortDirectionSelect,
             ),
-            rowActions = ListRowActions(
-                onOpen = onRowOpen,
-                onCopy = snackbarCoordinator.onRowCopy,
-                onLongClick = onRowLongClick,
-                onToggleSelection = onRowToggleSelection,
-                onTogglePin = onRowTogglePin,
-                onToggleState = onRowToggleState,
-                onRequestArchive = onRowRequestArchive,
-                onPresent = onRowPresent,
-            ),
-            selectionActions = ListSelectionActions(
-                onEnterSelectionMode = onEnterSelectionMode,
-                onExitSelectionMode = onExitSelectionMode,
-                onToggleSelectAllVisible = onToggleSelectAllVisible,
-                onBulkPin = onBulkPin,
-                onBulkUnpin = onBulkUnpin,
-                onBulkEnable = onBulkEnable,
-                onBulkDisable = onBulkDisable,
-                onBulkRequestArchive = onBulkRequestArchive,
-                onBulkDisableMasks = onBulkDisableMasks,
-                onBulkArchiveMasks = onBulkArchiveMasks,
-                onBulkDeleteMasks = onBulkDeleteMasks,
-            ),
+            rowActions = callbacks.rowActions,
+            selectionActions = callbacks.selectionActions,
             chromeActions = ListChromeActions(
                 onReauthenticate = onReauthenticate,
                 onRefresh = onRefresh,
-                onDismissError = onDismissError,
+                onDismissError = callbacks.onDismissError,
                 onNavigateToCreate = onNavigateToCreate,
                 onNavigateToCreateForQuery = onNavigateToCreateForQuery,
-                onRandomMask = onRandomMask,
-                onOpenHygieneSheet = onOpenHygieneSheet,
-                onDismissHygieneSheet = onDismissHygieneSheet,
-                onSelectHygieneBucket = onSelectHygieneBucket,
-                onOpenHygieneMask = onOpenHygieneMask,
+                onRandomMask = callbacks.onRandomMask,
+                onOpenHygieneSheet = callbacks.onOpenHygieneSheet,
+                onDismissHygieneSheet = callbacks.onDismissHygieneSheet,
+                onSelectHygieneBucket = callbacks.onSelectHygieneBucket,
+                onOpenHygieneMask = callbacks.onOpenHygieneMask,
                 onNavigateToSettings = onNavigateToSettings,
                 onTutorialBounds = onTutorialBounds,
             ),
@@ -348,16 +325,16 @@ fun MaskedEmailListScreen(
 
         ListDialogsAndTutorial(
             state = dialogsAndTutorial,
-            uiState = uiState,
-            onBulkArchiveSelected = onBulkArchiveSelected,
+            uiState = effectiveUiState,
+            onBulkArchiveSelected = callbacks.onBulkArchiveSelected,
             onCompleteTutorial = onCompleteTutorial,
         )
 
         if (presentedEmail != null) {
             MaskPresentationDialog(
                 email = presentedEmail,
-                onCopyEmail = { snackbarCoordinator.onRowCopy(presentedEmail) },
-                onDismiss = { presentedEmailId = null },
+                onCopyEmail = { callbacks.rowActions.onCopy(presentedEmail) },
+                onDismiss = { presentedMask = null },
             )
         }
     }
@@ -508,3 +485,336 @@ internal fun shouldShowWorkflowTip(
 
 /** Settle margin so the on-resume refetch does not start mid screen transition. */
 private const val RESUME_REFRESH_DELAY_MS = 250L
+
+internal data class RenderedAccountBinding(
+    val session: Session,
+    val accountGeneration: Long,
+    val accountOwner: String?,
+    val processNonce: String,
+)
+
+@Stable
+internal class AccountBoundListCallbacks(
+    val canDispatchAccountAction: () -> Boolean,
+    val rowActions: ListRowActions,
+    val selectionActions: ListSelectionActions,
+    val onBulkArchiveSelected: () -> Unit,
+    val onRandomMask: () -> Unit,
+    val onOpenHygieneSheet: () -> Unit,
+    val onDismissHygieneSheet: () -> Unit,
+    val onSelectHygieneBucket: (MaskHygieneBucket) -> Unit,
+    val onOpenHygieneMask: (MaskedEmail) -> Unit,
+    val onNextWorkflowTip: () -> Unit,
+    val onDismissWorkflowTips: () -> Unit,
+    val onDismissError: () -> Unit,
+)
+
+@Composable
+internal fun rememberAccountBoundListCallbacks(
+    viewModel: MaskedEmailListViewModel,
+    renderedBinding: RenderedAccountBinding,
+    currentProcessNonceValue: String,
+    snackbarCoordinator: ListSnackbarState,
+    dialogsAndTutorial: ListDialogsAndTutorialState,
+    onNavigateToDetail: (String) -> Unit,
+    inPane: Boolean,
+    onPresentMask: (PresentedMaskBinding) -> Unit,
+): AccountBoundListCallbacks {
+    // Capture immutable render-time binding values (not delegated Compose State) so stale
+    // callbacks invoked after an account switch cannot read the new account's generation/session.
+    val currentOnNavigateToDetail by rememberUpdatedState(onNavigateToDetail)
+    val currentInPane by rememberUpdatedState(inPane)
+    val currentProcessNonce by rememberUpdatedState(currentProcessNonceValue)
+    val currentOnPresentMask by rememberUpdatedState(onPresentMask)
+    val canDispatchAccountAction = remember(viewModel, renderedBinding) {
+        {
+            viewModel.matchesCurrentAccountBinding(
+                expectedSession = renderedBinding.session,
+                expectedGeneration = renderedBinding.accountGeneration,
+                expectedOwner = renderedBinding.accountOwner,
+            ) &&
+                renderedBinding.processNonce == currentProcessNonce &&
+                viewModel.uiState.value.accountGeneration == renderedBinding.accountGeneration
+        }
+    }
+    val onRowOpen = remember(canDispatchAccountAction) {
+        { email: MaskedEmail ->
+            if (canDispatchAccountAction()) {
+                currentOnNavigateToDetail(email.id)
+            }
+        }
+    }
+    val onRowCopy = remember(canDispatchAccountAction, snackbarCoordinator) {
+        { email: MaskedEmail ->
+            if (canDispatchAccountAction()) {
+                snackbarCoordinator.onRowCopy(email)
+            } else {
+                false
+            }
+        }
+    }
+    val onRowPresent = remember(canDispatchAccountAction, renderedBinding) {
+        { email: MaskedEmail ->
+            if (canDispatchAccountAction()) {
+                currentOnPresentMask(
+                    PresentedMaskBinding(
+                        emailId = email.id,
+                        session = renderedBinding.session,
+                        accountGeneration = renderedBinding.accountGeneration,
+                        accountOwner = renderedBinding.accountOwner,
+                        processNonce = renderedBinding.processNonce,
+                    ),
+                )
+            }
+        }
+    }
+    val onRowLongClick = remember(viewModel, canDispatchAccountAction) {
+        { email: MaskedEmail ->
+            if (canDispatchAccountAction()) {
+                viewModel.enterSelectionMode(email.id)
+            }
+        }
+    }
+    val onRowToggleSelection = remember(viewModel, canDispatchAccountAction) {
+        { email: MaskedEmail ->
+            if (canDispatchAccountAction()) {
+                viewModel.toggleSelection(email.id)
+            }
+        }
+    }
+    val onRowTogglePin = remember(viewModel, canDispatchAccountAction) {
+        { email: MaskedEmail ->
+            if (canDispatchAccountAction()) {
+                viewModel.togglePin(email)
+            }
+        }
+    }
+    val onRowToggleState = remember(viewModel, canDispatchAccountAction) {
+        { email: MaskedEmail ->
+            if (canDispatchAccountAction()) {
+                viewModel.toggleMaskState(email)
+            }
+        }
+    }
+    val onRowRequestArchive = remember(viewModel, canDispatchAccountAction) {
+        { email: MaskedEmail ->
+            if (canDispatchAccountAction()) {
+                viewModel.archiveMask(email)
+            }
+        }
+    }
+    val onEnterSelectionMode = remember(viewModel, canDispatchAccountAction) {
+        {
+            if (canDispatchAccountAction()) {
+                viewModel.enterSelectionMode()
+            }
+        }
+    }
+    val onExitSelectionMode = remember(viewModel) { viewModel::exitSelectionMode }
+    val onToggleSelectAllVisible = remember(viewModel, canDispatchAccountAction) {
+        {
+            if (canDispatchAccountAction()) {
+                viewModel.toggleSelectAllVisible()
+            }
+        }
+    }
+    val onBulkPin = remember(viewModel, canDispatchAccountAction) {
+        {
+            if (canDispatchAccountAction()) {
+                viewModel.bulkPinSelected()
+            }
+        }
+    }
+    val onBulkUnpin = remember(viewModel, canDispatchAccountAction) {
+        {
+            if (canDispatchAccountAction()) {
+                viewModel.bulkUnpinSelected()
+            }
+        }
+    }
+    val onBulkEnable = remember(viewModel, canDispatchAccountAction) {
+        {
+            if (canDispatchAccountAction()) {
+                viewModel.bulkEnableSelected()
+            }
+        }
+    }
+    val onBulkDisable = remember(viewModel, canDispatchAccountAction) {
+        {
+            if (canDispatchAccountAction()) {
+                viewModel.bulkDisableSelected()
+            }
+        }
+    }
+    val onBulkDisableMasks = remember(viewModel, canDispatchAccountAction) {
+        { ids: Set<String> ->
+            if (canDispatchAccountAction()) {
+                viewModel.bulkDisableMasks(ids)
+            }
+        }
+    }
+    val onBulkArchiveMasks = remember(viewModel, canDispatchAccountAction) {
+        { ids: Set<String> ->
+            if (canDispatchAccountAction()) {
+                viewModel.bulkArchiveMasks(ids)
+            }
+        }
+    }
+    val onBulkDeleteMasks = remember(viewModel, canDispatchAccountAction) {
+        { ids: Set<String> ->
+            if (canDispatchAccountAction()) {
+                viewModel.bulkDestroyMasks(ids)
+            }
+        }
+    }
+    val onBulkArchiveSelected = remember(viewModel, canDispatchAccountAction) {
+        {
+            if (canDispatchAccountAction()) {
+                viewModel.bulkArchiveSelected()
+            }
+        }
+    }
+    val onBulkRequestArchive = remember(viewModel, dialogsAndTutorial, canDispatchAccountAction) {
+        {
+            if (canDispatchAccountAction()) {
+                val targets = viewModel.uiState.value.selectedEmails.filter { it.state != EmailState.DELETED }
+                when {
+                    targets.isEmpty() -> Unit
+                    targets.any { it.state.isActive } -> dialogsAndTutorial.requestBulkArchive()
+                    else -> viewModel.bulkArchiveSelected()
+                }
+            }
+        }
+    }
+    val onRandomMask = remember(viewModel, canDispatchAccountAction) {
+        {
+            if (canDispatchAccountAction()) {
+                viewModel.createRandomMask()
+            }
+        }
+    }
+    val onOpenHygieneSheet = remember(viewModel, canDispatchAccountAction) {
+        {
+            if (canDispatchAccountAction()) {
+                viewModel.openHygieneSheet()
+            }
+        }
+    }
+    val onDismissHygieneSheet = remember(viewModel) { viewModel::dismissHygieneSheet }
+    val onSelectHygieneBucket = remember(viewModel, canDispatchAccountAction) {
+        { bucket: MaskHygieneBucket ->
+            if (canDispatchAccountAction()) {
+                viewModel.selectHygieneBucket(bucket)
+            }
+        }
+    }
+    val onOpenHygieneMask = remember(viewModel, canDispatchAccountAction, onRowOpen) {
+        { email: MaskedEmail ->
+            if (canDispatchAccountAction()) {
+                viewModel.openMaskFromHygiene(inPane = currentInPane)
+                onRowOpen(email)
+            }
+        }
+    }
+    val onNextWorkflowTip = remember(viewModel, canDispatchAccountAction) {
+        {
+            if (canDispatchAccountAction()) {
+                viewModel.nextWorkflowTip()
+            }
+        }
+    }
+    val onDismissWorkflowTips = remember(viewModel, canDispatchAccountAction) {
+        {
+            if (canDispatchAccountAction()) {
+                viewModel.dismissWorkflowTips()
+            }
+        }
+    }
+    val onDismissError = remember(viewModel, canDispatchAccountAction) {
+        {
+            if (canDispatchAccountAction()) {
+                viewModel.dismissError()
+            }
+        }
+    }
+    return remember(
+        canDispatchAccountAction,
+        onRowOpen,
+        onRowCopy,
+        onRowLongClick,
+        onRowToggleSelection,
+        onRowTogglePin,
+        onRowToggleState,
+        onRowRequestArchive,
+        onRowPresent,
+        onEnterSelectionMode,
+        onExitSelectionMode,
+        onToggleSelectAllVisible,
+        onBulkPin,
+        onBulkUnpin,
+        onBulkEnable,
+        onBulkDisable,
+        onBulkRequestArchive,
+        onBulkDisableMasks,
+        onBulkArchiveMasks,
+        onBulkDeleteMasks,
+        onBulkArchiveSelected,
+        onRandomMask,
+        onOpenHygieneSheet,
+        onDismissHygieneSheet,
+        onSelectHygieneBucket,
+        onOpenHygieneMask,
+        onNextWorkflowTip,
+        onDismissWorkflowTips,
+        onDismissError,
+    ) {
+        AccountBoundListCallbacks(
+            canDispatchAccountAction = canDispatchAccountAction,
+            rowActions = ListRowActions(
+                onOpen = onRowOpen,
+                onCopy = onRowCopy,
+                onLongClick = onRowLongClick,
+                onToggleSelection = onRowToggleSelection,
+                onTogglePin = onRowTogglePin,
+                onToggleState = onRowToggleState,
+                onRequestArchive = onRowRequestArchive,
+                onPresent = onRowPresent,
+            ),
+            selectionActions = ListSelectionActions(
+                onEnterSelectionMode = onEnterSelectionMode,
+                onExitSelectionMode = onExitSelectionMode,
+                onToggleSelectAllVisible = onToggleSelectAllVisible,
+                onBulkPin = onBulkPin,
+                onBulkUnpin = onBulkUnpin,
+                onBulkEnable = onBulkEnable,
+                onBulkDisable = onBulkDisable,
+                onBulkRequestArchive = onBulkRequestArchive,
+                onBulkDisableMasks = onBulkDisableMasks,
+                onBulkArchiveMasks = onBulkArchiveMasks,
+                onBulkDeleteMasks = onBulkDeleteMasks,
+            ),
+            onBulkArchiveSelected = onBulkArchiveSelected,
+            onRandomMask = onRandomMask,
+            onOpenHygieneSheet = onOpenHygieneSheet,
+            onDismissHygieneSheet = onDismissHygieneSheet,
+            onSelectHygieneBucket = onSelectHygieneBucket,
+            onOpenHygieneMask = onOpenHygieneMask,
+            onNextWorkflowTip = onNextWorkflowTip,
+            onDismissWorkflowTips = onDismissWorkflowTips,
+            onDismissError = onDismissError,
+        )
+    }
+}
+
+internal data class PresentedMaskBinding(
+    val emailId: String,
+    val session: Session,
+    val accountGeneration: Long,
+    val accountOwner: String?,
+    val processNonce: String,
+) : Serializable {
+    fun matches(binding: RenderedAccountBinding): Boolean = session == binding.session &&
+        accountGeneration == binding.accountGeneration &&
+        accountOwner == binding.accountOwner &&
+        processNonce == binding.processNonce
+}

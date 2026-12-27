@@ -702,7 +702,7 @@ class WatchedMasksStoreTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = watchedRepo,
                 uiState = unwatchedUiState,
-                emitEvent = {},
+                emitEvent = { _, _ -> },
                 clearMutationError = { unwatchedUiState.update { it.copy(error = null) } },
                 currentAccountGeneration = { baseSessionRepo.accountGeneration },
             )
@@ -746,7 +746,7 @@ class WatchedMasksStoreTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = watchedRepo,
                 uiState = subsetUiState,
-                emitEvent = {},
+                emitEvent = { _, _ -> },
                 clearMutationError = { subsetUiState.update { it.copy(error = null) } },
                 currentAccountGeneration = { baseSessionRepo.accountGeneration },
             )
@@ -781,7 +781,7 @@ class WatchedMasksStoreTest {
                 pinnedMasksRepository = FakePinnedMasksRepository(),
                 watchedMasksRepository = watchedRepo,
                 uiState = finalUiState,
-                emitEvent = {},
+                emitEvent = { _, _ -> },
                 clearMutationError = { finalUiState.update { it.copy(error = null) } },
                 currentAccountGeneration = { baseSessionRepo.accountGeneration },
             )

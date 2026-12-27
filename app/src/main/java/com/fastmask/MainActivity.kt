@@ -313,6 +313,7 @@ class MainActivity : AppCompatActivity() {
                         // edit). Only the NavHost content is gated.
                         val navController = rememberNavController()
                         val session by sessionRepository.session.collectAsStateWithLifecycle()
+                        val accountGeneration by sessionRepository.accountGenerationFlow.collectAsStateWithLifecycle()
                         val signedIn = session.isSignedIn
                         val quickMaskUsed by settingsDataStore.quickMaskUsed
                             .collectAsStateWithLifecycle(initialValue = cachedQuickMaskUsed)
@@ -415,7 +416,19 @@ class MainActivity : AppCompatActivity() {
                                             maskedEmailRepository.getMaskedEmails()
                                         },
                                     )
-                                    val quickMaskPostUnlockState by quickMaskRunner.postUnlockState.collectAsStateWithLifecycle()
+                                    val rawQuickMaskPostUnlockState by quickMaskRunner.postUnlockState.collectAsStateWithLifecycle()
+                                    val quickMaskPostUnlockState = quickMaskRunner.visiblePostUnlockState(
+                                        state = rawQuickMaskPostUnlockState,
+                                        session = session,
+                                        accountGeneration = accountGeneration,
+                                    )
+                                    LaunchedEffect(rawQuickMaskPostUnlockState, session, accountGeneration) {
+                                        quickMaskRunner.discardStalePostUnlockState(
+                                            state = rawQuickMaskPostUnlockState,
+                                            session = session,
+                                            accountGeneration = accountGeneration,
+                                        )
+                                    }
                                     RoutePendingQuickMask(
                                         pending = pendingQuickMask,
                                         session = session,

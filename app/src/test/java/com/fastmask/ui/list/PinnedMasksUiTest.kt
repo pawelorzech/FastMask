@@ -405,9 +405,10 @@ class PinnedMasksUiTest {
         )
         val repo = FakeMaskedEmailRepository(emails = pinnedMasks + createdMask)
         val pinnedRepo = FakePinnedMasksRepository(initial = pinnedMasks.map { it.id }.toSet())
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
         val viewModel = MaskedEmailListViewModel(
             maskedEmailRepository = repo,
-            sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+            sessionRepository = sessionRepo,
             maskSortSetting = FakeMaskSortSetting(),
             pinnedMasksRepository = pinnedRepo,
             watchedMasksRepository = FakeWatchedMasksRepository(),
@@ -415,7 +416,15 @@ class PinnedMasksUiTest {
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = Dispatchers.Unconfined,
         )
-        var pendingResult by mutableStateOf<ListResult?>(ListResult.Created(createdEmail))
+        var pendingResult by mutableStateOf<ListResult?>(
+            ListResult.Created(
+                email = createdEmail,
+                session = sessionRepo.session.value,
+                accountGeneration = sessionRepo.accountGeneration,
+                accountOwner = sessionRepo.accountOwner,
+                processNonce = com.fastmask.quickmask.QuickMaskProcessSession.nonce,
+            ),
+        )
 
         composeRule.setContent {
             FastMaskTheme {

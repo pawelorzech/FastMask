@@ -1,7 +1,15 @@
 // Generates site/ for https://fastmask.pnut.pl. Run from the repo root: `bun site-src/build.ts`.
 // Static HTML only, no scripts. Facts come from README.md, marketing/copy and the app source.
-import { mkdirSync, writeFileSync, copyFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, copyFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+
+function showcase(lang: "en" | "pl", playUrl: string) {
+  return readFileSync(join(import.meta.dir, "showcase-" + lang + ".html"), "utf8").replace("PLAY_URL", playUrl);
+}
+
+function relatedApp(lang: "en" | "pl") {
+  return lang === "en" ? `<a class="pn-related" href="https://dotenote.pnut.pl/"><span>Also by pnut</span><strong>DoteNote</strong> Five notes you can swipe between.</a>` : `<a class="pn-related" href="https://dotenote.pnut.pl/pl/"><span>Także od pnut</span><strong>DoteNote</strong> Pięć notatek. Zmieniasz je jednym gestem.</a>`;
+}
 
 // Umami, self-hosted and cookieless: tracker on every page, store clicks as "play-click" events.
 // Same rules as ~/.claude/skills/ship/Tools/UmamiTag.ts (production host only, Do Not Track honoured, no SRI).
@@ -30,24 +38,6 @@ type Faq = { q: string; a: string };
 
 // ---------- shapes (same Material 3 Expressive cookie as the in-app mark) ----------
 const cookie = [1, 0.9861, 0.9524, 0.9187, 0.9048, 0.9187, 0.9524, 0.9861];
-function shapePath(): string {
-  const N = 72;
-  const r = Array.from({ length: N }, (_, i) => cookie[i % 8]);
-  const p = r.map((v, i) => {
-    const a = (i / N) * Math.PI * 2 - Math.PI / 2;
-    return [50 + 48 * v * Math.cos(a), 50 + 48 * v * Math.sin(a)];
-  });
-  let s = `M${p[0][0].toFixed(1)},${p[0][1].toFixed(1)}`;
-  for (let i = 0; i < N; i++) {
-    const q0 = p[(i + N - 1) % N], q1 = p[i], q2 = p[(i + 1) % N], q3 = p[(i + 2) % N];
-    s += `C${(q1[0] + (q2[0] - q0[0]) / 6).toFixed(1)},${(q1[1] + (q2[1] - q0[1]) / 6).toFixed(1)} ${(q2[0] - (q3[0] - q1[0]) / 6).toFixed(1)},${(q2[1] - (q3[1] - q1[1]) / 6).toFixed(1)} ${q2[0].toFixed(1)},${q2[1].toFixed(1)}`;
-  }
-  return s + "Z";
-}
-const SHAPE = shapePath();
-const shapeSvg = (cls: string) =>
-  `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><path d="${SHAPE}"/></svg>`;
-
 // ---------- copy ----------
 const T = {
   en: {
@@ -210,12 +200,14 @@ ${alt}
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/assets/fonts/google-sans-flex.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/showcase.css">
+<link rel="stylesheet" href="/assets/product.css">
 ${ld}
 </head>
 <body>
 <a class="skip" href="#main">${t.skip}</a>
 <header class="wrap top">
-  <a class="brand" href="${t.home}"><img src="/assets/icon-96.webp" width="36" height="36" alt="">FastMask</a>
+  <div class="pn-identity"><a class="brand" href="${t.home}"><img src="/assets/icon-96.webp" width="36" height="36" alt="">FastMask</a><a class="pn-by" href="https://pnut.pl/${m.lang === "pl" ? "pl/index.html" : ""}">${m.lang === "pl" ? "od" : "by"} <b>pnut</b></a></div>
   <nav aria-label="${t.nav.label}">
     <a href="${t.home}#features">${t.nav.features}</a>
     <a href="${m.lang === "en" ? "/fastmail-masked-email-android/" : "/pl/fastmail-maski-email-android/"}">${t.nav.guide}</a>
@@ -226,6 +218,7 @@ ${ld}
 </header>
 <main id="main">
 ${m.body}
+${m.path === t.home ? relatedApp(m.lang) : ""}
 </main>
 <footer class="foot">
   <div class="wrap">
@@ -252,7 +245,7 @@ const faqLd = (faq: Faq[]) => ({
 
 const appLd = (lang: Lang, url: string, description: string) => ({
   "@context": "https://schema.org",
-  "@type": "MobileApplication",
+  "@type": "MobileApplication", "@id": "https://fastmask.pnut.pl/#app",
   name: "FastMask",
   url,
   inLanguage: lang,
@@ -271,7 +264,7 @@ const appLd = (lang: Lang, url: string, description: string) => ({
     priceCurrency: "USD",
     description: lang === "en" ? "Free. Optional one-time FastMask Pro in-app purchase; price shown in Google Play." : "Za darmo. Opcjonalny jednorazowy zakup FastMask Pro w aplikacji; cena w Google Play.",
   },
-  author: { "@type": "Person", name: "Paweł Orzech", url: "https://pawel.orzech.me" },
+  author: { "@type": "Person", "@id": "https://pnut.pl/#author", name: "Paweł Orzech", url: "https://pawel.orzech.me" },
 });
 
 const cta = (lang: Lang, campaign: string) => `<div class="cta">
@@ -300,18 +293,7 @@ function home(lang: Lang): string {
     : "FastMask to darmowa aplikacja na Androida z otwartym kodem do tworzenia i zarządzania maskami e-mail z Fastmaila. Bez reklam i analityki, licencja MIT. Nieoficjalna, niepowiązana z Fastmail.";
 
   const body = en
-    ? `<section class="hero wrap">
-  <div class="copy">
-    <h1>FastMask</h1>
-    <p class="lead">Your Fastmail masked emails, one tap away.</p>
-    <p class="answer"><strong>FastMask is a free, open-source Android app that creates and manages Fastmail masked email addresses.</strong> Give every site its own address, copy it in a tap, and switch it off the moment spam starts. It is for Fastmail users on Android 8.0 or newer who would rather not open the Fastmail website for this. Unofficial: not affiliated with Fastmail.</p>
-    ${cta(lang, "home")}
-  </div>
-  <div class="stage">
-    ${shapeSvg("big")}
-    <img class="phone" src="/assets/app-01.webp" width="540" height="1212" alt="${shots(lang)[0][1]}" fetchpriority="high" decoding="async">
-  </div>
-</section>
+    ? `${showcase(lang, play(lang === "en" ? "home" : "home-pl"))}
 
 <section class="band" id="what">
   <div class="wrap split">
@@ -346,7 +328,7 @@ ${figures(lang, 10)}
 <section class="band">
   <div class="wrap split">
     <div>
-      <h2>Free. Pro is optional and one-time.</h2>
+      <h2 id="price">Free. Pro is optional and one-time.</h2>
       <p class="kicker">Creating, editing, switching off and archiving masks costs nothing and has no ads. FastMask Pro is a single optional purchase on Google Play, not a subscription. The price is shown in Google Play.</p>
     </div>
     <ul class="feat">
@@ -393,18 +375,7 @@ ${figures(lang, 10)}
   <h2>Questions</h2>
 ${faqHtml(faq)}
 </section>`
-    : `<section class="hero wrap">
-  <div class="copy">
-    <h1>FastMask</h1>
-    <p class="lead">Twoje maski e-mail z Fastmaila pod kciukiem.</p>
-    <p class="answer"><strong>FastMask to darmowa aplikacja na Androida z otwartym kodem do tworzenia i zarządzania maskami e-mail z Fastmaila.</strong> Każda strona dostaje własny adres, kopiujesz go jednym dotknięciem i wyłączasz, gdy tylko zaczyna się spam. Dla użytkowników Fastmaila z Androidem 8.0 lub nowszym, którzy nie chcą do tego otwierać strony Fastmaila. Nieoficjalna: niepowiązana z Fastmail.</p>
-    ${cta(lang, "home-pl")}
-  </div>
-  <div class="stage">
-    ${shapeSvg("big")}
-    <img class="phone" src="/assets/app-01.webp" width="540" height="1212" alt="${shots(lang)[0][1]}" fetchpriority="high" decoding="async">
-  </div>
-</section>
+    : `${showcase(lang, play(lang === "en" ? "home" : "home-pl"))}
 
 <section class="band" id="what">
   <div class="wrap split">
@@ -439,7 +410,7 @@ ${figures(lang, 10)}
 <section class="band">
   <div class="wrap split">
     <div>
-      <h2>Za darmo. Pro jest opcjonalne i jednorazowe.</h2>
+      <h2 id="price">Za darmo. Pro jest opcjonalne i jednorazowe.</h2>
       <p class="kicker">Tworzenie, edycja, wyłączanie i archiwizowanie masek nic nie kosztuje i obywa się bez reklam. FastMask Pro to jeden opcjonalny zakup w Google Play, nie subskrypcja. Cenę widać w Google Play.</p>
     </div>
     <ul class="feat">

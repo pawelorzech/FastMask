@@ -19,6 +19,7 @@ import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.PinnedMasksRepository
+import com.fastmask.domain.repository.QuickMaskNotificationCleaner
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SettingsBackupRepository
 import com.fastmask.domain.repository.SwipeActionSetting
@@ -29,6 +30,7 @@ import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.domain.repository.WatchedMasksRepository
 import com.fastmask.domain.repository.WidgetPreviewStore
 import com.fastmask.domain.repository.WidgetSetting
+import com.fastmask.quickmask.QuickMaskNotifier
 import com.fastmask.watch.WatchedMaskNotifier
 import com.fastmask.watch.WorkManagerWatchedMaskSyncScheduler
 import dagger.Binds
@@ -93,6 +95,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindWatchedMaskAlertNotifier(impl: WatchedMaskNotifier): WatchedMaskAlertNotifier
+
+    @Binds
+    abstract fun bindQuickMaskNotificationCleaner(impl: QuickMaskNotifier): QuickMaskNotificationCleaner
 
     @Binds
     abstract fun bindSettingsBackupRepository(impl: SettingsBackupRepositoryImpl): SettingsBackupRepository

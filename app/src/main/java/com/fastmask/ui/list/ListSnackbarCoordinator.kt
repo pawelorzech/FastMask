@@ -14,6 +14,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -27,11 +28,16 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.quickmask.QuickMaskPostUnlockState
+import com.fastmask.quickmask.QuickMaskProcessSession
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.Serializable
 import java.util.UUID
+
+internal val LocalAccountSessionProcessNonce = staticCompositionLocalOf {
+    QuickMaskProcessSession.nonce
+}
 
 @Stable
 internal class ListSnackbarState(
@@ -44,6 +50,7 @@ internal fun rememberListSnackbarCoordinator(
     viewModel: MaskedEmailListViewModel,
     uiState: MaskedEmailListUiState,
     session: Session,
+    accountGeneration: Long = viewModel.currentAccountGeneration(),
     accountOnboarding: AccountOnboardingState,
     snackbarHostState: SnackbarHostState,
     hygieneSnackbarHostState: SnackbarHostState,
@@ -52,7 +59,7 @@ internal fun rememberListSnackbarCoordinator(
     pendingResult: ListResult?,
     onResultConsumed: (ListResult) -> Unit,
     quickMaskPostUnlockState: QuickMaskPostUnlockState,
-    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit,
+    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Boolean,
     onNavigateToQuickAccess: () -> Unit,
     onRandomCreated: ((id: String, email: String) -> Unit)?,
     onMaskArchived: ((id: String) -> Unit)?,
@@ -184,29 +191,34 @@ internal fun rememberListSnackbarCoordinator(
 
     val copyAction = stringResource(R.string.create_email_copy_action)
     val quickAccessAction = stringResource(R.string.list_quick_access_action)
-    var pendingCreated by rememberSaveable { mutableStateOf<String?>(null) }
-    var pendingCreatedCopied by rememberSaveable { mutableStateOf(false) }
-    var pendingCreatedQuickAccessPrompt by rememberSaveable { mutableStateOf(false) }
-    var highlightEmail by rememberSaveable { mutableStateOf<String?>(null) }
-    fun announceCreated(email: String) {
-        val copied = copyToClipboard(context, email)
-        if (copied) {
-            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-        }
-        pendingCreatedCopied = copied
-        pendingCreatedQuickAccessPrompt = false
-        pendingCreated = email
-        highlightEmail = email
+    val processNonce = LocalAccountSessionProcessNonce.current
+    val accountOwner = viewModel.currentAccountOwner()
+    var pendingCreated by rememberSaveable { mutableStateOf<PendingCreatedAnnouncement?>(null) }
+    var pendingHighlight by rememberSaveable { mutableStateOf<PendingHighlightEmail?>(null) }
+    val activePendingCreated = pendingCreated?.takeIf { pending ->
+        matchesAccountBinding(
+            expectedSession = pending.session,
+            expectedGeneration = pending.accountGeneration,
+            expectedOwner = pending.accountOwner,
+            expectedProcessNonce = pending.processNonce,
+            currentSession = session,
+            currentGeneration = accountGeneration,
+            currentOwner = accountOwner,
+            currentProcessNonce = processNonce,
+        )
     }
-    // No "nothing showing yet" guard: with one, a Created that arrived while an earlier snackbar was
-    // up was neither shown nor consumed, and surfaced later as a stale announcement. The newest
-    // creation replaces the previous snackbar, exactly like RandomCreated below.
-    LaunchedEffect(pendingResult) {
-        if (pendingResult is ListResult.Created) {
-            announceCreated(pendingResult.email)
-            onResultConsumed(pendingResult)
-        }
-    }
+    val activeHighlightEmail = pendingHighlight?.takeIf { pending ->
+        matchesAccountBinding(
+            expectedSession = pending.session,
+            expectedGeneration = pending.accountGeneration,
+            expectedOwner = pending.accountOwner,
+            expectedProcessNonce = pending.processNonce,
+            currentSession = session,
+            currentGeneration = accountGeneration,
+            currentOwner = accountOwner,
+            currentProcessNonce = processNonce,
+        )
+    }?.email
     val currentOnRandomCreated by rememberUpdatedState(onRandomCreated)
     val currentOnResultConsumed by rememberUpdatedState(onResultConsumed)
     val currentOnMaskArchived by rememberUpdatedState(onMaskArchived)
@@ -216,25 +228,250 @@ internal fun rememberListSnackbarCoordinator(
     val currentOnNavigateToQuickAccess by rememberUpdatedState(onNavigateToQuickAccess)
     val currentSession by rememberUpdatedState(session)
     val currentAccountOnboarding by rememberUpdatedState(accountOnboarding)
-    LaunchedEffect(quickMaskPostUnlockState) {
+    val currentProcessNonce by rememberUpdatedState(processNonce)
+
+    fun latchCreatedAnnouncement(
+        email: String,
+        copied: Boolean,
+        expectedSession: Session,
+        expectedGeneration: Long,
+        expectedOwner: String?,
+        expectedProcessNonce: String,
+    ) {
+        pendingCreated = PendingCreatedAnnouncement(
+            email = email,
+            copied = copied,
+            quickAccessPromptMarked = false,
+            session = expectedSession,
+            accountGeneration = expectedGeneration,
+            accountOwner = expectedOwner,
+            processNonce = expectedProcessNonce,
+        )
+        pendingHighlight = PendingHighlightEmail(
+            email = email,
+            session = expectedSession,
+            accountGeneration = expectedGeneration,
+            accountOwner = expectedOwner,
+            processNonce = expectedProcessNonce,
+        )
+    }
+
+    suspend fun guardAccountAction(
+        expectedSession: Session,
+        expectedGeneration: Long,
+        expectedOwner: String?,
+        expectedProcessNonce: String,
+        action: suspend () -> Unit,
+    ): Boolean {
+        if (expectedProcessNonce != currentProcessNonce) return false
+        var executed = false
+        val guardPassed = when (expectedSession) {
+            Session.ACCOUNT -> viewModel.runIfCurrentAccount(expectedGeneration) {
+                if (viewModel.currentAccountOwner() == expectedOwner && expectedProcessNonce == currentProcessNonce) {
+                    action()
+                    executed = true
+                }
+            }
+            Session.DEMO -> viewModel.runIfNotAccount(expectedGeneration) {
+                if (viewModel.isDemoSession() &&
+                    viewModel.currentAccountOwner() == expectedOwner &&
+                    expectedProcessNonce == currentProcessNonce
+                ) {
+                    action()
+                    executed = true
+                }
+            }
+            Session.SIGNED_OUT -> false
+        }
+        return guardPassed && executed
+    }
+
+    suspend fun guardAnnouncementAction(
+        pending: PendingCreatedAnnouncement,
+        action: suspend () -> Unit,
+    ): Boolean = guardAccountAction(
+        expectedSession = pending.session,
+        expectedGeneration = pending.accountGeneration,
+        expectedOwner = pending.accountOwner,
+        expectedProcessNonce = pending.processNonce,
+        action = action,
+    )
+
+    fun isAnnouncementStillLive(pending: PendingCreatedAnnouncement): Boolean =
+        matchesAccountBinding(
+            expectedSession = pending.session,
+            expectedGeneration = pending.accountGeneration,
+            expectedOwner = pending.accountOwner,
+            expectedProcessNonce = pending.processNonce,
+            currentSession = currentSession,
+            currentGeneration = viewModel.currentAccountGeneration(),
+            currentOwner = viewModel.currentAccountOwner(),
+            currentProcessNonce = currentProcessNonce,
+        )
+
+    suspend fun announceCreated(
+        email: String,
+        expectedSession: Session?,
+        expectedGeneration: Long?,
+        expectedOwner: String?,
+        expectedProcessNonce: String?,
+        onAnnounced: (() -> Unit)? = null,
+    ): Boolean {
+        if (expectedSession == null || expectedGeneration == null || expectedProcessNonce == null) {
+            return false
+        }
+        return guardAccountAction(
+            expectedSession = expectedSession,
+            expectedGeneration = expectedGeneration,
+            expectedOwner = expectedOwner,
+            expectedProcessNonce = expectedProcessNonce,
+        ) {
+            val copied = copyToClipboard(context, email)
+            if (copied) {
+                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            }
+            latchCreatedAnnouncement(
+                email = email,
+                copied = copied,
+                expectedSession = expectedSession,
+                expectedGeneration = expectedGeneration,
+                expectedOwner = expectedOwner,
+                expectedProcessNonce = expectedProcessNonce,
+            )
+            onAnnounced?.invoke()
+        }
+    }
+    // No "nothing showing yet" guard: with one, a Created that arrived while an earlier snackbar was
+    // up was neither shown nor consumed, and surfaced later as a stale announcement. The newest
+    // creation replaces the previous snackbar, exactly like RandomCreated below.
+    LaunchedEffect(pendingResult) {
+        if (pendingResult is ListResult.Created) {
+            announceCreated(
+                email = pendingResult.email,
+                expectedSession = pendingResult.session,
+                expectedGeneration = pendingResult.accountGeneration,
+                expectedOwner = pendingResult.accountOwner,
+                expectedProcessNonce = pendingResult.processNonce,
+            )
+            currentOnResultConsumed(pendingResult)
+        }
+    }
+    val pruningSnackbar = remember { mutableStateOf<Job?>(null) }
+    val copySnackbar = remember { mutableStateOf<Job?>(null) }
+    val quickMaskFailedSnackbar = remember { mutableStateOf<Job?>(null) }
+    var lastObservedAccountBinding by remember {
+        mutableStateOf(
+            AccountBindingKey(
+                session = session,
+                accountGeneration = accountGeneration,
+                accountOwner = accountOwner,
+                processNonce = processNonce,
+            ),
+        )
+    }
+    LaunchedEffect(session, accountGeneration, accountOwner, processNonce) {
+        val currentBinding = AccountBindingKey(
+            session = session,
+            accountGeneration = accountGeneration,
+            accountOwner = accountOwner,
+            processNonce = processNonce,
+        )
+        if (currentBinding != lastObservedAccountBinding) {
+            lastObservedAccountBinding = currentBinding
+            pruningSnackbar.value?.cancel()
+            pruningSnackbar.value = null
+            copySnackbar.value?.cancel()
+            copySnackbar.value = null
+            quickMaskFailedSnackbar.value?.cancel()
+            quickMaskFailedSnackbar.value = null
+            snackbarHostState.currentSnackbarData?.dismiss()
+            hygieneSnackbarHostState.currentSnackbarData?.dismiss()
+            pendingCreated = null
+            pendingHighlight = null
+            pendingUndo = null
+            handledUndo = null
+            pendingStateUndo = null
+            pendingBulkUndo = null
+        } else {
+            pendingCreated?.let { pending ->
+                if (!matchesAccountBinding(
+                        expectedSession = pending.session,
+                        expectedGeneration = pending.accountGeneration,
+                        expectedOwner = pending.accountOwner,
+                        expectedProcessNonce = pending.processNonce,
+                        currentSession = session,
+                        currentGeneration = accountGeneration,
+                        currentOwner = accountOwner,
+                        currentProcessNonce = processNonce,
+                    )
+                ) {
+                    pendingCreated = null
+                }
+            }
+            pendingHighlight?.let { pending ->
+                if (!matchesAccountBinding(
+                        expectedSession = pending.session,
+                        expectedGeneration = pending.accountGeneration,
+                        expectedOwner = pending.accountOwner,
+                        expectedProcessNonce = pending.processNonce,
+                        currentSession = session,
+                        currentGeneration = accountGeneration,
+                        currentOwner = accountOwner,
+                        currentProcessNonce = processNonce,
+                    )
+                ) {
+                    pendingHighlight = null
+                }
+            }
+        }
+    }
+    LaunchedEffect(quickMaskPostUnlockState, session, accountGeneration) {
         when (val state = quickMaskPostUnlockState) {
             QuickMaskPostUnlockState.Idle,
             QuickMaskPostUnlockState.Creating -> Unit
             is QuickMaskPostUnlockState.Created -> {
-                announceCreated(state.email)
-                if (state.id.isNotBlank()) {
-                    currentOnRandomCreated?.invoke(state.id, state.email)
+                if (currentOnQuickMaskPostUnlockStateConsumed(state)) {
+                    val expectedProcessNonce = currentProcessNonce
+                    viewModel.runIfCurrentAccount(state.accountGeneration) {
+                        if (expectedProcessNonce == currentProcessNonce) {
+                            if (state.copied) {
+                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                            }
+                            latchCreatedAnnouncement(
+                                email = state.email,
+                                copied = state.copied,
+                                expectedSession = Session.ACCOUNT,
+                                expectedGeneration = state.accountGeneration,
+                                expectedOwner = viewModel.currentAccountOwner(),
+                                expectedProcessNonce = expectedProcessNonce,
+                            )
+                            if (state.id.isNotBlank()) {
+                                currentOnRandomCreated?.invoke(state.id, state.email)
+                            }
+                        }
+                    }
                 }
-                currentOnQuickMaskPostUnlockStateConsumed(state)
             }
             is QuickMaskPostUnlockState.Failed -> {
-                scope.launch {
-                    snackbarHostState.showSnackbar(
-                        message = resources.getString(state.messageRes),
-                        duration = SnackbarDuration.Short,
-                    )
+                if (currentOnQuickMaskPostUnlockStateConsumed(state)) {
+                    val expectedGeneration = state.accountGeneration
+                    val showFailure: () -> Unit = {
+                        quickMaskFailedSnackbar.value?.cancel()
+                        quickMaskFailedSnackbar.value = scope.launch {
+                            snackbarHostState.showSnackbar(
+                                message = resources.getString(state.messageRes),
+                                duration = SnackbarDuration.Short,
+                            )
+                        }
+                    }
+                    if (expectedGeneration != null) {
+                        viewModel.runIfCurrentAccount(expectedGeneration) {
+                            showFailure()
+                        }
+                    } else if (currentSession == Session.ACCOUNT) {
+                        showFailure()
+                    }
                 }
-                currentOnQuickMaskPostUnlockStateConsumed(state)
             }
         }
     }
@@ -255,8 +492,6 @@ internal fun rememberListSnackbarCoordinator(
             )
         }
     }
-    val pruningSnackbar = remember { mutableStateOf<Job?>(null) }
-    val copySnackbar = remember { mutableStateOf<Job?>(null) }
     LaunchedEffect(pendingResult) {
         if (pendingResult is ListResult.PermanentlyDeleted) {
             pruningSnackbar.value?.cancel()
@@ -283,10 +518,18 @@ internal fun rememberListSnackbarCoordinator(
         viewModel.events.collect { event ->
             when (event) {
                 is MaskedEmailListEvent.RandomCreated -> {
-                    announceCreated(event.email)
-                    if (event.id.isNotBlank()) {
-                        currentOnRandomCreated?.invoke(event.id, event.email)
-                    }
+                    announceCreated(
+                        email = event.email,
+                        expectedSession = event.session,
+                        expectedGeneration = event.accountGeneration,
+                        expectedOwner = event.accountOwner,
+                        expectedProcessNonce = event.processNonce,
+                        onAnnounced = if (event.id.isNotBlank()) {
+                            { currentOnRandomCreated?.invoke(event.id, event.email) }
+                        } else {
+                            null
+                        },
+                    )
                 }
                 is MaskedEmailListEvent.RandomFailed -> {
                     // Own coroutine: showSnackbar suspends until the snackbar is gone, and
@@ -430,21 +673,21 @@ internal fun rememberListSnackbarCoordinator(
     }
     val showAllAction = stringResource(R.string.email_list_show_all)
     // stringResource() is composable: resolve it here, not inside the LaunchedEffect.
-    val createdMessage = pendingCreated?.let { email ->
-        if (pendingCreatedCopied) {
-            stringResource(R.string.create_email_created_and_copied, email)
+    val createdMessage = activePendingCreated?.let { pending ->
+        if (pending.copied) {
+            stringResource(R.string.create_email_created_and_copied, pending.email)
         } else {
-            stringResource(R.string.create_email_created, email)
+            stringResource(R.string.create_email_created, pending.email)
         }
     }
     val pendingCreatedHiddenByFilter = remember(
-        pendingCreated,
+        activePendingCreated,
         uiState.sections,
         uiState.emails,
         uiState.selectedFilter,
         uiState.appliedSearchQuery,
     ) {
-        val target = pendingCreated ?: return@remember false
+        val target = activePendingCreated?.email ?: return@remember false
         val hasActiveFilterOrSearch =
             uiState.selectedFilter != EmailFilter.ALL ||
                 viewModel.searchQuery.value.isNotBlank() ||
@@ -453,19 +696,33 @@ internal fun rememberListSnackbarCoordinator(
             findMaskListItemIndex(uiState.sections, target) == null &&
             uiState.emails.any { it.email == target }
     }
-    LaunchedEffect(pendingCreated, pendingCreatedHiddenByFilter) {
-        val email = pendingCreated ?: return@LaunchedEffect
+    LaunchedEffect(activePendingCreated?.delivery, pendingCreatedHiddenByFilter, session, accountGeneration, accountOwner, processNonce) {
+        val pending = activePendingCreated ?: return@LaunchedEffect
         val message = createdMessage ?: return@LaunchedEffect
-        val copied = pendingCreatedCopied
+        val copied = pending.copied
         val hiddenByFilter = pendingCreatedHiddenByFilter
         val canOfferQuickAccess = copied &&
             !hiddenByFilter &&
             currentSession == Session.ACCOUNT &&
-            (!currentAccountOnboarding.quickAccessPromptShown || pendingCreatedQuickAccessPrompt)
+            (!currentAccountOnboarding.quickAccessPromptShown || pending.quickAccessPromptMarked)
         val showingQuickAccess = canOfferQuickAccess
-        if (showingQuickAccess && !pendingCreatedQuickAccessPrompt) {
-            pendingCreatedQuickAccessPrompt = true
-            viewModel.markQuickAccessPromptShown()
+        if (showingQuickAccess && !pending.quickAccessPromptMarked) {
+            val marked = guardAnnouncementAction(pending) {
+                pendingCreated = pending.copy(quickAccessPromptMarked = true)
+                viewModel.markQuickAccessPromptShown()
+            }
+            if (!marked) {
+                if (pendingCreated?.delivery == pending.delivery) {
+                    pendingCreated = null
+                }
+                return@LaunchedEffect
+            }
+        }
+        if (!isAnnouncementStillLive(pending)) {
+            if (pendingCreated?.delivery == pending.delivery) {
+                pendingCreated = null
+            }
+            return@LaunchedEffect
         }
         val actionLabel = when {
             !copied -> copyAction
@@ -479,47 +736,55 @@ internal fun rememberListSnackbarCoordinator(
             duration = if (actionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short,
         )
         if (result == SnackbarResult.ActionPerformed) {
-            if (!copied) {
-                if (copyToClipboard(context, email)) {
-                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+            guardAnnouncementAction(pending) {
+                if (!copied) {
+                    if (copyToClipboard(context, pending.email)) {
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    }
+                } else if (hiddenByFilter) {
+                    val current = viewModel.uiState.value
+                    if (viewModel.searchQuery.value.isNotEmpty()) {
+                        viewModel.onSearchQueryChange("")
+                    }
+                    if (current.selectedFilter != EmailFilter.ALL) {
+                        viewModel.onFilterChange(EmailFilter.ALL)
+                    }
+                    pendingHighlight = PendingHighlightEmail(
+                        email = pending.email,
+                        session = pending.session,
+                        accountGeneration = pending.accountGeneration,
+                        accountOwner = pending.accountOwner,
+                        processNonce = pending.processNonce,
+                    )
+                } else if (showingQuickAccess) {
+                    currentOnNavigateToQuickAccess()
                 }
-            } else if (hiddenByFilter) {
-                val current = viewModel.uiState.value
-                if (viewModel.searchQuery.value.isNotEmpty()) {
-                    viewModel.onSearchQueryChange("")
-                }
-                if (current.selectedFilter != EmailFilter.ALL) {
-                    viewModel.onFilterChange(EmailFilter.ALL)
-                }
-                highlightEmail = email
-            } else if (showingQuickAccess) {
-                currentOnNavigateToQuickAccess()
             }
         }
-        pendingCreated = null
-        pendingCreatedCopied = false
-        pendingCreatedQuickAccessPrompt = false
+        if (pendingCreated?.delivery == pending.delivery) {
+            pendingCreated = null
+        }
     }
     // Keyed on whether the target is rendered in uiState.sections, not on the list:
     // every emission of uiState.emails (each refetch) would otherwise restart the hold
     // and scroll again.
-    val highlightIndex = remember(highlightEmail, uiState.sections) {
-        highlightEmail?.let { target -> findMaskListItemIndex(uiState.sections, target) }
+    val highlightIndex = remember(activeHighlightEmail, uiState.sections) {
+        activeHighlightEmail?.let { target -> findMaskListItemIndex(uiState.sections, target) }
     }
     val currentHighlightIndex by rememberUpdatedState(highlightIndex)
     val highlightPresent = highlightIndex != null
-    LaunchedEffect(highlightEmail, highlightPresent) {
-        if (highlightEmail == null || !highlightPresent) return@LaunchedEffect
+    LaunchedEffect(activeHighlightEmail, highlightPresent, session, accountGeneration, accountOwner, processNonce) {
+        if (activeHighlightEmail == null || !highlightPresent) return@LaunchedEffect
         val targetIndex = currentHighlightIndex ?: return@LaunchedEffect
         listState.animateScrollToItem(targetIndex)
         delay(HIGHLIGHT_HOLD_MS)
-        highlightEmail = null
+        pendingHighlight = null
     }
 
-    LaunchedEffect(highlightEmail, pendingCreated == null) {
-        if (highlightEmail == null || pendingCreated != null) return@LaunchedEffect
+    LaunchedEffect(activeHighlightEmail, activePendingCreated == null, session, accountGeneration, accountOwner, processNonce) {
+        if (activeHighlightEmail == null || activePendingCreated != null) return@LaunchedEffect
         delay(HIGHLIGHT_GIVE_UP_MS)
-        highlightEmail = null
+        pendingHighlight = null
     }
 
     val onRowCopy = remember(copiedFormat) {
@@ -540,13 +805,54 @@ internal fun rememberListSnackbarCoordinator(
         }
     }
 
-    return remember(highlightEmail, onRowCopy) {
+    return remember(activeHighlightEmail, onRowCopy) {
         ListSnackbarState(
-            highlightEmail = highlightEmail,
+            highlightEmail = activeHighlightEmail,
             onRowCopy = onRowCopy,
         )
     }
 }
+
+private fun matchesAccountBinding(
+    expectedSession: Session,
+    expectedGeneration: Long,
+    expectedOwner: String?,
+    expectedProcessNonce: String,
+    currentSession: Session,
+    currentGeneration: Long,
+    currentOwner: String?,
+    currentProcessNonce: String,
+): Boolean =
+    expectedProcessNonce == currentProcessNonce &&
+        expectedSession == currentSession &&
+        expectedGeneration == currentGeneration &&
+        expectedOwner == currentOwner
+
+private data class AccountBindingKey(
+    val session: Session,
+    val accountGeneration: Long,
+    val accountOwner: String?,
+    val processNonce: String,
+)
+
+private data class PendingCreatedAnnouncement(
+    val email: String,
+    val copied: Boolean,
+    val quickAccessPromptMarked: Boolean = false,
+    val session: Session,
+    val accountGeneration: Long,
+    val accountOwner: String?,
+    val processNonce: String,
+    val delivery: String = UUID.randomUUID().toString(),
+) : Serializable
+
+private data class PendingHighlightEmail(
+    val email: String,
+    val session: Session,
+    val accountGeneration: Long,
+    val accountOwner: String?,
+    val processNonce: String,
+) : Serializable
 
 private enum class BulkUndoKind {
     ARCHIVED,
