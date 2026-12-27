@@ -162,7 +162,6 @@ class PendingShareTest {
         val signedOutPending = PendingShare(
             clock = { nowMs },
             signedOutHoldTimeoutMs = 5_000L,
-            processNonce = "proc-1",
         )
         signedOutPending.onCreate(intent, null)
         val waiting = ShareRouter.route(signedOutPending.request, signedIn = false, locked = false)
@@ -194,7 +193,6 @@ class PendingShareTest {
         val pending = PendingShare(
             clock = { nowMs },
             signedOutHoldTimeoutMs = 300_000L,
-            processNonce = "proc-1",
         )
         pending.onCreate(intent, null)
         pending.onRouted(ShareRoute.WaitForSignIn)
@@ -208,7 +206,6 @@ class PendingShareTest {
         val rotated = PendingShare(
             clock = { nowMs },
             signedOutHoldTimeoutMs = 300_000L,
-            processNonce = "proc-1",
         )
         rotated.onCreate(intent, state)
         assertNotNull(rotated.request)
@@ -226,7 +223,6 @@ class PendingShareTest {
         val recreatedLate = PendingShare(
             clock = { nowMs },
             signedOutHoldTimeoutMs = 300_000L,
-            processNonce = "proc-1",
         )
         recreatedLate.onCreate(intent, state)
         assertNull(recreatedLate.request)
@@ -239,7 +235,6 @@ class PendingShareTest {
         val pending = PendingShare(
             clock = { nowMs },
             signedOutHoldTimeoutMs = 300_000L,
-            processNonce = "proc-1",
         )
         pending.onCreate(intent, null)
         pending.onRouted(ShareRoute.WaitForSignIn)
@@ -251,12 +246,12 @@ class PendingShareTest {
 
         val state = Bundle()
         pending.save(state)
-        val recreated = PendingShare(clock = { nowMs }, processNonce = "proc-1")
+        val recreated = PendingShare(clock = { nowMs })
         recreated.onCreate(intent, state)
         assertNull(recreated.request)
 
         // Sign-out clears any pending share so it never replays later.
-        val signOutPending = PendingShare(clock = { nowMs }, processNonce = "proc-1")
+        val signOutPending = PendingShare(clock = { nowMs })
         signOutPending.onCreate(intent, null)
         signOutPending.onRouted(ShareRoute.WaitForSignIn)
         assertNotNull(signOutPending.request)

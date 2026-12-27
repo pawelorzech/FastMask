@@ -30,6 +30,8 @@ data class PortableSettingsSnapshot(
     val widgetShowAddresses: Boolean,
     val watchCheckInterval: WatchInterval,
     val language: Language?,
+    val themeMode: ThemeMode? = null,
+    val rowTapAction: RowTapAction? = null,
 )
 
 /**

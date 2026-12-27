@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import com.fastmask.domain.error.InvalidRequestException
 import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.error.isDefinitiveRejection
 import com.fastmask.domain.model.BatchMutationResult
@@ -2238,6 +2239,107 @@ class MaskedEmailRepositoryImplTest {
         assertTrue(result.exceptionOrNull() is StaleAccountException)
         coVerify(exactly = 0) { jmapApi.createMaskedEmail(any(), any()) }
         coVerify(exactly = 0) { cache.upsert(any(), any()) }
+    }
+
+    @Test
+    fun `explicit expectedGeneration mismatch returns StaleAccountException before missing token error`() = runTest {
+        val staleGen = sessionRepository.accountGeneration
+        sessionRepository.signOut()
+        every { tokenStorage.getToken() } returns null
+
+        val createResult = repo.createMaskedEmail(
+            params = CreateMaskedEmailParams(state = EmailState.ENABLED),
+            expectedGeneration = staleGen,
+        )
+        val updateResult = repo.updateMaskedEmail(
+            id = "m1",
+            params = UpdateMaskedEmailParams(state = EmailState.DISABLED),
+            expectedGeneration = staleGen,
+        )
+        val archiveResult = repo.archiveMaskedEmail(id = "m1", expectedGeneration = staleGen)
+        val destroyResult = repo.destroyMaskedEmail(id = "m1", expectedGeneration = staleGen)
+
+        assertTrue(createResult.exceptionOrNull() is StaleAccountException)
+        assertTrue(updateResult.exceptionOrNull() is StaleAccountException)
+        assertTrue(archiveResult.exceptionOrNull() is StaleAccountException)
+        assertTrue(destroyResult.exceptionOrNull() is StaleAccountException)
+        coVerify(exactly = 0) { jmapApi.createMaskedEmail(any(), any()) }
+        coVerify(exactly = 0) { jmapApi.updateMaskedEmail(any(), any(), any()) }
+        coVerify(exactly = 0) { jmapApi.deleteMaskedEmail(any(), any(), any()) }
+    }
+
+    @Test
+    fun `invalid parameter normalization fails with InvalidRequestException before StaleAccountException`() = runTest {
+        var currentToken: String? = "token-account-a"
+        every { tokenStorage.getToken() } answers { currentToken }
+        val delayedIo = StandardTestDispatcher(testScheduler)
+        val delayedScope = CoroutineScope(SupervisorJob() + delayedIo)
+        val delayedRepo = MaskedEmailRepositoryImpl(
+            jmapApi = jmapApi,
+            tokenStorage = tokenStorage,
+            cache = cache,
+            ioDispatcher = delayedIo,
+            appScope = delayedScope,
+            reviewTrigger = reviewTrigger,
+            sessionRepository = sessionRepository,
+        )
+
+        var createResult: Result<MaskedEmail>? = null
+        var updateResult: Result<MaskedEmail?>? = null
+        var batchUpdateResult: Result<BatchMutationResult>? = null
+        val createJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+            createResult = delayedRepo.createMaskedEmail(CreateMaskedEmailParams(forDomain = "ftp://example.com"))
+        }
+        val updateJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+            updateResult = delayedRepo.updateMaskedEmail("m1", UpdateMaskedEmailParams(forDomain = "ftp://example.com"))
+        }
+        val batchJob = launch(UnconfinedTestDispatcher(testScheduler)) {
+            batchUpdateResult = delayedRepo.updateMaskedEmails(
+                mapOf("m1" to UpdateMaskedEmailParams(forDomain = "ftp://example.com")),
+            )
+        }
+
+        // Switch account before the delayed workers execute so activeTokenFor would return null.
+        val staleGen = sessionRepository.accountGeneration
+        sessionRepository.signOut()
+        currentToken = "token-account-b"
+        sessionRepository.signIn("token-account-b")
+
+        testScheduler.advanceUntilIdle()
+        createJob.join()
+        updateJob.join()
+        batchJob.join()
+        delayedScope.cancel()
+
+        val forAccountResult = repo.updateMaskedEmailForAccount(
+            id = "m1",
+            params = UpdateMaskedEmailParams(forDomain = "ftp://example.com"),
+            expectedOwner = "token-account-a".sha256Hex(),
+            expectedGeneration = staleGen,
+        )
+
+        assertTrue(createResult?.exceptionOrNull() is InvalidRequestException)
+        assertTrue(updateResult?.exceptionOrNull() is InvalidRequestException)
+        assertTrue(batchUpdateResult?.exceptionOrNull() is InvalidRequestException)
+        assertTrue(forAccountResult.exceptionOrNull() is InvalidRequestException)
+        coVerify(exactly = 0) { jmapApi.createMaskedEmail(any(), any()) }
+        coVerify(exactly = 0) { jmapApi.updateMaskedEmail(any(), any(), any()) }
+        coVerify(exactly = 0) { jmapApi.updateMaskedEmails(any(), any(), any()) }
+    }
+
+    @Test
+    fun `empty batch mutations return success before checking expectedGeneration or token`() = runTest {
+        val staleGen = sessionRepository.accountGeneration
+        sessionRepository.signOut()
+        every { tokenStorage.getToken() } returns null
+
+        val updateResult = repo.updateMaskedEmails(emptyMap(), expectedGeneration = staleGen)
+        val archiveResult = repo.archiveMaskedEmails(emptyList(), expectedGeneration = staleGen)
+        val destroyResult = repo.destroyMaskedEmails(emptyList(), expectedGeneration = staleGen)
+
+        assertEquals(BatchMutationResult(emptySet(), emptySet()), updateResult.getOrThrow())
+        assertEquals(BatchMutationResult(emptySet(), emptySet()), archiveResult.getOrThrow())
+        assertEquals(BatchMutationResult(emptySet(), emptySet()), destroyResult.getOrThrow())
     }
 }
 

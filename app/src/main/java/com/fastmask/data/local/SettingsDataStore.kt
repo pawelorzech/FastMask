@@ -50,7 +50,9 @@ private const val READ_RETRY_MS = 5_000L
 
 data class SettingsBackupSnapshot(
     val accent: Accent,
+    val themeMode: ThemeMode,
     val sort: MaskSort,
+    val rowTapAction: RowTapAction,
     val swipeStartToEnd: SwipeAction,
     val swipeEndToStart: SwipeAction,
     val widgetShowAddresses: Boolean,
@@ -232,10 +234,12 @@ class SettingsDataStore internal constructor(
         val preferences = dataStore.data.first()
         return SettingsBackupSnapshot(
             accent = Accent.fromName(preferences[accentKey]),
+            themeMode = ThemeMode.fromName(preferences[themeModeKey]),
             sort = MaskSort.fromStored(
                 fieldName = preferences[sortFieldKey],
                 directionName = preferences[sortDirectionKey],
             ),
+            rowTapAction = RowTapAction.fromName(preferences[rowTapActionKey]),
             swipeStartToEnd = SwipeAction.fromName(
                 preferences[swipeStartToEndKey],
                 SwipeAction.DEFAULT_START_TO_END,
@@ -256,11 +260,19 @@ class SettingsDataStore internal constructor(
         swipeEndToStart: SwipeAction,
         watchCheckInterval: WatchInterval,
         widgetShowAddresses: Boolean? = null,
+        themeMode: ThemeMode? = null,
+        rowTapAction: RowTapAction? = null,
     ) {
         dataStore.edit { preferences ->
             preferences[accentKey] = accent.name
+            if (themeMode != null) {
+                preferences[themeModeKey] = themeMode.name
+            }
             preferences[sortFieldKey] = sort.field.name
             preferences[sortDirectionKey] = sort.direction.name
+            if (rowTapAction != null) {
+                preferences[rowTapActionKey] = rowTapAction.name
+            }
             preferences[swipeStartToEndKey] = swipeStartToEnd.name
             preferences[swipeEndToStartKey] = swipeEndToStart.name
             preferences[watchCheckIntervalKey] = watchCheckInterval.name

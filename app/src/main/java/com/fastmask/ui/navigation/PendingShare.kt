@@ -19,7 +19,6 @@ import com.fastmask.domain.share.ShareRequest
 import com.fastmask.domain.share.ShareRoute
 import com.fastmask.domain.share.ShareRouter
 import com.fastmask.domain.share.SharedLinkParser
-import com.fastmask.quickmask.QuickMaskProcessSession
 import com.fastmask.ui.routes.NavRoutes
 import kotlinx.coroutines.delay
 
@@ -32,7 +31,6 @@ import kotlinx.coroutines.delay
 class PendingShare(
     private val clock: () -> Long = { SystemClock.elapsedRealtime() },
     private val signedOutHoldTimeoutMs: Long = ShareRouter.DEFAULT_SIGNED_OUT_HOLD_TIMEOUT_MS,
-    private val processNonce: String = QuickMaskProcessSession.nonce,
 ) {
     var request by mutableStateOf<ShareRequest?>(null)
         private set
@@ -45,8 +43,9 @@ class PendingShare(
 
     fun onCreate(intent: Intent?, savedInstanceState: Bundle?) {
         consumed = savedInstanceState?.getBoolean(KEY_CONSUMED) ?: false
-        val sameProcess = savedInstanceState?.getString(KEY_PROCESS_NONCE) == processNonce
-        val savedDeadline = if (sameProcess && savedInstanceState?.containsKey(KEY_HOLD_EXPIRES_AT_MS) == true) {
+        // elapsedRealtime counts from boot, not from process start, so a saved deadline stays valid
+        // when the process is killed and restored: the share neither vanishes early nor outlives it.
+        val savedDeadline = if (savedInstanceState?.containsKey(KEY_HOLD_EXPIRES_AT_MS) == true) {
             savedInstanceState.getLong(KEY_HOLD_EXPIRES_AT_MS)
         } else {
             null
@@ -83,7 +82,6 @@ class PendingShare(
 
     fun save(outState: Bundle) {
         outState.putBoolean(KEY_CONSUMED, consumed)
-        outState.putString(KEY_PROCESS_NONCE, processNonce)
         val deadline = holdExpiresAtMs
         if (deadline != null) {
             outState.putLong(KEY_HOLD_EXPIRES_AT_MS, deadline)
@@ -166,7 +164,6 @@ class PendingShare(
     private companion object {
         const val KEY_CONSUMED = "fastmask_share_consumed"
         const val KEY_HOLD_EXPIRES_AT_MS = "fastmask_share_hold_expires_at_ms"
-        const val KEY_PROCESS_NONCE = "fastmask_share_process_nonce"
     }
 }
 
