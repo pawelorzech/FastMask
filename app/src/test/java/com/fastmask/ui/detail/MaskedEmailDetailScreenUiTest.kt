@@ -7,6 +7,10 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -1221,39 +1225,120 @@ class MaskedEmailDetailScreenUiTest {
 
     @Test
     fun deletePermanentlyVisibilityAndDisabledStatesRespectMailReceivedOfflineAndLock() {
-        // Active mask with received mail hides Delete permanently (Archive remains primary).
+        // Active mask with received mail hides Delete permanently (Archive remains primary) and both captions.
         val receivedActiveRepo = FakeMaskedEmailRepository(
             emails = listOf(mask("m1", state = EmailState.ENABLED, lastMessageAt = Instant.parse("2026-06-01T00:00:00Z"))),
         )
         setDetailScreen(createViewModel(receivedActiveRepo))
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("detail_delete_permanently").assertDoesNotExist()
+        composeRule.onNodeWithTag("detail_delete_archived_has_mail_caption").assertDoesNotExist()
+        composeRule.onNodeWithTag("detail_delete_offline_caption").assertDoesNotExist()
     }
 
     @Test
-    fun deletePermanentlyIsDisabledForArchivedMaskWithMailAndWhenOfflineOrLocked() {
+    fun deletePermanentlyIsHiddenWithCaptionForArchivedMaskWithMail() {
         val archivedWithMailRepo = FakeMaskedEmailRepository(
             emails = listOf(mask("m1", state = EmailState.DELETED, lastMessageAt = Instant.parse("2026-06-01T00:00:00Z"))),
         )
         setDetailScreen(createViewModel(archivedWithMailRepo))
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("detail_delete_permanently")
+        composeRule.onNodeWithTag("detail_delete_permanently").assertDoesNotExist()
+        composeRule.onNodeWithTag("detail_delete_offline_caption").assertDoesNotExist()
+        composeRule.onNodeWithTag("detail_delete_archived_has_mail_caption")
             .performScrollTo()
             .assertIsDisplayed()
-            .assertIsNotEnabled()
+            .assert(hasText(string(R.string.email_detail_destroy_archived_has_mail_caption)))
     }
 
     @Test
-    fun deletePermanentlyIsDisabledWhenOfflineOrMutationLocked() {
+    fun deletePermanentlyIsDisabledWithPoliteOfflineCaptionWhenOffline() {
         val repo = FakeMaskedEmailRepository(
-            emails = listOf(mask("m1", state = EmailState.PENDING, lastMessageAt = null)),
+            emails = listOf(mask("m1", state = EmailState.ENABLED, lastMessageAt = null)),
         )
-        setDetailScreen(createViewModel(repo), isOffline = true, isMutationLocked = true)
+        setDetailScreen(createViewModel(repo), isOffline = true, isMutationLocked = false)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("detail_delete_permanently")
             .performScrollTo()
             .assertIsDisplayed()
             .assertIsNotEnabled()
+        composeRule.onNodeWithTag("detail_delete_offline_caption")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assert(hasText(string(R.string.email_detail_destroy_offline_caption)))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        composeRule.onNodeWithTag("detail_delete_archived_has_mail_caption").assertDoesNotExist()
+        // Neighboring controls remain enabled so inline error retry flows stay intact.
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().assertIsEnabled()
+        composeRule.onNodeWithText(string(R.string.email_detail_delete)).performScrollTo().assertIsEnabled()
+    }
+
+    @Test
+    fun deletePermanentlyIsEnabledOnlineWithNoCaptionsAndDisabledWhenMutationLocked() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.PENDING, lastMessageAt = null)),
+        )
+        val viewModel = createViewModel(repo)
+        var locked by mutableStateOf(false)
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailDetailScreen(
+                    onNavigateBack = {},
+                    onArchived = { _, _, _ -> },
+                    onPermanentlyDeleted = {},
+                    onSignInFromBanner = {},
+                    onReauthenticate = {},
+                    showDemoBanner = false,
+                    viewModel = viewModel,
+                    isOffline = false,
+                    isMutationLocked = locked,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("detail_delete_permanently")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsEnabled()
+        composeRule.onNodeWithTag("detail_delete_offline_caption").assertDoesNotExist()
+        composeRule.onNodeWithTag("detail_delete_archived_has_mail_caption").assertDoesNotExist()
+
+        locked = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("detail_delete_permanently")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
+        composeRule.onNodeWithTag("detail_delete_offline_caption").assertDoesNotExist()
+    }
+
+    @Test
+    fun archivingAndRestoringMaskAnimatesStateDependentControls() {
+        val receivedMailAt = Instant.parse("2026-06-01T00:00:00Z")
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.DELETED, lastMessageAt = receivedMailAt)),
+        )
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        // Archived with mail: Pin, Rotate, Watch, and Delete permanently are hidden; archived caption is shown.
+        composeRule.onNodeWithText(string(R.string.action_pin)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.action_watch)).assertDoesNotExist()
+        composeRule.onNodeWithTag("detail_delete_permanently").assertDoesNotExist()
+        composeRule.onNodeWithTag("detail_delete_archived_has_mail_caption")
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        // Restoring the mask brings back Pin, Rotate, Watch, and hides the archived caption.
+        composeRule.onNodeWithText(string(R.string.email_detail_enable)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.action_pin)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.action_watch)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("detail_delete_archived_has_mail_caption").assertDoesNotExist()
     }
 
     @Test

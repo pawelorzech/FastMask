@@ -399,6 +399,8 @@
     <string name="email_detail_destroy_confirm">Hapus permanen</string>
     <string name="email_detail_error_destroy">Tidak dapat menghapus topeng</string>
     <string name="email_detail_error_destroy_has_mail">Topeng yang pernah menerima email tidak dapat dihapus permanen. Arsipkan saja.</string>
+    <string name="email_detail_destroy_archived_has_mail_caption">Topeng yang pernah menerima email tetap diarsipkan dan tidak dapat dihapus permanen.</string>
+    <string name="email_detail_destroy_offline_caption">Luring · Hubungkan kembali untuk menghapus topeng ini secara permanen.</string>
     <string name="list_destroyed_snackbar">Topeng dihapus permanen</string>
     <string name="list_bulk_delete">Hapus</string>
     <string name="list_bulk_destroy_dialog_message">Alamat-alamat ini akan dihapus secara permanen dan tidak dapat dipulihkan.</string>

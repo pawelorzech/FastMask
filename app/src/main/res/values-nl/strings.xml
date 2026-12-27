@@ -410,6 +410,8 @@
     <string name="email_detail_destroy_confirm">Permanent verwijderen</string>
     <string name="email_detail_error_destroy">Kan masker niet verwijderen</string>
     <string name="email_detail_error_destroy_has_mail">Maskers die e-mail hebben ontvangen kunnen niet permanent worden verwijderd. Archiveer het in plaats daarvan.</string>
+    <string name="email_detail_destroy_archived_has_mail_caption">Maskers die e-mail hebben ontvangen blijven gearchiveerd en kunnen niet permanent worden verwijderd.</string>
+    <string name="email_detail_destroy_offline_caption">Offline · Maak opnieuw verbinding om dit masker permanent te verwijderen.</string>
     <string name="list_destroyed_snackbar">Masker permanent verwijderd</string>
     <string name="list_bulk_delete">Verwijderen</string>
     <string name="list_bulk_destroy_dialog_message">Deze adressen worden definitief verwijderd en kunnen niet worden hersteld.</string>

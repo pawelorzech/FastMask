@@ -399,6 +399,8 @@
     <string name="email_detail_destroy_confirm">ลบถาวร</string>
     <string name="email_detail_error_destroy">ไม่สามารถลบหน้ากากได้</string>
     <string name="email_detail_error_destroy_has_mail">ไม่สามารถลบหน้ากากที่เคยได้รับอีเมลอย่างถาวรได้ ให้เก็บถาวรแทน</string>
+    <string name="email_detail_destroy_archived_has_mail_caption">หน้ากากที่เคยได้รับอีเมลจะยังคงถูกเก็บถาวรและไม่สามารถลบอย่างถาวรได้</string>
+    <string name="email_detail_destroy_offline_caption">ออฟไลน์ · เชื่อมต่ออีกครั้งเพื่อลบหน้ากากนี้อย่างถาวร</string>
     <string name="list_destroyed_snackbar">ลบหน้ากากอย่างถาวรแล้ว</string>
     <string name="list_bulk_delete">ลบ</string>
     <string name="list_bulk_destroy_dialog_message">ที่อยู่เหล่านี้จะถูกลบอย่างถาวรและไม่สามารถกู้คืนได้</string>

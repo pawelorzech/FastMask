@@ -399,6 +399,8 @@
     <string name="email_detail_destroy_confirm">永久删除</string>
     <string name="email_detail_error_destroy">无法删除掩码</string>
     <string name="email_detail_error_destroy_has_mail">已收到邮件的掩码无法永久删除，请改为归档。</string>
+    <string name="email_detail_destroy_archived_has_mail_caption">已收到邮件的掩码会保持归档状态，无法永久删除。</string>
+    <string name="email_detail_destroy_offline_caption">离线 · 重新连接以永久删除此掩码。</string>
     <string name="list_destroyed_snackbar">掩码已永久删除</string>
     <string name="list_bulk_delete">删除</string>
     <string name="list_bulk_destroy_dialog_message">这些地址将被永久移除，无法恢复。</string>

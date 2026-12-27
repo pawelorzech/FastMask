@@ -121,6 +121,8 @@
     <string name="email_detail_destroy_confirm">Delete permanently</string>
     <string name="email_detail_error_destroy">Could not delete mask</string>
     <string name="email_detail_error_destroy_has_mail">Masks that have received mail can\'t be deleted permanently. Archive it instead.</string>
+    <string name="email_detail_destroy_archived_has_mail_caption">Masks that have received mail stay archived and can\'t be deleted permanently.</string>
+    <string name="email_detail_destroy_offline_caption">Offline · Reconnect to delete this mask permanently.</string>
     <string name="list_destroyed_snackbar">Mask deleted permanently</string>
     <string name="action_rotate_mask">Rotate mask</string>
     <string name="email_detail_rotate_title">Rotate mask</string>

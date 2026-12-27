@@ -410,6 +410,8 @@
     <string name="email_detail_destroy_confirm">স্থায়ীভাবে মুছুন</string>
     <string name="email_detail_error_destroy">মাস্ক মোছা যায়নি</string>
     <string name="email_detail_error_destroy_has_mail">যে মাস্কগুলোতে মেইল এসেছে তা স্থায়ীভাবে মোছা যাবে না। এর বদলে আর্কাইভ করুন।</string>
+    <string name="email_detail_destroy_archived_has_mail_caption">যে মাস্কগুলোতে মেইল এসেছে তা আর্কাইভ করা থাকে এবং স্থায়ীভাবে মোছা যাবে না।</string>
+    <string name="email_detail_destroy_offline_caption">অফলাইন · এই মাস্কটি স্থায়ীভাবে মুছতে পুনরায় সংযোগ করুন।</string>
     <string name="list_destroyed_snackbar">মাস্ক স্থায়ীভাবে মোছা হয়েছে</string>
     <string name="list_bulk_delete">মুছুন</string>
     <string name="list_bulk_destroy_dialog_message">এই ঠিকানাগুলো স্থায়ীভাবে সরানো হবে এবং পুনরুদ্ধার করা যাবে না।</string>

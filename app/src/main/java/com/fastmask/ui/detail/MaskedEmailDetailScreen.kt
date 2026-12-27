@@ -10,11 +10,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
@@ -73,6 +75,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -95,6 +98,7 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.SiteLinkResolver
 import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.watch.WATCH_ACTIVITY_CHANNEL_ID
+import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
@@ -748,7 +752,6 @@ private fun DetailBody(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CopyEmailButton(
@@ -763,7 +766,11 @@ private fun DetailBody(
                     modifier = Modifier.weight(1f),
                     fillMaxWidth = false,
                 )
-                if (email.state != EmailState.DELETED) {
+                AnimatedVisibility(
+                    visible = email.state != EmailState.DELETED,
+                    enter = fadeIn(motion.defaultEffects) + expandHorizontally(motion.defaultSpatialSize),
+                    exit = fadeOut(motion.fastEffects) + shrinkHorizontally(motion.fastSpatialSize),
+                ) {
                     PinButton(
                         pinned = uiState.isPinned,
                         enabled = !uiState.isDeleting && !uiState.isDestroying && !uiState.isRotating,
@@ -773,6 +780,7 @@ private fun DetailBody(
                             )
                             onTogglePin()
                         },
+                        modifier = Modifier.padding(start = 12.dp),
                     )
                 }
             }
@@ -797,64 +805,73 @@ private fun DetailBody(
                     onClick = { onShareEmail(email.email) },
                 )
             }
-            if (email.state != EmailState.DELETED) {
-                Row(
+            AnimatedVisibility(
+                visible = email.state != EmailState.DELETED,
+                enter = fadeIn(motion.defaultEffects) + expandVertically(motion.defaultSpatialSize),
+                exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+            ) {
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    RotateButton(
-                        enabled = !busy,
-                        onClick = onRotateClick,
-                        modifier = Modifier.weight(1f),
-                    )
-                    WatchButton(
-                        watching = uiState.isWatched && !uiState.isDemo,
-                        enabled = !uiState.isDemo && !uiState.isDeleting && !uiState.isDestroying && !uiState.isRotating,
-                        onClick = {
-                            haptic.performHapticFeedback(
-                                if (uiState.isWatched) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
-                            )
-                            onToggleWatch()
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                AnimatedVisibility(
-                    visible = uiState.isDemo || uiState.isWatched,
-                    enter = fadeIn(motion.fastEffects) + expandVertically(motion.fastSpatialSize),
-                    exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
-                ) {
-                    when {
-                        uiState.isDemo -> {
-                            Text(
-                                text = stringResource(R.string.watch_detail_demo_caption),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 2.dp),
-                            )
-                        }
-                        !uiState.canPostWatchAlerts -> {
-                            val pausedText = if (uiState.watchChannelMuted) {
-                                stringResource(R.string.watch_detail_channel_muted_caption)
-                            } else {
-                                stringResource(R.string.watch_detail_notifications_paused_caption)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        RotateButton(
+                            enabled = !busy,
+                            onClick = onRotateClick,
+                            modifier = Modifier.weight(1f),
+                        )
+                        WatchButton(
+                            watching = uiState.isWatched && !uiState.isDemo,
+                            enabled = !uiState.isDemo && !uiState.isDeleting && !uiState.isDestroying && !uiState.isRotating,
+                            onClick = {
+                                haptic.performHapticFeedback(
+                                    if (uiState.isWatched) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
+                                )
+                                onToggleWatch()
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = uiState.isDemo || uiState.isWatched,
+                        enter = fadeIn(motion.fastEffects) + expandVertically(motion.fastSpatialSize),
+                        exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+                    ) {
+                        when {
+                            uiState.isDemo -> {
+                                Text(
+                                    text = stringResource(R.string.watch_detail_demo_caption),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 2.dp),
+                                )
                             }
-                            WatchCaptionButton(
-                                text = pausedText,
-                                color = MaterialTheme.colorScheme.error,
-                                onClick = onFixWatchNotifications,
-                            )
-                        }
-                        else -> {
-                            val intervalLabel = stringResource(uiState.watchInterval.shortLabelRes)
-                            WatchCaptionButton(
-                                text = stringResource(R.string.watch_detail_cadence_caption, intervalLabel),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                onClick = onOpenWatchSettings,
-                            )
+                            !uiState.canPostWatchAlerts -> {
+                                val pausedText = if (uiState.watchChannelMuted) {
+                                    stringResource(R.string.watch_detail_channel_muted_caption)
+                                } else {
+                                    stringResource(R.string.watch_detail_notifications_paused_caption)
+                                }
+                                WatchCaptionButton(
+                                    text = pausedText,
+                                    color = MaterialTheme.colorScheme.error,
+                                    onClick = onFixWatchNotifications,
+                                )
+                            }
+                            else -> {
+                                val intervalLabel = stringResource(uiState.watchInterval.shortLabelRes)
+                                WatchCaptionButton(
+                                    text = stringResource(R.string.watch_detail_cadence_caption, intervalLabel),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    onClick = onOpenWatchSettings,
+                                )
+                            }
                         }
                     }
                 }
@@ -931,8 +948,9 @@ private fun DetailBody(
             )
         }
 
-        val showDeletePermanently = email.lastMessageAt == null || email.state == EmailState.DELETED
+        val showDeletePermanently = email.lastMessageAt == null
         val canDeletePermanently = !busy && !isOffline && !isMutationLocked && email.lastMessageAt == null
+        val showArchivedWithMailCaption = email.state == EmailState.DELETED && email.lastMessageAt != null
         AnimatedVisibility(
             visible = showDeletePermanently,
             enter = fadeIn(motion.defaultEffects) + expandVertically(motion.defaultSpatialSize),
@@ -947,6 +965,39 @@ private fun DetailBody(
                     end = 20.dp,
                     top = if (email.state != EmailState.DELETED) 12.dp else 28.dp,
                 ),
+            )
+        }
+        AnimatedVisibility(
+            visible = showDeletePermanently && isOffline,
+            enter = fadeIn(motion.fastEffects) + expandVertically(motion.fastSpatialSize),
+            exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+        ) {
+            Text(
+                text = stringResource(R.string.email_detail_destroy_offline_caption),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, top = 8.dp)
+                    .testTag("detail_delete_offline_caption")
+                    .politeLiveRegion(),
+            )
+        }
+        AnimatedVisibility(
+            visible = showArchivedWithMailCaption,
+            enter = fadeIn(motion.defaultEffects) + expandVertically(motion.defaultSpatialSize),
+            exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+        ) {
+            Text(
+                text = stringResource(R.string.email_detail_destroy_archived_has_mail_caption),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, top = 28.dp)
+                    .testTag("detail_delete_archived_has_mail_caption"),
             )
         }
     }

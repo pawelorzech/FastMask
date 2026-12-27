@@ -399,6 +399,8 @@
     <string name="email_detail_destroy_confirm">영구 삭제</string>
     <string name="email_detail_error_destroy">마스크를 삭제하지 못했습니다</string>
     <string name="email_detail_error_destroy_has_mail">메일을 수신한 마스크는 영구 삭제할 수 없습니다. 대신 보관해 주세요.</string>
+    <string name="email_detail_destroy_archived_has_mail_caption">메일을 수신한 마스크는 보관된 상태로 유지되며 영구 삭제할 수 없습니다.</string>
+    <string name="email_detail_destroy_offline_caption">오프라인 · 이 마스크를 영구 삭제하려면 다시 연결하세요.</string>
     <string name="list_destroyed_snackbar">마스크가 영구 삭제되었습니다</string>
     <string name="list_bulk_delete">삭제</string>
     <string name="list_bulk_destroy_dialog_message">이 주소들은 영구적으로 제거되며 복구할 수 없습니다.</string>
