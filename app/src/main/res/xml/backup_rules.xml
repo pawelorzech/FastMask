@@ -11,6 +11,9 @@
     <!-- Fastmail API token (Keystore AES-256-GCM + atomic temp file). -->
     <exclude domain="file" path="api_token.v1.enc"/>
     <exclude domain="file" path="api_token.v1.enc.tmp"/>
+    <!-- Automatic backup passphrase (Keystore AES-256-GCM + atomic temp file). -->
+    <exclude domain="file" path="auto_backup_passphrase.v1.enc"/>
+    <exclude domain="file" path="auto_backup_passphrase.v1.enc.tmp"/>
     <!-- Legacy Fastmail API token (EncryptedSharedPreferences, kept for Release 1 migration). -->
     <exclude domain="sharedpref" path="fastmask_secure_prefs.xml"/>
     <!-- Offline snapshot: every mask on the account + atomic temp file. -->

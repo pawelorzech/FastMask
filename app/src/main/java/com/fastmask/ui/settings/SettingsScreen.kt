@@ -61,6 +61,7 @@ fun SettingsScreen(
     onLogout: () -> Unit,
     onSignInFromDemo: () -> Unit,
     onNavigateToPro: (String) -> Unit,
+    onNavigateToBackupRestore: () -> Unit = {},
     focusSection: SettingsSectionFocus? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -179,7 +180,13 @@ fun SettingsScreen(
         focusSection = focusSection,
         onAction = { action ->
             dispatchSettingsAction(
-                action, context, scope, snackbarHostState, onNavigateBack, viewModel::onAction,
+                action,
+                context,
+                scope,
+                snackbarHostState,
+                onNavigateBack,
+                onNavigateToBackupRestore,
+                viewModel::onAction,
             )
         },
     )

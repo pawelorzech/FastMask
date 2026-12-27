@@ -60,7 +60,7 @@ class SettingsBackupRestoreUiTest {
         ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
 
     @Test
-    fun backupAndRestoreRowsVisibleForSignedInFreeUsersEvenWhenMonetizationDisabled() {
+    fun backupAndRestoreRowVisibleForSignedInFreeUsersEvenWhenMonetizationDisabled() {
         val actions = mutableListOf<SettingsAction>()
         composeRule.setContent {
             FastMaskTheme {
@@ -78,23 +78,19 @@ class SettingsBackupRestoreUiTest {
             }
         }
 
-        composeRule.onNodeWithText(string(R.string.settings_backup_title))
-            .performScrollTo()
-            .assertIsDisplayed()
-            .performClick()
-        composeRule.onNodeWithText(string(R.string.settings_restore_title))
+        composeRule.onNodeWithText(string(R.string.settings_backup_restore_title))
             .performScrollTo()
             .assertIsDisplayed()
             .performClick()
 
         assertEquals(
-            listOf(SettingsAction.RequestBackup, SettingsAction.RequestRestore),
+            listOf(SettingsAction.OpenBackupRestore),
             actions,
         )
     }
 
     @Test
-    fun backupAndRestoreRowsHiddenInDemoMode() {
+    fun backupAndRestoreRowHiddenInDemoMode() {
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
@@ -111,8 +107,7 @@ class SettingsBackupRestoreUiTest {
             }
         }
 
-        composeRule.onNodeWithText(string(R.string.settings_backup_title)).assertDoesNotExist()
-        composeRule.onNodeWithText(string(R.string.settings_restore_title)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.settings_backup_restore_title)).assertDoesNotExist()
     }
 
     @Test

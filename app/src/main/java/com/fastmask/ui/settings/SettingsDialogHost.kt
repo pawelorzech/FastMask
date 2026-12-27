@@ -318,7 +318,7 @@ private fun SettingsInfoDialog(
 }
 
 @Composable
-private fun <T> SettingsRadioPickerDialog(
+internal fun <T> SettingsRadioPickerDialog(
     title: String,
     icon: ImageVector,
     options: List<T>,

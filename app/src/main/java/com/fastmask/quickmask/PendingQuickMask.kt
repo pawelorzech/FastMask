@@ -36,6 +36,9 @@ internal sealed interface PendingQuickMaskRoute {
     /** Verified modal sign-in handoff from the widget, Quick Mask, or auth-failure notification. */
     data class OpenSignIn(val nonce: String) : PendingQuickMaskRoute
 
+    /** Verified backup & restore deep-link from a backup failure notification. */
+    data class OpenBackupRestore(val nonce: String) : PendingQuickMaskRoute
+
     /** Held behind the biometric gate until [com.fastmask.ui.lock.AppLockGate] unlocks. */
     data object WaitForUnlock : PendingQuickMaskRoute
 
@@ -67,6 +70,8 @@ internal object QuickMaskPendingRouter {
                 PendingQuickMaskRoute.OpenDetail(maskId = maskId, nonce = request.nonce)
             }
         }
+        request.action == PendingQuickMaskAction.OPEN_BACKUP_RESTORE ->
+            PendingQuickMaskRoute.OpenBackupRestore(nonce = request.nonce)
         else -> PendingQuickMaskRoute.Execute(request.nonce)
     }
 
@@ -75,6 +80,7 @@ internal object QuickMaskPendingRouter {
         is PendingQuickMaskRoute.OpenCreate -> true
         is PendingQuickMaskRoute.OpenDetail -> true
         is PendingQuickMaskRoute.OpenSignIn -> true
+        is PendingQuickMaskRoute.OpenBackupRestore -> true
         PendingQuickMaskRoute.WaitForUnlock -> false
         is PendingQuickMaskRoute.Drop -> true
         PendingQuickMaskRoute.Idle -> true
@@ -166,6 +172,7 @@ class PendingQuickMask internal constructor(
                 PendingQuickMaskPayload.OpenDetail(maskId = maskId, nonce = nonce)
             }
             PendingQuickMaskAction.OPEN_SIGN_IN -> PendingQuickMaskPayload.OpenSignIn(nonce = nonce)
+            PendingQuickMaskAction.OPEN_BACKUP_RESTORE -> PendingQuickMaskPayload.OpenBackupRestore(nonce = nonce)
         }
     }
 
@@ -198,6 +205,12 @@ class PendingQuickMask internal constructor(
                 nonce = payload.nonce,
                 deliveryId = nextDeliveryId.incrementAndGet(),
                 action = PendingQuickMaskAction.OPEN_SIGN_IN,
+                maskId = null,
+            )
+            is PendingQuickMaskPayload.OpenBackupRestore -> PendingQuickMaskRequest(
+                nonce = payload.nonce,
+                deliveryId = nextDeliveryId.incrementAndGet(),
+                action = PendingQuickMaskAction.OPEN_BACKUP_RESTORE,
                 maskId = null,
             )
         }

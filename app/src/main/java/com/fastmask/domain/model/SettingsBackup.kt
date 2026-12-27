@@ -33,6 +33,21 @@ data class PortableSettingsSnapshot(
 )
 
 /**
+ * Encrypted `.fastmask-backup` archive along with its non-sensitive summary counts.
+ *
+ * Not a data class: avoids printing archive bytes in `toString()`.
+ */
+class EncryptedBackupArtifact(
+    val bytes: ByteArray,
+    val createdAtEpochMs: Long,
+    val pinnedCount: Int,
+    val watchedCount: Int,
+) {
+    override fun toString(): String =
+        "EncryptedBackupArtifact(createdAtEpochMs=$createdAtEpochMs, pinnedCount=$pinnedCount, watchedCount=$watchedCount)"
+}
+
+/**
  * Validated, decrypted backup ready to be previewed and applied.
  *
  * Not a data class: avoids exposing mask IDs or hashes through a generated `toString()`.

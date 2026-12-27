@@ -80,6 +80,7 @@ sealed interface SettingsAction {
     data object ExitDemoMode : SettingsAction
     data object SignOut : SettingsAction
     data object OpenPro : SettingsAction
+    data object OpenBackupRestore : SettingsAction
     data class SelectAccent(val accent: Accent) : SettingsAction
     data class SelectThemeMode(val mode: ThemeMode) : SettingsAction
     data object UnlockColors : SettingsAction

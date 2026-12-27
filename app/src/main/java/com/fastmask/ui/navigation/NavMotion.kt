@@ -41,6 +41,7 @@ private val WorkspaceRoutes = setOf(
     NavRoutes.EMAIL_LIST,
     NavRoutes.EMAIL_DETAIL,
     NavRoutes.SETTINGS,
+    NavRoutes.BACKUP_RESTORE,
     NavRoutes.CREATE_EMAIL,
     NavRoutes.PRO,
 )

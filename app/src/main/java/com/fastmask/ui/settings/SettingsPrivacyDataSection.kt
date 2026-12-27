@@ -2,9 +2,8 @@ package com.fastmask.ui.settings
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -118,26 +117,13 @@ internal fun SettingsPrivacyDataSection(
                     SettingsRow(
                         index = index,
                         count = count,
-                        label = stringResource(R.string.settings_backup_title),
-                        supporting = stringResource(R.string.settings_backup_description),
-                        leading = { Icon(Icons.Outlined.Lock, contentDescription = null) },
+                        label = stringResource(R.string.settings_backup_restore_title),
+                        supporting = stringResource(R.string.settings_backup_restore_description),
+                        leading = { Icon(Icons.Outlined.Backup, contentDescription = null) },
                         trailing = { ChevronIcon() },
-                        showProgress = backupInFlight,
+                        showProgress = backupInFlight || restoreInFlight,
                         progressDescription = stringResource(R.string.state_working),
-                        onClick = { onAction(SettingsAction.RequestBackup) },
-                    )
-                }
-                add { index, count ->
-                    SettingsRow(
-                        index = index,
-                        count = count,
-                        label = stringResource(R.string.settings_restore_title),
-                        supporting = stringResource(R.string.settings_restore_description),
-                        leading = { Icon(Icons.Outlined.Restore, contentDescription = null) },
-                        trailing = { ChevronIcon() },
-                        showProgress = restoreInFlight,
-                        progressDescription = stringResource(R.string.state_working),
-                        onClick = { onAction(SettingsAction.RequestRestore) },
+                        onClick = { onAction(SettingsAction.OpenBackupRestore) },
                     )
                 }
             }

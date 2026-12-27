@@ -35,6 +35,7 @@ import com.fastmask.ui.pro.ProScreen
 import com.fastmask.ui.routes.NavRoutes
 import com.fastmask.ui.routes.SettingsSectionFocus
 import com.fastmask.ui.routes.resetTo
+import com.fastmask.ui.settings.BackupRestoreScreen
 import com.fastmask.ui.settings.SettingsScreen
 import com.fastmask.ui.welcome.WelcomeScreen
 import com.fastmask.ui.workspace.MasksWorkspace
@@ -316,7 +317,21 @@ fun FastMaskNavHost(
                 onNavigateToPro = { source ->
                     navController.navigate(NavRoutes.pro(source)) { launchSingleTop = true }
                 },
+                onNavigateToBackupRestore = {
+                    navController.navigate(NavRoutes.BACKUP_RESTORE) { launchSingleTop = true }
+                },
                 focusSection = focusSection,
+            )
+        }
+
+        appScreen(
+            route = NavRoutes.BACKUP_RESTORE,
+            layerRoles = layerRoles,
+        ) {
+            BackupRestoreScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
             )
         }
 

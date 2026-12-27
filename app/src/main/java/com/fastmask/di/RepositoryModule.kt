@@ -1,7 +1,12 @@
 package com.fastmask.di
 
+import com.fastmask.backup.AutoBackupEngine
+import com.fastmask.backup.AutoBackupNotifier
+import com.fastmask.backup.WorkManagerAutoBackupScheduler
 import com.fastmask.data.backup.SettingsBackupRepositoryImpl
 import com.fastmask.data.local.AppLockStore
+import com.fastmask.data.local.AutoBackupPassphraseStoreImpl
+import com.fastmask.data.local.AutoBackupSettingsStore
 import com.fastmask.data.local.ExportCache
 import com.fastmask.data.local.LanguageSettings
 import com.fastmask.data.local.SettingsDataStore
@@ -12,6 +17,11 @@ import com.fastmask.data.repository.WatchedMasksRepositoryImpl
 import com.fastmask.data.session.SessionRepositoryImpl
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
+import com.fastmask.domain.repository.AutoBackupAlertNotifier
+import com.fastmask.domain.repository.AutoBackupPassphraseStore
+import com.fastmask.domain.repository.AutoBackupRunner
+import com.fastmask.domain.repository.AutoBackupScheduler
+import com.fastmask.domain.repository.AutoBackupSettingsRepository
 import com.fastmask.domain.repository.LanguageSetting
 import com.fastmask.domain.repository.MaskExporter
 import com.fastmask.domain.repository.MaskSortSetting
@@ -101,4 +111,19 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindSettingsBackupRepository(impl: SettingsBackupRepositoryImpl): SettingsBackupRepository
+
+    @Binds
+    abstract fun bindAutoBackupSettingsRepository(impl: AutoBackupSettingsStore): AutoBackupSettingsRepository
+
+    @Binds
+    abstract fun bindAutoBackupPassphraseStore(impl: AutoBackupPassphraseStoreImpl): AutoBackupPassphraseStore
+
+    @Binds
+    abstract fun bindAutoBackupScheduler(impl: WorkManagerAutoBackupScheduler): AutoBackupScheduler
+
+    @Binds
+    abstract fun bindAutoBackupAlertNotifier(impl: AutoBackupNotifier): AutoBackupAlertNotifier
+
+    @Binds
+    abstract fun bindAutoBackupRunner(impl: AutoBackupEngine): AutoBackupRunner
 }

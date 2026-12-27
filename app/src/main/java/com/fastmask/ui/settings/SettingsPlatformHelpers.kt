@@ -8,6 +8,7 @@ import android.os.Build
 import androidx.activity.result.ActivityResultLauncher
 import androidx.compose.material3.SnackbarHostState
 import com.fastmask.R
+import com.fastmask.backup.ensureBackupAlertsNotificationChannel
 import com.fastmask.core.platform.csvShareIntent
 import com.fastmask.core.platform.openAppNotificationSettings
 import com.fastmask.core.platform.shouldShowNotificationRationale
@@ -27,10 +28,12 @@ internal fun dispatchSettingsAction(
     scope: CoroutineScope,
     snackbarHostState: SnackbarHostState,
     onNavigateBack: () -> Unit,
+    onNavigateToBackupRestore: () -> Unit,
     onViewModelAction: (SettingsAction) -> Unit,
 ) {
     when (action) {
         SettingsAction.NavigateBack -> onNavigateBack()
+        SettingsAction.OpenBackupRestore -> onNavigateToBackupRestore()
         is SettingsAction.AddQuickSettingsTile -> handleQuickAccessTilePin(
             context, scope, snackbarHostState, action.onFallbackToManual,
         ) { onViewModelAction(SettingsAction.QuickAccessPinned(it)) }
@@ -200,5 +203,6 @@ internal fun shareExportedCsv(
 internal fun openSettingsNotificationSettings(context: Context): Boolean {
     ensureQuickMaskNotificationChannel(context)
     ensureWatchedMaskNotificationChannel(context)
+    ensureBackupAlertsNotificationChannel(context)
     return openAppNotificationSettings(context)
 }

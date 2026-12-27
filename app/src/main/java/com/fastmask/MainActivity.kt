@@ -451,6 +451,11 @@ class MainActivity : AppCompatActivity() {
                                                 launchSingleTop = true
                                             }
                                         },
+                                        onOpenBackupRestore = {
+                                            navController.navigate(NavRoutes.BACKUP_RESTORE) {
+                                                launchSingleTop = true
+                                            }
+                                        },
                                     )
                                     FastMaskNavHost(
                                         navController = navController,

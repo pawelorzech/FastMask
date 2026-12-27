@@ -14,6 +14,7 @@ import com.fastmask.domain.model.BackupDecryptResult
 import com.fastmask.domain.model.BackupRestoreResult
 import com.fastmask.domain.model.BackupSummary
 import com.fastmask.domain.model.DecryptedBackup
+import com.fastmask.domain.model.EncryptedBackupArtifact
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.PortableSettingsSnapshot
@@ -80,7 +81,10 @@ class SettingsBackupRepositoryImpl internal constructor(
         resolveAccountId = { token -> jmapApi.getAccountId(token).getOrNull() },
     )
 
-    override suspend fun createEncryptedBackup(passphrase: CharArray): Result<ByteArray> {
+    override suspend fun createEncryptedBackup(passphrase: CharArray): Result<ByteArray> =
+        createEncryptedBackupArtifact(passphrase).map { it.bytes }
+
+    override suspend fun createEncryptedBackupArtifact(passphrase: CharArray): Result<EncryptedBackupArtifact> {
         return try {
             runSuspendCatching {
                 val sessionSnapshot = sessionRepository.currentSnapshot()
@@ -130,10 +134,16 @@ class SettingsBackupRepositoryImpl internal constructor(
                     }
                 } ?: error("Backup requires an active signed-in account")
 
-                withContext(defaultDispatcher) {
+                val encryptedBytes = withContext(defaultDispatcher) {
                     val serialized = SettingsBackupSerializer.encode(payload)
                     crypto.encrypt(serialized, passphrase)
                 }
+                EncryptedBackupArtifact(
+                    bytes = encryptedBytes,
+                    createdAtEpochMs = payload.createdAtEpochMs,
+                    pinnedCount = payload.pinnedMasks.pinnedIds.size,
+                    watchedCount = payload.watchedMasks.watermarks.size,
+                )
             }
         } finally {
             passphrase.fill('\u0000')

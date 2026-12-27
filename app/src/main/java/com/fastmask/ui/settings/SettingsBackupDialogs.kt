@@ -1,5 +1,6 @@
 package com.fastmask.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -42,6 +43,9 @@ import com.fastmask.ui.components.expressive.ExpressiveTextField
 internal fun BackupPassphraseDialog(
     onConfirm: (CharArray) -> Unit,
     onDismiss: () -> Unit,
+    @StringRes titleRes: Int = R.string.backup_passphrase_dialog_title,
+    @StringRes messageRes: Int = R.string.backup_passphrase_dialog_message,
+    @StringRes confirmTextRes: Int = R.string.backup_passphrase_continue,
 ) {
     // Kept in memory only (remember, never rememberSaveable) so passphrases are never written to saved state.
     var passphrase by remember { mutableStateOf("") }
@@ -71,14 +75,14 @@ internal fun BackupPassphraseDialog(
     HingeAwareAlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
-        title = { Text(stringResource(R.string.backup_passphrase_dialog_title)) },
+        title = { Text(stringResource(titleRes)) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    text = stringResource(R.string.backup_passphrase_dialog_message),
+                    text = stringResource(messageRes),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 PassphraseField(
@@ -128,7 +132,7 @@ internal fun BackupPassphraseDialog(
         },
         confirmButton = {
             DialogTextButton(
-                text = stringResource(R.string.backup_passphrase_continue),
+                text = stringResource(confirmTextRes),
                 onClick = submit,
                 enabled = canSubmit,
             )

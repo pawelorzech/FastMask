@@ -187,7 +187,8 @@ internal enum class PendingQuickMaskAction(val wireValue: String) {
     CREATE_MASK("create_mask"),
     OPEN_CREATE("open_create"),
     OPEN_DETAIL("open_detail"),
-    OPEN_SIGN_IN("open_sign_in");
+    OPEN_SIGN_IN("open_sign_in"),
+    OPEN_BACKUP_RESTORE("open_backup_restore");
 
     companion object {
         fun fromWireValue(value: String?): PendingQuickMaskAction? =
@@ -202,6 +203,7 @@ internal sealed interface PendingQuickMaskPayload {
     data class OpenCreate(override val nonce: String) : PendingQuickMaskPayload
     data class OpenDetail(val maskId: String, override val nonce: String) : PendingQuickMaskPayload
     data class OpenSignIn(override val nonce: String) : PendingQuickMaskPayload
+    data class OpenBackupRestore(override val nonce: String) : PendingQuickMaskPayload
 }
 
 /**
@@ -314,6 +316,7 @@ internal fun extractPendingQuickMaskPayload(intent: Intent?): PendingQuickMaskPa
             PendingQuickMaskPayload.OpenDetail(maskId = maskId, nonce = nonce)
         }
         PendingQuickMaskAction.OPEN_SIGN_IN -> PendingQuickMaskPayload.OpenSignIn(nonce = nonce)
+        PendingQuickMaskAction.OPEN_BACKUP_RESTORE -> PendingQuickMaskPayload.OpenBackupRestore(nonce = nonce)
         null -> null
     }
 }
@@ -405,6 +408,38 @@ internal fun createOpenSignInPendingIntent(
         createOpenSignInLaunchIntent(context, nonce),
         QUICK_MASK_PENDING_FLAGS,
     )
+
+/**
+ * Explicit [MainActivity] launch intent carrying a verified one-time nonce to
+ * open `NavRoutes.BACKUP_RESTORE` after [com.fastmask.ui.lock.AppLockGate] unlocks.
+ */
+internal fun createOpenBackupRestoreLaunchIntent(
+    context: Context,
+    nonce: String,
+): Intent =
+    createAppLaunchIntent(context)
+        .setData(
+            Uri.Builder()
+                .scheme("fastmask")
+                .authority("backup-restore")
+                .appendPath(nonce)
+                .build()
+        )
+        .putExtra(EXTRA_PENDING_ACTION, PendingQuickMaskAction.OPEN_BACKUP_RESTORE.wireValue)
+        .putExtra(EXTRA_QUICK_MASK_NONCE, nonce)
+
+internal fun createOpenBackupRestorePendingIntent(
+    context: Context,
+    nonce: String,
+): PendingIntent =
+    PendingIntent.getActivity(
+        context,
+        BACKUP_RESTORE_REQUEST_CODE,
+        createOpenBackupRestoreLaunchIntent(context, nonce),
+        QUICK_MASK_PENDING_FLAGS,
+    )
+
+private const val BACKUP_RESTORE_REQUEST_CODE: Int = 2_140_000_002
 
 internal fun createOpenSignInPendingIntent(
     context: Context,

@@ -1,6 +1,7 @@
 package com.fastmask.ui.settings
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
@@ -86,3 +87,36 @@ private fun queryDisplayName(context: Context, uri: Uri): String? =
             }
         }
     }.getOrNull()
+
+/**
+ * Persists read+write SAF permission for [treeUri] and returns a human-readable folder label,
+ * or `null` if the permission could not be persisted.
+ */
+internal suspend fun takeBackupFolderPermission(
+    context: Context,
+    treeUri: Uri,
+): String? = withContext(Dispatchers.IO) {
+    runCatching {
+        val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        context.contentResolver.takePersistableUriPermission(treeUri, flags)
+        deriveFolderDisplayName(context, treeUri)
+    }.getOrNull()
+}
+
+internal fun deriveFolderDisplayName(context: Context, treeUri: Uri): String {
+    val treeDocId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
+    if (!treeDocId.isNullOrBlank()) {
+        val afterColon = treeDocId.substringAfter(':', missingDelimiterValue = "").trim('/')
+        if (afterColon.isNotBlank()) return afterColon
+    }
+    val docUri = runCatching {
+        treeDocId?.let { DocumentsContract.buildDocumentUriUsingTree(treeUri, it) }
+    }.getOrNull()
+    val queried = docUri?.let { queryDisplayName(context, it) }
+    if (!queried.isNullOrBlank()) return queried
+    return treeUri.lastPathSegment
+        ?.substringAfter(':', missingDelimiterValue = treeUri.lastPathSegment.orEmpty())
+        ?.trim('/')
+        ?.takeIf { it.isNotBlank() }
+        ?: treeUri.toString()
+}

@@ -14,6 +14,10 @@ import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.domain.model.AccountOnboardingState
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.ACCOUNT_OWNER_PREFIX
+import com.fastmask.domain.repository.AutoBackupAlertNotifier
+import com.fastmask.domain.repository.AutoBackupPassphraseStore
+import com.fastmask.domain.repository.AutoBackupScheduler
+import com.fastmask.domain.repository.AutoBackupSettingsRepository
 import com.fastmask.domain.repository.QuickMaskNotificationCleaner
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SessionSnapshot
@@ -48,6 +52,10 @@ class SessionRepositoryImpl @Inject constructor(
     private val widgetSetting: WidgetSetting,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     private val quickMaskNotificationCleaner: QuickMaskNotificationCleaner,
+    private val autoBackupScheduler: AutoBackupScheduler,
+    private val autoBackupAlertNotifier: AutoBackupAlertNotifier,
+    private val autoBackupPassphraseStore: AutoBackupPassphraseStore,
+    private val autoBackupSettingsRepository: AutoBackupSettingsRepository,
 ) : SessionRepository {
 
     internal constructor(
@@ -63,6 +71,7 @@ class SessionRepositoryImpl @Inject constructor(
         watchedMaskAlertNotifier: WatchedMaskAlertNotifier,
         widgetSetting: WidgetSetting,
         ioDispatcher: CoroutineDispatcher,
+        quickMaskNotificationCleaner: QuickMaskNotificationCleaner = QuickMaskNotificationCleaner {},
     ) : this(
         tokenStorage = tokenStorage,
         jmapApi = jmapApi,
@@ -76,7 +85,11 @@ class SessionRepositoryImpl @Inject constructor(
         watchedMaskAlertNotifier = watchedMaskAlertNotifier,
         widgetSetting = widgetSetting,
         ioDispatcher = ioDispatcher,
-        quickMaskNotificationCleaner = QuickMaskNotificationCleaner {},
+        quickMaskNotificationCleaner = quickMaskNotificationCleaner,
+        autoBackupScheduler = NoOpAutoBackupScheduler,
+        autoBackupAlertNotifier = NoOpAutoBackupAlertNotifier,
+        autoBackupPassphraseStore = NoOpAutoBackupPassphraseStore,
+        autoBackupSettingsRepository = NoOpAutoBackupSettingsRepository,
     )
 
     private val mutex = Mutex()
@@ -330,6 +343,10 @@ class SessionRepositoryImpl @Inject constructor(
         runSuspendCatching { watchedMasksStore.clear() }
         runSuspendCatching { watchedMaskSyncScheduler.cancel() }
         runSuspendCatching { watchedMaskAlertNotifier.cancelAllAlerts() }
+        runSuspendCatching { autoBackupScheduler.cancel() }
+        runSuspendCatching { autoBackupAlertNotifier.cancelFailureAlert() }
+        runSuspendCatching { autoBackupPassphraseStore.clearPassphrase() }
+        runSuspendCatching { autoBackupSettingsRepository.clearAll() }
         runSuspendCatching { quickMaskNotificationCleaner.cancelAll() }
         runSuspendCatching { widgetSetting.setShowAddresses(false) }
         runSuspendCatching { store.resetAccountOnboarding() }
@@ -348,5 +365,37 @@ class SessionRepositoryImpl @Inject constructor(
 
     private companion object {
         fun accountOwnerKey(accountId: String): String = "$ACCOUNT_OWNER_PREFIX${accountId.sha256Hex()}"
+
+        object NoOpAutoBackupScheduler : AutoBackupScheduler {
+            override fun schedule(frequency: com.fastmask.domain.model.AutoBackupFrequency) = Unit
+            override fun cancel() = Unit
+        }
+
+        object NoOpAutoBackupAlertNotifier : AutoBackupAlertNotifier {
+            override fun showBackupFailed(reason: com.fastmask.domain.model.AutoBackupFailureReason): Boolean = false
+            override fun cancelFailureAlert() = Unit
+        }
+
+        object NoOpAutoBackupPassphraseStore : AutoBackupPassphraseStore {
+            override val hasPassphraseFlow = kotlinx.coroutines.flow.flowOf(false)
+            override fun savePassphrase(passphrase: CharArray): Boolean = false
+            override fun readPassphrase(): CharArray? = null
+            override fun hasPassphrase(): Boolean = false
+            override fun clearPassphrase() = Unit
+        }
+
+        object NoOpAutoBackupSettingsRepository : AutoBackupSettingsRepository {
+            override val config = kotlinx.coroutines.flow.flowOf(com.fastmask.domain.model.AutoBackupConfig())
+            override suspend fun currentConfig() = com.fastmask.domain.model.AutoBackupConfig()
+            override suspend fun setEnabled(enabled: Boolean) = Unit
+            override suspend fun setFolder(uri: String, displayName: String) = Unit
+            override suspend fun clearFolder() = Unit
+            override suspend fun setFrequency(frequency: com.fastmask.domain.model.AutoBackupFrequency) = Unit
+            override suspend fun setRetention(retention: com.fastmask.domain.model.AutoBackupRetention) = Unit
+            override suspend fun recordSuccess(epochMs: Long, pinnedCount: Int, watchedCount: Int) = Unit
+            override suspend fun recordFailure(reason: com.fastmask.domain.model.AutoBackupFailureReason, epochMs: Long) = Unit
+            override suspend fun clearFailure() = Unit
+            override suspend fun clearAll() = Unit
+        }
     }
 }
