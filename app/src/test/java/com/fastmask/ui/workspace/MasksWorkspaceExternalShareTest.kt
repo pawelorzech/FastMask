@@ -83,6 +83,7 @@ class MasksWorkspaceExternalShareTest {
         val createVm = CreateMaskedEmailViewModel(
             savedStateHandle = SavedStateHandle(),
             maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
             defaultDispatcher = Dispatchers.Unconfined,
         )
         val detailVm = MaskedEmailDetailViewModel(

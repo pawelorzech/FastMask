@@ -174,6 +174,7 @@ class ReviewCountingIntegrationTest {
         val createVm = CreateMaskedEmailViewModel(
             savedStateHandle = SavedStateHandle(),
             maskedEmailRepository = wiring.repository,
+            sessionRepository = wiring.sessionRepo,
             defaultDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -190,6 +191,7 @@ class ReviewCountingIntegrationTest {
         val createVm = CreateMaskedEmailViewModel(
             savedStateHandle = SavedStateHandle(),
             maskedEmailRepository = wiring.repository,
+            sessionRepository = wiring.sessionRepo,
             defaultDispatcher = mainDispatcherRule.dispatcher,
         )
 

@@ -117,6 +117,65 @@ class QuickMaskLabelingTest {
         assertEquals(0, demoRepo.updateCalls)
     }
 
+    @Test
+    fun `creator label refuses when app lock is enabled or unreadable`() = runTest {
+        val lockedRepo = FakeMaskedEmailRepository()
+        val lockedCreator = QuickMaskCreator(
+            sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+            appLockSetting = FakeAppLockSetting(enabled = true),
+            maskedEmailRepository = lockedRepo,
+        )
+        assertFalse(lockedCreator.label(id = "m1", forDomain = "https://example.com", description = null))
+        assertEquals(0, lockedRepo.updateCalls)
+
+        val errorRepo = FakeMaskedEmailRepository()
+        val brokenLock = object : com.fastmask.domain.repository.AppLockSetting by FakeAppLockSetting(enabled = false) {
+            override suspend fun isAppLockEnabled(): Boolean = throw IOException("corrupt")
+        }
+        val errorCreator = QuickMaskCreator(
+            sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+            appLockSetting = brokenLock,
+            maskedEmailRepository = errorRepo,
+        )
+        assertFalse(errorCreator.label(id = "m1", forDomain = "https://example.com", description = null))
+        assertEquals(0, errorRepo.updateCalls)
+    }
+
+    @Test
+    fun `creator label rejects stale account generation after account switch`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val creator = QuickMaskCreator(
+            sessionRepository = sessionRepo,
+            appLockSetting = FakeAppLockSetting(enabled = false),
+            maskedEmailRepository = repo,
+        )
+        val genA = sessionRepo.accountGeneration
+
+        assertTrue(sessionRepo.signIn("token-account-b").isSuccess)
+
+        assertFalse(
+            creator.label(
+                id = "m-from-a",
+                forDomain = "https://example.com",
+                description = null,
+                expectedGeneration = genA,
+            ),
+        )
+        assertEquals(0, repo.updateCalls)
+
+        assertTrue(
+            creator.label(
+                id = "m-from-b",
+                forDomain = "https://example.com",
+                description = null,
+                expectedGeneration = sessionRepo.accountGeneration,
+            ),
+        )
+        assertEquals(1, repo.updateCalls)
+        assertEquals("m-from-b", repo.lastUpdateId)
+    }
+
     // --- QuickMaskRunner.label ----------------------------------------------
 
     @Test
@@ -456,13 +515,16 @@ class QuickMaskLabelingTest {
 
     @Test
     fun `receiver extracts RemoteInput text, forwards to runner, and finishes pending result`() {
-        val mockRunner = mockk<QuickMaskRunner>()
+        val mockRunner = mockk<QuickMaskRunner>(relaxed = true)
         val completedJob = Job().apply { complete() }
-        coEvery { mockRunner.label(any(), any(), any()) } returns completedJob
+        every { mockRunner.processNonce } returns "proc-1"
+        coEvery { mockRunner.label(any(), any(), any(), any(), any()) } returns completedJob
 
         val intent = Intent(context, QuickMaskLabelReceiver::class.java)
             .putExtra(EXTRA_QUICK_MASK_ID, "mask-42")
             .putExtra(EXTRA_QUICK_MASK_COPIED, true)
+            .putExtra(EXTRA_QUICK_MASK_GENERATION, 4L)
+            .putExtra(EXTRA_QUICK_MASK_PROCESS_NONCE, "proc-1")
         val results = Bundle().apply {
             putCharSequence(KEY_QUICK_MASK_LABEL_TEXT, "example.com promo")
         }
@@ -477,11 +539,84 @@ class QuickMaskLabelingTest {
 
         assertTrue(dispatched)
         assertTrue(finished)
-        verify(exactly = 1) { mockRunner.label(id = "mask-42", rawInput = "example.com promo", copied = true) }
+        verify(exactly = 1) {
+            mockRunner.label(
+                id = "mask-42",
+                rawInput = "example.com promo",
+                copied = true,
+                expectedGeneration = 4L,
+                expectedProcessNonce = "proc-1",
+            )
+        }
 
         val blankIdIntent = Intent(context, QuickMaskLabelReceiver::class.java)
             .putExtra(EXTRA_QUICK_MASK_ID, "   ")
+            .putExtra(EXTRA_QUICK_MASK_GENERATION, 4L)
+            .putExtra(EXTRA_QUICK_MASK_PROCESS_NONCE, "proc-1")
         assertFalse(QuickMaskLabelReceiver.dispatch(blankIdIntent, mockRunner) {})
+    }
+
+    @Test
+    fun `receiver rejects pre-upgrade and prior-process intents without cancelling or labeling`() {
+        val mockRunner = mockk<QuickMaskRunner>(relaxed = true)
+        every { mockRunner.processNonce } returns "proc-current"
+        val legacyIntent = Intent(context, QuickMaskLabelReceiver::class.java)
+            .putExtra(EXTRA_QUICK_MASK_ID, "mask-legacy")
+            .putExtra(EXTRA_QUICK_MASK_COPIED, true)
+
+        assertFalse(QuickMaskLabelReceiver.dispatch(legacyIntent, mockRunner) {})
+
+        val staleProcessIntent = Intent(context, QuickMaskLabelReceiver::class.java)
+            .putExtra(EXTRA_QUICK_MASK_ID, "mask-legacy")
+            .putExtra(EXTRA_QUICK_MASK_COPIED, true)
+            .putExtra(EXTRA_QUICK_MASK_GENERATION, 0L)
+            .putExtra(EXTRA_QUICK_MASK_PROCESS_NONCE, "proc-before-death")
+        assertFalse(QuickMaskLabelReceiver.dispatch(staleProcessIntent, mockRunner) {})
+
+        verify(exactly = 0) { mockRunner.label(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `runner label drops stale generation broadcast without mutating or blindly cancelling recycled mask`() = runTest {
+        val creator = mockk<QuickMaskCreator>()
+        val notifier = mockk<QuickMaskNotifier>(relaxed = true)
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val genA = sessionRepo.accountGeneration
+        assertTrue(sessionRepo.signIn("token-account-b").isSuccess)
+
+        val runner = QuickMaskRunner(
+            context = context,
+            quickMaskCreator = creator,
+            notifier = notifier,
+            dispatcher = mainDispatcherRule.dispatcher,
+            nonceStore = QuickMaskNonceStore(),
+            sessionRepository = sessionRepo,
+            appLockSetting = FakeAppLockSetting(enabled = false),
+            processNonce = "proc-1",
+        )
+
+        runner.label(
+            id = "m1",
+            rawInput = "example.com",
+            copied = true,
+            expectedGeneration = genA,
+            expectedProcessNonce = "proc-1",
+        )
+        runner.label(
+            id = "m2",
+            rawInput = "   ",
+            copied = true,
+            expectedGeneration = genA,
+            expectedProcessNonce = "proc-1",
+        )
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { creator.label(any(), any(), any(), any()) }
+        verify(exactly = 0) { notifier.showCreated(any(), any(), any(), any()) }
+        verify(exactly = 0) { notifier.showLabelResult(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { notifier.cancelCreated(any()) }
+        verify(exactly = 1) { notifier.cancelCreatedIfOwned("m1", genA, "proc-1") }
+        verify(exactly = 1) { notifier.cancelCreatedIfOwned("m2", genA, "proc-1") }
     }
 
     // --- QuickMaskNotifier --------------------------------------------------
@@ -576,5 +711,208 @@ class QuickMaskLabelingTest {
         assertEquals(context.getString(R.string.quick_mask_label_saved_body), text)
         assertFalse(text.contains("@"))
         assertNull(shadowNm.getNotification(QuickMaskSlot.FAILURE.notificationId))
+    }
+
+    @Test
+    fun `showCreated and showLabelResult bind accountGeneration to Label and Undo intents`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val notificationManager = context.getSystemService(NotificationManager::class.java)
+        val notifier = QuickMaskNotifier(context = context, nonceStore = QuickMaskNonceStore())
+
+        notifier.showCreated(id = "mask-gen", copied = true, accountGeneration = 7L)
+        val shadowNm = shadowOf(notificationManager)
+        val created = requireNotNull(shadowNm.getNotification(createdNotificationId("mask-gen")))
+        val createdLabel = created.actions.first { it.title == context.getString(R.string.quick_mask_label) }
+        val createdUndo = created.actions.first { it.title == context.getString(R.string.quick_mask_undo) }
+        assertEquals(7L, extractAccountGeneration(shadowOf(createdLabel.actionIntent).savedIntent))
+        assertEquals(7L, extractAccountGeneration(shadowOf(createdUndo.actionIntent).savedIntent))
+
+        notifier.showLabelResult(
+            id = "mask-gen",
+            outcome = LabelOutcome.SAVED,
+            copied = true,
+            accountGeneration = 7L,
+        )
+        val updated = requireNotNull(shadowNm.getNotification(createdNotificationId("mask-gen")))
+        val updatedLabel = updated.actions.first { it.title == context.getString(R.string.quick_mask_label) }
+        val updatedUndo = updated.actions.first { it.title == context.getString(R.string.quick_mask_undo) }
+        assertEquals(7L, extractAccountGeneration(shadowOf(updatedLabel.actionIntent).savedIntent))
+        assertEquals(7L, extractAccountGeneration(shadowOf(updatedUndo.actionIntent).savedIntent))
+    }
+
+    @Test
+    fun `showCreated and showLabelResult omit Label and Undo actions when background actions are disallowed`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val notificationManager = context.getSystemService(NotificationManager::class.java)
+        val notifier = QuickMaskNotifier(context = context, nonceStore = QuickMaskNonceStore())
+
+        notifier.showCreated(
+            id = "mask-locked",
+            copied = true,
+            accountGeneration = 3L,
+            allowBackgroundActions = false,
+        )
+        val shadowNm = shadowOf(notificationManager)
+        val created = requireNotNull(shadowNm.getNotification(createdNotificationId("mask-locked")))
+        assertEquals(1, created.actions.size)
+        assertEquals(context.getString(R.string.quick_mask_open), created.actions.single().title)
+
+        notifier.showLabelResult(
+            id = "mask-locked",
+            outcome = LabelOutcome.FAILED,
+            copied = true,
+            accountGeneration = 3L,
+            allowBackgroundActions = false,
+        )
+        val updated = requireNotNull(shadowNm.getNotification(createdNotificationId("mask-locked")))
+        assertEquals(1, updated.actions.size)
+        assertEquals(context.getString(R.string.quick_mask_open), updated.actions.single().title)
+    }
+
+    @Test
+    fun `cancelAll clears tracked created notifications plus creating, failure, and undo result slots`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val notificationManager = context.getSystemService(NotificationManager::class.java)
+        val notifier = QuickMaskNotifier(context = context, nonceStore = QuickMaskNonceStore())
+
+        notifier.showCreated(id = "mask-a", copied = true, accountGeneration = 1L)
+        notifier.showCreated(id = "mask-b", copied = false, accountGeneration = 1L)
+        notifier.showCreating()
+        notifier.showFailure(R.string.error_generic)
+        notifier.showUndoResult(UndoOutcome.DONE)
+
+        val shadowNm = shadowOf(notificationManager)
+        assertNotNull(shadowNm.getNotification(createdNotificationId("mask-a")))
+        assertNotNull(shadowNm.getNotification(createdNotificationId("mask-b")))
+        assertNotNull(shadowNm.getNotification(QuickMaskSlot.CREATING.notificationId))
+        assertNotNull(shadowNm.getNotification(QuickMaskSlot.FAILURE.notificationId))
+        assertNotNull(shadowNm.getNotification(QuickMaskSlot.UNDO_RESULT.notificationId))
+
+        notifier.cancelAll()
+
+        assertNull(shadowNm.getNotification(createdNotificationId("mask-a")))
+        assertNull(shadowNm.getNotification(createdNotificationId("mask-b")))
+        assertNull(shadowNm.getNotification(QuickMaskSlot.CREATING.notificationId))
+        assertNull(shadowNm.getNotification(QuickMaskSlot.FAILURE.notificationId))
+        assertNull(shadowNm.getNotification(QuickMaskSlot.UNDO_RESULT.notificationId))
+    }
+
+    @Test
+    fun `old PendingIntent from Account A gen 0 fails closed after process death into Account B gen 0 without dismissing recycled mask ID`() = runTest {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val notificationManager = context.getSystemService(NotificationManager::class.java)
+        val shadowNm = shadowOf(notificationManager)
+
+        // Process 1: Account A at generation 0 posts mask "m1".
+        val notifierProc1 = QuickMaskNotifier(
+            context = context,
+            nonceStore = QuickMaskNonceStore(),
+            processNonce = "proc-1",
+        )
+        notifierProc1.showCreated(id = "m1", copied = true, accountGeneration = 0L)
+        val notifA = requireNotNull(shadowNm.getNotification(createdNotificationId("m1")))
+        val oldLabelIntent = shadowOf(
+            notifA.actions.first { it.title == context.getString(R.string.quick_mask_label) }.actionIntent,
+        ).savedIntent
+        val oldUndoIntent = shadowOf(
+            notifA.actions.first { it.title == context.getString(R.string.quick_mask_undo) }.actionIntent,
+        ).savedIntent
+        assertEquals("proc-1", extractProcessNonce(oldLabelIntent))
+        assertEquals("proc-1", extractProcessNonce(oldUndoIntent))
+
+        // Switch to Account B and simulate process death + relaunch where generation resets to 0.
+        notifierProc1.cancelAll()
+        val notifierProc2 = QuickMaskNotifier(
+            context = context,
+            nonceStore = QuickMaskNonceStore(),
+            processNonce = "proc-2",
+        )
+        val sessionRepoProc2 = FakeSessionRepository(initial = Session.ACCOUNT)
+        assertEquals(0L, sessionRepoProc2.accountGeneration)
+        val creator = mockk<QuickMaskCreator>(relaxed = true)
+        val runnerProc2 = QuickMaskRunner(
+            context = context,
+            quickMaskCreator = creator,
+            notifier = notifierProc2,
+            dispatcher = mainDispatcherRule.dispatcher,
+            nonceStore = QuickMaskNonceStore(),
+            sessionRepository = sessionRepoProc2,
+            appLockSetting = FakeAppLockSetting(enabled = false),
+            processNonce = "proc-2",
+        )
+
+        // Account B posts its own mask with recycled ID "m1" at generation 0 in process 2.
+        notifierProc2.showCreated(id = "m1", copied = true, accountGeneration = 0L)
+        assertNotNull(shadowNm.getNotification(createdNotificationId("m1")))
+
+        // Replay Account A's old PendingIntents from process 1 (both at generation 0!).
+        assertFalse(QuickMaskUndoReceiver.dispatch(oldUndoIntent, runnerProc2) {})
+        assertFalse(QuickMaskLabelReceiver.dispatch(oldLabelIntent, runnerProc2) {})
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { creator.undo(any(), any()) }
+        coVerify(exactly = 0) { creator.label(any(), any(), any(), any()) }
+        // Account B's notification for recycled ID "m1" must NOT be dismissed.
+        assertNotNull(
+            "stale post-process-death PendingIntent must not dismiss Account B's notification",
+            shadowNm.getNotification(createdNotificationId("m1")),
+        )
+    }
+
+    @Test
+    fun `same-process stale broadcast for Account A does not dismiss Account B notification with recycled mask ID`() = runTest {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val notificationManager = context.getSystemService(NotificationManager::class.java)
+        val shadowNm = shadowOf(notificationManager)
+
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val genA = sessionRepo.accountGeneration
+        val notifier = QuickMaskNotifier(
+            context = context,
+            nonceStore = QuickMaskNonceStore(),
+            processNonce = "proc-same",
+        )
+        val creator = mockk<QuickMaskCreator>(relaxed = true)
+        val runner = QuickMaskRunner(
+            context = context,
+            quickMaskCreator = creator,
+            notifier = notifier,
+            dispatcher = mainDispatcherRule.dispatcher,
+            nonceStore = QuickMaskNonceStore(),
+            sessionRepository = sessionRepo,
+            appLockSetting = FakeAppLockSetting(enabled = false),
+            processNonce = "proc-same",
+        )
+
+        // Account A posts mask "m1", then switches to Account B who also gets recycled mask ID "m1".
+        notifier.showCreated(id = "m1", copied = true, accountGeneration = genA)
+        assertTrue(sessionRepo.signIn("token-account-b").isSuccess)
+        val genB = sessionRepo.accountGeneration
+        notifier.cancelAll()
+        notifier.showCreated(id = "m1", copied = true, accountGeneration = genB)
+        assertNotNull(shadowNm.getNotification(createdNotificationId("m1")))
+
+        // Stale Undo and Label from Account A arrive in the same process.
+        runner.undo(id = "m1", expectedGeneration = genA, expectedProcessNonce = "proc-same")
+        runner.label(
+            id = "m1",
+            rawInput = "example.com",
+            copied = true,
+            expectedGeneration = genA,
+            expectedProcessNonce = "proc-same",
+        )
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { creator.undo(any(), any()) }
+        coVerify(exactly = 0) { creator.label(any(), any(), any(), any()) }
+        assertNotNull(
+            "stale Account A broadcast must not dismiss Account B's notification for recycled mask ID",
+            shadowNm.getNotification(createdNotificationId("m1")),
+        )
     }
 }

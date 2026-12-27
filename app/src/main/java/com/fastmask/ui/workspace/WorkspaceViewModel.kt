@@ -3,6 +3,7 @@ package com.fastmask.ui.workspace
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.ui.detail.RotationNotice
 import com.fastmask.ui.detail.consumeRotationNotice
@@ -200,8 +201,23 @@ class WorkspaceViewModel @Inject constructor(
         _pendingNavigation.value = target
     }
 
-    fun onMaskCreated(id: String, email: String) {
-        savedStateHandle.postListResult(ListResult.Created(email))
+    fun onMaskCreated(
+        id: String,
+        email: String,
+        session: Session? = null,
+        accountGeneration: Long? = null,
+        accountOwner: String? = null,
+        processNonce: String? = null,
+    ) {
+        savedStateHandle.postListResult(
+            ListResult.Created(
+                email = email,
+                session = session,
+                accountGeneration = accountGeneration,
+                accountOwner = accountOwner,
+                processNonce = processNonce,
+            ),
+        )
         if (id.isNotBlank()) {
             selectEmail(id)
         } else {

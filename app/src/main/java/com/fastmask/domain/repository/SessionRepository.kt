@@ -25,6 +25,14 @@ interface SessionRepository {
     val accountGeneration: Long get() = 0L
 
     /**
+     * Reactive stream of [accountGeneration] so UI layers can drop account-bound
+     * transient state even on direct Account A -> Account B switches where
+     * [session] stays [Session.ACCOUNT].
+     */
+    val accountGenerationFlow: StateFlow<Long>
+        get() = MutableStateFlow(accountGeneration)
+
+    /**
      * Stable, hashed identifier for the signed-in Fastmail account, or `null` when
      * signed out, in demo mode, on a pre-upgrade install, or when the persisted
      * account binding does not match the currently stored token.

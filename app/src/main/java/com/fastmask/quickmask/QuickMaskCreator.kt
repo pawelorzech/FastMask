@@ -1,5 +1,7 @@
 package com.fastmask.quickmask
 
+import com.fastmask.core.runSuspendCatching
+import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.Session
@@ -12,7 +14,11 @@ import javax.inject.Inject
 /** Every non-[Created] branch means NO mask was created. */
 sealed interface QuickMaskResult {
 
-    data class Created(val id: String, val email: String) : QuickMaskResult
+    data class Created(
+        val id: String,
+        val email: String,
+        val accountGeneration: Long = 0L,
+    ) : QuickMaskResult
 
     data object NotSignedIn : QuickMaskResult
 
@@ -22,7 +28,10 @@ sealed interface QuickMaskResult {
     /** Biometric app lock is armed — the tile must not be a way around it. */
     data object LockRequired : QuickMaskResult
 
-    data class Failed(val cause: Throwable) : QuickMaskResult
+    data class Failed(
+        val cause: Throwable,
+        val accountGeneration: Long? = 0L,
+    ) : QuickMaskResult
 }
 
 class QuickMaskCreator @Inject constructor(
@@ -32,16 +41,17 @@ class QuickMaskCreator @Inject constructor(
 ) {
 
     suspend fun create(): QuickMaskResult {
-        when (sessionRepository.current()) {
+        val snapshot = sessionRepository.currentSnapshot()
+        when (snapshot.session) {
             Session.SIGNED_OUT -> return QuickMaskResult.NotSignedIn
             Session.DEMO -> return QuickMaskResult.DemoMode
             Session.ACCOUNT -> Unit
         }
-        if (appLockSetting.isAppLockEnabled()) {
+        if (isAppLockEnabledFailClosed()) {
             return QuickMaskResult.LockRequired
         }
 
-        return createMask()
+        return createMask(accountGeneration = snapshot.accountGeneration)
     }
 
     /**
@@ -50,42 +60,64 @@ class QuickMaskCreator @Inject constructor(
      * session so signed-out and demo modes can never mint a mask.
      */
     suspend fun createAfterUnlock(): QuickMaskResult {
-        when (sessionRepository.current()) {
+        val snapshot = sessionRepository.currentSnapshot()
+        when (snapshot.session) {
             Session.SIGNED_OUT -> return QuickMaskResult.NotSignedIn
             Session.DEMO -> return QuickMaskResult.DemoMode
             Session.ACCOUNT -> Unit
         }
-        return createMask()
+        return createMask(accountGeneration = snapshot.accountGeneration)
     }
 
-    private suspend fun createMask(): QuickMaskResult {
+    private suspend fun createMask(accountGeneration: Long): QuickMaskResult {
+        val stillCurrent = sessionRepository.withCurrentAccount(accountGeneration) { Unit } != null
+        if (!stillCurrent) {
+            return QuickMaskResult.Failed(cause = StaleAccountException())
+        }
         val params = CreateMaskedEmailParams(state = EmailState.ENABLED)
-        return maskedEmailRepository.createMaskedEmail(params).fold(
+        return maskedEmailRepository.createMaskedEmail(
+            params = params,
+            expectedGeneration = accountGeneration,
+        ).fold(
             onSuccess = { mask ->
-                QuickMaskResult.Created(id = mask.id, email = mask.email)
+                QuickMaskResult.Created(
+                    id = mask.id,
+                    email = mask.email,
+                    accountGeneration = accountGeneration,
+                )
             },
-            onFailure = { error -> QuickMaskResult.Failed(cause = error) }
+            onFailure = { error ->
+                QuickMaskResult.Failed(
+                    cause = error,
+                    accountGeneration = accountGeneration,
+                )
+            }
         )
     }
 
     /**
      * Updates a newly created Quick Mask with inline-labeled metadata.
-     * Re-checks [Session.ACCOUNT] so signed-out or demo sessions never send a
+     * Enforces fail-closed App Lock and verifies [Session.ACCOUNT] (plus
+     * [expectedGeneration] when supplied) so locked devices, signed-out/demo
+     * sessions, and stale notifications after an account switch never send a
      * background JMAP mutation.
      */
     suspend fun label(
         id: String,
         forDomain: String?,
         description: String?,
+        expectedGeneration: Long? = null,
     ): Boolean {
-        if (sessionRepository.current() != Session.ACCOUNT) return false
+        if (isAppLockEnabledFailClosed()) return false
         if (forDomain == null && description == null) return false
+        val targetGeneration = resolveAuthorizedGeneration(expectedGeneration) ?: return false
         return maskedEmailRepository.updateMaskedEmail(
             id = id,
             params = UpdateMaskedEmailParams(
                 forDomain = forDomain,
                 description = description,
             ),
+            expectedGeneration = targetGeneration,
         ).isSuccess
     }
 
@@ -93,11 +125,32 @@ class QuickMaskCreator @Inject constructor(
      * Irreversible on purpose, and the one place in the app that is. The mask is
      * seconds old and was never given to anyone, so the user asking to take it
      * back means "remove it", not "archive it" — the opposite of what the
-     * detail screen's Archive button promises. Re-checks [Session.ACCOUNT] so
-     * signed-out or demo sessions never destroy a mask.
+     * detail screen's Archive button promises. Enforces fail-closed App Lock and
+     * verifies [Session.ACCOUNT] (plus [expectedGeneration] when supplied) so
+     * locked devices, signed-out/demo sessions, and stale notifications after an
+     * account switch never destroy a mask.
      */
-    suspend fun undo(id: String): Boolean {
-        if (sessionRepository.current() != Session.ACCOUNT) return false
-        return maskedEmailRepository.destroyMaskedEmail(id).isSuccess
+    suspend fun undo(
+        id: String,
+        expectedGeneration: Long? = null,
+    ): Boolean {
+        if (isAppLockEnabledFailClosed()) return false
+        val targetGeneration = resolveAuthorizedGeneration(expectedGeneration) ?: return false
+        return maskedEmailRepository.destroyMaskedEmail(
+            id = id,
+            expectedGeneration = targetGeneration,
+        ).isSuccess
+    }
+
+    private suspend fun isAppLockEnabledFailClosed(): Boolean =
+        runSuspendCatching { appLockSetting.isAppLockEnabled() }.getOrDefault(true)
+
+    private suspend fun resolveAuthorizedGeneration(expectedGeneration: Long?): Long? {
+        if (expectedGeneration != null) {
+            return sessionRepository.withCurrentAccount(expectedGeneration) { expectedGeneration }
+        }
+        val snapshot = sessionRepository.currentSnapshot()
+        if (snapshot.session != Session.ACCOUNT) return null
+        return snapshot.accountGeneration
     }
 }

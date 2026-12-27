@@ -3453,4 +3453,52 @@ class MaskedEmailListViewModelTest {
         }
     }
 
+    @Test
+    fun `account switch while currentSnapshot is blocked during createRandomMask rejects without write or event`() = runTest {
+        val sessionDelegate = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val snapshotEntered = CompletableDeferred<Unit>()
+        val releaseSnapshot = CompletableDeferred<Unit>()
+        val blockingSession = object : com.fastmask.domain.repository.SessionRepository by sessionDelegate {
+            override suspend fun currentSnapshot(): com.fastmask.domain.repository.SessionSnapshot {
+                snapshotEntered.complete(Unit)
+                releaseSnapshot.await()
+                return sessionDelegate.currentSnapshot()
+            }
+        }
+        val repo = FakeMaskedEmailRepository()
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = blockingSession,
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        advanceUntilIdle()
+        val events = mutableListOf<MaskedEmailListEvent>()
+        val collector = backgroundScope.launch(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.events.collect { events += it }
+        }
+
+        viewModel.createRandomMask()
+        snapshotEntered.await()
+        assertTrue(viewModel.uiState.value.isCreatingRandom)
+
+        // Simulate sign-in to Account B completing while createRandomMask()'s currentSnapshot() is blocked.
+        sessionDelegate.accountOwner = "account:b"
+        sessionDelegate.signIn("token-b")
+
+        releaseSnapshot.complete(Unit)
+        advanceUntilIdle()
+        collector.cancel()
+
+        assertEquals(0, repo.createCalls)
+        assertTrue(events.isEmpty())
+        assertFalse(viewModel.uiState.value.isCreatingRandom)
+    }
+
 }
