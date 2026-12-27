@@ -70,3 +70,18 @@ fun SavedStateHandle.pendingListResult(): StateFlow<ListResult?> =
 fun SavedStateHandle.consumeListResult(result: ListResult) {
     if (get<ListResult>(LIST_RESULT_KEY) == result) this[LIST_RESULT_KEY] = null
 }
+
+private const val PENDING_HYGIENE_AUDIT_KEY = "list_pending_hygiene_audit"
+
+fun SavedStateHandle.postPendingHygieneAudit() {
+    this[PENDING_HYGIENE_AUDIT_KEY] = true
+}
+
+fun SavedStateHandle.pendingHygieneAudit(): StateFlow<Boolean> =
+    getStateFlow(PENDING_HYGIENE_AUDIT_KEY, false)
+
+fun SavedStateHandle.consumePendingHygieneAudit() {
+    if (get<Boolean>(PENDING_HYGIENE_AUDIT_KEY) == true) {
+        this[PENDING_HYGIENE_AUDIT_KEY] = false
+    }
+}

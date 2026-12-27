@@ -90,7 +90,6 @@ class MaskedEmailListSelectionUiTest {
                         },
                     ),
                     selectionActions = ListSelectionActions(
-                        onEnterSelectionMode = { state = state.copy(isSelectionMode = true) },
                         onExitSelectionMode = { state = state.copy(isSelectionMode = false, selectedIds = emptySet()) },
                         onToggleSelectAllVisible = {
                             val visible = state.filteredEmails.map { it.id }.toSet()
@@ -107,7 +106,8 @@ class MaskedEmailListSelectionUiTest {
             }
         }
 
-        // Long-press first row to enter selection mode.
+        // Top bar does not render a duplicate Checklist select button; long-press a row to enter selection mode.
+        composeRule.onNodeWithContentDescription("Select").assertDoesNotExist()
         composeRule.onNodeWithText("m1@fastmail.com").performTouchInput { longClick() }
         composeRule.onNodeWithTag("selection_top_bar").assertIsDisplayed()
         composeRule.onNodeWithTag("bulk_action_bar").assertIsDisplayed()
@@ -171,7 +171,6 @@ class MaskedEmailListSelectionUiTest {
                         onToggleSelection = { email -> viewModel.toggleSelection(email.id) },
                     ),
                     selectionActions = ListSelectionActions(
-                        onEnterSelectionMode = { viewModel.enterSelectionMode() },
                         onExitSelectionMode = viewModel::exitSelectionMode,
                         onToggleSelectAllVisible = viewModel::toggleSelectAllVisible,
                         onBulkEnable = viewModel::bulkEnableSelected,
@@ -468,7 +467,6 @@ class MaskedEmailListSelectionUiTest {
                 MaskedEmailListContent(
                     uiState = state,
                     selectionActions = ListSelectionActions(
-                        onEnterSelectionMode = { state = state.copy(isSelectionMode = true) },
                         onExitSelectionMode = { state = state.copy(isSelectionMode = false, selectedIds = emptySet()) },
                     ),
                 )

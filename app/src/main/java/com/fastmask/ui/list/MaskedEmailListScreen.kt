@@ -76,6 +76,8 @@ fun MaskedEmailListScreen(
     onNavigateToSettingsSection: (SettingsSectionFocus) -> Unit = { onNavigateToSettings() },
     pendingResult: ListResult? = null,
     onResultConsumed: (ListResult) -> Unit = {},
+    pendingHygieneAudit: Boolean = false,
+    onHygieneAuditConsumed: () -> Unit = {},
     quickMaskPostUnlockState: QuickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
     onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Boolean = { true },
     selectedEmailId: String? = null,
@@ -186,6 +188,12 @@ fun MaskedEmailListScreen(
         inPane = inPane,
         onPresentMask = { binding -> presentedMask = binding },
     )
+    LaunchedEffect(pendingHygieneAudit, uiStateMatchesAccount) {
+        if (pendingHygieneAudit && uiStateMatchesAccount) {
+            callbacks.onOpenHygieneSheet()
+            onHygieneAuditConsumed()
+        }
+    }
 
     val onSearchQueryChange = remember(viewModel) { viewModel::onSearchQueryChange }
     val onClearSearch = remember(viewModel) { { viewModel.onSearchQueryChange("") } }
@@ -310,7 +318,6 @@ fun MaskedEmailListScreen(
                 onNavigateToCreate = onNavigateToCreate,
                 onNavigateToCreateForQuery = onNavigateToCreateForQuery,
                 onRandomMask = callbacks.onRandomMask,
-                onOpenHygieneSheet = callbacks.onOpenHygieneSheet,
                 onDismissHygieneSheet = callbacks.onDismissHygieneSheet,
                 onSelectHygieneBucket = callbacks.onSelectHygieneBucket,
                 onOpenHygieneMask = callbacks.onOpenHygieneMask,
@@ -407,7 +414,6 @@ internal fun MaskedEmailListContent(
                     scrollBehavior = scrollBehavior,
                     selectionActions = selectionActions,
                     onRandomMask = chromeActions.onRandomMask,
-                    onOpenHygieneSheet = chromeActions.onOpenHygieneSheet,
                     onOpenSortSheet = { sortSheetVisible = true },
                     onNavigateToSettings = chromeActions.onNavigateToSettings,
                 )
@@ -603,13 +609,6 @@ internal fun rememberAccountBoundListCallbacks(
             }
         }
     }
-    val onEnterSelectionMode = remember(viewModel, canDispatchAccountAction) {
-        {
-            if (canDispatchAccountAction()) {
-                viewModel.enterSelectionMode()
-            }
-        }
-    }
     val onExitSelectionMode = remember(viewModel) { viewModel::exitSelectionMode }
     val onToggleSelectAllVisible = remember(viewModel, canDispatchAccountAction) {
         {
@@ -747,7 +746,6 @@ internal fun rememberAccountBoundListCallbacks(
         onRowToggleState,
         onRowRequestArchive,
         onRowPresent,
-        onEnterSelectionMode,
         onExitSelectionMode,
         onToggleSelectAllVisible,
         onBulkPin,
@@ -781,7 +779,6 @@ internal fun rememberAccountBoundListCallbacks(
                 onPresent = onRowPresent,
             ),
             selectionActions = ListSelectionActions(
-                onEnterSelectionMode = onEnterSelectionMode,
                 onExitSelectionMode = onExitSelectionMode,
                 onToggleSelectAllVisible = onToggleSelectAllVisible,
                 onBulkPin = onBulkPin,
