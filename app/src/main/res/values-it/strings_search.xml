@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_system_search_title">Ricerca di sistema</string>
+    <string name="settings_system_search_description">Cerca e apri le maschere attive dal launcher Android e dalla ricerca del dispositivo. Si svuota automaticamente con il blocco app.</string>
+    <string name="settings_system_search_app_lock">Gli indirizzi restano nascosti nella ricerca di sistema quando il blocco app è attivo</string>
+    <string name="settings_system_search_updated_caption">Aggiornato ora · Solo sul dispositivo</string>
+    <string name="settings_system_search_indexing_caption">Aggiornamento indice locale…</string>
+    <string name="settings_system_search_on_device_caption">Solo sul dispositivo</string>
+    <string name="settings_system_search_reindex_action">Reindicizza</string>
+    <string name="settings_system_search_indexing_action">Indicizzazione…</string>
+    <plurals name="settings_system_search_indexed_count">
+        <item quantity="one">%1$d maschera attiva indicizzata sul dispositivo</item>
+        <item quantity="other">%1$d maschere attive indicizzate sul dispositivo</item>
+    </plurals>
+</resources>

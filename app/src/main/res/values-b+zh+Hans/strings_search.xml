@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_system_search_title">系统搜索</string>
+    <string name="settings_system_search_description">从 Android 启动器和设备搜索中查找并打开活跃掩码。开启应用锁时会自动清除。</string>
+    <string name="settings_system_search_app_lock">开启应用锁时地址不会出现在系统搜索中</string>
+    <string name="settings_system_search_updated_caption">刚刚更新 · 仅限本机</string>
+    <string name="settings_system_search_indexing_caption">正在刷新本机索引…</string>
+    <string name="settings_system_search_on_device_caption">仅限本机</string>
+    <string name="settings_system_search_reindex_action">立即重建索引</string>
+    <string name="settings_system_search_indexing_action">正在索引…</string>
+    <plurals name="settings_system_search_indexed_count">
+        <item quantity="other">本机已索引 %1$d 个活跃掩码</item>
+    </plurals>
+</resources>

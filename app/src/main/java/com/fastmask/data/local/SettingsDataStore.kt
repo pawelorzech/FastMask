@@ -19,6 +19,7 @@ import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.SwipeActionSetting
+import com.fastmask.domain.repository.SystemSearchSetting
 import com.fastmask.domain.repository.ThemeModeSetting
 import com.fastmask.domain.repository.WatchSettings
 import com.fastmask.domain.repository.WidgetPreviewStore
@@ -60,7 +61,7 @@ data class SettingsBackupSnapshot(
 @Singleton
 class SettingsDataStore internal constructor(
     private val dataStore: DataStore<Preferences>,
-) : NotificationPromptSetting, AccentSetting, ThemeModeSetting, MaskSortSetting, WidgetSetting, WidgetPreviewStore, SwipeActionSetting, WatchSettings {
+) : NotificationPromptSetting, AccentSetting, ThemeModeSetting, MaskSortSetting, WidgetSetting, WidgetPreviewStore, SwipeActionSetting, WatchSettings, SystemSearchSetting {
 
     @Inject
     constructor(@ApplicationContext context: Context) : this(context.settingsDataStore)
@@ -162,6 +163,25 @@ class SettingsDataStore internal constructor(
     override suspend fun setShowAddresses(show: Boolean) {
         dataStore.edit { preferences ->
             preferences[widgetShowAddressesKey] = show
+        }
+    }
+
+    private val systemSearchEnabledKey = booleanPreferencesKey("system_search_enabled")
+
+    // "Never set" (also after a corrupt file or a read error) is off: fail closed so masks stay unindexed.
+    override val enabled: Flow<Boolean> = dataStore.data
+        .map { preferences -> preferences[systemSearchEnabledKey] ?: false }
+        .retryWhen { cause, _ ->
+            if (cause !is IOException) return@retryWhen false
+            emit(false)
+            delay(READ_RETRY_MS)
+            true
+        }
+        .distinctUntilChanged()
+
+    override suspend fun setEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[systemSearchEnabledKey] = enabled
         }
     }
 

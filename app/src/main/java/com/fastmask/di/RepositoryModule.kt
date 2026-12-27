@@ -23,6 +23,9 @@ import com.fastmask.domain.repository.QuickMaskNotificationCleaner
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SettingsBackupRepository
 import com.fastmask.domain.repository.SwipeActionSetting
+import com.fastmask.domain.repository.SystemSearchCleaner
+import com.fastmask.domain.repository.SystemSearchIndexer
+import com.fastmask.domain.repository.SystemSearchSetting
 import com.fastmask.domain.repository.ThemeModeSetting
 import com.fastmask.domain.repository.WatchSettings
 import com.fastmask.domain.repository.WatchedMaskAlertNotifier
@@ -31,6 +34,12 @@ import com.fastmask.domain.repository.WatchedMasksRepository
 import com.fastmask.domain.repository.WidgetPreviewStore
 import com.fastmask.domain.repository.WidgetSetting
 import com.fastmask.quickmask.QuickMaskNotifier
+import com.fastmask.search.MaskAppSearchStore
+import com.fastmask.search.MaskDynamicShortcutPublisher
+import com.fastmask.search.PlatformMaskAppSearchStore
+import com.fastmask.search.ShortcutManagerMaskPublisher
+import com.fastmask.search.SystemSearchIndexUpdater
+import com.fastmask.search.SystemSearchStoreCleaner
 import com.fastmask.watch.WatchedMaskNotifier
 import com.fastmask.watch.WorkManagerWatchedMaskSyncScheduler
 import dagger.Binds
@@ -65,6 +74,21 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindWidgetSetting(impl: SettingsDataStore): WidgetSetting
+
+    @Binds
+    abstract fun bindSystemSearchSetting(impl: SettingsDataStore): SystemSearchSetting
+
+    @Binds
+    abstract fun bindSystemSearchIndexer(impl: SystemSearchIndexUpdater): SystemSearchIndexer
+
+    @Binds
+    abstract fun bindSystemSearchCleaner(impl: SystemSearchStoreCleaner): SystemSearchCleaner
+
+    @Binds
+    abstract fun bindMaskAppSearchStore(impl: PlatformMaskAppSearchStore): MaskAppSearchStore
+
+    @Binds
+    abstract fun bindMaskDynamicShortcutPublisher(impl: ShortcutManagerMaskPublisher): MaskDynamicShortcutPublisher
 
     @Binds
     abstract fun bindWidgetPreviewStore(impl: SettingsDataStore): WidgetPreviewStore

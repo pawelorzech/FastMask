@@ -198,6 +198,14 @@
             </intent-filter>
         </service>
 
+        <!-- System search / dynamic shortcut tap. Unexported: only system shortcut launches reach it. -->
+        <activity
+            android:name=".search.SearchOpenMaskActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@style/Theme.FastMask.Invisible" />
+
         <!-- Widget row tap. Unexported: only the widget's own PendingIntent reaches it. -->
         <activity
             android:name=".ui.widget.WidgetOpenMaskActivity"

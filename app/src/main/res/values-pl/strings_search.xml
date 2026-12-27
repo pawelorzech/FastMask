@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_system_search_title">Wyszukiwanie systemowe</string>
+    <string name="settings_system_search_description">Wyszukuj i otwieraj aktywne maski z ekranu głównego i wyszukiwarki systemu Android. Czyści się automatycznie przy włączonej blokadzie.</string>
+    <string name="settings_system_search_app_lock">Adresy pozostają ukryte w wyszukiwaniu systemowym, gdy blokada aplikacji jest włączona</string>
+    <string name="settings_system_search_updated_caption">Zaktualizowano przed chwilą · Tylko na urządzeniu</string>
+    <string name="settings_system_search_indexing_caption">Odświeżanie indeksu na urządzeniu…</string>
+    <string name="settings_system_search_on_device_caption">Tylko na urządzeniu</string>
+    <string name="settings_system_search_reindex_action">Indeksuj teraz</string>
+    <string name="settings_system_search_indexing_action">Indeksowanie…</string>
+    <plurals name="settings_system_search_indexed_count">
+        <item quantity="one">%1$d aktywna maska zindeksowana na urządzeniu</item>
+        <item quantity="few">%1$d aktywne maski zindeksowane na urządzeniu</item>
+        <item quantity="many">%1$d aktywnych masek zindeksowanych na urządzeniu</item>
+        <item quantity="other">%1$d aktywnych masek zindeksowanych na urządzeniu</item>
+    </plurals>
+</resources>

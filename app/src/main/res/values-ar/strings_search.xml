@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_system_search_title">بحث النظام</string>
+    <string name="settings_system_search_description">ابحث عن الأقنعة النشطة وافتحها من مشغّل Android وبحث الجهاز. يُمسح تلقائياً عند تفعيل قفل التطبيق.</string>
+    <string name="settings_system_search_app_lock">تبقى العناوين مخفية عن بحث النظام أثناء تفعيل قفل التطبيق</string>
+    <string name="settings_system_search_updated_caption">تم التحديث للتو · على الجهاز فقط</string>
+    <string name="settings_system_search_indexing_caption">جارٍ تحديث الفهرس على الجهاز…</string>
+    <string name="settings_system_search_on_device_caption">على الجهاز فقط</string>
+    <string name="settings_system_search_reindex_action">إعادة الفهرسة</string>
+    <string name="settings_system_search_indexing_action">جارٍ الفهرسة…</string>
+    <plurals name="settings_system_search_indexed_count">
+        <item quantity="zero">%1$d قناع نشط مفهرس على الجهاز</item>
+        <item quantity="one">قناع نشط واحد (%1$d) مفهرس على الجهاز</item>
+        <item quantity="two">قناعان نشطان (%1$d) مفهرسان على الجهاز</item>
+        <item quantity="few">%1$d أقنعة نشطة مفهرسة على الجهاز</item>
+        <item quantity="many">%1$d قناعاً نشطاً مفهرساً على الجهاز</item>
+        <item quantity="other">%1$d قناع نشط مفهرس على الجهاز</item>
+    </plurals>
+</resources>

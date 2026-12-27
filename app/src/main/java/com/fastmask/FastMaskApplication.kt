@@ -9,6 +9,7 @@ import com.fastmask.data.crash.CrashReporting
 import com.fastmask.data.local.ExportCache
 import com.fastmask.data.local.LanguageSettings
 import com.fastmask.domain.repository.WidgetPreviewStore
+import com.fastmask.search.SystemSearchIndexUpdater
 import com.fastmask.ui.widget.FastMaskWidgetUpdater
 import com.fastmask.ui.widget.registerFastMaskWidgetPreviews
 import dagger.hilt.android.HiltAndroidApp
@@ -50,6 +51,9 @@ class FastMaskApplication : Application(), Configuration.Provider {
     lateinit var widgetUpdater: FastMaskWidgetUpdater
 
     @Inject
+    lateinit var systemSearchIndexUpdater: SystemSearchIndexUpdater
+
+    @Inject
     lateinit var widgetPreviewStore: WidgetPreviewStore
 
     @Inject
@@ -66,6 +70,7 @@ class FastMaskApplication : Application(), Configuration.Provider {
         restoreSavedLanguage()
         pruneExpiredExports()
         widgetUpdater.startObserving()
+        systemSearchIndexUpdater.startObserving()
         registerWidgetPreviews()
     }
 

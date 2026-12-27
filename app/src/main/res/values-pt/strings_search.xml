@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_system_search_title">Pesquisa do sistema</string>
+    <string name="settings_system_search_description">Pesquise e abra máscaras ativas pelo iniciador do Android e pela pesquisa do dispositivo. Limpa automaticamente com o bloqueio do app.</string>
+    <string name="settings_system_search_app_lock">Os endereços ficam ocultos na pesquisa do sistema enquanto o bloqueio do app está ativo</string>
+    <string name="settings_system_search_updated_caption">Atualizado agora · Somente no dispositivo</string>
+    <string name="settings_system_search_indexing_caption">Atualizando índice no dispositivo…</string>
+    <string name="settings_system_search_on_device_caption">Somente no dispositivo</string>
+    <string name="settings_system_search_reindex_action">Reindexar</string>
+    <string name="settings_system_search_indexing_action">Indexando…</string>
+    <plurals name="settings_system_search_indexed_count">
+        <item quantity="one">%1$d máscara ativa indexada no dispositivo</item>
+        <item quantity="other">%1$d máscaras ativas indexadas no dispositivo</item>
+    </plurals>
+</resources>

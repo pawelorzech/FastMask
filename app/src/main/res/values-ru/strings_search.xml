@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_system_search_title">Системный поиск</string>
+    <string name="settings_system_search_description">Ищите и открывайте активные маски через лаунчер и поиск Android. Автоматически очищается при включении блокировки приложения.</string>
+    <string name="settings_system_search_app_lock">Адреса остаются скрытыми в системном поиске при включённой блокировке приложения</string>
+    <string name="settings_system_search_updated_caption">Обновлено только что · Только на устройстве</string>
+    <string name="settings_system_search_indexing_caption">Обновление локального индекса…</string>
+    <string name="settings_system_search_on_device_caption">Только на устройстве</string>
+    <string name="settings_system_search_reindex_action">Переиндексировать</string>
+    <string name="settings_system_search_indexing_action">Индексация…</string>
+    <plurals name="settings_system_search_indexed_count">
+        <item quantity="one">%1$d активная маска проиндексирована на устройстве</item>
+        <item quantity="few">%1$d активные маски проиндексированы на устройстве</item>
+        <item quantity="many">%1$d активных масок проиндексировано на устройстве</item>
+        <item quantity="other">%1$d активных масок проиндексировано на устройстве</item>
+    </plurals>
+</resources>

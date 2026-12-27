@@ -17,6 +17,8 @@ import com.fastmask.domain.repository.ACCOUNT_OWNER_PREFIX
 import com.fastmask.domain.repository.QuickMaskNotificationCleaner
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SessionSnapshot
+import com.fastmask.domain.repository.SystemSearchCleaner
+import com.fastmask.domain.repository.SystemSearchSetting
 import com.fastmask.domain.repository.WatchedMaskAlertNotifier
 import com.fastmask.domain.repository.WatchedMaskSyncScheduler
 import com.fastmask.domain.repository.WidgetSetting
@@ -48,6 +50,8 @@ class SessionRepositoryImpl @Inject constructor(
     private val widgetSetting: WidgetSetting,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     private val quickMaskNotificationCleaner: QuickMaskNotificationCleaner,
+    private val systemSearchSetting: SystemSearchSetting,
+    private val systemSearchCleaner: SystemSearchCleaner,
 ) : SessionRepository {
 
     internal constructor(
@@ -63,6 +67,10 @@ class SessionRepositoryImpl @Inject constructor(
         watchedMaskAlertNotifier: WatchedMaskAlertNotifier,
         widgetSetting: WidgetSetting,
         ioDispatcher: CoroutineDispatcher,
+        quickMaskNotificationCleaner: QuickMaskNotificationCleaner = QuickMaskNotificationCleaner {},
+        systemSearchSetting: SystemSearchSetting = NoOpSystemSearchSetting,
+        systemSearchCleaner: SystemSearchCleaner = SystemSearchCleaner {},
+        @Suppress("UNUSED_PARAMETER") forTests: Unit = Unit,
     ) : this(
         tokenStorage = tokenStorage,
         jmapApi = jmapApi,
@@ -76,7 +84,9 @@ class SessionRepositoryImpl @Inject constructor(
         watchedMaskAlertNotifier = watchedMaskAlertNotifier,
         widgetSetting = widgetSetting,
         ioDispatcher = ioDispatcher,
-        quickMaskNotificationCleaner = QuickMaskNotificationCleaner {},
+        quickMaskNotificationCleaner = quickMaskNotificationCleaner,
+        systemSearchSetting = systemSearchSetting,
+        systemSearchCleaner = systemSearchCleaner,
     )
 
     private val mutex = Mutex()
@@ -332,6 +342,8 @@ class SessionRepositoryImpl @Inject constructor(
         runSuspendCatching { watchedMaskAlertNotifier.cancelAllAlerts() }
         runSuspendCatching { quickMaskNotificationCleaner.cancelAll() }
         runSuspendCatching { widgetSetting.setShowAddresses(false) }
+        runSuspendCatching { systemSearchSetting.setEnabled(false) }
+        runSuspendCatching { systemSearchCleaner.purge() }
         runSuspendCatching { store.resetAccountOnboarding() }
         _accountOnboarding.value = AccountOnboardingState()
     }
@@ -348,5 +360,10 @@ class SessionRepositoryImpl @Inject constructor(
 
     private companion object {
         fun accountOwnerKey(accountId: String): String = "$ACCOUNT_OWNER_PREFIX${accountId.sha256Hex()}"
+
+        private val NoOpSystemSearchSetting = object : SystemSearchSetting {
+            override val enabled = kotlinx.coroutines.flow.flowOf(false)
+            override suspend fun setEnabled(enabled: Boolean) = Unit
+        }
     }
 }

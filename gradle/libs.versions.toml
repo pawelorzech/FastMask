@@ -13,6 +13,7 @@ coreSplashscreen = "1.2.0"
 lifecycle = "2.10.0"
 activityCompose = "1.13.0"
 appcompat = "1.8.0"
+appsearch = "1.1.0"
 # BOM 2026.11.01 = Compose 1.13 + material3 1.5.0 stable (Expressive components
 # public), so material3 comes from the BOM with no pin.
 composeBom = "2026.11.01"
@@ -55,6 +56,9 @@ androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-ru
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
+androidx-appsearch = { module = "androidx.appsearch:appsearch", version.ref = "appsearch" }
+androidx-appsearch-platform-storage = { module = "androidx.appsearch:appsearch-platform-storage", version.ref = "appsearch" }
+androidx-appsearch-compiler = { module = "androidx.appsearch:appsearch-compiler", version.ref = "appsearch" }
 
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { module = "androidx.compose.ui:ui" }

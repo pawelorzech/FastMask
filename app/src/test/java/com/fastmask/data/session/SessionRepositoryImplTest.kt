@@ -158,6 +158,9 @@ class SessionRepositoryImplTest {
     private val watchedMaskSyncScheduler = com.fastmask.testutil.FakeWatchedMaskSyncScheduler()
     private val watchedMaskAlertNotifier = com.fastmask.testutil.FakeWatchedMaskAlertNotifier()
     private val widgetSetting = FakeWidgetSetting(show = true)
+    private val systemSearchSetting = com.fastmask.testutil.FakeSystemSearchSetting(initial = true)
+    private var systemSearchPurgeCalls = 0
+    private val systemSearchCleaner = com.fastmask.domain.repository.SystemSearchCleaner { systemSearchPurgeCalls++ }
     private val demoRepository = DemoMaskedEmailRepositoryImpl()
 
     private val exportCache: ExportCache by lazy {
@@ -190,6 +193,8 @@ class SessionRepositoryImplTest {
         widgetSetting = widgetSetting,
         ioDispatcher = UnconfinedTestDispatcher(),
         quickMaskNotificationCleaner = quickMaskNotificationCleaner,
+        systemSearchSetting = systemSearchSetting,
+        systemSearchCleaner = systemSearchCleaner,
     )
 
     @Test
@@ -1454,5 +1459,21 @@ class SessionRepositoryImplTest {
         repository.signOut()
         verify(exactly = 4) { quickMaskNotificationCleaner.cancelAll() }
         assertTrue(repository.accountGenerationFlow.value > genDemo)
+    }
+
+    @Test
+    fun `signOut and enterDemo disable system search setting and purge index`() = runTest {
+        hasToken = true
+        val repository = repository()
+
+        systemSearchSetting.setEnabled(true)
+        repository.signOut()
+        assertFalse(systemSearchSetting.current)
+        assertEquals(1, systemSearchPurgeCalls)
+
+        systemSearchSetting.setEnabled(true)
+        repository.enterDemo()
+        assertFalse(systemSearchSetting.current)
+        assertEquals(2, systemSearchPurgeCalls)
     }
 }

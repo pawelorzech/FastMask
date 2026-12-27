@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_system_search_title">Pencarian sistem</string>
+    <string name="settings_system_search_description">Cari dan buka mask aktif dari peluncur Android dan pencarian perangkat. Terhapus otomatis saat Kunci Aplikasi aktif.</string>
+    <string name="settings_system_search_app_lock">Alamat tetap tersembunyi dari pencarian sistem saat kunci aplikasi aktif</string>
+    <string name="settings_system_search_updated_caption">Baru diperbarui · Hanya di perangkat</string>
+    <string name="settings_system_search_indexing_caption">Menyegarkan indeks di perangkat…</string>
+    <string name="settings_system_search_on_device_caption">Hanya di perangkat</string>
+    <string name="settings_system_search_reindex_action">Indeks ulang</string>
+    <string name="settings_system_search_indexing_action">Mengindeks…</string>
+    <plurals name="settings_system_search_indexed_count">
+        <item quantity="other">%1$d mask aktif terindeks di perangkat</item>
+    </plurals>
+</resources>

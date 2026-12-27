@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_system_search_title">Systemsuche</string>
+    <string name="settings_system_search_description">Aktive Masken über den Android-Launcher und die Gerätesuche finden und öffnen. Wird bei aktiver App-Sperre automatisch geleert.</string>
+    <string name="settings_system_search_app_lock">Adressen bleiben in der Systemsuche verborgen, solange die App-Sperre aktiv ist</string>
+    <string name="settings_system_search_updated_caption">Gerade aktualisiert · Nur auf dem Gerät</string>
+    <string name="settings_system_search_indexing_caption">Geräteindex wird aktualisiert…</string>
+    <string name="settings_system_search_on_device_caption">Nur auf dem Gerät</string>
+    <string name="settings_system_search_reindex_action">Neu indizieren</string>
+    <string name="settings_system_search_indexing_action">Indizierung…</string>
+    <plurals name="settings_system_search_indexed_count">
+        <item quantity="one">%1$d aktive Maske auf dem Gerät indiziert</item>
+        <item quantity="other">%1$d aktive Masken auf dem Gerät indiziert</item>
+    </plurals>
+</resources>

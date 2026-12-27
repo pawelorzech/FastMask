@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_system_search_title">System search</string>
+    <string name="settings_system_search_description">Search and open active masks from your Android launcher and device search. Auto-clears when App Lock is on.</string>
+    <string name="settings_system_search_app_lock">Addresses stay hidden from system search while app lock is on</string>
+    <string name="settings_system_search_updated_caption">Updated just now · On-device only</string>
+    <string name="settings_system_search_indexing_caption">Refreshing on-device index…</string>
+    <string name="settings_system_search_on_device_caption">On-device only</string>
+    <string name="settings_system_search_reindex_action">Reindex now</string>
+    <string name="settings_system_search_indexing_action">Indexing…</string>
+    <plurals name="settings_system_search_indexed_count">
+        <item quantity="one">%1$d active mask indexed on device</item>
+        <item quantity="other">%1$d active masks indexed on device</item>
+    </plurals>
+</resources>

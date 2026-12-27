@@ -8,8 +8,10 @@ import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.RestoreMode
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
+import com.fastmask.domain.model.SystemSearchIndexStatus
 import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.model.WatchInterval
+import com.fastmask.domain.repository.NotificationStatus
 import java.io.File
 
 enum class NotificationRationaleAction {
@@ -23,6 +25,14 @@ enum class SettingsNotificationStatus {
     WATCHED_ALERTS_ONLY,
     CHANNELS_OFF,
     APP_OFF,
+}
+
+internal fun NotificationStatus.toSettingsNotificationStatus(): SettingsNotificationStatus = when {
+    !canPost -> SettingsNotificationStatus.APP_OFF
+    quickMaskChannelEnabled && watchChannelEnabled -> SettingsNotificationStatus.ALL_ON
+    quickMaskChannelEnabled -> SettingsNotificationStatus.QUICK_MASK_ONLY
+    watchChannelEnabled -> SettingsNotificationStatus.WATCHED_ALERTS_ONLY
+    else -> SettingsNotificationStatus.CHANNELS_OFF
 }
 
 data class BackupRestoreUiState(
@@ -52,6 +62,8 @@ data class SettingsUiState(
     val appLockEnabled: Boolean? = null,
     val appLockTimeout: AppLockTimeout = AppLockTimeout.DEFAULT,
     val widgetShowAddresses: Boolean? = null,
+    val systemSearchEnabled: Boolean? = null,
+    val systemSearchStatus: SystemSearchIndexStatus = SystemSearchIndexStatus(),
     val rowTapAction: RowTapAction = RowTapAction.DEFAULT,
     val swipeStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
     val swipeEndToStart: SwipeAction = SwipeAction.DEFAULT_END_TO_START,
@@ -96,6 +108,8 @@ sealed interface SettingsAction {
     data class PinCustomMaskShortcut(val onFallbackToManual: () -> Unit) : SettingsAction
     data class PinWidget(val onFallbackToManual: () -> Unit) : SettingsAction
     data class ToggleWidgetShowAddresses(val show: Boolean) : SettingsAction
+    data class ToggleSystemSearch(val enabled: Boolean) : SettingsAction
+    data object ReindexSystemSearch : SettingsAction
     data class SelectRowTapAction(val action: RowTapAction) : SettingsAction
     data class SelectSwipeStartToEnd(val action: SwipeAction) : SettingsAction
     data class SelectSwipeEndToStart(val action: SwipeAction) : SettingsAction

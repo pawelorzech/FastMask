@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_system_search_title">सिस्टम खोज</string>
+    <string name="settings_system_search_description">अपने Android लॉन्चर और डिवाइस खोज से सक्रिय मास्क खोजें और खोलें। ऐप लॉक चालू होने पर यह अपने आप हट जाता है।</string>
+    <string name="settings_system_search_app_lock">ऐप लॉक चालू रहने तक पते सिस्टम खोज से छिपे रहते हैं</string>
+    <string name="settings_system_search_updated_caption">अभी अपडेट किया गया · केवल डिवाइस पर</string>
+    <string name="settings_system_search_indexing_caption">डिवाइस इंडेक्स रीफ़्रेश हो रहा है…</string>
+    <string name="settings_system_search_on_device_caption">केवल डिवाइस पर</string>
+    <string name="settings_system_search_reindex_action">फिर से इंडेक्स करें</string>
+    <string name="settings_system_search_indexing_action">इंडेक्स हो रहा है…</string>
+    <plurals name="settings_system_search_indexed_count">
+        <item quantity="one">डिवाइस पर %1$d सक्रिय मास्क इंडेक्स किया गया</item>
+        <item quantity="other">डिवाइस पर %1$d सक्रिय मास्क इंडेक्स किए गए</item>
+    </plurals>
+</resources>

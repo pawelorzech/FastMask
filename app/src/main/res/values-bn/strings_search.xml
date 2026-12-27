@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_system_search_title">সিস্টেম সার্চ</string>
+    <string name="settings_system_search_description">আপনার Android লঞ্চার এবং ডিভাইস সার্চ থেকে সক্রিয় মাস্ক খুঁজুন ও খুলুন। অ্যাপ লক চালু থাকলে স্বয়ংক্রিয়ভাবে মুছে যায়।</string>
+    <string name="settings_system_search_app_lock">অ্যাপ লক চালু থাকলে সিস্টেম সার্চে ঠিকানাগুলো লুকানো থাকে</string>
+    <string name="settings_system_search_updated_caption">এইমাত্র আপডেট হয়েছে · শুধুমাত্র ডিভাইসে</string>
+    <string name="settings_system_search_indexing_caption">ডিভাইসের সূচী রিফ্রেশ হচ্ছে…</string>
+    <string name="settings_system_search_on_device_caption">শুধুমাত্র ডিভাইসে</string>
+    <string name="settings_system_search_reindex_action">পুনরায় সূচী করুন</string>
+    <string name="settings_system_search_indexing_action">সূচী হচ্ছে…</string>
+    <plurals name="settings_system_search_indexed_count">
+        <item quantity="one">ডিভাইসে %1$dটি সক্রিয় মাস্ক সূচীবদ্ধ</item>
+        <item quantity="other">ডিভাইসে %1$dটি সক্রিয় মাস্ক সূচীবদ্ধ</item>
+    </plurals>
+</resources>

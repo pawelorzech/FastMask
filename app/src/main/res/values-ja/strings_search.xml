@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_system_search_title">システム検索</string>
+    <string name="settings_system_search_description">Android ランチャーや端末検索から有効なマスクを検索して開けます。アプリロックがオンになると自動的に消去されます。</string>
+    <string name="settings_system_search_app_lock">アプリロックがオンの間はシステム検索にアドレスは表示されません</string>
+    <string name="settings_system_search_updated_caption">たった今更新 · 端末内のみ</string>
+    <string name="settings_system_search_indexing_caption">端末内インデックスを更新中…</string>
+    <string name="settings_system_search_on_device_caption">端末内のみ</string>
+    <string name="settings_system_search_reindex_action">再インデックス</string>
+    <string name="settings_system_search_indexing_action">処理中…</string>
+    <plurals name="settings_system_search_indexed_count">
+        <item quantity="other">端末内に %1$d 件の有効なマスクをインデックス済み</item>
+    </plurals>
+</resources>

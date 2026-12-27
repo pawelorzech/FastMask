@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_system_search_title">시스템 검색</string>
+    <string name="settings_system_search_description">Android 런처와 기기 검색에서 활성 마스크를 찾아 바로 엽니다. 앱 잠금이 켜지면 자동으로 삭제됩니다.</string>
+    <string name="settings_system_search_app_lock">앱 잠금이 켜져 있는 동안 시스템 검색에서 주소가 숨겨집니다</string>
+    <string name="settings_system_search_updated_caption">방금 업데이트됨 · 기기 내 전용</string>
+    <string name="settings_system_search_indexing_caption">기기 인덱스 새로고침 중…</string>
+    <string name="settings_system_search_on_device_caption">기기 내 전용</string>
+    <string name="settings_system_search_reindex_action">다시 색인</string>
+    <string name="settings_system_search_indexing_action">색인 중…</string>
+    <plurals name="settings_system_search_indexed_count">
+        <item quantity="other">기기에 활성 마스크 %1$d개 색인됨</item>
+    </plurals>
+</resources>

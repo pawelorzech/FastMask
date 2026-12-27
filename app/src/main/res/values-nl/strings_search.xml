@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_system_search_title">Systeemzoekfunctie</string>
+    <string name="settings_system_search_description">Zoek en open actieve maskers via je Android-launcher en apparaatzoekfunctie. Wordt automatisch gewist wanneer App-vergrendeling aan staat.</string>
+    <string name="settings_system_search_app_lock">Adressen blijven verborgen in de systeemzoekfunctie zolang app-vergrendeling aan staat</string>
+    <string name="settings_system_search_updated_caption">Zojuist bijgewerkt · Alleen op apparaat</string>
+    <string name="settings_system_search_indexing_caption">Lokale index vernieuwen…</string>
+    <string name="settings_system_search_on_device_caption">Alleen op apparaat</string>
+    <string name="settings_system_search_reindex_action">Herindexeren</string>
+    <string name="settings_system_search_indexing_action">Indexeren…</string>
+    <plurals name="settings_system_search_indexed_count">
+        <item quantity="one">%1$d actief masker geïndexeerd op apparaat</item>
+        <item quantity="other">%1$d actieve maskers geïndexeerd op apparaat</item>
+    </plurals>
+</resources>

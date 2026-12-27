@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_system_search_title">Recherche système</string>
+    <string name="settings_system_search_description">Recherchez et ouvrez vos masques actifs depuis le lanceur Android et la recherche de l\'appareil. Effacé automatiquement avec le verrouillage.</string>
+    <string name="settings_system_search_app_lock">Les adresses restent masquées dans la recherche système lorsque le verrouillage est activé</string>
+    <string name="settings_system_search_updated_caption">Mis à jour à l\'instant · Sur l\'appareil uniquement</string>
+    <string name="settings_system_search_indexing_caption">Actualisation de l\'index local…</string>
+    <string name="settings_system_search_on_device_caption">Sur l\'appareil uniquement</string>
+    <string name="settings_system_search_reindex_action">Réindexer</string>
+    <string name="settings_system_search_indexing_action">Indexation…</string>
+    <plurals name="settings_system_search_indexed_count">
+        <item quantity="one">%1$d masque actif indexé sur l\'appareil</item>
+        <item quantity="other">%1$d masques actifs indexés sur l\'appareil</item>
+    </plurals>
+</resources>

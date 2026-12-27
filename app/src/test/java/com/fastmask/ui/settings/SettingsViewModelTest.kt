@@ -68,6 +68,8 @@ class SettingsViewModelTest {
     private var notificationPromptSetting = FakeNotificationPromptSetting()
     private var notificationStatusProvider = FakeNotificationStatusProvider()
     private val widgetSetting = FakeWidgetSetting()
+    private val systemSearchSetting = com.fastmask.testutil.FakeSystemSearchSetting()
+    private val systemSearchIndexer = com.fastmask.testutil.FakeSystemSearchIndexer()
 
     private val maskExporter: FakeMaskExporter by lazy {
         val dir = File(temp.newFolder("cache"), "exports")
@@ -89,6 +91,8 @@ class SettingsViewModelTest {
             notificationPromptSetting = notificationPromptSetting,
             notificationStatusProvider = notificationStatusProvider,
             widgetSetting = widgetSetting,
+            systemSearchSetting = systemSearchSetting,
+            systemSearchIndexer = systemSearchIndexer,
             swipeActionSetting = FakeSwipeActionSetting(),
             watchSettings = com.fastmask.testutil.FakeWatchSettings(),
             watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
@@ -871,5 +875,42 @@ class SettingsViewModelTest {
 
         assertEquals(listOf(ThemeMode.DARK, ThemeMode.LIGHT), themeModeSetting.setCalls)
         assertEquals(ThemeMode.LIGHT, vm.uiState.value.themeMode)
+    }
+
+    @Test
+    fun `system search toggle and reindex respect app lock and demo mode gates`() = runTest {
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+        assertEquals(false, vm.uiState.value.systemSearchEnabled)
+
+        vm.onAction(SettingsAction.ToggleSystemSearch(true))
+        advanceUntilIdle()
+        assertTrue(systemSearchSetting.current)
+        assertEquals(true, vm.uiState.value.systemSearchEnabled)
+
+        vm.onAction(SettingsAction.ReindexSystemSearch)
+        advanceUntilIdle()
+        assertEquals(1, systemSearchIndexer.reindexCalls)
+
+        // With App Lock on, toggle and reindex are ignored.
+        appLockSetting.setAppLockEnabled(true)
+        advanceUntilIdle()
+        vm.onAction(SettingsAction.ToggleSystemSearch(false))
+        vm.onAction(SettingsAction.ReindexSystemSearch)
+        advanceUntilIdle()
+        assertTrue(systemSearchSetting.current)
+        assertEquals(1, systemSearchIndexer.reindexCalls)
+
+        // In demo mode, toggle and reindex are ignored.
+        appLockSetting.setAppLockEnabled(false)
+        val demoVm = viewModel(FakeSessionRepository(initial = Session.DEMO))
+        collectUiState(demoVm)
+        advanceUntilIdle()
+        demoVm.onAction(SettingsAction.ToggleSystemSearch(false))
+        demoVm.onAction(SettingsAction.ReindexSystemSearch)
+        advanceUntilIdle()
+        assertTrue(systemSearchSetting.current)
+        assertEquals(1, systemSearchIndexer.reindexCalls)
     }
 }

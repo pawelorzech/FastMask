@@ -66,6 +66,8 @@ class SettingsSwipeActionsUiTest {
             notificationPromptSetting = FakeNotificationPromptSetting(),
             notificationStatusProvider = FakeNotificationStatusProvider(),
             widgetSetting = FakeWidgetSetting(),
+            systemSearchSetting = com.fastmask.testutil.FakeSystemSearchSetting(),
+            systemSearchIndexer = com.fastmask.testutil.FakeSystemSearchIndexer(),
             swipeActionSetting = swipeSetting,
             watchSettings = com.fastmask.testutil.FakeWatchSettings(),
             watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),

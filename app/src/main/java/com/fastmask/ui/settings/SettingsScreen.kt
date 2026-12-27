@@ -297,6 +297,8 @@ internal fun SettingsContent(
                     pinningCapabilities = pinningCapabilities,
                     appLockEnabled = state.appLockEnabled,
                     widgetShowAddresses = state.widgetShowAddresses,
+                    systemSearchEnabled = state.systemSearchEnabled,
+                    systemSearchStatus = state.systemSearchStatus,
                     onAction = onAction,
                     onOpenDialog = { activeDialog = it },
                 )
