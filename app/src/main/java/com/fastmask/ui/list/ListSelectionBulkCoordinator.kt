@@ -144,14 +144,19 @@ internal class ListSelectionBulkCoordinator(
         targetPredicate: (MaskedEmail) -> Boolean,
         targetState: EmailState,
     ) {
+        val generation = currentAccountGeneration()
         runBulkMutation(
             targetIds = targetIds,
             targetPredicate = targetPredicate,
             targetState = targetState,
             fallbackErrorRes = R.string.error_update_mask,
+            accountGeneration = generation,
             mutate = { targets ->
                 val patch = UpdateMaskedEmailParams(state = targetState)
-                maskedEmailRepository.updateMaskedEmails(targets.associate { it.id to patch })
+                maskedEmailRepository.updateMaskedEmails(
+                    updates = targets.associate { it.id to patch },
+                    expectedGeneration = generation,
+                )
             },
             onSuccess = { targets, batch ->
                 val updatedPrevious = targets
@@ -262,7 +267,12 @@ internal class ListSelectionBulkCoordinator(
             targetState = EmailState.DELETED,
             fallbackErrorRes = R.string.email_detail_error_delete,
             accountGeneration = generation,
-            mutate = { targets -> maskedEmailRepository.archiveMaskedEmails(targets.map { it.id }) },
+            mutate = { targets ->
+                maskedEmailRepository.archiveMaskedEmails(
+                    ids = targets.map { it.id },
+                    expectedGeneration = generation,
+                )
+            },
             onSuccess = { targets, batch ->
                 val removedWatches = if (batch.succeededIds.isNotEmpty()) {
                     runSuspendCatching {
@@ -378,11 +388,15 @@ internal class ListSelectionBulkCoordinator(
 
     fun restorePinned(ids: Set<String>, pinned: Boolean) {
         if (ids.isEmpty()) return
+        val generation = currentAccountGeneration()
+        if (uiState.value.accountGeneration != generation) return
         clearMutationError()
         scope.launch {
+            if (currentAccountGeneration() != generation) return@launch
             runSuspendCatching {
-                pinnedMasksRepository.setPinned(ids, pinned = pinned)
+                pinnedMasksRepository.setPinned(ids, pinned = pinned, expectedGeneration = generation)
             }.onFailure { error ->
+                if (currentAccountGeneration() != generation) return@onFailure
                 uiState.update {
                     it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
                 }
@@ -395,6 +409,8 @@ internal class ListSelectionBulkCoordinator(
         removedWatches: WatchUndoSnapshot? = null,
     ) {
         if (previousStates.isEmpty()) return
+        val generation = currentAccountGeneration()
+        if (uiState.value.accountGeneration != generation) return
         if (uiState.value.cachedAt != null) {
             uiState.update { it.copy(error = UiError(R.string.error_network, UiErrorAction.NONE)) }
             return
@@ -405,8 +421,7 @@ internal class ListSelectionBulkCoordinator(
                 removedWatch = if (state != EmailState.DELETED) removedWatches?.forId(id) else null,
             )
         }
-        val generation = currentAccountGeneration()
-        val acquired = pendingMutations.acquireOrQueueRestores(requests)
+        val acquired = pendingMutations.acquireOrQueueRestores(requests, generation)
         if (acquired.isEmpty()) return
         clearMutationError()
         val updates = acquired.mapValues { (_, restore) -> UpdateMaskedEmailParams(state = restore.targetState) }
@@ -415,7 +430,10 @@ internal class ListSelectionBulkCoordinator(
             var restoredWatchIds: Set<String> = emptySet()
             var finished = false
             val result = try {
-                maskedEmailRepository.updateMaskedEmails(updates).also { outcome ->
+                maskedEmailRepository.updateMaskedEmails(
+                    updates = updates,
+                    expectedGeneration = generation,
+                ).also { outcome ->
                     val batch = outcome.getOrNull()
                     val archivedIds = batch?.succeededIds.orEmpty()
                         .filterTo(LinkedHashSet()) { acquired[it]?.targetState == EmailState.DELETED }
@@ -454,6 +472,7 @@ internal class ListSelectionBulkCoordinator(
                     pendingMutations.clearAll(acquired.keys)
                 }
             }
+            if (currentAccountGeneration() != generation) return@launch
             if (handoffRestores.isNotEmpty()) {
                 val mergedHandoffs = handoffRestores.mapValues { (id, queued) ->
                     if (queued.targetState != EmailState.DELETED && queued.removedWatch == null && id !in restoredWatchIds) {
@@ -462,7 +481,7 @@ internal class ListSelectionBulkCoordinator(
                         queued
                     }
                 }
-                launchHandoffRestores(mergedHandoffs)
+                launchHandoffRestores(mergedHandoffs, expectedGeneration = generation)
             }
             result.fold(
                 onSuccess = { batch ->
@@ -479,6 +498,7 @@ internal class ListSelectionBulkCoordinator(
                     }
                 },
                 onFailure = { error ->
+                    if (error is StaleAccountException) return@fold
                     uiState.update {
                         it.copy(error = UiErrors.of(error, R.string.error_update_mask, retryable = false))
                     }

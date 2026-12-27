@@ -65,12 +65,21 @@ internal class ListSyncCoordinator(
     private var initialFetchSettled = false
     private var seededCachedAt: Instant? = null
 
-    fun onAccountGenerationChanged(generation: Long, shouldReload: Boolean) {
-        val changed = resetForGenerationIfNeeded(generation, isLoading = shouldReload)
-        if (!changed) return
-        if (shouldReload) {
-            fetchFlight.request(true)
+    fun onAccountGenerationChanged(generation: Long) {
+        resetForGenerationIfNeeded(generation, isLoading = false)
+    }
+
+    fun reloadForGeneration(generation: Long) {
+        if (currentAccountGeneration() != generation) return
+        resetForGenerationIfNeeded(generation, isLoading = true)
+        uiState.update { state ->
+            if (state.accountGeneration != generation || state.isLoading) {
+                state
+            } else {
+                state.copy(isLoading = true, error = null)
+            }
         }
+        fetchFlight.request(true)
     }
 
     private fun resetForGenerationIfNeeded(
@@ -570,6 +579,7 @@ internal fun MaskedEmailListUiState.resetForGeneration(
     isSelectionMode = false,
     pinnedIds = emptySet(),
     watchedIds = emptySet(),
+    appliedSearchQuery = "",
     filteredEmails = emptyList(),
     sections = emptyList(),
     filterCounts = ListDerivationPipeline.EMPTY_FILTER_COUNTS,

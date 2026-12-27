@@ -78,6 +78,13 @@ internal class ListDerivationPipeline(
         }
     }
 
+    fun clearSearchQuery() {
+        savedStateHandle.remove<String>(KEY_SEARCH_QUERY)
+        if (_searchQueryFlow.value.isNotEmpty()) {
+            _searchQueryFlow.value = ""
+        }
+    }
+
     fun onSearchQueryChange(query: String) {
         // A hardware keyboard / IME paste bypasses any custom paste action, and
         // comparing an unbounded document on every keystroke makes typing lag.
@@ -405,7 +412,7 @@ internal class ListDerivationPipeline(
     )
 
     companion object {
-        private const val KEY_SEARCH_QUERY = "search_query"
+        internal const val KEY_SEARCH_QUERY = "search_query"
         private const val KEY_SELECTED_FILTER = "selected_filter"
         internal const val KEY_HYGIENE_SHEET_VISIBLE = "hygiene_sheet_visible"
         internal const val KEY_HYGIENE_SELECTED_BUCKET = "hygiene_selected_bucket"

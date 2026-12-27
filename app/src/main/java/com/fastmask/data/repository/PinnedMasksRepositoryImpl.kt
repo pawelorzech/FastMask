@@ -79,21 +79,34 @@ class PinnedMasksRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun togglePinned(id: String): Boolean = when (sessionRepository.current()) {
-        Session.DEMO -> {
-            var nowPinned = false
-            demoPinnedIds.update { current ->
-                nowPinned = id !in current
-                if (nowPinned) current + id else current - id
+    override suspend fun togglePinned(id: String): Boolean =
+        togglePinned(id, expectedGeneration = null)
+
+    override suspend fun togglePinned(id: String, expectedGeneration: Long?): Boolean =
+        when (sessionRepository.current()) {
+            Session.DEMO -> {
+                if (expectedGeneration != null && sessionRepository.accountGeneration != expectedGeneration) {
+                    false
+                } else {
+                    var nowPinned = false
+                    demoPinnedIds.update { current ->
+                        nowPinned = id !in current
+                        if (nowPinned) current + id else current - id
+                    }
+                    nowPinned
+                }
             }
-            nowPinned
+            Session.ACCOUNT -> {
+                val generation = expectedGeneration ?: sessionRepository.accountGeneration
+                sessionRepository.withCurrentAccount(generation) {
+                    withContext(ioDispatcher) {
+                        val owner = currentOwner() ?: return@withContext false
+                        store.togglePinned(owner, id)
+                    }
+                } ?: false
+            }
+            Session.SIGNED_OUT -> false
         }
-        Session.ACCOUNT -> withContext(ioDispatcher) {
-            val owner = currentOwner() ?: return@withContext false
-            store.togglePinned(owner, id)
-        }
-        Session.SIGNED_OUT -> false
-    }
 
     override suspend fun prune(validIds: Set<String>, expectedGeneration: Long?) {
         when (sessionRepository.current()) {

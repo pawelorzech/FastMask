@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -291,5 +293,182 @@ class MaskedEmailListAccountSwitchUiTest {
         composeRule.onNodeWithText(bobShared.email).assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithTag("presentation_large_local").fetchSemanticsNodes().isEmpty())
         composeRule.onNodeWithContentDescription(closeLabel).assertDoesNotExist()
+    }
+
+    @Test
+    fun staleRenderTimeCallbacksCapturedForAccountAAreRejectedAfterSwitchToBWithNullOwner() {
+        verifyStaleCallbacksRejectedAfterDirectSwitch(ownerA = null, ownerB = null)
+    }
+
+    @Test
+    fun staleRenderTimeCallbacksCapturedForAccountAAreRejectedAfterSwitchToBWithSameOwner() {
+        verifyStaleCallbacksRejectedAfterDirectSwitch(ownerA = "account:shared", ownerB = "account:shared")
+    }
+
+    private fun verifyStaleCallbacksRejectedAfterDirectSwitch(
+        ownerA: String?,
+        ownerB: String?,
+    ) {
+        val t1 = Instant.parse("2026-04-01T10:00:00Z")
+        val t2 = Instant.parse("2026-04-02T10:00:00Z")
+        val recycledId = "shared-stale-cb"
+        val aliceMask = mask(
+            id = recycledId,
+            email = "alice.cb@fastmail.com",
+            description = "Alice cb",
+            state = EmailState.ENABLED,
+            createdAt = t1,
+        )
+        val bobMask = mask(
+            id = recycledId,
+            email = "bob.cb@fastmail.com",
+            description = "Bob cb",
+            state = EmailState.ENABLED,
+            createdAt = t2,
+        )
+        val sessionRepo = FakeSessionRepository(
+            initial = Session.ACCOUNT,
+            initialOnboarding = AccountOnboardingState(tipsDismissed = false),
+        ).apply {
+            accountOwner = ownerA
+        }
+        val repo = FakeMaskedEmailRepository(emails = listOf(aliceMask))
+        val pinnedRepo = FakePinnedMasksRepository()
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = pinnedRepo,
+            watchedMasksRepository = FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = Dispatchers.Unconfined,
+        )
+
+        val openedIds = mutableListOf<String>()
+        val presentedBindings = mutableListOf<PresentedMaskBinding>()
+        var capturedCallbacksA: AccountBoundListCallbacks? = null
+        var latestGenerationInCompose = -1L
+
+        composeRule.setContent {
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val session by viewModel.session.collectAsStateWithLifecycle()
+            val accountGeneration by viewModel.accountGeneration.collectAsStateWithLifecycle()
+            val accountOnboarding by viewModel.accountOnboarding.collectAsStateWithLifecycle()
+            val tutorialCompleted by viewModel.tutorialCompleted.collectAsStateWithLifecycle()
+            androidx.compose.runtime.LaunchedEffect(accountGeneration) {
+                viewModel.syncAccountGenerationIfNeeded(accountGeneration)
+            }
+            latestGenerationInCompose = accountGeneration
+            androidx.compose.material3.Text(
+                text = "gen=$accountGeneration;emails=${uiState.emails.joinToString(",") { it.email }}",
+            )
+            val snackbarHostState = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+            val hygieneSnackbarHostState = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+            val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+            val snackbarCoordinator = rememberListSnackbarCoordinator(
+                viewModel = viewModel,
+                uiState = uiState,
+                session = session,
+                accountGeneration = accountGeneration,
+                accountOnboarding = accountOnboarding,
+                snackbarHostState = snackbarHostState,
+                hygieneSnackbarHostState = hygieneSnackbarHostState,
+                hygieneSheetVisible = uiState.hygieneSheetVisible,
+                listState = listState,
+                pendingResult = null,
+                onResultConsumed = {},
+                quickMaskPostUnlockState = com.fastmask.quickmask.QuickMaskPostUnlockState.Idle,
+                onQuickMaskPostUnlockStateConsumed = { true },
+                onNavigateToQuickAccess = {},
+                onRandomCreated = { _, _ -> },
+                onMaskArchived = {},
+                onMasksArchived = {},
+            )
+            val dialogsAndTutorial = rememberListDialogsAndTutorialState(
+                uiState = uiState,
+                session = session,
+                tutorialCompleted = tutorialCompleted,
+            )
+            val processNonce = LocalAccountSessionProcessNonce.current
+            val renderedBinding = RenderedAccountBinding(
+                session = session,
+                accountGeneration = accountGeneration,
+                accountOwner = viewModel.currentAccountOwner(),
+                processNonce = processNonce,
+            )
+            val callbacks = rememberAccountBoundListCallbacks(
+                viewModel = viewModel,
+                renderedBinding = renderedBinding,
+                currentProcessNonceValue = processNonce,
+                snackbarCoordinator = snackbarCoordinator,
+                dialogsAndTutorial = dialogsAndTutorial,
+                onNavigateToDetail = { id -> openedIds += id },
+                inPane = false,
+                onPresentMask = { binding -> presentedBindings += binding },
+            )
+            if (capturedCallbacksA == null && accountGeneration == 0L) {
+                capturedCallbacksA = callbacks
+            }
+        }
+
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            capturedCallbacksA != null && viewModel.uiState.value.emails == listOf(aliceMask)
+        }
+        val staleCallbacks = requireNotNull(capturedCallbacksA)
+
+        // Switch directly A -> B with the same/null accountOwner and wait for Compose state delegates to update to B.
+        composeRule.runOnIdle {
+            runBlocking {
+                repo.emails = listOf(bobMask)
+                sessionRepo.accountOwner = ownerB
+                sessionRepo.signIn("token-b")
+            }
+        }
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            composeRule.onAllNodesWithText("gen=1;emails=${bobMask.email}").fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(sessionRepo.accountGeneration, latestGenerationInCompose)
+        assertEquals(listOf(bobMask), viewModel.uiState.value.emails)
+
+        val initialTipIndex = sessionRepo.accountOnboarding.value.tipIndex
+        val initialTipsDismissed = sessionRepo.accountOnboarding.value.tipsDismissed
+
+        // Invoke every captured stale Account A callback AFTER Compose state has updated to Account B.
+        composeRule.runOnIdle {
+            staleCallbacks.rowActions.onOpen(aliceMask)
+            staleCallbacks.rowActions.onCopy(aliceMask)
+            staleCallbacks.rowActions.onPresent?.invoke(aliceMask)
+            staleCallbacks.rowActions.onLongClick?.invoke(aliceMask)
+            staleCallbacks.rowActions.onToggleSelection?.invoke(aliceMask)
+            staleCallbacks.rowActions.onTogglePin?.invoke(aliceMask)
+            staleCallbacks.rowActions.onToggleState?.invoke(aliceMask)
+            staleCallbacks.rowActions.onRequestArchive?.invoke(aliceMask)
+            staleCallbacks.selectionActions.onBulkPin?.invoke()
+            staleCallbacks.selectionActions.onBulkDisable?.invoke()
+            staleCallbacks.onBulkArchiveSelected()
+            staleCallbacks.selectionActions.onBulkDisableMasks?.invoke(setOf(recycledId))
+            staleCallbacks.selectionActions.onBulkArchiveMasks?.invoke(setOf(recycledId))
+            staleCallbacks.selectionActions.onBulkDeleteMasks?.invoke(setOf(recycledId))
+            staleCallbacks.onRandomMask()
+            staleCallbacks.onOpenHygieneSheet()
+            staleCallbacks.onOpenHygieneMask(aliceMask)
+            staleCallbacks.onNextWorkflowTip()
+            staleCallbacks.onDismissWorkflowTips()
+        }
+        composeRule.waitForIdle()
+
+        assertTrue("Stale onOpen must not navigate", openedIds.isEmpty())
+        assertTrue("Stale onPresent must not open presentation dialog", presentedBindings.isEmpty())
+        assertEquals("Stale onToggleState must not update B's recycled mask", 0, repo.updateCalls)
+        assertEquals("Stale onRequestArchive must not archive B's recycled mask", 0, repo.archiveCalls)
+        assertEquals("Stale bulk callbacks must not mutate B's recycled mask", 0, repo.batchUpdateCalls)
+        assertEquals("Stale bulk archive must not archive B's recycled mask", 0, repo.batchArchiveCalls)
+        assertEquals("Stale onRandomMask must not create a mask in B", 0, repo.createCalls)
+        assertTrue("Stale onTogglePin must not pin B's recycled mask", pinnedRepo.pinnedIds.value.isEmpty())
+        assertFalse("Stale selection callbacks must not enter selection mode", viewModel.uiState.value.isSelectionMode)
+        assertFalse("Stale hygiene callback must not open hygiene sheet", viewModel.uiState.value.hygieneSheetVisible)
+        assertEquals(initialTipIndex, sessionRepo.accountOnboarding.value.tipIndex)
+        assertEquals(initialTipsDismissed, sessionRepo.accountOnboarding.value.tipsDismissed)
     }
 }
