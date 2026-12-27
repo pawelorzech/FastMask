@@ -13,7 +13,6 @@ class QuickMaskUndoReceiver : BroadcastReceiver() {
     lateinit var runner: QuickMaskRunner
 
     override fun onReceive(context: Context, intent: Intent) {
-        val id = intent.getStringExtra(EXTRA_QUICK_MASK_ID)?.takeIf { it.isNotBlank() } ?: return
         // goAsync, not fire-and-forget: the work runs in the singleton runner's
         // scope, but once onReceive returns without a pending result the process
         // holds no live component and becomes the first candidate for the
@@ -21,7 +20,10 @@ class QuickMaskUndoReceiver : BroadcastReceiver() {
         // notification still on screen and the user convinced they undid it.
         // The pending result keeps the process alive until the delete lands.
         val pendingResult = goAsync()
-        runner.undo(id).invokeOnCompletion { pendingResult.finish() }
+        val dispatched = dispatch(intent, runner) { pendingResult.finish() }
+        if (!dispatched) {
+            pendingResult.finish()
+        }
     }
 
     internal companion object {
@@ -34,5 +36,22 @@ class QuickMaskUndoReceiver : BroadcastReceiver() {
         // A dead network would otherwise hold the call for OkHttp's 30-second socket
         // timeouts and blow the goAsync window.
         const val UNDO_TIMEOUT_MS = GO_ASYNC_BUDGET_MS - FINISH_MARGIN_MS
+
+        internal fun dispatch(
+            intent: Intent,
+            runner: QuickMaskRunner,
+            onComplete: () -> Unit,
+        ): Boolean {
+            val id = intent.getStringExtra(EXTRA_QUICK_MASK_ID)?.takeIf { it.isNotBlank() }
+                ?: return false
+            val generation = extractAccountGeneration(intent)
+            if (generation == null) {
+                runner.cancelStaleNotification(id)
+                return false
+            }
+            runner.undo(id = id, expectedGeneration = generation)
+                .invokeOnCompletion { onComplete() }
+            return true
+        }
     }
 }

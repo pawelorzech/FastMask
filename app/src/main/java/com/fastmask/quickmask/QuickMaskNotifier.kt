@@ -14,6 +14,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
 import com.fastmask.R
 import com.fastmask.core.platform.canPostNotification
+import com.fastmask.domain.repository.QuickMaskNotificationCleaner
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -45,7 +46,7 @@ private const val UNDO_TIMEOUT_MS = 10 * 60 * 1000L
 class QuickMaskNotifier @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val nonceStore: QuickMaskNonceStore,
-) {
+) : QuickMaskNotificationCleaner {
     internal constructor(
         context: Context,
     ) : this(context = context, nonceStore = QuickMaskHandoffNonces)
@@ -54,37 +55,74 @@ class QuickMaskNotifier @Inject constructor(
     @Volatile
     private var channelReady = false
 
+    private val activeCreatedIdsLock = Any()
+    private val activeCreatedNotificationIds = mutableSetOf<Int>()
+
+    private fun trackCreatedNotificationId(notificationId: Int) {
+        synchronized(activeCreatedIdsLock) {
+            activeCreatedNotificationIds.add(notificationId)
+        }
+    }
+
+    private fun untrackCreatedNotificationId(notificationId: Int) {
+        synchronized(activeCreatedIdsLock) {
+            activeCreatedNotificationIds.remove(notificationId)
+        }
+    }
+
     /**
      * @param copied whether the address actually reached the clipboard. The
      *   notification (and its Toast fallback) only claims "copied" when it did;
      *   otherwise it says just that the mask exists, so it never lies about
      *   where the address went.
+     * @param accountGeneration generation of the account that created this mask,
+     *   attached to background Undo and Label intents so stale actions after an
+     *   account switch fail closed.
+     * @param allowBackgroundActions false when App Lock is armed; omits direct
+     *   background Label and Undo actions and keeps only Open behind `AppLockGate`.
      */
-    fun showCreated(id: String, copied: Boolean): Boolean {
+    fun showCreated(
+        id: String,
+        copied: Boolean,
+        accountGeneration: Long = 0L,
+        allowBackgroundActions: Boolean = true,
+    ): Boolean {
         // Same neutral wording as the notification, and for the same reason: a
         // Toast is drawn over whatever is on screen, so spelling the address out
         // there would undo the decision to keep it off the display entirely. The
         // address is on the clipboard — that is where the user picks it up.
         val title = context.getString(R.string.quick_mask_created_title)
         val body = if (copied) context.getString(R.string.quick_mask_created_body) else null
-        return postOrToast(createdNotificationId(id), fallbackMessage = body ?: title) {
+        val notificationId = createdNotificationId(id)
+        trackCreatedNotificationId(notificationId)
+        val posted = postOrToast(notificationId, fallbackMessage = body ?: title) {
             val openPendingIntent = createOpenDetailPendingIntent(context, id, nonceStore.issue())
-            notification(title = title, text = body, contentIntent = openPendingIntent)
+            val builder = notification(title = title, text = body, contentIntent = openPendingIntent)
                 // Undo destroys the mask for good, so it must not stay reachable once the mask may be in use.
                 .setTimeoutAfter(UNDO_TIMEOUT_MS)
-                .addAction(labelAction(id = id, copied = copied))
-                .addAction(
-                    R.drawable.ic_quick_mask,
-                    context.getString(R.string.quick_mask_open),
-                    openPendingIntent,
+            if (allowBackgroundActions) {
+                builder.addAction(
+                    labelAction(id = id, copied = copied, accountGeneration = accountGeneration),
                 )
-                .addAction(
+            }
+            builder.addAction(
+                R.drawable.ic_quick_mask,
+                context.getString(R.string.quick_mask_open),
+                openPendingIntent,
+            )
+            if (allowBackgroundActions) {
+                builder.addAction(
                     R.drawable.ic_quick_mask,
                     context.getString(R.string.quick_mask_undo),
-                    createUndoPendingIntent(context, id),
+                    createUndoPendingIntent(context, id, accountGeneration),
                 )
-                .build()
+            }
+            builder.build()
         }
+        if (!posted) {
+            untrackCreatedNotificationId(notificationId)
+        }
+        return posted
     }
 
     /**
@@ -92,7 +130,13 @@ class QuickMaskNotifier @Inject constructor(
      * SystemUI clears the `RemoteInput` progress spinner and reports the
      * outcome without ever exposing the masked email address.
      */
-    fun showLabelResult(id: String, outcome: LabelOutcome, copied: Boolean) {
+    fun showLabelResult(
+        id: String,
+        outcome: LabelOutcome,
+        copied: Boolean,
+        accountGeneration: Long = 0L,
+        allowBackgroundActions: Boolean = true,
+    ) {
         val title = when (outcome) {
             LabelOutcome.SAVED -> context.getString(R.string.quick_mask_label_saved_title)
             LabelOutcome.FAILED,
@@ -105,34 +149,49 @@ class QuickMaskNotifier @Inject constructor(
                 LabelOutcome.UNCONFIRMED -> R.string.quick_mask_label_unconfirmed
             },
         )
-        postOrToast(createdNotificationId(id), fallbackMessage = body) {
+        val notificationId = createdNotificationId(id)
+        trackCreatedNotificationId(notificationId)
+        val posted = postOrToast(notificationId, fallbackMessage = body) {
             val openPendingIntent = createOpenDetailPendingIntent(context, id, nonceStore.issue())
-            notification(title = title, text = body, contentIntent = openPendingIntent)
+            val builder = notification(title = title, text = body, contentIntent = openPendingIntent)
                 // Undo destroys the mask for good, so it must not stay reachable once the mask may be in use.
                 .setTimeoutAfter(UNDO_TIMEOUT_MS)
-                .addAction(labelAction(id = id, copied = copied))
-                .addAction(
-                    R.drawable.ic_quick_mask,
-                    context.getString(R.string.quick_mask_open),
-                    openPendingIntent,
+            if (allowBackgroundActions) {
+                builder.addAction(
+                    labelAction(id = id, copied = copied, accountGeneration = accountGeneration),
                 )
-                .addAction(
+            }
+            builder.addAction(
+                R.drawable.ic_quick_mask,
+                context.getString(R.string.quick_mask_open),
+                openPendingIntent,
+            )
+            if (allowBackgroundActions) {
+                builder.addAction(
                     R.drawable.ic_quick_mask,
                     context.getString(R.string.quick_mask_undo),
-                    createUndoPendingIntent(context, id),
+                    createUndoPendingIntent(context, id, accountGeneration),
                 )
-                .build()
+            }
+            builder.build()
+        }
+        if (!posted) {
+            untrackCreatedNotificationId(notificationId)
         }
     }
 
-    private fun labelAction(id: String, copied: Boolean): NotificationCompat.Action {
+    private fun labelAction(
+        id: String,
+        copied: Boolean,
+        accountGeneration: Long,
+    ): NotificationCompat.Action {
         val remoteInput = RemoteInput.Builder(KEY_QUICK_MASK_LABEL_TEXT)
             .setLabel(context.getString(R.string.quick_mask_label_hint))
             .build()
         return NotificationCompat.Action.Builder(
             R.drawable.ic_quick_mask,
             context.getString(R.string.quick_mask_label),
-            createLabelPendingIntent(context, id, copied),
+            createLabelPendingIntent(context, id, copied, accountGeneration),
         )
             .addRemoteInput(remoteInput)
             .setAllowGeneratedReplies(false)
@@ -224,7 +283,38 @@ class QuickMaskNotifier @Inject constructor(
 
     /** Dismisses only this mask's "Mask created" notification. */
     internal fun cancelCreated(maskId: String) {
-        NotificationManagerCompat.from(context).cancel(createdNotificationId(maskId))
+        val notificationId = createdNotificationId(maskId)
+        untrackCreatedNotificationId(notificationId)
+        NotificationManagerCompat.from(context).cancel(notificationId)
+    }
+
+    /**
+     * Dismisses all active Quick Mask notifications (tracked per-mask notifications,
+     * fixed progress/failure/undo-result slots, and any active notifications on Quick
+     * Mask channels or created-id range that survived a process restart).
+     */
+    override fun cancelAll() {
+        val compatManager = NotificationManagerCompat.from(context)
+        val trackedIds = synchronized(activeCreatedIdsLock) {
+            val snapshot = activeCreatedNotificationIds.toList()
+            activeCreatedNotificationIds.clear()
+            snapshot
+        }
+        trackedIds.forEach { compatManager.cancel(it) }
+        compatManager.cancel(QuickMaskSlot.CREATING.notificationId)
+        compatManager.cancel(QuickMaskSlot.FAILURE.notificationId)
+        compatManager.cancel(QuickMaskSlot.UNDO_RESULT.notificationId)
+
+        val systemManager = context.getSystemService(NotificationManager::class.java) ?: return
+        val active = runCatching { systemManager.activeNotifications }.getOrNull() ?: return
+        for (sbn in active) {
+            val channelId = sbn.notification?.channelId
+            val isQuickMaskChannel = channelId == QuickMaskChannel.id || channelId in QuickMaskChannel.staleIds
+            val isCreatedIdRange = sbn.id in CREATED_ID_BASE until (CREATED_ID_BASE + CREATED_ID_SPAN)
+            if (isQuickMaskChannel || isCreatedIdRange) {
+                compatManager.cancel(sbn.tag, sbn.id)
+            }
+        }
     }
 
     /**

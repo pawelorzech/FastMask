@@ -99,6 +99,7 @@ internal sealed interface QuickMaskSlot {
 
 /** First id handed to per-mask notifications; far above the fixed 73xx ids above. */
 internal const val CREATED_ID_BASE: Int = 100_000
+internal const val CREATED_ID_SPAN: Int = 1_000_000_000
 
 /**
  * Stable per-mask notification id, derived from the mask id so that the Undo
@@ -108,7 +109,7 @@ internal const val CREATED_ID_BASE: Int = 100_000
  * Undo target travels in the intent, not in this id).
  */
 internal fun createdNotificationId(maskId: String): Int =
-    CREATED_ID_BASE + (maskId.hashCode() and 0x3FFF_FFFF) % 1_000_000_000
+    CREATED_ID_BASE + (maskId.hashCode() and 0x3FFF_FFFF) % CREATED_ID_SPAN
 
 /** Distinct per mask so FLAG_UPDATE_CURRENT never rewrites another mask's Undo target. */
 internal fun undoRequestCode(maskId: String): Int = createdNotificationId(maskId)
@@ -143,7 +144,14 @@ internal val QUICK_MASK_LABEL_PENDING_FLAGS: Int
 
 internal const val EXTRA_QUICK_MASK_ID: String = "quick_mask_id"
 internal const val EXTRA_QUICK_MASK_COPIED: String = "com.fastmask.extra.QUICK_MASK_COPIED"
+internal const val EXTRA_QUICK_MASK_GENERATION: String = "com.fastmask.extra.QUICK_MASK_GENERATION"
 internal const val KEY_QUICK_MASK_LABEL_TEXT: String = "com.fastmask.extra.QUICK_MASK_LABEL_TEXT"
+
+internal fun extractAccountGeneration(intent: Intent): Long? {
+    if (!intent.hasExtra(EXTRA_QUICK_MASK_GENERATION)) return null
+    val generation = intent.getLongExtra(EXTRA_QUICK_MASK_GENERATION, -1L)
+    return generation.takeIf { it >= 0L }
+}
 
 internal const val EXTRA_PENDING_ACTION: String = "com.fastmask.extra.PENDING_ACTION"
 internal const val EXTRA_QUICK_MASK_NONCE: String = "com.fastmask.extra.QUICK_MASK_NONCE"
@@ -392,29 +400,50 @@ internal fun createLabelPendingIntent(
     context: Context,
     maskId: String,
     copied: Boolean,
+    accountGeneration: Long = 0L,
 ): PendingIntent =
     PendingIntent.getBroadcast(
         context,
         labelRequestCode(maskId),
         Intent(context, QuickMaskLabelReceiver::class.java)
-            .setData(Uri.Builder().scheme("fastmask").authority("quickmask-label").appendPath(maskId).build())
+            .setData(
+                Uri.Builder()
+                    .scheme("fastmask")
+                    .authority("quickmask-label")
+                    .appendPath(accountGeneration.toString())
+                    .appendPath(maskId)
+                    .build(),
+            )
             .putExtra(EXTRA_QUICK_MASK_ID, maskId)
-            .putExtra(EXTRA_QUICK_MASK_COPIED, copied),
+            .putExtra(EXTRA_QUICK_MASK_COPIED, copied)
+            .putExtra(EXTRA_QUICK_MASK_GENERATION, accountGeneration),
         QUICK_MASK_LABEL_PENDING_FLAGS,
     )
 
 /**
- * The mask id is also encoded in the data URI: Intent.filterEquals ignores
- * extras, so without it two masks' Undo intents would be the same PendingIntent
- * whenever their request codes happen to match.
+ * The mask id and account generation are also encoded in the data URI:
+ * Intent.filterEquals ignores extras, so without it two masks' Undo intents
+ * would be the same PendingIntent whenever their request codes happen to match.
  */
-internal fun createUndoPendingIntent(context: Context, maskId: String): PendingIntent =
+internal fun createUndoPendingIntent(
+    context: Context,
+    maskId: String,
+    accountGeneration: Long = 0L,
+): PendingIntent =
     PendingIntent.getBroadcast(
         context,
         undoRequestCode(maskId),
         Intent(context, QuickMaskUndoReceiver::class.java)
-            .setData(Uri.Builder().scheme("fastmask").authority("quickmask-undo").appendPath(maskId).build())
-            .putExtra(EXTRA_QUICK_MASK_ID, maskId),
+            .setData(
+                Uri.Builder()
+                    .scheme("fastmask")
+                    .authority("quickmask-undo")
+                    .appendPath(accountGeneration.toString())
+                    .appendPath(maskId)
+                    .build(),
+            )
+            .putExtra(EXTRA_QUICK_MASK_ID, maskId)
+            .putExtra(EXTRA_QUICK_MASK_GENERATION, accountGeneration),
         QUICK_MASK_PENDING_FLAGS,
     )
 

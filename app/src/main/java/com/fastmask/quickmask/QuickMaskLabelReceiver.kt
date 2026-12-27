@@ -37,11 +37,20 @@ class QuickMaskLabelReceiver : BroadcastReceiver() {
         ): Boolean {
             val id = intent.getStringExtra(EXTRA_QUICK_MASK_ID)?.takeIf { it.isNotBlank() }
                 ?: return false
+            val generation = extractAccountGeneration(intent)
+            if (generation == null) {
+                runner.cancelStaleNotification(id)
+                return false
+            }
             val copied = intent.getBooleanExtra(EXTRA_QUICK_MASK_COPIED, false)
             val rawInput = RemoteInput.getResultsFromIntent(intent)
                 ?.getCharSequence(KEY_QUICK_MASK_LABEL_TEXT)
-            runner.label(id = id, rawInput = rawInput, copied = copied)
-                .invokeOnCompletion { onComplete() }
+            runner.label(
+                id = id,
+                rawInput = rawInput,
+                copied = copied,
+                expectedGeneration = generation,
+            ).invokeOnCompletion { onComplete() }
             return true
         }
     }

@@ -3,6 +3,10 @@ package com.fastmask.quickmask
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import com.fastmask.domain.model.Session
+import com.fastmask.testutil.FakeAppLockSetting
+import com.fastmask.testutil.FakeSessionRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -12,11 +16,13 @@ import io.mockk.unmockkStatic
 import com.fastmask.testutil.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import io.mockk.verify
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -267,5 +273,86 @@ class QuickMaskUndoIdempotenceTest {
 
         verify(exactly = 1) { notifier.showUndoResult(UndoOutcome.FAILED) }
         verify(exactly = 0) { notifier.showUndoResult(UndoOutcome.UNCONFIRMED) }
+    }
+
+    @Test
+    fun `undo receiver forwards generation extra and rejects pre-upgrade intent without generation`() {
+        val mockRunner = mockk<QuickMaskRunner>(relaxed = true)
+        val completedJob = Job().apply { complete() }
+        every { mockRunner.undo(any(), any()) } returns completedJob
+
+        val validIntent = mockk<Intent> {
+            every { getStringExtra(EXTRA_QUICK_MASK_ID) } returns "mask-9"
+            every { hasExtra(EXTRA_QUICK_MASK_GENERATION) } returns true
+            every { getLongExtra(EXTRA_QUICK_MASK_GENERATION, -1L) } returns 5L
+        }
+        var finished = false
+        assertTrue(QuickMaskUndoReceiver.dispatch(validIntent, mockRunner) { finished = true })
+        assertTrue(finished)
+        verify(exactly = 1) { mockRunner.undo(id = "mask-9", expectedGeneration = 5L) }
+
+        val legacyIntent = mockk<Intent> {
+            every { getStringExtra(EXTRA_QUICK_MASK_ID) } returns "mask-legacy"
+            every { hasExtra(EXTRA_QUICK_MASK_GENERATION) } returns false
+        }
+        assertFalse(QuickMaskUndoReceiver.dispatch(legacyIntent, mockRunner) {})
+        verify(exactly = 1) { mockRunner.cancelStaleNotification("mask-legacy") }
+        verify(exactly = 0) { mockRunner.undo(id = "mask-legacy", expectedGeneration = any()) }
+    }
+
+    @Test
+    fun `stale account generation undo cancels notification without destroying or posting undo result`() = runTest {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val genA = sessionRepo.accountGeneration
+        assertTrue(sessionRepo.signIn("token-account-b").isSuccess)
+        val runner = QuickMaskRunner(
+            context = mockk<Context>(relaxed = true),
+            quickMaskCreator = creator,
+            notifier = notifier,
+            dispatcher = mainDispatcherRule.dispatcher,
+            sessionRepository = sessionRepo,
+            appLockSetting = FakeAppLockSetting(enabled = false),
+        )
+
+        runner.undo(id = "m1", expectedGeneration = genA)
+        advanceUntilIdle()
+
+        verify(exactly = 1) { notifier.cancelCreated("m1") }
+        coVerify(exactly = 0) { creator.undo(any(), any()) }
+        verify(exactly = 0) { notifier.showUndoResult(any()) }
+    }
+
+    @Test
+    fun `deliverCreated forwards account generation and disables background actions when app lock is armed`() = runTest {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        assertTrue(sessionRepo.signIn("token-account-a").isSuccess)
+        val gen = sessionRepo.accountGeneration
+        coEvery { creator.createAfterUnlock() } returns QuickMaskResult.Created(
+            id = "m-locked",
+            email = "locked@fastmail.com",
+            accountGeneration = gen,
+        )
+        val nonceStore = QuickMaskNonceStore()
+        val runner = QuickMaskRunner(
+            context = mockk<Context>(relaxed = true),
+            quickMaskCreator = creator,
+            notifier = notifier,
+            dispatcher = mainDispatcherRule.dispatcher,
+            nonceStore = nonceStore,
+            sessionRepository = sessionRepo,
+            appLockSetting = FakeAppLockSetting(enabled = true),
+        )
+
+        assertTrue(runner.resumeAfterUnlock(nonceStore.issue()))
+        advanceUntilIdle()
+
+        verify(exactly = 1) {
+            notifier.showCreated(
+                id = "m-locked",
+                copied = false,
+                accountGeneration = gen,
+                allowBackgroundActions = false,
+            )
+        }
     }
 }

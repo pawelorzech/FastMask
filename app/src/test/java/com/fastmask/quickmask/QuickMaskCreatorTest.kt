@@ -151,6 +151,62 @@ class QuickMaskCreatorTest {
         assertEquals(0, demoRepo.destroyCalls)
     }
 
+    @Test
+    fun `undo refuses when app lock is enabled without destroying any mask`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+
+        val undone = creator(
+            repo = repo,
+            lock = FakeAppLockSetting(enabled = true),
+        ).undo("created")
+
+        assertFalse(undone)
+        assertEquals(0, repo.destroyCalls)
+    }
+
+    @Test
+    fun `create and undo fail closed when reading app lock throws`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+        val brokenLock = object : com.fastmask.domain.repository.AppLockSetting by FakeAppLockSetting(enabled = false) {
+            override suspend fun isAppLockEnabled(): Boolean = throw IOException("storage error")
+        }
+        val quickMask = QuickMaskCreator(
+            sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+            appLockSetting = brokenLock,
+            maskedEmailRepository = repo,
+        )
+
+        assertEquals(QuickMaskResult.LockRequired, quickMask.create())
+        assertFalse(quickMask.undo("created"))
+        assertEquals(0, repo.createCalls)
+        assertEquals(0, repo.destroyCalls)
+    }
+
+    @Test
+    fun `undo rejects stale account generation after account switch`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val quickMask = QuickMaskCreator(
+            sessionRepository = sessionRepo,
+            appLockSetting = FakeAppLockSetting(enabled = false),
+            maskedEmailRepository = repo,
+        )
+
+        val created = quickMask.create() as QuickMaskResult.Created
+        assertEquals(sessionRepo.accountGeneration, created.accountGeneration)
+
+        // Switch to a different account (generation advances while session remains ACCOUNT).
+        assertTrue(sessionRepo.signIn("token-account-b").isSuccess)
+
+        assertFalse(quickMask.undo(created.id, expectedGeneration = created.accountGeneration))
+        assertEquals(0, repo.destroyCalls)
+
+        // Undo with the new active generation succeeds.
+        assertTrue(quickMask.undo("mask-b", expectedGeneration = sessionRepo.accountGeneration))
+        assertEquals(1, repo.destroyCalls)
+        assertEquals("mask-b", repo.lastDestroyId)
+    }
+
     // --- post-unlock creation -----------------------------------------------
 
     @Test

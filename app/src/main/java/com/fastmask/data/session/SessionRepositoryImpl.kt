@@ -14,6 +14,7 @@ import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
 import com.fastmask.domain.model.AccountOnboardingState
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.ACCOUNT_OWNER_PREFIX
+import com.fastmask.domain.repository.QuickMaskNotificationCleaner
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SessionSnapshot
 import com.fastmask.domain.repository.WatchedMaskAlertNotifier
@@ -47,7 +48,37 @@ class SessionRepositoryImpl @Inject constructor(
     private val watchedMaskAlertNotifier: WatchedMaskAlertNotifier,
     private val widgetSetting: WidgetSetting,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
+    private val quickMaskNotificationCleaner: QuickMaskNotificationCleaner,
 ) : SessionRepository {
+
+    internal constructor(
+        tokenStorage: TokenStorage,
+        jmapApi: JmapApi,
+        store: SessionStore,
+        demoRepository: DemoMaskedEmailRepositoryImpl,
+        exportCache: ExportCache,
+        maskCache: MaskedEmailCache,
+        pinnedMasksStore: PinnedMasksStore,
+        watchedMasksStore: WatchedMasksStore,
+        watchedMaskSyncScheduler: WatchedMaskSyncScheduler,
+        watchedMaskAlertNotifier: WatchedMaskAlertNotifier,
+        widgetSetting: WidgetSetting,
+        ioDispatcher: CoroutineDispatcher,
+    ) : this(
+        tokenStorage = tokenStorage,
+        jmapApi = jmapApi,
+        store = store,
+        demoRepository = demoRepository,
+        exportCache = exportCache,
+        maskCache = maskCache,
+        pinnedMasksStore = pinnedMasksStore,
+        watchedMasksStore = watchedMasksStore,
+        watchedMaskSyncScheduler = watchedMaskSyncScheduler,
+        watchedMaskAlertNotifier = watchedMaskAlertNotifier,
+        widgetSetting = widgetSetting,
+        ioDispatcher = ioDispatcher,
+        quickMaskNotificationCleaner = QuickMaskNotificationCleaner {},
+    )
 
     private val mutex = Mutex()
     private val _accountGeneration = AtomicLong(0L)
@@ -299,6 +330,7 @@ class SessionRepositoryImpl @Inject constructor(
         runSuspendCatching { watchedMasksStore.clear() }
         runSuspendCatching { watchedMaskSyncScheduler.cancel() }
         runSuspendCatching { watchedMaskAlertNotifier.cancelAllAlerts() }
+        runSuspendCatching { quickMaskNotificationCleaner.cancelAll() }
         runSuspendCatching { widgetSetting.setShowAddresses(false) }
         runSuspendCatching { store.resetAccountOnboarding() }
         _accountOnboarding.value = AccountOnboardingState()
