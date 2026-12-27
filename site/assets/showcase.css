@@ -109,6 +109,7 @@
 }
 .pn-list span:before {
   content: "✓";
+  content: "✓" / "";
   margin-right: 0.35rem;
 }
 .pn-gallery {
@@ -221,6 +222,7 @@ a.pn-related:hover strong {
 }
 a.pn-related:after {
   content: "→";
+  content: "→" / "";
   font-size: 1.5rem;
   margin-left: auto;
 }
