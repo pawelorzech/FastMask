@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -430,6 +431,28 @@ internal fun MaskHygieneSheetContent(
                         )
                     }
                 } else {
+                    val renderMaskRow: @Composable (MaskedEmail) -> Unit = { mask ->
+                        HygieneMaskRow(
+                            email = mask,
+                            isChecked = mask.id in bucketSelectedIds,
+                            enabled = interactive && isCurrentBucket,
+                            onToggleChecked = {
+                                if (interactive && bucket == activeBucket) {
+                                    selectedIds = if (mask.id in activeSelectedIds) {
+                                        activeSelectedIds - mask.id
+                                    } else {
+                                        (activeSelectedIds + mask.id)
+                                            .filterTo(LinkedHashSet()) { it in activeBucketIds }
+                                    }
+                                }
+                            },
+                            onOpen = {
+                                if (interactive && bucket == activeBucket) {
+                                    onOpenMask(mask)
+                                }
+                            },
+                        )
+                    }
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -461,26 +484,7 @@ internal fun MaskHygieneSheetContent(
                                     items = group.masks,
                                     key = { mask -> "dup_${group.host}_${mask.id}" },
                                 ) { mask ->
-                                    HygieneMaskRow(
-                                        email = mask,
-                                        isChecked = mask.id in bucketSelectedIds,
-                                        enabled = interactive && isCurrentBucket,
-                                        onToggleChecked = {
-                                            if (interactive && bucket == activeBucket) {
-                                                selectedIds = if (mask.id in activeSelectedIds) {
-                                                    activeSelectedIds - mask.id
-                                                } else {
-                                                    (activeSelectedIds + mask.id)
-                                                        .filterTo(LinkedHashSet()) { it in activeBucketIds }
-                                                }
-                                            }
-                                        },
-                                        onOpen = {
-                                            if (interactive && bucket == activeBucket) {
-                                                onOpenMask(mask)
-                                            }
-                                        },
-                                    )
+                                    renderMaskRow(mask)
                                 }
                             }
                         } else {
@@ -488,26 +492,7 @@ internal fun MaskHygieneSheetContent(
                                 items = bucketMasks,
                                 key = { mask -> "${bucket.name}_${mask.id}" },
                             ) { mask ->
-                                HygieneMaskRow(
-                                    email = mask,
-                                    isChecked = mask.id in bucketSelectedIds,
-                                    enabled = interactive && isCurrentBucket,
-                                    onToggleChecked = {
-                                        if (interactive && bucket == activeBucket) {
-                                            selectedIds = if (mask.id in activeSelectedIds) {
-                                                activeSelectedIds - mask.id
-                                            } else {
-                                                (activeSelectedIds + mask.id)
-                                                    .filterTo(LinkedHashSet()) { it in activeBucketIds }
-                                            }
-                                        }
-                                    },
-                                    onOpen = {
-                                        if (interactive && bucket == activeBucket) {
-                                            onOpenMask(mask)
-                                        }
-                                    },
-                                )
+                                renderMaskRow(mask)
                             }
                         }
                     }
@@ -748,6 +733,47 @@ private fun HygieneBulkFooter(
             } else {
                 MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
             }
+            val primaryActions: @Composable RowScope.() -> Unit = {
+                HygieneFooterAction(
+                    icon = Icons.Filled.Block,
+                    label = disableText,
+                    enabled = disableEnabled,
+                    isUpdating = isUpdating,
+                    workingDescription = workingDescription,
+                    containerColor = Color.Transparent,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    onClick = onDisable,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("hygiene_bulk_disable"),
+                )
+                HygieneFooterAction(
+                    icon = Icons.Filled.Archive,
+                    label = archiveText,
+                    enabled = archiveEnabled,
+                    isUpdating = isUpdating,
+                    workingDescription = workingDescription,
+                    containerColor = Color.Transparent,
+                    contentColor = archiveContentColor,
+                    onClick = onRequestArchive,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("hygiene_bulk_archive"),
+                )
+            }
+            val deleteAction: @Composable (Modifier) -> Unit = { actionModifier ->
+                HygieneFooterAction(
+                    icon = Icons.Filled.Delete,
+                    label = deleteText,
+                    enabled = deleteEnabled,
+                    isUpdating = isUpdating,
+                    workingDescription = workingDescription,
+                    containerColor = deleteContainerColor,
+                    contentColor = MaterialTheme.colorScheme.error,
+                    onClick = onRequestDelete,
+                    modifier = actionModifier.testTag("hygiene_bulk_delete"),
+                )
+            }
             if (useStackedLayout) {
                 Column(
                     modifier = Modifier
@@ -759,48 +785,10 @@ private fun HygieneBulkFooter(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        HygieneFooterAction(
-                            icon = Icons.Filled.Block,
-                            label = disableText,
-                            enabled = disableEnabled,
-                            isUpdating = isUpdating,
-                            workingDescription = workingDescription,
-                            containerColor = Color.Transparent,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            onClick = onDisable,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("hygiene_bulk_disable"),
-                        )
-                        HygieneFooterAction(
-                            icon = Icons.Filled.Archive,
-                            label = archiveText,
-                            enabled = archiveEnabled,
-                            isUpdating = isUpdating,
-                            workingDescription = workingDescription,
-                            containerColor = Color.Transparent,
-                            contentColor = archiveContentColor,
-                            onClick = onRequestArchive,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("hygiene_bulk_archive"),
-                        )
-                    }
+                        content = primaryActions,
+                    )
                     if (showDelete) {
-                        HygieneFooterAction(
-                            icon = Icons.Filled.Delete,
-                            label = deleteText,
-                            enabled = deleteEnabled,
-                            isUpdating = isUpdating,
-                            workingDescription = workingDescription,
-                            containerColor = deleteContainerColor,
-                            contentColor = MaterialTheme.colorScheme.error,
-                            onClick = onRequestDelete,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("hygiene_bulk_delete"),
-                        )
+                        deleteAction(Modifier.fillMaxWidth())
                     }
                 }
             } else {
@@ -811,48 +799,9 @@ private fun HygieneBulkFooter(
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    HygieneFooterAction(
-                        icon = Icons.Filled.Block,
-                        label = disableText,
-                        enabled = disableEnabled,
-                        isUpdating = isUpdating,
-                        workingDescription = workingDescription,
-                        containerColor = Color.Transparent,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        onClick = onDisable,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("hygiene_bulk_disable"),
-                    )
-
-                    HygieneFooterAction(
-                        icon = Icons.Filled.Archive,
-                        label = archiveText,
-                        enabled = archiveEnabled,
-                        isUpdating = isUpdating,
-                        workingDescription = workingDescription,
-                        containerColor = Color.Transparent,
-                        contentColor = archiveContentColor,
-                        onClick = onRequestArchive,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("hygiene_bulk_archive"),
-                    )
-
+                    primaryActions()
                     if (showDelete) {
-                        HygieneFooterAction(
-                            icon = Icons.Filled.Delete,
-                            label = deleteText,
-                            enabled = deleteEnabled,
-                            isUpdating = isUpdating,
-                            workingDescription = workingDescription,
-                            containerColor = deleteContainerColor,
-                            contentColor = MaterialTheme.colorScheme.error,
-                            onClick = onRequestDelete,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("hygiene_bulk_delete"),
-                        )
+                        deleteAction(Modifier.weight(1f))
                     }
                 }
             }
