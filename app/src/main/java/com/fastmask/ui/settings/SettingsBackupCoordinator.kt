@@ -11,6 +11,7 @@ import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SettingsBackupRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,7 +33,13 @@ internal class SettingsBackupCoordinator(
     private val _state = MutableStateFlow(BackupRestoreUiState())
     val state: StateFlow<BackupRestoreUiState> = _state.asStateFlow()
 
+    private class PendingBackupDestination(
+        val writeBytes: suspend (ByteArray) -> Boolean,
+        val discard: suspend (onlyIfEmpty: Boolean) -> Unit,
+    )
+
     private var pendingBackupPassphrase: CharArray? = null
+    private var pendingBackupDestination: PendingBackupDestination? = null
     private var pendingRestoreBytes: ByteArray? = null
     private var pendingRestoreFileName: String? = null
     private var pendingDecryptedBackup: DecryptedBackup? = null
@@ -46,6 +53,7 @@ internal class SettingsBackupCoordinator(
                 onBackupDestinationSelected(action.writeBytes, action.discard)
             SettingsAction.BackupDestinationCancelled -> onBackupDestinationCancelled()
             SettingsAction.RequestRestore -> onRequestRestore()
+            is SettingsAction.RestoreFileSelected -> onRestoreFileSelected(action.readFile)
             is SettingsAction.RestoreFileLoaded -> onRestoreFileLoaded(action.fileName, action.bytes)
             SettingsAction.RestoreFileReadFailed -> onRestoreFileReadFailed()
             SettingsAction.DismissRestorePassphraseDialog -> onDismissRestorePassphraseDialog()
@@ -62,11 +70,13 @@ internal class SettingsBackupCoordinator(
         if (sessionRepository.session.value != Session.ACCOUNT) return
         if (_state.value.backupInFlight || _state.value.restoreInFlight) return
         clearPendingBackupPassphrase()
+        discardPendingBackupDestination()
         _state.update { it.copy(showBackupPassphraseDialog = true) }
     }
 
     fun onDismissBackupPassphraseDialog() {
         clearPendingBackupPassphrase()
+        discardPendingBackupDestination()
         _state.update { it.copy(showBackupPassphraseDialog = false) }
     }
 
@@ -76,8 +86,19 @@ internal class SettingsBackupCoordinator(
             return
         }
         clearPendingBackupPassphrase()
-        pendingBackupPassphrase = passphrase
         _state.update { it.copy(showBackupPassphraseDialog = false) }
+        val destination = pendingBackupDestination
+        if (destination != null) {
+            pendingBackupDestination = null
+            if (_state.value.backupInFlight || _state.value.restoreInFlight || sessionRepository.session.value != Session.ACCOUNT) {
+                passphrase.fill('\u0000')
+                scope.launch(NonCancellable) { runSuspendCatching { destination.discard(true) } }
+                return
+            }
+            writeEncryptedBackup(passphrase, destination)
+            return
+        }
+        pendingBackupPassphrase = passphrase
         scope.launch {
             sendEvent(SettingsEvent.LaunchCreateBackupFile(suggestedBackupFileName()))
         }
@@ -85,6 +106,7 @@ internal class SettingsBackupCoordinator(
 
     fun onBackupDestinationCancelled() {
         clearPendingBackupPassphrase()
+        discardPendingBackupDestination()
     }
 
     fun onBackupDestinationSelected(
@@ -92,32 +114,39 @@ internal class SettingsBackupCoordinator(
         discard: suspend (onlyIfEmpty: Boolean) -> Unit = {},
     ) {
         val passphrase = pendingBackupPassphrase
-        if (passphrase == null) {
-            // The process was recreated behind the picker: nothing to write into the new document.
-            scope.launch {
-                runSuspendCatching { discard(true) }
-                sendEvent(SettingsEvent.ShowSnackbar(R.string.backup_failed_snackbar))
-            }
-            return
-        }
         pendingBackupPassphrase = null
-        if (_state.value.backupInFlight) {
-            passphrase.fill('\u0000')
+        val destination = PendingBackupDestination(writeBytes, discard)
+        if (_state.value.backupInFlight || _state.value.restoreInFlight || sessionRepository.session.value != Session.ACCOUNT) {
+            passphrase?.fill('\u0000')
+            scope.launch(NonCancellable) { runSuspendCatching { destination.discard(true) } }
             return
         }
+        if (passphrase == null) {
+            // Process death behind CreateDocument cleared the in-memory passphrase; keep the
+            // destination and re-prompt instead of discarding the picked document.
+            discardPendingBackupDestination()
+            pendingBackupDestination = destination
+            _state.update { it.copy(showBackupPassphraseDialog = true) }
+            return
+        }
+        discardPendingBackupDestination()
+        writeEncryptedBackup(passphrase, destination)
+    }
+
+    private fun writeEncryptedBackup(passphrase: CharArray, destination: PendingBackupDestination) {
         _state.update { it.copy(backupInFlight = true) }
         scope.launch {
             try {
                 val encrypted = backupRepository.createEncryptedBackup(passphrase)
                 val bytes = encrypted.getOrNull()
-                val written = bytes != null && runCatching { writeBytes(bytes) }.getOrDefault(false)
+                val written = bytes != null && runCatching { destination.writeBytes(bytes) }.getOrDefault(false)
                 val messageRes = if (written) {
                     R.string.backup_saved_snackbar
                 } else {
                     R.string.backup_failed_snackbar
                 }
                 // Without bytes nothing was written, so an existing file the user picked stays.
-                if (!written) runSuspendCatching { discard(bytes == null) }
+                if (!written) runSuspendCatching { destination.discard(bytes == null) }
                 sendEvent(SettingsEvent.ShowSnackbar(messageRes))
             } finally {
                 passphrase.fill('\u0000')
@@ -131,6 +160,24 @@ internal class SettingsBackupCoordinator(
         if (_state.value.backupInFlight || _state.value.restoreInFlight) return
         scope.launch {
             sendEvent(SettingsEvent.LaunchOpenBackupFile)
+        }
+    }
+
+    fun onRestoreFileSelected(readFile: suspend () -> Pair<String, ByteArray>?) {
+        if (sessionRepository.session.value != Session.ACCOUNT) return
+        if (_state.value.backupInFlight || _state.value.restoreInFlight) return
+        _state.update { it.copy(restoreInFlight = true) }
+        scope.launch {
+            val loaded = try {
+                runSuspendCatching { readFile() }.getOrNull()
+            } finally {
+                _state.update { it.copy(restoreInFlight = false) }
+            }
+            if (loaded != null) {
+                onRestoreFileLoaded(loaded.first, loaded.second)
+            } else {
+                onRestoreFileReadFailed()
+            }
         }
     }
 
@@ -307,12 +354,21 @@ internal class SettingsBackupCoordinator(
 
     fun clear() {
         clearPendingBackupPassphrase()
+        discardPendingBackupDestination()
         clearPendingRestoreData()
     }
 
     private fun clearPendingBackupPassphrase() {
         pendingBackupPassphrase?.fill('\u0000')
         pendingBackupPassphrase = null
+    }
+
+    private fun discardPendingBackupDestination() {
+        val destination = pendingBackupDestination ?: return
+        pendingBackupDestination = null
+        scope.launch(NonCancellable) {
+            runSuspendCatching { destination.discard(true) }
+        }
     }
 
     private fun clearPendingRestoreData() {

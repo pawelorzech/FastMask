@@ -14,9 +14,11 @@ import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeSettingsBackupRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -131,7 +133,43 @@ class SettingsBackupCoordinatorTest {
     }
 
     @Test
-    fun `missing pending passphrase after process recreation discards empty document and shows failure snackbar`() = runTest {
+    fun `missing pending passphrase after process recreation re-prompts and writes directly to picked destination`() = runTest {
+        val repo = FakeSettingsBackupRepository()
+        val events = mutableListOf<SettingsEvent>()
+        val coordinator = SettingsBackupCoordinator(
+            backupRepository = repo,
+            sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+            scope = this,
+            sendEvent = { events += it },
+        )
+        val discards = mutableListOf<Boolean>()
+        var writtenBytes: ByteArray? = null
+
+        coordinator.onBackupDestinationSelected(
+            writeBytes = { bytes ->
+                writtenBytes = bytes
+                true
+            },
+            discard = { discards += it },
+        )
+        advanceUntilIdle()
+
+        assertTrue(coordinator.state.value.showBackupPassphraseDialog)
+        assertTrue(discards.isEmpty())
+        assertTrue(events.isEmpty())
+
+        coordinator.onSubmitBackupPassphrase("recovered-pass".toCharArray())
+        advanceUntilIdle()
+
+        assertFalse(coordinator.state.value.showBackupPassphraseDialog)
+        assertFalse(coordinator.state.value.backupInFlight)
+        assertTrue(writtenBytes != null)
+        assertTrue(discards.isEmpty())
+        assertEquals(listOf(SettingsEvent.ShowSnackbar(R.string.backup_saved_snackbar)), events)
+    }
+
+    @Test
+    fun `dismissing re-prompted backup passphrase dialog discards empty document`() = runTest {
         val repo = FakeSettingsBackupRepository()
         val events = mutableListOf<SettingsEvent>()
         val coordinator = SettingsBackupCoordinator(
@@ -143,9 +181,90 @@ class SettingsBackupCoordinatorTest {
         val discards = mutableListOf<Boolean>()
 
         coordinator.onBackupDestinationSelected(writeBytes = { true }, discard = { discards += it })
+        assertTrue(coordinator.state.value.showBackupPassphraseDialog)
+
+        coordinator.onDismissBackupPassphraseDialog()
+        advanceUntilIdle()
+
+        assertFalse(coordinator.state.value.showBackupPassphraseDialog)
+        assertEquals(listOf(true), discards)
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    fun `clearing coordinator discards pending backup destination`() = runTest {
+        val repo = FakeSettingsBackupRepository()
+        val coordinator = SettingsBackupCoordinator(
+            backupRepository = repo,
+            sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+            scope = this,
+            sendEvent = {},
+        )
+        val discards = mutableListOf<Boolean>()
+
+        coordinator.onBackupDestinationSelected(writeBytes = { true }, discard = { discards += it })
+        coordinator.clear()
         advanceUntilIdle()
 
         assertEquals(listOf(true), discards)
-        assertEquals(listOf(SettingsEvent.ShowSnackbar(R.string.backup_failed_snackbar)), events)
+    }
+
+    @Test
+    fun `restore file selection tracks restoreInFlight blocks concurrent requests and opens passphrase dialog`() = runTest {
+        val repo = FakeSettingsBackupRepository()
+        val events = mutableListOf<SettingsEvent>()
+        val coordinator = SettingsBackupCoordinator(
+            backupRepository = repo,
+            sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+            scope = this,
+            sendEvent = { events += it },
+        )
+        val pendingRead = CompletableDeferred<Pair<String, ByteArray>?>()
+
+        coordinator.handleAction(SettingsAction.RestoreFileSelected { pendingRead.await() })
+        assertTrue(coordinator.state.value.restoreInFlight)
+
+        // Concurrent backup or restore taps stay blocked while file read is in flight.
+        coordinator.onRequestBackup()
+        coordinator.onRequestRestore()
+        assertFalse(coordinator.state.value.showBackupPassphraseDialog)
+        assertTrue(events.isEmpty())
+
+        pendingRead.complete("backup.fastmask-backup" to "FMBK-bytes".toByteArray())
+        advanceUntilIdle()
+
+        assertFalse(coordinator.state.value.restoreInFlight)
+        assertEquals("backup.fastmask-backup", coordinator.state.value.restorePassphraseFileName)
+    }
+
+    @Test
+    fun `restore file selection read failure clears restoreInFlight and shows error snackbar`() = runTest {
+        val repo = FakeSettingsBackupRepository()
+        val events = mutableListOf<SettingsEvent>()
+        val coordinator = SettingsBackupCoordinator(
+            backupRepository = repo,
+            sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+            scope = this,
+            sendEvent = { events += it },
+        )
+
+        coordinator.handleAction(SettingsAction.RestoreFileSelected { null })
+        advanceUntilIdle()
+
+        assertFalse(coordinator.state.value.restoreInFlight)
+        assertNull(coordinator.state.value.restorePassphraseFileName)
+        assertEquals(listOf(SettingsEvent.ShowSnackbar(R.string.restore_error_read_failed)), events)
+
+        coordinator.handleAction(SettingsAction.RestoreFileSelected { throw IOException("read error") })
+        advanceUntilIdle()
+
+        assertFalse(coordinator.state.value.restoreInFlight)
+        assertEquals(
+            listOf(
+                SettingsEvent.ShowSnackbar(R.string.restore_error_read_failed),
+                SettingsEvent.ShowSnackbar(R.string.restore_error_read_failed),
+            ),
+            events,
+        )
     }
 }
