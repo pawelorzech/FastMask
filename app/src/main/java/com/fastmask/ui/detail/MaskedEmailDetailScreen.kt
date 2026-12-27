@@ -25,7 +25,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,15 +35,24 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.toShape
-import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -52,6 +60,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -79,6 +88,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -554,7 +566,15 @@ internal fun MaskedEmailDetailContent(
 
     val email = uiState.email
     val backDesc = stringResource(R.string.navigate_back)
+    val haptic = LocalHapticFeedback.current
     var presentedEmailId by rememberSaveable { mutableStateOf<String?>(null) }
+    var moreActionsExpanded by remember(email?.id) { mutableStateOf(false) }
+
+    val busy = uiState.isUpdating || uiState.isDeleting || uiState.isDestroying || uiState.isRotating
+    val isNotDeleted = email != null && email.state != EmailState.DELETED
+    val canPin = isNotDeleted && !uiState.isDeleting && !uiState.isDestroying && !uiState.isRotating
+    val canRotate = isNotDeleted && !busy
+    val canWatch = isNotDeleted && !uiState.isDemo && !uiState.isDeleting && !uiState.isDestroying && !uiState.isRotating
 
     if (presentedEmailId != null && email != null && email.id == presentedEmailId) {
         MaskPresentationDialog(
@@ -604,6 +624,98 @@ internal fun MaskedEmailDetailContent(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = backDesc,
+                                )
+                            }
+                        }
+                    }
+                },
+                actions = {
+                    if (email != null) {
+                        AnimatedVisibility(
+                            visible = isNotDeleted,
+                            enter = fadeIn(motion.defaultEffects) + expandHorizontally(motion.defaultSpatialSize),
+                            exit = fadeOut(motion.fastEffects) + shrinkHorizontally(motion.fastSpatialSize),
+                        ) {
+                            val pinLabel = stringResource(
+                                if (uiState.isPinned) R.string.action_unpin else R.string.action_pin,
+                            )
+                            val pinnedStateLabel = stringResource(R.string.filter_pinned)
+                            ActionTooltip(label = pinLabel) {
+                                IconButton(
+                                    onClick = {
+                                        if (canPin) {
+                                            haptic.performHapticFeedback(
+                                                if (uiState.isPinned) {
+                                                    HapticFeedbackType.ToggleOff
+                                                } else {
+                                                    HapticFeedbackType.ToggleOn
+                                                },
+                                            )
+                                            onTogglePin()
+                                        }
+                                    },
+                                    enabled = canPin,
+                                    shapes = IconButtonDefaults.shapes(),
+                                    modifier = Modifier
+                                        .politeLiveRegion()
+                                        .semantics {
+                                            contentDescription = pinLabel
+                                            if (uiState.isPinned) {
+                                                stateDescription = pinnedStateLabel
+                                            }
+                                        },
+                                ) {
+                                    Icon(
+                                        imageVector = if (uiState.isPinned) {
+                                            Icons.Filled.PushPin
+                                        } else {
+                                            Icons.Outlined.PushPin
+                                        },
+                                        contentDescription = null,
+                                        tint = if (uiState.isPinned && canPin) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            LocalContentColor.current
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        val moreActionsLabel = stringResource(R.string.list_more_actions)
+                        Box {
+                            ActionTooltip(label = moreActionsLabel) {
+                                IconButton(
+                                    onClick = { moreActionsExpanded = true },
+                                    shapes = IconButtonDefaults.shapes(),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.MoreVert,
+                                        contentDescription = moreActionsLabel,
+                                    )
+                                }
+                            }
+                            if (moreActionsExpanded) {
+                                DetailOverflowMenu(
+                                    expanded = true,
+                                    onDismissRequest = { moreActionsExpanded = false },
+                                    isNotDeleted = isNotDeleted,
+                                    canRotate = canRotate,
+                                    canWatch = canWatch,
+                                    watching = uiState.isWatched && !uiState.isDemo,
+                                    onPresent = { presentedEmailId = email.id },
+                                    onShare = { onShareEmail(email.email) },
+                                    onRotate = onRotateClick,
+                                    onToggleWatch = {
+                                        haptic.performHapticFeedback(
+                                            if (uiState.isWatched) {
+                                                HapticFeedbackType.ToggleOff
+                                            } else {
+                                                HapticFeedbackType.ToggleOn
+                                            },
+                                        )
+                                        onToggleWatch()
+                                    },
                                 )
                             }
                         }
@@ -669,8 +781,6 @@ internal fun MaskedEmailDetailContent(
                             onUrlChange = onUrlChange,
                             onEnable = onEnable,
                             onDisable = onDisable,
-                            onTogglePin = onTogglePin,
-                            onToggleWatch = onToggleWatch,
                             onOpenWatchSettings = onOpenWatchSettings,
                             onFixWatchNotifications = onFixWatchNotifications,
                             onSaveChanges = onSaveChanges,
@@ -680,9 +790,6 @@ internal fun MaskedEmailDetailContent(
                             onCancelEdits = onCancelEdits,
                             onCopyEmail = onCopyEmail,
                             onOpenSite = onOpenSite,
-                            onShareEmail = onShareEmail,
-                            onPresent = { presentedEmailId = readyEmail.id },
-                            onRotateClick = onRotateClick,
                             onArchiveClick = onArchiveClick,
                             onDeletePermanentlyClick = onDeletePermanentlyClick,
                             isOffline = isOffline,
@@ -691,6 +798,82 @@ internal fun MaskedEmailDetailContent(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DetailOverflowMenu(
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    isNotDeleted: Boolean,
+    canRotate: Boolean,
+    canWatch: Boolean,
+    watching: Boolean,
+    onPresent: () -> Unit,
+    onShare: () -> Unit,
+    onRotate: () -> Unit,
+    onToggleWatch: () -> Unit,
+) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+    ) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.action_show_full_screen)) },
+            leadingIcon = { Icon(Icons.Filled.Fullscreen, contentDescription = null) },
+            onClick = {
+                onDismissRequest()
+                onPresent()
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.action_share)) },
+            leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+            onClick = {
+                onDismissRequest()
+                onShare()
+            },
+        )
+        if (isNotDeleted) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_rotate_mask)) },
+                enabled = canRotate,
+                leadingIcon = { Icon(Icons.Filled.Autorenew, contentDescription = null) },
+                onClick = {
+                    onDismissRequest()
+                    if (canRotate) onRotate()
+                },
+            )
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(
+                            if (watching) R.string.action_stop_watching else R.string.action_watch,
+                        ),
+                    )
+                },
+                enabled = canWatch,
+                leadingIcon = {
+                    Icon(
+                        imageVector = if (watching) {
+                            Icons.Filled.Notifications
+                        } else {
+                            Icons.Outlined.Notifications
+                        },
+                        contentDescription = null,
+                        tint = if (watching && canWatch) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            LocalContentColor.current
+                        },
+                    )
+                },
+                onClick = {
+                    onDismissRequest()
+                    if (canWatch) onToggleWatch()
+                },
+            )
         }
     }
 }
@@ -705,8 +888,6 @@ private fun DetailBody(
     onUrlChange: (String) -> Unit,
     onEnable: () -> Unit,
     onDisable: () -> Unit,
-    onTogglePin: () -> Unit,
-    onToggleWatch: () -> Unit,
     onOpenWatchSettings: () -> Unit,
     onFixWatchNotifications: () -> Unit,
     onSaveChanges: () -> Unit,
@@ -716,9 +897,6 @@ private fun DetailBody(
     onCancelEdits: () -> Unit,
     onCopyEmail: (String) -> Boolean,
     onOpenSite: (String) -> Unit,
-    onShareEmail: (String) -> Unit,
-    onPresent: () -> Unit,
-    onRotateClick: () -> Unit,
     onArchiveClick: () -> Unit,
     onDeletePermanentlyClick: () -> Unit,
     isOffline: Boolean,
@@ -730,9 +908,6 @@ private fun DetailBody(
     val busy = uiState.isUpdating || uiState.isDeleting || uiState.isDestroying || uiState.isRotating
 
     val isNotDeleted = email.state != EmailState.DELETED
-    val canPin = isNotDeleted && !uiState.isDeleting && !uiState.isDestroying && !uiState.isRotating
-    val canRotate = isNotDeleted && !busy
-    val canWatch = isNotDeleted && !uiState.isDemo && !uiState.isDeleting && !uiState.isDestroying && !uiState.isRotating
     val canArchive = isNotDeleted && !busy
 
     // Keyed by mask: the pane keeps this composable alive across selection changes, and "Copied"
@@ -767,42 +942,16 @@ private fun DetailBody(
                 .padding(top = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CopyEmailButton(
-                    copied = copied,
-                    onClick = {
-                        // Confirm only a copy that happened: a refusing clipboard must not look like success.
-                        if (onCopyEmail(email.email)) {
-                            haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                            copyNonce++
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                    fillMaxWidth = false,
-                )
-                AnimatedVisibility(
-                    visible = isNotDeleted,
-                    enter = fadeIn(motion.defaultEffects) + expandHorizontally(motion.defaultSpatialSize),
-                    exit = fadeOut(motion.fastEffects) + shrinkHorizontally(motion.fastSpatialSize),
-                ) {
-                    PinButton(
-                        pinned = uiState.isPinned,
-                        enabled = canPin,
-                        onClick = {
-                            if (canPin) {
-                                haptic.performHapticFeedback(
-                                    if (uiState.isPinned) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
-                                )
-                                onTogglePin()
-                            }
-                        },
-                        modifier = Modifier.padding(start = 12.dp),
-                    )
-                }
-            }
+            CopyEmailButton(
+                copied = copied,
+                onClick = {
+                    // Confirm only a copy that happened: a refusing clipboard must not look like success.
+                    if (onCopyEmail(email.email)) {
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        copyNonce++
+                    }
+                },
+            )
             StatusControl(
                 state = email.state,
                 toggling = uiState.updateOperation == MaskedEmailDetailUpdate.TOGGLE_STATE,
@@ -810,92 +959,44 @@ private fun DetailBody(
                 onEnable = onEnable,
                 onDisable = onDisable,
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PresentButton(
-                    onClick = onPresent,
-                    modifier = Modifier.weight(1f),
-                    fillMaxWidth = false,
-                )
-                ShareButton(
-                    onClick = { onShareEmail(email.email) },
-                )
-            }
             AnimatedVisibility(
-                visible = isNotDeleted,
-                enter = fadeIn(motion.defaultEffects) + expandVertically(motion.defaultSpatialSize),
+                visible = isNotDeleted && (uiState.isDemo || uiState.isWatched),
+                enter = fadeIn(motion.fastEffects) + expandVertically(motion.fastSpatialSize),
                 exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        RotateButton(
-                            enabled = canRotate,
-                            onClick = { if (canRotate) onRotateClick() },
-                            modifier = Modifier.weight(1f),
-                        )
-                        WatchButton(
-                            watching = uiState.isWatched && !uiState.isDemo,
-                            enabled = canWatch,
-                            onClick = {
-                                if (canWatch) {
-                                    haptic.performHapticFeedback(
-                                        if (uiState.isWatched) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
-                                    )
-                                    onToggleWatch()
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
+                when {
+                    uiState.isDemo -> {
+                        Text(
+                            text = stringResource(R.string.watch_detail_demo_caption),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 2.dp),
                         )
                     }
-                    AnimatedVisibility(
-                        visible = uiState.isDemo || uiState.isWatched,
-                        enter = fadeIn(motion.fastEffects) + expandVertically(motion.fastSpatialSize),
-                        exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
-                    ) {
-                        when {
-                            uiState.isDemo -> {
-                                Text(
-                                    text = stringResource(R.string.watch_detail_demo_caption),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 2.dp),
-                                )
-                            }
-                            !uiState.canPostWatchAlerts -> {
-                                val pausedText = if (uiState.watchChannelMuted) {
-                                    stringResource(R.string.watch_detail_channel_muted_caption)
-                                } else {
-                                    stringResource(R.string.watch_detail_notifications_paused_caption)
-                                }
-                                WatchCaptionButton(
-                                    text = pausedText,
-                                    color = MaterialTheme.colorScheme.error,
-                                    enabled = isNotDeleted,
-                                    onClick = { if (isNotDeleted) onFixWatchNotifications() },
-                                )
-                            }
-                            else -> {
-                                val intervalLabel = stringResource(uiState.watchInterval.shortLabelRes)
-                                WatchCaptionButton(
-                                    text = stringResource(R.string.watch_detail_cadence_caption, intervalLabel),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    enabled = isNotDeleted,
-                                    onClick = { if (isNotDeleted) onOpenWatchSettings() },
-                                )
-                            }
+                    !uiState.canPostWatchAlerts -> {
+                        val pausedText = if (uiState.watchChannelMuted) {
+                            stringResource(R.string.watch_detail_channel_muted_caption)
+                        } else {
+                            stringResource(R.string.watch_detail_notifications_paused_caption)
                         }
+                        WatchCaptionButton(
+                            text = pausedText,
+                            color = MaterialTheme.colorScheme.error,
+                            enabled = isNotDeleted,
+                            onClick = { if (isNotDeleted) onFixWatchNotifications() },
+                        )
+                    }
+                    else -> {
+                        val intervalLabel = stringResource(uiState.watchInterval.shortLabelRes)
+                        WatchCaptionButton(
+                            text = stringResource(R.string.watch_detail_cadence_caption, intervalLabel),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            enabled = isNotDeleted,
+                            onClick = { if (isNotDeleted) onOpenWatchSettings() },
+                        )
                     }
                 }
             }

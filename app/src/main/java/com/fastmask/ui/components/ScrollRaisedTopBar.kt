@@ -2,6 +2,7 @@ package com.fastmask.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -15,6 +16,7 @@ internal fun ScrollRaisedTopBar(
     title: @Composable () -> Unit,
     navigationIcon: @Composable () -> Unit,
     banner: @Composable () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     val barColor by animateColorAsState(
         targetValue = if (raised) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface,
@@ -25,6 +27,7 @@ internal fun ScrollRaisedTopBar(
         TopAppBar(
             title = title,
             navigationIcon = navigationIcon,
+            actions = actions,
             colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor),
         )
         banner()
