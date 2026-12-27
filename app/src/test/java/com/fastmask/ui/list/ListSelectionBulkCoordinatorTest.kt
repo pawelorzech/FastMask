@@ -661,7 +661,7 @@ class ListSelectionBulkCoordinatorTest {
                 uiState = uiState,
                 emitEvent = {},
                 clearMutationError = { uiState.update { it.copy(error = null) } },
-                onHandoffRestore = { id, restore ->
+                onHandoffRestore = { id, restore, _ ->
                     handedOff += id to restore.targetState
                     true
                 },
@@ -713,7 +713,7 @@ class ListSelectionBulkCoordinatorTest {
                 uiState = uiState,
                 emitEvent = {},
                 clearMutationError = { uiState.update { it.copy(error = null) } },
-                onHandoffRestore = { id, _ ->
+                onHandoffRestore = { id, _, _ ->
                     when (id) {
                         "m1" -> false
                         "m2" -> throw IllegalStateException("restore exploded")
@@ -773,7 +773,7 @@ class ListSelectionBulkCoordinatorTest {
                 emitEvent = {},
                 clearMutationError = { uiState.update { it.copy(error = null) } },
                 currentAccountGeneration = { generation },
-                onHandoffRestore = { _, _ ->
+                onHandoffRestore = { _, _, _ ->
                     restoreGate.await()
                     false
                 },
@@ -1128,7 +1128,7 @@ class ListSelectionBulkCoordinatorTest {
                 emitEvent = {},
                 clearMutationError = { uiState.update { it.copy(error = null) } },
                 currentAccountGeneration = { 4L },
-                onHandoffRestore = { id, restore ->
+                onHandoffRestore = { id, restore, _ ->
                     handedOff[id] = restore
                     true
                 },

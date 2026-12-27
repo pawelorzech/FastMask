@@ -577,6 +577,7 @@ internal fun MaskedEmailListUiState.resetForGeneration(
     isCreatingRandom = false,
     selectedIds = emptySet(),
     isSelectionMode = false,
+    isBulkUpdating = false,
     pinnedIds = emptySet(),
     watchedIds = emptySet(),
     appliedSearchQuery = "",

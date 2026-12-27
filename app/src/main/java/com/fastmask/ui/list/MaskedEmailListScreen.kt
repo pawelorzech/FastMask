@@ -103,7 +103,7 @@ fun MaskedEmailListScreen(
             uiState.resetForGeneration(
                 generation = accountGeneration,
                 isLoading = session != Session.SIGNED_OUT,
-            )
+            ).copy(pendingMutationIds = emptySet())
         }
     }
     LaunchedEffect(accountGeneration) {

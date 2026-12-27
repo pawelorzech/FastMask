@@ -29,10 +29,12 @@ internal class ListSelectionBulkCoordinator(
     private val uiState: MutableStateFlow<MaskedEmailListUiState>,
     private val emitEvent: suspend (MaskedEmailListEvent) -> Unit,
     private val clearMutationError: () -> Unit,
-    private val pendingMutations: PendingMutationLock = PendingMutationLock(uiState),
+    pendingMutations: PendingMutationLock? = null,
     private val currentAccountGeneration: () -> Long = { 0L },
-    private val onHandoffRestore: suspend (id: String, restore: QueuedRestore) -> Boolean = { _, _ -> true },
+    private val onHandoffRestore: suspend (id: String, restore: QueuedRestore, expectedGeneration: Long) -> Boolean = { _, _, _ -> true },
 ) {
+    private val pendingMutations: PendingMutationLock =
+        pendingMutations ?: PendingMutationLock(uiState, currentAccountGeneration)
     // Bumped on every selection session start/exit so an in-flight bulk result only
     // updates selectedIds or closes selection mode for the session that launched it.
     private var selectionSessionId: Long = 0L
@@ -197,7 +199,7 @@ internal class ListSelectionBulkCoordinator(
         val targets = snapshot.emails.filter { it.id in ids && it.lastMessageAt == null }
         if (targets.isEmpty()) return
         val acquiredIds = targets.mapTo(LinkedHashSet(targets.size)) { it.id }
-        if (!pendingMutations.tryAcquireAll(acquiredIds)) return
+        if (!pendingMutations.tryAcquireAll(acquiredIds, generation)) return
         clearMutationError()
         uiState.update { it.copy(isBulkUpdating = true) }
         scope.launch {
@@ -207,8 +209,14 @@ internal class ListSelectionBulkCoordinator(
                     expectedGeneration = generation,
                 )
             } finally {
-                pendingMutations.clearAll(acquiredIds)
-                uiState.update { it.copy(isBulkUpdating = false) }
+                pendingMutations.clearAll(acquiredIds, generation)
+                uiState.update { state ->
+                    if (state.accountGeneration == generation && currentAccountGeneration() == generation) {
+                        state.copy(isBulkUpdating = false)
+                    } else {
+                        state
+                    }
+                }
             }
             if (currentAccountGeneration() != generation) return@launch
             result.fold(
@@ -322,8 +330,12 @@ internal class ListSelectionBulkCoordinator(
         restores.forEach { (id, restore) ->
             val unwatchOnFailure = id in unwatchOnFailureIds
             scope.launch {
+                if (currentAccountGeneration() != expectedGeneration) {
+                    pendingMutations.clear(id, expectedGeneration)
+                    return@launch
+                }
                 val restored = runSuspendCatching {
-                    onHandoffRestore(id, restore)
+                    onHandoffRestore(id, restore, expectedGeneration)
                 }.getOrDefault(false)
                 if (unwatchOnFailure && !restored) {
                     unwatchMasks(setOf(id), expectedGeneration)
@@ -362,7 +374,13 @@ internal class ListSelectionBulkCoordinator(
                     pinnedMasksRepository.setPinned(targetIds, pinned = pinned, expectedGeneration = generation)
                 }
             } finally {
-                uiState.update { it.copy(isBulkUpdating = false) }
+                uiState.update { state ->
+                    if (state.accountGeneration == generation && currentAccountGeneration() == generation) {
+                        state.copy(isBulkUpdating = false)
+                    } else {
+                        state
+                    }
+                }
             }
             if (currentAccountGeneration() != generation) return@launch
             result.fold(
@@ -460,7 +478,7 @@ internal class ListSelectionBulkCoordinator(
                             }
                         }
                     }
-                    handoffRestores = pendingMutations.finishOrHandoffAll(acquired.keys) { id, queued ->
+                    handoffRestores = pendingMutations.finishOrHandoffAll(acquired.keys, generation) { id, queued ->
                         val active = acquired[id]
                         queued.targetState != active?.targetState ||
                             (queued.removedWatch != null && queued.removedWatch != active?.removedWatch)
@@ -469,10 +487,15 @@ internal class ListSelectionBulkCoordinator(
                 }
             } finally {
                 if (!finished) {
-                    pendingMutations.clearAll(acquired.keys)
+                    pendingMutations.clearAll(acquired.keys, generation)
                 }
             }
-            if (currentAccountGeneration() != generation) return@launch
+            if (currentAccountGeneration() != generation) {
+                if (handoffRestores.isNotEmpty()) {
+                    pendingMutations.clearAll(handoffRestores.keys, generation)
+                }
+                return@launch
+            }
             if (handoffRestores.isNotEmpty()) {
                 val mergedHandoffs = handoffRestores.mapValues { (id, queued) ->
                     if (queued.targetState != EmailState.DELETED && queued.removedWatch == null && id !in restoredWatchIds) {
@@ -532,7 +555,7 @@ internal class ListSelectionBulkCoordinator(
         val targets = candidates.filter(targetPredicate)
         if (targets.isEmpty()) return
         val acquiredIds = targets.mapTo(LinkedHashSet(targets.size)) { it.id }
-        if (!pendingMutations.tryAcquireAll(acquiredIds)) return
+        if (!pendingMutations.tryAcquireAll(acquiredIds, accountGeneration)) return
         val requestSessionId = selectionSessionId
         clearMutationError()
         uiState.update { it.copy(isBulkUpdating = true) }
@@ -542,18 +565,29 @@ internal class ListSelectionBulkCoordinator(
             val result = try {
                 mutate(targets).also { outcome ->
                     val succeededIds = outcome.getOrNull()?.succeededIds.orEmpty()
-                    handoffRestores = pendingMutations.finishOrHandoffAll(acquiredIds) { id, queued ->
+                    handoffRestores = pendingMutations.finishOrHandoffAll(acquiredIds, accountGeneration) { id, queued ->
                         !(id in succeededIds && targetState == queued.targetState && queued.removedWatch == null)
                     }
                     finished = true
                 }
             } finally {
                 if (!finished) {
-                    pendingMutations.clearAll(acquiredIds)
+                    pendingMutations.clearAll(acquiredIds, accountGeneration)
                 }
-                uiState.update { it.copy(isBulkUpdating = false) }
+                uiState.update { state ->
+                    if (state.accountGeneration == accountGeneration && currentAccountGeneration() == accountGeneration) {
+                        state.copy(isBulkUpdating = false)
+                    } else {
+                        state
+                    }
+                }
             }
-            if (currentAccountGeneration() != accountGeneration) return@launch
+            if (currentAccountGeneration() != accountGeneration) {
+                if (handoffRestores.isNotEmpty()) {
+                    pendingMutations.clearAll(handoffRestores.keys, accountGeneration)
+                }
+                return@launch
+            }
             if (handoffRestores.isNotEmpty()) {
                 val archivedHandoffIds = if (targetState == EmailState.DELETED) {
                     val succeededIds = result.getOrNull()?.succeededIds.orEmpty()

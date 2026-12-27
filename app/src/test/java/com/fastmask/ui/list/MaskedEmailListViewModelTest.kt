@@ -4054,4 +4054,159 @@ class MaskedEmailListViewModelTest {
         }
     }
 
+    @Test
+    fun `gated A bulk mutation across direct A to B switch with recycled ID lets B restore and Undo progress and unlock without A touching B lock`() = runTest {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val maskA = mask("shared-x", email = "alice.shared@fastmail.com", state = EmailState.ENABLED, createdAt = t1)
+        val maskB = mask("shared-x", email = "bob.shared@fastmail.com", state = EmailState.DELETED, createdAt = t2)
+
+        val aBulkStarted = CompletableDeferred<Unit>()
+        val releaseABulk = CompletableDeferred<Unit>()
+        val bFirstRestoreStarted = CompletableDeferred<Unit>()
+        val releaseBFirstRestore = CompletableDeferred<Unit>()
+        val bRecordedUpdates = mutableListOf<Pair<String, EmailState?>>()
+
+        val repo = FakeMaskedEmailRepository(emails = listOf(maskA)).apply {
+            beforeBatchUpdate = {
+                if (aBulkStarted.complete(Unit)) {
+                    releaseABulk.await()
+                }
+            }
+            beforeUpdate = {
+                if (bFirstRestoreStarted.complete(Unit)) {
+                    releaseBFirstRestore.await()
+                }
+            }
+        }
+        val trackingRepo = object : com.fastmask.domain.repository.MaskedEmailRepository by repo {
+            override suspend fun updateMaskedEmail(
+                id: String,
+                params: UpdateMaskedEmailParams,
+                expectedGeneration: Long?,
+            ): Result<com.fastmask.domain.model.MaskedEmail?> {
+                val result = repo.updateMaskedEmail(id, params, expectedGeneration)
+                if (expectedGeneration == sessionRepo.accountGeneration) {
+                    bRecordedUpdates += id to params.state
+                }
+                return result
+            }
+        }
+
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = trackingRepo,
+            sessionRepository = sessionRepo,
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        advanceUntilIdle()
+        assertEquals(listOf(maskA), viewModel.uiState.value.emails)
+
+        // 1. Start a gated bulk mutation for recycled ID "shared-x" on Account A.
+        viewModel.bulkDisableMasks(setOf("shared-x"))
+        runCurrent()
+        aBulkStarted.await()
+        assertEquals(setOf("shared-x"), viewModel.uiState.value.pendingMutationIds)
+        assertTrue(viewModel.uiState.value.isBulkUpdating)
+
+        // 2. Switch directly Account A -> Account B with the same recycled mask ID "shared-x".
+        repo.emails = listOf(maskB)
+        sessionRepo.accountOwner = "account:b"
+        sessionRepo.signIn("token-b")
+        advanceUntilIdle()
+
+        val generationB = sessionRepo.accountGeneration
+        assertEquals(generationB, viewModel.uiState.value.accountGeneration)
+        assertEquals(listOf(maskB), viewModel.uiState.value.emails)
+        assertTrue(
+            "Stale Account A lock must be invalidated on switch to Account B",
+            viewModel.uiState.value.pendingMutationIds.isEmpty(),
+        )
+        assertFalse(viewModel.uiState.value.isBulkUpdating)
+
+        // 3. While Account A's bulk mutation is STILL in flight, Account B triggers restore/Undo
+        //    on recycled ID "shared-x" (and queues a follow-up Undo behind B's active restore).
+        viewModel.restoreMask("shared-x", EmailState.ENABLED)
+        runCurrent()
+        bFirstRestoreStarted.await()
+        assertEquals(setOf("shared-x"), viewModel.uiState.value.pendingMutationIds)
+
+        viewModel.restoreMask("shared-x", EmailState.DISABLED)
+        runCurrent()
+
+        // 4. Release Account A's gated bulk mutation while Account B's restore is still active.
+        releaseABulk.complete(Unit)
+        runCurrent()
+
+        // Account A's completion must NOT release B's active lock, promote/drop B's queued Undo, or set an error.
+        assertEquals(
+            "Account A completion must not release Account B's lock",
+            setOf("shared-x"),
+            viewModel.uiState.value.pendingMutationIds,
+        )
+        assertTrue("Account B's first restore should still be waiting", bRecordedUpdates.isEmpty())
+        assertEquals(null, viewModel.uiState.value.error)
+
+        // 5. Release Account B's first restore -> B's queued Undo is promoted, executes, and unlocks cleanly.
+        releaseBFirstRestore.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf("shared-x" to EmailState.ENABLED, "shared-x" to EmailState.DISABLED),
+            bRecordedUpdates,
+        )
+        assertTrue(
+            "Account B's recycled mask ID must unlock after its restore/Undo completes",
+            viewModel.uiState.value.pendingMutationIds.isEmpty(),
+        )
+        assertEquals(null, viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `PendingMutationLock binds active and queued ownership to generation and invalidates only old generations`() {
+        var liveGeneration = 1L
+        val uiState = kotlinx.coroutines.flow.MutableStateFlow(MaskedEmailListUiState(accountGeneration = 1L))
+        val mutationLock = PendingMutationLock(uiState) { liveGeneration }
+
+        // Generation 1 acquires lock on "x".
+        assertTrue(mutationLock.tryAcquireAll(setOf("x"), generation = 1L))
+        assertEquals(setOf("x"), uiState.value.pendingMutationIds)
+
+        // Switch live generation to 2; Generation 2 acquires "x" and queues a follow-up restore.
+        liveGeneration = 2L
+        val restoreB1 = QueuedRestore(targetState = EmailState.ENABLED)
+        val restoreB2 = QueuedRestore(targetState = EmailState.DISABLED)
+        assertTrue(mutationLock.tryAcquireOrQueueRestore("x", restoreB1, expectedGeneration = 2L))
+        assertFalse(mutationLock.tryAcquireOrQueueRestore("x", restoreB2, expectedGeneration = 2L))
+        assertEquals(setOf("x"), uiState.value.pendingMutationIds)
+
+        // Old generation 1 cannot finish, handoff, or clear generation 2's active lock or queued restore.
+        assertEquals(
+            emptyMap<String, QueuedRestore>(),
+            mutationLock.finishOrHandoffAll(setOf("x"), generation = 1L) { _, _ -> true },
+        )
+        mutationLock.clearAll(setOf("x"), generation = 1L)
+        assertEquals(setOf("x"), uiState.value.pendingMutationIds)
+
+        // Invalidating stale generations for active generation 2 must preserve generation 2's locks.
+        mutationLock.invalidateStaleGenerations(activeGeneration = 2L)
+        assertEquals(setOf("x"), uiState.value.pendingMutationIds)
+
+        // Generation 2 finishes its first restore -> promotes its own queued restoreB2.
+        assertEquals(
+            mapOf("x" to restoreB2),
+            mutationLock.finishOrHandoffAll(setOf("x"), generation = 2L) { _, _ -> true },
+        )
+        assertEquals(setOf("x"), uiState.value.pendingMutationIds)
+
+        // Generation 2 completes restoreB2 -> unlocks cleanly.
+        assertEquals(null, mutationLock.finishOrHandoff("x", generation = 2L) { false })
+        assertTrue(uiState.value.pendingMutationIds.isEmpty())
+    }
+
 }
