@@ -223,6 +223,7 @@ dependencies {
     implementation(libs.play.billing)
 
     implementation(libs.androidx.biometric)
+    implementation(libs.androidx.biometric.compose)
 
     // Google Play In-App Updates. Never gated on Pro, collects nothing: the
     // dismissed version code lives on the device and goes nowhere.

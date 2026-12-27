@@ -1,7 +1,8 @@
 package com.fastmask.ui.lock
 
 import android.os.Bundle
-import androidx.fragment.app.FragmentActivity
+import androidx.biometric.AuthenticationResult
+import androidx.biometric.BiometricPrompt
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
@@ -11,8 +12,6 @@ import org.junit.Before
 import org.junit.Test
 
 class AppLockGateTest {
-
-    private val activity = mockk<FragmentActivity>(relaxed = true)
 
     @Before
     fun setUp() {
@@ -34,22 +33,23 @@ class AppLockGateTest {
     @Test
     fun `restore with lockAtLaunch arms autoPromptPending and consumeAutoPrompt clears it once launched`() {
         var launches = 0
-        val gate = AppLockGate { _, _, _, _, _ ->
+        val launcher = UnlockPromptLauncher {
             launches++
             true
         }
+        val gate = AppLockGate()
 
         gate.restore(savedInstanceState = null, lockAtLaunch = true)
         assertTrue(gate.locked)
         assertTrue(gate.autoPromptPending)
 
-        gate.consumeAutoPrompt(activity, "Unlock")
+        gate.consumeAutoPrompt(launcher, "Unlock")
         assertEquals(1, launches)
         assertTrue(gate.promptShowing)
         assertFalse(gate.autoPromptPending)
 
         // Second resume does not re-prompt once consumed.
-        gate.consumeAutoPrompt(activity, "Unlock")
+        gate.consumeAutoPrompt(launcher, "Unlock")
         assertEquals(1, launches)
     }
 
@@ -57,49 +57,47 @@ class AppLockGateTest {
     fun `deferred prompt resets promptShowing and keeps autoPromptPending so Unlock never wedges`() {
         var shouldDefer = true
         var launches = 0
-        var finishCallback: (() -> Unit)? = null
-        val gate = AppLockGate { _, _, _, _, onFinished ->
+        val gate = AppLockGate()
+        val launcher = UnlockPromptLauncher {
             launches++
             if (shouldDefer) {
-                onFinished()
+                gate.onAuthenticationFinished()
                 false
             } else {
-                finishCallback = onFinished
                 true
             }
         }
 
         gate.restore(savedInstanceState = null, lockAtLaunch = true)
-        gate.consumeAutoPrompt(activity, "Unlock")
+        gate.consumeAutoPrompt(launcher, "Unlock")
 
         assertEquals(1, launches)
         assertFalse(gate.promptShowing)
         assertTrue(gate.autoPromptPending)
 
         // Manual tap while stopped also defers cleanly without locking the button.
-        gate.requestUnlock(activity, "Unlock")
+        gate.requestUnlock(launcher, "Unlock")
         assertEquals(2, launches)
         assertFalse(gate.promptShowing)
         assertTrue(gate.autoPromptPending)
 
         // Once resumed, the pending auto-prompt fires and clears.
         shouldDefer = false
-        gate.consumeAutoPrompt(activity, "Unlock")
+        gate.consumeAutoPrompt(launcher, "Unlock")
         assertEquals(3, launches)
         assertTrue(gate.promptShowing)
         assertFalse(gate.autoPromptPending)
 
-        finishCallback?.invoke()
+        gate.onAuthenticationResult(
+            AuthenticationResult.Error(BiometricPrompt.ERROR_USER_CANCELED, "Canceled"),
+        )
         assertFalse(gate.promptShowing)
     }
 
     @Test
     fun `relock re-arms autoPromptPending unless a prompt is already active`() {
-        var finishCallback: (() -> Unit)? = null
-        val gate = AppLockGate { _, _, _, _, onFinished ->
-            finishCallback = onFinished
-            true
-        }
+        val gate = AppLockGate()
+        val launcher = UnlockPromptLauncher { true }
 
         gate.restore(savedInstanceState = null, lockAtLaunch = false)
         assertFalse(gate.locked)
@@ -111,7 +109,7 @@ class AppLockGateTest {
         assertTrue(gate.autoPromptPending)
 
         // Prompt launches (e.g. falls back to full-screen device PIN, causing ON_STOP).
-        gate.consumeAutoPrompt(activity, "Unlock")
+        gate.consumeAutoPrompt(launcher, "Unlock")
         assertTrue(gate.promptShowing)
         assertFalse(gate.autoPromptPending)
 
@@ -119,30 +117,30 @@ class AppLockGateTest {
         gate.relock()
         assertFalse(gate.autoPromptPending)
 
-        finishCallback?.invoke()
+        gate.onAuthenticationResult(
+            AuthenticationResult.Error(BiometricPrompt.ERROR_USER_CANCELED, "Canceled"),
+        )
         assertFalse(gate.promptShowing)
         assertFalse(gate.autoPromptPending)
     }
 
     @Test
     fun `save during unlock success animation persists unlocked state across rotation`() {
-        var successCallback: (() -> Unit)? = null
-        val gate = AppLockGate { _, _, onSuccess, _, onFinished ->
-            successCallback = onSuccess
-            onFinished()
-            true
-        }
+        val gate = AppLockGate()
+        val launcher = UnlockPromptLauncher { true }
 
         gate.restore(savedInstanceState = null, lockAtLaunch = true)
-        gate.consumeAutoPrompt(activity, "Unlock")
-        successCallback?.invoke()
+        gate.consumeAutoPrompt(launcher, "Unlock")
+        gate.onAuthenticationResult(
+            AuthenticationResult.Success(null, BiometricPrompt.AUTHENTICATION_RESULT_TYPE_BIOMETRIC),
+        )
         assertTrue(gate.locked)
         assertTrue(gate.unlocked)
 
         val bundle = fakeBundle()
         gate.save(bundle, isChangingConfigurations = true)
 
-        val restored = AppLockGate { _, _, _, _, _ -> true }
+        val restored = AppLockGate()
         restored.restore(bundle, lockAtLaunch = true)
         assertFalse(restored.locked)
         assertFalse(restored.autoPromptPending)
@@ -152,11 +150,11 @@ class AppLockGateTest {
     fun `rotation before restore ran does not write an unlocked state that the next launch trusts`() {
         // Cold start with the lock enabled; the Activity is recreated while startup reads
         // are still in flight, so restore() has not run when onSaveInstanceState does.
-        val first = AppLockGate { _, _, _, _, _ -> true }
+        val first = AppLockGate()
         val bundle = fakeBundle()
         first.save(bundle)
 
-        val second = AppLockGate { _, _, _, _, _ -> true }
+        val second = AppLockGate()
         second.restore(bundle, lockAtLaunch = true)
 
         assertTrue("a pre-restore save must fall back to lockAtLaunch", second.locked)
@@ -165,12 +163,12 @@ class AppLockGateTest {
 
     @Test
     fun `save after restore still round-trips the locked state`() {
-        val first = AppLockGate { _, _, _, _, _ -> true }
+        val first = AppLockGate()
         first.restore(savedInstanceState = null, lockAtLaunch = true)
         val bundle = fakeBundle()
         first.save(bundle)
 
-        val second = AppLockGate { _, _, _, _, _ -> true }
+        val second = AppLockGate()
         second.restore(bundle, lockAtLaunch = false)
 
         assertTrue(second.locked)
@@ -179,13 +177,14 @@ class AppLockGateTest {
     @Test
     fun `requestUnlock does nothing when the gate is not locked`() {
         var launches = 0
-        val gate = AppLockGate { _, _, _, _, _ ->
+        val launcher = UnlockPromptLauncher {
             launches++
             true
         }
+        val gate = AppLockGate()
         gate.restore(savedInstanceState = null, lockAtLaunch = false)
 
-        gate.requestUnlock(activity, "Unlock")
+        gate.requestUnlock(launcher, "Unlock")
 
         assertEquals(0, launches)
         assertFalse(gate.promptShowing)
@@ -193,12 +192,12 @@ class AppLockGateTest {
 
     @Test
     fun `stop before restore ignores an unlocked bundle and falls back to lockAtLaunch`() {
-        val first = AppLockGate { _, _, _, _, _ -> true }
+        val first = AppLockGate()
         first.restore(savedInstanceState = null, lockAtLaunch = false)
         val bundle = fakeBundle()
         first.save(bundle) // unlocked, this process's token
 
-        val second = AppLockGate { _, _, _, _, _ -> true }
+        val second = AppLockGate()
         second.onStopped() // Home pressed before startup reached restore()
         second.restore(savedInstanceState = bundle, lockAtLaunch = true)
 
@@ -208,12 +207,12 @@ class AppLockGateTest {
 
     @Test
     fun `without a stop before restore the same-process unlocked bundle is still trusted`() {
-        val first = AppLockGate { _, _, _, _, _ -> true }
+        val first = AppLockGate()
         first.restore(savedInstanceState = null, lockAtLaunch = false)
         val bundle = fakeBundle()
         first.save(bundle, isChangingConfigurations = true)
 
-        val second = AppLockGate { _, _, _, _, _ -> true }
+        val second = AppLockGate()
         second.restore(savedInstanceState = bundle, lockAtLaunch = true)
 
         assertFalse(second.locked)
@@ -221,7 +220,7 @@ class AppLockGateTest {
 
     @Test
     fun `stop after restore relocks`() {
-        val gate = AppLockGate { _, _, _, _, _ -> true }
+        val gate = AppLockGate()
         gate.restore(savedInstanceState = null, lockAtLaunch = false)
         assertFalse(gate.locked)
 
@@ -235,7 +234,6 @@ class AppLockGateTest {
     fun `immediate timeout relocks on stop without waiting for onStarted`() {
         var now = 1_000L
         val gate = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
         )
         gate.restore(savedInstanceState = null, lockAtLaunch = false)
@@ -250,7 +248,6 @@ class AppLockGateTest {
     fun `resume within grace period stays unlocked and clears background timestamp`() {
         var now = 10_000L
         val gate = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
         )
         gate.restore(savedInstanceState = null, lockAtLaunch = false)
@@ -273,7 +270,6 @@ class AppLockGateTest {
     fun `resume at or after timeout expiry relocks immediately on onStarted`() {
         var now = 10_000L
         val gate = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
         )
         gate.restore(savedInstanceState = null, lockAtLaunch = false)
@@ -292,7 +288,6 @@ class AppLockGateTest {
     fun `negative monotonic clock delta fails closed and relocks`() {
         var now = 50_000L
         val gate = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
         )
         gate.restore(savedInstanceState = null, lockAtLaunch = false)
@@ -309,7 +304,6 @@ class AppLockGateTest {
     fun `duplicate onStopped does not extend the grace period`() {
         var now = 10_000L
         val gate = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
         )
         gate.restore(savedInstanceState = null, lockAtLaunch = false)
@@ -332,7 +326,6 @@ class AppLockGateTest {
             putBoolean("fastmask_config_change", true)
         }
         val gate = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { 10_000L },
         )
 
@@ -347,7 +340,6 @@ class AppLockGateTest {
         var now = 10_000L
         val processState = ProcessLockState()
         val first = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -362,7 +354,6 @@ class AppLockGateTest {
         // Reopen below grace period; ON_START may fire before async restore() completes.
         now += 59_999L
         val recreated = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -378,7 +369,6 @@ class AppLockGateTest {
         var now = 10_000L
         val processState = ProcessLockState()
         val first = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -392,7 +382,6 @@ class AppLockGateTest {
 
         now += 60_000L
         val recreated = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -408,7 +397,6 @@ class AppLockGateTest {
         var now = 50_000L
         val processState = ProcessLockState()
         val first = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -420,7 +408,6 @@ class AppLockGateTest {
 
         now = 49_999L
         val recreated = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -435,7 +422,6 @@ class AppLockGateTest {
         var now = 10_000L
         val processState = ProcessLockState()
         val first = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -449,7 +435,6 @@ class AppLockGateTest {
 
         now += 1_000L
         val recreated = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -463,7 +448,6 @@ class AppLockGateTest {
     fun `same-process non-rotation recreation without background marker fails closed`() {
         val processState = ProcessLockState()
         val first = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { 10_000L },
             processState = processState,
         )
@@ -474,7 +458,6 @@ class AppLockGateTest {
         first.save(bundle, isChangingConfigurations = false)
 
         val recreated = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { 10_500L },
             processState = processState,
         )
@@ -489,7 +472,6 @@ class AppLockGateTest {
         var now = 10_000L
         val processState = ProcessLockState()
         val first = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -507,7 +489,6 @@ class AppLockGateTest {
         first.save(bundle, isChangingConfigurations = true)
 
         val rotated = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -522,7 +503,6 @@ class AppLockGateTest {
         var now = 10_000L
         val processState = ProcessLockState()
         val first = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -534,7 +514,6 @@ class AppLockGateTest {
 
         now += 65_000L
         val recreated = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -549,7 +528,6 @@ class AppLockGateTest {
         var now = 10_000L
         val oldProcess = ProcessLockState()
         val first = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = oldProcess,
         )
@@ -562,7 +540,6 @@ class AppLockGateTest {
         // Process killed and relaunched below timeout (10s < 300s).
         now += 10_000L
         val belowTimeoutNewProcess = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = ProcessLockState(),
         )
@@ -573,7 +550,6 @@ class AppLockGateTest {
         // Process killed and relaunched above timeout (350s > 300s).
         now += 340_000L
         val aboveTimeoutNewProcess = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = ProcessLockState(),
         )
@@ -586,23 +562,17 @@ class AppLockGateTest {
     fun `fresh Activity restore does not clear another Activity's background grace marker`() {
         var now = 10_000L
         val processState = ProcessLockState()
-        var unlockA: (() -> Unit)? = null
         val gateA = AppLockGate(
-            launcher = { _, _, onSuccess, _, onFinished ->
-                unlockA = {
-                    onSuccess()
-                    onFinished()
-                }
-                true
-            },
             nowMillis = { now },
             processState = processState,
         )
 
         // A launches locked, user unlocks A, then backgrounds A.
         gateA.restore(savedInstanceState = null, lockAtLaunch = true, timeoutMillis = 60_000L)
-        gateA.consumeAutoPrompt(activity, "Unlock")
-        unlockA?.invoke()
+        gateA.consumeAutoPrompt(UnlockPromptLauncher { true }, "Unlock")
+        gateA.onAuthenticationResult(
+            AuthenticationResult.Success(null, BiometricPrompt.AUTHENTICATION_RESULT_TYPE_BIOMETRIC),
+        )
         gateA.onUnlockAnimationFinished()
         assertFalse(gateA.locked)
 
@@ -612,7 +582,6 @@ class AppLockGateTest {
         // Fresh standard-mode Activity B (e.g. SHARE / PROCESS_TEXT) launches and restores.
         now += 10_000L
         val gateB = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -632,7 +601,6 @@ class AppLockGateTest {
         var now = 10_000L
         val processState = ProcessLockState()
         val gateA = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -642,7 +610,6 @@ class AppLockGateTest {
         // Fresh Activity B launches and finishes while A is still within grace.
         now += 15_000L
         val gateB = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -662,7 +629,6 @@ class AppLockGateTest {
         var now = 10_000L
         val processState = ProcessLockState()
         val gateA = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -671,7 +637,6 @@ class AppLockGateTest {
 
         now += 40_000L
         val gateB = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -694,7 +659,6 @@ class AppLockGateTest {
         var now = 10_000L
         val processState = ProcessLockState()
         val gateA = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -706,7 +670,6 @@ class AppLockGateTest {
         // Fresh Activity B launches in the same process while A is destroyed in background.
         now += 10_000L
         val gateB = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -715,7 +678,6 @@ class AppLockGateTest {
         // Recreating A after grace expiry must lock.
         now += 55_000L // 65s since A stopped
         val recreatedA = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -734,7 +696,6 @@ class AppLockGateTest {
             putBoolean(AppLockGate.KEY_CONFIG_CHANGE, true)
         }
         val gate = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { 10_000L },
             processState = processState,
         )
@@ -750,7 +711,6 @@ class AppLockGateTest {
         var now = 10_000L
         val processState = ProcessLockState()
         val gate = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -782,7 +742,6 @@ class AppLockGateTest {
         var now = 10_000L
         val processState = ProcessLockState()
         val gate = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -797,5 +756,108 @@ class AppLockGateTest {
         assertFalse(gate.checkingResume)
         assertTrue(gate.locked)
         assertTrue(gate.autoPromptPending)
+    }
+
+    @Test
+    fun `configuration change while prompt is showing preserves promptShowing without duplicating launch and clears on reconnected result`() {
+        val processState = ProcessLockState()
+        val first = AppLockGate(processState = processState)
+        first.restore(savedInstanceState = null, lockAtLaunch = true)
+        first.consumeAutoPrompt(UnlockPromptLauncher { true }, "Unlock")
+        assertTrue(first.promptShowing)
+        assertFalse(first.autoPromptPending)
+
+        val bundle = fakeBundle()
+        first.save(bundle, isChangingConfigurations = true)
+
+        val recreated = AppLockGate(processState = processState)
+        recreated.restore(savedInstanceState = bundle, lockAtLaunch = true)
+        assertTrue(recreated.locked)
+        assertTrue(recreated.promptShowing)
+        assertFalse(recreated.autoPromptPending)
+
+        // Re-entry must not launch a duplicate prompt while the surviving one is active.
+        var launches = 0
+        val launcher = UnlockPromptLauncher {
+            launches++
+            true
+        }
+        recreated.consumeAutoPrompt(launcher, "Unlock")
+        recreated.requestUnlock(launcher, "Unlock")
+        assertEquals(0, launches)
+
+        // Reconnected cancel clears promptShowing so the user can tap Unlock again.
+        recreated.onAuthenticationResult(
+            AuthenticationResult.Error(BiometricPrompt.ERROR_USER_CANCELED, "Canceled"),
+        )
+        assertFalse(recreated.promptShowing)
+        assertTrue(recreated.locked)
+
+        recreated.requestUnlock(launcher, "Unlock")
+        assertEquals(1, launches)
+        assertTrue(recreated.promptShowing)
+
+        // Reconnected success unlocks cleanly.
+        recreated.onAuthenticationResult(
+            AuthenticationResult.Success(null, BiometricPrompt.AUTHENTICATION_RESULT_TYPE_BIOMETRIC),
+        )
+        assertFalse(recreated.promptShowing)
+        assertTrue(recreated.unlocked)
+    }
+
+    @Test
+    fun `non-configuration-change destruction while prompt is showing does not leave promptShowing stuck`() {
+        val processState = ProcessLockState()
+        val first = AppLockGate(processState = processState)
+        first.restore(savedInstanceState = null, lockAtLaunch = true)
+        first.consumeAutoPrompt(UnlockPromptLauncher { true }, "Unlock")
+        assertTrue(first.promptShowing)
+
+        val bundle = fakeBundle()
+        first.save(bundle, isChangingConfigurations = false)
+
+        val recreated = AppLockGate(processState = processState)
+        recreated.restore(savedInstanceState = bundle, lockAtLaunch = true)
+        assertTrue(recreated.locked)
+        assertFalse(recreated.promptShowing)
+        assertTrue(recreated.autoPromptPending)
+    }
+
+    @Test
+    fun `stop before restore after rotation with prompt showing does not leave promptShowing stuck`() {
+        val processState = ProcessLockState()
+        val first = AppLockGate(processState = processState)
+        first.restore(savedInstanceState = null, lockAtLaunch = true)
+        first.consumeAutoPrompt(UnlockPromptLauncher { true }, "Unlock")
+        val bundle = fakeBundle()
+        first.save(bundle, isChangingConfigurations = true)
+
+        val recreated = AppLockGate(processState = processState)
+        recreated.onStopped()
+        recreated.restore(savedInstanceState = bundle, lockAtLaunch = true)
+        assertTrue(recreated.locked)
+        assertFalse(recreated.promptShowing)
+        assertTrue(recreated.autoPromptPending)
+    }
+
+    @Test
+    fun `onAuthenticationResult opens gate on unavailable errors without leaving promptShowing stuck`() {
+        val unavailableCodes = listOf(
+            BiometricPrompt.ERROR_NO_BIOMETRICS,
+            BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL,
+            BiometricPrompt.ERROR_HW_NOT_PRESENT,
+        )
+
+        unavailableCodes.forEach { code ->
+            val gate = AppLockGate()
+            gate.restore(savedInstanceState = null, lockAtLaunch = true)
+            gate.consumeAutoPrompt(UnlockPromptLauncher { true }, "Unlock")
+            assertTrue(gate.promptShowing)
+
+            gate.onAuthenticationResult(AuthenticationResult.Error(code, "Unavailable"))
+            assertFalse("promptShowing must clear for code $code", gate.promptShowing)
+            assertFalse("locked must clear for unavailable code $code", gate.locked)
+            assertFalse("unlocked must stay false (no success haptic) for code $code", gate.unlocked)
+        }
     }
 }

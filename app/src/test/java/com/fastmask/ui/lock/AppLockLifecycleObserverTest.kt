@@ -1,6 +1,8 @@
 package com.fastmask.ui.lock
 
 import android.os.Bundle
+import androidx.biometric.AuthenticationResult
+import androidx.biometric.BiometricPrompt
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -53,15 +55,7 @@ class AppLockLifecycleObserverTest {
 
             // Activity A: unlocked with stale Compose-collected FIVE_MINUTES timeout.
             val ownerA = FakeLifecycleOwner()
-            var unlockA: (() -> Unit)? = null
             val gateA = AppLockGate(
-                launcher = { _, _, onSuccess, _, onFinished ->
-                    unlockA = {
-                        onSuccess()
-                        onFinished()
-                    }
-                    true
-                },
                 nowMillis = { now },
                 processState = processState,
             )
@@ -89,8 +83,10 @@ class AppLockLifecycleObserverTest {
             ownerA.registry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
 
             // User unlocks A.
-            gateA.consumeAutoPrompt(mockk(relaxed = true), "Unlock")
-            unlockA?.invoke()
+            gateA.consumeAutoPrompt(UnlockPromptLauncher { true }, "Unlock")
+            gateA.onAuthenticationResult(
+                AuthenticationResult.Success(null, BiometricPrompt.AUTHENTICATION_RESULT_TYPE_BIOMETRIC),
+            )
             gateA.onUnlockAnimationFinished()
             assertFalse(gateA.locked)
 
@@ -103,7 +99,6 @@ class AppLockLifecycleObserverTest {
             now += 10_000L
             val ownerB = FakeLifecycleOwner()
             val gateB = AppLockGate(
-                launcher = { _, _, _, _, _ -> true },
                 nowMillis = { now },
                 processState = processState,
             )
@@ -163,7 +158,6 @@ class AppLockLifecycleObserverTest {
 
             val ownerA = FakeLifecycleOwner()
             val gateA = AppLockGate(
-                launcher = { _, _, _, _, _ -> true },
                 nowMillis = { now },
                 processState = processState,
             )
@@ -210,7 +204,6 @@ class AppLockLifecycleObserverTest {
 
             val ownerA = FakeLifecycleOwner()
             val gateA = AppLockGate(
-                launcher = { _, _, _, _, _ -> true },
                 nowMillis = { now },
                 processState = processState,
             )
@@ -249,7 +242,6 @@ class AppLockLifecycleObserverTest {
         val processState = ProcessLockState()
         val owner = FakeLifecycleOwner()
         val gate = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -285,7 +277,6 @@ class AppLockLifecycleObserverTest {
         val processState = ProcessLockState()
         val owner = FakeLifecycleOwner()
         val gate = AppLockGate(
-            launcher = { _, _, _, _, _ -> true },
             nowMillis = { now },
             processState = processState,
         )
@@ -334,7 +325,6 @@ class AppLockLifecycleObserverTest {
             val processState = ProcessLockState()
             val ownerA = FakeLifecycleOwner()
             val gateA = AppLockGate(
-                launcher = { _, _, _, _, _ -> true },
                 nowMillis = { now },
                 processState = processState,
             )
@@ -370,7 +360,6 @@ class AppLockLifecycleObserverTest {
 
             // Recreated Activity restores with authoritative IMMEDIATE timeout -> must lock!
             val recreatedA = AppLockGate(
-                launcher = { _, _, _, _, _ -> true },
                 nowMillis = { now },
                 processState = processState,
             )

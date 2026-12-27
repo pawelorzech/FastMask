@@ -71,6 +71,7 @@ import com.fastmask.ui.components.ConfirmDialog
 import com.fastmask.ui.lock.AppLockGate
 import com.fastmask.ui.lock.AppLockLifecycleObserver
 import com.fastmask.ui.lock.LockScreen
+import com.fastmask.ui.lock.rememberUnlockPromptLauncher
 import com.fastmask.ui.navigation.FastMaskNavHost
 import com.fastmask.ui.navigation.PendingShare
 import com.fastmask.ui.navigation.RoutePendingQuickMask
@@ -381,20 +382,29 @@ class MainActivity : AppCompatActivity() {
                         ) { displayState ->
                             when (displayState) {
                                 LockDisplayState.LOCKED -> {
+                                    val unlockPromptTitle = stringResource(R.string.app_lock_prompt_title)
+                                    val unlockPromptLauncher = rememberUnlockPromptLauncher(lockGate)
                                     LockScreen(
-                                        onUnlockClick = ::requestUnlock,
+                                        onUnlockClick = {
+                                            lockGate.requestUnlock(unlockPromptLauncher, unlockPromptTitle)
+                                        },
                                         promptActive = lockGate.promptShowing,
                                         unlocked = lockGate.unlocked || !isLocked,
                                         confirmHaptic = lockGate.unlocked,
                                         onUnlockedAnimationFinished = lockGate::onUnlockAnimationFinished,
                                     )
                                     val lifecycleOwner = LocalLifecycleOwner.current
-                                    LaunchedEffect(lifecycleOwner, lockGate.autoPromptPending) {
+                                    LaunchedEffect(
+                                        lifecycleOwner,
+                                        lockGate.autoPromptPending,
+                                        unlockPromptLauncher,
+                                        unlockPromptTitle,
+                                    ) {
                                         if (!lockGate.autoPromptPending) return@LaunchedEffect
                                         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                                             lockGate.consumeAutoPrompt(
-                                                this@MainActivity,
-                                                getString(R.string.app_lock_prompt_title),
+                                                launcher = unlockPromptLauncher,
+                                                title = unlockPromptTitle,
                                             )
                                         }
                                     }
@@ -537,8 +547,6 @@ class MainActivity : AppCompatActivity() {
             ),
         )
     }
-
-    private fun requestUnlock() = lockGate.requestUnlock(this, getString(R.string.app_lock_prompt_title))
 
     private fun shouldShowNotificationRationale(
         signedIn: Boolean,

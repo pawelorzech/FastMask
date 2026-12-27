@@ -2,21 +2,15 @@ package com.fastmask.ui.lock
 
 import android.os.Bundle
 import android.os.SystemClock
+import androidx.biometric.AuthenticationResult
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.fragment.app.FragmentActivity
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
-internal fun interface UnlockPromptLauncher {
-    fun show(
-        activity: FragmentActivity,
-        title: String,
-        onSuccess: () -> Unit,
-        onUnavailable: () -> Unit,
-        onFinished: () -> Unit,
-    ): Boolean
+fun interface UnlockPromptLauncher {
+    fun launch(title: String): Boolean
 }
 
 internal class ProcessLockState(
@@ -51,17 +45,13 @@ internal class ProcessLockState(
 }
 
 class AppLockGate internal constructor(
-    private val launcher: UnlockPromptLauncher,
     private val nowMillis: () -> Long = { SystemClock.elapsedRealtime() },
     private val processState: ProcessLockState = defaultProcessState,
 ) {
-    internal constructor(launcher: UnlockPromptLauncher) : this(
-        launcher = launcher,
+    constructor() : this(
         nowMillis = { SystemClock.elapsedRealtime() },
         processState = defaultProcessState,
     )
-
-    constructor() : this(UnlockPromptLauncher(::showUnlockPrompt))
 
     var locked by mutableStateOf(false)
         private set
@@ -130,12 +120,14 @@ class AppLockGate internal constructor(
                 processState.clearMarker(savedInstanceId)
             }
             locked = lockAtLaunch
+            promptShowing = false
             autoPromptPending = locked
             return
         }
 
         if (savedInstanceId == null) {
             locked = savedInstanceState.getBoolean(KEY_LOCKED, lockAtLaunch) || lockAtLaunch
+            promptShowing = false
             autoPromptPending = locked
             return
         }
@@ -145,6 +137,7 @@ class AppLockGate internal constructor(
 
         val savedLocked = savedInstanceState.getBoolean(KEY_LOCKED, lockAtLaunch)
         val isConfigChange = savedInstanceState.getBoolean(KEY_CONFIG_CHANGE, false)
+        val savedPromptShowing = savedInstanceState.getBoolean(KEY_PROMPT_SHOWING, false)
 
         val canStayUnlocked = when (marker) {
             is ProcessLockState.BackgroundMarker.Backgrounded -> !isExpired(marker.atMillis, timeoutMillis)
@@ -153,7 +146,11 @@ class AppLockGate internal constructor(
         }
 
         locked = if (canStayUnlocked) savedLocked else (savedLocked || lockAtLaunch)
-        autoPromptPending = locked
+        // A prompt launched via rememberAuthenticationLauncher survives configuration changes
+        // and reconnects to this gate's callback; keep promptShowing true without re-arming
+        // autoPromptPending so we neither duplicate nor cancel the in-flight prompt.
+        promptShowing = locked && isConfigChange && marker == null && savedPromptShowing
+        autoPromptPending = locked && !promptShowing
     }
 
     fun save(outState: Bundle, isChangingConfigurations: Boolean = false) {
@@ -163,9 +160,11 @@ class AppLockGate internal constructor(
         // lockAtLaunch.
         if (!restored) return
         // Rotating during the unlock success animation must not re-lock the user.
-        outState.putBoolean(KEY_LOCKED, locked && !unlocked)
+        val effectiveLocked = locked && !unlocked
+        outState.putBoolean(KEY_LOCKED, effectiveLocked)
         outState.putString(KEY_PROCESS_TOKEN, processState.processToken)
         outState.putBoolean(KEY_CONFIG_CHANGE, isChangingConfigurations)
+        outState.putBoolean(KEY_PROMPT_SHOWING, isChangingConfigurations && effectiveLocked && promptShowing)
         outState.putString(KEY_INSTANCE_ID, instanceId)
     }
 
@@ -279,33 +278,44 @@ class AppLockGate internal constructor(
         }
     }
 
-    fun requestUnlock(activity: FragmentActivity, title: String) {
+    fun requestUnlock(launcher: UnlockPromptLauncher, title: String) {
         if (!locked || promptShowing || unlocked) return
-        launchPrompt(activity, title)
+        launchPrompt(launcher, title)
     }
 
-    fun consumeAutoPrompt(activity: FragmentActivity, title: String) {
+    fun consumeAutoPrompt(launcher: UnlockPromptLauncher, title: String) {
         if (!autoPromptPending || !locked || unlocked || promptShowing) return
-        launchPrompt(activity, title)
+        launchPrompt(launcher, title)
     }
 
-    private fun launchPrompt(activity: FragmentActivity, title: String) {
-        promptShowing = true
-        val launched = launcher.show(
-            activity = activity,
-            title = title,
-            onSuccess = {
-                processState.clearMarker(instanceId)
-                unlocked = true
-            },
-            // The device can no longer authenticate at all (screen lock
-            // removed): open rather than brick, as on a device without a lock.
-            onUnavailable = {
-                processState.clearMarker(instanceId)
-                locked = false
-            },
-            onFinished = { promptShowing = false },
+    fun onAuthenticationResult(result: AuthenticationResult) {
+        handleUnlockAuthResult(
+            result = result,
+            onSuccess = ::onAuthenticationSuccess,
+            onUnavailable = ::onAuthenticationUnavailable,
+            onFinished = ::onAuthenticationFinished,
         )
+    }
+
+    internal fun onAuthenticationSuccess() {
+        processState.clearMarker(instanceId)
+        unlocked = true
+    }
+
+    // The device can no longer authenticate at all (screen lock
+    // removed): open rather than brick, as on a device without a lock.
+    internal fun onAuthenticationUnavailable() {
+        processState.clearMarker(instanceId)
+        locked = false
+    }
+
+    internal fun onAuthenticationFinished() {
+        promptShowing = false
+    }
+
+    private fun launchPrompt(launcher: UnlockPromptLauncher, title: String) {
+        promptShowing = true
+        val launched = launcher.launch(title)
         if (launched) {
             autoPromptPending = false
         }
@@ -328,6 +338,7 @@ class AppLockGate internal constructor(
         const val KEY_LOCKED = "fastmask_locked"
         const val KEY_PROCESS_TOKEN = "fastmask_process_token"
         const val KEY_CONFIG_CHANGE = "fastmask_config_change"
+        const val KEY_PROMPT_SHOWING = "fastmask_prompt_showing"
         const val KEY_INSTANCE_ID = "fastmask_lock_instance_id"
 
         val defaultProcessState = ProcessLockState()
