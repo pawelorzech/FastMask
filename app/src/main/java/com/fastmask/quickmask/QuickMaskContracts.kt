@@ -9,6 +9,7 @@ import android.os.Build
 import com.fastmask.MainActivity
 import com.fastmask.core.PersistedTokenStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.security.SecureRandom
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -145,13 +146,35 @@ internal val QUICK_MASK_LABEL_PENDING_FLAGS: Int
 internal const val EXTRA_QUICK_MASK_ID: String = "quick_mask_id"
 internal const val EXTRA_QUICK_MASK_COPIED: String = "com.fastmask.extra.QUICK_MASK_COPIED"
 internal const val EXTRA_QUICK_MASK_GENERATION: String = "com.fastmask.extra.QUICK_MASK_GENERATION"
+internal const val EXTRA_QUICK_MASK_PROCESS_NONCE: String = "com.fastmask.extra.QUICK_MASK_PROCESS_NONCE"
 internal const val KEY_QUICK_MASK_LABEL_TEXT: String = "com.fastmask.extra.QUICK_MASK_LABEL_TEXT"
+
+/**
+ * Process-scoped random nonce paired with [EXTRA_QUICK_MASK_GENERATION] on
+ * background Undo/Label PendingIntents. Because `SessionRepositoryImpl`'s
+ * generation counter is process-local and resets to `0` after process death,
+ * requiring a matching process nonce ensures a persisted PendingIntent from an
+ * earlier process (e.g. Account A at generation 0 -> switch to B -> process
+ * death -> B at generation 0) always fails closed.
+ */
+internal object QuickMaskProcessSession {
+    val nonce: String = generateProcessNonce()
+
+    internal fun generateProcessNonce(): String {
+        val bytes = ByteArray(16)
+        SecureRandom().nextBytes(bytes)
+        return bytes.joinToString(separator = "") { "%02x".format(it) }
+    }
+}
 
 internal fun extractAccountGeneration(intent: Intent): Long? {
     if (!intent.hasExtra(EXTRA_QUICK_MASK_GENERATION)) return null
     val generation = intent.getLongExtra(EXTRA_QUICK_MASK_GENERATION, -1L)
     return generation.takeIf { it >= 0L }
 }
+
+internal fun extractProcessNonce(intent: Intent): String? =
+    intent.getStringExtra(EXTRA_QUICK_MASK_PROCESS_NONCE)?.takeIf { it.isNotBlank() }
 
 internal const val EXTRA_PENDING_ACTION: String = "com.fastmask.extra.PENDING_ACTION"
 internal const val EXTRA_QUICK_MASK_NONCE: String = "com.fastmask.extra.QUICK_MASK_NONCE"
@@ -401,6 +424,7 @@ internal fun createLabelPendingIntent(
     maskId: String,
     copied: Boolean,
     accountGeneration: Long = 0L,
+    processNonce: String = QuickMaskProcessSession.nonce,
 ): PendingIntent =
     PendingIntent.getBroadcast(
         context,
@@ -410,25 +434,28 @@ internal fun createLabelPendingIntent(
                 Uri.Builder()
                     .scheme("fastmask")
                     .authority("quickmask-label")
+                    .appendPath(processNonce)
                     .appendPath(accountGeneration.toString())
                     .appendPath(maskId)
                     .build(),
             )
             .putExtra(EXTRA_QUICK_MASK_ID, maskId)
             .putExtra(EXTRA_QUICK_MASK_COPIED, copied)
-            .putExtra(EXTRA_QUICK_MASK_GENERATION, accountGeneration),
+            .putExtra(EXTRA_QUICK_MASK_GENERATION, accountGeneration)
+            .putExtra(EXTRA_QUICK_MASK_PROCESS_NONCE, processNonce),
         QUICK_MASK_LABEL_PENDING_FLAGS,
     )
 
 /**
- * The mask id and account generation are also encoded in the data URI:
- * Intent.filterEquals ignores extras, so without it two masks' Undo intents
- * would be the same PendingIntent whenever their request codes happen to match.
+ * The mask id, process nonce, and account generation are also encoded in the
+ * data URI: Intent.filterEquals ignores extras, so without them two masks' Undo
+ * intents would be the same PendingIntent whenever their request codes match.
  */
 internal fun createUndoPendingIntent(
     context: Context,
     maskId: String,
     accountGeneration: Long = 0L,
+    processNonce: String = QuickMaskProcessSession.nonce,
 ): PendingIntent =
     PendingIntent.getBroadcast(
         context,
@@ -438,12 +465,14 @@ internal fun createUndoPendingIntent(
                 Uri.Builder()
                     .scheme("fastmask")
                     .authority("quickmask-undo")
+                    .appendPath(processNonce)
                     .appendPath(accountGeneration.toString())
                     .appendPath(maskId)
                     .build(),
             )
             .putExtra(EXTRA_QUICK_MASK_ID, maskId)
-            .putExtra(EXTRA_QUICK_MASK_GENERATION, accountGeneration),
+            .putExtra(EXTRA_QUICK_MASK_GENERATION, accountGeneration)
+            .putExtra(EXTRA_QUICK_MASK_PROCESS_NONCE, processNonce),
         QUICK_MASK_PENDING_FLAGS,
     )
 

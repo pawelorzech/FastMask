@@ -132,6 +132,7 @@ class FakeMaskedEmailRepository(
     var lastBatchUpdates: Map<String, UpdateMaskedEmailParams>? = null
     var lastBatchArchiveIds: List<String>? = null
     var lastCreateParams: CreateMaskedEmailParams? = null
+    var lastCreateExpectedGeneration: Long? = null
     var lastGetSingleId: String? = null
     var batchResult: Result<BatchMutationResult>? = null
     var batchDestroyResult: Result<BatchMutationResult>? = null
@@ -173,9 +174,16 @@ class FakeMaskedEmailRepository(
         return Result.success(emails.find { it.id == id })
     }
 
-    override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> {
+    override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> =
+        createMaskedEmail(params, expectedGeneration = null)
+
+    override suspend fun createMaskedEmail(
+        params: CreateMaskedEmailParams,
+        expectedGeneration: Long?,
+    ): Result<MaskedEmail> {
         createCalls++
         lastCreateParams = params
+        lastCreateExpectedGeneration = expectedGeneration
         beforeCreate?.invoke()
         (createFailure ?: failure)?.let { return Result.failure(it) }
         val created = mask(

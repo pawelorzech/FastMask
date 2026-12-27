@@ -43,30 +43,53 @@ enum class FailureRecovery { RETRY, SIGN_IN, OPEN_APP }
 private const val UNDO_TIMEOUT_MS = 10 * 60 * 1000L
 
 @Singleton
-class QuickMaskNotifier @Inject constructor(
-    @param:ApplicationContext private val context: Context,
+class QuickMaskNotifier internal constructor(
+    private val context: Context,
     private val nonceStore: QuickMaskNonceStore,
+    private val processNonce: String = QuickMaskProcessSession.nonce,
 ) : QuickMaskNotificationCleaner {
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        nonceStore: QuickMaskNonceStore,
+    ) : this(
+        context = context,
+        nonceStore = nonceStore,
+        processNonce = QuickMaskProcessSession.nonce,
+    )
+
     internal constructor(
         context: Context,
-    ) : this(context = context, nonceStore = QuickMaskHandoffNonces)
+    ) : this(
+        context = context,
+        nonceStore = QuickMaskHandoffNonces,
+        processNonce = QuickMaskProcessSession.nonce,
+    )
 
     // Posted from the runner's IO scope and from Main; the stale-channel cleanup is idempotent, so a benign double run is fine.
     @Volatile
     private var channelReady = false
 
-    private val activeCreatedIdsLock = Any()
-    private val activeCreatedNotificationIds = mutableSetOf<Int>()
+    private data class CreatedNotificationOwner(
+        val accountGeneration: Long,
+        val processNonce: String,
+    )
 
-    private fun trackCreatedNotificationId(notificationId: Int) {
+    private val activeCreatedIdsLock = Any()
+    private val activeCreatedNotifications = mutableMapOf<Int, CreatedNotificationOwner>()
+
+    private fun trackCreatedNotification(notificationId: Int, accountGeneration: Long) {
         synchronized(activeCreatedIdsLock) {
-            activeCreatedNotificationIds.add(notificationId)
+            activeCreatedNotifications[notificationId] = CreatedNotificationOwner(
+                accountGeneration = accountGeneration,
+                processNonce = processNonce,
+            )
         }
     }
 
     private fun untrackCreatedNotificationId(notificationId: Int) {
         synchronized(activeCreatedIdsLock) {
-            activeCreatedNotificationIds.remove(notificationId)
+            activeCreatedNotifications.remove(notificationId)
         }
     }
 
@@ -94,7 +117,7 @@ class QuickMaskNotifier @Inject constructor(
         val title = context.getString(R.string.quick_mask_created_title)
         val body = if (copied) context.getString(R.string.quick_mask_created_body) else null
         val notificationId = createdNotificationId(id)
-        trackCreatedNotificationId(notificationId)
+        trackCreatedNotification(notificationId, accountGeneration)
         val posted = postOrToast(notificationId, fallbackMessage = body ?: title) {
             val openPendingIntent = createOpenDetailPendingIntent(context, id, nonceStore.issue())
             val builder = notification(title = title, text = body, contentIntent = openPendingIntent)
@@ -114,7 +137,12 @@ class QuickMaskNotifier @Inject constructor(
                 builder.addAction(
                     R.drawable.ic_quick_mask,
                     context.getString(R.string.quick_mask_undo),
-                    createUndoPendingIntent(context, id, accountGeneration),
+                    createUndoPendingIntent(
+                        context = context,
+                        maskId = id,
+                        accountGeneration = accountGeneration,
+                        processNonce = processNonce,
+                    ),
                 )
             }
             builder.build()
@@ -150,7 +178,7 @@ class QuickMaskNotifier @Inject constructor(
             },
         )
         val notificationId = createdNotificationId(id)
-        trackCreatedNotificationId(notificationId)
+        trackCreatedNotification(notificationId, accountGeneration)
         val posted = postOrToast(notificationId, fallbackMessage = body) {
             val openPendingIntent = createOpenDetailPendingIntent(context, id, nonceStore.issue())
             val builder = notification(title = title, text = body, contentIntent = openPendingIntent)
@@ -170,7 +198,12 @@ class QuickMaskNotifier @Inject constructor(
                 builder.addAction(
                     R.drawable.ic_quick_mask,
                     context.getString(R.string.quick_mask_undo),
-                    createUndoPendingIntent(context, id, accountGeneration),
+                    createUndoPendingIntent(
+                        context = context,
+                        maskId = id,
+                        accountGeneration = accountGeneration,
+                        processNonce = processNonce,
+                    ),
                 )
             }
             builder.build()
@@ -191,7 +224,13 @@ class QuickMaskNotifier @Inject constructor(
         return NotificationCompat.Action.Builder(
             R.drawable.ic_quick_mask,
             context.getString(R.string.quick_mask_label),
-            createLabelPendingIntent(context, id, copied, accountGeneration),
+            createLabelPendingIntent(
+                context = context,
+                maskId = id,
+                copied = copied,
+                accountGeneration = accountGeneration,
+                processNonce = processNonce,
+            ),
         )
             .addRemoteInput(remoteInput)
             .setAllowGeneratedReplies(false)
@@ -289,6 +328,35 @@ class QuickMaskNotifier @Inject constructor(
     }
 
     /**
+     * Dismisses [maskId]'s notification only if it is currently owned by the exact
+     * ([accountGeneration], [processNonce]) pair. Prevents a stale broadcast from
+     * dismissing a newer account's notification when mask IDs (or hashes) recycle.
+     */
+    internal fun cancelCreatedIfOwned(
+        maskId: String,
+        accountGeneration: Long,
+        processNonce: String,
+    ): Boolean {
+        val notificationId = createdNotificationId(maskId)
+        val expectedOwner = CreatedNotificationOwner(
+            accountGeneration = accountGeneration,
+            processNonce = processNonce,
+        )
+        val owned = synchronized(activeCreatedIdsLock) {
+            if (activeCreatedNotifications[notificationId] == expectedOwner) {
+                activeCreatedNotifications.remove(notificationId)
+                true
+            } else {
+                false
+            }
+        }
+        if (owned) {
+            NotificationManagerCompat.from(context).cancel(notificationId)
+        }
+        return owned
+    }
+
+    /**
      * Dismisses all active Quick Mask notifications (tracked per-mask notifications,
      * fixed progress/failure/undo-result slots, and any active notifications on Quick
      * Mask channels or created-id range that survived a process restart).
@@ -296,8 +364,8 @@ class QuickMaskNotifier @Inject constructor(
     override fun cancelAll() {
         val compatManager = NotificationManagerCompat.from(context)
         val trackedIds = synchronized(activeCreatedIdsLock) {
-            val snapshot = activeCreatedNotificationIds.toList()
-            activeCreatedNotificationIds.clear()
+            val snapshot = activeCreatedNotifications.keys.toList()
+            activeCreatedNotifications.clear()
             snapshot
         }
         trackedIds.forEach { compatManager.cancel(it) }

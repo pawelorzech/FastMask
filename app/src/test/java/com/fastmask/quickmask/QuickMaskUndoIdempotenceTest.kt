@@ -276,32 +276,56 @@ class QuickMaskUndoIdempotenceTest {
     }
 
     @Test
-    fun `undo receiver forwards generation extra and rejects pre-upgrade intent without generation`() {
+    fun `undo receiver forwards generation and process nonce and rejects legacy or stale-process intents without cancelling`() {
         val mockRunner = mockk<QuickMaskRunner>(relaxed = true)
         val completedJob = Job().apply { complete() }
-        every { mockRunner.undo(any(), any()) } returns completedJob
+        every { mockRunner.processNonce } returns "proc-current"
+        every { mockRunner.undo(any(), any(), any()) } returns completedJob
 
         val validIntent = mockk<Intent> {
             every { getStringExtra(EXTRA_QUICK_MASK_ID) } returns "mask-9"
             every { hasExtra(EXTRA_QUICK_MASK_GENERATION) } returns true
             every { getLongExtra(EXTRA_QUICK_MASK_GENERATION, -1L) } returns 5L
+            every { getStringExtra(EXTRA_QUICK_MASK_PROCESS_NONCE) } returns "proc-current"
         }
         var finished = false
         assertTrue(QuickMaskUndoReceiver.dispatch(validIntent, mockRunner) { finished = true })
         assertTrue(finished)
-        verify(exactly = 1) { mockRunner.undo(id = "mask-9", expectedGeneration = 5L) }
+        verify(exactly = 1) {
+            mockRunner.undo(
+                id = "mask-9",
+                expectedGeneration = 5L,
+                expectedProcessNonce = "proc-current",
+            )
+        }
 
         val legacyIntent = mockk<Intent> {
             every { getStringExtra(EXTRA_QUICK_MASK_ID) } returns "mask-legacy"
             every { hasExtra(EXTRA_QUICK_MASK_GENERATION) } returns false
+            every { getStringExtra(EXTRA_QUICK_MASK_PROCESS_NONCE) } returns null
         }
         assertFalse(QuickMaskUndoReceiver.dispatch(legacyIntent, mockRunner) {})
-        verify(exactly = 1) { mockRunner.cancelStaleNotification("mask-legacy") }
-        verify(exactly = 0) { mockRunner.undo(id = "mask-legacy", expectedGeneration = any()) }
+        verify(exactly = 0) { mockRunner.undo(id = "mask-legacy", expectedGeneration = any(), expectedProcessNonce = any()) }
+
+        // Old PendingIntent from a prior process with generation 0 colliding with new process's generation 0.
+        val priorProcessIntent = mockk<Intent> {
+            every { getStringExtra(EXTRA_QUICK_MASK_ID) } returns "mask-9"
+            every { hasExtra(EXTRA_QUICK_MASK_GENERATION) } returns true
+            every { getLongExtra(EXTRA_QUICK_MASK_GENERATION, -1L) } returns 0L
+            every { getStringExtra(EXTRA_QUICK_MASK_PROCESS_NONCE) } returns "proc-dead"
+        }
+        assertFalse(QuickMaskUndoReceiver.dispatch(priorProcessIntent, mockRunner) {})
+        verify(exactly = 0) {
+            mockRunner.undo(
+                id = "mask-9",
+                expectedGeneration = 0L,
+                expectedProcessNonce = "proc-dead",
+            )
+        }
     }
 
     @Test
-    fun `stale account generation undo cancels notification without destroying or posting undo result`() = runTest {
+    fun `stale account generation undo does not blindly cancel recycled mask notification or destroy`() = runTest {
         val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
         val genA = sessionRepo.accountGeneration
         assertTrue(sessionRepo.signIn("token-account-b").isSuccess)
@@ -312,12 +336,118 @@ class QuickMaskUndoIdempotenceTest {
             dispatcher = mainDispatcherRule.dispatcher,
             sessionRepository = sessionRepo,
             appLockSetting = FakeAppLockSetting(enabled = false),
+            processNonce = "proc-1",
         )
 
-        runner.undo(id = "m1", expectedGeneration = genA)
+        runner.undo(id = "m1", expectedGeneration = genA, expectedProcessNonce = "proc-1")
         advanceUntilIdle()
 
-        verify(exactly = 1) { notifier.cancelCreated("m1") }
+        verify(exactly = 0) { notifier.cancelCreated("m1") }
+        verify(exactly = 1) { notifier.cancelCreatedIfOwned("m1", genA, "proc-1") }
+        coVerify(exactly = 0) { creator.undo(any(), any()) }
+        verify(exactly = 0) { notifier.showUndoResult(any()) }
+    }
+
+    @Test
+    fun `account switch between creation completion and delivery suppresses clipboard copy and notification`() = runTest {
+        val clipboard = mockk<ClipboardManager>(relaxed = true)
+        val context = mockk<Context>(relaxed = true) {
+            every { getSystemService(Context.CLIPBOARD_SERVICE) } returns clipboard
+        }
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val genA = sessionRepo.accountGeneration
+        coEvery { creator.create() } coAnswers {
+            // Account A -> B switch happens right as creation completes, before deliverCreated runs.
+            assertTrue(sessionRepo.signIn("token-account-b").isSuccess)
+            QuickMaskResult.Created(id = "m-from-a", email = "a@fastmail.com", accountGeneration = genA)
+        }
+        mockkStatic(ClipData::class)
+        try {
+            every { ClipData.newPlainText(any(), any()) } returns mockk<ClipData>(relaxed = true)
+            val runner = QuickMaskRunner(
+                context = context,
+                quickMaskCreator = creator,
+                notifier = notifier,
+                dispatcher = mainDispatcherRule.dispatcher,
+                sessionRepository = sessionRepo,
+                appLockSetting = FakeAppLockSetting(enabled = false),
+            )
+
+            runner.createFromTile { true }
+            advanceUntilIdle()
+
+            verify(exactly = 0) { clipboard.setPrimaryClip(any()) }
+            verify(exactly = 0) { notifier.showCreated(any(), any(), any(), any()) }
+        } finally {
+            unmockkStatic(ClipData::class)
+        }
+    }
+
+    @Test
+    fun `account switch during deliverCreated app lock read suppresses clipboard copy and notification`() = runTest {
+        val clipboard = mockk<ClipboardManager>(relaxed = true)
+        val context = mockk<Context>(relaxed = true) {
+            every { getSystemService(Context.CLIPBOARD_SERVICE) } returns clipboard
+        }
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val genA = sessionRepo.accountGeneration
+        coEvery { creator.create() } returns QuickMaskResult.Created(
+            id = "m-from-a",
+            email = "a@fastmail.com",
+            accountGeneration = genA,
+        )
+        val switchingLock = object : com.fastmask.domain.repository.AppLockSetting by FakeAppLockSetting(enabled = false) {
+            override suspend fun isAppLockEnabled(): Boolean {
+                // Account A -> B switch lands while deliverCreated reads App Lock.
+                assertTrue(sessionRepo.signIn("token-account-b").isSuccess)
+                return false
+            }
+        }
+        mockkStatic(ClipData::class)
+        try {
+            every { ClipData.newPlainText(any(), any()) } returns mockk<ClipData>(relaxed = true)
+            val runner = QuickMaskRunner(
+                context = context,
+                quickMaskCreator = creator,
+                notifier = notifier,
+                dispatcher = mainDispatcherRule.dispatcher,
+                sessionRepository = sessionRepo,
+                appLockSetting = switchingLock,
+            )
+
+            runner.createFromTile { true }
+            advanceUntilIdle()
+
+            verify(exactly = 0) { clipboard.setPrimaryClip(any()) }
+            verify(exactly = 0) { notifier.showCreated(any(), any(), any(), any()) }
+        } finally {
+            unmockkStatic(ClipData::class)
+        }
+    }
+
+    @Test
+    fun `runner undo rejects old process nonce even when generation 0 collides after process death`() = runTest {
+        val sessionRepoAfterRestart = FakeSessionRepository(initial = Session.ACCOUNT)
+        // Fresh process starts at accountGeneration == 0L for Account B.
+        val runnerAfterRestart = QuickMaskRunner(
+            context = mockk<Context>(relaxed = true),
+            quickMaskCreator = creator,
+            notifier = notifier,
+            dispatcher = mainDispatcherRule.dispatcher,
+            sessionRepository = sessionRepoAfterRestart,
+            appLockSetting = FakeAppLockSetting(enabled = false),
+            processNonce = "proc-after-restart",
+        )
+
+        runnerAfterRestart.undo(
+            id = "m1",
+            expectedGeneration = 0L,
+            expectedProcessNonce = "proc-before-death",
+        )
+        advanceUntilIdle()
+
+        verify(exactly = 0) { notifier.cancelCreated(any()) }
+        verify(exactly = 0) { notifier.cancelCreatedIfOwned(any(), any(), any()) }
         coVerify(exactly = 0) { creator.undo(any(), any()) }
         verify(exactly = 0) { notifier.showUndoResult(any()) }
     }

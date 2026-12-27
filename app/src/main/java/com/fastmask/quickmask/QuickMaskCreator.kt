@@ -1,6 +1,7 @@
 package com.fastmask.quickmask
 
 import com.fastmask.core.runSuspendCatching
+import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.Session
@@ -66,8 +67,15 @@ class QuickMaskCreator @Inject constructor(
     }
 
     private suspend fun createMask(accountGeneration: Long): QuickMaskResult {
+        val stillCurrent = sessionRepository.withCurrentAccount(accountGeneration) { Unit } != null
+        if (!stillCurrent) {
+            return QuickMaskResult.Failed(cause = StaleAccountException())
+        }
         val params = CreateMaskedEmailParams(state = EmailState.ENABLED)
-        return maskedEmailRepository.createMaskedEmail(params).fold(
+        return maskedEmailRepository.createMaskedEmail(
+            params = params,
+            expectedGeneration = accountGeneration,
+        ).fold(
             onSuccess = { mask ->
                 QuickMaskResult.Created(
                     id = mask.id,

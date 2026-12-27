@@ -2,6 +2,7 @@ package com.fastmask.quickmask
 
 import com.fastmask.R
 import com.fastmask.core.ErrorMessages
+import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.EmailState
 import com.fastmask.testutil.FakeAppLockSetting
@@ -205,6 +206,48 @@ class QuickMaskCreatorTest {
         assertTrue(quickMask.undo("mask-b", expectedGeneration = sessionRepo.accountGeneration))
         assertEquals(1, repo.destroyCalls)
         assertEquals("mask-b", repo.lastDestroyId)
+    }
+
+    @Test
+    fun `account switch during app lock check fails closed without minting a mask in the new account`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val switchingLock = object : com.fastmask.domain.repository.AppLockSetting by FakeAppLockSetting(enabled = false) {
+            override suspend fun isAppLockEnabled(): Boolean {
+                // Account A -> Account B switch lands while App Lock check is suspended.
+                assertTrue(sessionRepo.signIn("token-account-b").isSuccess)
+                return false
+            }
+        }
+        val quickMask = QuickMaskCreator(
+            sessionRepository = sessionRepo,
+            appLockSetting = switchingLock,
+            maskedEmailRepository = repo,
+        )
+
+        val result = quickMask.create()
+
+        assertTrue("expected Failed(StaleAccountException), got $result", result is QuickMaskResult.Failed)
+        assertTrue((result as QuickMaskResult.Failed).cause is StaleAccountException)
+        assertEquals(0, repo.createCalls)
+    }
+
+    @Test
+    fun `create passes snapshotted accountGeneration to repository`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        assertTrue(sessionRepo.signIn("token-account-a").isSuccess)
+        val genA = sessionRepo.accountGeneration
+        val quickMask = QuickMaskCreator(
+            sessionRepository = sessionRepo,
+            appLockSetting = FakeAppLockSetting(enabled = false),
+            maskedEmailRepository = repo,
+        )
+
+        val result = quickMask.create() as QuickMaskResult.Created
+
+        assertEquals(genA, result.accountGeneration)
+        assertEquals(genA, repo.lastCreateExpectedGeneration)
     }
 
     // --- post-unlock creation -----------------------------------------------

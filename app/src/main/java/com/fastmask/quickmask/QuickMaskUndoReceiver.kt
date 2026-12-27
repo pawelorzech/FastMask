@@ -44,13 +44,14 @@ class QuickMaskUndoReceiver : BroadcastReceiver() {
         ): Boolean {
             val id = intent.getStringExtra(EXTRA_QUICK_MASK_ID)?.takeIf { it.isNotBlank() }
                 ?: return false
-            val generation = extractAccountGeneration(intent)
-            if (generation == null) {
-                runner.cancelStaleNotification(id)
-                return false
-            }
-            runner.undo(id = id, expectedGeneration = generation)
-                .invokeOnCompletion { onComplete() }
+            val generation = extractAccountGeneration(intent) ?: return false
+            val processNonce = extractProcessNonce(intent) ?: return false
+            if (processNonce != runner.processNonce) return false
+            runner.undo(
+                id = id,
+                expectedGeneration = generation,
+                expectedProcessNonce = processNonce,
+            ).invokeOnCompletion { onComplete() }
             return true
         }
     }

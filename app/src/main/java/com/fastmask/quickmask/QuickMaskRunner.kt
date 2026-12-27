@@ -12,6 +12,7 @@ import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.core.IoDispatcher
 import com.fastmask.domain.error.AuthRejectedException
+import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.NotificationPromptSetting
@@ -77,6 +78,7 @@ class QuickMaskRunner internal constructor(
     private val sdkInt: Int = Build.VERSION.SDK_INT,
     private val sessionRepository: SessionRepository? = null,
     private val appLockSetting: AppLockSetting? = null,
+    internal val processNonce: String = QuickMaskProcessSession.nonce,
 ) {
     @Inject
     constructor(
@@ -98,6 +100,7 @@ class QuickMaskRunner internal constructor(
         sdkInt = Build.VERSION.SDK_INT,
         sessionRepository = sessionRepository,
         appLockSetting = appLockSetting,
+        processNonce = QuickMaskProcessSession.nonce,
     )
 
     /**
@@ -140,12 +143,17 @@ class QuickMaskRunner internal constructor(
      * broadcasts would run `destroy` twice for one id; the second comes back
      * `notFound`, is reported as a failure and overwrites the truthful "Undone".
      */
-    private val undoneLock = Any()
-    private val undoneIds = LinkedHashMap<String, Unit>(64)
+    private data class UndoneKey(
+        val id: String,
+        val accountGeneration: Long?,
+    )
 
-    private fun latchUndoneLocked(id: String): Boolean {
-        if (undoneIds.containsKey(id)) return false
-        undoneIds[id] = Unit
+    private val undoneLock = Any()
+    private val undoneIds = LinkedHashMap<UndoneKey, Unit>(64)
+
+    private fun latchUndoneLocked(key: UndoneKey): Boolean {
+        if (undoneIds.containsKey(key)) return false
+        undoneIds[key] = Unit
         if (undoneIds.size > UNDONE_LATCH_LIMIT) {
             val eldest = undoneIds.keys.iterator()
             eldest.next()
@@ -154,19 +162,19 @@ class QuickMaskRunner internal constructor(
         return true
     }
 
-    private fun unlatchUndone(id: String) {
-        synchronized(undoneLock) { undoneIds.remove(id) }
+    private fun unlatchUndone(key: UndoneKey) {
+        synchronized(undoneLock) { undoneIds.remove(key) }
     }
 
-    private fun cancelIfUndone(id: String): Boolean = synchronized(undoneLock) {
-        if (!undoneIds.containsKey(id)) return false
+    private fun cancelIfUndone(id: String, key: UndoneKey): Boolean = synchronized(undoneLock) {
+        if (!undoneIds.containsKey(key)) return false
         notifier.cancelCreated(id)
         true
     }
 
-    private inline fun publishCreatedIfNotUndone(id: String, publish: () -> Unit) {
+    private inline fun publishCreatedIfNotUndone(id: String, key: UndoneKey, publish: () -> Unit) {
         synchronized(undoneLock) {
-            if (undoneIds.containsKey(id)) {
+            if (undoneIds.containsKey(key)) {
                 notifier.cancelCreated(id)
             } else {
                 publish()
@@ -272,7 +280,11 @@ class QuickMaskRunner internal constructor(
                         val nonce = nonceStore.issue()
                         handOffToApp(handOff, AppHandOffTarget.CreateMask(nonce))
                     }
-                    is QuickMaskResult.Failed -> notifyFailure(result.cause)
+                    is QuickMaskResult.Failed -> {
+                        if (result.cause !is StaleAccountException) {
+                            notifyFailure(result.cause)
+                        }
+                    }
                 }
             } finally {
                 clearProgress()
@@ -292,12 +304,18 @@ class QuickMaskRunner internal constructor(
 
                 when (result) {
                     is QuickMaskResult.Created -> {
-                        deliverCreated(result)
-                        _postUnlockState.value = QuickMaskPostUnlockState.Created(
-                            id = result.id,
-                            email = result.email,
-                            deliveryId = nextPostUnlockDeliveryId.incrementAndGet(),
-                        )
+                        if (deliverCreated(result)) {
+                            _postUnlockState.value = QuickMaskPostUnlockState.Created(
+                                id = result.id,
+                                email = result.email,
+                                deliveryId = nextPostUnlockDeliveryId.incrementAndGet(),
+                            )
+                        } else {
+                            _postUnlockState.compareAndSet(
+                                QuickMaskPostUnlockState.Creating,
+                                QuickMaskPostUnlockState.Idle,
+                            )
+                        }
                         settled = true
                     }
                     QuickMaskResult.NotSignedIn,
@@ -310,11 +328,18 @@ class QuickMaskRunner internal constructor(
                         settled = true
                     }
                     is QuickMaskResult.Failed -> {
-                        val messageRes = notifyFailure(result.cause)
-                        _postUnlockState.value = QuickMaskPostUnlockState.Failed(
-                            messageRes = messageRes,
-                            deliveryId = nextPostUnlockDeliveryId.incrementAndGet(),
-                        )
+                        if (result.cause is StaleAccountException) {
+                            _postUnlockState.compareAndSet(
+                                QuickMaskPostUnlockState.Creating,
+                                QuickMaskPostUnlockState.Idle,
+                            )
+                        } else {
+                            val messageRes = notifyFailure(result.cause)
+                            _postUnlockState.value = QuickMaskPostUnlockState.Failed(
+                                messageRes = messageRes,
+                                deliveryId = nextPostUnlockDeliveryId.incrementAndGet(),
+                            )
+                        }
                         settled = true
                     }
                 }
@@ -349,35 +374,35 @@ class QuickMaskRunner internal constructor(
         return runQueued
     }
 
-    private suspend fun deliverCreated(result: QuickMaskResult.Created) {
-        // Run clipboard access on Main and guard it: some OEM
-        // ClipboardManager implementations construct a Handler on
-        // the calling thread's Looper, and a clipboard failure
-        // after the mask is already live on Fastmail must never
-        // suppress showCreated() (with its Undo button) or report
-        // a false creation error.
-        val copied = withContext(Dispatchers.Main) {
-            copyToClipboard(context, result.email)
-        }
-        if (!isCurrentAccount(result.accountGeneration)) {
-            return
-        }
+    private suspend fun deliverCreated(result: QuickMaskResult.Created): Boolean {
         val allowBackgroundActions = !isAppLockEnabledFailClosed()
-        val posted = notifier.showCreated(
-            id = result.id,
-            copied = copied,
-            accountGeneration = result.accountGeneration,
-            allowBackgroundActions = allowBackgroundActions,
-        )
+        var posted = false
+        val delivered = runIfCurrentAccount(result.accountGeneration) {
+            // Run clipboard access on Main and guard it: some OEM
+            // ClipboardManager implementations construct a Handler on
+            // the calling thread's Looper, and a clipboard failure
+            // after the mask is already live on Fastmail must never
+            // suppress showCreated() (with its Undo button) or report
+            // a false creation error.
+            val copied = withContext(Dispatchers.Main) {
+                copyToClipboard(context, result.email)
+            }
+            posted = notifier.showCreated(
+                id = result.id,
+                copied = copied,
+                accountGeneration = result.accountGeneration,
+                allowBackgroundActions = allowBackgroundActions,
+            )
+        }
+        if (!delivered) {
+            return false
+        }
         if (!posted && sdkInt >= QuickMaskPolicy.NOTIFICATION_PERMISSION_SDK) {
             notificationPromptSetting?.let { setting ->
                 runSuspendCatching { setting.setQuickMaskUsed(true) }
             }
         }
-    }
-
-    internal fun cancelStaleNotification(id: String) {
-        notifier.cancelCreated(id)
+        return true
     }
 
     /**
@@ -385,39 +410,72 @@ class QuickMaskRunner internal constructor(
      * finishes its `BroadcastReceiver.goAsync` result from it, so the process keeps
      * a live component and the delete is not racing the low-memory killer.
      */
-    fun undo(id: String, expectedGeneration: Long? = null): Job {
-        val newlyLatched = synchronized(undoneLock) {
-            // Dismiss FIRST and atomically with the latch so a concurrent label
-            // publication on the IO dispatcher can never resurrect the notification.
-            notifier.cancelCreated(id)
-            latchUndoneLocked(id)
-        }
-        if (!newlyLatched) {
+    fun undo(
+        id: String,
+        expectedGeneration: Long? = null,
+        expectedProcessNonce: String? = null,
+    ): Job {
+        if (expectedProcessNonce != null && expectedProcessNonce != processNonce) {
             return Job().apply { complete() }
         }
+        val key = UndoneKey(id = id, accountGeneration = expectedGeneration)
+        if (expectedGeneration == null) {
+            val newlyLatched = synchronized(undoneLock) {
+                // Dismiss FIRST and atomically with the latch so a concurrent label
+                // publication on the IO dispatcher can never resurrect the notification.
+                notifier.cancelCreated(id)
+                latchUndoneLocked(key)
+            }
+            if (!newlyLatched) {
+                return Job().apply { complete() }
+            }
+            return scope.launch {
+                executeUndo(id = id, key = key, expectedGeneration = null)
+            }
+        }
         return scope.launch {
-            if (!isCurrentAccount(expectedGeneration)) {
-                unlatchUndone(id)
+            var newlyLatched = false
+            val isCurrent = runIfCurrentAccount(expectedGeneration) {
+                newlyLatched = synchronized(undoneLock) {
+                    notifier.cancelCreated(id)
+                    latchUndoneLocked(key)
+                }
+            }
+            if (!isCurrent) {
+                if (expectedProcessNonce != null) {
+                    notifier.cancelCreatedIfOwned(id, expectedGeneration, expectedProcessNonce)
+                }
                 return@launch
             }
-            val outcome = try {
-                withTimeout(QuickMaskUndoReceiver.UNDO_TIMEOUT_MS) {
-                    if (quickMaskCreator.undo(id, expectedGeneration)) UndoOutcome.DONE else UndoOutcome.FAILED
-                }
-            } catch (_: TimeoutCancellationException) {
-                // The request may still have reached the server.
-                UndoOutcome.UNCONFIRMED
-            } catch (cancellation: CancellationException) {
-                unlatchUndone(id)
-                throw cancellation
-            } catch (throwable: Throwable) {
-                if (BuildConfig.DEBUG) Log.w(TAG, "undo failed", throwable)
-                UndoOutcome.FAILED
+            if (!newlyLatched) {
+                return@launch
             }
-            if (outcome != UndoOutcome.DONE) unlatchUndone(id)
-            if (isCurrentAccount(expectedGeneration)) {
-                notifier.showUndoResult(outcome)
+            executeUndo(id = id, key = key, expectedGeneration = expectedGeneration)
+        }
+    }
+
+    private suspend fun executeUndo(
+        id: String,
+        key: UndoneKey,
+        expectedGeneration: Long?,
+    ) {
+        val outcome = try {
+            withTimeout(QuickMaskUndoReceiver.UNDO_TIMEOUT_MS) {
+                if (quickMaskCreator.undo(id, expectedGeneration)) UndoOutcome.DONE else UndoOutcome.FAILED
             }
+        } catch (_: TimeoutCancellationException) {
+            // The request may still have reached the server.
+            UndoOutcome.UNCONFIRMED
+        } catch (cancellation: CancellationException) {
+            unlatchUndone(key)
+            throw cancellation
+        } catch (throwable: Throwable) {
+            if (BuildConfig.DEBUG) Log.w(TAG, "undo failed", throwable)
+            UndoOutcome.FAILED
+        }
+        if (outcome != UndoOutcome.DONE) unlatchUndone(key)
+        runIfCurrentAccount(expectedGeneration) {
+            notifier.showUndoResult(outcome)
         }
     }
 
@@ -431,33 +489,56 @@ class QuickMaskRunner internal constructor(
         rawInput: CharSequence?,
         copied: Boolean,
         expectedGeneration: Long? = null,
+        expectedProcessNonce: String? = null,
     ): Job {
-        if (cancelIfUndone(id)) {
+        if (expectedProcessNonce != null && expectedProcessNonce != processNonce) {
+            return Job().apply { complete() }
+        }
+        val key = UndoneKey(id = id, accountGeneration = expectedGeneration)
+        if (expectedGeneration == null && cancelIfUndone(id, key)) {
             return Job().apply { complete() }
         }
         return scope.launch {
             if (!isCurrentAccount(expectedGeneration)) {
-                notifier.cancelCreated(id)
+                if (expectedGeneration != null && expectedProcessNonce != null) {
+                    notifier.cancelCreatedIfOwned(id, expectedGeneration, expectedProcessNonce)
+                }
                 return@launch
+            }
+            if (expectedGeneration != null) {
+                var alreadyUndone = false
+                val stillCurrent = runIfCurrentAccount(expectedGeneration) {
+                    alreadyUndone = cancelIfUndone(id, key)
+                }
+                if (!stillCurrent) {
+                    if (expectedProcessNonce != null) {
+                        notifier.cancelCreatedIfOwned(id, expectedGeneration, expectedProcessNonce)
+                    }
+                    return@launch
+                }
+                if (alreadyUndone) {
+                    return@launch
+                }
             }
             val parsed = QuickMaskLabelParser.parse(rawInput)
             if (parsed == null) {
                 val allowBackgroundActions = !isAppLockEnabledFailClosed()
-                if (!isCurrentAccount(expectedGeneration)) {
-                    notifier.cancelCreated(id)
-                    return@launch
+                val published = runIfCurrentAccount(expectedGeneration) {
+                    publishCreatedIfNotUndone(id, key) {
+                        notifier.showCreated(
+                            id = id,
+                            copied = copied,
+                            accountGeneration = expectedGeneration ?: 0L,
+                            allowBackgroundActions = allowBackgroundActions,
+                        )
+                    }
                 }
-                publishCreatedIfNotUndone(id) {
-                    notifier.showCreated(
-                        id = id,
-                        copied = copied,
-                        accountGeneration = expectedGeneration ?: 0L,
-                        allowBackgroundActions = allowBackgroundActions,
-                    )
+                if (!published && expectedGeneration != null && expectedProcessNonce != null) {
+                    notifier.cancelCreatedIfOwned(id, expectedGeneration, expectedProcessNonce)
                 }
                 return@launch
             }
-            if (cancelIfUndone(id)) {
+            if (expectedGeneration == null && cancelIfUndone(id, key)) {
                 return@launch
             }
             val outcome = try {
@@ -477,18 +558,19 @@ class QuickMaskRunner internal constructor(
                 LabelOutcome.FAILED
             }
             val allowBackgroundActions = !isAppLockEnabledFailClosed()
-            if (!isCurrentAccount(expectedGeneration)) {
-                notifier.cancelCreated(id)
-                return@launch
+            val published = runIfCurrentAccount(expectedGeneration) {
+                publishCreatedIfNotUndone(id, key) {
+                    notifier.showLabelResult(
+                        id = id,
+                        outcome = outcome,
+                        copied = copied,
+                        accountGeneration = expectedGeneration ?: 0L,
+                        allowBackgroundActions = allowBackgroundActions,
+                    )
+                }
             }
-            publishCreatedIfNotUndone(id) {
-                notifier.showLabelResult(
-                    id = id,
-                    outcome = outcome,
-                    copied = copied,
-                    accountGeneration = expectedGeneration ?: 0L,
-                    allowBackgroundActions = allowBackgroundActions,
-                )
+            if (!published && expectedGeneration != null && expectedProcessNonce != null) {
+                notifier.cancelCreatedIfOwned(id, expectedGeneration, expectedProcessNonce)
             }
         }
     }
@@ -503,6 +585,20 @@ class QuickMaskRunner internal constructor(
         val repo = sessionRepository ?: return true
         val snapshot = runSuspendCatching { repo.currentSnapshot() }.getOrNull() ?: return false
         return snapshot.session == Session.ACCOUNT && snapshot.accountGeneration == expectedGeneration
+    }
+
+    private suspend fun runIfCurrentAccount(
+        expectedGeneration: Long?,
+        action: suspend () -> Unit,
+    ): Boolean {
+        val repo = sessionRepository
+        if (expectedGeneration == null || repo == null) {
+            action()
+            return true
+        }
+        return runSuspendCatching {
+            repo.runIfCurrentAccount(expectedGeneration, action)
+        }.getOrDefault(false)
     }
 
     private suspend fun handOffToApp(handOff: AppHandOff, target: AppHandOffTarget) {

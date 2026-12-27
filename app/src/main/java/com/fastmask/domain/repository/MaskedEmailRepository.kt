@@ -77,6 +77,15 @@ interface MaskedEmailRepository {
     suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail>
 
     /**
+     * Generation-bound variant of [createMaskedEmail] that rejects execution if the active
+     * session generation changed before dispatch or before response commit.
+     */
+    suspend fun createMaskedEmail(
+        params: CreateMaskedEmailParams,
+        expectedGeneration: Long?,
+    ): Result<MaskedEmail> = createMaskedEmail(params)
+
+    /**
      * @return `Result.success(mask)` with the server-confirmed mask from the batched
      *   `MaskedEmail/set` + `MaskedEmail/get` request, or `Result.success(null)` if the
      *   mutation succeeded on the server but the batched read-back was unavailable.

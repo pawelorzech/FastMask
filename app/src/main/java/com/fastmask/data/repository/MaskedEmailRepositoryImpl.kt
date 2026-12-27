@@ -246,8 +246,17 @@ class MaskedEmailRepositoryImpl @Inject constructor(
     private fun cacheOwner(token: String): String =
         sessionRepository.accountOwnerFor(token) ?: token.sha256Hex()
 
-    override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> {
-        val targetGeneration = sessionRepository.accountGeneration
+    override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> =
+        createMaskedEmail(params, expectedGeneration = null)
+
+    override suspend fun createMaskedEmail(
+        params: CreateMaskedEmailParams,
+        expectedGeneration: Long?,
+    ): Result<MaskedEmail> {
+        val targetGeneration = expectedGeneration ?: sessionRepository.accountGeneration
+        if (expectedGeneration != null && sessionRepository.accountGeneration != expectedGeneration) {
+            return Result.failure(StaleAccountException())
+        }
         val acceptedToken = tokenStorage.getToken()
             ?: return Result.failure(IllegalStateException("Not authenticated"))
         val acceptedOwner = cacheOwner(acceptedToken)
