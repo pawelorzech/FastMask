@@ -592,4 +592,30 @@ class MaskRowActionsUiTest {
         composeRule.onNodeWithText(openDetailsLabel).assertIsDisplayed().performClick()
         assertEquals(2, openedCount)
     }
+
+    @Test
+    fun overflowSelectStartsMultiSelectWithoutLongPress() {
+        val email = mask("quiet.harbor942@fastmail.com", state = EmailState.ENABLED)
+        var selected: MaskedEmail? = null
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = Instant.now().epochSecond,
+                    highlighted = false,
+                    rowTapAction = RowTapAction.COPY_EMAIL,
+                    onOpen = {},
+                    onCopy = { true },
+                    onLongClick = { selected = it },
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(string(R.string.list_more_actions)).performClick()
+        composeRule.onNodeWithText(string(R.string.list_selection_select)).assertIsDisplayed().performClick()
+        assertEquals(email, selected)
+    }
 }

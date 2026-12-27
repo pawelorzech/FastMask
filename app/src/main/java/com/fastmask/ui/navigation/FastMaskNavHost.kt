@@ -71,9 +71,8 @@ internal fun NavController.openMaskHygieneFromSettings() {
     }
     if (listEntry != null) {
         listEntry.savedStateHandle.postPendingHygieneAudit()
-        if (!popBackStack(NavRoutes.EMAIL_LIST, inclusive = false)) {
-            popBackStack()
-        }
+        // No fallback pop: on a second tap the list is already on top and popping it would leave a blank screen.
+        popBackStack(NavRoutes.EMAIL_LIST, inclusive = false)
     } else {
         popBackStack()
     }
