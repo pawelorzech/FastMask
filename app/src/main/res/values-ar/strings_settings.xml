@@ -8,6 +8,8 @@
     <string name="settings_about_section">حول</string>
     <string name="settings_quick_access_section">الوصول السريع</string>
     <string name="settings_quick_access_demo_note">تتطلب الأقنعة السريعة حساب Fastmail حقيقيًا. سجّل الدخول لتثبيت الاختصارات وتفعيل إشعارات التراجع.</string>
+    <string name="settings_quick_access_pin_title">إضافة المربعات والاختصارات والأداة</string>
+    <string name="settings_quick_access_pin_description">ثبّت مربعات الإعدادات السريعة أو اختصارات الشاشة الرئيسية أو أداة</string>
     <string name="settings_quick_access_tile_title">مربع الإعدادات السريعة</string>
     <string name="settings_quick_access_tile_description">أضف «قناع جديد» إلى الإعدادات السريعة للإنشاء بنقرة واحدة</string>
     <string name="settings_quick_access_tile_manual_summary">أضف «قناع جديد» من لوحة تعديل الإعدادات السريعة</string>
@@ -19,8 +21,6 @@
     <string name="settings_quick_access_shortcut_manual_summary">المس أيقونة FastMask مطولًا لسحب «قناع جديد» إلى الشاشة الرئيسية</string>
     <string name="settings_quick_access_shortcut_manual_instructions">المشغّل لديك لا يدعم التثبيت بنقرة واحدة. المس أيقونة تطبيق FastMask مطولًا، ثم اسحب «قناع جديد» إلى شاشتك الرئيسية.</string>
     <string name="settings_quick_access_shortcut_requested">الاختصار جاهز لوضعه على شاشتك الرئيسية</string>
-    <string name="settings_quick_access_share_title">المشاركة إلى FastMask</string>
-    <string name="settings_quick_access_share_description">شارك أي رابط من متصفحك إلى FastMask لتعبئة النطاق تلقائيًا</string>
     <string name="settings_licenses_title">تراخيص المصدر المفتوح</string>
     <string name="settings_licenses_description">الخطوط والأيقونات المستخدمة في FastMask</string>
     <string name="settings_row_actions_section">إجراءات الصف</string>

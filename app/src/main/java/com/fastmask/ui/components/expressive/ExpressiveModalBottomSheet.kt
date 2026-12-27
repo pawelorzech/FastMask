@@ -59,6 +59,7 @@ fun ExpressiveModalBottomSheet(
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     dismissEnabled: Boolean = true,
+    skipPartiallyExpanded: Boolean = false,
     containerColor: Color = MaterialTheme.colorScheme.surface,
     onHidden: (() -> Unit)? = null,
     content: @Composable ExpressiveModalBottomSheetScope.() -> Unit,
@@ -89,7 +90,12 @@ fun ExpressiveModalBottomSheet(
     var hiddenNotified by remember { mutableStateOf(false) }
 
     val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
+        SheetValue.Hidden,
+        if (skipPartiallyExpanded) {
+            setOf(SheetValue.Hidden, SheetValue.Expanded)
+        } else {
+            setOf(SheetValue.Hidden, SheetValue.PartiallyExpanded, SheetValue.Expanded)
+        },
         confirmValueChange = { target ->
             target != SheetValue.Hidden || currentDismissEnabled || allowProgrammaticHide
         },

@@ -8,6 +8,8 @@
     <string name="settings_about_section">À propos</string>
     <string name="settings_quick_access_section">Accès rapide</string>
     <string name="settings_quick_access_demo_note">Les masques rapides nécessitent un vrai compte Fastmail. Connectez-vous pour épingler des raccourcis et activer les notifications d\'annulation.</string>
+    <string name="settings_quick_access_pin_title">Ajouter des tuiles, raccourcis et widget</string>
+    <string name="settings_quick_access_pin_description">Épinglez des tuiles de Paramètres rapides, des raccourcis ou un widget sur l\'écran d\'accueil</string>
     <string name="settings_quick_access_tile_title">Tuile Paramètres rapides</string>
     <string name="settings_quick_access_tile_description">Ajoutez Nouveau masque aux Paramètres rapides pour créer en un geste</string>
     <string name="settings_quick_access_tile_manual_summary">Ajoutez Nouveau masque depuis le panneau d\'édition des Paramètres rapides</string>
@@ -19,8 +21,6 @@
     <string name="settings_quick_access_shortcut_manual_summary">Appuyez longuement sur l\'icône FastMask pour glisser Nouveau masque sur l\'écran d\'accueil</string>
     <string name="settings_quick_access_shortcut_manual_instructions">Votre lanceur ne prend pas en charge l\'épinglage en un geste. Appuyez longuement sur l\'icône de l\'application FastMask, puis faites glisser Nouveau masque sur votre écran d\'accueil.</string>
     <string name="settings_quick_access_shortcut_requested">Raccourci prêt à être placé sur votre écran d\'accueil</string>
-    <string name="settings_quick_access_share_title">Partager vers FastMask</string>
-    <string name="settings_quick_access_share_description">Partagez un lien depuis votre navigateur vers FastMask pour préremplir le domaine</string>
     <string name="settings_licenses_title">Licences open source</string>
     <string name="settings_licenses_description">Polices et icônes utilisées dans FastMask</string>
     <string name="settings_row_actions_section">Actions de ligne</string>

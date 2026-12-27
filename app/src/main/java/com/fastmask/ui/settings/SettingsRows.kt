@@ -130,24 +130,6 @@ internal fun SettingsRow(
     )
 }
 
-@Composable
-internal fun SettingsInfoRow(
-    index: Int,
-    count: Int,
-    label: String,
-    supporting: String,
-    leading: @Composable () -> Unit,
-) {
-    SegmentedRow(
-        index = index,
-        count = count,
-        onClick = null,
-        leading = leading,
-        supporting = { Text(supporting) },
-        headline = { Text(label) },
-    )
-}
-
 /**
  * A clickable row plus an independently-clickable Switch gives TalkBack two focus targets
  * for one setting, so the Switch itself is purely visual (`onCheckedChange = null`).

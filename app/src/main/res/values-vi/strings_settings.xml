@@ -8,6 +8,8 @@
     <string name="settings_about_section">Giới thiệu</string>
     <string name="settings_quick_access_section">Truy cập nhanh</string>
     <string name="settings_quick_access_demo_note">Tạo mặt nạ nhanh cần tài khoản Fastmail thật. Đăng nhập để ghim lối tắt và bật thông báo Hoàn tác.</string>
+    <string name="settings_quick_access_pin_title">Thêm ô, lối tắt &amp; tiện ích</string>
+    <string name="settings_quick_access_pin_description">Ghim ô Cài đặt nhanh, lối tắt màn hình chính hoặc tiện ích</string>
     <string name="settings_quick_access_tile_title">Ô Cài đặt nhanh</string>
     <string name="settings_quick_access_tile_description">Thêm Mặt nạ mới vào Cài đặt nhanh để tạo chỉ với một chạm</string>
     <string name="settings_quick_access_tile_manual_summary">Thêm Mặt nạ mới từ bảng chỉnh sửa Cài đặt nhanh của bạn</string>
@@ -19,8 +21,6 @@
     <string name="settings_quick_access_shortcut_manual_summary">Chạm và giữ biểu tượng FastMask để kéo Mặt nạ mới ra màn hình chính</string>
     <string name="settings_quick_access_shortcut_manual_instructions">Trình khởi chạy của bạn không hỗ trợ ghim bằng một chạm. Chạm và giữ biểu tượng ứng dụng FastMask, sau đó kéo Mặt nạ mới ra màn hình chính.</string>
     <string name="settings_quick_access_shortcut_requested">Lối tắt đã sẵn sàng để đặt lên màn hình chính</string>
-    <string name="settings_quick_access_share_title">Chia sẻ tới FastMask</string>
-    <string name="settings_quick_access_share_description">Chia sẻ bất kỳ liên kết nào từ trình duyệt tới FastMask để điền sẵn tên miền</string>
     <string name="settings_licenses_title">Giấy phép mã nguồn mở</string>
     <string name="settings_licenses_description">Phông chữ và biểu tượng dùng trong FastMask</string>
     <string name="settings_row_actions_section">Thao tác hàng</string>

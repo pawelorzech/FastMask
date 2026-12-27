@@ -6,9 +6,11 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -202,7 +204,9 @@ class SettingsQuickMaskNotificationsUiTest {
     @Test
     fun showsQuickAccessSectionWithAllEntryPointsAndTriggersPinCallbacks() {
         var tileClicks = 0
+        var customTileClicks = 0
         var shortcutClicks = 0
+        var customShortcutClicks = 0
         var widgetClicks = 0
         composeRule.setContent {
             FastMaskTheme {
@@ -217,7 +221,9 @@ class SettingsQuickMaskNotificationsUiTest {
                     onAction = { action ->
                         when (action) {
                             is SettingsAction.AddQuickSettingsTile -> tileClicks++
+                            is SettingsAction.AddCustomMaskTile -> customTileClicks++
                             is SettingsAction.PinShortcut -> shortcutClicks++
+                            is SettingsAction.PinCustomMaskShortcut -> customShortcutClicks++
                             is SettingsAction.PinWidget -> widgetClicks++
                             else -> Unit
                         }
@@ -227,21 +233,75 @@ class SettingsQuickMaskNotificationsUiTest {
         }
 
         val section = composeRule.activity.getString(R.string.settings_quick_access_section)
+        val pinTitle = composeRule.activity.getString(R.string.settings_quick_access_pin_title)
+        val pinDescription = composeRule.activity.getString(R.string.settings_quick_access_pin_description)
+        val widgetAddressesTitle = composeRule.activity.getString(R.string.settings_widget_addresses_title)
         val tileTitle = composeRule.activity.getString(R.string.settings_quick_access_tile_title)
+        val tileDescription = composeRule.activity.getString(R.string.settings_quick_access_tile_description)
+        val customTileTitle = composeRule.activity.getString(R.string.settings_quick_access_custom_tile_title)
+        val customTileDescription = composeRule.activity.getString(R.string.settings_quick_access_custom_tile_description)
         val shortcutTitle = composeRule.activity.getString(R.string.settings_quick_access_shortcut_title)
+        val shortcutDescription = composeRule.activity.getString(R.string.settings_quick_access_shortcut_description)
+        val customShortcutTitle = composeRule.activity.getString(R.string.settings_quick_access_custom_shortcut_title)
+        val customShortcutDescription = composeRule.activity.getString(R.string.settings_quick_access_custom_shortcut_description)
         val widgetTitle = composeRule.activity.getString(R.string.settings_quick_access_widget_title)
-        val shareTitle = composeRule.activity.getString(R.string.settings_quick_access_share_title)
+        val widgetDescription = composeRule.activity.getString(R.string.settings_quick_access_widget_description)
         val notificationsTitle = composeRule.activity.getString(R.string.settings_notifications_title)
 
         composeRule.onNodeWithText(section).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(tileTitle).performScrollTo().assertIsDisplayed().performClick()
-        composeRule.onNodeWithText(shortcutTitle).performScrollTo().assertIsDisplayed().performClick()
-        composeRule.onNodeWithText(widgetTitle).performScrollTo().assertIsDisplayed().performClick()
-        composeRule.onNodeWithText(shareTitle).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(pinTitle).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(pinDescription).assertIsDisplayed()
+        composeRule.onNodeWithText(widgetAddressesTitle).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(notificationsTitle).performScrollTo().assertIsDisplayed()
 
+        // Individual pinning items stay out of the main Settings scroll column until the sheet opens.
+        composeRule.onNodeWithText(tileTitle).assertDoesNotExist()
+        composeRule.onNodeWithText(customTileTitle).assertDoesNotExist()
+        composeRule.onNodeWithText(shortcutTitle).assertDoesNotExist()
+        composeRule.onNodeWithText(customShortcutTitle).assertDoesNotExist()
+        composeRule.onNodeWithText(widgetTitle).assertDoesNotExist()
+
+        fun openPinningSheet() {
+            composeRule.onAllNodesWithText(pinTitle).onFirst().performScrollTo().performClick()
+            composeRule.waitForIdle()
+        }
+
+        openPinningSheet()
+        composeRule.onNodeWithText(tileTitle).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(tileDescription).assertIsDisplayed()
+        composeRule.onNodeWithText(customTileTitle).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(customTileDescription).assertIsDisplayed()
+        composeRule.onNodeWithText(shortcutTitle).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(shortcutDescription).assertIsDisplayed()
+        composeRule.onNodeWithText(customShortcutTitle).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(customShortcutDescription).assertIsDisplayed()
+        composeRule.onNodeWithText(widgetTitle).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(widgetDescription).assertIsDisplayed()
+
+        composeRule.onNodeWithText(tileTitle).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(tileTitle).assertDoesNotExist()
+
+        openPinningSheet()
+        composeRule.onNodeWithText(customTileTitle).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        openPinningSheet()
+        composeRule.onNodeWithText(shortcutTitle).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        openPinningSheet()
+        composeRule.onNodeWithText(customShortcutTitle).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        openPinningSheet()
+        composeRule.onNodeWithText(widgetTitle).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
         assertEquals(1, tileClicks)
+        assertEquals(1, customTileClicks)
         assertEquals(1, shortcutClicks)
+        assertEquals(1, customShortcutClicks)
         assertEquals(1, widgetClicks)
     }
 
@@ -286,25 +346,97 @@ class SettingsQuickMaskNotificationsUiTest {
             }
         }
 
+        val pinTitle = composeRule.activity.getString(R.string.settings_quick_access_pin_title)
         val tileTitle = composeRule.activity.getString(R.string.settings_quick_access_tile_title)
+        val tileSummary = composeRule.activity.getString(R.string.settings_quick_access_tile_manual_summary)
         val tileInstructions = composeRule.activity.getString(R.string.settings_quick_access_tile_manual_instructions)
+        val customTileTitle = composeRule.activity.getString(R.string.settings_quick_access_custom_tile_title)
+        val customTileSummary = composeRule.activity.getString(R.string.settings_quick_access_custom_tile_manual_summary)
+        val customTileInstructions = composeRule.activity.getString(R.string.settings_quick_access_custom_tile_manual_instructions)
         val shortcutTitle = composeRule.activity.getString(R.string.settings_quick_access_shortcut_title)
+        val shortcutSummary = composeRule.activity.getString(R.string.settings_quick_access_shortcut_manual_summary)
         val shortcutInstructions = composeRule.activity.getString(R.string.settings_quick_access_shortcut_manual_instructions)
+        val customShortcutTitle = composeRule.activity.getString(R.string.settings_quick_access_custom_shortcut_title)
+        val customShortcutSummary = composeRule.activity.getString(R.string.settings_quick_access_custom_shortcut_manual_summary)
+        val customShortcutInstructions = composeRule.activity.getString(R.string.settings_quick_access_custom_shortcut_manual_instructions)
         val widgetTitle = composeRule.activity.getString(R.string.settings_quick_access_widget_title)
+        val widgetSummary = composeRule.activity.getString(R.string.settings_quick_access_widget_manual_summary)
         val widgetInstructions = composeRule.activity.getString(R.string.settings_quick_access_widget_manual_instructions)
         val ok = composeRule.activity.getString(R.string.action_ok)
 
+        fun openPinningSheet() {
+            composeRule.onAllNodesWithText(pinTitle).onFirst().performScrollTo().performClick()
+            composeRule.waitForIdle()
+        }
+
+        openPinningSheet()
+        composeRule.onNodeWithText(tileSummary).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(customTileSummary).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(shortcutSummary).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(customShortcutSummary).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(widgetSummary).performScrollTo().assertIsDisplayed()
+
         composeRule.onNodeWithText(tileTitle).performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText(tileInstructions).assertIsDisplayed()
         composeRule.onNodeWithText(ok).performClick()
 
+        openPinningSheet()
+        composeRule.onNodeWithText(customTileTitle).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(customTileInstructions).assertIsDisplayed()
+        composeRule.onNodeWithText(ok).performClick()
+
+        openPinningSheet()
         composeRule.onNodeWithText(shortcutTitle).performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText(shortcutInstructions).assertIsDisplayed()
         composeRule.onNodeWithText(ok).performClick()
 
+        openPinningSheet()
+        composeRule.onNodeWithText(customShortcutTitle).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(customShortcutInstructions).assertIsDisplayed()
+        composeRule.onNodeWithText(ok).performClick()
+
+        openPinningSheet()
         composeRule.onNodeWithText(widgetTitle).performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText(widgetInstructions).assertIsDisplayed()
         composeRule.onNodeWithText(ok).performClick()
+    }
+
+    @Test
+    fun fallsBackToManualDialogWhenPinningActionInvokesFallback() {
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsUiState(),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    pinningCapabilities = QuickAccessPinningCapabilities(
+                        canRequestAddTile = true,
+                        canPinShortcut = true,
+                        canPinWidget = true,
+                    ),
+                    onAction = { action ->
+                        when (action) {
+                            is SettingsAction.AddQuickSettingsTile -> action.onFallbackToManual()
+                            else -> Unit
+                        }
+                    },
+                )
+            }
+        }
+
+        val pinTitle = composeRule.activity.getString(R.string.settings_quick_access_pin_title)
+        val tileTitle = composeRule.activity.getString(R.string.settings_quick_access_tile_title)
+        val tileInstructions = composeRule.activity.getString(R.string.settings_quick_access_tile_manual_instructions)
+
+        composeRule.onNodeWithText(pinTitle).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(tileTitle).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(tileInstructions).assertIsDisplayed()
     }
 
     @Test
@@ -345,9 +477,6 @@ class SettingsQuickMaskNotificationsUiTest {
 
     @Test
     fun demoModeShowsQuickAccessNoteAndDisablesPinAndNotificationActions() {
-        var tileClicks = 0
-        var shortcutClicks = 0
-        var widgetClicks = 0
         var notificationClicks = 0
         composeRule.setContent {
             FastMaskTheme {
@@ -361,9 +490,6 @@ class SettingsQuickMaskNotificationsUiTest {
                     ),
                     onAction = { action ->
                         when (action) {
-                            is SettingsAction.AddQuickSettingsTile -> tileClicks++
-                            is SettingsAction.PinShortcut -> shortcutClicks++
-                            is SettingsAction.PinWidget -> widgetClicks++
                             is SettingsAction.NotificationsClicked -> notificationClicks++
                             else -> Unit
                         }
@@ -373,20 +499,22 @@ class SettingsQuickMaskNotificationsUiTest {
         }
 
         val demoNote = composeRule.activity.getString(R.string.settings_quick_access_demo_note)
+        val pinTitle = composeRule.activity.getString(R.string.settings_quick_access_pin_title)
         val tileTitle = composeRule.activity.getString(R.string.settings_quick_access_tile_title)
-        val shortcutTitle = composeRule.activity.getString(R.string.settings_quick_access_shortcut_title)
-        val widgetTitle = composeRule.activity.getString(R.string.settings_quick_access_widget_title)
+        val widgetAddressesTitle = composeRule.activity.getString(R.string.settings_widget_addresses_title)
         val notificationsTitle = composeRule.activity.getString(R.string.settings_notifications_title)
 
         composeRule.onNodeWithText(demoNote).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(tileTitle).performScrollTo().performClick()
-        composeRule.onNodeWithText(shortcutTitle).performScrollTo().performClick()
-        composeRule.onNodeWithText(widgetTitle).performScrollTo().performClick()
+        composeRule.onNodeWithText(pinTitle)
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
+            .performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(tileTitle).assertDoesNotExist()
+        composeRule.onNodeWithText(widgetAddressesTitle).assertDoesNotExist()
         composeRule.onNodeWithText(notificationsTitle).performScrollTo().performClick()
 
-        assertEquals(0, tileClicks)
-        assertEquals(0, shortcutClicks)
-        assertEquals(0, widgetClicks)
         assertEquals(0, notificationClicks)
     }
 

@@ -8,6 +8,8 @@
     <string name="settings_about_section">Tentang</string>
     <string name="settings_quick_access_section">Akses cepat</string>
     <string name="settings_quick_access_demo_note">Masker cepat memerlukan akun Fastmail asli. Masuk untuk menyematkan pintasan dan mengaktifkan notifikasi Urungkan.</string>
+    <string name="settings_quick_access_pin_title">Tambahkan ubin, pintasan &amp; widget</string>
+    <string name="settings_quick_access_pin_description">Sematkan ubin Setelan Cepat, pintasan layar utama, atau widget</string>
     <string name="settings_quick_access_tile_title">Ubin Pengaturan Cepat</string>
     <string name="settings_quick_access_tile_description">Tambahkan Masker baru ke Pengaturan Cepat untuk pembuatan satu ketukan</string>
     <string name="settings_quick_access_tile_manual_summary">Tambahkan Masker baru dari panel edit Pengaturan Cepat Anda</string>
@@ -19,8 +21,6 @@
     <string name="settings_quick_access_shortcut_manual_summary">Sentuh dan tahan ikon FastMask untuk menyeret Masker baru ke layar utama</string>
     <string name="settings_quick_access_shortcut_manual_instructions">Peluncur Anda tidak mendukung penyematan satu ketukan. Sentuh dan tahan ikon aplikasi FastMask, lalu seret Masker baru ke layar utama Anda.</string>
     <string name="settings_quick_access_shortcut_requested">Pintasan siap ditempatkan di layar utama Anda</string>
-    <string name="settings_quick_access_share_title">Bagikan ke FastMask</string>
-    <string name="settings_quick_access_share_description">Bagikan tautan apa pun dari browser Anda ke FastMask untuk mengisi domain secara otomatis</string>
     <string name="settings_licenses_title">Lisensi sumber terbuka</string>
     <string name="settings_licenses_description">Font dan ikon yang digunakan di FastMask</string>
     <string name="settings_row_actions_section">Aksi baris</string>
