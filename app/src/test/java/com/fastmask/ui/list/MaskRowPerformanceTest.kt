@@ -20,6 +20,8 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -39,6 +41,7 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
@@ -56,6 +59,7 @@ import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -290,6 +294,41 @@ class MaskRowPerformanceTest {
         assertSame(segmentedShape(0, 5), segmentedShape(0, 10))
         assertSame(segmentedShape(1, 5), segmentedShape(3, 10))
         assertSame(segmentedShape(4, 5), segmentedShape(9, 10))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun maskAvatarShapeCachesOutlineBySizeWithoutMutatingPreviousOutline() {
+        val shape = MaskAvatarShapes[0]
+        val size40dp = Size(120f, 120f)
+        val size64dp = Size(192f, 192f)
+
+        val first = shape.createOutline(size40dp, LayoutDirection.Ltr, Density(3f)) as Outline.Generic
+        val firstBoundsBefore = first.bounds
+        assertTrue(
+            "Expected non-empty bounds for 40dp outline",
+            firstBoundsBefore.width > 0f && firstBoundsBefore.height > 0f,
+        )
+
+        val second = shape.createOutline(size40dp, LayoutDirection.Rtl, Density(2f))
+        assertSame("Repeated createOutline with same Size should return cached Outline", first, second)
+
+        val resized = shape.createOutline(size64dp, LayoutDirection.Ltr, Density(3f)) as Outline.Generic
+        assertNotSame("Different Size should produce a distinct Outline instance", first, resized)
+        assertTrue(
+            "Resized outline bounds (${resized.bounds}) should exceed initial bounds ($firstBoundsBefore)",
+            resized.bounds.width > firstBoundsBefore.width && resized.bounds.height > firstBoundsBefore.height,
+        )
+        assertEquals(
+            "Previous outline bounds must remain unchanged after a cache miss",
+            firstBoundsBefore,
+            first.bounds,
+        )
+        assertEquals(
+            "Previous outline path bounds must remain unchanged after a cache miss",
+            firstBoundsBefore,
+            first.path.getBounds(),
+        )
     }
 
     @Test

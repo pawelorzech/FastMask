@@ -109,6 +109,7 @@
 }
 .pn-list span:before {
   content: "✓";
+  content: "✓" / "";
   margin-right: 0.35rem;
 }
 .pn-gallery {
@@ -162,17 +163,35 @@
   flex-wrap: wrap;
   gap: 0.25rem;
   justify-content: center;
-  margin-top: 1.6rem;
+  margin: 1.6rem 0 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
   grid-row: 2;
+}
+.pn-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 .pn-gallery input[type="radio"] {
   position: absolute;
-  bottom: 1.2rem;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
   opacity: 0;
-  width: 1px;
-  height: 1px;
+  cursor: pointer;
 }
 .pn-gallery .pn-select {
+  position: relative;
+  box-sizing: border-box;
   cursor: pointer;
   min-height: 2.75rem;
   display: inline-flex;
@@ -180,25 +199,45 @@
   text-align: center;
   padding: 0.5rem 0.85rem;
   font: 650 0.96rem/1.25 system-ui;
+  border: 2px solid transparent;
   border-radius: 2rem;
 }
-.pn-gallery input:checked + .pn-screen {
+.pn-gallery:has(#pn-0:checked) .pn-screen[data-screen="0"],
+.pn-gallery:has(#pn-1:checked) .pn-screen[data-screen="1"],
+.pn-gallery:has(#pn-2:checked) .pn-screen[data-screen="2"] {
   display: block;
 }
-.pn-gallery:has(#pn-0:checked) [for="pn-0"],
-.pn-gallery:has(#pn-1:checked) [for="pn-1"],
-.pn-gallery:has(#pn-2:checked) [for="pn-2"] {
+.pn-gallery .pn-select:has(input:checked) {
   background: var(--pn-accent);
   color: var(--pn-on);
+  border-color: currentColor;
 }
-.pn-gallery:has(input:focus-visible) .pn-options,
 .pn-intro a:focus-visible,
 .pn-identity a:focus-visible {
   outline: 3px solid currentColor;
   outline-offset: 5px;
 }
+.pn-gallery .pn-select:has(input:focus-visible),
+.pn-gallery .pn-screen:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}
+.pn-gallery .pn-select:has(input:checked:focus-visible) {
+  outline-color: var(--pn-accent);
+}
 .pn-gallery .pn-select:hover {
   text-decoration: underline;
+}
+@media (forced-colors: active) {
+  .pn-gallery .pn-select:has(input:checked) {
+    background-color: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+    forced-color-adjust: none;
+  }
+  .pn-gallery .pn-select:has(input:focus-visible) {
+    outline-color: Highlight;
+  }
 }
 a.pn-related {
   display: flex;
@@ -221,6 +260,7 @@ a.pn-related:hover strong {
 }
 a.pn-related:after {
   content: "→";
+  content: "→" / "";
   font-size: 1.5rem;
   margin-left: auto;
 }

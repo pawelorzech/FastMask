@@ -30,15 +30,26 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.ui.theme.FastMaskTheme
 
 private class RoundedPolygonShape(private val polygon: RoundedPolygon) : Shape {
+    private var cachedSize: Size = Size.Unspecified
+    private var cachedOutline: Outline.Generic? = null
+
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
         density: Density,
-    ): Outline {
-        val path = polygon.toPath().asComposePath()
-        val matrix = Matrix().apply { scale(size.width, size.height) }
-        path.transform(matrix)
-        return Outline.Generic(path)
+    ): Outline = synchronized(this) {
+        val existing = cachedOutline
+        if (existing != null && size == cachedSize) {
+            existing
+        } else {
+            val path = polygon.toPath().asComposePath()
+            val matrix = Matrix().apply { scale(size.width, size.height) }
+            path.transform(matrix)
+            Outline.Generic(path).also {
+                cachedSize = size
+                cachedOutline = it
+            }
+        }
     }
 }
 
