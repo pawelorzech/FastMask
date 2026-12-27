@@ -7,11 +7,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.filter
 import androidx.compose.ui.test.hasAnyAncestor
@@ -29,6 +31,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -53,6 +56,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -1142,6 +1146,159 @@ class MaskHygieneBottomSheetUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("hygiene_checkbox_u1").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_bulk_delete").assertDoesNotExist()
+    }
+
+    @Test
+    fun stackedFooterAtLargeFontScaleRendersActionsInOrderAndInvokesCallbacks() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val masks = listOf(
+            mask(
+                "p1",
+                email = "pending@fastmail.com",
+                state = EmailState.PENDING,
+                forDomain = "pending.com",
+                createdAt = now.minusSeconds(10 * 86_400L),
+                lastMessageAt = null,
+            ),
+        )
+        val report = MaskHygieneAnalyzer.analyze(masks, now)
+        var disabledIds: Set<String>? = null
+        var archivedIds: Set<String>? = null
+        var deletedIds: Set<String>? = null
+
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = baseDensity.density, fontScale = 1.3f),
+            ) {
+                FastMaskTheme {
+                    MaskHygieneSheetContent(
+                        report = report,
+                        isBulkUpdating = false,
+                        isOffline = false,
+                        onOpenMask = {},
+                        onBulkDisable = { disabledIds = it },
+                        onBulkArchive = { archivedIds = it },
+                        onBulkDelete = { deletedIds = it },
+                        onClose = {},
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("hygiene_checkbox_p1").performClick()
+        composeRule.waitForIdle()
+
+        val disableNode = composeRule.onNodeWithTag("hygiene_bulk_disable")
+            .assertIsDisplayed()
+            .assertIsEnabled()
+        val archiveNode = composeRule.onNodeWithTag("hygiene_bulk_archive")
+            .assertIsDisplayed()
+            .assertIsEnabled()
+        val deleteNode = composeRule.onNodeWithTag("hygiene_bulk_delete")
+            .assertIsDisplayed()
+            .assertIsEnabled()
+
+        val disableBounds = disableNode.fetchSemanticsNode().boundsInRoot
+        val archiveBounds = archiveNode.fetchSemanticsNode().boundsInRoot
+        val deleteBounds = deleteNode.fetchSemanticsNode().boundsInRoot
+
+        assertTrue("Disable should appear to the left of Archive", disableBounds.right <= archiveBounds.left)
+        assertTrue("Delete should be stacked below Disable", deleteBounds.top >= disableBounds.bottom)
+        assertTrue("Delete should be stacked below Archive", deleteBounds.top >= archiveBounds.bottom)
+        assertTrue("Stacked Delete should span wider than Disable", deleteBounds.width > disableBounds.width)
+        assertTrue("Stacked Delete should span wider than Archive", deleteBounds.width > archiveBounds.width)
+
+        disableNode.performClick()
+        assertEquals(setOf("p1"), disabledIds)
+
+        archiveNode.performClick()
+        composeRule.onAllNodesWithText(string(R.string.email_detail_delete_confirm)).onLast().performClick()
+        assertEquals(setOf("p1"), archivedIds)
+
+        deleteNode.performClick()
+        composeRule.onNodeWithText(string(R.string.email_detail_destroy_confirm)).performClick()
+        assertEquals(setOf("p1"), deletedIds)
+    }
+
+    @Test
+    fun stackedFooterAtLargeFontScaleHidesDeleteWhenMaskReceivedMailAndDisablesWhenOfflineOrUpdating() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val masks = listOf(
+            mask(
+                "p1",
+                email = "pending@fastmail.com",
+                state = EmailState.PENDING,
+                forDomain = "pending.com",
+                createdAt = now.minusSeconds(10 * 86_400L),
+                lastMessageAt = null,
+            ),
+            mask(
+                "u1",
+                email = "used@fastmail.com",
+                state = EmailState.ENABLED,
+                forDomain = null,
+                description = null,
+                createdAt = now.minusSeconds(5 * 86_400L),
+                lastMessageAt = now.minusSeconds(3_600L),
+            ),
+        )
+        val report = MaskHygieneAnalyzer.analyze(masks, now)
+        var offline by mutableStateOf(false)
+        var updating by mutableStateOf(false)
+
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = baseDensity.density, fontScale = 1.3f),
+            ) {
+                FastMaskTheme {
+                    MaskHygieneSheetContent(
+                        report = report,
+                        isBulkUpdating = updating,
+                        isOffline = offline,
+                        onOpenMask = {},
+                        onBulkDisable = {},
+                        onBulkArchive = {},
+                        onBulkDelete = {},
+                        onClose = {},
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("hygiene_checkbox_p1").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_bulk_disable").assertIsDisplayed().assertIsEnabled()
+        composeRule.onNodeWithTag("hygiene_bulk_archive").assertIsDisplayed().assertIsEnabled()
+        composeRule.onNodeWithTag("hygiene_bulk_delete").assertIsDisplayed().assertIsEnabled()
+
+        // Offline disables all three stacked footer actions.
+        offline = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_offline_hint").assertIsDisplayed()
+        composeRule.onNodeWithTag("hygiene_bulk_disable").assertIsNotEnabled()
+        composeRule.onNodeWithTag("hygiene_bulk_archive").assertIsNotEnabled()
+        composeRule.onNodeWithTag("hygiene_bulk_delete").assertIsNotEnabled()
+
+        // Updating disables all three stacked footer actions and shows progress.
+        offline = false
+        updating = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_bulk_progress").assertIsDisplayed()
+        composeRule.onNodeWithTag("hygiene_bulk_disable").assertIsNotEnabled()
+        composeRule.onNodeWithTag("hygiene_bulk_archive").assertIsNotEnabled()
+        composeRule.onNodeWithTag("hygiene_bulk_delete").assertIsNotEnabled()
+
+        // Selecting a mask with lastMessageAt != null hides Delete cleanly in the stacked layout.
+        updating = false
+        composeRule.onNodeWithTag("hygiene_bucket_unlabeled").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_checkbox_u1").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_bulk_disable").assertIsDisplayed().assertIsEnabled()
+        composeRule.onNodeWithTag("hygiene_bulk_archive").assertIsDisplayed().assertIsEnabled()
         composeRule.onNodeWithTag("hygiene_bulk_delete").assertDoesNotExist()
     }
 }

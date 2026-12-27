@@ -45,9 +45,11 @@ import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -107,11 +109,12 @@ fun MasksWorkspace(
     detailViewModel: MaskedEmailDetailViewModel = hiltViewModel(key = "ws_detail"),
     modifier: Modifier = Modifier,
 ) {
+    val recompositionTracker = LocalWorkspaceRecompositionTracker.current
+    recompositionTracker?.let { it.rootCompositions++ }
     val adaptiveInfo = currentFastMaskAdaptiveInfo()
     val detailPane by workspaceViewModel.detailPane.collectAsStateWithLifecycle()
     val workspacePendingResult by workspaceViewModel.pendingListResult.collectAsStateWithLifecycle()
     val workspacePendingRotationNotice by workspaceViewModel.pendingRotationNotice.collectAsStateWithLifecycle()
-    val listUiState by listViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
@@ -268,9 +271,10 @@ fun MasksWorkspace(
     val isSinglePane = directive.maxHorizontalPartitions == 1
     val detailStandsAlone = detailIsOnlyVisiblePane(navigator.scaffoldValue, ListDetailPaneScaffoldRole.Detail)
     val selectedEmailId = (detailPane as? WorkspaceDetailPane.Detail)?.emailId
-    val selectedEmail = remember(selectedEmailId, listUiState.emails) {
-        selectedEmailId?.let { id -> listUiState.emails.find { it.id == id } }
-    }
+    fun currentSelectedEmail() =
+        (workspaceViewModel.detailPane.value as? WorkspaceDetailPane.Detail)?.emailId?.let { id ->
+            listViewModel.uiState.value.emails.find { it.id == id }
+        }
 
     // The navigator only tracks whether the Detail pane is visible; WHICH mask or form it shows is
     // owned by WorkspaceViewModel.detailPane. So a switch between masks never pushes another
@@ -302,19 +306,20 @@ fun MasksWorkspace(
                 onNewMask = { openCreate(null) },
                 onSearch = { runCatching { searchFocusRequester.requestFocus() } },
                 onCopySelected = {
-                    val target = selectedEmail ?: return@fastMaskKeyShortcuts false
+                    val target = currentSelectedEmail() ?: return@fastMaskKeyShortcuts false
                     if (copyToClipboard(context, target.email)) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                     true
                 },
                 onArchiveSelected = {
-                    val target = selectedEmail?.takeIf { it.state != EmailState.DELETED }
+                    val target = currentSelectedEmail()?.takeIf { it.state != EmailState.DELETED }
                         ?: return@fastMaskKeyShortcuts false
                     listViewModel.archiveMask(target)
                     true
                 },
                 onEscape = {
+                    val currentPane = workspaceViewModel.detailPane.value
                     when {
-                        listUiState.isSelectionMode -> {
+                        listViewModel.uiState.value.isSelectionMode -> {
                             listViewModel.exitSelectionMode()
                             true
                         }
@@ -326,11 +331,11 @@ fun MasksWorkspace(
                         // Unlike the toolbar X, Esc has no discard confirmation, so a dirty Create or Detail
                         // is left alone: the unhandled Esc may fall through to Back, which shows the
                         // discard dialog.
-                        detailPane is WorkspaceDetailPane.Create &&
+                        currentPane is WorkspaceDetailPane.Create &&
                             (createVm.uiState.value.isDirty || createVm.uiState.value.isLoading) -> false
-                        detailPane is WorkspaceDetailPane.Detail &&
+                        currentPane is WorkspaceDetailPane.Detail &&
                             (detailVm.uiState.value.hasChanges || detailVm.uiState.value.isRotating) -> false
-                        detailPane != WorkspaceDetailPane.None -> {
+                        currentPane != WorkspaceDetailPane.None -> {
                             closeDetail()
                             true
                         }
@@ -338,9 +343,10 @@ fun MasksWorkspace(
                     }
                 },
                 onMoveSelection = { delta ->
-                    val items = listUiState.filteredEmails
+                    val items = listViewModel.uiState.value.filteredEmails
                     if (items.isEmpty()) return@fastMaskKeyShortcuts false
-                    val currentIndex = selectedEmailId?.let { id -> items.indexOfFirst { it.id == id } } ?: -1
+                    val currentId = (workspaceViewModel.detailPane.value as? WorkspaceDetailPane.Detail)?.emailId
+                    val currentIndex = currentId?.let { id -> items.indexOfFirst { it.id == id } } ?: -1
                     val nextIndex = if (currentIndex == -1) {
                         if (delta > 0) 0 else items.lastIndex
                     } else {
@@ -416,7 +422,37 @@ fun MasksWorkspace(
                     when (pane) {
                         WorkspaceDetailPane.None -> MaskDetailEmptyPlaceholder()
                         is WorkspaceDetailPane.Detail -> {
-                            val detailUiState by detailVm.uiState.collectAsStateWithLifecycle()
+                            recompositionTracker?.let { it.detailBranchCompositions++ }
+                            val isOfflineFlow = remember(listViewModel) {
+                                listViewModel.uiState
+                                    .map { it.cachedAt != null }
+                                    .distinctUntilChanged()
+                            }
+                            val isOffline by key(listViewModel) {
+                                isOfflineFlow.collectAsStateWithLifecycle(
+                                    initialValue = currentIsOffline(listViewModel),
+                                )
+                            }
+                            val isMutationLockedFlow = remember(listViewModel, detailVm, pane.emailId) {
+                                combine(
+                                    listViewModel.uiState
+                                        .map { pane.emailId in it.pendingMutationIds }
+                                        .distinctUntilChanged(),
+                                    detailVm.uiState
+                                        .map { !it.isDestroying && !it.isRotating }
+                                        .distinctUntilChanged(),
+                                ) { inPending, notDetailBusy -> inPending && notDetailBusy }
+                                    .distinctUntilChanged()
+                            }
+                            val isMutationLocked by key(listViewModel, detailVm, pane.emailId) {
+                                isMutationLockedFlow.collectAsStateWithLifecycle(
+                                    initialValue = currentIsMutationLocked(
+                                        listViewModel = listViewModel,
+                                        detailVm = detailVm,
+                                        emailId = pane.emailId,
+                                    ),
+                                )
+                            }
                             MaskedEmailDetailScreen(
                                 onNavigateBack = closeDetail,
                                 onArchived = { id, previousState, removedWatch ->
@@ -425,10 +461,8 @@ fun MasksWorkspace(
                                 onPermanentlyDeleted = { id ->
                                     workspaceViewModel.onMaskPermanentlyDeleted(id)
                                 },
-                                isOffline = listUiState.cachedAt != null,
-                                isMutationLocked = pane.emailId in listUiState.pendingMutationIds &&
-                                    !detailUiState.isDestroying &&
-                                    !detailUiState.isRotating,
+                                isOffline = isOffline,
+                                isMutationLocked = isMutationLocked,
                                 onRotated = workspaceViewModel::onMaskRotated,
                                 pendingRotationNotice = workspacePendingRotationNotice,
                                 onRotationNoticeConsumed = workspaceViewModel::consumeRotationNotice,
@@ -621,3 +655,23 @@ internal fun isPaneBusy(
 ): Boolean =
     // A rotation or permanent delete outlives the pane that started it, so it counts whatever the pane shows now.
     (pane is WorkspaceDetailPane.Create && createIsLoading) || detailIsRotating || detailIsDestroying
+
+private fun currentIsOffline(listViewModel: MaskedEmailListViewModel): Boolean =
+    listViewModel.uiState.value.cachedAt != null
+
+private fun currentIsMutationLocked(
+    listViewModel: MaskedEmailListViewModel,
+    detailVm: MaskedEmailDetailViewModel,
+    emailId: String,
+): Boolean =
+    emailId in listViewModel.uiState.value.pendingMutationIds &&
+        !detailVm.uiState.value.isDestroying &&
+        !detailVm.uiState.value.isRotating
+
+internal class WorkspaceRecompositionTracker {
+    var rootCompositions = 0
+    var detailBranchCompositions = 0
+}
+
+internal val LocalWorkspaceRecompositionTracker =
+    staticCompositionLocalOf<WorkspaceRecompositionTracker?> { null }
