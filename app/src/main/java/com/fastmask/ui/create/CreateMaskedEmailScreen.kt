@@ -291,12 +291,14 @@ internal fun CreateMaskedEmailContent(
                 }
             }
 
+            val formEnabled = !uiState.isLoading && !uiState.isAccountStale
+
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 MaskDomainField(
                     value = uiState.forDomain,
                     onValueChange = onDomainChange,
                     label = stringResource(R.string.create_email_domain_label),
-                    enabled = !uiState.isLoading,
+                    enabled = formEnabled,
                     onNext = { descriptionFocus.requestFocus() },
                     modifier = Modifier.focusRequester(domainFocus),
                 )
@@ -322,7 +324,7 @@ internal fun CreateMaskedEmailContent(
                     value = uiState.description,
                     onValueChange = onDescriptionChange,
                     label = stringResource(R.string.create_email_description_label),
-                    enabled = !uiState.isLoading,
+                    enabled = formEnabled,
                     imeAction = if (moreOptionsExpanded) ImeAction.Next else ImeAction.Done,
                     onNext = {
                         if (moreOptionsExpanded) {
@@ -407,7 +409,7 @@ internal fun CreateMaskedEmailContent(
                         placeholder = stringResource(R.string.create_email_prefix_placeholder),
                         supporting = prefixError ?: prefixHint,
                         isError = prefixError != null,
-                        enabled = !uiState.isLoading,
+                        enabled = formEnabled,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Ascii,
                             imeAction = ImeAction.Next,
@@ -419,7 +421,7 @@ internal fun CreateMaskedEmailContent(
                         value = uiState.url,
                         onValueChange = onUrlChange,
                         label = stringResource(R.string.create_email_url_label),
-                        enabled = !uiState.isLoading,
+                        enabled = formEnabled,
                         modifier = Modifier.focusRequester(urlFocus),
                     )
 
@@ -434,7 +436,7 @@ internal fun CreateMaskedEmailContent(
                             activeSelected = uiState.initialState.isActive,
                             onEnable = { onStateChange(EmailState.ENABLED) },
                             onDisable = { onStateChange(EmailState.DISABLED) },
-                            enabled = !uiState.isLoading,
+                            enabled = formEnabled,
                         )
                     }
                 }
@@ -455,7 +457,7 @@ internal fun CreateMaskedEmailContent(
                         error = error,
                         onRetry = onCreate,
                         onReauthenticate = onReauthenticate,
-                        actionEnabled = !uiState.isLoading,
+                        actionEnabled = formEnabled,
                         modifier = Modifier.padding(top = 18.dp),
                     )
                 }
@@ -466,7 +468,7 @@ internal fun CreateMaskedEmailContent(
             val height = ButtonDefaults.MediumContainerHeight
             Button(
                 onClick = onCreate,
-                enabled = uiState.prefixErrorRes == null && !uiState.isLoading,
+                enabled = uiState.prefixErrorRes == null && formEnabled,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = height),

@@ -14,6 +14,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -958,5 +960,56 @@ class QuickMaskSnackbarAccountBindingUiTest {
         verify(exactly = 0) { clipboard.setPrimaryClip(any()) }
         assertTrue(haptics.events.isEmpty())
         assertEquals(false, viewModel.uiState.value.isCreatingRandom)
+    }
+
+    @Test
+    fun liveCreateScreenClearsDraftAndDisablesSubmitAfterAccountSwitchToB() {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val repo = FakeMaskedEmailRepository()
+        val createVm = com.fastmask.ui.create.CreateMaskedEmailViewModel(
+            savedStateHandle = SavedStateHandle(),
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            defaultDispatcher = Dispatchers.Unconfined,
+        )
+
+        composeRule.setContent {
+            FastMaskTheme {
+                com.fastmask.ui.create.CreateMaskedEmailScreen(
+                    onNavigateBack = {},
+                    onCreated = {},
+                    onSignInFromBanner = {},
+                    onReauthenticate = {},
+                    showDemoBanner = false,
+                    viewModel = createVm,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            createVm.onDomainChange("alice.example")
+            createVm.onDescriptionChange("Account A secret")
+        }
+        composeRule.waitForIdle()
+
+        val createButtonLabel = composeRule.activity.getString(R.string.create_email_button)
+        composeRule.onNodeWithText(createButtonLabel).assertIsEnabled()
+
+        composeRule.runOnIdle {
+            runBlocking {
+                sessionRepo.accountOwner = "account:b"
+                sessionRepo.signIn("token-b")
+            }
+        }
+        composeRule.waitForIdle()
+
+        assertTrue(createVm.uiState.value.isAccountStale)
+        assertEquals("", createVm.uiState.value.forDomain)
+        assertEquals("", createVm.uiState.value.description)
+        composeRule.onNodeWithText(createButtonLabel).assertIsNotEnabled()
+        assertEquals(0, repo.createCalls)
     }
 }

@@ -663,6 +663,255 @@ class CreateMaskedEmailViewModelTest {
         assertTrue(events.isEmpty())
         assertFalse(viewModel.uiState.value.isLoading)
         assertNull(viewModel.uiState.value.error)
+        assertTrue(viewModel.uiState.value.isAccountStale)
+        assertEquals("", viewModel.uiState.value.forDomain)
+        assertEquals("", viewModel.uiState.value.description)
+    }
+
+    @Test
+    fun `saved Account A draft is discarded when recreated under Account B so no A metadata reaches B`() = runTest {
+        val handle = SavedStateHandle(mapOf(NavRoutes.ARG_FOR_DOMAIN to "https://alice-share.example"))
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val repo = FakeMaskedEmailRepository()
+        val first = CreateMaskedEmailViewModel(
+            savedStateHandle = handle,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        first.onPrefixChange("alice")
+        first.onDomainChange("https://alice.example")
+        first.onDescriptionChange("Account A secret")
+        first.onUrlChange("https://alice.example/login")
+        first.onStateChange(EmailState.DISABLED)
+
+        // Switch Account A -> Account B, then recreate ViewModel with the saved handle.
+        sessionRepo.accountOwner = "account:b"
+        sessionRepo.signIn("token-b")
+
+        val recreated = CreateMaskedEmailViewModel(
+            savedStateHandle = handle,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+
+        val restoredState = recreated.uiState.value
+        assertEquals("", restoredState.emailPrefix)
+        assertEquals("", restoredState.forDomain)
+        assertEquals("", restoredState.description)
+        assertEquals("", restoredState.url)
+        assertEquals(EmailState.ENABLED, restoredState.initialState)
+        assertFalse(restoredState.isAccountStale)
+
+        recreated.create()
+        advanceUntilIdle()
+
+        assertEquals(1, repo.createCalls)
+        assertEquals(sessionRepo.accountGeneration, repo.lastCreateExpectedGeneration)
+        assertNull(repo.lastCreateParams?.emailPrefix)
+        assertNull(repo.lastCreateParams?.forDomain)
+        assertNull(repo.lastCreateParams?.description)
+        assertNull(repo.lastCreateParams?.url)
+        assertEquals(EmailState.ENABLED, repo.lastCreateParams?.state)
+    }
+
+    @Test
+    fun `saved Account A draft is discarded after process death when Account B starts at generation 0`() = runTest {
+        val handle = SavedStateHandle()
+        val repo = FakeMaskedEmailRepository()
+        val sessionA = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val first = CreateMaskedEmailViewModel(
+            savedStateHandle = handle,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionA,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+            processNonceProvider = { "process-1" },
+        )
+        first.onPrefixChange("alice")
+        first.onDomainChange("alice.example")
+        first.onDescriptionChange("Account A secret")
+        first.onUrlChange("https://alice.example")
+        first.onStateChange(EmailState.DISABLED)
+
+        // New process under Account B also starts at generation 0.
+        val sessionB = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:b"
+        }
+        val recreated = CreateMaskedEmailViewModel(
+            savedStateHandle = handle,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionB,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+            processNonceProvider = { "process-2" },
+        )
+
+        assertEquals("", recreated.uiState.value.emailPrefix)
+        assertEquals("", recreated.uiState.value.forDomain)
+        assertEquals("", recreated.uiState.value.description)
+        assertEquals("", recreated.uiState.value.url)
+        assertEquals(EmailState.ENABLED, recreated.uiState.value.initialState)
+
+        recreated.create()
+        advanceUntilIdle()
+
+        assertNull(repo.lastCreateParams?.emailPrefix)
+        assertNull(repo.lastCreateParams?.forDomain)
+        assertNull(repo.lastCreateParams?.description)
+        assertNull(repo.lastCreateParams?.url)
+        assertEquals(EmailState.ENABLED, repo.lastCreateParams?.state)
+    }
+
+    @Test
+    fun `same-account draft survives process death when durable accountOwner matches`() = runTest {
+        val handle = SavedStateHandle()
+        val repo = FakeMaskedEmailRepository()
+        val sessionProcess1 = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val first = CreateMaskedEmailViewModel(
+            savedStateHandle = handle,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionProcess1,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+            processNonceProvider = { "process-1" },
+        )
+        first.onPrefixChange("shop")
+        first.onDomainChange("https://shop.example")
+        first.onDescriptionChange("Orders")
+        first.onUrlChange("https://shop.example/login")
+        first.onStateChange(EmailState.DISABLED)
+
+        val sessionProcess2 = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val recreated = CreateMaskedEmailViewModel(
+            savedStateHandle = handle,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionProcess2,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+            processNonceProvider = { "process-2" },
+        )
+
+        val state = recreated.uiState.value
+        assertEquals("shop", state.emailPrefix)
+        assertEquals("https://shop.example", state.forDomain)
+        assertEquals("Orders", state.description)
+        assertEquals("https://shop.example/login", state.url)
+        assertEquals(EmailState.DISABLED, state.initialState)
+
+        recreated.create()
+        advanceUntilIdle()
+
+        assertEquals(1, repo.createCalls)
+        assertEquals("shop", repo.lastCreateParams?.emailPrefix)
+        assertEquals("https://shop.example", repo.lastCreateParams?.forDomain)
+        assertEquals("Orders", repo.lastCreateParams?.description)
+        assertEquals("https://shop.example/login", repo.lastCreateParams?.url)
+        assertEquals(EmailState.DISABLED, repo.lastCreateParams?.state)
+    }
+
+    @Test
+    fun `cross-process draft without durable accountOwner fails closed and is discarded`() = runTest {
+        val handle = SavedStateHandle()
+        val repo = FakeMaskedEmailRepository()
+        val sessionProcess1 = FakeSessionRepository(initial = Session.ACCOUNT) // accountOwner == null
+        val first = CreateMaskedEmailViewModel(
+            savedStateHandle = handle,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionProcess1,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+            processNonceProvider = { "process-1" },
+        )
+        first.onDomainChange("alice.example")
+        first.onDescriptionChange("Unbound owner secret")
+
+        val sessionProcess2 = FakeSessionRepository(initial = Session.ACCOUNT) // accountOwner == null, gen == 0
+        val recreated = CreateMaskedEmailViewModel(
+            savedStateHandle = handle,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionProcess2,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+            processNonceProvider = { "process-2" },
+        )
+
+        assertEquals("", recreated.uiState.value.forDomain)
+        assertEquals("", recreated.uiState.value.description)
+    }
+
+    @Test
+    fun `unbound legacy draft without origin metadata is discarded before restoring or submitting`() = runTest {
+        val legacyHandle = SavedStateHandle(
+            mapOf(
+                "create_prefix" to "legacy",
+                "create_domain" to "legacy.example",
+                "create_description" to "Legacy secret",
+                "create_url" to "https://legacy.example",
+                "create_state" to EmailState.DISABLED.name,
+            ),
+        )
+        val repo = FakeMaskedEmailRepository()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:b"
+        }
+        val recreated = CreateMaskedEmailViewModel(
+            savedStateHandle = legacyHandle,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+
+        assertEquals("", recreated.uiState.value.emailPrefix)
+        assertEquals("", recreated.uiState.value.forDomain)
+        assertEquals("", recreated.uiState.value.description)
+        assertEquals("", recreated.uiState.value.url)
+        assertEquals(EmailState.ENABLED, recreated.uiState.value.initialState)
+
+        recreated.create()
+        advanceUntilIdle()
+
+        assertNull(repo.lastCreateParams?.emailPrefix)
+        assertNull(repo.lastCreateParams?.forDomain)
+        assertNull(repo.lastCreateParams?.description)
+        assertNull(repo.lastCreateParams?.url)
+        assertEquals(EmailState.ENABLED, repo.lastCreateParams?.state)
+    }
+
+    @Test
+    fun `form born SIGNED_OUT binds at most once to first active account and rejects subsequent switch`() = runTest {
+        val sessionRepo = FakeSessionRepository(initial = Session.SIGNED_OUT)
+        val repo = FakeMaskedEmailRepository()
+        val viewModel = vm(repo = repo, sessionRepo = sessionRepo)
+
+        viewModel.onDescriptionChange("Pre-login draft")
+        viewModel.create()
+        advanceUntilIdle()
+        assertEquals(0, repo.createCalls)
+
+        // First active session: binds once to Account A.
+        sessionRepo.accountOwner = "account:a"
+        sessionRepo.signIn("token-a")
+        runCurrent()
+
+        assertFalse(viewModel.uiState.value.isAccountStale)
+        assertEquals("Pre-login draft", viewModel.uiState.value.description)
+
+        // Switching from Account A to Account B must invalidate the already-bound form.
+        sessionRepo.accountOwner = "account:b"
+        sessionRepo.signIn("token-b")
+        runCurrent()
+
+        assertTrue(viewModel.uiState.value.isAccountStale)
+        assertEquals("", viewModel.uiState.value.description)
+
+        viewModel.create()
+        advanceUntilIdle()
+
+        assertEquals(0, repo.createCalls)
     }
 }
 
