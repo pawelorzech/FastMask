@@ -150,7 +150,7 @@ fun FastMaskNavHost(
     startDestination: String,
     modifier: Modifier = Modifier,
     quickMaskPostUnlockState: QuickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
-    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit = {},
+    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Boolean = { true },
 ) {
     val specs = rememberNavMotionSpecs()
     val layerRoles = remember { mutableMapOf<String, TransitionLayerRole>() }
@@ -356,8 +356,16 @@ fun FastMaskNavHost(
                 onNavigateBack = {
                     navController.popBackStack()
                 },
-                onCreated = { email ->
-                    navController.postToList(ListResult.Created(email))
+                onCreated = { created ->
+                    navController.postToList(
+                        ListResult.Created(
+                            email = created.email,
+                            session = created.session,
+                            accountGeneration = created.accountGeneration,
+                            accountOwner = created.accountOwner,
+                            processNonce = created.processNonce,
+                        ),
+                    )
                     navController.popBackStack()
                 },
                 onOpenExistingMask = { emailId ->

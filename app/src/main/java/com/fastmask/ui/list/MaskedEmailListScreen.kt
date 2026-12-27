@@ -74,7 +74,7 @@ fun MaskedEmailListScreen(
     pendingResult: ListResult? = null,
     onResultConsumed: (ListResult) -> Unit = {},
     quickMaskPostUnlockState: QuickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
-    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit = {},
+    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Boolean = { true },
     selectedEmailId: String? = null,
     inPane: Boolean = false,
     onNavigateToCreateForQuery: ((String) -> Unit)? = null,
@@ -86,6 +86,7 @@ fun MaskedEmailListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val session by viewModel.session.collectAsStateWithLifecycle()
+    val accountGeneration by viewModel.accountGeneration.collectAsStateWithLifecycle()
     val tutorialCompleted by viewModel.tutorialCompleted.collectAsStateWithLifecycle()
     val accountOnboarding by viewModel.accountOnboarding.collectAsStateWithLifecycle()
     val listState = rememberLazyListState()
@@ -104,6 +105,7 @@ fun MaskedEmailListScreen(
         viewModel = viewModel,
         uiState = uiState,
         session = session,
+        accountGeneration = accountGeneration,
         accountOnboarding = accountOnboarding,
         snackbarHostState = snackbarHostState,
         hygieneSnackbarHostState = hygieneSnackbarHostState,

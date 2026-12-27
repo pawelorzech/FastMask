@@ -124,7 +124,19 @@ class MaskedEmailRepositoryDispatcher @Inject constructor(
         current().cachedMaskedEmails()
 
     override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> =
-        current().createMaskedEmail(params)
+        createMaskedEmail(params, expectedGeneration = null)
+
+    override suspend fun createMaskedEmail(
+        params: CreateMaskedEmailParams,
+        expectedGeneration: Long?,
+    ): Result<MaskedEmail> {
+        val snapshot = sessionRepository.currentSnapshot()
+        if (expectedGeneration != null && snapshot.accountGeneration != expectedGeneration) {
+            return Result.failure(StaleAccountException())
+        }
+        val target = if (snapshot.session.isDemo) demoRepo else realRepo
+        return target.createMaskedEmail(params, expectedGeneration ?: snapshot.accountGeneration)
+    }
 
     override suspend fun updateMaskedEmail(id: String, params: UpdateMaskedEmailParams): Result<MaskedEmail?> =
         updateMaskedEmail(id, params, expectedGeneration = null)

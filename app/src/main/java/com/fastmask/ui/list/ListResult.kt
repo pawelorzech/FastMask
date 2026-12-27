@@ -2,6 +2,7 @@ package com.fastmask.ui.list
 
 import androidx.lifecycle.SavedStateHandle
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.WatchUndoSnapshot
 import kotlinx.coroutines.flow.StateFlow
 import java.io.Serializable
@@ -34,7 +35,13 @@ sealed interface ListResult : Serializable {
         val delivery: String = UUID.randomUUID().toString(),
     ) : ListResult
 
-    data class Created(val email: String) : ListResult
+    data class Created(
+        val email: String,
+        val session: Session? = null,
+        val accountGeneration: Long? = null,
+        val accountOwner: String? = null,
+        val processNonce: String? = null,
+    ) : ListResult
 }
 
 internal fun WatchUndoSnapshot?.toArchivedResult(

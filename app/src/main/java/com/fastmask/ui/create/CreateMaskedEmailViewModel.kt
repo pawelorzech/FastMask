@@ -12,8 +12,11 @@ import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskPrefix
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.MaskedEmailRepository
+import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.share.ShareMaskResolver
+import com.fastmask.quickmask.QuickMaskProcessSession
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrors
 import com.fastmask.ui.common.trimToNull
@@ -24,6 +27,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,31 +39,33 @@ import java.time.Instant
 import javax.inject.Inject
 
 @HiltViewModel
-class CreateMaskedEmailViewModel @Inject constructor(
+class CreateMaskedEmailViewModel internal constructor(
     private val savedStateHandle: SavedStateHandle,
     private val maskedEmailRepository: MaskedEmailRepository,
-    @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
+    private val sessionRepository: SessionRepository,
+    private val defaultDispatcher: CoroutineDispatcher,
+    internal var processNonceProvider: () -> String,
 ) : ViewModel() {
 
-    private val initialPrefix = savedStateHandle.get<String>(KEY_DRAFT_PREFIX).orEmpty()
-
-    private val prefilledDomain = savedStateHandle.get<String>(NavRoutes.ARG_FOR_DOMAIN)
-        ?.takeIf { it.isNotBlank() }
-        .orEmpty()
-
-    private val _uiState = MutableStateFlow(
-        CreateMaskedEmailUiState(
-            emailPrefix = initialPrefix,
-            prefixErrorRes = prefixErrorFor(initialPrefix),
-            forDomain = savedStateHandle.get<String>(KEY_DRAFT_DOMAIN) ?: prefilledDomain,
-            prefilledDomain = prefilledDomain,
-            description = savedStateHandle.get<String>(KEY_DRAFT_DESCRIPTION).orEmpty(),
-            url = savedStateHandle.get<String>(KEY_DRAFT_URL).orEmpty(),
-            initialState = savedStateHandle.get<String>(KEY_DRAFT_STATE)
-                ?.let { name -> runCatching { EmailState.valueOf(name) }.getOrNull() }
-                ?: EmailState.ENABLED,
-        ),
+    @Inject
+    constructor(
+        savedStateHandle: SavedStateHandle,
+        maskedEmailRepository: MaskedEmailRepository,
+        sessionRepository: SessionRepository,
+        @DefaultDispatcher defaultDispatcher: CoroutineDispatcher,
+    ) : this(
+        savedStateHandle = savedStateHandle,
+        maskedEmailRepository = maskedEmailRepository,
+        sessionRepository = sessionRepository,
+        defaultDispatcher = defaultDispatcher,
+        processNonceProvider = { QuickMaskProcessSession.nonce },
     )
+
+    private var activePrefilledDomain: String = ""
+
+    private var formOrigin: FormOrigin = currentOrigin()
+
+    private val _uiState = MutableStateFlow(restoreOrResetInitialState())
     val uiState: StateFlow<CreateMaskedEmailUiState> = _uiState.asStateFlow()
 
     private val _events = Channel<CreateMaskedEmailEvent>(Channel.BUFFERED)
@@ -67,14 +73,34 @@ class CreateMaskedEmailViewModel @Inject constructor(
 
     internal var nowProvider: () -> Instant = Instant::now
 
+    internal fun isCreatedEventStillLive(event: CreateMaskedEmailEvent.Created): Boolean =
+        event.processNonce == processNonceProvider() &&
+            sessionRepository.session.value == event.session &&
+            sessionRepository.accountGeneration == event.accountGeneration &&
+            sessionRepository.accountOwner == event.accountOwner
+
     private var cachedMasksByHost: Map<String, List<MaskedEmail>> = emptyMap()
     private var cacheLoadJob: Job? = null
     private var masksApplyJob: Job? = null
     private var backgroundRefreshJob: Job? = null
 
     init {
+        observeAccountChanges()
         observeCacheUpdates()
         loadCachedMasks()
+    }
+
+    private fun observeAccountChanges() {
+        viewModelScope.launch {
+            combine(
+                sessionRepository.session,
+                sessionRepository.accountGenerationFlow,
+            ) { session, generation ->
+                session to generation
+            }.collect { _ ->
+                syncFormWithCurrentAccount()
+            }
+        }
     }
 
     private fun observeCacheUpdates() {
@@ -127,9 +153,13 @@ class CreateMaskedEmailViewModel @Inject constructor(
             }
             cachedMasksByHost = indexed
             _uiState.update { state ->
-                state.copy(
-                    duplicateMasks = ShareMaskResolver.findMasksForDomain(state.forDomain, indexed),
-                )
+                if (state.isAccountStale) {
+                    state.copy(duplicateMasks = emptyList())
+                } else {
+                    state.copy(
+                        duplicateMasks = ShareMaskResolver.findMasksForDomain(state.forDomain, indexed),
+                    )
+                }
             }
         }
     }
@@ -141,17 +171,21 @@ class CreateMaskedEmailViewModel @Inject constructor(
     }
 
     fun onPrefixChange(prefix: String) {
+        if (!ensureEditableOrigin()) return
         // Validate what is stored, not what was typed: the field keeps the first MAX_LENGTH
         // characters, and an error about the discarded tail would sit on a valid prefix and
         // block Create until the next keystroke.
         val bounded = MaskPrefix.sanitize(prefix).take(MaskPrefix.MAX_LENGTH)
         val errorRes = prefixErrorFor(bounded)
         savedStateHandle[KEY_DRAFT_PREFIX] = bounded
+        persistFormOrigin(formOrigin)
         _uiState.update { it.copy(emailPrefix = bounded, prefixErrorRes = errorRes) }
     }
 
     fun onDomainChange(domain: String) {
+        if (!ensureEditableOrigin()) return
         savedStateHandle[KEY_DRAFT_DOMAIN] = domain
+        persistFormOrigin(formOrigin)
         _uiState.update {
             it.copy(
                 forDomain = domain,
@@ -161,17 +195,23 @@ class CreateMaskedEmailViewModel @Inject constructor(
     }
 
     fun onDescriptionChange(description: String) {
+        if (!ensureEditableOrigin()) return
         savedStateHandle[KEY_DRAFT_DESCRIPTION] = description
+        persistFormOrigin(formOrigin)
         _uiState.update { it.copy(description = description) }
     }
 
     fun onUrlChange(url: String) {
+        if (!ensureEditableOrigin()) return
         savedStateHandle[KEY_DRAFT_URL] = url
+        persistFormOrigin(formOrigin)
         _uiState.update { it.copy(url = url) }
     }
 
     fun onStateChange(state: EmailState) {
+        if (!ensureEditableOrigin()) return
         savedStateHandle[KEY_DRAFT_STATE] = state.name
+        persistFormOrigin(formOrigin)
         _uiState.update { it.copy(initialState = state) }
     }
 
@@ -182,15 +222,12 @@ class CreateMaskedEmailViewModel @Inject constructor(
         // neither navigate away from, nor put an error on, the fresh one.
         createJob?.cancel()
         createJob = null
-        savedStateHandle.remove<String>(KEY_DRAFT_PREFIX)
+        formOrigin = currentOrigin()
+        clearPersistedDraftAndTombstonePrefill()
         if (forDomain.isNotEmpty()) {
             savedStateHandle[KEY_DRAFT_DOMAIN] = forDomain
-        } else {
-            savedStateHandle.remove<String>(KEY_DRAFT_DOMAIN)
+            persistFormOrigin(formOrigin)
         }
-        savedStateHandle.remove<String>(KEY_DRAFT_DESCRIPTION)
-        savedStateHandle.remove<String>(KEY_DRAFT_URL)
-        savedStateHandle.remove<String>(KEY_DRAFT_STATE)
         _uiState.value = CreateMaskedEmailUiState(
             forDomain = forDomain,
             prefilledDomain = forDomain,
@@ -205,9 +242,40 @@ class CreateMaskedEmailViewModel @Inject constructor(
         // The button's `enabled` flips only on the next recomposition, so two taps in
         // one frame would otherwise create two real masks.
         if (state.isLoading) return
+        if (state.isAccountStale) return
+
+        val entryOrigin = currentOrigin()
+        if (entryOrigin.session == Session.SIGNED_OUT) return
+        if (formOrigin.session == Session.SIGNED_OUT) {
+            // A fresh signed-out form may bind to an active session at most once.
+            formOrigin = entryOrigin
+            if (hasPersistedDraftFields() || activePrefilledDomain.isNotEmpty()) {
+                persistFormOrigin(formOrigin)
+            }
+        } else if (!matchesLiveOrigin(formOrigin, entryOrigin)) {
+            invalidateStaleForm()
+            return
+        }
 
         _uiState.update { it.copy(isLoading = true, error = null) }
         createJob = viewModelScope.launch {
+            val snapshot = sessionRepository.currentSnapshot()
+            val originSession = snapshot.session
+            val originGeneration = snapshot.accountGeneration
+            val originOwner = sessionRepository.accountOwner
+            val originProcessNonce = processNonceProvider()
+            if (originSession == Session.SIGNED_OUT ||
+                originSession != entryOrigin.session ||
+                originGeneration != entryOrigin.generation ||
+                originOwner != entryOrigin.owner ||
+                originProcessNonce != entryOrigin.processNonce ||
+                sessionRepository.accountGeneration != originGeneration ||
+                sessionRepository.session.value != originSession ||
+                sessionRepository.accountOwner != originOwner
+            ) {
+                invalidateStaleForm()
+                return@launch
+            }
             // An empty field means "not set", not "clear".
             val params = CreateMaskedEmailParams(
                 state = state.initialState,
@@ -217,15 +285,43 @@ class CreateMaskedEmailViewModel @Inject constructor(
                 url = state.url.trimToNull(),
             )
 
-            maskedEmailRepository.createMaskedEmail(params).fold(
+            maskedEmailRepository.createMaskedEmail(
+                params = params,
+                expectedGeneration = originGeneration,
+            ).fold(
                 onSuccess = { email ->
+                    if (sessionRepository.accountGeneration != originGeneration ||
+                        sessionRepository.session.value != originSession ||
+                        sessionRepository.accountOwner != originOwner ||
+                        processNonceProvider() != originProcessNonce
+                    ) {
+                        invalidateStaleForm()
+                        return@fold
+                    }
                     // isLoading stays up: the screen is about to be left (or the form reset), and
                     // clearing it here reopened the submit button for the frames until then.
-                    _events.send(CreateMaskedEmailEvent.Created(id = email.id, email = email.email))
+                    _events.send(
+                        CreateMaskedEmailEvent.Created(
+                            id = email.id,
+                            email = email.email,
+                            session = originSession,
+                            accountGeneration = originGeneration,
+                            accountOwner = originOwner,
+                            processNonce = originProcessNonce,
+                        ),
+                    )
                 },
                 onFailure = { error ->
                     if (error is StaleAccountException) {
-                        _uiState.update { it.copy(isLoading = false) }
+                        invalidateStaleForm()
+                        return@fold
+                    }
+                    if (sessionRepository.accountGeneration != originGeneration ||
+                        sessionRepository.session.value != originSession ||
+                        sessionRepository.accountOwner != originOwner ||
+                        processNonceProvider() != originProcessNonce
+                    ) {
+                        invalidateStaleForm()
                         return@fold
                     }
                     _uiState.update {
@@ -238,6 +334,211 @@ class CreateMaskedEmailViewModel @Inject constructor(
             )
         }
     }
+
+    private fun currentOrigin(): FormOrigin = FormOrigin(
+        session = sessionRepository.session.value,
+        generation = sessionRepository.accountGeneration,
+        owner = sessionRepository.accountOwner,
+        processNonce = processNonceProvider(),
+    )
+
+    private fun readRoutePrefilledDomain(): String {
+        if (savedStateHandle.get<Boolean>(KEY_PREFILL_TOMBSTONED) == true) return ""
+        return savedStateHandle.get<String>(NavRoutes.ARG_FOR_DOMAIN)
+            ?.takeIf { it.isNotBlank() }
+            .orEmpty()
+    }
+
+    private fun restoreOrResetInitialState(): CreateMaskedEmailUiState {
+        val current = formOrigin
+        val routePrefill = readRoutePrefilledDomain()
+        if (!hasPersistedDraftFields()) {
+            if (routePrefill.isEmpty()) {
+                activePrefilledDomain = ""
+                clearPersistedOrigin()
+                return CreateMaskedEmailUiState()
+            }
+            val savedOrigin = readPersistedOrigin()
+            if (savedOrigin == null) {
+                // First admission of a route prefill: bind it to the admitting account origin.
+                activePrefilledDomain = routePrefill
+                persistFormOrigin(current)
+                return CreateMaskedEmailUiState(
+                    forDomain = routePrefill,
+                    prefilledDomain = routePrefill,
+                )
+            }
+            if (!canRestorePersistedDraft(savedOrigin, current)) {
+                clearPersistedDraftAndTombstonePrefill()
+                return CreateMaskedEmailUiState()
+            }
+            // Refresh persisted process/generation after a valid cross-process same-owner restore.
+            activePrefilledDomain = routePrefill
+            persistFormOrigin(current)
+            return CreateMaskedEmailUiState(
+                forDomain = routePrefill,
+                prefilledDomain = routePrefill,
+            )
+        }
+
+        val savedOrigin = readPersistedOrigin()
+        if (!canRestorePersistedDraft(savedOrigin, current)) {
+            clearPersistedDraftAndTombstonePrefill()
+            return CreateMaskedEmailUiState()
+        }
+
+        // Refresh persisted process/generation after a valid cross-process same-owner restore.
+        activePrefilledDomain = routePrefill
+        persistFormOrigin(current)
+        val initialPrefix = savedStateHandle.get<String>(KEY_DRAFT_PREFIX).orEmpty()
+        return CreateMaskedEmailUiState(
+            emailPrefix = initialPrefix,
+            prefixErrorRes = prefixErrorFor(initialPrefix),
+            forDomain = savedStateHandle.get<String>(KEY_DRAFT_DOMAIN) ?: routePrefill,
+            prefilledDomain = routePrefill,
+            description = savedStateHandle.get<String>(KEY_DRAFT_DESCRIPTION).orEmpty(),
+            url = savedStateHandle.get<String>(KEY_DRAFT_URL).orEmpty(),
+            initialState = savedStateHandle.get<String>(KEY_DRAFT_STATE)
+                ?.let { name -> runCatching { EmailState.valueOf(name) }.getOrNull() }
+                ?: EmailState.ENABLED,
+        )
+    }
+
+    private fun canRestorePersistedDraft(
+        savedOrigin: FormOrigin?,
+        current: FormOrigin,
+    ): Boolean {
+        if (savedOrigin == null) return false
+        if (savedOrigin.processNonce.isBlank()) return false
+        if (savedOrigin.session != current.session) return false
+        return when (current.session) {
+            Session.ACCOUNT -> {
+                if (savedOrigin.processNonce == current.processNonce) {
+                    savedOrigin.generation == current.generation &&
+                        savedOrigin.owner == current.owner
+                } else {
+                    !savedOrigin.owner.isNullOrBlank() &&
+                        savedOrigin.owner == current.owner
+                }
+            }
+            Session.DEMO,
+            Session.SIGNED_OUT,
+            -> savedOrigin.processNonce == current.processNonce &&
+                savedOrigin.generation == current.generation
+        }
+    }
+
+    private fun matchesLiveOrigin(expected: FormOrigin, current: FormOrigin): Boolean =
+        expected.session == current.session &&
+            expected.generation == current.generation &&
+            expected.owner == current.owner &&
+            expected.processNonce == current.processNonce
+
+    private fun syncFormWithCurrentAccount() {
+        if (_uiState.value.isAccountStale) return
+        val current = currentOrigin()
+        if (formOrigin.session == Session.SIGNED_OUT) {
+            if (current.session != Session.SIGNED_OUT) {
+                formOrigin = current
+                if (hasPersistedDraftFields() || activePrefilledDomain.isNotEmpty()) {
+                    persistFormOrigin(formOrigin)
+                }
+            }
+            return
+        }
+        if (!matchesLiveOrigin(formOrigin, current)) {
+            invalidateStaleForm()
+        }
+    }
+
+    private fun ensureEditableOrigin(): Boolean {
+        if (_uiState.value.isAccountStale) return false
+        val current = currentOrigin()
+        if (formOrigin.session == Session.SIGNED_OUT) {
+            if (current.session != Session.SIGNED_OUT) {
+                formOrigin = current
+            }
+            return true
+        }
+        if (!matchesLiveOrigin(formOrigin, current)) {
+            invalidateStaleForm()
+            return false
+        }
+        return true
+    }
+
+    private fun invalidateStaleForm() {
+        createJob?.cancel()
+        createJob = null
+        clearPersistedDraftAndTombstonePrefill()
+        _uiState.value = CreateMaskedEmailUiState(isAccountStale = true)
+    }
+
+    private fun hasPersistedDraftFields(): Boolean =
+        savedStateHandle.contains(KEY_DRAFT_PREFIX) ||
+            savedStateHandle.contains(KEY_DRAFT_DOMAIN) ||
+            savedStateHandle.contains(KEY_DRAFT_DESCRIPTION) ||
+            savedStateHandle.contains(KEY_DRAFT_URL) ||
+            savedStateHandle.contains(KEY_DRAFT_STATE)
+
+    private fun readPersistedOrigin(): FormOrigin? {
+        val sessionName = savedStateHandle.get<String>(KEY_DRAFT_ORIGIN_SESSION) ?: return null
+        val session = runCatching { Session.valueOf(sessionName) }.getOrNull() ?: return null
+        val generation = savedStateHandle.get<Long>(KEY_DRAFT_ORIGIN_GENERATION) ?: return null
+        val processNonce = savedStateHandle.get<String>(KEY_DRAFT_ORIGIN_PROCESS_NONCE)
+            ?.takeIf { it.isNotBlank() }
+            ?: return null
+        val owner = savedStateHandle.get<String>(KEY_DRAFT_ORIGIN_OWNER)
+        return FormOrigin(
+            session = session,
+            generation = generation,
+            owner = owner,
+            processNonce = processNonce,
+        )
+    }
+
+    private fun persistFormOrigin(origin: FormOrigin) {
+        savedStateHandle[KEY_DRAFT_ORIGIN_SESSION] = origin.session.name
+        savedStateHandle[KEY_DRAFT_ORIGIN_GENERATION] = origin.generation
+        savedStateHandle[KEY_DRAFT_ORIGIN_PROCESS_NONCE] = origin.processNonce
+        if (origin.owner != null) {
+            savedStateHandle[KEY_DRAFT_ORIGIN_OWNER] = origin.owner
+        } else {
+            savedStateHandle.remove<String>(KEY_DRAFT_ORIGIN_OWNER)
+        }
+    }
+
+    private fun clearPersistedOrigin() {
+        savedStateHandle.remove<String>(KEY_DRAFT_ORIGIN_SESSION)
+        savedStateHandle.remove<Long>(KEY_DRAFT_ORIGIN_GENERATION)
+        savedStateHandle.remove<String>(KEY_DRAFT_ORIGIN_OWNER)
+        savedStateHandle.remove<String>(KEY_DRAFT_ORIGIN_PROCESS_NONCE)
+    }
+
+    private fun clearPersistedDraft() {
+        savedStateHandle.remove<String>(KEY_DRAFT_PREFIX)
+        savedStateHandle.remove<String>(KEY_DRAFT_DOMAIN)
+        savedStateHandle.remove<String>(KEY_DRAFT_DESCRIPTION)
+        savedStateHandle.remove<String>(KEY_DRAFT_URL)
+        savedStateHandle.remove<String>(KEY_DRAFT_STATE)
+        clearPersistedOrigin()
+    }
+
+    private fun clearPersistedDraftAndTombstonePrefill() {
+        clearPersistedDraft()
+        if (savedStateHandle.contains(NavRoutes.ARG_FOR_DOMAIN)) {
+            savedStateHandle[NavRoutes.ARG_FOR_DOMAIN] = ""
+        }
+        savedStateHandle[KEY_PREFILL_TOMBSTONED] = true
+        activePrefilledDomain = ""
+    }
+
+    private data class FormOrigin(
+        val session: Session,
+        val generation: Long,
+        val owner: String?,
+        val processNonce: String,
+    )
 
     companion object {
         internal const val CACHE_STALE_AFTER_MS = 30_000L
@@ -257,6 +558,8 @@ data class CreateMaskedEmailUiState(
     val prefilledDomain: String = "",
     /** Cached masks matching the current [forDomain], ordered with enabled masks first. */
     val duplicateMasks: List<MaskedEmail> = emptyList(),
+    /** True after the active account changed away from the form's bound origin; clears drafts and disables submit. */
+    val isAccountStale: Boolean = false,
 ) {
     val isDirty: Boolean
         get() = emailPrefix.isNotEmpty() || forDomain != prefilledDomain ||
@@ -265,7 +568,14 @@ data class CreateMaskedEmailUiState(
 }
 
 sealed class CreateMaskedEmailEvent {
-    data class Created(val id: String, val email: String) : CreateMaskedEmailEvent()
+    data class Created(
+        val id: String,
+        val email: String,
+        val session: Session,
+        val accountGeneration: Long,
+        val accountOwner: String?,
+        val processNonce: String,
+    ) : CreateMaskedEmailEvent()
 }
 
 private const val KEY_DRAFT_PREFIX = "create_prefix"
@@ -273,3 +583,8 @@ private const val KEY_DRAFT_DOMAIN = "create_domain"
 private const val KEY_DRAFT_DESCRIPTION = "create_description"
 private const val KEY_DRAFT_URL = "create_url"
 private const val KEY_DRAFT_STATE = "create_state"
+private const val KEY_DRAFT_ORIGIN_SESSION = "create_origin_session"
+private const val KEY_DRAFT_ORIGIN_GENERATION = "create_origin_generation"
+private const val KEY_DRAFT_ORIGIN_OWNER = "create_origin_owner"
+private const val KEY_DRAFT_ORIGIN_PROCESS_NONCE = "create_origin_process_nonce"
+private const val KEY_PREFILL_TOMBSTONED = "create_prefill_tombstoned"

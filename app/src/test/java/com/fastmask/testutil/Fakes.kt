@@ -132,6 +132,7 @@ class FakeMaskedEmailRepository(
     var lastBatchUpdates: Map<String, UpdateMaskedEmailParams>? = null
     var lastBatchArchiveIds: List<String>? = null
     var lastCreateParams: CreateMaskedEmailParams? = null
+    var lastCreateExpectedGeneration: Long? = null
     var lastGetSingleId: String? = null
     var batchResult: Result<BatchMutationResult>? = null
     var batchDestroyResult: Result<BatchMutationResult>? = null
@@ -173,9 +174,16 @@ class FakeMaskedEmailRepository(
         return Result.success(emails.find { it.id == id })
     }
 
-    override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> {
+    override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> =
+        createMaskedEmail(params, expectedGeneration = null)
+
+    override suspend fun createMaskedEmail(
+        params: CreateMaskedEmailParams,
+        expectedGeneration: Long?,
+    ): Result<MaskedEmail> {
         createCalls++
         lastCreateParams = params
+        lastCreateExpectedGeneration = expectedGeneration
         beforeCreate?.invoke()
         (createFailure ?: failure)?.let { return Result.failure(it) }
         val created = mask(
@@ -321,9 +329,9 @@ class FakeSessionRepository(
     initialOnboarding: AccountOnboardingState = AccountOnboardingState(),
 ) : SessionRepository {
     private val mutex = Mutex()
-    @Volatile
-    private var _accountGeneration = 0L
-    override val accountGeneration: Long get() = _accountGeneration
+    private val _accountGeneration = MutableStateFlow(0L)
+    override val accountGeneration: Long get() = _accountGeneration.value
+    override val accountGenerationFlow: StateFlow<Long> = _accountGeneration
     @Volatile
     override var accountOwner: String? = null
     @Volatile
@@ -348,7 +356,7 @@ class FakeSessionRepository(
     override suspend fun current(): Session = currentSnapshot().session
 
     override suspend fun currentSnapshot(): SessionSnapshot = mutex.withLock {
-        SessionSnapshot(_session.value, _accountGeneration)
+        SessionSnapshot(_session.value, _accountGeneration.value)
     }
 
     override suspend fun runIfCurrentAccount(
@@ -360,7 +368,7 @@ class FakeSessionRepository(
         expectedGeneration: Long,
         block: suspend () -> T,
     ): T? = mutex.withLock {
-        if (_session.value != Session.ACCOUNT || _accountGeneration != expectedGeneration) {
+        if (_session.value != Session.ACCOUNT || _accountGeneration.value != expectedGeneration) {
             return@withLock null
         }
         block()
@@ -370,7 +378,7 @@ class FakeSessionRepository(
         expectedGeneration: Long,
         block: suspend () -> T,
     ): T? = mutex.withLock {
-        if (_session.value == Session.ACCOUNT || _accountGeneration != expectedGeneration) {
+        if (_session.value == Session.ACCOUNT || _accountGeneration.value != expectedGeneration) {
             return@withLock null
         }
         block()
@@ -380,7 +388,7 @@ class FakeSessionRepository(
         signInCalls++
         lastToken = token
         signInResult.onSuccess {
-            _accountGeneration++
+            _accountGeneration.value += 1L
             _session.value = Session.ACCOUNT
         }
     }
@@ -388,14 +396,14 @@ class FakeSessionRepository(
     override suspend fun enterDemo() = mutex.withLock {
         enterDemoCalls++
         enterDemoFailure?.let { throw it }
-        _accountGeneration++
+        _accountGeneration.value += 1L
         tutorial.value = false
         onboarding.value = AccountOnboardingState()
         _session.value = Session.DEMO
     }
 
     override suspend fun signOut() = mutex.withLock {
-        _accountGeneration++
+        _accountGeneration.value += 1L
         tutorial.value = false
         onboarding.value = AccountOnboardingState()
         _session.value = Session.SIGNED_OUT

@@ -100,7 +100,7 @@ fun MasksWorkspace(
     externalPendingCreate: PendingWorkspaceCreate? = null,
     onExternalCreateConsumed: (PendingWorkspaceCreate) -> Unit = {},
     quickMaskPostUnlockState: QuickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
-    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Unit = {},
+    onQuickMaskPostUnlockStateConsumed: (QuickMaskPostUnlockState) -> Boolean = { true },
     workspaceViewModel: WorkspaceViewModel = hiltViewModel(),
     listViewModel: MaskedEmailListViewModel = hiltViewModel(),
     createViewModel: CreateMaskedEmailViewModel = hiltViewModel(key = "ws_create"),
@@ -443,13 +443,16 @@ fun MasksWorkspace(
                         is WorkspaceDetailPane.Create -> {
                             CreateMaskedEmailScreen(
                                 onNavigateBack = closeDetail,
-                                onCreated = { email ->
+                                onCreated = { created ->
                                     createVm.resetForm()
-                                    workspaceViewModel.onMaskCreated(id = "", email = email)
-                                },
-                                onCreatedWithId = { id, email ->
-                                    createVm.resetForm()
-                                    workspaceViewModel.onMaskCreated(id = id, email = email)
+                                    workspaceViewModel.onMaskCreated(
+                                        id = created.id,
+                                        email = created.email,
+                                        session = created.session,
+                                        accountGeneration = created.accountGeneration,
+                                        accountOwner = created.accountOwner,
+                                        processNonce = created.processNonce,
+                                    )
                                 },
                                 onOpenExistingMask = { selectEmail(it) },
                                 onSignInFromBanner = onSignInFromBanner,

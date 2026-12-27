@@ -2165,6 +2165,7 @@ class MaskedEmailRepositoryImplTest {
             val createVm = com.fastmask.ui.create.CreateMaskedEmailViewModel(
                 savedStateHandle = androidx.lifecycle.SavedStateHandle(),
                 maskedEmailRepository = repo,
+                sessionRepository = sessionRepository,
                 defaultDispatcher = mainDispatcher,
             )
             val createEvents = mutableListOf<com.fastmask.ui.create.CreateMaskedEmailEvent>()
@@ -2194,6 +2195,23 @@ class MaskedEmailRepositoryImplTest {
         } finally {
             kotlinx.coroutines.Dispatchers.resetMain()
         }
+    }
+
+    @Test
+    fun `createMaskedEmail rejects stale expectedGeneration after account switch without calling JMAP`() = runTest {
+        val genA = sessionRepository.accountGeneration
+        every { tokenStorage.getToken() } returns "token-account-b"
+        assertTrue(sessionRepository.signIn("token-account-b").isSuccess)
+
+        val result = repo.createMaskedEmail(
+            params = CreateMaskedEmailParams(state = EmailState.ENABLED),
+            expectedGeneration = genA,
+        )
+
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull() is StaleAccountException)
+        coVerify(exactly = 0) { jmapApi.createMaskedEmail(any(), any()) }
+        coVerify(exactly = 0) { cache.upsert(any(), any()) }
     }
 }
 

@@ -73,7 +73,15 @@ class CreatedMaskScrollAndRevealUiTest {
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = Dispatchers.Unconfined,
         )
-        var pendingResult by mutableStateOf<ListResult?>(ListResult.Created(newMask.email))
+        var pendingResult by mutableStateOf<ListResult?>(
+            ListResult.Created(
+                email = newMask.email,
+                session = Session.ACCOUNT,
+                accountGeneration = 0L,
+                accountOwner = null,
+                processNonce = com.fastmask.quickmask.QuickMaskProcessSession.nonce,
+            ),
+        )
 
         composeRule.setContent {
             FastMaskTheme {
@@ -125,7 +133,15 @@ class CreatedMaskScrollAndRevealUiTest {
             savedStateHandle = SavedStateHandle(),
             defaultDispatcher = Dispatchers.Unconfined,
         )
-        var pendingResult by mutableStateOf<ListResult?>(ListResult.Created(newMask.email))
+        var pendingResult by mutableStateOf<ListResult?>(
+            ListResult.Created(
+                email = newMask.email,
+                session = Session.ACCOUNT,
+                accountGeneration = 0L,
+                accountOwner = null,
+                processNonce = com.fastmask.quickmask.QuickMaskProcessSession.nonce,
+            ),
+        )
 
         composeRule.setContent {
             FastMaskTheme {
@@ -177,7 +193,15 @@ class CreatedMaskScrollAndRevealUiTest {
         )
         viewModel.onFilterChange(EmailFilter.DISABLED)
 
-        var pendingResult by mutableStateOf<ListResult?>(ListResult.Created(newMask.email))
+        var pendingResult by mutableStateOf<ListResult?>(
+            ListResult.Created(
+                email = newMask.email,
+                session = Session.ACCOUNT,
+                accountGeneration = 0L,
+                accountOwner = null,
+                processNonce = com.fastmask.quickmask.QuickMaskProcessSession.nonce,
+            ),
+        )
 
         composeRule.setContent {
             FastMaskTheme {
@@ -255,7 +279,13 @@ class CreatedMaskScrollAndRevealUiTest {
 
         composeRule.waitForIdle()
         composeRule.runOnIdle {
-            pendingResult = ListResult.Created(newMask.email)
+            pendingResult = ListResult.Created(
+                email = newMask.email,
+                session = Session.ACCOUNT,
+                accountGeneration = 0L,
+                accountOwner = null,
+                processNonce = com.fastmask.quickmask.QuickMaskProcessSession.nonce,
+            )
         }
         composeRule.waitForIdle()
 
