@@ -119,13 +119,12 @@ import com.fastmask.ui.theme.FastMaskTheme
 @Composable
 fun CreateMaskedEmailScreen(
     onNavigateBack: () -> Unit,
-    onCreated: (String) -> Unit,
+    onCreated: (CreateMaskedEmailEvent.Created) -> Unit,
     onSignInFromBanner: () -> Unit,
     onReauthenticate: () -> Unit,
     showDemoBanner: Boolean = true,
     expandCustom: Boolean = false,
     expandCustomRequestId: Int = if (expandCustom) 1 else 0,
-    onCreatedWithId: ((id: String, email: String) -> Unit)? = null,
     onOpenExistingMask: (String) -> Unit = {},
     viewModel: CreateMaskedEmailViewModel = hiltViewModel(),
 ) {
@@ -139,7 +138,6 @@ fun CreateMaskedEmailScreen(
 
     val onClose = rememberDiscardChangesGuard(uiState.isDirty, onLeave = onNavigateBack, isBusy = uiState.isLoading)
     val currentOnCreated by rememberUpdatedState(onCreated)
-    val currentOnCreatedWithId by rememberUpdatedState(onCreatedWithId)
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -147,12 +145,8 @@ fun CreateMaskedEmailScreen(
                 // Leave immediately: awaiting showSnackbar here would block navigation
                 // for its full Long duration (~10 s).
                 is CreateMaskedEmailEvent.Created -> {
-                    val withId = currentOnCreatedWithId
-                    if (withId != null) {
-                        withId(event.id, event.email)
-                    } else {
-                        currentOnCreated(event.email)
-                    }
+                    if (!viewModel.isCreatedEventStillLive(event)) return@collect
+                    currentOnCreated(event)
                 }
             }
         }

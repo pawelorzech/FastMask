@@ -309,11 +309,17 @@ internal fun rememberListSnackbarCoordinator(
             currentProcessNonce = currentProcessNonce,
         )
 
-    suspend fun announceCreated(email: String): Boolean {
-        val expectedSession = currentSession
-        val expectedGeneration = viewModel.currentAccountGeneration()
-        val expectedOwner = viewModel.currentAccountOwner()
-        val expectedProcessNonce = currentProcessNonce
+    suspend fun announceCreated(
+        email: String,
+        expectedSession: Session?,
+        expectedGeneration: Long?,
+        expectedOwner: String?,
+        expectedProcessNonce: String?,
+        onAnnounced: (() -> Unit)? = null,
+    ): Boolean {
+        if (expectedSession == null || expectedGeneration == null || expectedProcessNonce == null) {
+            return false
+        }
         return guardAccountAction(
             expectedSession = expectedSession,
             expectedGeneration = expectedGeneration,
@@ -332,6 +338,7 @@ internal fun rememberListSnackbarCoordinator(
                 expectedOwner = expectedOwner,
                 expectedProcessNonce = expectedProcessNonce,
             )
+            onAnnounced?.invoke()
         }
     }
     // No "nothing showing yet" guard: with one, a Created that arrived while an earlier snackbar was
@@ -339,8 +346,14 @@ internal fun rememberListSnackbarCoordinator(
     // creation replaces the previous snackbar, exactly like RandomCreated below.
     LaunchedEffect(pendingResult) {
         if (pendingResult is ListResult.Created) {
-            announceCreated(pendingResult.email)
-            onResultConsumed(pendingResult)
+            announceCreated(
+                email = pendingResult.email,
+                expectedSession = pendingResult.session,
+                expectedGeneration = pendingResult.accountGeneration,
+                expectedOwner = pendingResult.accountOwner,
+                expectedProcessNonce = pendingResult.processNonce,
+            )
+            currentOnResultConsumed(pendingResult)
         }
     }
     val pruningSnackbar = remember { mutableStateOf<Job?>(null) }
@@ -505,9 +518,18 @@ internal fun rememberListSnackbarCoordinator(
         viewModel.events.collect { event ->
             when (event) {
                 is MaskedEmailListEvent.RandomCreated -> {
-                    if (announceCreated(event.email) && event.id.isNotBlank()) {
-                        currentOnRandomCreated?.invoke(event.id, event.email)
-                    }
+                    announceCreated(
+                        email = event.email,
+                        expectedSession = event.session,
+                        expectedGeneration = event.accountGeneration,
+                        expectedOwner = event.accountOwner,
+                        expectedProcessNonce = event.processNonce,
+                        onAnnounced = if (event.id.isNotBlank()) {
+                            { currentOnRandomCreated?.invoke(event.id, event.email) }
+                        } else {
+                            null
+                        },
+                    )
                 }
                 is MaskedEmailListEvent.RandomFailed -> {
                     // Own coroutine: showSnackbar suspends until the snackbar is gone, and

@@ -3,8 +3,10 @@
 package com.fastmask.ui.create
 
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.Session
 import androidx.lifecycle.SavedStateHandle
 import com.fastmask.testutil.FakeMaskedEmailRepository
+import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.failureForStatus
 import com.fastmask.ui.common.UiError
@@ -39,6 +41,7 @@ class CreateMaskedEmailViewModelTest {
     private fun vm(
         repo: FakeMaskedEmailRepository,
         forDomain: String? = null,
+        sessionRepo: FakeSessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
         defaultDispatcher: CoroutineDispatcher = mainDispatcherRule.dispatcher,
     ) =
         CreateMaskedEmailViewModel(
@@ -46,6 +49,7 @@ class CreateMaskedEmailViewModelTest {
                 if (forDomain == null) emptyMap() else mapOf(NavRoutes.ARG_FOR_DOMAIN to forDomain),
             ),
             repo,
+            sessionRepo,
             defaultDispatcher,
         )
 
@@ -92,6 +96,7 @@ class CreateMaskedEmailViewModelTest {
         val viewModel = CreateMaskedEmailViewModel(
             SavedStateHandle(),
             GatedCreateRepository(repo, gate),
+            FakeSessionRepository(initial = Session.ACCOUNT),
             mainDispatcherRule.dispatcher,
         )
         val events = mutableListOf<CreateMaskedEmailEvent>()
@@ -329,14 +334,24 @@ class CreateMaskedEmailViewModelTest {
     fun `draft form fields survive recreation via SavedStateHandle`() = runTest {
         val handle = SavedStateHandle(mapOf(NavRoutes.ARG_FOR_DOMAIN to "https://initial.example"))
         val repo = FakeMaskedEmailRepository()
-        val first = CreateMaskedEmailViewModel(handle, repo, mainDispatcherRule.dispatcher)
+        val first = CreateMaskedEmailViewModel(
+            handle,
+            repo,
+            FakeSessionRepository(initial = Session.ACCOUNT),
+            mainDispatcherRule.dispatcher,
+        )
         first.onPrefixChange("shop")
         first.onDomainChange("https://edited.example")
         first.onDescriptionChange("Orders")
         first.onUrlChange("https://edited.example/login")
         first.onStateChange(EmailState.DISABLED)
 
-        val restored = CreateMaskedEmailViewModel(handle, repo, mainDispatcherRule.dispatcher)
+        val restored = CreateMaskedEmailViewModel(
+            handle,
+            repo,
+            FakeSessionRepository(initial = Session.ACCOUNT),
+            mainDispatcherRule.dispatcher,
+        )
         val state = restored.uiState.value
 
         assertEquals("shop", state.emailPrefix)
@@ -580,8 +595,14 @@ private class GatedCreateRepository(
     private val inner: FakeMaskedEmailRepository,
     private val gate: CompletableDeferred<Unit>,
 ) : MaskedEmailRepository by inner {
-    override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> {
+    override suspend fun createMaskedEmail(params: CreateMaskedEmailParams): Result<MaskedEmail> =
+        createMaskedEmail(params, expectedGeneration = null)
+
+    override suspend fun createMaskedEmail(
+        params: CreateMaskedEmailParams,
+        expectedGeneration: Long?,
+    ): Result<MaskedEmail> {
         gate.await()
-        return inner.createMaskedEmail(params)
+        return inner.createMaskedEmail(params, expectedGeneration)
     }
 }

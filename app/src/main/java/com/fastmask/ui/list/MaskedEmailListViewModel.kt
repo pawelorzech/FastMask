@@ -31,6 +31,7 @@ import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SwipeActionSetting
 import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.domain.repository.WatchedMasksRepository
+import com.fastmask.quickmask.QuickMaskProcessSession
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrors
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -90,6 +91,8 @@ class MaskedEmailListViewModel @Inject constructor(
     } != null
 
     internal var clockMillis: () -> Long = System::currentTimeMillis
+
+    internal var processNonceProvider: () -> String = { QuickMaskProcessSession.nonce }
 
     private val _uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(savedStateHandle))
     val uiState: StateFlow<MaskedEmailListUiState> = _uiState.asStateFlow()
@@ -198,19 +201,55 @@ class MaskedEmailListViewModel @Inject constructor(
         if (_uiState.value.isCreatingRandom) return
         _uiState.update { it.copy(isCreatingRandom = true) }
         viewModelScope.launch {
+            val snapshot = sessionRepository.currentSnapshot()
+            val originSession = snapshot.session
+            val originGeneration = snapshot.accountGeneration
+            val originOwner = sessionRepository.accountOwner
+            val originProcessNonce = processNonceProvider()
+            if (originSession == Session.SIGNED_OUT ||
+                sessionRepository.accountGeneration != originGeneration ||
+                sessionRepository.session.value != originSession
+            ) {
+                _uiState.update { it.copy(isCreatingRandom = false) }
+                return@launch
+            }
             // finally: whatever ends this coroutine (an exception included) must release
             // the flag, or the FAB spins forever and every later tap is ignored.
             val result = try {
-                maskedEmailRepository.createMaskedEmail(CreateMaskedEmailParams())
+                maskedEmailRepository.createMaskedEmail(
+                    params = CreateMaskedEmailParams(),
+                    expectedGeneration = originGeneration,
+                )
             } finally {
                 _uiState.update { it.copy(isCreatingRandom = false) }
             }
             result.fold(
                 onSuccess = { created ->
-                    _events.send(MaskedEmailListEvent.RandomCreated(id = created.id, email = created.email))
+                    if (sessionRepository.accountGeneration != originGeneration ||
+                        sessionRepository.session.value != originSession ||
+                        sessionRepository.accountOwner != originOwner
+                    ) {
+                        return@fold
+                    }
+                    _events.send(
+                        MaskedEmailListEvent.RandomCreated(
+                            id = created.id,
+                            email = created.email,
+                            session = originSession,
+                            accountGeneration = originGeneration,
+                            accountOwner = originOwner,
+                            processNonce = originProcessNonce,
+                        ),
+                    )
                 },
                 onFailure = { error ->
                     if (error is StaleAccountException) return@fold
+                    if (sessionRepository.accountGeneration != originGeneration ||
+                        sessionRepository.session.value != originSession ||
+                        sessionRepository.accountOwner != originOwner
+                    ) {
+                        return@fold
+                    }
                     _events.send(
                         MaskedEmailListEvent.RandomFailed(
                             UiErrors.messageRes(error, R.string.error_create_mask),
@@ -847,7 +886,14 @@ internal class PendingMutationLock(
 }
 
 sealed interface MaskedEmailListEvent {
-    data class RandomCreated(val email: String, val id: String = "") : MaskedEmailListEvent
+    data class RandomCreated(
+        val email: String,
+        val id: String = "",
+        val session: Session? = null,
+        val accountGeneration: Long? = null,
+        val accountOwner: String? = null,
+        val processNonce: String? = null,
+    ) : MaskedEmailListEvent
     data class RandomFailed(@StringRes val messageRes: Int) : MaskedEmailListEvent
     data class MaskArchived(
         val id: String,

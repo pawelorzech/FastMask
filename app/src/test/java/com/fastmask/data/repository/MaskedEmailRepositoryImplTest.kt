@@ -2165,6 +2165,7 @@ class MaskedEmailRepositoryImplTest {
             val createVm = com.fastmask.ui.create.CreateMaskedEmailViewModel(
                 savedStateHandle = androidx.lifecycle.SavedStateHandle(),
                 maskedEmailRepository = repo,
+                sessionRepository = sessionRepository,
                 defaultDispatcher = mainDispatcher,
             )
             val createEvents = mutableListOf<com.fastmask.ui.create.CreateMaskedEmailEvent>()

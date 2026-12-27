@@ -356,8 +356,16 @@ fun FastMaskNavHost(
                 onNavigateBack = {
                     navController.popBackStack()
                 },
-                onCreated = { email ->
-                    navController.postToList(ListResult.Created(email))
+                onCreated = { created ->
+                    navController.postToList(
+                        ListResult.Created(
+                            email = created.email,
+                            session = created.session,
+                            accountGeneration = created.accountGeneration,
+                            accountOwner = created.accountOwner,
+                            processNonce = created.processNonce,
+                        ),
+                    )
                     navController.popBackStack()
                 },
                 onOpenExistingMask = { emailId ->

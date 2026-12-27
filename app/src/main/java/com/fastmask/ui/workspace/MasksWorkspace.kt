@@ -443,13 +443,16 @@ fun MasksWorkspace(
                         is WorkspaceDetailPane.Create -> {
                             CreateMaskedEmailScreen(
                                 onNavigateBack = closeDetail,
-                                onCreated = { email ->
+                                onCreated = { created ->
                                     createVm.resetForm()
-                                    workspaceViewModel.onMaskCreated(id = "", email = email)
-                                },
-                                onCreatedWithId = { id, email ->
-                                    createVm.resetForm()
-                                    workspaceViewModel.onMaskCreated(id = id, email = email)
+                                    workspaceViewModel.onMaskCreated(
+                                        id = created.id,
+                                        email = created.email,
+                                        session = created.session,
+                                        accountGeneration = created.accountGeneration,
+                                        accountOwner = created.accountOwner,
+                                        processNonce = created.processNonce,
+                                    )
                                 },
                                 onOpenExistingMask = { selectEmail(it) },
                                 onSignInFromBanner = onSignInFromBanner,

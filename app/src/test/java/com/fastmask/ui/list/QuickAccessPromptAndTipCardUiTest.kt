@@ -79,6 +79,14 @@ class QuickAccessPromptAndTipCardUiTest {
         defaultDispatcher = Dispatchers.Unconfined,
     )
 
+    private fun boundCreated(email: String, sessionRepo: FakeSessionRepository) = ListResult.Created(
+        email = email,
+        session = sessionRepo.session.value,
+        accountGeneration = sessionRepo.accountGeneration,
+        accountOwner = sessionRepo.accountOwner,
+        processNonce = com.fastmask.quickmask.QuickMaskProcessSession.nonce,
+    )
+
     @Test
     fun signedInMaskCreationShowsQuickAccessActionOnceAndNavigatesOnTap() {
         val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
@@ -88,7 +96,7 @@ class QuickAccessPromptAndTipCardUiTest {
             emails = listOf(mask("1", email = firstEmail, createdAt = Instant.now())),
         )
         val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
-        var pendingResult by mutableStateOf<ListResult?>(ListResult.Created(firstEmail))
+        var pendingResult by mutableStateOf<ListResult?>(boundCreated(firstEmail, sessionRepo))
         val navigatedSections = mutableListOf<SettingsSectionFocus>()
 
         composeRule.setContent {
@@ -116,7 +124,7 @@ class QuickAccessPromptAndTipCardUiTest {
 
         // Second creation must not show Quick Access action again.
         composeRule.runOnIdle {
-            pendingResult = ListResult.Created(secondEmail)
+            pendingResult = boundCreated(secondEmail, sessionRepo)
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithText(appContext.getString(R.string.create_email_created_and_copied, secondEmail))
@@ -132,7 +140,7 @@ class QuickAccessPromptAndTipCardUiTest {
             emails = listOf(mask("1", email = email, createdAt = Instant.now())),
         )
         val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
-        var pendingResult by mutableStateOf<ListResult?>(ListResult.Created(email))
+        var pendingResult by mutableStateOf<ListResult?>(boundCreated(email, sessionRepo))
         var quickAccessTapped = false
 
         assertFalse(
@@ -196,7 +204,7 @@ class QuickAccessPromptAndTipCardUiTest {
         }
         val email = "copy.fail@fastmail.com"
         val viewModel = createViewModel(sessionRepo = sessionRepo)
-        var pendingResult by mutableStateOf<ListResult?>(ListResult.Created(email))
+        var pendingResult by mutableStateOf<ListResult?>(boundCreated(email, sessionRepo))
 
         composeRule.setContent {
             val baseContext = LocalContext.current
@@ -234,7 +242,7 @@ class QuickAccessPromptAndTipCardUiTest {
         val repo = FakeMaskedEmailRepository(emails = listOf(disabledMask, newMask))
         val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
         viewModel.onFilterChange(EmailFilter.DISABLED)
-        var pendingResult by mutableStateOf<ListResult?>(ListResult.Created(newMask.email))
+        var pendingResult by mutableStateOf<ListResult?>(boundCreated(newMask.email, sessionRepo))
 
         composeRule.setContent {
             FastMaskTheme {

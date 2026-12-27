@@ -72,6 +72,14 @@ class MaskedEmailListAutoCopyUiTest {
         defaultDispatcher = Dispatchers.Unconfined,
     )
 
+    private fun boundCreated(email: String) = ListResult.Created(
+        email = email,
+        session = Session.ACCOUNT,
+        accountGeneration = 0L,
+        accountOwner = null,
+        processNonce = com.fastmask.quickmask.QuickMaskProcessSession.nonce,
+    )
+
     @Test
     fun createdResultAutoCopiesWithSensitiveFlagTriggersConfirmHapticAndShowsCopiedSnackbar() {
         val email = "fresh.mask123@fastmail.com"
@@ -80,7 +88,8 @@ class MaskedEmailListAutoCopyUiTest {
 
         val haptics = RecordingHapticFeedback()
         val viewModel = createViewModel()
-        var pendingResult by mutableStateOf<ListResult?>(ListResult.Created(email))
+        val createdResult = boundCreated(email)
+        var pendingResult by mutableStateOf<ListResult?>(createdResult)
         val consumed = mutableListOf<ListResult>()
 
         composeRule.setContent {
@@ -116,7 +125,7 @@ class MaskedEmailListAutoCopyUiTest {
             clip.description.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true,
         )
         assertEquals(listOf(HapticFeedbackType.Confirm), haptics.events)
-        assertEquals(listOf(ListResult.Created(email)), consumed)
+        assertEquals(listOf(createdResult), consumed)
     }
 
     @Test
@@ -177,7 +186,7 @@ class MaskedEmailListAutoCopyUiTest {
 
         val haptics = RecordingHapticFeedback()
         val viewModel = createViewModel()
-        var pendingResult by mutableStateOf<ListResult?>(ListResult.Created(email))
+        var pendingResult by mutableStateOf<ListResult?>(boundCreated(email))
 
         composeRule.setContent {
             val baseContext = LocalContext.current
@@ -229,7 +238,7 @@ class MaskedEmailListAutoCopyUiTest {
         val recordingClipboard = mockk<ClipboardManager>(relaxed = true)
         val haptics = RecordingHapticFeedback()
         val viewModel = createViewModel()
-        var pendingResult by mutableStateOf<ListResult?>(ListResult.Created(email))
+        var pendingResult by mutableStateOf<ListResult?>(boundCreated(email))
         val restorationTester = StateRestorationTester(composeRule)
 
         restorationTester.setContent {

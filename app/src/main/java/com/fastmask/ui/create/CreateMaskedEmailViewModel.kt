@@ -12,8 +12,11 @@ import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskPrefix
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.Session
 import com.fastmask.domain.repository.MaskedEmailRepository
+import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.share.ShareMaskResolver
+import com.fastmask.quickmask.QuickMaskProcessSession
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrors
 import com.fastmask.ui.common.trimToNull
@@ -38,6 +41,7 @@ import javax.inject.Inject
 class CreateMaskedEmailViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val maskedEmailRepository: MaskedEmailRepository,
+    private val sessionRepository: SessionRepository,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -66,6 +70,14 @@ class CreateMaskedEmailViewModel @Inject constructor(
     val events: Flow<CreateMaskedEmailEvent> = _events.receiveAsFlow()
 
     internal var nowProvider: () -> Instant = Instant::now
+
+    internal var processNonceProvider: () -> String = { QuickMaskProcessSession.nonce }
+
+    internal fun isCreatedEventStillLive(event: CreateMaskedEmailEvent.Created): Boolean =
+        event.processNonce == processNonceProvider() &&
+            sessionRepository.session.value == event.session &&
+            sessionRepository.accountGeneration == event.accountGeneration &&
+            sessionRepository.accountOwner == event.accountOwner
 
     private var cachedMasksByHost: Map<String, List<MaskedEmail>> = emptyMap()
     private var cacheLoadJob: Job? = null
@@ -208,6 +220,18 @@ class CreateMaskedEmailViewModel @Inject constructor(
 
         _uiState.update { it.copy(isLoading = true, error = null) }
         createJob = viewModelScope.launch {
+            val snapshot = sessionRepository.currentSnapshot()
+            val originSession = snapshot.session
+            val originGeneration = snapshot.accountGeneration
+            val originOwner = sessionRepository.accountOwner
+            val originProcessNonce = processNonceProvider()
+            if (originSession == Session.SIGNED_OUT ||
+                sessionRepository.accountGeneration != originGeneration ||
+                sessionRepository.session.value != originSession
+            ) {
+                _uiState.update { it.copy(isLoading = false) }
+                return@launch
+            }
             // An empty field means "not set", not "clear".
             val params = CreateMaskedEmailParams(
                 state = state.initialState,
@@ -217,14 +241,40 @@ class CreateMaskedEmailViewModel @Inject constructor(
                 url = state.url.trimToNull(),
             )
 
-            maskedEmailRepository.createMaskedEmail(params).fold(
+            maskedEmailRepository.createMaskedEmail(
+                params = params,
+                expectedGeneration = originGeneration,
+            ).fold(
                 onSuccess = { email ->
+                    if (sessionRepository.accountGeneration != originGeneration ||
+                        sessionRepository.session.value != originSession ||
+                        sessionRepository.accountOwner != originOwner
+                    ) {
+                        _uiState.update { it.copy(isLoading = false) }
+                        return@fold
+                    }
                     // isLoading stays up: the screen is about to be left (or the form reset), and
                     // clearing it here reopened the submit button for the frames until then.
-                    _events.send(CreateMaskedEmailEvent.Created(id = email.id, email = email.email))
+                    _events.send(
+                        CreateMaskedEmailEvent.Created(
+                            id = email.id,
+                            email = email.email,
+                            session = originSession,
+                            accountGeneration = originGeneration,
+                            accountOwner = originOwner,
+                            processNonce = originProcessNonce,
+                        ),
+                    )
                 },
                 onFailure = { error ->
                     if (error is StaleAccountException) {
+                        _uiState.update { it.copy(isLoading = false) }
+                        return@fold
+                    }
+                    if (sessionRepository.accountGeneration != originGeneration ||
+                        sessionRepository.session.value != originSession ||
+                        sessionRepository.accountOwner != originOwner
+                    ) {
                         _uiState.update { it.copy(isLoading = false) }
                         return@fold
                     }
@@ -265,7 +315,14 @@ data class CreateMaskedEmailUiState(
 }
 
 sealed class CreateMaskedEmailEvent {
-    data class Created(val id: String, val email: String) : CreateMaskedEmailEvent()
+    data class Created(
+        val id: String,
+        val email: String,
+        val session: Session,
+        val accountGeneration: Long,
+        val accountOwner: String?,
+        val processNonce: String,
+    ) : CreateMaskedEmailEvent()
 }
 
 private const val KEY_DRAFT_PREFIX = "create_prefix"
