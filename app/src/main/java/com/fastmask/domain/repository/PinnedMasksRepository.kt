@@ -13,6 +13,6 @@ interface PinnedMasksRepository {
         setPinned(ids, pinned)
     }
     suspend fun togglePinned(id: String): Boolean
-    suspend fun prune(validIds: Set<String>)
+    suspend fun prune(validIds: Set<String>, expectedGeneration: Long? = null)
     suspend fun clear()
 }

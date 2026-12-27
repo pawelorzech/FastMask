@@ -89,7 +89,12 @@ class MaskedEmailListViewModel @Inject constructor(
             val validIds = emails.mapTo(HashSet(emails.size)) { it.id }
             val nonArchivedIds = emails.filter { it.state != EmailState.DELETED }
                 .mapTo(HashSet(emails.size)) { it.id }
-            runSuspendCatching { pinnedMasksRepository.prune(validIds) }
+            runSuspendCatching {
+                pinnedMasksRepository.prune(
+                    validIds = validIds,
+                    expectedGeneration = fetchGeneration,
+                )
+            }
             runSuspendCatching {
                 watchedMasksRepository.prune(
                     validIds = nonArchivedIds,

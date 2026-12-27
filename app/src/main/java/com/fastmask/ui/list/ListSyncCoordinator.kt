@@ -3,6 +3,7 @@ package com.fastmask.ui.list
 import com.fastmask.R
 import com.fastmask.core.SingleFlight
 import com.fastmask.core.runSuspendCatching
+import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
@@ -226,6 +227,7 @@ internal class ListSyncCoordinator(
         error: UiError? = null,
         fetchGeneration: Long = currentAccountGeneration(),
     ) {
+        if (currentAccountGeneration() != fetchGeneration) return
         val reconciledDeltas = mutableListOf<PendingDelta>()
         val initialDeltas = if (pendingDeltas.isEmpty()) {
             emptyList()
@@ -244,6 +246,7 @@ internal class ListSyncCoordinator(
             withDeltas.mostRecentFirst()
         }
         while (pendingDeltas.isNotEmpty()) {
+            if (currentAccountGeneration() != fetchGeneration) return
             val extraDeltas = pendingDeltas.toList()
             reconciledDeltas.addAll(extraDeltas)
             pendingDeltas.clear()
@@ -251,6 +254,7 @@ internal class ListSyncCoordinator(
                 extraDeltas.fold(reconciled) { list, delta -> list.applyDelta(delta.change) }.mostRecentFirst()
             }
         }
+        if (currentAccountGeneration() != fetchGeneration) return
         fetchInFlight = false
         if (cachedAt == null) hasFreshFetch = true
         seededCachedAt = null
@@ -290,6 +294,7 @@ internal class ListSyncCoordinator(
             val fetchGeneration = currentAccountGeneration()
             maskedEmailRepository.getMaskedEmails().fold(
                 onSuccess = { emails ->
+                    if (currentAccountGeneration() != fetchGeneration) return@fold
                     applyFetchedEmails(
                         emails,
                         cachedAt = null,
@@ -298,6 +303,9 @@ internal class ListSyncCoordinator(
                     )
                 },
                 onFailure = { error ->
+                    if (currentAccountGeneration() != fetchGeneration || error is StaleAccountException) {
+                        return@fold
+                    }
                     lastFetchStartedAt = null
                     val preSeededAt = seededCachedAt.also { seededCachedAt = null }
                     // The most common reason to open the app is reading back an address
@@ -307,6 +315,7 @@ internal class ListSyncCoordinator(
                     } else {
                         null
                     }
+                    if (currentAccountGeneration() != fetchGeneration) return@fold
                     val reconciledCached = cached?.let {
                         pendingDeltas.fold(it.masks) { list, delta -> list.applyDelta(delta.change) }
                     }
@@ -354,6 +363,7 @@ internal class ListSyncCoordinator(
                                 cachedAt = cached.cachedAt,
                                 userInitiated = userInitiated,
                                 error = fallbackError,
+                                fetchGeneration = fetchGeneration,
                             )
                         }
                         userInitiated || current.emails.isEmpty() -> {

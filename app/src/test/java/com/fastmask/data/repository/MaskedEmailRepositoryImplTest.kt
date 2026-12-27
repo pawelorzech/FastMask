@@ -59,6 +59,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -2194,6 +2195,34 @@ class MaskedEmailRepositoryImplTest {
         } finally {
             kotlinx.coroutines.Dispatchers.resetMain()
         }
+    }
+
+    @Test
+    fun `getMaskedEmails fails with StaleAccountException when account generation changes during fetch`() = runTest {
+        var currentToken: String? = "token-account-a"
+        every { tokenStorage.getToken() } answers { currentToken }
+        val gate = CompletableDeferred<Unit>()
+        coEvery { jmapApi.getMaskedEmailsWithState("token-account-a") } coAnswers {
+            gate.await()
+            Result.success(getResponse(dto(id = "alice-1", email = "alice@fastmail.com")))
+        }
+
+        val deferred = async { repo.getMaskedEmails() }
+        runCurrent()
+
+        // Switch from Account A to Account B while getMaskedEmails is in flight.
+        sessionRepository.signOut()
+        currentToken = "token-account-b"
+        sessionRepository.signIn("token-account-b")
+
+        gate.complete(Unit)
+        val result = deferred.await()
+
+        assertTrue("Expected stale getMaskedEmails to fail", result.isFailure)
+        assertTrue(
+            "Expected StaleAccountException when accountGeneration changes during getMaskedEmails",
+            result.exceptionOrNull() is StaleAccountException,
+        )
     }
 }
 

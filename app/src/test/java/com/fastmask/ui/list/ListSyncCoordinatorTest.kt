@@ -3,6 +3,7 @@
 package com.fastmask.ui.list
 
 import com.fastmask.R
+import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.repository.MaskedEmailChange
@@ -1079,6 +1080,15 @@ class ListSyncCoordinatorTest {
             fetchGate.complete(Unit)
             advanceUntilIdle()
 
+            // The generation-1 fetch must also be discarded after switching to generation 2.
+            assertTrue(coordinator.emailsFlow.value.emails.isEmpty())
+            assertTrue(uiState.value.emails.isEmpty())
+
+            // A fresh fetch started under generation 2 loads account B's masks.
+            repo.beforeGet = null
+            coordinator.loadMaskedEmails()
+            advanceUntilIdle()
+
             assertEquals(listOf("account-b-mask"), coordinator.emailsFlow.value.emails.map { it.id })
             assertFalse(uiState.value.isLoading)
         }
@@ -1131,6 +1141,163 @@ class ListSyncCoordinatorTest {
             assertEquals(listOf("mNew", "c2"), coordinator.emailsFlow.value.emails.map { it.id })
             assertFalse(uiState.value.isLoading)
             assertNull(uiState.value.cachedAt)
+        }
+    }
+
+    @Test
+    fun `in-flight fetch completing after account generation changes is discarded without leaking masks or invoking onFreshFetch`() = runTest {
+        withScope { scope ->
+            val fetchGate = CompletableDeferred<Unit>()
+            val repo = FakeMaskedEmailRepository(
+                emails = listOf(mask("alice-1", createdAt = t1, lastMessageAt = t1)),
+            )
+            repo.beforeGet = { fetchGate.await() }
+            var generation = 1L
+            val freshFetches = mutableListOf<Pair<List<String>, Long>>()
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+                currentAccountGeneration = { generation },
+                onFreshFetch = { emails, gen -> freshFetches += emails.map { it.id } to gen },
+            )
+
+            coordinator.start()
+            runCurrent()
+
+            // Account switches while generation-1 fetch is in flight.
+            generation = 2L
+            fetchGate.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue("Stale fetch must not leak masks into emailsFlow", coordinator.emailsFlow.value.emails.isEmpty())
+            assertTrue("Stale fetch must not leak masks into uiState", uiState.value.emails.isEmpty())
+            assertTrue("Stale fetch must not invoke onFreshFetch", freshFetches.isEmpty())
+            assertNull(uiState.value.error)
+        }
+    }
+
+    @Test
+    fun `applyFetchedEmails discards stale fetch when account generation changes during background reconciliation`() = runTest {
+        withScope { scope ->
+            var holdBgDispatch = false
+            val heldTasks = mutableListOf<Pair<CoroutineContext, Runnable>>()
+            val delegate = StandardTestDispatcher(testScheduler)
+            val bgDispatcher = object : CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    if (holdBgDispatch) {
+                        heldTasks.add(context to block)
+                    } else {
+                        delegate.dispatch(context, block)
+                    }
+                }
+            }
+            val repo = FakeMaskedEmailRepository(
+                emails = listOf(mask("alice-1", createdAt = t1, lastMessageAt = t1)),
+            )
+            var generation = 1L
+            val freshFetches = mutableListOf<Pair<List<String>, Long>>()
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = bgDispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+                currentAccountGeneration = { generation },
+                onFreshFetch = { emails, gen -> freshFetches += emails.map { it.id } to gen },
+            )
+
+            holdBgDispatch = true
+            coordinator.start()
+            runCurrent()
+            assertEquals("Expected reconciliation work to be suspended on defaultDispatcher", 1, heldTasks.size)
+
+            // Account switches while background delta reconciliation/sorting is suspended.
+            generation = 2L
+            holdBgDispatch = false
+            heldTasks.forEach { (ctx, block) -> delegate.dispatch(ctx, block) }
+            heldTasks.clear()
+            advanceUntilIdle()
+
+            assertTrue("Stale fetch must not update emailsFlow after reconciliation", coordinator.emailsFlow.value.emails.isEmpty())
+            assertTrue("Stale fetch must not update uiState after reconciliation", uiState.value.emails.isEmpty())
+            assertTrue("Stale fetch must not invoke onFreshFetch after reconciliation", freshFetches.isEmpty())
+        }
+    }
+
+    @Test
+    fun `stale fetch failure after account switch exits without error banner, cache fallback, or clearing lastFetchStartedAt`() = runTest {
+        withScope { scope ->
+            val fetchGate = CompletableDeferred<Unit>()
+            val cachedTime = Instant.parse("2026-03-01T08:00:00Z")
+            val repo = FakeMaskedEmailRepository(
+                failure = IOException("network error"),
+                cached = CachedMasks(masks = listOf(mask("alice-cached", createdAt = t1)), cachedAt = cachedTime),
+            )
+            repo.beforeGet = { fetchGate.await() }
+            var generation = 1L
+            var now = 1_000L
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { now },
+                currentAccountGeneration = { generation },
+            )
+
+            coordinator.loadMaskedEmails()
+            runCurrent()
+            assertEquals(1, repo.getCalls)
+
+            // Account switches before the failing fetch completes.
+            generation = 2L
+            fetchGate.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue("Stale failure must not fall back to old cached snapshot", coordinator.emailsFlow.value.emails.isEmpty())
+            assertTrue("Stale failure must not populate uiState emails", uiState.value.emails.isEmpty())
+            assertNull("Stale failure must not set cachedAt", uiState.value.cachedAt)
+            assertNull("Stale failure must not surface an error banner", uiState.value.error)
+
+            // lastFetchStartedAt must NOT have been cleared by the stale failure: refreshIfStale within threshold skips.
+            now += MaskedEmailListViewModel.STALE_AFTER_MS - 1L
+            coordinator.refreshIfStale()
+            advanceUntilIdle()
+            assertEquals(1, repo.getCalls)
+        }
+    }
+
+    @Test
+    fun `StaleAccountException failure exits without error banner or cached fallback`() = runTest {
+        withScope { scope ->
+            val cachedTime = Instant.parse("2026-03-01T08:00:00Z")
+            val repo = FakeMaskedEmailRepository(
+                failure = StaleAccountException(),
+                cached = CachedMasks(masks = listOf(mask("alice-cached", createdAt = t1)), cachedAt = cachedTime),
+            )
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+                currentAccountGeneration = { 1L },
+            )
+
+            coordinator.loadMaskedEmails()
+            advanceUntilIdle()
+
+            assertTrue(coordinator.emailsFlow.value.emails.isEmpty())
+            assertTrue(uiState.value.emails.isEmpty())
+            assertNull(uiState.value.cachedAt)
+            assertNull(uiState.value.error)
         }
     }
 }

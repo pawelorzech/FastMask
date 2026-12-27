@@ -2400,10 +2400,10 @@ class MaskedEmailListViewModelTest {
             val releasePinnedPrune = CompletableDeferred<Unit>()
             val delegatePinned = FakePinnedMasksRepository()
             val gatedPinnedRepo = object : PinnedMasksRepository by delegatePinned {
-                override suspend fun prune(validIds: Set<String>) {
+                override suspend fun prune(validIds: Set<String>, expectedGeneration: Long?) {
                     pinnedPrunePaused.complete(Unit)
                     releasePinnedPrune.await()
-                    delegatePinned.prune(validIds)
+                    delegatePinned.prune(validIds, expectedGeneration)
                 }
             }
 
@@ -3294,6 +3294,85 @@ class MaskedEmailListViewModelTest {
             dataStoreScope.cancel()
             tempDir.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `stale generation fresh fetch passes expectedGeneration to pin prune and does not prune new account pins`() = runTest(mainDispatcherRule.dispatcher) {
+        val tempDir = Files.createTempDirectory("stale-pin-prune-repro").toFile()
+        val dataStoreScope = kotlinx.coroutines.CoroutineScope(mainDispatcherRule.dispatcher + kotlinx.coroutines.SupervisorJob())
+        try {
+            val pinStore = PinnedMasksStore(
+                PreferenceDataStoreFactory.create(
+                    scope = dataStoreScope,
+                    produceFile = { File(tempDir, "pinned.preferences_pb") },
+                ),
+            )
+            var activeToken: String? = "fmu1-account-a"
+            val tokenStorage = mockk<TokenStorage> {
+                every { getToken() } answers { activeToken }
+            }
+            val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+            val pinnedRepo = com.fastmask.data.repository.PinnedMasksRepositoryImpl(
+                store = pinStore,
+                tokenStorage = tokenStorage,
+                sessionRepository = sessionRepo,
+                ioDispatcher = mainDispatcherRule.dispatcher,
+            )
+
+            // Account A starts a fetch that pauses in flight.
+            val fetchGate = CompletableDeferred<Unit>()
+            val repo = FakeMaskedEmailRepository(
+                emails = listOf(mask("alice-1", createdAt = t1)),
+            )
+            repo.beforeGet = { fetchGate.await() }
+
+            val viewModel = MaskedEmailListViewModel(
+                maskedEmailRepository = repo,
+                sessionRepository = sessionRepo,
+                maskSortSetting = FakeMaskSortSetting(),
+                pinnedMasksRepository = pinnedRepo,
+                watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+                swipeActionSetting = FakeSwipeActionSetting(),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+            )
+            runCurrent()
+
+            // Switch to Account B and pin B's mask while Account A's fetch is still in flight.
+            sessionRepo.signOut()
+            activeToken = "fmu1-account-b"
+            sessionRepo.signIn("fmu1-account-b")
+            pinnedRepo.setPinned(setOf("bob-1"), pinned = true)
+            assertEquals(setOf("bob-1"), pinnedRepo.pinnedIds.first())
+
+            // Complete Account A's stale fetch: neither uiState nor Account B's pins may be affected.
+            fetchGate.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(viewModel.uiState.value.emails.isEmpty())
+            assertEquals(
+                "Account B's pinned mask must survive Account A's stale in-flight fetch",
+                setOf("bob-1"),
+                pinnedRepo.pinnedIds.first(),
+            )
+        } finally {
+            dataStoreScope.cancel()
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `fresh fetch passes current account generation to pinnedMasksRepository prune`() = runTest {
+        val pinnedRepo = FakePinnedMasksRepository(initial = setOf("m1", "stale-pin"))
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", createdAt = t1)))
+        val expectedGen = session.accountGeneration
+
+        vm(repo = repo, pinnedRepo = pinnedRepo)
+        advanceUntilIdle()
+
+        assertEquals(listOf(setOf("m1")), pinnedRepo.pruneCalls)
+        assertEquals(listOf<Long?>(expectedGen), pinnedRepo.pruneGenerations)
+        assertEquals(setOf("m1"), pinnedRepo.pinnedIds.value)
     }
 
 }

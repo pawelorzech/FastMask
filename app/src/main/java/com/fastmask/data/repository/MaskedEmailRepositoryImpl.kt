@@ -138,10 +138,21 @@ class MaskedEmailRepositoryImpl @Inject constructor(
         return block(token)
     }
 
-    override suspend fun getMaskedEmails(): Result<List<MaskedEmail>> = withContext(ioDispatcher) {
-        withToken { token ->
-            cache.refreshWithState(owner = cacheOwner(token)) { current ->
-                syncMasks(token, current)
+    override suspend fun getMaskedEmails(): Result<List<MaskedEmail>> {
+        val accountGeneration = sessionRepository.accountGeneration
+        return withContext(ioDispatcher) {
+            if (sessionRepository.accountGeneration != accountGeneration) {
+                return@withContext Result.failure(StaleAccountException())
+            }
+            withToken { token ->
+                val result = cache.refreshWithState(owner = cacheOwner(token)) { current ->
+                    syncMasks(token, current)
+                }
+                if (sessionRepository.accountGeneration != accountGeneration) {
+                    Result.failure(StaleAccountException())
+                } else {
+                    result
+                }
             }
         }
     }
