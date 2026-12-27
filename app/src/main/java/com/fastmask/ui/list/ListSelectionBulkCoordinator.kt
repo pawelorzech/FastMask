@@ -37,11 +37,18 @@ internal class ListSelectionBulkCoordinator(
     // updates selectedIds or closes selection mode for the session that launched it.
     private var selectionSessionId: Long = 0L
 
+    fun resetForAccountSwitch() {
+        selectionSessionId++
+    }
+
     fun enterSelectionMode(initialId: String? = null) {
+        val generation = currentAccountGeneration()
+        if (uiState.value.accountGeneration != generation) return
         if (!uiState.value.isSelectionMode) {
             selectionSessionId++
         }
         uiState.update { state ->
+            if (state.accountGeneration != generation) return@update state
             val baseSelected = if (state.isSelectionMode) state.selectedIds else emptySet()
             val nextSelected = if (initialId != null && state.filteredEmails.any { it.id == initialId }) {
                 baseSelected + initialId
@@ -53,12 +60,15 @@ internal class ListSelectionBulkCoordinator(
     }
 
     fun toggleSelection(id: String) {
+        val generation = currentAccountGeneration()
         val snapshot = uiState.value
+        if (snapshot.accountGeneration != generation) return
         if (snapshot.filteredEmails.none { it.id == id }) return
         if (!snapshot.isSelectionMode) {
             selectionSessionId++
         }
         uiState.update { state ->
+            if (state.accountGeneration != generation) return@update state
             if (state.filteredEmails.none { it.id == id }) return@update state
             val baseSelected = if (state.isSelectionMode) state.selectedIds else emptySet()
             val nextSelected = if (id in baseSelected) {
@@ -71,12 +81,15 @@ internal class ListSelectionBulkCoordinator(
     }
 
     fun toggleSelectAllVisible() {
+        val generation = currentAccountGeneration()
         val snapshot = uiState.value
+        if (snapshot.accountGeneration != generation) return
         if (snapshot.filteredEmails.isEmpty()) return
         if (!snapshot.isSelectionMode) {
             selectionSessionId++
         }
         uiState.update { state ->
+            if (state.accountGeneration != generation) return@update state
             val visibleIds = state.filteredEmails.map { it.id }
             if (visibleIds.isEmpty()) return@update state
             val baseSelected = if (state.isSelectionMode) state.selectedIds else emptySet()
@@ -168,7 +181,9 @@ internal class ListSelectionBulkCoordinator(
 
     fun bulkDestroyMasks(ids: Set<String>) {
         if (ids.isEmpty()) return
+        val generation = currentAccountGeneration()
         val snapshot = uiState.value
+        if (snapshot.accountGeneration != generation) return
         if (snapshot.isBulkUpdating) return
         if (snapshot.cachedAt != null) {
             uiState.update { it.copy(error = UiError(R.string.error_network, UiErrorAction.NONE)) }
@@ -178,7 +193,6 @@ internal class ListSelectionBulkCoordinator(
         if (targets.isEmpty()) return
         val acquiredIds = targets.mapTo(LinkedHashSet(targets.size)) { it.id }
         if (!pendingMutations.tryAcquireAll(acquiredIds)) return
-        val generation = currentAccountGeneration()
         clearMutationError()
         uiState.update { it.copy(isBulkUpdating = true) }
         scope.launch {
@@ -317,7 +331,9 @@ internal class ListSelectionBulkCoordinator(
     }
 
     private fun runBulkPinUpdate(pinned: Boolean) {
+        val generation = currentAccountGeneration()
         val snapshot = uiState.value
+        if (snapshot.accountGeneration != generation) return
         if (snapshot.isBulkUpdating) return
         val targetIds = snapshot.selectedEmails
             .asSequence()
@@ -333,11 +349,12 @@ internal class ListSelectionBulkCoordinator(
         scope.launch {
             val result = try {
                 runSuspendCatching {
-                    pinnedMasksRepository.setPinned(targetIds, pinned = pinned)
+                    pinnedMasksRepository.setPinned(targetIds, pinned = pinned, expectedGeneration = generation)
                 }
             } finally {
                 uiState.update { it.copy(isBulkUpdating = false) }
             }
+            if (currentAccountGeneration() != generation) return@launch
             result.fold(
                 onSuccess = {
                     emitEvent(
@@ -480,6 +497,7 @@ internal class ListSelectionBulkCoordinator(
         onSuccess: suspend (List<MaskedEmail>, BatchMutationResult) -> Unit = { _, _ -> },
     ) {
         val snapshot = uiState.value
+        if (snapshot.accountGeneration != accountGeneration) return
         if (snapshot.isBulkUpdating) return
         if (snapshot.cachedAt != null) {
             uiState.update { it.copy(error = UiError(R.string.error_network, UiErrorAction.NONE)) }
@@ -515,6 +533,7 @@ internal class ListSelectionBulkCoordinator(
                 }
                 uiState.update { it.copy(isBulkUpdating = false) }
             }
+            if (currentAccountGeneration() != accountGeneration) return@launch
             if (handoffRestores.isNotEmpty()) {
                 val archivedHandoffIds = if (targetState == EmailState.DELETED) {
                     val succeededIds = result.getOrNull()?.succeededIds.orEmpty()
@@ -539,6 +558,7 @@ internal class ListSelectionBulkCoordinator(
                     applyBulkOutcome(batch, requestSessionId, fromSelectionMode)
                 },
                 onFailure = { error ->
+                    if (error is StaleAccountException) return@fold
                     uiState.update {
                         it.copy(error = UiErrors.of(error, fallbackErrorRes, retryable = false))
                     }

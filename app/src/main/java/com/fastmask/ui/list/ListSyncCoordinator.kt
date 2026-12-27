@@ -65,9 +65,21 @@ internal class ListSyncCoordinator(
     private var initialFetchSettled = false
     private var seededCachedAt: Instant? = null
 
-    private fun resetForGenerationIfNeeded(generation: Long) {
-        if (generation == activeGeneration) return
+    fun onAccountGenerationChanged(generation: Long, shouldReload: Boolean) {
+        val changed = resetForGenerationIfNeeded(generation, isLoading = shouldReload)
+        if (!changed) return
+        if (shouldReload) {
+            fetchFlight.request(true)
+        }
+    }
+
+    private fun resetForGenerationIfNeeded(
+        generation: Long,
+        isLoading: Boolean = false,
+    ): Boolean {
+        if (generation == activeGeneration) return false
         activeGeneration = generation
+        lastFetchStartedAt = null
         hasFreshFetch = false
         initialFetchSettled = false
         seededCachedAt = null
@@ -86,12 +98,13 @@ internal class ListSyncCoordinator(
             }
         }
         uiState.update { state ->
-            if (state.accountGeneration != generation) {
-                state.resetForGeneration(generation)
+            if (state.accountGeneration != generation || state.emails.isNotEmpty() || state.isLoading != isLoading) {
+                state.resetForGeneration(generation, isLoading = isLoading)
             } else {
                 state
             }
         }
+        return true
     }
 
     private fun clearStaleGenerationUi(staleGeneration: Long, currentGeneration: Long) {
@@ -544,13 +557,19 @@ internal class ListSyncCoordinator(
     }
 }
 
-private fun MaskedEmailListUiState.resetForGeneration(generation: Long): MaskedEmailListUiState = copy(
-    isLoading = false,
+internal fun MaskedEmailListUiState.resetForGeneration(
+    generation: Long,
+    isLoading: Boolean = false,
+): MaskedEmailListUiState = copy(
+    isLoading = isLoading,
     emails = emptyList(),
     cachedAt = null,
     error = null,
+    isCreatingRandom = false,
     selectedIds = emptySet(),
     isSelectionMode = false,
+    pinnedIds = emptySet(),
+    watchedIds = emptySet(),
     filteredEmails = emptyList(),
     sections = emptyList(),
     filterCounts = ListDerivationPipeline.EMPTY_FILTER_COUNTS,
@@ -558,6 +577,8 @@ private fun MaskedEmailListUiState.resetForGeneration(generation: Long): MaskedE
     pinnedCount = 0,
     watchedCount = 0,
     hygieneReport = MaskHygieneReport.EMPTY,
+    hygieneSheetVisible = false,
+    selectedHygieneBucket = null,
     accountGeneration = generation,
 )
 

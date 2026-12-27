@@ -578,6 +578,7 @@ class ListSelectionBulkCoordinatorTest {
                     emails = listOf(m1, m2, m3),
                     isSelectionMode = true,
                     selectedIds = setOf("m1", "m2", "m3"),
+                    accountGeneration = 5L,
                 ),
             )
             val coordinator = ListSelectionBulkCoordinator(
@@ -760,6 +761,7 @@ class ListSelectionBulkCoordinatorTest {
                     emails = listOf(m1),
                     isSelectionMode = true,
                     selectedIds = setOf("m1"),
+                    accountGeneration = generation,
                 ),
             )
             val coordinator = ListSelectionBulkCoordinator(
@@ -864,6 +866,7 @@ class ListSelectionBulkCoordinatorTest {
                     emails = listOf(m1),
                     isSelectionMode = true,
                     selectedIds = setOf("m1"),
+                    accountGeneration = generation,
                 ),
             )
             val coordinator = ListSelectionBulkCoordinator(
@@ -914,6 +917,7 @@ class ListSelectionBulkCoordinatorTest {
                     emails = listOf(m1, m2, m3),
                     isSelectionMode = true,
                     selectedIds = setOf("m1", "m2", "m3"),
+                    accountGeneration = 7L,
                 ),
             )
             val events = mutableListOf<MaskedEmailListEvent>()
@@ -969,6 +973,7 @@ class ListSelectionBulkCoordinatorTest {
                     emails = listOf(m1, m2),
                     isSelectionMode = true,
                     selectedIds = setOf("m1", "m2"),
+                    accountGeneration = 3L,
                 ),
             )
             val events = mutableListOf<MaskedEmailListEvent>()
@@ -1018,6 +1023,7 @@ class ListSelectionBulkCoordinatorTest {
                     emails = listOf(m1, m2),
                     isSelectionMode = true,
                     selectedIds = setOf("m1", "m2"),
+                    accountGeneration = 3L,
                 ),
             )
             val events = mutableListOf<MaskedEmailListEvent>()
@@ -1061,6 +1067,7 @@ class ListSelectionBulkCoordinatorTest {
                     emails = listOf(m1),
                     isSelectionMode = true,
                     selectedIds = setOf("m1"),
+                    accountGeneration = currentGen,
                 ),
             )
             val events = mutableListOf<MaskedEmailListEvent>()
@@ -1105,7 +1112,12 @@ class ListSelectionBulkCoordinatorTest {
                 currentOwner = "owner-a",
                 currentGeneration = 4L,
             )
-            val uiState = MutableStateFlow(MaskedEmailListUiState(emails = listOf(m1, m2)))
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(m1, m2),
+                    accountGeneration = 4L,
+                ),
+            )
             val handedOff = mutableMapOf<String, QueuedRestore>()
             val coordinator = ListSelectionBulkCoordinator(
                 scope = scope,
@@ -1178,6 +1190,7 @@ class ListSelectionBulkCoordinatorTest {
                     emails = listOf(m1, m2),
                     isSelectionMode = true,
                     selectedIds = setOf("m1", "m2"),
+                    accountGeneration = 7L,
                 ),
             )
             val events = mutableListOf<MaskedEmailListEvent>()
@@ -1329,7 +1342,12 @@ class ListSelectionBulkCoordinatorTest {
             var generation = 1L
             val pinnedRepo = FakePinnedMasksRepository(initial = setOf("p1"))
             val watchedRepo = FakeWatchedMasksRepository(initial = mapOf("p1" to 10L))
-            val uiState = MutableStateFlow(MaskedEmailListUiState(emails = listOf(p1)))
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    emails = listOf(p1),
+                    accountGeneration = generation,
+                ),
+            )
             val events = mutableListOf<MaskedEmailListEvent>()
             val coordinator = ListSelectionBulkCoordinator(
                 scope = scope,

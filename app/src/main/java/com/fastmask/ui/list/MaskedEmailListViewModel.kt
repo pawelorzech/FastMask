@@ -78,6 +78,14 @@ class MaskedEmailListViewModel @Inject constructor(
 
     internal fun isDemoSession(): Boolean = sessionRepository.session.value == Session.DEMO
 
+    internal fun matchesCurrentAccountBinding(
+        expectedSession: Session,
+        expectedGeneration: Long,
+        expectedOwner: String?,
+    ): Boolean = sessionRepository.session.value == expectedSession &&
+        sessionRepository.accountGeneration == expectedGeneration &&
+        sessionRepository.accountOwner == expectedOwner
+
     internal suspend fun runIfCurrentAccount(
         expectedGeneration: Long,
         action: suspend () -> Unit,
@@ -94,10 +102,13 @@ class MaskedEmailListViewModel @Inject constructor(
 
     internal var processNonceProvider: () -> String = { QuickMaskProcessSession.nonce }
 
+    private val initialAccountGeneration: Long = sessionRepository.accountGeneration
+    private var lastObservedGeneration: Long = initialAccountGeneration
+
     private val _uiState = MutableStateFlow(
         ListDerivationPipeline.initialUiState(
             savedStateHandle = savedStateHandle,
-            accountGeneration = sessionRepository.accountGeneration,
+            accountGeneration = initialAccountGeneration,
         ),
     )
     val uiState: StateFlow<MaskedEmailListUiState> = _uiState.asStateFlow()
@@ -189,7 +200,31 @@ class MaskedEmailListViewModel @Inject constructor(
     init {
         derivationPipeline.start()
         syncCoordinator.start()
+        observeAccountGeneration()
         observeSwipeActions()
+    }
+
+    private fun observeAccountGeneration() {
+        viewModelScope.launch {
+            sessionRepository.accountGenerationFlow.collect { generation ->
+                syncAccountGenerationIfNeeded(generation)
+            }
+        }
+    }
+
+    internal fun syncAccountGenerationIfNeeded(
+        generation: Long = sessionRepository.accountGeneration,
+    ) {
+        if (generation == lastObservedGeneration) return
+        lastObservedGeneration = generation
+        savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE] = false
+        savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = false
+        savedStateHandle.remove<String>(ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET)
+        selectionBulkCoordinator.resetForAccountSwitch()
+        syncCoordinator.onAccountGenerationChanged(
+            generation = generation,
+            shouldReload = sessionRepository.session.value != Session.SIGNED_OUT,
+        )
     }
 
     private fun observeSwipeActions() {
@@ -355,13 +390,18 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun togglePin(email: MaskedEmail) {
         if (email.state == EmailState.DELETED) return
+        val generation = sessionRepository.accountGeneration
+        if (_uiState.value.accountGeneration != generation) return
         viewModelScope.launch(QuietWriteFailure) {
+            if (sessionRepository.accountGeneration != generation) return@launch
             pinnedMasksRepository.togglePinned(email.id)
         }
     }
 
     fun toggleMaskState(email: MaskedEmail) {
         if (email.state == EmailState.DELETED) return
+        val generation = sessionRepository.accountGeneration
+        if (_uiState.value.accountGeneration != generation) return
         if (!pendingMutations.tryAcquire(email.id)) return
         val next = if (email.state.isActive) EmailState.DISABLED else EmailState.ENABLED
         clearMutationError()
@@ -382,6 +422,7 @@ class MaskedEmailListViewModel @Inject constructor(
                     pendingMutations.clear(email.id)
                 }
             }
+            if (sessionRepository.accountGeneration != generation) return@launch
             val restore = handoffRestore
             if (restore != null) {
                 runRestoreMutation(email.id, restore)
@@ -486,8 +527,9 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun archiveMask(email: MaskedEmail) {
         if (email.state == EmailState.DELETED) return
-        if (!pendingMutations.tryAcquire(email.id)) return
         val generation = sessionRepository.accountGeneration
+        if (_uiState.value.accountGeneration != generation) return
+        if (!pendingMutations.tryAcquire(email.id)) return
         clearMutationError()
         viewModelScope.launch {
             var handoffRestore: QueuedRestore? = null
@@ -506,6 +548,7 @@ class MaskedEmailListViewModel @Inject constructor(
                     pendingMutations.clear(email.id)
                 }
             }
+            if (sessionRepository.accountGeneration != generation) return@launch
             val restore = handoffRestore
             if (restore != null) {
                 val restored = runRestoreMutation(email.id, restore)
@@ -614,6 +657,8 @@ class MaskedEmailListViewModel @Inject constructor(
     fun refreshHygieneIfDue() = derivationPipeline.refreshHygieneIfDue()
 
     fun openHygieneSheet() {
+        val generation = sessionRepository.accountGeneration
+        if (_uiState.value.accountGeneration != generation) return
         refreshHygieneIfDue()
         if (_uiState.value.isSelectionMode) return
         val bucket = _uiState.value.selectedHygieneBucket
@@ -661,6 +706,11 @@ class MaskedEmailListViewModel @Inject constructor(
     }
 
     fun onScreenResumed() {
+        val currentGeneration = sessionRepository.accountGeneration
+        if (currentGeneration != lastObservedGeneration || _uiState.value.accountGeneration != currentGeneration) {
+            syncAccountGenerationIfNeeded(currentGeneration)
+            return
+        }
         refreshHygieneIfDue()
         if (savedStateHandle.get<Boolean>(ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME) == true) {
             savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = false
