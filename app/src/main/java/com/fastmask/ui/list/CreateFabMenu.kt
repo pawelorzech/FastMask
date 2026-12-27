@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -75,6 +76,7 @@ internal fun CreateFab(
         shadowElevation = 6.dp,
         tonalElevation = 6.dp,
         modifier = modifier
+            .testTag("create_mask_fab")
             .defaultMinSize(minWidth = 56.dp, minHeight = 56.dp)
             .semantics(mergeDescendants = true) {
                 role = Role.Button

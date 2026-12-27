@@ -215,6 +215,7 @@ internal fun CreateMaskedEmailContent(
     val closeDesc = stringResource(R.string.action_close)
 
     Scaffold(
+        modifier = Modifier.testTag("create_email_screen"),
         containerColor = MaterialTheme.colorScheme.surface,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {

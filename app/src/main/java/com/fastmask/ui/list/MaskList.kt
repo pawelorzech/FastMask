@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
@@ -115,6 +116,7 @@ internal fun MaskList(
             verticalArrangement = Arrangement.spacedBy(SegmentedGap),
             modifier = Modifier
                 .fillMaxSize()
+                .testTag("mask_list")
                 .onGloballyPositioned { coords ->
                     onTutorialBounds(TutorialTarget.LIST, coords.boundsInRoot())
                 },

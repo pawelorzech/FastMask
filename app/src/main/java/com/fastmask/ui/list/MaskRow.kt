@@ -284,6 +284,7 @@ internal fun MaskRow(
         toggleRole = Role.Checkbox,
         containerColor = containerColor,
         modifier = Modifier
+            .testTag("mask_list_row_${email.id}")
             .then(
                 if (!selectionMode) {
                     Modifier

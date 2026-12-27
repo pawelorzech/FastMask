@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -112,6 +113,7 @@ fun TutorialOverlay(
         Box(
             modifier = modifier
                 .fillMaxSize()
+                .testTag("tutorial_overlay")
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -279,7 +281,10 @@ private fun TooltipBubble(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = onSkip) {
+                    TextButton(
+                        onClick = onSkip,
+                        modifier = Modifier.testTag("tutorial_skip"),
+                    ) {
                         Text(
                             text = stringResource(R.string.tutorial_skip),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

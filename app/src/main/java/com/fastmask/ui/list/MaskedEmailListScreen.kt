@@ -419,6 +419,7 @@ internal fun MaskedEmailListContent(
         Scaffold(
             modifier = Modifier
                 .fillMaxSize()
+                .testTag("email_list_screen")
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .nestedScroll(fabScroll.connection)
                 .then(if (compactHeight) Modifier.nestedScroll(headerState.connection) else Modifier),

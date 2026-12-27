@@ -60,6 +60,48 @@ class BaselineProfileTest {
         )
     }
 
+    @Test
+    fun `baseline profile generator uses stable resource tags without English text selectors`() {
+        val repoRoot = appDir.parentFile
+        val generatorFile = File(
+            repoRoot,
+            "baselineprofile/src/main/java/com/fastmask/baselineprofile/BaselineProfileGenerator.kt",
+        )
+        assertTrue("Expected BaselineProfileGenerator at ${generatorFile.path}", generatorFile.isFile)
+        val source = generatorFile.readText()
+
+        val forbiddenSelectors = listOf("By.text(", "By.textContains(", "By.desc(", "By.descContains(")
+        val foundForbidden = forbiddenSelectors.filter { source.contains(it) }
+        assertTrue(
+            "BaselineProfileGenerator must use stable resource tags instead of localized text/desc selectors: $foundForbidden",
+            foundForbidden.isEmpty(),
+        )
+
+        val requiredTags = listOf(
+            "login_screen",
+            "login_try_demo",
+            "tutorial_overlay",
+            "tutorial_skip",
+            "email_list_screen",
+            "mask_list",
+            "create_mask_fab",
+            "mask_list_row_",
+            "create_email_screen",
+            "email_detail_screen",
+        )
+        val missingTags = requiredTags.filterNot { source.contains("\"$it\"") }
+        assertTrue(
+            "BaselineProfileGenerator is missing expected resource tags: $missingTags",
+            missingTags.isEmpty(),
+        )
+
+        val mainActivity = File(appDir, "src/main/java/com/fastmask/MainActivity.kt")
+        assertTrue(
+            "MainActivity must expose Compose testTag values via testTagsAsResourceId = true",
+            mainActivity.readText().contains("testTagsAsResourceId = true"),
+        )
+    }
+
     private fun locateAppDir(): File {
         val cwd = File(System.getProperty("user.dir") ?: ".")
         return when {
