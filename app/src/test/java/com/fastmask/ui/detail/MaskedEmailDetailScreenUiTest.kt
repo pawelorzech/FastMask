@@ -72,12 +72,13 @@ class MaskedEmailDetailScreenUiTest {
         repo: FakeMaskedEmailRepository,
         emailId: String = "m1",
         pinnedRepo: FakePinnedMasksRepository = FakePinnedMasksRepository(),
+        watchedRepo: com.fastmask.testutil.FakeWatchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
     ) =
         MaskedEmailDetailViewModel(
             savedStateHandle = SavedStateHandle(mapOf("emailId" to emailId)),
             maskedEmailRepository = repo,
             pinnedMasksRepository = pinnedRepo,
-            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            watchedMasksRepository = watchedRepo,
             watchSettings = com.fastmask.testutil.FakeWatchSettings(),
             sessionRepository = com.fastmask.testutil.FakeSessionRepository(initial = com.fastmask.domain.model.Session.ACCOUNT),
             notificationPromptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(),
@@ -1369,5 +1370,126 @@ class MaskedEmailDetailScreenUiTest {
 
         assertEquals(1, repo.archiveCalls)
         assertEquals("m1", archivedId)
+    }
+
+    @Test
+    fun exitingPinWatchRotateActionsAreDisabledAndPreserveDirtyEditsWhenDeleted() {
+        val pinnedRepo = FakePinnedMasksRepository()
+        val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", description = "Original", state = EmailState.ENABLED)),
+        )
+        val viewModel = createViewModel(repo, pinnedRepo = pinnedRepo, watchedRepo = watchedRepo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            viewModel.onDescriptionChange("Unsaved draft")
+        }
+        composeRule.waitForIdle()
+        assertTrue(viewModel.uiState.value.hasChanges)
+
+        // Ensure actions are initially mounted and enabled before pausing the clock.
+        composeRule.onNodeWithText(string(R.string.action_pin)).assertIsEnabled()
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).assertIsEnabled()
+        composeRule.onNodeWithText(string(R.string.action_watch)).assertIsEnabled()
+
+        try {
+            composeRule.mainClock.autoAdvance = false
+            composeRule.runOnIdle {
+                repo.emails = listOf(mask("m1", description = "Original", state = EmailState.DELETED))
+                viewModel.loadEmail(resetEdits = false)
+            }
+            composeRule.mainClock.advanceTimeByFrame()
+
+            // Mid-exit animation: buttons are still in the tree, but immediately disabled and ignore taps.
+            val pinNode = composeRule.onNodeWithText(string(R.string.action_pin))
+            pinNode.assertExists().assertIsNotEnabled()
+            pinNode.performClick()
+
+            val watchNode = composeRule.onNodeWithText(string(R.string.action_watch))
+            watchNode.assertExists().assertIsNotEnabled()
+            watchNode.performClick()
+
+            val rotateNode = composeRule.onNodeWithText(string(R.string.action_rotate_mask))
+            rotateNode.assertExists().assertIsNotEnabled()
+            rotateNode.performClick()
+
+            composeRule.mainClock.advanceTimeByFrame()
+
+            composeRule.onNodeWithText(string(R.string.discard_changes_title)).assertDoesNotExist()
+            assertFalse("m1" in pinnedRepo.state.value)
+            assertEquals(0, watchedRepo.toggleCalls)
+            assertFalse(viewModel.uiState.value.rotation.isOpen)
+            assertTrue(viewModel.uiState.value.hasChanges)
+            assertEquals("Unsaved draft", viewModel.uiState.value.editedDescription)
+
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithText(string(R.string.action_pin)).assertDoesNotExist()
+            composeRule.onNodeWithText(string(R.string.action_watch)).assertDoesNotExist()
+            composeRule.onNodeWithText(string(R.string.action_rotate_mask)).assertDoesNotExist()
+            composeRule.onNodeWithText(string(R.string.discard_changes_title)).assertDoesNotExist()
+            assertTrue(viewModel.uiState.value.hasChanges)
+            assertEquals("Unsaved draft", viewModel.uiState.value.editedDescription)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun staleRotateDiscardConfirmationDismissesWhenMaskIsArchived() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", description = "Original", state = EmailState.ENABLED)),
+        )
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            viewModel.onDescriptionChange("Unsaved draft")
+        }
+        composeRule.waitForIdle()
+
+        // Open the rotate discard confirmation while the mask is active with dirty edits.
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.discard_changes_title)).assertIsDisplayed()
+
+        // Archiving the mask (Deleted event) dismisses the stale rotate confirmation without losing dirty edits.
+        composeRule.runOnIdle {
+            viewModel.delete()
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.discard_changes_title)).assertDoesNotExist()
+        assertFalse(viewModel.uiState.value.rotation.isOpen)
+        assertTrue(viewModel.uiState.value.hasChanges)
+        assertEquals("Unsaved draft", viewModel.uiState.value.editedDescription)
+
+        // Re-open and transition the mask state to DELETED: stale rotate confirmation is dismissed and stays dismissed on restore.
+        composeRule.onNodeWithText(string(R.string.action_rotate_mask)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.discard_changes_title)).assertIsDisplayed()
+
+        composeRule.runOnIdle {
+            repo.emails = listOf(mask("m1", description = "Original", state = EmailState.DELETED))
+            viewModel.loadEmail(resetEdits = false)
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.discard_changes_title)).assertDoesNotExist()
+        assertFalse(viewModel.uiState.value.rotation.isOpen)
+        assertTrue(viewModel.uiState.value.hasChanges)
+        assertEquals("Unsaved draft", viewModel.uiState.value.editedDescription)
+
+        // Restoring later must not resurrect the stale rotate confirmation.
+        composeRule.runOnIdle {
+            repo.emails = listOf(mask("m1", description = "Original", state = EmailState.ENABLED))
+            viewModel.loadEmail(resetEdits = false)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.discard_changes_title)).assertDoesNotExist()
     }
 }

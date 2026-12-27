@@ -168,6 +168,7 @@ fun MaskedEmailDetailScreen(
     }
 
     val isDirty = uiState.hasChanges
+    val isDeleted = uiState.email?.state == EmailState.DELETED
     val busy = uiState.isUpdating || uiState.isDeleting || uiState.isDestroying || uiState.isRotating
     val effectiveOffline = isOffline || uiState.isOffline
     val onBack = rememberDiscardChangesGuard(isDirty, onLeave = onNavigateBack, isBusy = busy)
@@ -176,9 +177,11 @@ fun MaskedEmailDetailScreen(
     var discardEditsForId by rememberSaveable { mutableStateOf<String?>(null) }
     var discardForRotateId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDestroyForId by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(shownEmailId, isDirty, effectiveOffline, isMutationLocked) {
+    LaunchedEffect(shownEmailId, isDirty, isDeleted, effectiveOffline, isMutationLocked) {
         if (discardEditsForId != null && (discardEditsForId != shownEmailId || !isDirty)) discardEditsForId = null
-        if (discardForRotateId != null && (discardForRotateId != shownEmailId || !isDirty)) discardForRotateId = null
+        if (discardForRotateId != null && (discardForRotateId != shownEmailId || !isDirty || isDeleted)) {
+            discardForRotateId = null
+        }
         if (confirmDestroyForId != null && (confirmDestroyForId != shownEmailId || effectiveOffline || isMutationLocked)) {
             confirmDestroyForId = null
         }
@@ -209,14 +212,16 @@ fun MaskedEmailDetailScreen(
             onDismiss = { discardEditsForId = null },
         )
     }
-    if (discardForRotateId != null && discardForRotateId == shownEmailId && isDirty) {
+    if (discardForRotateId != null && discardForRotateId == shownEmailId && isDirty && !isDeleted) {
         DiscardChangesDialog(
             onConfirm = {
                 discardForRotateId = null
-                focusManager.clearFocus()
-                keyboardController?.hide()
-                viewModel.discardEdits()
-                viewModel.openRotateSheet()
+                if (!isDeleted && !busy) {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                    viewModel.discardEdits()
+                    viewModel.openRotateSheet()
+                }
             },
             onDismiss = { discardForRotateId = null },
         )
@@ -342,6 +347,7 @@ fun MaskedEmailDetailScreen(
                     snackbarHostState.showSnackbar(updatedMessage, duration = SnackbarDuration.Short)
                 }
                 is MaskedEmailDetailEvent.Deleted -> {
+                    discardForRotateId = null
                     // The list hosts the archived/undo snackbar, where the mask reappears.
                     currentOnArchived(event.id, event.previousState, event.removedWatch)
                 }
@@ -467,13 +473,18 @@ fun MaskedEmailDetailScreen(
         onOpenSite = openSite,
         onShareEmail = shareEmail,
         onRotateClick = {
-            if (isDirty) discardForRotateId = viewModel.emailId else viewModel.openRotateSheet()
+            if (!isDeleted && !busy) {
+                if (isDirty) discardForRotateId = viewModel.emailId else viewModel.openRotateSheet()
+            }
         },
         onSelectRotateMode = viewModel::selectRotateMode,
         onConfirmRotate = viewModel::confirmRotate,
         onDismissRotate = viewModel::dismissRotateSheet,
         onDismissRotateError = viewModel::dismissRotateError,
-        onArchiveClick = viewModel::delete,
+        onArchiveClick = {
+            discardForRotateId = null
+            viewModel.delete()
+        },
         onDeletePermanentlyClick = { confirmDestroyForId = viewModel.emailId },
         isOffline = effectiveOffline,
         isMutationLocked = isMutationLocked,
@@ -554,7 +565,7 @@ internal fun MaskedEmailDetailContent(
     }
 
     RotateMaskBottomSheet(
-        visible = uiState.rotation.isOpen && email != null,
+        visible = uiState.rotation.isOpen && email != null && email.state != EmailState.DELETED,
         email = email,
         rotationState = uiState.rotation,
         onSelectMode = onSelectRotateMode,
@@ -718,6 +729,12 @@ private fun DetailBody(
     val saving = uiState.updateOperation == MaskedEmailDetailUpdate.SAVE_CHANGES
     val busy = uiState.isUpdating || uiState.isDeleting || uiState.isDestroying || uiState.isRotating
 
+    val isNotDeleted = email.state != EmailState.DELETED
+    val canPin = isNotDeleted && !uiState.isDeleting && !uiState.isDestroying && !uiState.isRotating
+    val canRotate = isNotDeleted && !busy
+    val canWatch = isNotDeleted && !uiState.isDemo && !uiState.isDeleting && !uiState.isDestroying && !uiState.isRotating
+    val canArchive = isNotDeleted && !busy
+
     // Keyed by mask: the pane keeps this composable alive across selection changes, and "Copied"
     // (and its timer) must not carry over to the next mask.
     var copyNonce by remember(email.id) { mutableIntStateOf(0) }
@@ -767,18 +784,20 @@ private fun DetailBody(
                     fillMaxWidth = false,
                 )
                 AnimatedVisibility(
-                    visible = email.state != EmailState.DELETED,
+                    visible = isNotDeleted,
                     enter = fadeIn(motion.defaultEffects) + expandHorizontally(motion.defaultSpatialSize),
                     exit = fadeOut(motion.fastEffects) + shrinkHorizontally(motion.fastSpatialSize),
                 ) {
                     PinButton(
                         pinned = uiState.isPinned,
-                        enabled = !uiState.isDeleting && !uiState.isDestroying && !uiState.isRotating,
+                        enabled = canPin,
                         onClick = {
-                            haptic.performHapticFeedback(
-                                if (uiState.isPinned) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
-                            )
-                            onTogglePin()
+                            if (canPin) {
+                                haptic.performHapticFeedback(
+                                    if (uiState.isPinned) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
+                                )
+                                onTogglePin()
+                            }
                         },
                         modifier = Modifier.padding(start = 12.dp),
                     )
@@ -806,7 +825,7 @@ private fun DetailBody(
                 )
             }
             AnimatedVisibility(
-                visible = email.state != EmailState.DELETED,
+                visible = isNotDeleted,
                 enter = fadeIn(motion.defaultEffects) + expandVertically(motion.defaultSpatialSize),
                 exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
             ) {
@@ -819,18 +838,20 @@ private fun DetailBody(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         RotateButton(
-                            enabled = !busy,
-                            onClick = onRotateClick,
+                            enabled = canRotate,
+                            onClick = { if (canRotate) onRotateClick() },
                             modifier = Modifier.weight(1f),
                         )
                         WatchButton(
                             watching = uiState.isWatched && !uiState.isDemo,
-                            enabled = !uiState.isDemo && !uiState.isDeleting && !uiState.isDestroying && !uiState.isRotating,
+                            enabled = canWatch,
                             onClick = {
-                                haptic.performHapticFeedback(
-                                    if (uiState.isWatched) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
-                                )
-                                onToggleWatch()
+                                if (canWatch) {
+                                    haptic.performHapticFeedback(
+                                        if (uiState.isWatched) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
+                                    )
+                                    onToggleWatch()
+                                }
                             },
                             modifier = Modifier.weight(1f),
                         )
@@ -861,7 +882,8 @@ private fun DetailBody(
                                 WatchCaptionButton(
                                     text = pausedText,
                                     color = MaterialTheme.colorScheme.error,
-                                    onClick = onFixWatchNotifications,
+                                    enabled = isNotDeleted,
+                                    onClick = { if (isNotDeleted) onFixWatchNotifications() },
                                 )
                             }
                             else -> {
@@ -869,7 +891,8 @@ private fun DetailBody(
                                 WatchCaptionButton(
                                     text = stringResource(R.string.watch_detail_cadence_caption, intervalLabel),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    onClick = onOpenWatchSettings,
+                                    enabled = isNotDeleted,
+                                    onClick = { if (isNotDeleted) onOpenWatchSettings() },
                                 )
                             }
                         }
@@ -936,14 +959,14 @@ private fun DetailBody(
         )
 
         AnimatedVisibility(
-            visible = email.state != EmailState.DELETED,
+            visible = isNotDeleted,
             enter = fadeIn(motion.defaultEffects) + expandVertically(motion.defaultSpatialSize),
             exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
         ) {
             ArchiveButton(
                 deleting = uiState.isDeleting,
-                enabled = !busy,
-                onClick = onArchiveClick,
+                enabled = canArchive,
+                onClick = { if (canArchive) onArchiveClick() },
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp),
             )
         }
@@ -1008,13 +1031,14 @@ private fun WatchCaptionButton(
     text: String,
     color: Color,
     onClick: () -> Unit,
+    enabled: Boolean = true,
 ) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clip(MaterialTheme.shapes.small)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
