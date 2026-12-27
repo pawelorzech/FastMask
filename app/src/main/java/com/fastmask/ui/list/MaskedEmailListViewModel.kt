@@ -71,7 +71,12 @@ class MaskedEmailListViewModel @Inject constructor(
 
     internal var clockMillis: () -> Long = System::currentTimeMillis
 
-    private val _uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(savedStateHandle))
+    private val _uiState = MutableStateFlow(
+        ListDerivationPipeline.initialUiState(
+            savedStateHandle = savedStateHandle,
+            accountGeneration = sessionRepository.accountGeneration,
+        ),
+    )
     val uiState: StateFlow<MaskedEmailListUiState> = _uiState.asStateFlow()
 
     private val syncCoordinator: ListSyncCoordinator = ListSyncCoordinator(
@@ -86,6 +91,7 @@ class MaskedEmailListViewModel @Inject constructor(
         },
         currentAccountGeneration = { sessionRepository.accountGeneration },
         onFreshFetch = { emails, fetchGeneration ->
+            if (sessionRepository.accountGeneration != fetchGeneration) return@ListSyncCoordinator
             val validIds = emails.mapTo(HashSet(emails.size)) { it.id }
             val nonArchivedIds = emails.filter { it.state != EmailState.DELETED }
                 .mapTo(HashSet(emails.size)) { it.id }
@@ -95,6 +101,7 @@ class MaskedEmailListViewModel @Inject constructor(
                     expectedGeneration = fetchGeneration,
                 )
             }
+            if (sessionRepository.accountGeneration != fetchGeneration) return@ListSyncCoordinator
             runSuspendCatching {
                 watchedMasksRepository.prune(
                     validIds = nonArchivedIds,
@@ -131,6 +138,7 @@ class MaskedEmailListViewModel @Inject constructor(
         clockMillis = { clockMillis() },
         pinnedIdsFlow = pinnedMasksRepository.pinnedIds,
         watchedIdsFlow = watchedMasksRepository.watchedIds,
+        currentAccountGeneration = { sessionRepository.accountGeneration },
         onSelectionPruned = { count -> _events.send(MaskedEmailListEvent.SelectionPruned(count)) },
     )
 
@@ -640,6 +648,7 @@ data class MaskedEmailListUiState(
     val hygieneReport: MaskHygieneReport = MaskHygieneAnalyzer.analyze(emails, Instant.now()),
     val hygieneSheetVisible: Boolean = false,
     val selectedHygieneBucket: MaskHygieneBucket? = null,
+    val accountGeneration: Long = 0L,
 ) {
     val hygieneSummary: MaskHygieneSummary
         get() = hygieneReport.summary

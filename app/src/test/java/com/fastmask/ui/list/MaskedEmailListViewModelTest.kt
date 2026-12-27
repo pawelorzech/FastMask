@@ -3375,4 +3375,82 @@ class MaskedEmailListViewModelTest {
         assertEquals(setOf("m1"), pinnedRepo.pinnedIds.value)
     }
 
+    @Test
+    fun `paused onFreshFetch followed by account A to B switch does not publish A masks into uiState and preserves B pins`() = runTest(mainDispatcherRule.dispatcher) {
+        val tempDir = Files.createTempDirectory("paused-onfreshfetch-switch").toFile()
+        val dataStoreScope = kotlinx.coroutines.CoroutineScope(mainDispatcherRule.dispatcher + kotlinx.coroutines.SupervisorJob())
+        try {
+            val pinStore = PinnedMasksStore(
+                PreferenceDataStoreFactory.create(
+                    scope = dataStoreScope,
+                    produceFile = { File(tempDir, "pinned.preferences_pb") },
+                ),
+            )
+            var activeToken: String? = "fmu1-account-a"
+            val tokenStorage = mockk<TokenStorage> {
+                every { getToken() } answers { activeToken }
+            }
+            val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+            val realPinnedRepo = com.fastmask.data.repository.PinnedMasksRepositoryImpl(
+                store = pinStore,
+                tokenStorage = tokenStorage,
+                sessionRepository = sessionRepo,
+                ioDispatcher = mainDispatcherRule.dispatcher,
+            )
+            val prunePaused = CompletableDeferred<Unit>()
+            val releasePrune = CompletableDeferred<Unit>()
+            val gatedPinnedRepo = object : PinnedMasksRepository by realPinnedRepo {
+                override suspend fun prune(validIds: Set<String>, expectedGeneration: Long?) {
+                    prunePaused.complete(Unit)
+                    releasePrune.await()
+                    realPinnedRepo.prune(validIds, expectedGeneration)
+                }
+            }
+            val watchedRepo = com.fastmask.testutil.FakeWatchedMasksRepository()
+            val repo = FakeMaskedEmailRepository(
+                emails = listOf(mask("alice-1", createdAt = t1)),
+            )
+
+            val viewModel = MaskedEmailListViewModel(
+                maskedEmailRepository = repo,
+                sessionRepository = sessionRepo,
+                maskSortSetting = FakeMaskSortSetting(),
+                pinnedMasksRepository = gatedPinnedRepo,
+                watchedMasksRepository = watchedRepo,
+                swipeActionSetting = FakeSwipeActionSetting(),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+            )
+            runCurrent()
+            prunePaused.await()
+
+            // Switch from Account A to Account B while Account A's onFreshFetch is suspended in pin pruning.
+            sessionRepo.signOut()
+            activeToken = "fmu1-account-b"
+            sessionRepo.signIn("fmu1-account-b")
+            realPinnedRepo.setPinned(setOf("bob-1"), pinned = true)
+            assertEquals(setOf("bob-1"), realPinnedRepo.pinnedIds.first())
+
+            // Resume Account A's paused onFreshFetch; A's reconciled masks must NOT be published under B.
+            releasePrune.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue(
+                "Account A's reconciled masks must not be published into uiState under Account B",
+                viewModel.uiState.value.emails.isEmpty(),
+            )
+            assertTrue(viewModel.uiState.value.filteredEmails.isEmpty())
+            assertFalse(viewModel.uiState.value.isLoading)
+            assertEquals(sessionRepo.accountGeneration, viewModel.uiState.value.accountGeneration)
+            assertEquals(
+                "Account B's pinned mask must survive Account A's paused onFreshFetch",
+                setOf("bob-1"),
+                realPinnedRepo.pinnedIds.first(),
+            )
+        } finally {
+            dataStoreScope.cancel()
+            tempDir.deleteRecursively()
+        }
+    }
+
 }

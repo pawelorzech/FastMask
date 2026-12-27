@@ -1300,4 +1300,151 @@ class ListSyncCoordinatorTest {
             assertNull(uiState.value.error)
         }
     }
+
+    @Test
+    fun `paused onFreshFetch followed by account switch A to B does not publish A reconciled masks under B`() = runTest {
+        withScope { scope ->
+            val freshFetchEntered = CompletableDeferred<Unit>()
+            val releaseFreshFetch = CompletableDeferred<Unit>()
+            val repo = FakeMaskedEmailRepository(
+                emails = listOf(mask("alice-1", createdAt = t1, lastMessageAt = t1)),
+            )
+            var generation = 1L
+            var epochRefreshes = 0
+            val uiState = MutableStateFlow(MaskedEmailListUiState(accountGeneration = 1L))
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+                onRefreshMinuteEpoch = { epochRefreshes++ },
+                currentAccountGeneration = { generation },
+                onFreshFetch = { _, _ ->
+                    freshFetchEntered.complete(Unit)
+                    releaseFreshFetch.await()
+                },
+            )
+
+            coordinator.start()
+            runCurrent()
+            freshFetchEntered.await()
+
+            // Switch from Account A (generation 1) to Account B (generation 2) while onFreshFetch is suspended.
+            generation = 2L
+            releaseFreshFetch.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue("Account A's reconciled masks must not leak into emailsFlow under B", coordinator.emailsFlow.value.emails.isEmpty())
+            assertEquals(2L, coordinator.emailsFlow.value.accountGeneration)
+            assertTrue("Account A's reconciled masks must not leak into uiState under B", uiState.value.emails.isEmpty())
+            assertFalse(uiState.value.isLoading)
+            assertEquals(2L, uiState.value.accountGeneration)
+            assertEquals(0, epochRefreshes)
+
+            // Account B can now load its own masks cleanly.
+            repo.emails = listOf(mask("bob-1", createdAt = t2, lastMessageAt = t2))
+            coordinator.loadMaskedEmails()
+            advanceUntilIdle()
+
+            assertEquals(listOf("bob-1"), coordinator.emailsFlow.value.emails.map { it.id })
+            assertEquals(2L, coordinator.emailsFlow.value.accountGeneration)
+            assertEquals(listOf("bob-1"), uiState.value.emails.map { it.id })
+            assertEquals(2L, uiState.value.accountGeneration)
+            assertFalse(uiState.value.isLoading)
+        }
+    }
+
+    @Test
+    fun `account switch during awaitEmailsApplied on fresh fetch resets stale UI emissions`() = runTest {
+        withScope { scope ->
+            val awaitEntered = CompletableDeferred<Unit>()
+            val releaseAwait = CompletableDeferred<Unit>()
+            val repo = FakeMaskedEmailRepository(
+                emails = listOf(mask("alice-1", createdAt = t1, lastMessageAt = t1)),
+            )
+            var generation = 1L
+            val uiState = MutableStateFlow(MaskedEmailListUiState(accountGeneration = 1L))
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+                awaitEmailsApplied = {
+                    awaitEntered.complete(Unit)
+                    releaseAwait.await()
+                },
+                currentAccountGeneration = { generation },
+            )
+
+            coordinator.start()
+            runCurrent()
+            awaitEntered.await()
+
+            // Switch from Account A (generation 1) to Account B (generation 2) while awaiting UI derivation.
+            generation = 2L
+            releaseAwait.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue("Stale emailsFlow must be reset after A->B switch during awaitEmailsApplied", coordinator.emailsFlow.value.emails.isEmpty())
+            assertEquals(2L, coordinator.emailsFlow.value.accountGeneration)
+            assertTrue("Stale uiState emails must be empty after A->B switch", uiState.value.emails.isEmpty())
+            assertFalse(uiState.value.isLoading)
+            assertNull(uiState.value.cachedAt)
+            assertNull(uiState.value.error)
+            assertEquals(2L, uiState.value.accountGeneration)
+        }
+    }
+
+    @Test
+    fun `account switch during awaitEmailsApplied on pre-seeded failure fallback does not publish A cachedAt or error under B`() = runTest {
+        withScope { scope ->
+            val fetchGate = CompletableDeferred<Unit>()
+            val awaitEntered = CompletableDeferred<Unit>()
+            val releaseAwait = CompletableDeferred<Unit>()
+            val cachedTime = Instant.parse("2026-03-01T08:00:00Z")
+            val repo = FakeMaskedEmailRepository(
+                failure = IllegalStateException("server error"),
+                cached = CachedMasks(masks = listOf(mask("alice-cached", createdAt = t1)), cachedAt = cachedTime),
+            )
+            repo.beforeGet = { fetchGate.await() }
+            var generation = 1L
+            val uiState = MutableStateFlow(MaskedEmailListUiState(accountGeneration = 1L))
+            val coordinator = ListSyncCoordinator(
+                scope = scope,
+                maskedEmailRepository = repo,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                uiState = uiState,
+                clockMillis = { 1_000L },
+                awaitEmailsApplied = {
+                    awaitEntered.complete(Unit)
+                    releaseAwait.await()
+                },
+                currentAccountGeneration = { generation },
+            )
+
+            coordinator.start()
+            runCurrent()
+            assertEquals(listOf("alice-cached"), coordinator.emailsFlow.value.emails.map { it.id })
+
+            // Fail Account A's fetch so it enters the pre-seeded failure fallback and pauses in awaitEmailsApplied.
+            fetchGate.complete(Unit)
+            runCurrent()
+            awaitEntered.await()
+
+            // Switch from Account A (generation 1) to Account B (generation 2) while suspended in awaitEmailsApplied.
+            generation = 2L
+            releaseAwait.complete(Unit)
+            advanceUntilIdle()
+
+            assertTrue("Account A's pre-seeded cache must be cleared after A->B switch", coordinator.emailsFlow.value.emails.isEmpty())
+            assertEquals(2L, coordinator.emailsFlow.value.accountGeneration)
+            assertTrue(uiState.value.emails.isEmpty())
+            assertNull("Account A's cachedAt must not be published under B", uiState.value.cachedAt)
+            assertNull("Account A's fallback error must not be published under B", uiState.value.error)
+            assertFalse(uiState.value.isLoading)
+            assertEquals(2L, uiState.value.accountGeneration)
+        }
+    }
 }

@@ -42,6 +42,7 @@ internal class ListDerivationPipeline(
     private val clockMillis: () -> Long,
     private val pinnedIdsFlow: Flow<Set<String>> = flowOf(emptySet()),
     private val watchedIdsFlow: Flow<Set<String>> = flowOf(emptySet()),
+    private val currentAccountGeneration: () -> Long = { 0L },
     private val onSelectionPruned: suspend (Int) -> Unit = {},
 ) {
     private val _searchQueryFlow = MutableStateFlow(readInitialSearchQuery(savedStateHandle))
@@ -145,6 +146,7 @@ internal class ListDerivationPipeline(
                 )
                 EmailsWithCounts(
                     version = versionedEmails.version,
+                    accountGeneration = versionedEmails.accountGeneration,
                     emails = emails,
                     pinnedIds = pinnedIds,
                     watchedIds = watchedIds,
@@ -183,6 +185,7 @@ internal class ListDerivationPipeline(
                 }
                 FilteredWithCounts(
                     version = emailsWithCounts.version,
+                    accountGeneration = emailsWithCounts.accountGeneration,
                     emails = emailsWithCounts.emails,
                     pinnedIds = emailsWithCounts.pinnedIds,
                     watchedIds = emailsWithCounts.watchedIds,
@@ -216,6 +219,12 @@ internal class ListDerivationPipeline(
 
         scope.launch {
             derivedFlow.collect { derived ->
+                if (derived.accountGeneration != currentAccountGeneration()) {
+                    if (derived.version > _appliedEmailsVersion.value) {
+                        _appliedEmailsVersion.value = derived.version
+                    }
+                    return@collect
+                }
                 var droppedCount = 0
                 uiState.update { state ->
                     val prunedSelectedIds = if (state.selectedIds.isEmpty()) {
@@ -241,6 +250,7 @@ internal class ListDerivationPipeline(
                         activeCount = derived.activeCount,
                         pinnedCount = derived.pinnedCount,
                         watchedCount = derived.watchedCount,
+                        accountGeneration = derived.accountGeneration,
                     )
                 }
                 _appliedEmailsVersion.value = derived.version
@@ -255,15 +265,17 @@ internal class ListDerivationPipeline(
         val hygieneInputFlow = combine(
             emailsFlow,
             hygieneRefreshTrigger,
-        ) { versionedEmails, _ -> versionedEmails.emails }
+        ) { versionedEmails, _ -> versionedEmails }
 
         scope.launch {
-            hygieneInputFlow.collectLatest { emails ->
+            hygieneInputFlow.collectLatest { versionedEmails ->
+                if (versionedEmails.accountGeneration != currentAccountGeneration()) return@collectLatest
                 val (report, nextDeadlineMs) = withContext(defaultDispatcher) {
                     val now = Instant.ofEpochMilli(clockMillis())
-                    MaskHygieneAnalyzer.analyze(emails, now) to
-                        MaskHygieneAnalyzer.nextDormancyDeadlineMillis(emails, now)
+                    MaskHygieneAnalyzer.analyze(versionedEmails.emails, now) to
+                        MaskHygieneAnalyzer.nextDormancyDeadlineMillis(versionedEmails.emails, now)
                 }
+                if (versionedEmails.accountGeneration != currentAccountGeneration()) return@collectLatest
                 nextDormancyDeadlineFlow.value = nextDeadlineMs
                 uiState.update { state ->
                     if (state.hygieneReport == report) state else state.copy(hygieneReport = report)
@@ -310,6 +322,7 @@ internal class ListDerivationPipeline(
     private fun deriveListData(filtered: FilteredWithCounts, nowSec: Long): DerivedListData =
         DerivedListData(
             version = filtered.version,
+            accountGeneration = filtered.accountGeneration,
             emails = filtered.emails,
             pinnedIds = filtered.pinnedIds,
             watchedIds = filtered.watchedIds,
@@ -350,6 +363,7 @@ internal class ListDerivationPipeline(
 
     private data class EmailsWithCounts(
         val version: Long,
+        val accountGeneration: Long,
         val emails: List<MaskedEmail>,
         val pinnedIds: Set<String>,
         val watchedIds: Set<String>,
@@ -361,6 +375,7 @@ internal class ListDerivationPipeline(
 
     private data class FilteredWithCounts(
         val version: Long,
+        val accountGeneration: Long,
         val emails: List<MaskedEmail>,
         val pinnedIds: Set<String>,
         val watchedIds: Set<String>,
@@ -376,6 +391,7 @@ internal class ListDerivationPipeline(
 
     private data class DerivedListData(
         val version: Long,
+        val accountGeneration: Long,
         val emails: List<MaskedEmail>,
         val pinnedIds: Set<String>,
         val watchedIds: Set<String>,
@@ -395,7 +411,7 @@ internal class ListDerivationPipeline(
         internal const val KEY_HYGIENE_SELECTED_BUCKET = "hygiene_selected_bucket"
         internal const val KEY_HYGIENE_REOPEN_ON_RESUME = "hygiene_reopen_on_resume"
         private const val MIN_CLOCK_RETRY_DELAY_MS = 1_000L
-        private val EMPTY_FILTER_COUNTS: Map<EmailFilter, Int> = EmailFilter.countsOf(emptyList())
+        internal val EMPTY_FILTER_COUNTS: Map<EmailFilter, Int> = EmailFilter.countsOf(emptyList())
 
         internal fun minuteFloorSec(epochMillis: Long): Long =
             (epochMillis / MaskedEmailListViewModel.MINUTE_MS) * 60L
@@ -417,7 +433,10 @@ internal class ListDerivationPipeline(
             savedStateHandle.get<String>(KEY_HYGIENE_SELECTED_BUCKET)
                 ?.let { name -> runCatching { MaskHygieneBucket.valueOf(name) }.getOrNull() }
 
-        internal fun initialUiState(savedStateHandle: SavedStateHandle): MaskedEmailListUiState {
+        internal fun initialUiState(
+            savedStateHandle: SavedStateHandle,
+            accountGeneration: Long = 0L,
+        ): MaskedEmailListUiState {
             val initialQuery = readInitialSearchQuery(savedStateHandle)
             val initialFilter = readInitialSelectedFilter(savedStateHandle)
             return MaskedEmailListUiState(
@@ -429,6 +448,7 @@ internal class ListDerivationPipeline(
                 hygieneReport = MaskHygieneReport.EMPTY,
                 hygieneSheetVisible = readInitialHygieneSheetVisible(savedStateHandle),
                 selectedHygieneBucket = readInitialHygieneBucket(savedStateHandle),
+                accountGeneration = accountGeneration,
             )
         }
     }

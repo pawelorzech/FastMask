@@ -737,4 +737,53 @@ class ListDerivationPipelineTest {
             collector.cancel()
         }
     }
+
+    @Test
+    fun `stale accountGeneration VersionedEmails is dropped without updating uiState or hygieneReport while advancing appliedEmailsVersion`() = runTest {
+        withScope { scope ->
+            var generation = 1L
+            val handle = SavedStateHandle()
+            val emailsFlow = MutableStateFlow(
+                VersionedEmails(
+                    version = 0L,
+                    emails = emptyList(),
+                    accountGeneration = 1L,
+                ),
+            )
+            val uiState = MutableStateFlow(
+                ListDerivationPipeline.initialUiState(
+                    savedStateHandle = handle,
+                    accountGeneration = 1L,
+                ),
+            )
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(),
+                savedStateHandle = handle,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                clockMillis = { Instant.parse("2026-06-15T12:00:00Z").toEpochMilli() },
+                currentAccountGeneration = { generation },
+            )
+
+            pipeline.start()
+            advanceUntilIdle()
+            assertEquals(0L, pipeline.appliedEmailsVersion.value)
+
+            // Account switches to generation 2 before generation 1's VersionedEmails is derived.
+            generation = 2L
+            emailsFlow.value = VersionedEmails(
+                version = 1L,
+                emails = listOf(mask("alice-1", state = EmailState.PENDING)),
+                accountGeneration = 1L,
+            )
+            advanceUntilIdle()
+
+            assertEquals(emptyList<String>(), uiState.value.emails.map { it.id })
+            assertEquals(emptyList<String>(), uiState.value.filteredEmails.map { it.id })
+            assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, uiState.value.hygieneReport)
+            assertEquals(1L, pipeline.appliedEmailsVersion.value)
+        }
+    }
 }

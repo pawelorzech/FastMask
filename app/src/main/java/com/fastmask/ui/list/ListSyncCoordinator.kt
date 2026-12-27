@@ -4,6 +4,7 @@ import com.fastmask.R
 import com.fastmask.core.SingleFlight
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.error.StaleAccountException
+import com.fastmask.domain.hygiene.MaskHygieneReport
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
@@ -26,6 +27,7 @@ import java.time.Instant
 internal data class VersionedEmails(
     val version: Long,
     val emails: List<MaskedEmail>,
+    val accountGeneration: Long = 0L,
 )
 
 internal class ListSyncCoordinator(
@@ -40,7 +42,13 @@ internal class ListSyncCoordinator(
     private val onFreshFetch: suspend (List<MaskedEmail>, Long) -> Unit = { _, _ -> },
     private val onDestroyed: (Set<String>, Long?) -> Unit = { _, _ -> },
 ) {
-    private val _emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = emptyList()))
+    private val _emailsFlow = MutableStateFlow(
+        VersionedEmails(
+            version = 0L,
+            emails = emptyList(),
+            accountGeneration = currentAccountGeneration(),
+        ),
+    )
     val emailsFlow: StateFlow<VersionedEmails> = _emailsFlow.asStateFlow()
 
     private class PendingDelta(
@@ -48,6 +56,7 @@ internal class ListSyncCoordinator(
         var reconciled: Boolean = false,
     )
 
+    private var activeGeneration: Long = currentAccountGeneration()
     private var lastFetchStartedAt: Long? = null
     private var fetchInFlight = false
     private val pendingDeltas = mutableListOf<PendingDelta>()
@@ -56,18 +65,78 @@ internal class ListSyncCoordinator(
     private var initialFetchSettled = false
     private var seededCachedAt: Instant? = null
 
+    private fun resetForGenerationIfNeeded(generation: Long) {
+        if (generation == activeGeneration) return
+        activeGeneration = generation
+        hasFreshFetch = false
+        initialFetchSettled = false
+        seededCachedAt = null
+        cacheSeedJob?.cancel()
+        cacheSeedJob = null
+        pendingDeltas.clear()
+        _emailsFlow.update { current ->
+            if (current.accountGeneration != generation || current.emails.isNotEmpty()) {
+                VersionedEmails(
+                    version = current.version + 1L,
+                    emails = emptyList(),
+                    accountGeneration = generation,
+                )
+            } else {
+                current
+            }
+        }
+        uiState.update { state ->
+            if (state.accountGeneration != generation) {
+                state.resetForGeneration(generation)
+            } else {
+                state
+            }
+        }
+    }
+
+    private fun clearStaleGenerationUi(staleGeneration: Long, currentGeneration: Long) {
+        _emailsFlow.update { current ->
+            if (current.accountGeneration == staleGeneration &&
+                (current.emails.isNotEmpty() || current.accountGeneration != currentGeneration)
+            ) {
+                VersionedEmails(
+                    version = current.version + 1L,
+                    emails = emptyList(),
+                    accountGeneration = currentGeneration,
+                )
+            } else {
+                current
+            }
+        }
+        uiState.update { state ->
+            if (state.accountGeneration == staleGeneration) {
+                state.resetForGeneration(currentGeneration)
+            } else {
+                state
+            }
+        }
+    }
+
     private val fetchFlight = SingleFlight<Boolean>(
         scope = scope,
         merge = { queued, new -> queued || new },
         start = { userInitiated ->
-            val hadData = uiState.value.emails.isNotEmpty()
+            val fetchGeneration = currentAccountGeneration()
+            resetForGenerationIfNeeded(fetchGeneration)
+            val hadData = uiState.value.accountGeneration == fetchGeneration && uiState.value.emails.isNotEmpty()
             if (userInitiated || !hadData) {
-                uiState.update { it.copy(isLoading = true, error = null) }
+                uiState.update {
+                    it.copy(
+                        isLoading = true,
+                        error = null,
+                        accountGeneration = fetchGeneration,
+                    )
+                }
             }
             lastFetchStartedAt = clockMillis()
             fetchInFlight = true
             pendingDeltas.clear()
-            suspend { fetchOnce(userInitiated) }
+            suspend { fetchOnce(userInitiated, fetchGeneration) }
         },
     )
 
@@ -114,21 +183,38 @@ internal class ListSyncCoordinator(
 
         seededCachedAt = cached.cachedAt
         _emailsFlow.update { current ->
-            if (reconciled != current.emails) {
-                VersionedEmails(version = current.version + 1L, emails = reconciled)
+            if (reconciled != current.emails || current.accountGeneration != seedGeneration) {
+                VersionedEmails(
+                    version = current.version + 1L,
+                    emails = reconciled,
+                    accountGeneration = seedGeneration,
+                )
             } else {
                 current
             }
         }
         if (awaitEmailsApplied == null) {
-            uiState.update { it.copy(emails = _emailsFlow.value.emails) }
+            uiState.update {
+                it.copy(
+                    emails = _emailsFlow.value.emails,
+                    accountGeneration = seedGeneration,
+                )
+            }
         }
     }
 
     fun loadMaskedEmails() {
+        val generation = currentAccountGeneration()
+        resetForGenerationIfNeeded(generation)
         // A pull-to-refresh that lands while a silent refresh is in flight is only queued, and
         // the queued run raises the flag later; without this the indicator snaps back at once.
-        uiState.update { if (it.isLoading) it else it.copy(isLoading = true) }
+        uiState.update {
+            if (it.isLoading && it.accountGeneration == generation) {
+                it
+            } else {
+                it.copy(isLoading = true, accountGeneration = generation)
+            }
+        }
         fetchFlight.request(true)
     }
 
@@ -150,17 +236,21 @@ internal class ListSyncCoordinator(
         when (change) {
             is MaskedEmailChange.Upserted -> {
                 if (isStaleChange(change)) return
+                val generation = change.accountGeneration ?: currentAccountGeneration()
                 if (fetchInFlight) pendingDeltas.add(PendingDelta(change))
                 _emailsFlow.update { current ->
+                    val base = if (current.accountGeneration == generation) current.emails else emptyList()
                     VersionedEmails(
                         version = current.version + 1L,
-                        emails = current.emails.upsertMostRecentFirst(change.mask),
+                        emails = base.upsertMostRecentFirst(change.mask),
+                        accountGeneration = generation,
                     )
                 }
             }
             is MaskedEmailChange.BatchUpserted -> {
                 if (change.masks.isEmpty()) return
                 if (isStaleChange(change)) return
+                val generation = change.accountGeneration ?: currentAccountGeneration()
                 val pending = if (fetchInFlight) {
                     PendingDelta(change).also { pendingDeltas.add(it) }
                 } else {
@@ -168,30 +258,38 @@ internal class ListSyncCoordinator(
                 }
                 while (true) {
                     val snapshot = _emailsFlow.value
+                    val base = if (snapshot.accountGeneration == generation) snapshot.emails else emptyList()
                     val updatedEmails = withContext(defaultDispatcher) {
-                        snapshot.emails.applyBatchUpsert(change.masks)
+                        base.applyBatchUpsert(change.masks)
                     }
                     if (pending?.reconciled == true) break
-                    if (isStaleChange(change)) break
+                    if (isStaleChange(change) || currentAccountGeneration() != generation) break
                     val updated = VersionedEmails(
                         version = snapshot.version + 1L,
                         emails = updatedEmails,
+                        accountGeneration = generation,
                     )
                     if (_emailsFlow.compareAndSet(snapshot, updated)) break
                 }
             }
             is MaskedEmailChange.Destroyed -> {
                 if (isStaleChange(change)) return
+                val generation = change.accountGeneration ?: currentAccountGeneration()
                 if (fetchInFlight) pendingDeltas.add(PendingDelta(change))
                 _emailsFlow.update { current ->
-                    val updated = current.emails.applyDelta(change)
-                    if (updated === current.emails) {
+                    if (current.accountGeneration != generation) {
                         current
                     } else {
-                        VersionedEmails(
-                            version = current.version + 1L,
-                            emails = updated,
-                        )
+                        val updated = current.emails.applyDelta(change)
+                        if (updated === current.emails) {
+                            current
+                        } else {
+                            VersionedEmails(
+                                version = current.version + 1L,
+                                emails = updated,
+                                accountGeneration = generation,
+                            )
+                        }
                     }
                 }
                 onDestroyed(setOf(change.id), change.accountGeneration)
@@ -199,16 +297,22 @@ internal class ListSyncCoordinator(
             is MaskedEmailChange.BatchDestroyed -> {
                 if (change.ids.isEmpty()) return
                 if (isStaleChange(change)) return
+                val generation = change.accountGeneration ?: currentAccountGeneration()
                 if (fetchInFlight) pendingDeltas.add(PendingDelta(change))
                 _emailsFlow.update { current ->
-                    val updated = current.emails.applyDelta(change)
-                    if (updated === current.emails) {
+                    if (current.accountGeneration != generation) {
                         current
                     } else {
-                        VersionedEmails(
-                            version = current.version + 1L,
-                            emails = updated,
-                        )
+                        val updated = current.emails.applyDelta(change)
+                        if (updated === current.emails) {
+                            current
+                        } else {
+                            VersionedEmails(
+                                version = current.version + 1L,
+                                emails = updated,
+                                accountGeneration = generation,
+                            )
+                        }
                     }
                 }
                 onDestroyed(change.ids, change.accountGeneration)
@@ -245,27 +349,43 @@ internal class ListSyncCoordinator(
             }
             withDeltas.mostRecentFirst()
         }
+        if (currentAccountGeneration() != fetchGeneration) return
         while (pendingDeltas.isNotEmpty()) {
-            if (currentAccountGeneration() != fetchGeneration) return
             val extraDeltas = pendingDeltas.toList()
             reconciledDeltas.addAll(extraDeltas)
             pendingDeltas.clear()
             reconciled = withContext(defaultDispatcher) {
                 extraDeltas.fold(reconciled) { list, delta -> list.applyDelta(delta.change) }.mostRecentFirst()
             }
+            if (currentAccountGeneration() != fetchGeneration) return
         }
-        if (currentAccountGeneration() != fetchGeneration) return
+        if (cachedAt == null) {
+            onFreshFetch(reconciled, fetchGeneration)
+            if (currentAccountGeneration() != fetchGeneration) return
+            while (pendingDeltas.isNotEmpty()) {
+                val extraDeltas = pendingDeltas.toList()
+                reconciledDeltas.addAll(extraDeltas)
+                pendingDeltas.clear()
+                reconciled = withContext(defaultDispatcher) {
+                    extraDeltas.fold(reconciled) { list, delta -> list.applyDelta(delta.change) }.mostRecentFirst()
+                }
+                if (currentAccountGeneration() != fetchGeneration) return
+            }
+        }
         fetchInFlight = false
         if (cachedAt == null) hasFreshFetch = true
         seededCachedAt = null
         cacheSeedJob?.cancel()
         cacheSeedJob = null
-        if (cachedAt == null) onFreshFetch(reconciled, fetchGeneration)
         onRefreshMinuteEpoch()
         reconciledDeltas.forEach { it.reconciled = true }
         val targetVersion = _emailsFlow.updateAndGet { current ->
-            if (reconciled != current.emails) {
-                VersionedEmails(version = current.version + 1L, emails = reconciled)
+            if (reconciled != current.emails || current.accountGeneration != fetchGeneration) {
+                VersionedEmails(
+                    version = current.version + 1L,
+                    emails = reconciled,
+                    accountGeneration = fetchGeneration,
+                )
             } else {
                 current
             }
@@ -273,13 +393,20 @@ internal class ListSyncCoordinator(
         val awaiter = awaitEmailsApplied
         if (awaiter != null) {
             awaiter(targetVersion)
+            if (currentAccountGeneration() != fetchGeneration) return
         } else {
-            uiState.update { it.copy(emails = _emailsFlow.value.emails) }
+            uiState.update {
+                it.copy(
+                    emails = _emailsFlow.value.emails,
+                    accountGeneration = fetchGeneration,
+                )
+            }
         }
         uiState.update {
             it.copy(
                 isLoading = false,
                 cachedAt = cachedAt,
+                accountGeneration = fetchGeneration,
                 error = when {
                     error != null -> error
                     cachedAt != null || userInitiated || it.error?.action != UiErrorAction.NONE -> null
@@ -289,9 +416,8 @@ internal class ListSyncCoordinator(
         }
     }
 
-    private suspend fun fetchOnce(userInitiated: Boolean) {
+    private suspend fun fetchOnce(userInitiated: Boolean, fetchGeneration: Long) {
         try {
-            val fetchGeneration = currentAccountGeneration()
             maskedEmailRepository.getMaskedEmails().fold(
                 onSuccess = { emails ->
                     if (currentAccountGeneration() != fetchGeneration) return@fold
@@ -325,14 +451,27 @@ internal class ListSyncCoordinator(
                         // connection: the "Offline" banner says exactly that. A second error banner
                         // on top of it would only repeat it.
                         current.cachedAt != null && error is IOException -> {
-                            uiState.update { it.copy(isLoading = false) }
+                            uiState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    accountGeneration = fetchGeneration,
+                                )
+                            }
                         }
-                        preSeededAt != null && _emailsFlow.value.emails.isNotEmpty() -> {
+                        preSeededAt != null &&
+                            _emailsFlow.value.accountGeneration == fetchGeneration &&
+                            _emailsFlow.value.emails.isNotEmpty() -> {
                             val awaiter = awaitEmailsApplied
                             if (awaiter != null) {
                                 awaiter(_emailsFlow.value.version)
+                                if (currentAccountGeneration() != fetchGeneration) return@fold
                             } else {
-                                uiState.update { it.copy(emails = _emailsFlow.value.emails) }
+                                uiState.update {
+                                    it.copy(
+                                        emails = _emailsFlow.value.emails,
+                                        accountGeneration = fetchGeneration,
+                                    )
+                                }
                             }
                             val fallbackError = if (error is IOException) {
                                 null
@@ -343,6 +482,7 @@ internal class ListSyncCoordinator(
                                 it.copy(
                                     isLoading = false,
                                     cachedAt = preSeededAt,
+                                    accountGeneration = fetchGeneration,
                                     error = fallbackError,
                                 )
                             }
@@ -370,25 +510,56 @@ internal class ListSyncCoordinator(
                             uiState.update {
                                 it.copy(
                                     isLoading = false,
+                                    accountGeneration = fetchGeneration,
                                     error = UiErrors.of(error, R.string.error_load_emails, retryable = true),
                                 )
                             }
                         }
                         else -> {
-                            uiState.update { it.copy(isLoading = false) }
+                            uiState.update {
+                                it.copy(
+                                    isLoading = false,
+                                    accountGeneration = fetchGeneration,
+                                )
+                            }
                         }
                     }
                 },
             )
         } finally {
             fetchInFlight = false
-            initialFetchSettled = true
-            cacheSeedJob?.cancel()
-            cacheSeedJob = null
+            val currentGeneration = currentAccountGeneration()
+            if (currentGeneration == fetchGeneration) {
+                initialFetchSettled = true
+                cacheSeedJob?.cancel()
+                cacheSeedJob = null
+            } else {
+                clearStaleGenerationUi(
+                    staleGeneration = fetchGeneration,
+                    currentGeneration = currentGeneration,
+                )
+            }
             pendingDeltas.clear()
         }
     }
 }
+
+private fun MaskedEmailListUiState.resetForGeneration(generation: Long): MaskedEmailListUiState = copy(
+    isLoading = false,
+    emails = emptyList(),
+    cachedAt = null,
+    error = null,
+    selectedIds = emptySet(),
+    isSelectionMode = false,
+    filteredEmails = emptyList(),
+    sections = emptyList(),
+    filterCounts = ListDerivationPipeline.EMPTY_FILTER_COUNTS,
+    activeCount = 0,
+    pinnedCount = 0,
+    watchedCount = 0,
+    hygieneReport = MaskHygieneReport.EMPTY,
+    accountGeneration = generation,
+)
 
 internal fun List<MaskedEmail>.applyDelta(change: MaskedEmailChange): List<MaskedEmail> = when (change) {
     is MaskedEmailChange.Upserted -> {
