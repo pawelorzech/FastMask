@@ -913,6 +913,155 @@ class CreateMaskedEmailViewModelTest {
 
         assertEquals(0, repo.createCalls)
     }
+
+    @Test
+    fun `account A search prefill without edits is discarded after switch to B and handle recreation so no A domain reaches B`() = runTest {
+        val handle = SavedStateHandle(mapOf(NavRoutes.ARG_FOR_DOMAIN to "sensitive-search.example"))
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val repo = FakeMaskedEmailRepository()
+        val first = CreateMaskedEmailViewModel(
+            savedStateHandle = handle,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        assertEquals("sensitive-search.example", first.uiState.value.forDomain)
+        assertEquals("sensitive-search.example", first.uiState.value.prefilledDomain)
+        assertFalse(first.uiState.value.isDirty)
+
+        // Switch Account A -> Account B without any edits on the create form.
+        sessionRepo.accountOwner = "account:b"
+        sessionRepo.signIn("token-b")
+        runCurrent()
+
+        assertTrue(first.uiState.value.isAccountStale)
+        assertEquals("", first.uiState.value.forDomain)
+
+        // Recreate ViewModel with the saved handle under Account B.
+        val recreated = CreateMaskedEmailViewModel(
+            savedStateHandle = handle,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        assertEquals("", recreated.uiState.value.forDomain)
+        assertEquals("", recreated.uiState.value.prefilledDomain)
+        assertFalse(recreated.uiState.value.isAccountStale)
+
+        recreated.create()
+        advanceUntilIdle()
+
+        assertEquals(1, repo.createCalls)
+        assertEquals(sessionRepo.accountGeneration, repo.lastCreateExpectedGeneration)
+        assertNull(repo.lastCreateParams?.forDomain)
+
+        // Even if Navigation re-injects ARG_FOR_DOMAIN from defaultArgs alongside the saved tombstone,
+        // the tombstone keeps Account A's domain suppressed.
+        val reinjectedHandle = SavedStateHandle(
+            handle.keys().associateWith { key -> handle.get<Any?>(key) } +
+                (NavRoutes.ARG_FOR_DOMAIN to "sensitive-search.example"),
+        )
+        val recreatedWithDefaultArgs = CreateMaskedEmailViewModel(
+            savedStateHandle = reinjectedHandle,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        assertEquals("", recreatedWithDefaultArgs.uiState.value.forDomain)
+        assertEquals("", recreatedWithDefaultArgs.uiState.value.prefilledDomain)
+    }
+
+    @Test
+    fun `account A search prefill without edits is discarded after process death when Account B starts at generation 0`() = runTest {
+        val handle = SavedStateHandle(mapOf(NavRoutes.ARG_FOR_DOMAIN to "sensitive-search.example"))
+        val repo = FakeMaskedEmailRepository()
+        val sessionA = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val first = CreateMaskedEmailViewModel(
+            savedStateHandle = handle,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionA,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+            processNonceProvider = { "process-1" },
+        )
+        assertEquals("sensitive-search.example", first.uiState.value.forDomain)
+
+        // Process dies before any live switch; Account B starts at generation 0 in a new process.
+        val sessionB = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:b"
+        }
+        val recreated = CreateMaskedEmailViewModel(
+            savedStateHandle = handle,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionB,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+            processNonceProvider = { "process-2" },
+        )
+        assertEquals("", recreated.uiState.value.forDomain)
+        assertEquals("", recreated.uiState.value.prefilledDomain)
+        assertFalse(recreated.uiState.value.isAccountStale)
+
+        recreated.create()
+        advanceUntilIdle()
+
+        assertEquals(1, repo.createCalls)
+        assertNull(repo.lastCreateParams?.forDomain)
+    }
+
+    @Test
+    fun `same-account route prefill without edits survives in-process and cross-process restoration`() = runTest {
+        val handle = SavedStateHandle(mapOf(NavRoutes.ARG_FOR_DOMAIN to "linear.app"))
+        val repo = FakeMaskedEmailRepository()
+        val sessionProcess1 = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val first = CreateMaskedEmailViewModel(
+            savedStateHandle = handle,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionProcess1,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+            processNonceProvider = { "process-1" },
+        )
+        assertEquals("linear.app", first.uiState.value.forDomain)
+        assertEquals("linear.app", first.uiState.value.prefilledDomain)
+        assertFalse(first.uiState.value.isDirty)
+
+        // Same-process recreation under the same account.
+        val sameProcess = CreateMaskedEmailViewModel(
+            savedStateHandle = handle,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionProcess1,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+            processNonceProvider = { "process-1" },
+        )
+        assertEquals("linear.app", sameProcess.uiState.value.forDomain)
+        assertEquals("linear.app", sameProcess.uiState.value.prefilledDomain)
+        assertFalse(sameProcess.uiState.value.isDirty)
+
+        // Cross-process recreation under the same durable accountOwner.
+        val sessionProcess2 = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val crossProcess = CreateMaskedEmailViewModel(
+            savedStateHandle = handle,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionProcess2,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+            processNonceProvider = { "process-2" },
+        )
+        assertEquals("linear.app", crossProcess.uiState.value.forDomain)
+        assertEquals("linear.app", crossProcess.uiState.value.prefilledDomain)
+        assertFalse(crossProcess.uiState.value.isDirty)
+
+        crossProcess.create()
+        advanceUntilIdle()
+
+        assertEquals(1, repo.createCalls)
+        assertEquals("linear.app", repo.lastCreateParams?.forDomain)
+    }
 }
 
 /** Blocks the first [currentSnapshot] call until [releaseSnapshot] completes to test mutex-contention races. */
