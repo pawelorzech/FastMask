@@ -30,8 +30,6 @@
     <string name="email_list_no_pinned_body">ثبّت العناوين من قائمة الصف أو شاشة التفاصيل لإبقائها في الأعلى.</string>
     <string name="list_hygiene_title">تنظيف الأقنعة</string>
     <string name="list_hygiene_action_description">فحص نظافة الأقنعة</string>
-    <string name="list_hygiene_action_state_findings">%1$d عناصر للمراجعة</string>
-    <string name="list_hygiene_action_state_clean">لم يتم العثور على مشكلات</string>
     <string name="list_hygiene_bucket_pending">معلّقة</string>
     <string name="list_hygiene_bucket_unlabeled">بدون تسمية</string>
     <string name="list_hygiene_bucket_duplicates">مكررة</string>

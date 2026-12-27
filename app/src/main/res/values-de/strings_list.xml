@@ -30,8 +30,6 @@
     <string name="email_list_no_pinned_body">Heften Sie Masken über das Zeilenmenü oder die Detailansicht an, um sie oben zu halten.</string>
     <string name="list_hygiene_title">Masken-Hygiene</string>
     <string name="list_hygiene_action_description">Masken-Hygiene prüfen</string>
-    <string name="list_hygiene_action_state_findings">%1$d Einträge zu prüfen</string>
-    <string name="list_hygiene_action_state_clean">Keine Probleme gefunden</string>
     <string name="list_hygiene_bucket_pending">Ausstehend</string>
     <string name="list_hygiene_bucket_unlabeled">Unbeschriftet</string>
     <string name="list_hygiene_bucket_duplicates">Duplikate</string>

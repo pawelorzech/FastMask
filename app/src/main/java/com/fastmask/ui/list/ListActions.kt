@@ -67,7 +67,6 @@ internal data class ListRowActions(
 
 @Immutable
 internal data class ListSelectionActions(
-    val onEnterSelectionMode: (() -> Unit)? = null,
     val onExitSelectionMode: (() -> Unit)? = null,
     val onToggleSelectAllVisible: (() -> Unit)? = null,
     val onBulkPin: (() -> Unit)? = null,
@@ -88,7 +87,6 @@ internal data class ListChromeActions(
     val onNavigateToCreate: () -> Unit = {},
     val onNavigateToCreateForQuery: ((String) -> Unit)? = null,
     val onRandomMask: () -> Unit = {},
-    val onOpenHygieneSheet: () -> Unit = {},
     val onDismissHygieneSheet: () -> Unit = {},
     val onSelectHygieneBucket: (MaskHygieneBucket) -> Unit = {},
     val onOpenHygieneMask: ((MaskedEmail) -> Unit)? = null,

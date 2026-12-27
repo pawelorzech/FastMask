@@ -28,8 +28,11 @@ import com.fastmask.ui.detail.postRotationNotice
 import com.fastmask.ui.list.ListResult
 import com.fastmask.ui.list.MaskedEmailListScreen
 import com.fastmask.ui.list.consumeListResult
+import com.fastmask.ui.list.consumePendingHygieneAudit
+import com.fastmask.ui.list.pendingHygieneAudit
 import com.fastmask.ui.list.pendingListResult
 import com.fastmask.ui.list.postListResult
+import com.fastmask.ui.list.postPendingHygieneAudit
 import com.fastmask.ui.list.toArchivedResult
 import com.fastmask.ui.pro.PRO_SOURCE_SETTINGS
 import com.fastmask.ui.pro.ProScreen
@@ -58,6 +61,21 @@ private fun NavController.postToList(result: ListResult) {
         return
     }
     list.savedStateHandle.postListResult(result)
+}
+
+internal fun NavController.openMaskHygieneFromSettings() {
+    val listEntry = try {
+        getBackStackEntry(NavRoutes.EMAIL_LIST)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+    if (listEntry != null) {
+        listEntry.savedStateHandle.postPendingHygieneAudit()
+        // No fallback pop: on a second tap the list is already on top and popping it would leave a blank screen.
+        popBackStack(NavRoutes.EMAIL_LIST, inclusive = false)
+    } else {
+        popBackStack()
+    }
 }
 
 /**
@@ -240,6 +258,7 @@ fun FastMaskNavHost(
 
         appScreen(route = NavRoutes.EMAIL_LIST, layerRoles = layerRoles) { entry ->
             val pendingResult by entry.savedStateHandle.pendingListResult().collectAsStateWithLifecycle()
+            val pendingHygieneAudit by entry.savedStateHandle.pendingHygieneAudit().collectAsStateWithLifecycle()
             val pendingDetailId by entry.savedStateHandle.pendingWorkspaceDetail().collectAsStateWithLifecycle()
             val pendingCreate by entry.savedStateHandle.pendingWorkspaceCreate().collectAsStateWithLifecycle()
             val adaptiveInfo = currentFastMaskAdaptiveInfo()
@@ -257,6 +276,8 @@ fun FastMaskNavHost(
                     onReauthenticate = onReauthenticate,
                     externalPendingResult = pendingResult,
                     onExternalResultConsumed = { entry.savedStateHandle.consumeListResult(it) },
+                    externalPendingHygieneAudit = pendingHygieneAudit,
+                    onExternalHygieneAuditConsumed = { entry.savedStateHandle.consumePendingHygieneAudit() },
                     externalPendingDetailId = pendingDetailId,
                     onExternalDetailConsumed = { entry.savedStateHandle.consumePendingWorkspaceDetail(it) },
                     externalPendingCreate = pendingCreate,
@@ -289,6 +310,8 @@ fun FastMaskNavHost(
                     onReauthenticate = onReauthenticate,
                     pendingResult = pendingResult,
                     onResultConsumed = { entry.savedStateHandle.consumeListResult(it) },
+                    pendingHygieneAudit = pendingHygieneAudit,
+                    onHygieneAuditConsumed = { entry.savedStateHandle.consumePendingHygieneAudit() },
                     quickMaskPostUnlockState = quickMaskPostUnlockState,
                     onQuickMaskPostUnlockStateConsumed = onQuickMaskPostUnlockStateConsumed,
                 )
@@ -320,6 +343,9 @@ fun FastMaskNavHost(
                 },
                 onNavigateToPro = { source ->
                     navController.navigate(NavRoutes.pro(source)) { launchSingleTop = true }
+                },
+                onOpenMaskHygiene = {
+                    navController.openMaskHygieneFromSettings()
                 },
                 focusSection = focusSection,
             )

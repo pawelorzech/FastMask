@@ -152,7 +152,7 @@ class MaskHygieneBottomSheetUiTest {
     }
 
     @Test
-    fun topBarOpensAuditSheetRunsBulkDisableAndUndoRestoresPreviousState() {
+    fun pendingHygieneTriggerOpensAuditSheetRunsBulkDisableAndUndoRestoresPreviousState() {
         val now = Instant.parse("2026-06-15T12:00:00Z")
         val repo = FakeMaskedEmailRepository(
             emails = listOf(
@@ -179,6 +179,8 @@ class MaskHygieneBottomSheetUiTest {
         ).apply {
             clockMillis = { now.toEpochMilli() }
         }
+        var pendingHygieneAudit by mutableStateOf(false)
+        var consumedCount = 0
 
         composeRule.setContent {
             FastMaskTheme {
@@ -188,26 +190,26 @@ class MaskHygieneBottomSheetUiTest {
                     onNavigateToSettings = {},
                     onSignInFromBanner = {},
                     onReauthenticate = {},
+                    pendingHygieneAudit = pendingHygieneAudit,
+                    onHygieneAuditConsumed = {
+                        consumedCount++
+                        pendingHygieneAudit = false
+                    },
                     viewModel = viewModel,
                 )
             }
         }
         composeRule.waitForIdle()
 
-        // Hygiene action exposes contentDescription, stateDescription, and badge dot.
-        composeRule.onNodeWithContentDescription(string(R.string.list_hygiene_action_description))
-            .assertIsDisplayed()
-            .assert(
-                SemanticsMatcher.expectValue(
-                    SemanticsProperties.StateDescription,
-                    string(R.string.list_hygiene_action_state_findings, 2),
-                ),
-            )
-        composeRule.onNodeWithTag("hygiene_audit_badge", useUnmergedTree = true).assertIsDisplayed()
+        // Hygiene action and badge dot are no longer rendered in NormalListTopBar.
+        composeRule.onNodeWithTag("hygiene_audit_action").assertDoesNotExist()
+        composeRule.onNodeWithTag("hygiene_audit_badge", useUnmergedTree = true).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(string(R.string.list_hygiene_action_description)).assertDoesNotExist()
 
-        // Open sheet, select all pending masks, and tap Turn off.
-        composeRule.onNodeWithTag("hygiene_audit_action").performClick()
+        // Open sheet via one-shot pending trigger, select all pending masks, and tap Turn off.
+        pendingHygieneAudit = true
         composeRule.waitForIdle()
+        assertEquals(1, consumedCount)
         composeRule.onNodeWithTag("hygiene_audit_sheet").assertIsDisplayed()
         composeRule.onNodeWithTag("hygiene_select_all").performClick()
         composeRule.onNodeWithTag("hygiene_bulk_disable").performClick()
@@ -294,7 +296,7 @@ class MaskHygieneBottomSheetUiTest {
         composeRule.waitForIdle()
 
         // Open sheet (lands directly on Unlabeled bucket since it's the first non-empty bucket).
-        composeRule.onNodeWithTag("hygiene_audit_action").performClick()
+        composeRule.runOnIdle { viewModel.openHygieneSheet() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("hygiene_checkbox_u1").performClick()
         composeRule.onNodeWithTag("hygiene_checkbox_u2").performClick()
@@ -375,7 +377,7 @@ class MaskHygieneBottomSheetUiTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("hygiene_audit_action").performClick()
+        composeRule.runOnIdle { viewModel.openHygieneSheet() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("hygiene_checkbox_u1").performClick()
         composeRule.onNodeWithTag("hygiene_checkbox_u2").performClick()
@@ -461,7 +463,7 @@ class MaskHygieneBottomSheetUiTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("hygiene_audit_action").performClick()
+        composeRule.runOnIdle { viewModel.openHygieneSheet() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("hygiene_audit_sheet").assertIsDisplayed()
 
@@ -525,7 +527,7 @@ class MaskHygieneBottomSheetUiTest {
         composeRule.waitForIdle()
 
         // Open sheet on Pending bucket and start bulk disable while request is held in flight.
-        composeRule.onNodeWithTag("hygiene_audit_action").performClick()
+        composeRule.runOnIdle { viewModel.openHygieneSheet() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("hygiene_checkbox_p1").performClick()
         composeRule.onNodeWithTag("hygiene_bulk_disable").performClick()
@@ -605,7 +607,7 @@ class MaskHygieneBottomSheetUiTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("hygiene_audit_action").performClick()
+        composeRule.runOnIdle { viewModel.openHygieneSheet() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("hygiene_checkbox_p1").performClick()
         composeRule.onNodeWithTag("hygiene_bulk_disable").performClick()
@@ -672,7 +674,7 @@ class MaskHygieneBottomSheetUiTest {
         composeRule.waitForIdle()
 
         // Open sheet, select Unlabeled bucket, and tap the unlabeled mask.
-        composeRule.onNodeWithTag("hygiene_audit_action").performClick()
+        composeRule.runOnIdle { viewModel.openHygieneSheet() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("hygiene_bucket_unlabeled").performClick()
         composeRule.waitForIdle()
@@ -738,7 +740,7 @@ class MaskHygieneBottomSheetUiTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("hygiene_audit_action").performClick()
+        composeRule.runOnIdle { viewModel.openHygieneSheet() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("hygiene_bucket_dormant").performClick()
         composeRule.waitForIdle()
@@ -749,7 +751,7 @@ class MaskHygieneBottomSheetUiTest {
         composeRule.onNodeWithTag("hygiene_audit_sheet").assertDoesNotExist()
 
         // Reopening restores the Dormant bucket rather than resetting to Pending.
-        composeRule.onNodeWithTag("hygiene_audit_action").performClick()
+        composeRule.runOnIdle { viewModel.openHygieneSheet() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("hygiene_audit_sheet").assertIsDisplayed()
         composeRule.onNodeWithTag("hygiene_bucket_dormant")
@@ -791,7 +793,7 @@ class MaskHygieneBottomSheetUiTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("hygiene_audit_action").performClick()
+        composeRule.runOnIdle { viewModel.openHygieneSheet() }
         composeRule.waitForIdle()
         repo.failure = IOException("network down")
         composeRule.onNodeWithTag("hygiene_checkbox_p1").performClick()
@@ -1079,7 +1081,7 @@ class MaskHygieneBottomSheetUiTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("hygiene_audit_action").performClick()
+        composeRule.runOnIdle { viewModel.openHygieneSheet() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("hygiene_select_all").performClick()
         composeRule.onNodeWithTag("hygiene_bulk_delete").assertIsDisplayed().performClick()

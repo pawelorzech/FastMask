@@ -61,6 +61,7 @@ fun SettingsScreen(
     onLogout: () -> Unit,
     onSignInFromDemo: () -> Unit,
     onNavigateToPro: (String) -> Unit,
+    onOpenMaskHygiene: () -> Unit = {},
     focusSection: SettingsSectionFocus? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
@@ -174,6 +175,7 @@ fun SettingsScreen(
         monetizationEnabled = BuildConfig.MONETIZATION_ENABLED,
         versionName = BuildConfig.VERSION_NAME,
         focusSection = focusSection,
+        onOpenMaskHygiene = onOpenMaskHygiene,
         onAction = { action ->
             dispatchSettingsAction(
                 action, context, scope, snackbarHostState, onNavigateBack, viewModel::onAction,
@@ -191,6 +193,7 @@ internal fun SettingsContent(
     monetizationEnabled: Boolean = true,
     versionName: String = "1.0.0",
     focusSection: SettingsSectionFocus? = null,
+    onOpenMaskHygiene: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var activeDialog by rememberSaveable { mutableStateOf<SettingsDialog?>(null) }
@@ -324,6 +327,7 @@ internal fun SettingsContent(
                 restoreInFlight = state.backupRestore.restoreInFlight,
                 onAction = onAction,
                 onOpenDialog = { activeDialog = it },
+                onOpenMaskHygiene = onOpenMaskHygiene,
             )
             SettingsAboutSection(
                 moreApps = moreApps,

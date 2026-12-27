@@ -9,7 +9,7 @@
     <string name="settings_quick_access_section">Szybki dostęp</string>
     <string name="settings_quick_access_demo_note">Szybkie tworzenie masek wymaga prawdziwego konta Fastmail. Zaloguj się, aby przypinać skróty i włączyć powiadomienia z przyciskiem Cofnij.</string>
     <string name="settings_quick_access_pin_title">Dodaj kafelki, skróty i widżet</string>
-    <string name="settings_quick_access_pin_description">Przypnij kafelki Szybkich ustawień, skróty ekranu głównego lub widżet</string>
+    <string name="settings_quick_access_pin_description">Przypnij kafelki Szybkich ustawień, skróty na ekranie głównym lub widżet</string>
     <string name="settings_quick_access_tile_title">Kafelek Szybkich ustawień</string>
     <string name="settings_quick_access_tile_description">Dodaj Nową maskę do Szybkich ustawień, aby tworzyć ją jednym dotknięciem</string>
     <string name="settings_quick_access_tile_manual_summary">Dodaj Nową maskę z panelu edycji Szybkich ustawień</string>

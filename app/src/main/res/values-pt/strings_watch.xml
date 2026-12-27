@@ -2,7 +2,7 @@
 <resources>
     <string name="filter_watched">Monitoradas</string>
     <string name="action_watch">Monitorar</string>
-    <string name="action_watching">Monitorando</string>
+    <string name="action_stop_watching">Parar de monitorar</string>
     <string name="watch_detail_cadence_caption">Verificando a cada %1$s em segundo plano · Alterar nas Configurações</string>
     <string name="watch_interval_15m">15 minutos</string>
     <string name="watch_interval_30m">30 minutos</string>

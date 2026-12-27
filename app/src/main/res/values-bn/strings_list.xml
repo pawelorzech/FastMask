@@ -30,8 +30,6 @@
     <string name="email_list_no_pinned_body">শীর্ষে রাখতে সারির মেনু বা বিবরণ স্ক্রিন থেকে মাস্ক পিন করুন।</string>
     <string name="list_hygiene_title">মাস্ক পরিচ্ছন্নতা</string>
     <string name="list_hygiene_action_description">মাস্ক পরিচ্ছন্নতা নিরীক্ষা</string>
-    <string name="list_hygiene_action_state_findings">পর্যালোচনার জন্য %1$dটি আইটেম</string>
-    <string name="list_hygiene_action_state_clean">কোনো সমস্যা পাওয়া যায়নি</string>
     <string name="list_hygiene_bucket_pending">অপেক্ষমাণ</string>
     <string name="list_hygiene_bucket_unlabeled">লেবেলহীন</string>
     <string name="list_hygiene_bucket_duplicates">অনুরূপ</string>

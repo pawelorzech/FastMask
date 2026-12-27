@@ -30,8 +30,6 @@
     <string name="email_list_no_pinned_body">Fissa le maschere dal menu della riga o dalla schermata dei dettagli per tenerle in alto.</string>
     <string name="list_hygiene_title">Igiene maschere</string>
     <string name="list_hygiene_action_description">Controllo igiene maschere</string>
-    <string name="list_hygiene_action_state_findings">%1$d elementi da controllare</string>
-    <string name="list_hygiene_action_state_clean">Nessun problema trovato</string>
     <string name="list_hygiene_bucket_pending">In attesa</string>
     <string name="list_hygiene_bucket_unlabeled">Senza etichetta</string>
     <string name="list_hygiene_bucket_duplicates">Duplicati</string>
