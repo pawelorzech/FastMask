@@ -1,0 +1,41 @@
+# FastMask release Startup Profile (DEX layout optimization)
+# Regenerate on a connected device/emulator (API 28+) with:
+#   ./gradlew :app:generateReleaseBaselineProfile
+
+Lcom/fastmask/FastMaskApplication;
+Lcom/fastmask/Hilt_FastMaskApplication;
+Lcom/fastmask/MainActivity;
+Lcom/fastmask/Hilt_MainActivity;
+Lcom/fastmask/ui/navigation/FastMaskNavHostKt;
+Lcom/fastmask/ui/navigation/NavMotionKt;
+Lcom/fastmask/ui/navigation/NavScreenKt;
+Lcom/fastmask/ui/navigation/PendingShare;
+Lcom/fastmask/ui/navigation/PendingShareKt;
+Lcom/fastmask/ui/navigation/RoutePendingQuickMaskKt;
+Lcom/fastmask/ui/routes/NavRoutes;
+Lcom/fastmask/ui/routes/NavRoutesKt;
+Lcom/fastmask/ui/theme/ThemeKt;
+Lcom/fastmask/ui/theme/TypeKt;
+Lcom/fastmask/ui/theme/AccentStyle;
+Lcom/fastmask/ui/theme/SeedSchemesKt;
+Lcom/fastmask/ui/adaptive/AdaptiveInfoKt;
+Lcom/fastmask/ui/adaptive/FastMaskAdaptiveInfo;
+Lcom/fastmask/ui/adaptive/FastMaskAdaptiveRules;
+Lcom/fastmask/ui/lock/AppLockGate;
+Lcom/fastmask/ui/lock/AppLockLifecycleObserver;
+Lcom/fastmask/ui/lock/LockScreenKt;
+Lcom/fastmask/ui/list/MaskedEmailListScreenKt;
+Lcom/fastmask/ui/list/MaskedEmailListViewModel;
+Lcom/fastmask/ui/list/MaskListKt;
+Lcom/fastmask/ui/list/MaskRowKt;
+Lcom/fastmask/ui/list/CreateFabMenuKt;
+Lcom/fastmask/data/local/AppLockStore;
+Lcom/fastmask/data/local/SettingsDataStore;
+Lcom/fastmask/data/local/TokenStorage;
+Lcom/fastmask/data/local/MaskedEmailCache;
+Lcom/fastmask/data/local/ProEntitlementStore;
+Lcom/fastmask/data/local/LanguageSettings;
+Lcom/fastmask/data/local/ExportCache;
+Landroidx/core/splashscreen/SplashScreen;
+Landroidx/profileinstaller/ProfileInstaller;
+Landroidx/profileinstaller/ProfileInstallerInitializer;

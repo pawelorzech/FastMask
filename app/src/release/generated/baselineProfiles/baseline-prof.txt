@@ -1,0 +1,79 @@
+# FastMask release Baseline Profile
+# Regenerate on a connected device/emulator (API 28+) with:
+#   ./gradlew :app:generateReleaseBaselineProfile
+#
+# Covers cold start (FastMaskApplication, MainActivity, Hilt, Tink EncryptedSharedPreferences,
+# DataStore, FastMaskTheme, FastMaskNavHost), EMAIL_LIST scrolling, CREATE_EMAIL, EMAIL_DETAIL,
+# Quick Settings tiles, and Glance widget entry points.
+
+# App startup & entry points
+Lcom/fastmask/FastMaskApplication;
+HSPLcom/fastmask/FastMaskApplication;->**(**)**
+Lcom/fastmask/MainActivity;
+HSPLcom/fastmask/MainActivity;->**(**)**
+Lcom/fastmask/MainActivity$**;
+HSPLcom/fastmask/MainActivity$**;->**(**)**
+Lcom/fastmask/Hilt_FastMaskApplication;
+HSPLcom/fastmask/Hilt_FastMaskApplication;->**(**)**
+Lcom/fastmask/Hilt_MainActivity;
+HSPLcom/fastmask/Hilt_MainActivity;->**(**)**
+
+# Navigation, routes, theme, adaptive & lock gate
+Lcom/fastmask/ui/navigation/**;
+HSPLcom/fastmask/ui/navigation/**;->**(**)**
+Lcom/fastmask/ui/routes/**;
+HSPLcom/fastmask/ui/routes/**;->**(**)**
+Lcom/fastmask/ui/theme/**;
+HSPLcom/fastmask/ui/theme/**;->**(**)**
+Lcom/fastmask/ui/adaptive/**;
+HSPLcom/fastmask/ui/adaptive/**;->**(**)**
+Lcom/fastmask/ui/lock/**;
+HSPLcom/fastmask/ui/lock/**;->**(**)**
+
+# Core user journeys: LOGIN / Demo, EMAIL_LIST, CREATE_EMAIL, EMAIL_DETAIL
+Lcom/fastmask/ui/auth/**;
+HSPLcom/fastmask/ui/auth/**;->**(**)**
+Lcom/fastmask/ui/list/**;
+HSPLcom/fastmask/ui/list/**;->**(**)**
+Lcom/fastmask/ui/create/**;
+HSPLcom/fastmask/ui/create/**;->**(**)**
+Lcom/fastmask/ui/detail/**;
+HSPLcom/fastmask/ui/detail/**;->**(**)**
+Lcom/fastmask/ui/components/**;
+HSPLcom/fastmask/ui/components/**;->**(**)**
+Lcom/fastmask/ui/workspace/**;
+HSPLcom/fastmask/ui/workspace/**;->**(**)**
+
+# Quick Settings tiles & Glance widget cold-start entry points
+Lcom/fastmask/quickmask/**;
+HSPLcom/fastmask/quickmask/**;->**(**)**
+Lcom/fastmask/ui/widget/**;
+HSPLcom/fastmask/ui/widget/**;->**(**)**
+
+# DI, Data, EncryptedSharedPreferences (Tink), DataStore, Domain
+Lcom/fastmask/di/**;
+HSPLcom/fastmask/di/**;->**(**)**
+Lcom/fastmask/data/local/**;
+HSPLcom/fastmask/data/local/**;->**(**)**
+Lcom/fastmask/data/repository/**;
+HSPLcom/fastmask/data/repository/**;->**(**)**
+Lcom/fastmask/data/demo/**;
+HSPLcom/fastmask/data/demo/**;->**(**)**
+Lcom/fastmask/domain/model/**;
+HSPLcom/fastmask/domain/model/**;->**(**)**
+Lcom/fastmask/domain/repository/**;
+HSPLcom/fastmask/domain/repository/**;->**(**)**
+
+# Hilt / Dagger, Tink, DataStore, SplashScreen, ProfileInstaller startup paths
+Ldagger/hilt/android/internal/**;
+HSPLdagger/hilt/android/internal/**;->**(**)**
+Landroidx/security/crypto/**;
+HSPLandroidx/security/crypto/**;->**(**)**
+Lcom/google/crypto/tink/**;
+HSPLcom/google/crypto/tink/**;->**(**)**
+Landroidx/datastore/preferences/**;
+HSPLandroidx/datastore/preferences/**;->**(**)**
+Landroidx/core/splashscreen/**;
+HSPLandroidx/core/splashscreen/**;->**(**)**
+Landroidx/profileinstaller/**;
+HSPLandroidx/profileinstaller/**;->**(**)**

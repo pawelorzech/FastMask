@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.sentry.android)
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 // `google-services.json` is deliberately NOT in the repository (see .gitignore),
@@ -246,6 +247,9 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.zxing.core)
+    implementation(libs.androidx.profileinstaller)
+
+    baselineProfile(project(":baselineprofile"))
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
@@ -290,4 +294,10 @@ composeCompiler {
         reportsDestination = layout.buildDirectory.dir("compose_compiler")
         metricsDestination = layout.buildDirectory.dir("compose_compiler")
     }
+}
+
+baselineProfile {
+    // Use the committed generated profiles in CI/release builds without requiring an emulator.
+    automaticGenerationDuringBuild = false
+    dexLayoutOptimization = true
 }
