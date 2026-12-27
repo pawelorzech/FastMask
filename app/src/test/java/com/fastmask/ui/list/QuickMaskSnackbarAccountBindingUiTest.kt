@@ -815,4 +815,148 @@ class QuickMaskSnackbarAccountBindingUiTest {
 
         assertTrue(delivered.isEmpty())
     }
+
+    @Test
+    fun blockedCurrentSnapshotDuringCreateSubmitAcrossAccountSwitchPerformsNoWriteClipboardOrNavigation() {
+        val clipboard = mockk<ClipboardManager>(relaxed = true)
+        val haptics = RecordingHapticFeedback()
+        val sessionDelegate = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val snapshotEntered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val releaseSnapshot = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val blockingSession = object : SessionRepository by sessionDelegate {
+            override suspend fun currentSnapshot(): com.fastmask.domain.repository.SessionSnapshot {
+                snapshotEntered.complete(Unit)
+                releaseSnapshot.await()
+                return sessionDelegate.currentSnapshot()
+            }
+        }
+        val repo = FakeMaskedEmailRepository()
+        val createVm = com.fastmask.ui.create.CreateMaskedEmailViewModel(
+            savedStateHandle = SavedStateHandle(),
+            maskedEmailRepository = repo,
+            sessionRepository = blockingSession,
+            defaultDispatcher = Dispatchers.Unconfined,
+        )
+        val navigatedCreated = mutableListOf<com.fastmask.ui.create.CreateMaskedEmailEvent.Created>()
+
+        composeRule.setContent {
+            val baseContext = LocalContext.current
+            val wrappedContext = object : ContextWrapper(baseContext) {
+                override fun getSystemService(name: String): Any? =
+                    if (name == Context.CLIPBOARD_SERVICE) clipboard else super.getSystemService(name)
+            }
+            CompositionLocalProvider(
+                LocalContext provides wrappedContext,
+                LocalHapticFeedback provides haptics,
+            ) {
+                FastMaskTheme {
+                    com.fastmask.ui.create.CreateMaskedEmailScreen(
+                        onNavigateBack = {},
+                        onCreated = { navigatedCreated += it },
+                        onSignInFromBanner = {},
+                        onReauthenticate = {},
+                        showDemoBanner = false,
+                        viewModel = createVm,
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            createVm.onDomainChange("alice.example")
+            createVm.onDescriptionChange("Account A secret")
+            createVm.onUrlChange("https://alice.example")
+            createVm.onPrefixChange("alice")
+            createVm.create()
+        }
+        runBlocking { snapshotEntered.await() }
+        assertTrue(createVm.uiState.value.isLoading)
+
+        // Switch Account A -> Account B while currentSnapshot() is blocked.
+        composeRule.runOnIdle {
+            runBlocking {
+                sessionDelegate.accountOwner = "account:b"
+                sessionDelegate.signIn("token-b")
+            }
+            releaseSnapshot.complete(Unit)
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(0, repo.createCalls)
+        assertTrue(navigatedCreated.isEmpty())
+        verify(exactly = 0) { clipboard.setPrimaryClip(any()) }
+        assertTrue(haptics.events.isEmpty())
+        assertEquals(false, createVm.uiState.value.isLoading)
+    }
+
+    @Test
+    fun blockedCurrentSnapshotDuringRandomCreateAcrossAccountSwitchPerformsNoWriteClipboardOrSnackbar() {
+        val clipboard = mockk<ClipboardManager>(relaxed = true)
+        val haptics = RecordingHapticFeedback()
+        val sessionDelegate = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val snapshotEntered = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val releaseSnapshot = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val blockingSession = object : SessionRepository by sessionDelegate {
+            override suspend fun currentSnapshot(): com.fastmask.domain.repository.SessionSnapshot {
+                snapshotEntered.complete(Unit)
+                releaseSnapshot.await()
+                return sessionDelegate.currentSnapshot()
+            }
+        }
+        val repo = FakeMaskedEmailRepository()
+        val viewModel = createViewModel(blockingSession, repo)
+        val randomCreatedCallbacks = mutableListOf<Pair<String, String>>()
+
+        composeRule.setContent {
+            val baseContext = LocalContext.current
+            val wrappedContext = object : ContextWrapper(baseContext) {
+                override fun getSystemService(name: String): Any? =
+                    if (name == Context.CLIPBOARD_SERVICE) clipboard else super.getSystemService(name)
+            }
+            CompositionLocalProvider(
+                LocalContext provides wrappedContext,
+                LocalHapticFeedback provides haptics,
+            ) {
+                FastMaskTheme {
+                    MaskedEmailListScreen(
+                        onNavigateToCreate = {},
+                        onNavigateToDetail = {},
+                        onNavigateToSettings = {},
+                        onSignInFromBanner = {},
+                        onReauthenticate = {},
+                        onRandomCreated = { id, email -> randomCreatedCallbacks += id to email },
+                        viewModel = viewModel,
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.runOnIdle {
+            viewModel.createRandomMask()
+        }
+        runBlocking { snapshotEntered.await() }
+        assertTrue(viewModel.uiState.value.isCreatingRandom)
+
+        // Switch Account A -> Account B while currentSnapshot() is blocked.
+        composeRule.runOnIdle {
+            runBlocking {
+                sessionDelegate.accountOwner = "account:b"
+                sessionDelegate.signIn("token-b")
+            }
+            releaseSnapshot.complete(Unit)
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(0, repo.createCalls)
+        assertTrue(randomCreatedCallbacks.isEmpty())
+        verify(exactly = 0) { clipboard.setPrimaryClip(any()) }
+        assertTrue(haptics.events.isEmpty())
+        assertEquals(false, viewModel.uiState.value.isCreatingRandom)
+    }
 }

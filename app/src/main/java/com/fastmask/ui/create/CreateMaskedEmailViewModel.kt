@@ -188,12 +188,18 @@ class CreateMaskedEmailViewModel @Inject constructor(
     }
 
     private var createJob: Job? = null
+    private var formSession: Session = sessionRepository.session.value
+    private var formGeneration: Long = sessionRepository.accountGeneration
+    private var formOwner: String? = sessionRepository.accountOwner
 
     fun resetForm(forDomain: String = "") {
         // A create still in flight belongs to the form that is being thrown away: its answer must
         // neither navigate away from, nor put an error on, the fresh one.
         createJob?.cancel()
         createJob = null
+        formSession = sessionRepository.session.value
+        formGeneration = sessionRepository.accountGeneration
+        formOwner = sessionRepository.accountOwner
         savedStateHandle.remove<String>(KEY_DRAFT_PREFIX)
         if (forDomain.isNotEmpty()) {
             savedStateHandle[KEY_DRAFT_DOMAIN] = forDomain
@@ -218,6 +224,19 @@ class CreateMaskedEmailViewModel @Inject constructor(
         // one frame would otherwise create two real masks.
         if (state.isLoading) return
 
+        val entrySession = sessionRepository.session.value
+        val entryGeneration = sessionRepository.accountGeneration
+        val entryOwner = sessionRepository.accountOwner
+        val entryProcessNonce = processNonceProvider()
+        if (entrySession == Session.SIGNED_OUT) return
+        if (formSession != Session.SIGNED_OUT &&
+            (entrySession != formSession ||
+                entryGeneration != formGeneration ||
+                entryOwner != formOwner)
+        ) {
+            return
+        }
+
         _uiState.update { it.copy(isLoading = true, error = null) }
         createJob = viewModelScope.launch {
             val snapshot = sessionRepository.currentSnapshot()
@@ -226,8 +245,13 @@ class CreateMaskedEmailViewModel @Inject constructor(
             val originOwner = sessionRepository.accountOwner
             val originProcessNonce = processNonceProvider()
             if (originSession == Session.SIGNED_OUT ||
+                originSession != entrySession ||
+                originGeneration != entryGeneration ||
+                originOwner != entryOwner ||
+                originProcessNonce != entryProcessNonce ||
                 sessionRepository.accountGeneration != originGeneration ||
-                sessionRepository.session.value != originSession
+                sessionRepository.session.value != originSession ||
+                sessionRepository.accountOwner != originOwner
             ) {
                 _uiState.update { it.copy(isLoading = false) }
                 return@launch
@@ -248,7 +272,8 @@ class CreateMaskedEmailViewModel @Inject constructor(
                 onSuccess = { email ->
                     if (sessionRepository.accountGeneration != originGeneration ||
                         sessionRepository.session.value != originSession ||
-                        sessionRepository.accountOwner != originOwner
+                        sessionRepository.accountOwner != originOwner ||
+                        processNonceProvider() != originProcessNonce
                     ) {
                         _uiState.update { it.copy(isLoading = false) }
                         return@fold
@@ -273,7 +298,8 @@ class CreateMaskedEmailViewModel @Inject constructor(
                     }
                     if (sessionRepository.accountGeneration != originGeneration ||
                         sessionRepository.session.value != originSession ||
-                        sessionRepository.accountOwner != originOwner
+                        sessionRepository.accountOwner != originOwner ||
+                        processNonceProvider() != originProcessNonce
                     ) {
                         _uiState.update { it.copy(isLoading = false) }
                         return@fold

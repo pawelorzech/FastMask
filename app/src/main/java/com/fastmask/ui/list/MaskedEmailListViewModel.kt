@@ -199,23 +199,37 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun createRandomMask() {
         if (_uiState.value.isCreatingRandom) return
+        val entrySession = sessionRepository.session.value
+        val entryGeneration = sessionRepository.accountGeneration
+        val entryOwner = sessionRepository.accountOwner
+        val entryProcessNonce = processNonceProvider()
+        if (entrySession == Session.SIGNED_OUT) return
+
         _uiState.update { it.copy(isCreatingRandom = true) }
         viewModelScope.launch {
-            val snapshot = sessionRepository.currentSnapshot()
-            val originSession = snapshot.session
-            val originGeneration = snapshot.accountGeneration
-            val originOwner = sessionRepository.accountOwner
-            val originProcessNonce = processNonceProvider()
-            if (originSession == Session.SIGNED_OUT ||
-                sessionRepository.accountGeneration != originGeneration ||
-                sessionRepository.session.value != originSession
-            ) {
-                _uiState.update { it.copy(isCreatingRandom = false) }
-                return@launch
-            }
+            var originSession = entrySession
+            var originGeneration = entryGeneration
+            var originOwner = entryOwner
+            var originProcessNonce = entryProcessNonce
             // finally: whatever ends this coroutine (an exception included) must release
             // the flag, or the FAB spins forever and every later tap is ignored.
             val result = try {
+                val snapshot = sessionRepository.currentSnapshot()
+                originSession = snapshot.session
+                originGeneration = snapshot.accountGeneration
+                originOwner = sessionRepository.accountOwner
+                originProcessNonce = processNonceProvider()
+                if (originSession == Session.SIGNED_OUT ||
+                    originSession != entrySession ||
+                    originGeneration != entryGeneration ||
+                    originOwner != entryOwner ||
+                    originProcessNonce != entryProcessNonce ||
+                    sessionRepository.accountGeneration != originGeneration ||
+                    sessionRepository.session.value != originSession ||
+                    sessionRepository.accountOwner != originOwner
+                ) {
+                    return@launch
+                }
                 maskedEmailRepository.createMaskedEmail(
                     params = CreateMaskedEmailParams(),
                     expectedGeneration = originGeneration,
@@ -227,7 +241,8 @@ class MaskedEmailListViewModel @Inject constructor(
                 onSuccess = { created ->
                     if (sessionRepository.accountGeneration != originGeneration ||
                         sessionRepository.session.value != originSession ||
-                        sessionRepository.accountOwner != originOwner
+                        sessionRepository.accountOwner != originOwner ||
+                        processNonceProvider() != originProcessNonce
                     ) {
                         return@fold
                     }
@@ -246,7 +261,8 @@ class MaskedEmailListViewModel @Inject constructor(
                     if (error is StaleAccountException) return@fold
                     if (sessionRepository.accountGeneration != originGeneration ||
                         sessionRepository.session.value != originSession ||
-                        sessionRepository.accountOwner != originOwner
+                        sessionRepository.accountOwner != originOwner ||
+                        processNonceProvider() != originProcessNonce
                     ) {
                         return@fold
                     }

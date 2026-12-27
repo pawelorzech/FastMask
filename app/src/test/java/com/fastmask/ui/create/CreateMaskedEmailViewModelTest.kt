@@ -588,6 +588,95 @@ class CreateMaskedEmailViewModelTest {
 
         assertTrue(viewModel.uiState.value.duplicateMasks.isEmpty())
     }
+
+    @Test
+    fun `account switch while currentSnapshot is blocked during create rejects Account A form without write or event`() = runTest {
+        val sessionDelegate = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val snapshotEntered = CompletableDeferred<Unit>()
+        val releaseSnapshot = CompletableDeferred<Unit>()
+        val blockingSession = BlockingSnapshotSessionRepository(
+            delegate = sessionDelegate,
+            snapshotEntered = snapshotEntered,
+            releaseSnapshot = releaseSnapshot,
+        )
+        val repo = FakeMaskedEmailRepository()
+        val viewModel = CreateMaskedEmailViewModel(
+            savedStateHandle = SavedStateHandle(),
+            maskedEmailRepository = repo,
+            sessionRepository = blockingSession,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        val events = mutableListOf<CreateMaskedEmailEvent>()
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.events.collect { events += it }
+        }
+
+        viewModel.onDomainChange("alice.example")
+        viewModel.onDescriptionChange("Account A secret")
+        viewModel.onUrlChange("https://alice.example")
+        viewModel.onPrefixChange("alice")
+
+        viewModel.create()
+        snapshotEntered.await()
+        assertTrue(viewModel.uiState.value.isLoading)
+
+        // Simulate sign-in to Account B completing while create()'s currentSnapshot() is blocked.
+        sessionDelegate.accountOwner = "account:b"
+        sessionDelegate.signIn("token-b")
+
+        releaseSnapshot.complete(Unit)
+        advanceUntilIdle()
+        collector.cancel()
+
+        assertEquals(0, repo.createCalls)
+        assertTrue(events.isEmpty())
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `stale Account A form submitted after switch to Account B is rejected without write or event`() = runTest {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT).apply {
+            accountOwner = "account:a"
+        }
+        val repo = FakeMaskedEmailRepository()
+        val viewModel = vm(repo = repo, sessionRepo = sessionRepo)
+        val events = mutableListOf<CreateMaskedEmailEvent>()
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.events.collect { events += it }
+        }
+
+        viewModel.onDomainChange("alice.example")
+        viewModel.onDescriptionChange("Account A secret")
+
+        // Switch from Account A to Account B before submit.
+        sessionRepo.accountOwner = "account:b"
+        sessionRepo.signIn("token-b")
+
+        viewModel.create()
+        advanceUntilIdle()
+        collector.cancel()
+
+        assertEquals(0, repo.createCalls)
+        assertTrue(events.isEmpty())
+        assertFalse(viewModel.uiState.value.isLoading)
+        assertNull(viewModel.uiState.value.error)
+    }
+}
+
+/** Blocks the first [currentSnapshot] call until [releaseSnapshot] completes to test mutex-contention races. */
+private class BlockingSnapshotSessionRepository(
+    private val delegate: com.fastmask.domain.repository.SessionRepository,
+    private val snapshotEntered: CompletableDeferred<Unit>,
+    private val releaseSnapshot: CompletableDeferred<Unit>,
+) : com.fastmask.domain.repository.SessionRepository by delegate {
+    override suspend fun currentSnapshot(): com.fastmask.domain.repository.SessionSnapshot {
+        snapshotEntered.complete(Unit)
+        releaseSnapshot.await()
+        return delegate.currentSnapshot()
+    }
 }
 
 /** Holds createMaskedEmail until [gate] completes, so a test can act while the request is in flight. */
