@@ -142,18 +142,20 @@ class ShareIntoAppTest {
     }
 
     @Test
-    fun aShareWhileSignedOutStaysOnLoginAndIsNotRememberedForLater() {
+    fun aShareWhileSignedOutShowsBannerOnLoginAndDoesNotReplayWhenDismissed() {
         deliverShare(SHARED_LINK)
         composeRule.waitForIdle()
 
         assertFalse("a signed-out share must not open the create form", createScreenShown())
         composeRule.onNodeWithText(string(R.string.login_button)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.login_pending_share_dismiss))
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
 
-        // The share was told "no" (a toast), not parked: the demo entered afterwards
-        // must not suddenly act on a link shared minutes earlier.
         composeRule.enterDemoAndDismissTutorial()
         composeRule.waitForIdle()
-        assertFalse("the rejected share came back after sign-in", createScreenShown())
+        assertFalse("a dismissed held share must not reopen after sign-in", createScreenShown())
     }
 
     // --- helpers ----------------------------------------------------------

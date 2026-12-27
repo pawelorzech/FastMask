@@ -19,6 +19,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.fastmask.R
+import com.fastmask.domain.share.SharePrefill
+import com.fastmask.domain.share.ShareRequest
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.ui.theme.FastMaskTheme
 import org.junit.Assert.assertEquals
@@ -285,5 +287,71 @@ class LoginScreenGuideUiTest {
             hasText(str(R.string.login_open_browser_failed)) and politeLiveRegion,
             useUnmergedTree = true,
         ).onFirst().assertIsDisplayed()
+    }
+
+    @Test
+    fun heldShareBannerDisplaysSharedDomainAndDismissesOnClick() {
+        var dismissed = false
+        val heldShare = ShareRequest(
+            prefill = SharePrefill(forDomain = "https://github.com"),
+            deliveryId = 1L,
+            rawText = "https://github.com/signup",
+        )
+        composeRule.setContent {
+            FastMaskTheme {
+                LoginContent(
+                    uiState = LoginUiState(),
+                    showToken = false,
+                    settingsOpenFailed = false,
+                    onTokenChange = {},
+                    onToggleShowToken = {},
+                    onPaste = {},
+                    onLogin = {},
+                    onOpenTokenSettings = {},
+                    onEnterDemo = {},
+                    heldShare = heldShare,
+                    onDismissHeldShare = { dismissed = true },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        val expectedBanner = composeRule.activity.getString(R.string.login_pending_share_domain, "github.com")
+        composeRule.onNodeWithText(expectedBanner).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(str(R.string.login_pending_share_dismiss))
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+
+        assertTrue(dismissed)
+    }
+
+    @Test
+    fun heldShareBannerShowsGenericMessageWhenNoDomainPrefillAndIsHiddenInModalMode() {
+        val genericShare = ShareRequest(
+            prefill = null,
+            deliveryId = 2L,
+            rawText = "highlighted text without url",
+        )
+        composeRule.setContent {
+            FastMaskTheme {
+                LoginContent(
+                    uiState = LoginUiState(),
+                    showToken = false,
+                    settingsOpenFailed = false,
+                    onTokenChange = {},
+                    onToggleShowToken = {},
+                    onPaste = {},
+                    onLogin = {},
+                    onOpenTokenSettings = {},
+                    onEnterDemo = {},
+                    isModal = false,
+                    heldShare = genericShare,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(str(R.string.login_pending_share_generic)).assertIsDisplayed()
     }
 }

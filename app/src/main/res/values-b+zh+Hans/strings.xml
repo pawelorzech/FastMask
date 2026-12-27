@@ -273,7 +273,6 @@
     <string name="quick_mask_undo_failed">无法删除该隐藏邮箱。请打开 FastMask 后重试。</string>
     <string name="quick_mask_undo_unconfirmed">无法确认是否已删除。该掩码可能已被删除，请在 FastMask 中查看。</string>
     <string name="process_text_label">在 FastMask 中打开</string>
-    <string name="share_requires_sign_in">登录 FastMask 以查找或创建掩码地址。</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">处理中…</string>
     <string name="state_expanded">已展开</string>
@@ -411,4 +410,8 @@
     <plurals name="list_bulk_destroyed_snackbar">
         <item quantity="other">已永久删除 %d 个掩码</item>
     </plurals>
+    <string name="quick_mask_copied_subtitle">已复制到剪贴板</string>
+    <string name="login_pending_share_domain">登录以为 %1$s 创建掩码邮箱</string>
+    <string name="login_pending_share_generic">登录以继续处理你分享的内容</string>
+    <string name="login_pending_share_dismiss">关闭</string>
 </resources>

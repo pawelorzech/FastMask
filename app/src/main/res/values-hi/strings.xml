@@ -275,7 +275,6 @@
     <string name="quick_mask_undo_failed">मास्क हटाया नहीं जा सका। FastMask खोलें और फिर से कोशिश करें।</string>
     <string name="quick_mask_undo_unconfirmed">हटाने की पुष्टि नहीं हो सकी। हो सकता है मास्क हट चुका हो — FastMask में जाँचें।</string>
     <string name="process_text_label">FastMask में खोलें</string>
-    <string name="share_requires_sign_in">मास्क खोजने या बनाने के लिए FastMask में साइन इन करें।</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">कार्य जारी…</string>
     <string name="state_expanded">विस्तारित</string>
@@ -424,4 +423,8 @@
         <item quantity="one">%d मास्क स्थायी रूप से हटाया गया</item>
         <item quantity="other">%d मास्क स्थायी रूप से हटाए गए</item>
     </plurals>
+    <string name="quick_mask_copied_subtitle">क्लिपबोर्ड पर कॉपी किया गया</string>
+    <string name="login_pending_share_domain">%1$s के लिए मास्क बनाने के लिए साइन इन करें</string>
+    <string name="login_pending_share_generic">अपने शेयर किए गए आइटम के साथ आगे बढ़ने के लिए साइन इन करें</string>
+    <string name="login_pending_share_dismiss">हटाएँ</string>
 </resources>

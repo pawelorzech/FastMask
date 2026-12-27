@@ -31,7 +31,7 @@ class QuickMaskTileService : TileService() {
         super.onClick()
         unlockAndRun {
             if (runner.isCreating.value) return@unlockAndRun
-            updateTileState(creating = true)
+            updateTileState(QuickMaskTileState.CREATING)
             runner.createFromTile { target ->
                 openAppAndCollapse(target)
                 true
@@ -41,11 +41,11 @@ class QuickMaskTileService : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
-        updateTileState(creating = runner.isCreating.value)
+        updateTileState(runner.tileState.value)
         listeningJob?.cancel()
         listeningJob = serviceScope.launch {
-            runner.isCreating.drop(1).collect { creating ->
-                updateTileState(creating = creating)
+            runner.tileState.drop(1).collect { state ->
+                updateTileState(state)
             }
         }
     }
@@ -61,13 +61,18 @@ class QuickMaskTileService : TileService() {
         super.onDestroy()
     }
 
-    private fun updateTileState(creating: Boolean) {
+    private fun updateTileState(state: QuickMaskTileState) {
         val tile = qsTile ?: return
         tile.label = getString(R.string.quick_mask_tile_label)
         tile.icon = Icon.createWithResource(this, R.drawable.ic_quick_mask)
-        tile.state = if (creating) Tile.STATE_UNAVAILABLE else Tile.STATE_ACTIVE
+        tile.state = if (state == QuickMaskTileState.CREATING) Tile.STATE_UNAVAILABLE else Tile.STATE_ACTIVE
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = if (creating) getString(R.string.quick_mask_creating_subtitle) else null
+            tile.subtitle = when (state) {
+                QuickMaskTileState.IDLE -> null
+                QuickMaskTileState.CREATING -> getString(R.string.quick_mask_creating_subtitle)
+                QuickMaskTileState.COPIED -> getString(R.string.quick_mask_copied_subtitle)
+                QuickMaskTileState.CREATED -> getString(R.string.quick_mask_created_title)
+            }
         }
         tile.updateTile()
     }

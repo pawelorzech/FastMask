@@ -275,7 +275,6 @@
     <string name="quick_mask_undo_failed">Maske silinemedi. FastMask uygulamasını açıp tekrar deneyin.</string>
     <string name="quick_mask_undo_unconfirmed">Silme işlemi doğrulanamadı. Maske zaten silinmiş olabilir — FastMask\'te kontrol edin.</string>
     <string name="process_text_label">FastMask ile aç</string>
-    <string name="share_requires_sign_in">Maske aramak veya oluşturmak için FastMask hesabınıza giriş yapın.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">İşleniyor…</string>
     <string name="state_expanded">Genişletildi</string>
@@ -424,4 +423,8 @@
         <item quantity="one">%d maske kalıcı olarak silindi</item>
         <item quantity="other">%d maske kalıcı olarak silindi</item>
     </plurals>
+    <string name="quick_mask_copied_subtitle">Panoya kopyalandı</string>
+    <string name="login_pending_share_domain">%1$s için maske oluşturmak üzere giriş yapın</string>
+    <string name="login_pending_share_generic">Paylaşılan öğeyle devam etmek için giriş yapın</string>
+    <string name="login_pending_share_dismiss">Kapat</string>
 </resources>

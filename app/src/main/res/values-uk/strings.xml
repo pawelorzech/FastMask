@@ -279,7 +279,6 @@
     <string name="quick_mask_undo_failed">Не вдалося видалити маску. Відкрийте FastMask і спробуйте ще раз.</string>
     <string name="quick_mask_undo_unconfirmed">Не вдалося підтвердити видалення. Можливо, маску вже видалено — перевірте у FastMask.</string>
     <string name="process_text_label">Відкрити у FastMask</string>
-    <string name="share_requires_sign_in">Увійдіть у FastMask, щоб знайти або створити маску.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">Виконується…</string>
     <string name="state_expanded">Розгорнуто</string>
@@ -450,4 +449,8 @@
         <item quantity="many">%d масок видалено назавжди</item>
         <item quantity="other">%d маски видалено назавжди</item>
     </plurals>
+    <string name="quick_mask_copied_subtitle">Скопійовано до буфера обміну</string>
+    <string name="login_pending_share_domain">Увійдіть, щоб створити маску для %1$s</string>
+    <string name="login_pending_share_generic">Увійдіть, щоб продовжити з надісланим елементом</string>
+    <string name="login_pending_share_dismiss">Приховати</string>
 </resources>

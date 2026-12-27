@@ -43,10 +43,16 @@ sealed interface ShareRoute {
     data object WaitForUnlock : ShareRoute
 
     /**
-     * No session. The create form cannot be submitted, so it must not open;
-     * the user is told instead of being left with silence.
+     * No active session yet. The share is held in memory for a short window so
+     * signing in immediately routes to the prefilled create or detail screen.
      */
-    data object RejectSignedOut : ShareRoute
+    data object WaitForSignIn : ShareRoute
+
+    /**
+     * The signed-out share hold timed out before sign-in, so it is dropped
+     * rather than surprising the user later.
+     */
+    data object Expired : ShareRoute
 
     data object Idle : ShareRoute
 }
@@ -66,6 +72,7 @@ class ShareInbox {
 object ShareRouter {
 
     const val DEFAULT_REFRESH_TIMEOUT_MS = 3_000L
+    const val DEFAULT_SIGNED_OUT_HOLD_TIMEOUT_MS = 5 * 60 * 1_000L
 
     // The routing input is the LIVE session state, never a launch-time snapshot.
     fun route(
@@ -73,11 +80,13 @@ object ShareRouter {
         signedIn: Boolean,
         locked: Boolean,
         cachedMasks: List<MaskedEmail> = emptyList(),
+        expired: Boolean = false,
     ): ShareRoute =
         when {
             request == null -> ShareRoute.Idle
             locked -> ShareRoute.WaitForUnlock
-            !signedIn -> ShareRoute.RejectSignedOut
+            expired -> ShareRoute.Expired
+            !signedIn -> ShareRoute.WaitForSignIn
             else -> {
                 val matched = ShareMaskResolver.findMaskByEmail(request.rawText, cachedMasks)
                 if (matched != null) {
@@ -93,7 +102,7 @@ object ShareRouter {
      * bounded network refresh via [refreshMasks] only when [request] contains a candidate email
      * address that missed the local cache.
      *
-     * Biometric app-lock and signed-out guards are enforced before any cache read or network call.
+     * Biometric app-lock, expiry, and signed-out guards are enforced before any cache read or network call.
      */
     suspend fun resolve(
         request: ShareRequest?,
@@ -102,10 +111,12 @@ object ShareRouter {
         loadCachedMasks: suspend () -> List<MaskedEmail>,
         refreshMasks: suspend () -> Result<List<MaskedEmail>>,
         refreshTimeoutMs: Long = DEFAULT_REFRESH_TIMEOUT_MS,
+        expired: Boolean = false,
     ): ShareRoute {
         if (request == null) return ShareRoute.Idle
         if (locked) return ShareRoute.WaitForUnlock
-        if (!signedIn) return ShareRoute.RejectSignedOut
+        if (expired) return ShareRoute.Expired
+        if (!signedIn) return ShareRoute.WaitForSignIn
 
         val cachedMasks = loadCachedMasks()
         val cachedMatch = ShareMaskResolver.findMaskByEmail(request.rawText, cachedMasks)
@@ -138,15 +149,17 @@ object ShareRouter {
     }
 
     /**
-     * A held share ([ShareRoute.WaitForUnlock]) must survive: clearing it would
-     * turn the lock gate into a share shredder.
+     * Held shares ([ShareRoute.WaitForUnlock] and [ShareRoute.WaitForSignIn])
+     * must survive until unlocked or signed in (or until the signed-out hold
+     * expires or is dismissed).
      */
     fun consumes(route: ShareRoute): Boolean =
         when (route) {
             is ShareRoute.OpenCreate -> true
             is ShareRoute.OpenDetail -> true
             ShareRoute.WaitForUnlock -> false
-            ShareRoute.RejectSignedOut -> true
+            ShareRoute.WaitForSignIn -> false
+            ShareRoute.Expired -> true
             ShareRoute.Idle -> true
         }
 }

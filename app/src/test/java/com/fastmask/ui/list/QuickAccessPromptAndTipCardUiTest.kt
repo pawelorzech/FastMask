@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -123,6 +124,113 @@ class QuickAccessPromptAndTipCardUiTest {
         assertTrue(sessionRepo.accountOnboarding.value.quickAccessPromptShown)
 
         // Second creation must not show Quick Access action again.
+        composeRule.runOnIdle {
+            pendingResult = boundCreated(secondEmail, sessionRepo)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(appContext.getString(R.string.create_email_created_and_copied, secondEmail))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(quickAccessLabel).assertDoesNotExist()
+    }
+
+    @Test
+    fun cancellingSnackbarCoroutineBeforeCompletionDoesNotMarkQuickAccessPromptShown() {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val firstEmail = "first.cancel@fastmail.com"
+        val secondEmail = "second.cancel@fastmail.com"
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("1", email = firstEmail, createdAt = Instant.now())),
+        )
+        val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
+        var pendingResult by mutableStateOf<ListResult?>(boundCreated(firstEmail, sessionRepo))
+        var hostComposed by mutableStateOf(true)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                if (hostComposed) {
+                    val snackbarHostState = remember { SnackbarHostState() }
+                    val hygieneSnackbarHostState = remember { SnackbarHostState() }
+                    val listState = rememberLazyListState()
+                    SnackbarHost(snackbarHostState)
+                    rememberListSnackbarCoordinator(
+                        viewModel = viewModel,
+                        uiState = MaskedEmailListUiState(
+                            emails = listOf(mask("1", email = firstEmail, createdAt = Instant.now())),
+                        ),
+                        session = Session.ACCOUNT,
+                        accountOnboarding = sessionRepo.accountOnboarding.collectAsState().value,
+                        snackbarHostState = snackbarHostState,
+                        hygieneSnackbarHostState = hygieneSnackbarHostState,
+                        hygieneSheetVisible = false,
+                        listState = listState,
+                        pendingResult = pendingResult,
+                        onResultConsumed = { pendingResult = null },
+                        quickMaskPostUnlockState = QuickMaskPostUnlockState.Idle,
+                        onQuickMaskPostUnlockStateConsumed = { true },
+                        onNavigateToQuickAccess = {},
+                        onRandomCreated = null,
+                        onMaskArchived = null,
+                        onMasksArchived = null,
+                    )
+                }
+            }
+        }
+
+        val quickAccessLabel = appContext.getString(R.string.list_quick_access_action)
+        composeRule.onNodeWithText(quickAccessLabel).assertIsDisplayed()
+        // Prompt must NOT be marked shown while the snackbar is still up.
+        assertFalse(sessionRepo.accountOnboarding.value.quickAccessPromptShown)
+
+        // Leave composition before the snackbar settles, cancelling showSnackbar().
+        composeRule.runOnIdle { hostComposed = false }
+        composeRule.waitForIdle()
+        assertFalse(sessionRepo.accountOnboarding.value.quickAccessPromptShown)
+
+        // Returning and creating a subsequent mask still offers Quick Access.
+        composeRule.runOnIdle {
+            pendingResult = boundCreated(secondEmail, sessionRepo)
+            hostComposed = true
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(quickAccessLabel).assertIsDisplayed()
+    }
+
+    @Test
+    fun normalSnackbarTimeoutMarksQuickAccessPromptShown() {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val firstEmail = "first.timeout@fastmail.com"
+        val secondEmail = "second.timeout@fastmail.com"
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("1", email = firstEmail, createdAt = Instant.now())),
+        )
+        val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
+        var pendingResult by mutableStateOf<ListResult?>(boundCreated(firstEmail, sessionRepo))
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListScreen(
+                    onNavigateToCreate = {},
+                    onNavigateToDetail = {},
+                    onNavigateToSettings = {},
+                    onSignInFromBanner = {},
+                    onReauthenticate = {},
+                    pendingResult = pendingResult,
+                    onResultConsumed = { pendingResult = null },
+                    viewModel = viewModel,
+                )
+            }
+        }
+
+        val quickAccessLabel = appContext.getString(R.string.list_quick_access_action)
+        composeRule.onNodeWithText(quickAccessLabel).assertIsDisplayed()
+        assertFalse(sessionRepo.accountOnboarding.value.quickAccessPromptShown)
+
+        // Advance past SnackbarDuration.Long (10s) so showSnackbar() returns Dismissed normally.
+        composeRule.mainClock.advanceTimeBy(11_000L)
+        composeRule.waitForIdle()
+
+        assertTrue(sessionRepo.accountOnboarding.value.quickAccessPromptShown)
+
         composeRule.runOnIdle {
             pendingResult = boundCreated(secondEmail, sessionRepo)
         }

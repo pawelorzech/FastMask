@@ -273,7 +273,6 @@
     <string name="quick_mask_undo_failed">마스크를 삭제할 수 없습니다. FastMask를 열고 다시 시도하세요.</string>
     <string name="quick_mask_undo_unconfirmed">삭제를 확인하지 못했습니다. 마스크가 이미 삭제되었을 수 있습니다. FastMask에서 확인해 주세요.</string>
     <string name="process_text_label">FastMask에서 열기</string>
-    <string name="share_requires_sign_in">마스크를 찾거나 만들려면 FastMask에 로그인하세요.</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">처리 중…</string>
     <string name="state_expanded">펼쳐짐</string>
@@ -411,4 +410,8 @@
     <plurals name="list_bulk_destroyed_snackbar">
         <item quantity="other">마스크 %d개가 영구 삭제되었습니다</item>
     </plurals>
+    <string name="quick_mask_copied_subtitle">클립보드에 복사됨</string>
+    <string name="login_pending_share_domain">로그인하여 %1$s용 마스크 만들기</string>
+    <string name="login_pending_share_generic">로그인하여 공유한 항목 계속하기</string>
+    <string name="login_pending_share_dismiss">닫기</string>
 </resources>

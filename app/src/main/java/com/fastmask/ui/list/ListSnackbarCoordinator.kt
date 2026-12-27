@@ -241,7 +241,6 @@ internal fun rememberListSnackbarCoordinator(
         pendingCreated = PendingCreatedAnnouncement(
             email = email,
             copied = copied,
-            quickAccessPromptMarked = false,
             session = expectedSession,
             accountGeneration = expectedGeneration,
             accountOwner = expectedOwner,
@@ -701,23 +700,10 @@ internal fun rememberListSnackbarCoordinator(
         val message = createdMessage ?: return@LaunchedEffect
         val copied = pending.copied
         val hiddenByFilter = pendingCreatedHiddenByFilter
-        val canOfferQuickAccess = copied &&
+        val showingQuickAccess = copied &&
             !hiddenByFilter &&
             currentSession == Session.ACCOUNT &&
-            (!currentAccountOnboarding.quickAccessPromptShown || pending.quickAccessPromptMarked)
-        val showingQuickAccess = canOfferQuickAccess
-        if (showingQuickAccess && !pending.quickAccessPromptMarked) {
-            val marked = guardAnnouncementAction(pending) {
-                pendingCreated = pending.copy(quickAccessPromptMarked = true)
-                viewModel.markQuickAccessPromptShown()
-            }
-            if (!marked) {
-                if (pendingCreated?.delivery == pending.delivery) {
-                    pendingCreated = null
-                }
-                return@LaunchedEffect
-            }
-        }
+            !currentAccountOnboarding.quickAccessPromptShown
         if (!isAnnouncementStillLive(pending)) {
             if (pendingCreated?.delivery == pending.delivery) {
                 pendingCreated = null
@@ -757,8 +743,13 @@ internal fun rememberListSnackbarCoordinator(
                         processNonce = pending.processNonce,
                     )
                 } else if (showingQuickAccess) {
+                    viewModel.markQuickAccessPromptShown()
                     currentOnNavigateToQuickAccess()
                 }
+            }
+        } else if (showingQuickAccess) {
+            guardAnnouncementAction(pending) {
+                viewModel.markQuickAccessPromptShown()
             }
         }
         if (pendingCreated?.delivery == pending.delivery) {
@@ -838,7 +829,6 @@ private data class AccountBindingKey(
 private data class PendingCreatedAnnouncement(
     val email: String,
     val copied: Boolean,
-    val quickAccessPromptMarked: Boolean = false,
     val session: Session,
     val accountGeneration: Long,
     val accountOwner: String?,

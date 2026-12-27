@@ -275,7 +275,6 @@
     <string name="quick_mask_undo_failed">মাস্ক মুছে ফেলা যায়নি। FastMask খুলে আবার চেষ্টা করুন।</string>
     <string name="quick_mask_undo_unconfirmed">মুছে ফেলা নিশ্চিত করা যায়নি। মাস্কটি হয়তো আগেই মুছে গেছে — FastMask-এ দেখে নিন।</string>
     <string name="process_text_label">FastMask-এ খুলুন</string>
-    <string name="share_requires_sign_in">মাস্ক খুঁজতে বা তৈরি করতে FastMask-এ সাইন ইন করুন।</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">চলছে…</string>
     <string name="state_expanded">প্রসারিত</string>
@@ -424,4 +423,8 @@
         <item quantity="one">%dটি মাস্ক স্থায়ীভাবে মোছা হয়েছে</item>
         <item quantity="other">%dটি মাস্ক স্থায়ীভাবে মোছা হয়েছে</item>
     </plurals>
+    <string name="quick_mask_copied_subtitle">ক্লিপবোর্ডে কপি হয়েছে</string>
+    <string name="login_pending_share_domain">%1$s-এর জন্য মাস্ক তৈরি করতে সাইন ইন করুন</string>
+    <string name="login_pending_share_generic">আপনার শেয়ার করা আইটেম নিয়ে এগোতে সাইন ইন করুন</string>
+    <string name="login_pending_share_dismiss">বাতিল করুন</string>
 </resources>

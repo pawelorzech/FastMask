@@ -273,7 +273,6 @@
     <string name="quick_mask_undo_failed">マスクを削除できませんでした。FastMask を開いてもう一度お試しください。</string>
     <string name="quick_mask_undo_unconfirmed">削除を確認できませんでした。マスクはすでに削除されている可能性があります。FastMaskで確認してください。</string>
     <string name="process_text_label">FastMask で開く</string>
-    <string name="share_requires_sign_in">マスクを検索または作成するには FastMask にサインインしてください。</string>
     <!-- Announced by a screen reader while a button is busy. -->
     <string name="state_working">処理中…</string>
     <string name="state_expanded">展開済み</string>
@@ -411,4 +410,8 @@
     <plurals name="list_bulk_destroyed_snackbar">
         <item quantity="other">%d 件のマスクを完全に削除しました</item>
     </plurals>
+    <string name="quick_mask_copied_subtitle">クリップボードにコピーしました</string>
+    <string name="login_pending_share_domain">サインインして %1$s のマスクを作成</string>
+    <string name="login_pending_share_generic">サインインして共有された項目を続行</string>
+    <string name="login_pending_share_dismiss">閉じる</string>
 </resources>
