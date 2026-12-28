@@ -801,13 +801,35 @@ class MaskedEmailDetailScreenUiTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(string(R.string.watch_detail_demo_caption))
-            .performScrollTo()
-            .assertIsDisplayed()
+            .assertDoesNotExist()
         openMoreActionsMenu()
         composeRule.onNodeWithText(string(R.string.action_watch))
             .assertIsDisplayed()
             .assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.watch_detail_demo_caption))
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
         assertEquals(0, watchedRepo.toggleCalls)
+    }
+
+    @Test
+    fun overflowMenuRemainsClosedUntilExpandedAndDismissesAfterAction() {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val viewModel = createViewModel(repo)
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        val shareLabel = string(R.string.action_share)
+        composeRule.onNodeWithText(shareLabel).assertDoesNotExist()
+
+        openMoreActionsMenu()
+        composeRule.onNodeWithText(shareLabel).assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(shareLabel).assertDoesNotExist()
+
+        openMoreActionsMenu()
+        composeRule.onNodeWithText(shareLabel).assertIsDisplayed()
     }
 
     @Test

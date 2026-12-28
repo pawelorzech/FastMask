@@ -21,6 +21,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
@@ -68,7 +69,6 @@ import com.fastmask.ui.theme.FastMaskTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import java.time.Instant
 import org.junit.Rule
@@ -398,11 +398,15 @@ class ScreenAccessibilityUnitTest {
         }
         composeRule.waitForIdle()
 
-        val demoNode = composeRule.onNodeWithText(string(R.string.watch_detail_demo_caption))
-            .performScrollTo()
-            .fetchSemanticsNode()
-        assertNull("Demo caption should not have Role.Button", demoNode.config.getOrNull(SemanticsProperties.Role))
-        assertNull("Demo caption should not be clickable", demoNode.config.getOrNull(SemanticsActions.OnClick))
+        composeRule.onNodeWithText(string(R.string.watch_detail_demo_caption))
+            .assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(string(R.string.list_more_actions))
+            .performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.watch_detail_demo_caption))
+            .assertIsDisplayed()
+            .assertIsNotEnabled()
     }
 
     @Test
