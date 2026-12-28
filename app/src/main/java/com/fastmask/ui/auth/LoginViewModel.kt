@@ -41,11 +41,18 @@ class LoginViewModel @Inject constructor(
         // Also receives platform/keyboard paste, not only keystrokes: bound it
         // so a huge paste cannot stall layout on the main thread.
         val boundedToken = TokenFormat.sanitizePasted(token)
-        _uiState.update {
-            it.copy(
+        _uiState.update { state ->
+            val isMultiCharInput = boundedToken.length - state.token.length > 1
+            val reachedPrefixLength = boundedToken.length >= TokenFormat.FASTMAIL_TOKEN_PREFIX.length
+            val shouldCheckFormat = isMultiCharInput || reachedPrefixLength
+            state.copy(
                 token = boundedToken,
                 error = null,
-                warningRes = null,
+                warningRes = if (shouldCheckFormat && TokenFormat.shouldWarn(boundedToken)) {
+                    R.string.login_token_warning_shape
+                } else {
+                    null
+                },
             )
         }
     }

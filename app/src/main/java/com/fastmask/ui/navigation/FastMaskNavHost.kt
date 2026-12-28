@@ -177,8 +177,8 @@ fun FastMaskNavHost(
     val layerRoles = remember { mutableMapOf<String, TransitionLayerRole>() }
 
     // Keep the current entry under Login so cancelling returns to the user's filters,
-    // scroll position or draft; login success still replaces the stack with a fresh list.
-    val onReauthenticate: () -> Unit = {
+    // scroll position, demo session, or draft; login success still replaces the stack with a fresh list.
+    val openModalLogin: () -> Unit = {
         navController.navigate(NavRoutes.login(modal = true)) { launchSingleTop = true }
     }
 
@@ -270,10 +270,8 @@ fun FastMaskNavHost(
                     onNavigateToSettingsSection = { section ->
                         navController.navigate(NavRoutes.settings(section)) { launchSingleTop = true }
                     },
-                    onSignInFromBanner = {
-                        navController.resetTo(NavRoutes.login(modal = false))
-                    },
-                    onReauthenticate = onReauthenticate,
+                    onSignInFromBanner = openModalLogin,
+                    onReauthenticate = openModalLogin,
                     externalPendingResult = pendingResult,
                     onExternalResultConsumed = { entry.savedStateHandle.consumeListResult(it) },
                     externalPendingHygieneAudit = pendingHygieneAudit,
@@ -304,10 +302,8 @@ fun FastMaskNavHost(
                     onNavigateToSettingsSection = { section ->
                         navController.navigate(NavRoutes.settings(section)) { launchSingleTop = true }
                     },
-                    onSignInFromBanner = {
-                        navController.resetTo(NavRoutes.login(modal = false))
-                    },
-                    onReauthenticate = onReauthenticate,
+                    onSignInFromBanner = openModalLogin,
+                    onReauthenticate = openModalLogin,
                     pendingResult = pendingResult,
                     onResultConsumed = { entry.savedStateHandle.consumeListResult(it) },
                     pendingHygieneAudit = pendingHygieneAudit,
@@ -338,9 +334,7 @@ fun FastMaskNavHost(
                 onLogout = {
                     navController.resetTo(NavRoutes.WELCOME)
                 },
-                onSignInFromDemo = {
-                    navController.resetTo(NavRoutes.login(modal = false))
-                },
+                onSignInFromDemo = openModalLogin,
                 onNavigateToPro = { source ->
                     navController.navigate(NavRoutes.pro(source)) { launchSingleTop = true }
                 },
@@ -405,10 +399,8 @@ fun FastMaskNavHost(
                         launchSingleTop = true
                     }
                 },
-                onSignInFromBanner = {
-                    navController.resetTo(NavRoutes.login(modal = false))
-                },
-                onReauthenticate = onReauthenticate,
+                onSignInFromBanner = openModalLogin,
+                onReauthenticate = openModalLogin,
                 expandCustom = expandCustom,
             )
         }
@@ -445,10 +437,8 @@ fun FastMaskNavHost(
                 },
                 pendingRotationNotice = pendingRotationNotice,
                 onRotationNoticeConsumed = { entry.savedStateHandle.consumeRotationNotice(it) },
-                onSignInFromBanner = {
-                    navController.resetTo(NavRoutes.login(modal = false))
-                },
-                onReauthenticate = onReauthenticate,
+                onSignInFromBanner = openModalLogin,
+                onReauthenticate = openModalLogin,
             )
         }
     }

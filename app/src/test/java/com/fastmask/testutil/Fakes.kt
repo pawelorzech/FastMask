@@ -384,6 +384,7 @@ class FakeSessionRepository(
     var signInCalls = 0
     var lastToken: String? = null
     var enterDemoCalls = 0
+    var signOutCalls = 0
 
     override suspend fun current(): Session = currentSnapshot().session
 
@@ -435,6 +436,7 @@ class FakeSessionRepository(
     }
 
     override suspend fun signOut() = mutex.withLock {
+        signOutCalls++
         _accountGeneration.value += 1L
         tutorial.value = false
         onboarding.value = AccountOnboardingState()

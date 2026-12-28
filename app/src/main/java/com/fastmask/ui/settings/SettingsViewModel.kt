@@ -189,8 +189,8 @@ class SettingsViewModel @Inject constructor(
     fun onAction(action: SettingsAction) {
         if (backupCoordinator.handleAction(action)) return
         when (action) {
-            SettingsAction.ExitDemoMode -> signOut(SettingsEvent.GoToSignIn)
-            SettingsAction.SignOut -> signOut(SettingsEvent.LoggedOut)
+            SettingsAction.ExitDemoMode -> openSignInFromDemo()
+            SettingsAction.SignOut -> signOut()
             SettingsAction.OpenPro -> onProRowClick()
             is SettingsAction.SelectAccent -> onAccentSelected(action.accent)
             is SettingsAction.SelectThemeMode -> writeSetting { themeModeSetting.setThemeMode(action.mode) }
@@ -319,16 +319,20 @@ class SettingsViewModel @Inject constructor(
 
     private fun onNotificationRationaleDismissed() = _localState.update { it.copy(pendingNotificationRationale = null) }
 
-    /** Logout and demo exit share one sign-out: a double tap must not run two. Main thread only. */
+    private fun openSignInFromDemo() {
+        if (sessionRepository.session.value.isDemo) viewModelScope.launch { _events.send(SettingsEvent.GoToSignIn) }
+    }
+
+    /** A double tap on logout must not run two sign-outs. Main thread only. */
     private var signOutInFlight = false
 
-    private fun signOut(done: SettingsEvent) {
+    private fun signOut() {
         if (signOutInFlight) return
         signOutInFlight = true
         viewModelScope.launch(QuietWriteFailure) {
             try {
                 sessionRepository.signOut()
-                _events.send(done)
+                _events.send(SettingsEvent.LoggedOut)
             } finally {
                 signOutInFlight = false
             }

@@ -264,6 +264,72 @@ class LoginViewModelTest {
         assertNotNull(viewModel.uiState.value.warningRes)
     }
 
+    @Test
+    fun `keyboard paste of a non-token via onTokenChange warns without blocking`() = runTest {
+        val auth = FakeSessionRepository()
+        val viewModel = vm(auth)
+
+        viewModel.onTokenChange("Tr0ub4dor&3")
+
+        assertEquals(R.string.login_token_warning_shape, viewModel.uiState.value.warningRes)
+        assertNull(viewModel.uiState.value.errorRes)
+
+        viewModel.login()
+        advanceUntilIdle()
+
+        assertEquals(1, auth.signInCalls)
+        assertEquals("Tr0ub4dor&3", auth.lastToken)
+    }
+
+    @Test
+    fun `keyboard paste of a short multi-character non-token warns immediately`() = runTest {
+        val viewModel = vm(FakeSessionRepository())
+
+        viewModel.onTokenChange("ab")
+
+        assertEquals(R.string.login_token_warning_shape, viewModel.uiState.value.warningRes)
+    }
+
+    @Test
+    fun `keyboard paste of a real token via onTokenChange raises no warning`() = runTest {
+        val viewModel = vm(FakeSessionRepository())
+
+        viewModel.onTokenChange("fmu1-8f2c1d9e4a")
+
+        assertNull(viewModel.uiState.value.warningRes)
+    }
+
+    @Test
+    fun `typing 1 to 4 characters does not warn until 5 characters fail to match prefix`() = runTest {
+        val viewModel = vm(FakeSessionRepository())
+
+        viewModel.onTokenChange("h")
+        assertNull(viewModel.uiState.value.warningRes)
+        viewModel.onTokenChange("hu")
+        assertNull(viewModel.uiState.value.warningRes)
+        viewModel.onTokenChange("hun")
+        assertNull(viewModel.uiState.value.warningRes)
+        viewModel.onTokenChange("hunt")
+        assertNull(viewModel.uiState.value.warningRes)
+
+        viewModel.onTokenChange("hunte")
+        assertEquals(R.string.login_token_warning_shape, viewModel.uiState.value.warningRes)
+
+        // Backspacing below the prefix length clears the warning again.
+        viewModel.onTokenChange("hunt")
+        assertNull(viewModel.uiState.value.warningRes)
+    }
+
+    @Test
+    fun `typing the fmu1 prefix character by character never warns`() = runTest {
+        val viewModel = vm(FakeSessionRepository())
+
+        listOf("f", "fm", "fmu", "fmu1", "fmu1-", "fmu1-a").forEach { step ->
+            viewModel.onTokenChange(step)
+            assertNull("unexpected warning at '$step'", viewModel.uiState.value.warningRes)
+        }
+    }
+
 
     // --- paste with nothing usable in the clipboard ------------------------
     //
