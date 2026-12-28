@@ -350,7 +350,8 @@ class QuickMaskProgressAndRetryTest {
             nonceStore = QuickMaskNonceStore(),
         )
 
-        val controller = Robolectric.buildService(QuickMaskTileService::class.java).create()
+        // Not created: that step only runs Hilt injection, and the runner is set by hand below.
+        val controller = Robolectric.buildService(QuickMaskTileService::class.java)
         val service = controller.get()
         service.runner = runner
 
@@ -397,7 +398,7 @@ class QuickMaskProgressAndRetryTest {
             sdkInt = android.os.Build.VERSION_CODES.TIRAMISU,
         )
 
-        val controller = Robolectric.buildService(QuickMaskTileService::class.java).create()
+        val controller = Robolectric.buildService(QuickMaskTileService::class.java)
         val service = controller.get()
         service.runner = runner
 
@@ -457,7 +458,7 @@ class QuickMaskProgressAndRetryTest {
             sdkInt = android.os.Build.VERSION_CODES.TIRAMISU,
         )
 
-        val controller = Robolectric.buildService(QuickMaskTileService::class.java).create()
+        val controller = Robolectric.buildService(QuickMaskTileService::class.java)
         val service = controller.get()
         service.runner = runner
 
