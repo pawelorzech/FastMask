@@ -41,21 +41,21 @@ class SettingsMoreAppsUiTest {
         // Promotional apps must not render inline on Settings.
         composeRule.onNodeWithText("Nib").assertDoesNotExist()
         composeRule.onNodeWithText("BibleMe").assertDoesNotExist()
-        composeRule.onNodeWithText("Seam").assertDoesNotExist()
+        composeRule.onNodeWithText("Sumac").assertDoesNotExist()
 
         val moreAppsTitle = composeRule.activity.getString(R.string.more_apps_title)
-        val expectedSummary = composeRule.activity.getString(R.string.more_apps_summary, 13)
+        val expectedSummary = composeRule.activity.getString(R.string.more_apps_summary, 14)
         val footer = composeRule.activity.getString(R.string.settings_footer, "1.21.0")
 
         composeRule.onNodeWithText(moreAppsTitle).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(expectedSummary).assertIsDisplayed()
         composeRule.onNodeWithText(footer).performScrollTo().assertIsDisplayed()
 
-        // Tapping the single About entry opens the full 13-app dialog.
+        // Tapping the single About entry opens the full 14-app dialog.
         composeRule.onNodeWithText(moreAppsTitle).performScrollTo().performClick()
 
         composeRule.onNodeWithText("Nib").assertIsDisplayed()
-        composeRule.onNodeWithText("Seam").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Sumac").performScrollTo().assertIsDisplayed()
 
         // Closing dismisses the dialog.
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.action_close)).performClick()
