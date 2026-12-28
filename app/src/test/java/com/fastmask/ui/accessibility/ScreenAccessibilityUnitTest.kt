@@ -54,11 +54,16 @@ import com.fastmask.ui.create.CreateMaskedEmailUiState
 import com.fastmask.ui.detail.MaskedEmailDetailContent
 import com.fastmask.ui.detail.MaskedEmailDetailUiState
 import com.fastmask.ui.detail.PinButton
+import com.fastmask.ui.detail.RotateMaskSheetContent
+import com.fastmask.ui.detail.RotateMaskUiState
 import com.fastmask.ui.list.BulkActionBar
 import com.fastmask.ui.list.MaskHygieneSheetContent
 import com.fastmask.ui.list.MaskedEmailListContent
 import com.fastmask.ui.list.MaskedEmailListUiState
 import com.fastmask.ui.list.SortMasksSheetContent
+import com.fastmask.ui.pro.ProContent
+import com.fastmask.ui.pro.ProUiState
+import com.fastmask.ui.pro.ProductState
 import com.fastmask.ui.theme.FastMaskTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -577,6 +582,175 @@ class ScreenAccessibilityUnitTest {
             assertFalse("$label should not overflow width at 200% font scale ($details)", layout.didOverflowWidth)
             assertFalse("$label should not overflow height at 200% font scale ($details)", layout.didOverflowHeight)
         }
+    }
+
+    @Test
+    fun detailLoadingStateAnnouncesWorkingPolitely() {
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailDetailContent(
+                    uiState = MaskedEmailDetailUiState(
+                        isLoading = true,
+                        email = null,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    banner = {},
+                    onBack = {},
+                    onRetry = {},
+                    onDismissError = {},
+                    onReauthenticate = {},
+                    onDescriptionChange = {},
+                    onForDomainChange = {},
+                    onUrlChange = {},
+                    onEnable = {},
+                    onDisable = {},
+                    onSaveChanges = {},
+                    onCancelEdits = {},
+                    onCopyEmail = { true },
+                    onArchiveClick = {},
+                )
+            }
+        }
+
+        composeRule.onAllNodes(
+            hasContentDescription(string(R.string.state_working)) and isPoliteLiveRegion,
+            useUnmergedTree = true,
+        ).onFirst().assertExists()
+    }
+
+    @Test
+    fun proLoadingStateAnnouncesWorkingPolitely() {
+        composeRule.setContent {
+            FastMaskTheme {
+                ProContent(
+                    state = ProUiState(productState = ProductState.LOADING),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    celebrate = false,
+                    onClose = {},
+                    onBuy = {},
+                    onRetry = {},
+                    onRestore = {},
+                    onOpenLink = {},
+                )
+            }
+        }
+
+        composeRule.onAllNodes(
+            hasContentDescription(string(R.string.state_working)) and isPoliteLiveRegion,
+            useUnmergedTree = true,
+        ).onFirst().assertExists()
+    }
+
+    @Test
+    fun rotateMaskSheetTitleIsAHeading() {
+        composeRule.setContent {
+            FastMaskTheme {
+                RotateMaskSheetContent(
+                    email = mask("m1", email = "rotate@fastmail.com", forDomain = "example.com"),
+                    rotationState = RotateMaskUiState(isOpen = true),
+                    onSelectMode = {},
+                    onConfirm = {},
+                    onDismiss = {},
+                    onDismissError = {},
+                    onReauthenticate = {},
+                )
+            }
+        }
+
+        composeRule.onAllNodes(
+            isHeadingNode and hasText(string(R.string.email_detail_rotate_title)),
+        ).onFirst().assertExists()
+
+        val cancelBounds = composeRule.onNode(
+            hasText(string(R.string.action_cancel)) and hasRole(Role.Button),
+        ).performScrollTo().assertHeightIsAtLeast(48.dp).fetchSemanticsNode().boundsInRoot
+        val confirmBounds = composeRule.onNode(
+            hasText(string(R.string.email_detail_rotate_confirm)) and hasRole(Role.Button),
+        ).assertHeightIsAtLeast(48.dp).fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Action buttons should stay side-by-side at default font scale " +
+                "(cancel=$cancelBounds, confirm=$confirmBounds)",
+            confirmBounds.left >= cancelBounds.right - 1f,
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun rotateMaskSheetActionButtonsStackWithoutOverflowAt200PercentFontScaleOn360dpViewport() {
+        var dismissClicks = 0
+        var confirmClicks = 0
+
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = baseDensity.density, fontScale = 2f),
+            ) {
+                FastMaskTheme {
+                    RotateMaskSheetContent(
+                        email = mask("m1", email = "rotate@fastmail.com", forDomain = "example.com"),
+                        rotationState = RotateMaskUiState(isOpen = true),
+                        onSelectMode = {},
+                        onConfirm = { confirmClicks++ },
+                        onDismiss = { dismissClicks++ },
+                        onDismissError = {},
+                        onReauthenticate = {},
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val cancelLabel = string(R.string.action_cancel)
+        val confirmLabel = string(R.string.email_detail_rotate_confirm)
+
+        val cancelMatcher = hasText(cancelLabel) and hasRole(Role.Button)
+        val confirmMatcher = hasText(confirmLabel) and hasRole(Role.Button)
+
+        val confirmNode = composeRule.onNode(confirmMatcher).performScrollTo()
+        confirmNode.assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        val cancelNode = composeRule.onNode(cancelMatcher)
+        cancelNode.assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+
+        val cancelBounds = cancelNode.fetchSemanticsNode().boundsInRoot
+        val confirmBounds = confirmNode.fetchSemanticsNode().boundsInRoot
+
+        assertTrue(
+            "Action buttons should stack vertically at 200% font scale " +
+                "(cancel=$cancelBounds, confirm=$confirmBounds)",
+            confirmBounds.top >= cancelBounds.bottom - 1f,
+        )
+
+        listOf(
+            cancelLabel to cancelBounds,
+            confirmLabel to confirmBounds,
+        ).forEach { (label, buttonBounds) ->
+            val textNode = composeRule.onNode(
+                hasText(label) and hasAnyAncestor(hasRole(Role.Button)),
+                useUnmergedTree = true,
+            ).fetchSemanticsNode()
+            val textBounds = textNode.boundsInRoot
+            val layout = textLayoutOf(textNode)
+            val details = "size=${layout.size}, paragraphW=${layout.multiParagraph.width}, " +
+                "lines=${layout.lineCount}, overflowH=${layout.didOverflowHeight}, " +
+                "textBounds=$textBounds, buttonBounds=$buttonBounds"
+            assertTrue(
+                "$label text should stay within button horizontal bounds ($details)",
+                textBounds.left >= buttonBounds.left - 1f && textBounds.right <= buttonBounds.right + 1f,
+            )
+            assertTrue(
+                "$label paragraph width should fit within button width ($details)",
+                layout.multiParagraph.width <= buttonBounds.width,
+            )
+            assertFalse("$label should not overflow height at 200% font scale ($details)", layout.didOverflowHeight)
+            assertFalse("$label should not be ellipsized at 200% font scale ($details)", layout.isLineEllipsized(0))
+            assertEquals("$label should fit cleanly on one line when stacked ($details)", 1, layout.lineCount)
+        }
+
+        composeRule.onNode(cancelMatcher).performScrollTo().performClick()
+        composeRule.onNode(confirmMatcher).performScrollTo().performClick()
+        assertEquals(1, dismissClicks)
+        assertEquals(1, confirmClicks)
     }
 
     private fun textLayoutOf(node: SemanticsNode): TextLayoutResult {

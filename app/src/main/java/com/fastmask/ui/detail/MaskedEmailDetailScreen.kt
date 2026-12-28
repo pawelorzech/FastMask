@@ -110,6 +110,7 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.SiteLinkResolver
 import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.watch.WATCH_ACTIVITY_CHANNEL_ID
+import com.fastmask.ui.accessibility.politeBusyIndicator
 import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.common.ContentWidth
@@ -756,7 +757,9 @@ internal fun MaskedEmailDetailContent(
             ) { mode ->
                 when (mode) {
                     DetailLoadMode.LOADING -> Box(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .politeBusyIndicator(stringResource(R.string.state_working)),
                         contentAlignment = Alignment.Center,
                     ) { LoadingIndicator() }
 
