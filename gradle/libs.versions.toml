@@ -4,7 +4,7 @@ kotlin = "2.2.20"
 ksp = "2.3.13"
 hilt = "2.60.1"
 googleServices = "4.6.0"
-crashlytics = "3.0.2"
+crashlytics = "3.0.8"
 sentry = "8.69.0"
 sentryGradle = "6.29.0"
 
