@@ -79,6 +79,7 @@ internal fun LanguagePickerDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Outlined.Language, contentDescription = null) },
         title = { Text(stringResource(R.string.settings_select_language)) },
+        scrollableBody = false,
         text = {
             // heightIn, not height: at a 200% font scale a fixed box can
             // overflow the dialog on a short screen in landscape.
