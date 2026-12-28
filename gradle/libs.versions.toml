@@ -35,7 +35,7 @@ securityCrypto = "1.1.0"
 datastore = "1.3.0"
 firebaseBom = "35.3.0"
 coroutines = "1.11.0"
-zxingCore = "3.5.3"
+zxingCore = "3.6.0"
 
 junit = "4.13.2"
 mockk = "1.14.13"
