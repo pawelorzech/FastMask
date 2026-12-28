@@ -297,6 +297,10 @@ internal fun SettingsContent(
                     pinningCapabilities = pinningCapabilities,
                     appLockEnabled = state.appLockEnabled,
                     widgetShowAddresses = state.widgetShowAddresses,
+                    autoOpenPinningSheet = focusSection == SettingsSectionFocus.QUICK_ACCESS &&
+                        scrolledToFocus &&
+                        !state.isDemo &&
+                        state.isSignedIn,
                     onAction = onAction,
                     onOpenDialog = { activeDialog = it },
                 )

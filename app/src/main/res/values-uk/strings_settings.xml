@@ -10,6 +10,14 @@
     <string name="settings_quick_access_demo_note">Швидке створення масок потребує справжнього облікового запису Fastmail. Увійдіть, щоб закріплювати ярлики та ввімкнути сповіщення зі скасуванням.</string>
     <string name="settings_quick_access_pin_title">Додати плитки, ярлики та віджет</string>
     <string name="settings_quick_access_pin_description">Закріпіть плитки швидких налаштувань, ярлики на головному екрані або віджет</string>
+    <string name="settings_quick_access_share_title">Поділитися з інших застосунків</string>
+    <string name="settings_quick_access_share_description">Поділіться сторінкою або виділеним текстом, щоб заповнити домен нової маски</string>
+    <string name="share_guidance_title">Поділитися у FastMask</string>
+    <string name="share_guidance_subtitle">Автоматично заповнюйте домен нової маски з будь-якого браузера чи застосунку, не перемикаючись сюди заздалегідь.</string>
+    <string name="share_guidance_browser_title">Поділіться сторінкою з браузера</string>
+    <string name="share_guidance_browser_body">Натисніть «Поділитися» на будь-якому сайті та виберіть FastMask. Домен сайту підставиться автоматично, щоб одразу створити маску.</string>
+    <string name="share_guidance_text_title">Виділіть текст в іншому застосунку</string>
+    <string name="share_guidance_text_body">Виділіть посилання або домен у будь-якому застосунку, відкрийте меню виділеного тексту й натисніть FastMask, щоб заповнити нову маску.</string>
     <string name="settings_quick_access_tile_title">Плитка швидких налаштувань</string>
     <string name="settings_quick_access_tile_description">Додайте «Нова маска» до швидких налаштувань для створення одним дотиком</string>
     <string name="settings_quick_access_tile_manual_summary">Додайте «Нова маска» на панелі редагування швидких налаштувань</string>

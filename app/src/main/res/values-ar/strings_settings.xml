@@ -10,6 +10,14 @@
     <string name="settings_quick_access_demo_note">تتطلب الأقنعة السريعة حساب Fastmail حقيقيًا. سجّل الدخول لتثبيت الاختصارات وتفعيل إشعارات التراجع.</string>
     <string name="settings_quick_access_pin_title">إضافة المربعات والاختصارات والأداة</string>
     <string name="settings_quick_access_pin_description">ثبّت مربعات الإعدادات السريعة أو اختصارات الشاشة الرئيسية أو أداة</string>
+    <string name="settings_quick_access_share_title">المشاركة من تطبيقات أخرى</string>
+    <string name="settings_quick_access_share_description">شارك صفحة أو نصًا محددًا لملء نطاق قناع جديد مسبقًا</string>
+    <string name="share_guidance_title">المشاركة إلى FastMask</string>
+    <string name="share_guidance_subtitle">املأ نطاق قناع جديد مسبقًا من أي متصفح أو تطبيق دون العودة إلى هنا أولًا.</string>
+    <string name="share_guidance_browser_title">شارك صفحة من متصفحك</string>
+    <string name="share_guidance_browser_body">اضغط على مشاركة في أي موقع واختر FastMask. يُملأ نطاق الموقع تلقائيًا لتتمكن من إنشاء قناع فورًا.</string>
+    <string name="share_guidance_text_title">حدد نصًا في تطبيق آخر</string>
+    <string name="share_guidance_text_body">ظلّل رابطًا أو نطاقًا في أي تطبيق، ثم افتح قائمة تحديد النص واضغط على FastMask لملء قناع جديد مسبقًا.</string>
     <string name="settings_quick_access_tile_title">مربع الإعدادات السريعة</string>
     <string name="settings_quick_access_tile_description">أضف «قناع جديد» إلى الإعدادات السريعة للإنشاء بنقرة واحدة</string>
     <string name="settings_quick_access_tile_manual_summary">أضف «قناع جديد» من لوحة تعديل الإعدادات السريعة</string>

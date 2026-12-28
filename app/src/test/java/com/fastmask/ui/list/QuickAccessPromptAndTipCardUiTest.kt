@@ -26,7 +26,11 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
 import com.fastmask.domain.model.AccountOnboardingState
@@ -196,10 +200,11 @@ class QuickAccessPromptAndTipCardUiTest {
     }
 
     @Test
-    fun normalSnackbarTimeoutMarksQuickAccessPromptShown() {
+    fun twoForegroundSnackbarTimeoutsMarkQuickAccessPromptShownAndSuppressThird() {
         val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
         val firstEmail = "first.timeout@fastmail.com"
         val secondEmail = "second.timeout@fastmail.com"
+        val thirdEmail = "third.timeout@fastmail.com"
         val repo = FakeMaskedEmailRepository(
             emails = listOf(mask("1", email = firstEmail, createdAt = Instant.now())),
         )
@@ -225,19 +230,132 @@ class QuickAccessPromptAndTipCardUiTest {
         composeRule.onNodeWithText(quickAccessLabel).assertIsDisplayed()
         assertFalse(sessionRepo.accountOnboarding.value.quickAccessPromptShown)
 
-        // Advance past SnackbarDuration.Long (10s) so showSnackbar() returns Dismissed normally.
+        // First full foreground timeout records 1 impression and keeps the prompt eligible.
         composeRule.mainClock.advanceTimeBy(11_000L)
         composeRule.waitForIdle()
+        assertFalse(sessionRepo.accountOnboarding.value.quickAccessPromptShown)
+        assertEquals(1, sessionRepo.accountOnboarding.value.quickAccessPromptImpressions)
 
-        assertTrue(sessionRepo.accountOnboarding.value.quickAccessPromptShown)
-
+        // Second copied mask still shows Quick Access; completing a second foreground display marks shown.
         composeRule.runOnIdle {
             pendingResult = boundCreated(secondEmail, sessionRepo)
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(appContext.getString(R.string.create_email_created_and_copied, secondEmail))
+        composeRule.onNodeWithText(quickAccessLabel).assertIsDisplayed()
+
+        composeRule.mainClock.advanceTimeBy(11_000L)
+        composeRule.waitForIdle()
+        assertTrue(sessionRepo.accountOnboarding.value.quickAccessPromptShown)
+        assertEquals(2, sessionRepo.accountOnboarding.value.quickAccessPromptImpressions)
+
+        // Third copied mask suppresses the Quick Access action.
+        composeRule.runOnIdle {
+            pendingResult = boundCreated(thirdEmail, sessionRepo)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(appContext.getString(R.string.create_email_created_and_copied, thirdEmail))
             .assertIsDisplayed()
         composeRule.onNodeWithText(quickAccessLabel).assertDoesNotExist()
+    }
+
+    @Test
+    fun backgroundingDuringSnackbarDoesNotBurnQuickAccessPrompt() {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val firstEmail = "first.bg@fastmail.com"
+        val secondEmail = "second.bg@fastmail.com"
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("1", email = firstEmail, createdAt = Instant.now())),
+        )
+        val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
+        var pendingResult by mutableStateOf<ListResult?>(boundCreated(firstEmail, sessionRepo))
+        val testLifecycleOwner = object : LifecycleOwner {
+            val registry = LifecycleRegistry(this).apply {
+                currentState = Lifecycle.State.RESUMED
+            }
+            override val lifecycle: Lifecycle get() = registry
+        }
+
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides testLifecycleOwner) {
+                FastMaskTheme {
+                    MaskedEmailListScreen(
+                        onNavigateToCreate = {},
+                        onNavigateToDetail = {},
+                        onNavigateToSettings = {},
+                        onSignInFromBanner = {},
+                        onReauthenticate = {},
+                        pendingResult = pendingResult,
+                        onResultConsumed = { pendingResult = null },
+                        viewModel = viewModel,
+                    )
+                }
+            }
+        }
+
+        val quickAccessLabel = appContext.getString(R.string.list_quick_access_action)
+        composeRule.onNodeWithText(quickAccessLabel).assertIsDisplayed()
+
+        // User switches apps to paste the copied mask before the snackbar expires.
+        composeRule.runOnUiThread {
+            testLifecycleOwner.registry.currentState = Lifecycle.State.CREATED
+        }
+        composeRule.mainClock.advanceTimeBy(11_000L)
+        composeRule.waitForIdle()
+
+        assertFalse(sessionRepo.accountOnboarding.value.quickAccessPromptShown)
+        assertEquals(0, sessionRepo.accountOnboarding.value.quickAccessPromptImpressions)
+
+        // Returning to foreground and creating another mask still shows Quick Access.
+        composeRule.runOnUiThread {
+            testLifecycleOwner.registry.currentState = Lifecycle.State.RESUMED
+            pendingResult = boundCreated(secondEmail, sessionRepo)
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(quickAccessLabel).assertIsDisplayed()
+    }
+
+    @Test
+    fun snackbarStartedMidTransitionStillCountsAsForegroundImpression() {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val email = "transition@fastmail.com"
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("1", email = email, createdAt = Instant.now())),
+        )
+        val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
+        var pendingResult by mutableStateOf<ListResult?>(boundCreated(email, sessionRepo))
+        // A destination popped back to is only STARTED until the transition ends.
+        val testLifecycleOwner = object : LifecycleOwner {
+            val registry = LifecycleRegistry(this).apply {
+                currentState = Lifecycle.State.STARTED
+            }
+            override val lifecycle: Lifecycle get() = registry
+        }
+
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides testLifecycleOwner) {
+                FastMaskTheme {
+                    MaskedEmailListScreen(
+                        onNavigateToCreate = {},
+                        onNavigateToDetail = {},
+                        onNavigateToSettings = {},
+                        onSignInFromBanner = {},
+                        onReauthenticate = {},
+                        pendingResult = pendingResult,
+                        onResultConsumed = { pendingResult = null },
+                        viewModel = viewModel,
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText(appContext.getString(R.string.list_quick_access_action)).assertIsDisplayed()
+        composeRule.runOnUiThread {
+            testLifecycleOwner.registry.currentState = Lifecycle.State.RESUMED
+        }
+        composeRule.mainClock.advanceTimeBy(11_000L)
+        composeRule.waitForIdle()
+
+        assertEquals(1, sessionRepo.accountOnboarding.value.quickAccessPromptImpressions)
     }
 
     @Test
@@ -409,11 +527,18 @@ class QuickAccessPromptAndTipCardUiTest {
         composeRule.onNodeWithTag("workflow_tip_action").performClick()
         assertEquals(listOf(SettingsSectionFocus.QUICK_ACCESS), navigatedSections)
 
-        // 2: Share-to-FastMask -> Settings QUICK_ACCESS
+        // 2: Share-to-FastMask -> opens in-place Share guidance bottom sheet without navigating to Settings
         composeRule.onNodeWithTag("workflow_tip_next").performClick()
         composeRule.onNodeWithText(appContext.getString(R.string.list_tip_share_title)).assertIsDisplayed()
         composeRule.onNodeWithTag("workflow_tip_action").performClick()
-        assertEquals(SettingsSectionFocus.QUICK_ACCESS, navigatedSections.last())
+        composeRule.waitForIdle()
+        assertEquals(listOf(SettingsSectionFocus.QUICK_ACCESS), navigatedSections)
+        composeRule.onNodeWithText(appContext.getString(R.string.share_guidance_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(appContext.getString(R.string.share_guidance_browser_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(appContext.getString(R.string.share_guidance_text_title)).assertIsDisplayed()
+        composeRule.onNodeWithTag("share_to_fastmask_done").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("share_to_fastmask_sheet").assertDoesNotExist()
 
         // 3: Swipe actions -> Settings APPEARANCE
         composeRule.onNodeWithTag("workflow_tip_next").performClick()

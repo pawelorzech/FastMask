@@ -5,22 +5,29 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.fastmask.R
 import com.fastmask.ui.routes.NavRoutes
 import com.fastmask.ui.routes.SettingsSectionFocus
 import com.fastmask.ui.theme.FastMaskTheme
 import com.fastmask.ui.theme.LocalReducedMotion
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp")
@@ -30,8 +37,37 @@ class SettingsSectionFocusUiTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun focusQuickAccessScrollsQuickAccessSectionIntoView() {
+    fun focusQuickAccessScrollsAndAutoOpensPinningSheetWithAllFiveOptions() {
+        val actions = mutableListOf<SettingsAction>()
         composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsUiState(),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onAction = { actions += it },
+                    focusSection = SettingsSectionFocus.QUICK_ACCESS,
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.settings_quick_access_tile_title))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.settings_quick_access_custom_tile_title))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.settings_quick_access_shortcut_title))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.settings_quick_access_custom_shortcut_title))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.settings_quick_access_widget_title))
+            .assertIsDisplayed()
+        assertTrue(SettingsAction.QuickAccessPinningOpened in actions)
+    }
+
+    @Test
+    fun dismissingAutoOpenedPinningSheetAndRotatingKeepsSheetClosed() {
+        val restorationTester = StateRestorationTester(composeRule)
+        restorationTester.setContent {
             FastMaskTheme {
                 SettingsContent(
                     state = SettingsUiState(),
@@ -43,10 +79,89 @@ class SettingsSectionFocusUiTest {
         }
 
         composeRule.waitForIdle()
-        val quickAccessHeader = composeRule.activity.getString(R.string.settings_quick_access_section)
-        val pinTitle = composeRule.activity.getString(R.string.settings_quick_access_pin_title)
-        composeRule.onNodeWithText(quickAccessHeader).assertIsDisplayed()
-        composeRule.onNodeWithText(pinTitle).assertIsDisplayed()
+        val tileTitle = composeRule.activity.getString(R.string.settings_quick_access_tile_title)
+        composeRule.onNodeWithText(tileTitle).assertIsDisplayed()
+
+        // Dismiss the modal bottom sheet, then simulate a configuration change (rotation).
+        composeRule.runOnUiThread {
+            ShadowDialog.getLatestDialog()?.onBackPressed()
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(tileTitle).assertDoesNotExist()
+
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(tileTitle).assertDoesNotExist()
+    }
+
+    @Test
+    fun focusQuickAccessDoesNotAutoOpenPinningSheetInDemoMode() {
+        val actions = mutableListOf<SettingsAction>()
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsUiState(isDemo = true, isSignedIn = false),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onAction = { actions += it },
+                    focusSection = SettingsSectionFocus.QUICK_ACCESS,
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.settings_quick_access_demo_note))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.settings_quick_access_tile_title))
+            .assertDoesNotExist()
+        assertFalse(SettingsAction.QuickAccessPinningOpened in actions)
+    }
+
+    @Test
+    fun settingsQuickAccessShareRowOpensShareGuidanceSheet() {
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsUiState(),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onAction = {},
+                    focusSection = null,
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        val shareRowTitle = composeRule.activity.getString(R.string.settings_quick_access_share_title)
+        composeRule.onNodeWithText(shareRowTitle).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.share_guidance_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.share_guidance_browser_title))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.share_guidance_text_title))
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("share_to_fastmask_done").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("share_to_fastmask_sheet").assertDoesNotExist()
+    }
+
+    @Test
+    fun focusQuickAccessRespectsReducedMotionAndOpensPinningSheet() {
+        composeRule.setContent {
+            FastMaskTheme {
+                CompositionLocalProvider(LocalReducedMotion provides true) {
+                    SettingsContent(
+                        state = SettingsUiState(),
+                        snackbarHostState = remember { SnackbarHostState() },
+                        onAction = {},
+                        focusSection = SettingsSectionFocus.QUICK_ACCESS,
+                    )
+                }
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(composeRule.activity.getString(R.string.settings_quick_access_tile_title))
+            .assertIsDisplayed()
     }
 
     @Test

@@ -46,6 +46,7 @@ data class BackupRestoreUiState(
 
 data class SettingsUiState(
     val isDemo: Boolean = false,
+    val isSignedIn: Boolean = true,
     val isPro: Boolean = false,
     val accent: Accent = Accent.DEFAULT,
     val themeMode: ThemeMode = ThemeMode.DEFAULT,
@@ -102,6 +103,7 @@ sealed interface SettingsAction {
     data class SelectWatchInterval(val interval: WatchInterval) : SettingsAction
     data class NotificationsClicked(val shouldShowRationale: Boolean = false) : SettingsAction
     data class QuickAccessPinned(val shouldShowRationale: Boolean = false) : SettingsAction
+    data object QuickAccessPinningOpened : SettingsAction
     data object ConfirmNotificationRationale : SettingsAction
     data object DismissNotificationRationale : SettingsAction
     data object RefreshNotifications : SettingsAction

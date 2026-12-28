@@ -135,6 +135,18 @@ class SessionRepositoryImplTest {
             storedOnboardingOwner = owner
             storedOnboarding = base.copy(quickAccessPromptShown = true)
         }
+        coEvery { recordQuickAccessPromptForegroundImpression(any()) } answers {
+            val owner = firstArg<String>()
+            val base = if (storedOnboardingOwner == owner) storedOnboarding else AccountOnboardingState()
+            val next = (base.quickAccessPromptImpressions + 1)
+                .coerceAtMost(AccountOnboardingState.MAX_QUICK_ACCESS_FOREGROUND_IMPRESSIONS)
+            storedOnboardingOwner = owner
+            storedOnboarding = base.copy(
+                quickAccessPromptImpressions = next,
+                quickAccessPromptShown = base.quickAccessPromptShown ||
+                    next >= AccountOnboardingState.MAX_QUICK_ACCESS_FOREGROUND_IMPRESSIONS,
+            )
+        }
         coEvery { setWorkflowTipIndex(any(), any()) } answers {
             val owner = firstArg<String>()
             val base = if (storedOnboardingOwner == owner) storedOnboarding else AccountOnboardingState()
@@ -1401,19 +1413,26 @@ class SessionRepositoryImplTest {
 
         // Queued Account A mutations arriving after Account B sign-in must be rejected.
         assertFalse(repository.markQuickAccessPromptShown(genA))
+        assertFalse(repository.recordQuickAccessPromptForegroundImpression(genA))
         assertFalse(repository.setWorkflowTipIndex(3, genA))
         assertFalse(repository.dismissWorkflowTips(genA))
         assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
         assertEquals(AccountOnboardingState(), storedOnboarding)
 
-        // Account B's own mutations with genB succeed.
-        assertTrue(repository.markQuickAccessPromptShown(genB))
+        // Account B's foreground impressions increment and mark shown on the second display.
+        assertTrue(repository.recordQuickAccessPromptForegroundImpression(genB))
+        assertEquals(
+            AccountOnboardingState(quickAccessPromptShown = false, quickAccessPromptImpressions = 1),
+            repository.accountOnboarding.value,
+        )
+        assertTrue(repository.recordQuickAccessPromptForegroundImpression(genB))
         assertTrue(repository.setWorkflowTipIndex(2, genB))
         assertTrue(repository.dismissWorkflowTips(genB))
         val expectedB = AccountOnboardingState(
             quickAccessPromptShown = true,
             tipIndex = 2,
             tipsDismissed = true,
+            quickAccessPromptImpressions = 2,
         )
         assertEquals(expectedB, repository.accountOnboarding.value)
         assertEquals(expectedB, storedOnboarding)

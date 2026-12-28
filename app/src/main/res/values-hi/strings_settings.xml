@@ -10,6 +10,14 @@
     <string name="settings_quick_access_demo_note">त्वरित मास्क बनाने के लिए एक वास्तविक Fastmail खाते की आवश्यकता होती है। शॉर्टकट पिन करने और पूर्ववत सूचनाएँ सक्षम करने के लिए साइन इन करें।</string>
     <string name="settings_quick_access_pin_title">टाइल, शॉर्टकट और विजेट जोड़ें</string>
     <string name="settings_quick_access_pin_description">त्वरित सेटिंग्स टाइल, होम स्क्रीन शॉर्टकट या विजेट पिन करें</string>
+    <string name="settings_quick_access_share_title">अन्य ऐप्स से शेयर करें</string>
+    <string name="settings_quick_access_share_description">नया मास्क प्रीफ़िल करने के लिए कोई पेज या चुना गया टेक्स्ट शेयर करें</string>
+    <string name="share_guidance_title">FastMask में शेयर करें</string>
+    <string name="share_guidance_subtitle">पहले वापस स्विच किए बिना किसी भी ब्राउज़र या ऐप से नए मास्क का डोमेन प्रीफ़िल करें।</string>
+    <string name="share_guidance_browser_title">अपने ब्राउज़र से कोई पेज शेयर करें</string>
+    <string name="share_guidance_browser_body">किसी भी वेबसाइट पर शेयर पर टैप करें और FastMask चुनें। साइट का डोमेन अपने आप भर जाता है ताकि आप तुरंत मास्क बना सकें।</string>
+    <string name="share_guidance_text_title">किसी अन्य ऐप में टेक्स्ट चुनें</string>
+    <string name="share_guidance_text_body">किसी भी ऐप में लिंक या डोमेन हाइलाइट करें, टेक्स्ट चयन मेनू खोलें और नया मास्क प्रीफ़िल करने के लिए FastMask पर टैप करें।</string>
     <string name="settings_quick_access_tile_title">त्वरित सेटिंग्स टाइल</string>
     <string name="settings_quick_access_tile_description">एक टैप में बनाने के लिए त्वरित सेटिंग्स में नया मास्क जोड़ें</string>
     <string name="settings_quick_access_tile_manual_summary">अपने त्वरित सेटिंग्स संपादन पैनल से नया मास्क जोड़ें</string>

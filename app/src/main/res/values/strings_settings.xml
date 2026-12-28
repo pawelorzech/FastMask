@@ -10,6 +10,14 @@
     <string name="settings_quick_access_demo_note">Quick-created masks require a real Fastmail account. Sign in to pin shortcuts and enable Undo notifications.</string>
     <string name="settings_quick_access_pin_title">Add tiles, shortcuts &amp; widget</string>
     <string name="settings_quick_access_pin_description">Pin Quick Settings tiles, home screen shortcuts, or a widget</string>
+    <string name="settings_quick_access_share_title">Share from other apps</string>
+    <string name="settings_quick_access_share_description">Share a page or selected text to prefill a new mask</string>
+    <string name="share_guidance_title">Share to FastMask</string>
+    <string name="share_guidance_subtitle">Prefill a new mask domain from any browser or app without switching back first.</string>
+    <string name="share_guidance_browser_title">Share a page from your browser</string>
+    <string name="share_guidance_browser_body">Tap Share on any website and choose FastMask. The site\'s domain is filled in automatically so you can create a mask right away.</string>
+    <string name="share_guidance_text_title">Select text in another app</string>
+    <string name="share_guidance_text_body">Highlight a link or domain in any app, open the text selection menu, and tap FastMask to prefill a new mask.</string>
     <string name="settings_quick_access_tile_title">Quick Settings tile</string>
     <string name="settings_quick_access_tile_description">Add New mask to Quick Settings for one-tap creation</string>
     <string name="settings_quick_access_tile_manual_summary">Add New mask from your Quick Settings edit panel</string>

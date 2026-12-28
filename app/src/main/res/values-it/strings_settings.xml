@@ -10,6 +10,14 @@
     <string name="settings_quick_access_demo_note">Le maschere rapide richiedono un vero account Fastmail. Accedi per fissare le scorciatoie e attivare le notifiche con Annulla.</string>
     <string name="settings_quick_access_pin_title">Aggiungi riquadri, scorciatoie e widget</string>
     <string name="settings_quick_access_pin_description">Aggiungi riquadri delle Impostazioni rapide, scorciatoie o un widget alla schermata Home</string>
+    <string name="settings_quick_access_share_title">Condividi da altre app</string>
+    <string name="settings_quick_access_share_description">Condividi una pagina o del testo selezionato per precompilare una nuova maschera</string>
+    <string name="share_guidance_title">Condividi su FastMask</string>
+    <string name="share_guidance_subtitle">Precompila il dominio di una nuova maschera da qualsiasi browser o app senza dover tornare qui prima.</string>
+    <string name="share_guidance_browser_title">Condividi una pagina dal browser</string>
+    <string name="share_guidance_browser_body">Tocca Condividi su qualsiasi sito web e scegli FastMask. Il dominio del sito viene compilato automaticamente per creare subito una maschera.</string>
+    <string name="share_guidance_text_title">Seleziona del testo in un\'altra app</string>
+    <string name="share_guidance_text_body">Evidenzia un link o un dominio in qualsiasi app, apri il menu di selezione del testo e tocca FastMask per precompilare una nuova maschera.</string>
     <string name="settings_quick_access_tile_title">Riquadro Impostazioni rapide</string>
     <string name="settings_quick_access_tile_description">Aggiungi Nuova maschera alle Impostazioni rapide per crearla con un tocco</string>
     <string name="settings_quick_access_tile_manual_summary">Aggiungi Nuova maschera dal pannello di modifica delle Impostazioni rapide</string>

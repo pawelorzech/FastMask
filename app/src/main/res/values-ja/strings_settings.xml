@@ -10,6 +10,14 @@
     <string name="settings_quick_access_demo_note">クイック作成には実際の Fastmail アカウントが必要です。ログインするとショートカットの固定や取り消し通知を有効にできます。</string>
     <string name="settings_quick_access_pin_title">タイル・ショートカット・ウィジェットを追加</string>
     <string name="settings_quick_access_pin_description">クイック設定タイル、ホーム画面のショートカット、またはウィジェットを追加</string>
+    <string name="settings_quick_access_share_title">他のアプリから共有</string>
+    <string name="settings_quick_access_share_description">ページや選択したテキストを共有して新しいマスクを自動入力</string>
+    <string name="share_guidance_title">FastMask に共有</string>
+    <string name="share_guidance_subtitle">アプリに戻らなくても、どのブラウザやアプリからでも新しいマスクのドメインを自動入力できます。</string>
+    <string name="share_guidance_browser_title">ブラウザからページを共有</string>
+    <string name="share_guidance_browser_body">任意のウェブサイトで「共有」をタップして FastMask を選びます。サイトのドメインが自動で入力され、すぐにマスクを作成できます。</string>
+    <string name="share_guidance_text_title">他のアプリでテキストを選択</string>
+    <string name="share_guidance_text_body">任意のアプリでリンクやドメインを選択し、テキスト選択メニューから FastMask をタップすると新しいマスクが自動入力されます。</string>
     <string name="settings_quick_access_tile_title">クイック設定タイル</string>
     <string name="settings_quick_access_tile_description">ワンタップ作成用に「新しいマスク」をクイック設定へ追加します</string>
     <string name="settings_quick_access_tile_manual_summary">クイック設定の編集パネルから「新しいマスク」を追加します</string>

@@ -120,6 +120,23 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `opening quick access pinning marks prompt shown only for signed-in account`() = runTest {
+        val accountSession = FakeSessionRepository(initial = Session.ACCOUNT)
+        val accountVm = viewModel(sessionRepository = accountSession)
+        assertFalse(accountSession.accountOnboarding.value.quickAccessPromptShown)
+
+        accountVm.onAction(SettingsAction.QuickAccessPinningOpened)
+        advanceUntilIdle()
+        assertTrue(accountSession.accountOnboarding.value.quickAccessPromptShown)
+
+        val demoSession = FakeSessionRepository(initial = Session.DEMO)
+        val demoVm = viewModel(sessionRepository = demoSession)
+        demoVm.onAction(SettingsAction.QuickAccessPinningOpened)
+        advanceUntilIdle()
+        assertFalse(demoSession.accountOnboarding.value.quickAccessPromptShown)
+    }
+
+    @Test
     fun `selecting an accent with pro persists it`() = runTest {
         proRepository.statusFlow.value = ProStatus.PRO
         val vm = viewModel()

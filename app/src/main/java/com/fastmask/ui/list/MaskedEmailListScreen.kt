@@ -58,6 +58,7 @@ import com.fastmask.quickmask.QuickMaskPostUnlockState
 import com.fastmask.ui.common.isCompactHeight
 import com.fastmask.ui.components.DemoBanner
 import com.fastmask.ui.components.MaskPresentationDialog
+import com.fastmask.ui.components.ShareToFastMaskBottomSheet
 import com.fastmask.ui.routes.SettingsSectionFocus
 import com.fastmask.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.delay
@@ -144,6 +145,7 @@ fun MaskedEmailListScreen(
     )
 
     var presentedMask by rememberSaveable { mutableStateOf<PresentedMaskBinding?>(null) }
+    var shareGuidanceSheetVisible by rememberSaveable { mutableStateOf(false) }
     val renderedBinding = RenderedAccountBinding(
         session = session,
         accountGeneration = accountGeneration,
@@ -151,9 +153,12 @@ fun MaskedEmailListScreen(
         processNonce = processNonce,
     )
     LaunchedEffect(renderedBinding) {
-        val current = presentedMask ?: return@LaunchedEffect
-        if (!current.matches(renderedBinding)) {
+        val current = presentedMask
+        if (current != null && !current.matches(renderedBinding)) {
             presentedMask = null
+        }
+        if (renderedBinding.session != Session.ACCOUNT) {
+            shareGuidanceSheetVisible = false
         }
     }
     val activePresentedEmailId = presentedMask
@@ -247,10 +252,11 @@ fun MaskedEmailListScreen(
             label = "workflowTipVisibility",
         ) {
             val tipAction: (() -> Unit)? = when (currentTip) {
-                WorkflowTip.QUICK_ACCESS,
-                WorkflowTip.SHARE_TO_FASTMASK,
-                -> {
+                WorkflowTip.QUICK_ACCESS -> {
                     { currentOnNavigateToSettingsSection(SettingsSectionFocus.QUICK_ACCESS) }
+                }
+                WorkflowTip.SHARE_TO_FASTMASK -> {
+                    { shareGuidanceSheetVisible = true }
                 }
                 WorkflowTip.SWIPE_ACTIONS -> {
                     { currentOnNavigateToSettingsSection(SettingsSectionFocus.APPEARANCE) }
@@ -344,6 +350,11 @@ fun MaskedEmailListScreen(
                 onDismiss = { presentedMask = null },
             )
         }
+
+        ShareToFastMaskBottomSheet(
+            visible = shareGuidanceSheetVisible,
+            onDismiss = { shareGuidanceSheetVisible = false },
+        )
     }
 }
 

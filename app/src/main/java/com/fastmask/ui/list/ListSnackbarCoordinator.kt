@@ -20,6 +20,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.fastmask.R
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.domain.model.AccountOnboardingState
@@ -68,6 +71,7 @@ internal fun rememberListSnackbarCoordinator(
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
     val resources = LocalResources.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
 
     val copiedFormat = stringResource(R.string.list_copied_value)
@@ -716,11 +720,30 @@ internal fun rememberListSnackbarCoordinator(
             showingQuickAccess -> quickAccessAction
             else -> null
         }
-        val result = snackbarHostState.showSnackbar(
-            message = message,
-            actionLabel = actionLabel,
-            duration = if (actionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short,
-        )
+        // STARTED, not RESUMED: coming back from Create, this effect starts while the
+        // destination is still transitioning and resumes only when the transition ends.
+        var stayedForeground = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        val lifecycleObserver = if (showingQuickAccess) {
+            LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_PAUSE ||
+                    event == Lifecycle.Event.ON_STOP ||
+                    event == Lifecycle.Event.ON_DESTROY
+                ) {
+                    stayedForeground = false
+                }
+            }.also { lifecycleOwner.lifecycle.addObserver(it) }
+        } else {
+            null
+        }
+        val result = try {
+            snackbarHostState.showSnackbar(
+                message = message,
+                actionLabel = actionLabel,
+                duration = if (actionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short,
+            )
+        } finally {
+            lifecycleObserver?.let { lifecycleOwner.lifecycle.removeObserver(it) }
+        }
         if (result == SnackbarResult.ActionPerformed) {
             guardAnnouncementAction(pending) {
                 if (!copied) {
@@ -747,9 +770,9 @@ internal fun rememberListSnackbarCoordinator(
                     currentOnNavigateToQuickAccess()
                 }
             }
-        } else if (showingQuickAccess) {
+        } else if (showingQuickAccess && stayedForeground) {
             guardAnnouncementAction(pending) {
-                viewModel.markQuickAccessPromptShown()
+                viewModel.recordQuickAccessPromptForegroundImpression()
             }
         }
         if (pendingCreated?.delivery == pending.delivery) {

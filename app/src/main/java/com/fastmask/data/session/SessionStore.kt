@@ -112,6 +112,18 @@ class SessionStore internal constructor(
         editAccountOnboarding(owner) { it.copy(quickAccessPromptShown = true) }
     }
 
+    suspend fun recordQuickAccessPromptForegroundImpression(owner: String) {
+        editAccountOnboarding(owner) { current ->
+            val nextImpressions = (current.quickAccessPromptImpressions + 1)
+                .coerceAtMost(AccountOnboardingState.MAX_QUICK_ACCESS_FOREGROUND_IMPRESSIONS)
+            current.copy(
+                quickAccessPromptImpressions = nextImpressions,
+                quickAccessPromptShown = current.quickAccessPromptShown ||
+                    nextImpressions >= AccountOnboardingState.MAX_QUICK_ACCESS_FOREGROUND_IMPRESSIONS,
+            )
+        }
+    }
+
     suspend fun setWorkflowTipIndex(owner: String, index: Int) {
         val clamped = index.coerceAtLeast(0)
         editAccountOnboarding(owner) { it.copy(tipIndex = clamped) }
@@ -134,6 +146,7 @@ class SessionStore internal constructor(
             val updated = transform(prefs.accountOnboardingFor(owner))
             prefs[ONBOARDING_OWNER] = owner
             prefs[QUICK_ACCESS_PROMPT_SHOWN] = updated.quickAccessPromptShown
+            prefs[QUICK_ACCESS_PROMPT_IMPRESSIONS] = updated.quickAccessPromptImpressions.coerceAtLeast(0)
             prefs[WORKFLOW_TIP_INDEX] = updated.tipIndex.coerceAtLeast(0)
             prefs[WORKFLOW_TIPS_DISMISSED] = updated.tipsDismissed
         }
@@ -149,12 +162,14 @@ class SessionStore internal constructor(
             quickAccessPromptShown = this[QUICK_ACCESS_PROMPT_SHOWN] ?: false,
             tipIndex = (this[WORKFLOW_TIP_INDEX] ?: 0).coerceAtLeast(0),
             tipsDismissed = this[WORKFLOW_TIPS_DISMISSED] ?: false,
+            quickAccessPromptImpressions = (this[QUICK_ACCESS_PROMPT_IMPRESSIONS] ?: 0).coerceAtLeast(0),
         )
     }
 
     private fun MutablePreferences.clearAccountOnboarding() {
         remove(ONBOARDING_OWNER)
         this[QUICK_ACCESS_PROMPT_SHOWN] = false
+        this[QUICK_ACCESS_PROMPT_IMPRESSIONS] = 0
         this[WORKFLOW_TIP_INDEX] = 0
         this[WORKFLOW_TIPS_DISMISSED] = false
     }
@@ -167,6 +182,7 @@ class SessionStore internal constructor(
         val ACCOUNT_PENDING_FINGERPRINT = stringPreferencesKey("account_pending_token_fingerprint")
         val ONBOARDING_OWNER = stringPreferencesKey("account_onboarding_owner")
         val QUICK_ACCESS_PROMPT_SHOWN = booleanPreferencesKey("quick_access_prompt_shown")
+        val QUICK_ACCESS_PROMPT_IMPRESSIONS = intPreferencesKey("quick_access_prompt_impressions")
         val WORKFLOW_TIP_INDEX = intPreferencesKey("workflow_tip_index")
         val WORKFLOW_TIPS_DISMISSED = booleanPreferencesKey("workflow_tips_dismissed")
         const val DEMO = "DEMO"
