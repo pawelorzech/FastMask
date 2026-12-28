@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -41,11 +42,14 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.components.ButtonLoadingLabel
 import com.fastmask.ui.components.InlineErrorBanner
 import com.fastmask.ui.components.expressive.ExpressiveModalBottomSheet
 import com.fastmask.ui.components.expressive.SegmentedGroup
 import com.fastmask.ui.components.expressive.SegmentedRow
+
+private const val StackButtonsFontScale = 1.3f
 
 private data class RotateMaskSheetSnapshot(
     val email: MaskedEmail,
@@ -136,6 +140,7 @@ internal fun RotateMaskSheetContent(
             text = stringResource(R.string.email_detail_rotate_title),
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.screenHeading(),
         )
         Spacer(Modifier.height(4.dp))
         Text(
@@ -285,16 +290,12 @@ internal fun RotateMaskSheetContent(
         Spacer(Modifier.height(20.dp))
 
         val buttonHeight = ButtonDefaults.MediumContainerHeight
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        val stackButtons = LocalDensity.current.fontScale >= StackButtonsFontScale
+        val cancelButton: @Composable (Modifier) -> Unit = { buttonModifier ->
             OutlinedButton(
                 onClick = onDismiss,
                 enabled = interactive && !rotationState.isRotating,
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = buttonHeight),
+                modifier = buttonModifier.heightIn(min = buttonHeight),
                 shapes = ButtonDefaults.shapes(),
                 contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight),
             ) {
@@ -309,12 +310,12 @@ internal fun RotateMaskSheetContent(
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
+        }
+        val confirmButton: @Composable (Modifier) -> Unit = { buttonModifier ->
             Button(
                 onClick = onConfirm,
                 enabled = controlsEnabled,
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = buttonHeight),
+                modifier = buttonModifier.heightIn(min = buttonHeight),
                 shapes = ButtonDefaults.shapes(),
                 contentPadding = ButtonDefaults.contentPaddingFor(buttonHeight),
             ) {
@@ -327,6 +328,23 @@ internal fun RotateMaskSheetContent(
                     iconSpacing = ButtonDefaults.iconSpacingFor(buttonHeight),
                     textStyle = MaterialTheme.typography.titleMedium,
                 )
+            }
+        }
+        if (stackButtons) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                cancelButton(Modifier.fillMaxWidth())
+                confirmButton(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                cancelButton(Modifier.weight(1f))
+                confirmButton(Modifier.weight(1f))
             }
         }
     }
