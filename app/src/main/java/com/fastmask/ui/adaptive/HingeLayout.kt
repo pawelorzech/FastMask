@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -160,6 +162,7 @@ fun HingeAwareAlertDialog(
     title: (@Composable () -> Unit)? = null,
     text: (@Composable () -> Unit)? = null,
     posture: FastMaskPosture = currentFastMaskAdaptiveInfo().posture,
+    scrollableBody: Boolean = true,
 ) {
     HingeAwareDialog(onDismissRequest = onDismissRequest, posture = posture) {
         Surface(
@@ -197,12 +200,18 @@ fun HingeAwareAlertDialog(
                 if (text != null) {
                     CompositionLocalProvider(LocalContentColor provides AlertDialogDefaults.textContentColor) {
                         ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(weight = 1f, fill = false)
-                                    .padding(bottom = 24.dp)
-                                    .align(Alignment.Start),
-                            ) {
+                            val bodyModifier = Modifier
+                                .weight(weight = 1f, fill = false)
+                                .padding(bottom = 24.dp)
+                                .align(Alignment.Start)
+                                .let { modifier ->
+                                    if (scrollableBody) {
+                                        modifier.verticalScroll(rememberScrollState())
+                                    } else {
+                                        modifier
+                                    }
+                                }
+                            Box(modifier = bodyModifier) {
                                 text()
                             }
                         }
