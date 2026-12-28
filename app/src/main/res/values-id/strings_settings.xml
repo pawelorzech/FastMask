@@ -10,6 +10,14 @@
     <string name="settings_quick_access_demo_note">Masker cepat memerlukan akun Fastmail asli. Masuk untuk menyematkan pintasan dan mengaktifkan notifikasi Urungkan.</string>
     <string name="settings_quick_access_pin_title">Tambahkan ubin, pintasan &amp; widget</string>
     <string name="settings_quick_access_pin_description">Sematkan ubin Setelan Cepat, pintasan layar utama, atau widget</string>
+    <string name="settings_quick_access_share_title">Bagikan dari aplikasi lain</string>
+    <string name="settings_quick_access_share_description">Bagikan halaman atau teks terpilih untuk mengisi awal mask baru</string>
+    <string name="share_guidance_title">Bagikan ke FastMask</string>
+    <string name="share_guidance_subtitle">Isi awal domain mask baru dari browser atau aplikasi mana pun tanpa perlu beralih kembali lebih dulu.</string>
+    <string name="share_guidance_browser_title">Bagikan halaman dari browser Anda</string>
+    <string name="share_guidance_browser_body">Ketuk Bagikan di situs web mana pun lalu pilih FastMask. Domain situs terisi otomatis sehingga Anda bisa langsung membuat mask.</string>
+    <string name="share_guidance_text_title">Pilih teks di aplikasi lain</string>
+    <string name="share_guidance_text_body">Sorot tautan atau domain di aplikasi mana pun, buka menu pilihan teks, lalu ketuk FastMask untuk mengisi awal mask baru.</string>
     <string name="settings_quick_access_tile_title">Ubin Pengaturan Cepat</string>
     <string name="settings_quick_access_tile_description">Tambahkan Masker baru ke Pengaturan Cepat untuk pembuatan satu ketukan</string>
     <string name="settings_quick_access_tile_manual_summary">Tambahkan Masker baru dari panel edit Pengaturan Cepat Anda</string>

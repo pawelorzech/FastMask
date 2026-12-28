@@ -10,6 +10,14 @@
     <string name="settings_quick_access_demo_note">Les masques rapides nécessitent un vrai compte Fastmail. Connectez-vous pour épingler des raccourcis et activer les notifications d\'annulation.</string>
     <string name="settings_quick_access_pin_title">Ajouter des tuiles, raccourcis et widget</string>
     <string name="settings_quick_access_pin_description">Épinglez des tuiles de Paramètres rapides, des raccourcis ou un widget sur l\'écran d\'accueil</string>
+    <string name="settings_quick_access_share_title">Partager depuis d\'autres applis</string>
+    <string name="settings_quick_access_share_description">Partagez une page ou du texte sélectionné pour préremplir un nouveau masque</string>
+    <string name="share_guidance_title">Partager vers FastMask</string>
+    <string name="share_guidance_subtitle">Préremplissez le domaine d\'un nouveau masque depuis n\'importe quel navigateur ou appli sans revenir ici d\'abord.</string>
+    <string name="share_guidance_browser_title">Partager une page depuis votre navigateur</string>
+    <string name="share_guidance_browser_body">Appuyez sur Partager sur n\'importe quel site web et choisissez FastMask. Le domaine du site est rempli automatiquement pour créer un masque aussitôt.</string>
+    <string name="share_guidance_text_title">Sélectionner du texte dans une autre appli</string>
+    <string name="share_guidance_text_body">Surlignez un lien ou un domaine dans n\'importe quelle appli, ouvrez le menu de sélection de texte et appuyez sur FastMask pour préremplir un nouveau masque.</string>
     <string name="settings_quick_access_tile_title">Tuile Paramètres rapides</string>
     <string name="settings_quick_access_tile_description">Ajoutez Nouveau masque aux Paramètres rapides pour créer en un geste</string>
     <string name="settings_quick_access_tile_manual_summary">Ajoutez Nouveau masque depuis le panneau d\'édition des Paramètres rapides</string>

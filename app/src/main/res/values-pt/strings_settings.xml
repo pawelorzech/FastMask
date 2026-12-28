@@ -10,6 +10,14 @@
     <string name="settings_quick_access_demo_note">Máscaras rápidas exigem uma conta real do Fastmail. Entre para fixar atalhos e ativar notificações com Desfazer.</string>
     <string name="settings_quick_access_pin_title">Adicionar blocos, atalhos e widget</string>
     <string name="settings_quick_access_pin_description">Fixe blocos de Configurações rápidas, atalhos da tela inicial ou um widget</string>
+    <string name="settings_quick_access_share_title">Compartilhar de outros apps</string>
+    <string name="settings_quick_access_share_description">Compartilhe uma página ou texto selecionado para preencher uma nova máscara</string>
+    <string name="share_guidance_title">Compartilhar no FastMask</string>
+    <string name="share_guidance_subtitle">Preencha automaticamente o domínio de uma nova máscara a partir de qualquer navegador ou app sem precisar voltar antes.</string>
+    <string name="share_guidance_browser_title">Compartilhe uma página do navegador</string>
+    <string name="share_guidance_browser_body">Toque em Compartilhar em qualquer site e escolha FastMask. O domínio do site é preenchido automaticamente para criar uma máscara na hora.</string>
+    <string name="share_guidance_text_title">Selecione texto em outro app</string>
+    <string name="share_guidance_text_body">Destaque um link ou domínio em qualquer app, abra o menu de seleção de texto e toque em FastMask para preencher uma nova máscara.</string>
     <string name="settings_quick_access_tile_title">Bloco de Configurações rápidas</string>
     <string name="settings_quick_access_tile_description">Adicione Nova máscara às Configurações rápidas para criar com um toque</string>
     <string name="settings_quick_access_tile_manual_summary">Adicione Nova máscara no painel de edição das Configurações rápidas</string>

@@ -10,6 +10,14 @@
     <string name="settings_quick_access_demo_note">Tạo mặt nạ nhanh cần tài khoản Fastmail thật. Đăng nhập để ghim lối tắt và bật thông báo Hoàn tác.</string>
     <string name="settings_quick_access_pin_title">Thêm ô, lối tắt &amp; tiện ích</string>
     <string name="settings_quick_access_pin_description">Ghim ô Cài đặt nhanh, lối tắt màn hình chính hoặc tiện ích</string>
+    <string name="settings_quick_access_share_title">Chia sẻ từ ứng dụng khác</string>
+    <string name="settings_quick_access_share_description">Chia sẻ trang web hoặc văn bản đã chọn để điền sẵn mặt nạ mới</string>
+    <string name="share_guidance_title">Chia sẻ tới FastMask</string>
+    <string name="share_guidance_subtitle">Điền sẵn tên miền cho mặt nạ mới từ bất kỳ trình duyệt hoặc ứng dụng nào mà không cần chuyển về trước.</string>
+    <string name="share_guidance_browser_title">Chia sẻ trang từ trình duyệt của bạn</string>
+    <string name="share_guidance_browser_body">Chạm Chia sẻ trên bất kỳ trang web nào rồi chọn FastMask. Tên miền trang web sẽ tự động được điền để bạn tạo mặt nạ ngay.</string>
+    <string name="share_guidance_text_title">Chọn văn bản trong ứng dụng khác</string>
+    <string name="share_guidance_text_body">Bôi đen liên kết hoặc tên miền trong bất kỳ ứng dụng nào, mở menu chọn văn bản rồi chạm FastMask để điền sẵn mặt nạ mới.</string>
     <string name="settings_quick_access_tile_title">Ô Cài đặt nhanh</string>
     <string name="settings_quick_access_tile_description">Thêm Mặt nạ mới vào Cài đặt nhanh để tạo chỉ với một chạm</string>
     <string name="settings_quick_access_tile_manual_summary">Thêm Mặt nạ mới từ bảng chỉnh sửa Cài đặt nhanh của bạn</string>

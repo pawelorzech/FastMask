@@ -375,6 +375,14 @@ class MaskedEmailListViewModel @Inject constructor(
         }
     }
 
+    fun recordQuickAccessPromptForegroundImpression() {
+        val generation = sessionRepository.accountGeneration
+        if (sessionRepository.session.value != Session.ACCOUNT) return
+        viewModelScope.launch(QuietWriteFailure) {
+            sessionRepository.recordQuickAccessPromptForegroundImpression(expectedGeneration = generation)
+        }
+    }
+
     fun nextWorkflowTip(totalTips: Int = WorkflowTip.entries.size) {
         if (totalTips <= 0) return
         val generation = sessionRepository.accountGeneration

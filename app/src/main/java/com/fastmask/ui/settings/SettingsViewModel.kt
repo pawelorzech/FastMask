@@ -157,6 +157,7 @@ class SettingsViewModel @Inject constructor(
     ) { session, proStatus, prefs, interactions, (local, backup) ->
         SettingsUiState(
             isDemo = session.isDemo,
+            isSignedIn = session == Session.ACCOUNT,
             isPro = proStatus.isPro,
             accent = prefs.appearance.first.shownFor(proStatus),
             themeMode = prefs.appearance.second,
@@ -181,6 +182,7 @@ class SettingsViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = SettingsUiState(
             isDemo = sessionRepository.session.value.isDemo,
+            isSignedIn = sessionRepository.session.value == Session.ACCOUNT,
             isPro = proRepository.proStatus.value.isPro,
             notificationStatus = initialNotificationStatus,
         ),
@@ -207,16 +209,22 @@ class SettingsViewModel @Inject constructor(
             is SettingsAction.SelectSwipeStartToEnd -> writeSetting { swipeActionSetting.setSwipeStartToEnd(action.action) }
             is SettingsAction.SelectSwipeEndToStart -> writeSetting { swipeActionSetting.setSwipeEndToStart(action.action) }
             is SettingsAction.SelectWatchInterval -> onWatchIntervalSelected(action.interval)
-            is SettingsAction.NotificationsClicked ->
-                onNotificationsClick(action.shouldShowRationale)
+            is SettingsAction.NotificationsClicked -> onNotificationsClick(action.shouldShowRationale)
             is SettingsAction.QuickAccessPinned -> onQuickAccessPinned(action.shouldShowRationale)
+            SettingsAction.QuickAccessPinningOpened -> onQuickAccessPinningOpened()
             SettingsAction.ConfirmNotificationRationale -> onNotificationRationaleConfirmed()
             SettingsAction.DismissNotificationRationale -> onNotificationRationaleDismissed()
             SettingsAction.RefreshNotifications -> refreshNotifications()
-            SettingsAction.NotificationPermissionLaunched ->
-                writeSetting { notificationPromptSetting.setNotificationPromptShown(true) }
+            SettingsAction.NotificationPermissionLaunched -> writeSetting { notificationPromptSetting.setNotificationPromptShown(true) }
             SettingsAction.NotificationPermissionResult -> refreshNotifications()
             else -> Unit // handled by backupCoordinator or SettingsScreen
+        }
+    }
+
+    private fun onQuickAccessPinningOpened() {
+        val generation = sessionRepository.accountGeneration
+        if (sessionRepository.session.value == Session.ACCOUNT && !sessionRepository.accountOnboarding.value.quickAccessPromptShown) {
+            writeSetting { sessionRepository.markQuickAccessPromptShown(expectedGeneration = generation) }
         }
     }
 
@@ -228,17 +236,13 @@ class SettingsViewModel @Inject constructor(
 
     private fun onWatchIntervalSelected(interval: WatchInterval) = writeSetting {
         watchSettings.setCheckInterval(interval)
-        if (sessionRepository.session.value == Session.ACCOUNT &&
-            watchedMasksRepository.currentWatermarks().isNotEmpty()
-        ) {
+        if (sessionRepository.session.value == Session.ACCOUNT && watchedMasksRepository.currentWatermarks().isNotEmpty()) {
             watchedMaskSyncScheduler.schedule(interval)
         }
     }
 
-    private fun refreshNotifications() {
-        _localState.update {
-            it.copy(notificationStatus = notificationStatusProvider.currentStatus().toSettingsNotificationStatus())
-        }
+    private fun refreshNotifications() = _localState.update {
+        it.copy(notificationStatus = notificationStatusProvider.currentStatus().toSettingsNotificationStatus())
     }
 
     private fun onNotificationsClick(shouldShowRationale: Boolean) {

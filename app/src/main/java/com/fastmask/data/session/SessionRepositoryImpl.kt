@@ -292,6 +292,21 @@ class SessionRepositoryImpl @Inject constructor(
             _accountOnboarding.value = _accountOnboarding.value.copy(quickAccessPromptShown = true)
         }
 
+    override suspend fun recordQuickAccessPromptForegroundImpression(expectedGeneration: Long): Boolean =
+        runIfCurrentAccount(expectedGeneration) {
+            currentOnboardingOwner()?.let { owner ->
+                store.recordQuickAccessPromptForegroundImpression(owner)
+            }
+            val current = _accountOnboarding.value
+            val nextImpressions = (current.quickAccessPromptImpressions + 1)
+                .coerceAtMost(AccountOnboardingState.MAX_QUICK_ACCESS_FOREGROUND_IMPRESSIONS)
+            _accountOnboarding.value = current.copy(
+                quickAccessPromptImpressions = nextImpressions,
+                quickAccessPromptShown = current.quickAccessPromptShown ||
+                    nextImpressions >= AccountOnboardingState.MAX_QUICK_ACCESS_FOREGROUND_IMPRESSIONS,
+            )
+        }
+
     override suspend fun setWorkflowTipIndex(index: Int, expectedGeneration: Long): Boolean =
         runIfCurrentAccount(expectedGeneration) {
             val clamped = index.coerceAtLeast(0)

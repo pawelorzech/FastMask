@@ -10,6 +10,14 @@
     <string name="settings_quick_access_demo_note">Las máscaras rápidas requieren una cuenta real de Fastmail. Inicia sesión para fijar accesos directos y activar las notificaciones con Deshacer.</string>
     <string name="settings_quick_access_pin_title">Añadir mosaicos, accesos directos y widget</string>
     <string name="settings_quick_access_pin_description">Fija mosaicos de Ajustes rápidos, accesos directos o un widget en la pantalla de inicio</string>
+    <string name="settings_quick_access_share_title">Compartir desde otras apps</string>
+    <string name="settings_quick_access_share_description">Comparte una página o texto seleccionado para rellenar una nueva máscara</string>
+    <string name="share_guidance_title">Compartir en FastMask</string>
+    <string name="share_guidance_subtitle">Rellena automáticamente el dominio de una nueva máscara desde cualquier navegador o app sin cambiar primero.</string>
+    <string name="share_guidance_browser_title">Comparte una página desde tu navegador</string>
+    <string name="share_guidance_browser_body">Toca Compartir en cualquier sitio web y elige FastMask. El dominio del sitio se completa automáticamente para crear una máscara al instante.</string>
+    <string name="share_guidance_text_title">Selecciona texto en otra app</string>
+    <string name="share_guidance_text_body">Resalta un enlace o dominio en cualquier app, abre el menú de selección de texto y toca FastMask para rellenar una nueva máscara.</string>
     <string name="settings_quick_access_tile_title">Mosaico de Ajustes rápidos</string>
     <string name="settings_quick_access_tile_description">Añade Nueva máscara a los Ajustes rápidos para crearla con un toque</string>
     <string name="settings_quick_access_tile_manual_summary">Añade Nueva máscara desde el panel de edición de Ajustes rápidos</string>

@@ -10,6 +10,14 @@
     <string name="settings_quick_access_demo_note">Hızlı oluşturulan maskeler gerçek bir Fastmail hesabı gerektirir. Kısayolları sabitlemek ve Geri al bildirimlerini açmak için giriş yapın.</string>
     <string name="settings_quick_access_pin_title">Kare, kısayol ve widget ekle</string>
     <string name="settings_quick_access_pin_description">Hızlı Ayarlar karelerini, ana ekran kısayollarını veya widget\'ı sabitleyin</string>
+    <string name="settings_quick_access_share_title">Diğer uygulamalardan paylaş</string>
+    <string name="settings_quick_access_share_description">Yeni bir maskeyi önceden doldurmak için sayfa veya seçili metin paylaşın</string>
+    <string name="share_guidance_title">FastMask ile paylaş</string>
+    <string name="share_guidance_subtitle">Önce geri dönmeden herhangi bir tarayıcıdan veya uygulamadan yeni bir maskenin alan adını önceden doldurun.</string>
+    <string name="share_guidance_browser_title">Tarayıcınızdan bir sayfa paylaşın</string>
+    <string name="share_guidance_browser_body">Herhangi bir web sitesinde Paylaş\'a dokunun ve FastMask\'ı seçin. Hemen maske oluşturabilmeniz için sitenin alan adı otomatik olarak doldurulur.</string>
+    <string name="share_guidance_text_title">Başka bir uygulamada metin seçin</string>
+    <string name="share_guidance_text_body">Herhangi bir uygulamada bir bağlantıyı veya alan adını seçin, metin seçim menüsünü açın ve yeni maskeyi doldurmak için FastMask\'a dokunun.</string>
     <string name="settings_quick_access_tile_title">Hızlı Ayarlar kutucuğu</string>
     <string name="settings_quick_access_tile_description">Tek dokunuşla oluşturmak için Yeni maske kutucuğunu Hızlı Ayarlar\'a ekleyin</string>
     <string name="settings_quick_access_tile_manual_summary">Hızlı Ayarlar düzenleme panelinden Yeni maske kutucuğunu ekleyin</string>

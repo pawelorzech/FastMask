@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.AddToHomeScreen
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Icon
@@ -28,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.ui.accessibility.screenHeading
+import com.fastmask.ui.components.ShareToFastMaskBottomSheet
 import com.fastmask.ui.components.expressive.ExpressiveModalBottomSheet
 import com.fastmask.ui.components.expressive.SegmentedGroup
 
@@ -39,19 +41,41 @@ internal fun SettingsQuickAccessSection(
     widgetShowAddresses: Boolean?,
     onAction: (SettingsAction) -> Unit,
     onOpenDialog: (SettingsDialog) -> Unit,
+    autoOpenPinningSheet: Boolean = false,
 ) {
     var showPinningSheet by rememberSaveable { mutableStateOf(false) }
+    var consumedAutoOpenPinning by rememberSaveable { mutableStateOf(false) }
+    var showShareGuidanceSheet by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(isDemo) {
         if (isDemo) showPinningSheet = false
     }
 
+    LaunchedEffect(autoOpenPinningSheet, isDemo) {
+        if (autoOpenPinningSheet && !isDemo && !consumedAutoOpenPinning) {
+            consumedAutoOpenPinning = true
+            showPinningSheet = true
+        }
+    }
+
+    val pinningSheetVisible = showPinningSheet && !isDemo
+    LaunchedEffect(pinningSheetVisible) {
+        if (pinningSheetVisible) {
+            onAction(SettingsAction.QuickAccessPinningOpened)
+        }
+    }
+
     QuickAccessPinningBottomSheet(
-        visible = showPinningSheet && !isDemo,
+        visible = pinningSheetVisible,
         pinningCapabilities = pinningCapabilities,
         onAction = onAction,
         onOpenDialog = onOpenDialog,
         onDismiss = { showPinningSheet = false },
+    )
+
+    ShareToFastMaskBottomSheet(
+        visible = showShareGuidanceSheet,
+        onDismiss = { showShareGuidanceSheet = false },
     )
 
     SettingsSection(title = stringResource(R.string.settings_quick_access_section)) {
@@ -82,6 +106,17 @@ internal fun SettingsQuickAccessSection(
                 trailing = { ChevronIcon() },
                 enabled = !isDemo,
                 onClick = { showPinningSheet = true },
+            )
+        }
+        add { index, count ->
+            SettingsRow(
+                index = index,
+                count = count,
+                label = stringResource(R.string.settings_quick_access_share_title),
+                supporting = stringResource(R.string.settings_quick_access_share_description),
+                leading = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                trailing = { ChevronIcon() },
+                onClick = { showShareGuidanceSheet = true },
             )
         }
         if (!isDemo) {

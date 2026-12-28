@@ -10,6 +10,14 @@
     <string name="settings_quick_access_demo_note">Für schnell erstellte Masken ist ein echtes Fastmail-Konto erforderlich. Melde dich an, um Verknüpfungen anzuheften und Rückgängig-Benachrichtigungen zu aktivieren.</string>
     <string name="settings_quick_access_pin_title">Kacheln, Verknüpfungen &amp; Widget hinzufügen</string>
     <string name="settings_quick_access_pin_description">Schnelleinstellungen-Kacheln, Startbildschirm-Verknüpfungen oder ein Widget anheften</string>
+    <string name="settings_quick_access_share_title">Aus anderen Apps teilen</string>
+    <string name="settings_quick_access_share_description">Seite oder markierten Text teilen, um eine neue Maske vorauszufüllen</string>
+    <string name="share_guidance_title">Mit FastMask teilen</string>
+    <string name="share_guidance_subtitle">Fülle die Domain einer neuen Maske direkt aus jedem Browser oder jeder App vorab aus.</string>
+    <string name="share_guidance_browser_title">Eine Seite aus deinem Browser teilen</string>
+    <string name="share_guidance_browser_body">Tippe auf einer beliebigen Website auf Teilen und wähle FastMask. Die Domain der Website wird automatisch ausgefüllt, sodass du sofort eine Maske erstellen kannst.</string>
+    <string name="share_guidance_text_title">Text in einer anderen App markieren</string>
+    <string name="share_guidance_text_body">Markiere einen Link oder eine Domain in einer beliebigen App, öffne das Textauswahlmenü und tippe auf FastMask, um eine neue Maske vorauszufüllen.</string>
     <string name="settings_quick_access_tile_title">Schnelleinstellungen-Kachel</string>
     <string name="settings_quick_access_tile_description">Füge „Neue Maske“ den Schnelleinstellungen für das Erstellen mit einem Tipp hinzu</string>
     <string name="settings_quick_access_tile_manual_summary">Füge „Neue Maske“ über das Bearbeiten-Menü der Schnelleinstellungen hinzu</string>

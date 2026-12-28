@@ -144,6 +144,43 @@ class SessionStoreOnboardingTest {
         assertEquals(AccountOnboardingState(), SessionStore(context).readAccountOnboarding(OWNER_B))
     }
 
+    @Test
+    fun foregroundImpressionsPersistReachThresholdAtTwoAndResetOnAccountChanges() = runTest {
+        store.recordQuickAccessPromptForegroundImpression(OWNER_A)
+        assertEquals(
+            AccountOnboardingState(
+                quickAccessPromptShown = false,
+                quickAccessPromptImpressions = 1,
+            ),
+            SessionStore(context).readAccountOnboarding(OWNER_A),
+        )
+
+        store.recordQuickAccessPromptForegroundImpression(OWNER_A)
+        assertEquals(
+            AccountOnboardingState(
+                quickAccessPromptShown = true,
+                quickAccessPromptImpressions = 2,
+            ),
+            SessionStore(context).readAccountOnboarding(OWNER_A),
+        )
+
+        // Additional calls stay clamped at the threshold.
+        store.recordQuickAccessPromptForegroundImpression(OWNER_A)
+        assertEquals(2, SessionStore(context).readAccountOnboarding(OWNER_A).quickAccessPromptImpressions)
+
+        // Cross-account sign-in clears both quickAccessPromptShown and quickAccessPromptImpressions.
+        store.completeSignIn(AccountOwnerBinding(OWNER_B, "fp-b"), resetOnboarding = true)
+        assertEquals(AccountOnboardingState(), SessionStore(context).readAccountOnboarding(OWNER_A))
+        assertEquals(AccountOnboardingState(), SessionStore(context).readAccountOnboarding(OWNER_B))
+
+        // Negative stored values clamp to zero.
+        context.settingsDataStore.edit { prefs ->
+            prefs[stringPreferencesKey("account_onboarding_owner")] = OWNER_B
+            prefs[intPreferencesKey("quick_access_prompt_impressions")] = -3
+        }
+        assertEquals(0, store.readAccountOnboarding(OWNER_B).quickAccessPromptImpressions)
+    }
+
     private companion object {
         const val OWNER_A = "account:owner-a"
         const val OWNER_B = "account:owner-b"

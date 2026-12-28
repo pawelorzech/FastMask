@@ -10,6 +10,14 @@
     <string name="settings_quick_access_demo_note">দ্রুত মাস্ক তৈরি করতে একটি আসল Fastmail অ্যাকাউন্ট প্রয়োজন। শর্টকাট পিন করতে এবং পূর্বাবস্থায় ফেরানোর বিজ্ঞপ্তি চালু করতে সাইন ইন করুন।</string>
     <string name="settings_quick_access_pin_title">টাইল, শর্টকাট ও উইজেট যোগ করুন</string>
     <string name="settings_quick_access_pin_description">দ্রুত সেটিংস টাইল, হোম স্ক্রিন শর্টকাট বা উইজেট পিন করুন</string>
+    <string name="settings_quick_access_share_title">অন্যান্য অ্যাপ থেকে শেয়ার করুন</string>
+    <string name="settings_quick_access_share_description">নতুন মাস্ক প্রিফিল করতে একটি পৃষ্ঠা বা নির্বাচিত টেক্সট শেয়ার করুন</string>
+    <string name="share_guidance_title">FastMask-এ শেয়ার করুন</string>
+    <string name="share_guidance_subtitle">আগে ফিরে না এসেই যেকোনো ব্রাউজার বা অ্যাপ থেকে নতুন মাস্কের ডোমেইন প্রিফিল করুন।</string>
+    <string name="share_guidance_browser_title">আপনার ব্রাউজার থেকে একটি পৃষ্ঠা শেয়ার করুন</string>
+    <string name="share_guidance_browser_body">যেকোনো ওয়েবসাইটে শেয়ার-এ ট্যাপ করুন এবং FastMask বেছে নিন। সাইটের ডোমেইন স্বয়ংক্রিয়ভাবে পূরণ হয়ে যাবে যাতে আপনি সাথে সাথেই মাস্ক তৈরি করতে পারেন।</string>
+    <string name="share_guidance_text_title">অন্য অ্যাপে টেক্সট নির্বাচন করুন</string>
+    <string name="share_guidance_text_body">যেকোনো অ্যাপে একটি লিঙ্ক বা ডোমেইন হাইলাইট করুন, টেক্সট নির্বাচন মেনু খুলুন এবং নতুন মাস্ক প্রিফিল করতে FastMask-এ ট্যাপ করুন।</string>
     <string name="settings_quick_access_tile_title">কুইক সেটিংস টাইল</string>
     <string name="settings_quick_access_tile_description">এক ট্যাপে তৈরি করতে কুইক সেটিংসে নতুন মাস্ক যোগ করুন</string>
     <string name="settings_quick_access_tile_manual_summary">আপনার কুইক সেটিংস সম্পাদনা প্যানেল থেকে নতুন মাস্ক যোগ করুন</string>

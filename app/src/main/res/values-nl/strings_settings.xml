@@ -10,6 +10,14 @@
     <string name="settings_quick_access_demo_note">Snel aangemaakte maskers vereisen een echt Fastmail-account. Log in om snelkoppelingen vast te zetten en meldingen met Ongedaan maken in te schakelen.</string>
     <string name="settings_quick_access_pin_title">Tegels, snelkoppelingen &amp; widget toevoegen</string>
     <string name="settings_quick_access_pin_description">Zet Snelle instellingen-tegels, snelkoppelingen op het startscherm of een widget vast</string>
+    <string name="settings_quick_access_share_title">Delen vanuit andere apps</string>
+    <string name="settings_quick_access_share_description">Deel een pagina of geselecteerde tekst om een nieuw masker vooraf in te vullen</string>
+    <string name="share_guidance_title">Delen met FastMask</string>
+    <string name="share_guidance_subtitle">Vul het domein van een nieuw masker vooraf in vanuit elke browser of app zonder eerst terug te schakelen.</string>
+    <string name="share_guidance_browser_title">Deel een pagina vanuit je browser</string>
+    <string name="share_guidance_browser_body">Tik op Delen op een willekeurige website en kies FastMask. Het domein van de site wordt automatisch ingevuld zodat je direct een masker kunt maken.</string>
+    <string name="share_guidance_text_title">Selecteer tekst in een andere app</string>
+    <string name="share_guidance_text_body">Markeer een link of domein in een app, open het tekstselectiemenu en tik op FastMask om een nieuw masker vooraf in te vullen.</string>
     <string name="settings_quick_access_tile_title">Snelle instellingen-tegel</string>
     <string name="settings_quick_access_tile_description">Voeg Nieuw masker toe aan Snelle instellingen voor maken met één tik</string>
     <string name="settings_quick_access_tile_manual_summary">Voeg Nieuw masker toe via het bewerkingspaneel van Snelle instellingen</string>

@@ -10,6 +10,14 @@
     <string name="settings_quick_access_demo_note">Для быстрого создания масок нужен настоящий аккаунт Fastmail. Войдите, чтобы закреплять ярлыки и включить уведомления с отменой.</string>
     <string name="settings_quick_access_pin_title">Добавить плитки, ярлыки и виджет</string>
     <string name="settings_quick_access_pin_description">Закрепите плитки быстрых настроек, ярлыки на главном экране или виджет</string>
+    <string name="settings_quick_access_share_title">Поделиться из других приложений</string>
+    <string name="settings_quick_access_share_description">Поделитесь страницей или выделенным текстом, чтобы заполнить домен новой маски</string>
+    <string name="share_guidance_title">Поделиться в FastMask</string>
+    <string name="share_guidance_subtitle">Автоматически заполняйте домен новой маски из любого браузера или приложения, не переключаясь сюда заранее.</string>
+    <string name="share_guidance_browser_title">Поделитесь страницей из браузера</string>
+    <string name="share_guidance_browser_body">Нажмите «Поделиться» на любом сайте и выберите FastMask. Домен сайта подставится автоматически, чтобы сразу создать маску.</string>
+    <string name="share_guidance_text_title">Выделите текст в другом приложении</string>
+    <string name="share_guidance_text_body">Выделите ссылку или домен в любом приложении, откройте контекстное меню текста и нажмите FastMask, чтобы заполнить новую маску.</string>
     <string name="settings_quick_access_tile_title">Плитка быстрых настроек</string>
     <string name="settings_quick_access_tile_description">Добавьте «Новая маска» в быстрые настройки для создания в одно касание</string>
     <string name="settings_quick_access_tile_manual_summary">Добавьте «Новая маска» через панель редактирования быстрых настроек</string>

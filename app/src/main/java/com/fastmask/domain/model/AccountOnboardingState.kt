@@ -9,4 +9,9 @@ data class AccountOnboardingState(
     val quickAccessPromptShown: Boolean = false,
     val tipIndex: Int = 0,
     val tipsDismissed: Boolean = false,
-)
+    val quickAccessPromptImpressions: Int = 0,
+) {
+    companion object {
+        const val MAX_QUICK_ACCESS_FOREGROUND_IMPRESSIONS = 2
+    }
+}

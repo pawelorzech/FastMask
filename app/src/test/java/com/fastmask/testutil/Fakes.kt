@@ -450,6 +450,18 @@ class FakeSessionRepository(
             onboarding.value = onboarding.value.copy(quickAccessPromptShown = true)
         }
 
+    override suspend fun recordQuickAccessPromptForegroundImpression(expectedGeneration: Long): Boolean =
+        runIfCurrentAccount(expectedGeneration) {
+            val current = onboarding.value
+            val nextImpressions = (current.quickAccessPromptImpressions + 1)
+                .coerceAtMost(AccountOnboardingState.MAX_QUICK_ACCESS_FOREGROUND_IMPRESSIONS)
+            onboarding.value = current.copy(
+                quickAccessPromptImpressions = nextImpressions,
+                quickAccessPromptShown = current.quickAccessPromptShown ||
+                    nextImpressions >= AccountOnboardingState.MAX_QUICK_ACCESS_FOREGROUND_IMPRESSIONS,
+            )
+        }
+
     override suspend fun setWorkflowTipIndex(index: Int, expectedGeneration: Long): Boolean =
         runIfCurrentAccount(expectedGeneration) {
             onboarding.value = onboarding.value.copy(tipIndex = index.coerceAtLeast(0))

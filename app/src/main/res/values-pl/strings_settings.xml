@@ -10,6 +10,14 @@
     <string name="settings_quick_access_demo_note">Szybkie tworzenie masek wymaga prawdziwego konta Fastmail. Zaloguj się, aby przypinać skróty i włączyć powiadomienia z przyciskiem Cofnij.</string>
     <string name="settings_quick_access_pin_title">Dodaj kafelki, skróty i widżet</string>
     <string name="settings_quick_access_pin_description">Przypnij kafelki Szybkich ustawień, skróty na ekranie głównym lub widżet</string>
+    <string name="settings_quick_access_share_title">Udostępnij z innych aplikacji</string>
+    <string name="settings_quick_access_share_description">Udostępnij stronę lub zaznaczony tekst, aby wstępnie wypełnić nową maskę</string>
+    <string name="share_guidance_title">Udostępnij do FastMask</string>
+    <string name="share_guidance_subtitle">Wstępnie wypełnij domenę nowej maski z dowolnej przeglądarki lub aplikacji bez przełączania się wcześniej tutaj.</string>
+    <string name="share_guidance_browser_title">Udostępnij stronę z przeglądarki</string>
+    <string name="share_guidance_browser_body">Dotknij Udostępnij na dowolnej stronie i wybierz FastMask. Domena strony zostanie wpisana automatycznie, aby od razu utworzyć maskę.</string>
+    <string name="share_guidance_text_title">Zaznacz tekst w innej aplikacji</string>
+    <string name="share_guidance_text_body">Zaznacz link lub domenę w dowolnej aplikacji, otwórz menu zaznaczonego tekstu i dotknij FastMask, aby wstępnie wypełnić nową maskę.</string>
     <string name="settings_quick_access_tile_title">Kafelek Szybkich ustawień</string>
     <string name="settings_quick_access_tile_description">Dodaj Nową maskę do Szybkich ustawień, aby tworzyć ją jednym dotknięciem</string>
     <string name="settings_quick_access_tile_manual_summary">Dodaj Nową maskę z panelu edycji Szybkich ustawień</string>
