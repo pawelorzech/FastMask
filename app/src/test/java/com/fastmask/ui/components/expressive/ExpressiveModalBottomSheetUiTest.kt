@@ -19,11 +19,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.fastmask.ui.theme.FastMaskTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp")
@@ -371,6 +373,221 @@ class ExpressiveModalBottomSheetUiTest {
             composeRule.onNodeWithTag("sheet_action").assertIsEnabled().performClick()
             composeRule.waitForIdle()
             assertEquals(1, actionCalls)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun requestDismissAndRunFiresOnceAfterHideCompletesAndGuardsDoubleTap() {
+        var visible by mutableStateOf(true)
+        var dismissCalls = 0
+        var hiddenCalls = 0
+        val events = mutableListOf<String>()
+
+        composeRule.setContent {
+            FastMaskTheme {
+                ExpressiveModalBottomSheet(
+                    visible = visible,
+                    onDismissRequest = {
+                        dismissCalls++
+                        events += "dismiss"
+                        visible = false
+                    },
+                    onHidden = {
+                        hiddenCalls++
+                        events += "hidden"
+                    },
+                ) {
+                    val sheetScope = this
+                    Column {
+                        Text("Action sheet", modifier = Modifier.testTag("sheet_body"))
+                        Button(
+                            onClick = {
+                                sheetScope.requestDismissAndRun {
+                                    events += "post_dismiss_action"
+                                }
+                            },
+                            modifier = Modifier.testTag("sheet_handoff"),
+                        ) {
+                            Text("Handoff")
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("sheet_body").assertIsDisplayed()
+
+        try {
+            composeRule.mainClock.autoAdvance = false
+            composeRule.onNodeWithTag("sheet_handoff").performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            // Mid-hide: sheet is still mounted, post-dismiss action has not run yet, and second tap is ignored.
+            composeRule.onNodeWithTag("sheet_body").assertExists()
+            assertEquals(emptyList<String>(), events)
+            composeRule.onNodeWithTag("sheet_handoff").performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+            assertEquals(emptyList<String>(), events)
+
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithTag("sheet_body").assertDoesNotExist()
+            assertEquals(1, dismissCalls)
+            assertEquals(1, hiddenCalls)
+            assertEquals(listOf("dismiss", "hidden", "post_dismiss_action"), events)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun requestDismissAndRunDoesNotFireIfSheetReopensMidExit() {
+        var visible by mutableStateOf(true)
+        var hiddenCalls = 0
+        var postDismissCalls = 0
+
+        composeRule.setContent {
+            FastMaskTheme {
+                ExpressiveModalBottomSheet(
+                    visible = visible,
+                    onDismissRequest = { visible = false },
+                    onHidden = { hiddenCalls++ },
+                ) {
+                    val sheetScope = this
+                    Column {
+                        Text("Reopenable action sheet", modifier = Modifier.testTag("sheet_body"))
+                        Button(
+                            onClick = { sheetScope.requestDismissAndRun { postDismissCalls++ } },
+                            modifier = Modifier.testTag("sheet_handoff"),
+                        ) {
+                            Text("Handoff")
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("sheet_body").assertIsDisplayed()
+
+        try {
+            composeRule.mainClock.autoAdvance = false
+            composeRule.onNodeWithTag("sheet_handoff").performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            // Simulate parent toggling visible false -> true mid-exit to reopen the sheet.
+            composeRule.runOnIdle { visible = false }
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.runOnIdle { visible = true }
+
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithTag("sheet_body").assertIsDisplayed()
+            assertEquals(0, hiddenCalls)
+            assertEquals(0, postDismissCalls)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun requestDismissAndRunDoesNotFireWhenClosedViaBackPress() {
+        var visible by mutableStateOf(true)
+        var dismissCalls = 0
+        var hiddenCalls = 0
+        var postDismissCalls = 0
+
+        composeRule.setContent {
+            FastMaskTheme {
+                ExpressiveModalBottomSheet(
+                    visible = visible,
+                    onDismissRequest = {
+                        dismissCalls++
+                        visible = false
+                    },
+                    onHidden = { hiddenCalls++ },
+                ) {
+                    val sheetScope = this
+                    Column {
+                        Text("Back-dismissable sheet", modifier = Modifier.testTag("sheet_body"))
+                        Button(
+                            onClick = { sheetScope.requestDismissAndRun { postDismissCalls++ } },
+                            modifier = Modifier.testTag("sheet_handoff"),
+                        ) {
+                            Text("Handoff")
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("sheet_body").assertIsDisplayed()
+
+        try {
+            composeRule.mainClock.autoAdvance = false
+            composeRule.onNodeWithTag("sheet_handoff").performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            // Back press mid-exit dismisses immediately and clears the queued post-dismiss callback.
+            val sheetDialog = ShadowDialog.getLatestDialog()
+            assertNotNull(sheetDialog)
+            composeRule.runOnIdle { sheetDialog.onBackPressed() }
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithTag("sheet_body").assertDoesNotExist()
+            assertEquals(1, dismissCalls)
+            assertEquals(1, hiddenCalls)
+            assertEquals(0, postDismissCalls)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun requestDismissAndRunDoesNotFireWhenSheetLeavesCompositionMidExit() {
+        var mountedHost by mutableStateOf(true)
+        var visible by mutableStateOf(true)
+        var postDismissCalls = 0
+
+        composeRule.setContent {
+            FastMaskTheme {
+                if (mountedHost) {
+                    ExpressiveModalBottomSheet(
+                        visible = visible,
+                        onDismissRequest = { visible = false },
+                    ) {
+                        val sheetScope = this
+                        Column {
+                            Text("Disposable sheet", modifier = Modifier.testTag("sheet_body"))
+                            Button(
+                                onClick = { sheetScope.requestDismissAndRun { postDismissCalls++ } },
+                                modifier = Modifier.testTag("sheet_handoff"),
+                            ) {
+                                Text("Handoff")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("sheet_body").assertIsDisplayed()
+
+        try {
+            composeRule.mainClock.autoAdvance = false
+            composeRule.onNodeWithTag("sheet_handoff").performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            composeRule.runOnIdle { mountedHost = false }
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+
+            composeRule.onNodeWithTag("sheet_body").assertDoesNotExist()
+            assertEquals(0, postDismissCalls)
         } finally {
             composeRule.mainClock.autoAdvance = true
         }
