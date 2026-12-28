@@ -1,5 +1,6 @@
 package com.fastmask.ui.components.expressive
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -7,6 +8,7 @@ import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,14 +24,30 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.yield
 
+private class PendingPostDismissAction {
+    var action: (() -> Unit)? = null
+
+    fun take(): (() -> Unit)? {
+        val current = action
+        action = null
+        return current
+    }
+
+    fun clear() {
+        action = null
+    }
+}
+
 /**
  * Scope for [ExpressiveModalBottomSheet] content. Extends [ColumnScope] and exposes
- * [requestDismiss] so Close and Cancel buttons animate [androidx.compose.material3.SheetState.hide]
- * before notifying the caller's dismiss callback.
+ * [requestDismiss] and [requestDismissAndRun] so action buttons animate
+ * [androidx.compose.material3.SheetState.hide] before notifying the caller's dismiss callback
+ * or running a follow-up action.
  */
 class ExpressiveModalBottomSheetScope internal constructor(
     private val columnScope: ColumnScope,
     val requestDismiss: () -> Unit,
+    private val requestDismissThen: (() -> Unit) -> Unit,
     private val activeSnapshot: Boolean,
     private val isActiveProvider: () -> Boolean,
 ) : ColumnScope by columnScope {
@@ -40,6 +58,16 @@ class ExpressiveModalBottomSheetScope internal constructor(
      */
     val isActive: Boolean
         get() = activeSnapshot && isActiveProvider()
+
+    /**
+     * Requests animated sheet dismissal and queues [action] to run once after
+     * [androidx.compose.material3.SheetState.hide] finishes settling. Ignored if the sheet is
+     * not active, busy, or already dismissing. Any queued [action] is cleared if the sheet
+     * reopens mid-exit, closes via scrim tap or back press, or leaves composition.
+     */
+    fun requestDismissAndRun(action: () -> Unit) {
+        requestDismissThen(action)
+    }
 }
 
 /**
@@ -48,7 +76,8 @@ class ExpressiveModalBottomSheetScope internal constructor(
  *
  * Handles:
  * - Programmatic close (`visible` flipping `true -> false`) with animated `hide()`.
- * - Action-button close via [ExpressiveModalBottomSheetScope.requestDismiss] with double-dismiss protection.
+ * - Action-button close via [ExpressiveModalBottomSheetScope.requestDismiss] and
+ *   [ExpressiveModalBottomSheetScope.requestDismissAndRun] with double-dismiss protection.
  * - Mid-exit reopen (`visible` flipping back to `true` while hiding) by cancelling hide and calling `show()`.
  * - Busy guards via [dismissEnabled], while allowing programmatic close without leaving the sheet stuck open.
  * - System reduced motion via [LocalReducedMotion] for immediate settlement without broken state.
@@ -67,12 +96,20 @@ fun ExpressiveModalBottomSheet(
     var mounted by remember { mutableStateOf(visible) }
     var lastVisible by remember { mutableStateOf(visible) }
     var dismissRequested by remember { mutableStateOf(false) }
+    val pendingPostDismiss = remember { PendingPostDismissAction() }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            pendingPostDismiss.clear()
+        }
+    }
 
     if (visible != lastVisible) {
         lastVisible = visible
         if (visible) {
             mounted = true
             dismissRequested = false
+            pendingPostDismiss.clear()
         }
     }
 
@@ -112,6 +149,7 @@ fun ExpressiveModalBottomSheet(
             allowProgrammaticHide = false
             dismissNotified = false
             hiddenNotified = false
+            pendingPostDismiss.clear()
             if (wasHiding) {
                 wasHiding = false
                 sheetState.show()
@@ -138,6 +176,12 @@ fun ExpressiveModalBottomSheet(
             if (shouldNotifyHidden) {
                 hiddenNotified = true
             }
+            val postDismissAction = if (shouldNotifyDismiss && shouldNotifyHidden) {
+                pendingPostDismiss.take()
+            } else {
+                pendingPostDismiss.clear()
+                null
+            }
             mounted = false
             if (shouldNotifyDismiss) {
                 currentOnDismissRequest()
@@ -145,12 +189,23 @@ fun ExpressiveModalBottomSheet(
             if (shouldNotifyHidden) {
                 currentOnHidden?.invoke()
             }
+            postDismissAction?.invoke()
         }
     }
 
     val requestDismiss = remember {
         {
-            if (currentDismissEnabled && currentVisible && !dismissRequested && !hiddenNotified) {
+            if (mounted && currentDismissEnabled && currentVisible && !dismissRequested && !dismissNotified && !hiddenNotified) {
+                pendingPostDismiss.clear()
+                dismissRequested = true
+            }
+        }
+    }
+
+    val requestDismissThen: (() -> Unit) -> Unit = remember {
+        { action ->
+            if (mounted && currentDismissEnabled && currentVisible && !dismissRequested && !dismissNotified && !hiddenNotified) {
+                pendingPostDismiss.action = action
                 dismissRequested = true
             }
         }
@@ -159,6 +214,7 @@ fun ExpressiveModalBottomSheet(
     ModalBottomSheet(
         onDismissRequest = {
             if (!currentDismissEnabled) return@ModalBottomSheet
+            pendingPostDismiss.clear()
             val shouldNotifyDismiss = !dismissNotified
             if (shouldNotifyDismiss) {
                 dismissNotified = true
@@ -191,10 +247,14 @@ fun ExpressiveModalBottomSheet(
             shouldDismissOnClickOutside = dismissEnabled,
         ),
     ) {
-        val scope = remember(this, requestDismiss, isActive, isActiveProvider) {
+        BackHandler(enabled = dismissEnabled && dismissRequested) {
+            pendingPostDismiss.clear()
+        }
+        val scope = remember(this, requestDismiss, requestDismissThen, isActive, isActiveProvider) {
             ExpressiveModalBottomSheetScope(
                 columnScope = this,
                 requestDismiss = requestDismiss,
+                requestDismissThen = requestDismissThen,
                 activeSnapshot = isActive,
                 isActiveProvider = isActiveProvider,
             )

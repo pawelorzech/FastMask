@@ -110,6 +110,7 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.SiteLinkResolver
 import com.fastmask.domain.repository.WatchUndoSnapshot
 import com.fastmask.watch.WATCH_ACTIVITY_CHANNEL_ID
+import com.fastmask.ui.accessibility.politeBusyIndicator
 import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.common.ContentWidth
@@ -695,29 +696,28 @@ internal fun MaskedEmailDetailContent(
                                     )
                                 }
                             }
-                            if (moreActionsExpanded) {
-                                DetailOverflowMenu(
-                                    expanded = true,
-                                    onDismissRequest = { moreActionsExpanded = false },
-                                    isNotDeleted = isNotDeleted,
-                                    canRotate = canRotate,
-                                    canWatch = canWatch,
-                                    watching = uiState.isWatched && !uiState.isDemo,
-                                    onPresent = { presentedEmailId = email.id },
-                                    onShare = { onShareEmail(email.email) },
-                                    onRotate = onRotateClick,
-                                    onToggleWatch = {
-                                        haptic.performHapticFeedback(
-                                            if (uiState.isWatched) {
-                                                HapticFeedbackType.ToggleOff
-                                            } else {
-                                                HapticFeedbackType.ToggleOn
-                                            },
-                                        )
-                                        onToggleWatch()
-                                    },
-                                )
-                            }
+                            DetailOverflowMenu(
+                                expanded = moreActionsExpanded,
+                                onDismissRequest = { moreActionsExpanded = false },
+                                isNotDeleted = isNotDeleted,
+                                isDemo = uiState.isDemo,
+                                canRotate = canRotate,
+                                canWatch = canWatch,
+                                watching = uiState.isWatched && !uiState.isDemo,
+                                onPresent = { presentedEmailId = email.id },
+                                onShare = { onShareEmail(email.email) },
+                                onRotate = onRotateClick,
+                                onToggleWatch = {
+                                    haptic.performHapticFeedback(
+                                        if (uiState.isWatched) {
+                                            HapticFeedbackType.ToggleOff
+                                        } else {
+                                            HapticFeedbackType.ToggleOn
+                                        },
+                                    )
+                                    onToggleWatch()
+                                },
+                            )
                         }
                     }
                 },
@@ -756,7 +756,9 @@ internal fun MaskedEmailDetailContent(
             ) { mode ->
                 when (mode) {
                     DetailLoadMode.LOADING -> Box(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .politeBusyIndicator(stringResource(R.string.state_working)),
                         contentAlignment = Alignment.Center,
                     ) { LoadingIndicator() }
 
@@ -807,6 +809,7 @@ private fun DetailOverflowMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
     isNotDeleted: Boolean,
+    isDemo: Boolean,
     canRotate: Boolean,
     canWatch: Boolean,
     watching: Boolean,
@@ -847,11 +850,20 @@ private fun DetailOverflowMenu(
             )
             DropdownMenuItem(
                 text = {
-                    Text(
-                        stringResource(
-                            if (watching) R.string.action_stop_watching else R.string.action_watch,
-                        ),
-                    )
+                    Column {
+                        Text(
+                            stringResource(
+                                if (watching) R.string.action_stop_watching else R.string.action_watch,
+                            ),
+                        )
+                        if (isDemo) {
+                            Text(
+                                text = stringResource(R.string.watch_detail_demo_caption),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 },
                 enabled = canWatch,
                 leadingIcon = {
@@ -960,22 +972,11 @@ private fun DetailBody(
                 onDisable = onDisable,
             )
             AnimatedVisibility(
-                visible = isNotDeleted && (uiState.isDemo || uiState.isWatched),
+                visible = isNotDeleted && uiState.isWatched && !uiState.isDemo,
                 enter = fadeIn(motion.fastEffects) + expandVertically(motion.fastSpatialSize),
                 exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
             ) {
                 when {
-                    uiState.isDemo -> {
-                        Text(
-                            text = stringResource(R.string.watch_detail_demo_caption),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 2.dp),
-                        )
-                    }
                     !uiState.canPostWatchAlerts -> {
                         val pausedText = if (uiState.watchChannelMuted) {
                             stringResource(R.string.watch_detail_channel_muted_caption)
