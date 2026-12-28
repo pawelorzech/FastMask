@@ -123,8 +123,7 @@ private fun QuickAccessPinningBottomSheet(
     ) {
         val select: (() -> Unit) -> Unit = { perform ->
             if (isActive) {
-                onDismiss()
-                perform()
+                requestDismissAndRun(perform)
             }
         }
         QuickAccessPinningSheetContent(

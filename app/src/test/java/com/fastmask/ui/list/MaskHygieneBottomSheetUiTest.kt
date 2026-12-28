@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -51,6 +52,7 @@ import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeSwipeActionSetting
 import com.fastmask.testutil.FakeWatchedMasksRepository
 import com.fastmask.testutil.mask
+import com.fastmask.ui.components.expressive.LocalReducedMotion
 import com.fastmask.ui.theme.FastMaskTheme
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -1302,5 +1304,139 @@ class MaskHygieneBottomSheetUiTest {
         composeRule.onNodeWithTag("hygiene_bulk_disable").assertIsDisplayed().assertIsEnabled()
         composeRule.onNodeWithTag("hygiene_bulk_archive").assertIsDisplayed().assertIsEnabled()
         composeRule.onNodeWithTag("hygiene_bulk_delete").assertDoesNotExist()
+    }
+
+    @Test
+    fun clearingFinalMaskCrossfadesWhenMotionEnabledAndSnapsUnderReducedMotion() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val initialMask = mask(
+            "p1",
+            email = "pending@fastmail.com",
+            state = EmailState.PENDING,
+            forDomain = "pending.com",
+            createdAt = now.minusSeconds(10 * 86_400L),
+        )
+        var reducedMotion by mutableStateOf(false)
+        var report by mutableStateOf(MaskHygieneAnalyzer.analyze(listOf(initialMask), now))
+
+        composeRule.setContent {
+            FastMaskTheme {
+                CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
+                    MaskHygieneSheetContent(
+                        report = report,
+                        isBulkUpdating = false,
+                        isOffline = false,
+                        onOpenMask = {},
+                        onBulkDisable = {},
+                        onBulkArchive = {},
+                        onClose = {},
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_mask_list").assertIsDisplayed()
+        composeRule.onNodeWithTag("hygiene_empty_bucket").assertDoesNotExist()
+
+        try {
+            // With motion enabled, clearing the last mask keeps both list (fading out) and empty state (fading in)
+            // mounted on an intermediate animation frame before settling to empty.
+            composeRule.mainClock.autoAdvance = false
+            composeRule.runOnIdle {
+                report = MaskHygieneAnalyzer.analyze(emptyList(), now)
+                Snapshot.sendApplyNotifications()
+            }
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            composeRule.onNodeWithTag("hygiene_mask_list").assertExists()
+            composeRule.onNodeWithTag("hygiene_empty_bucket").assertExists()
+
+            composeRule.mainClock.autoAdvance = true
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("hygiene_mask_list").assertDoesNotExist()
+            composeRule.onNodeWithTag("hygiene_empty_bucket").assertIsDisplayed()
+
+            // Restore the mask and enable reduced motion: clearing the last mask switches immediately.
+            composeRule.runOnIdle {
+                reducedMotion = true
+                report = MaskHygieneAnalyzer.analyze(listOf(initialMask), now)
+            }
+            composeRule.waitForIdle()
+            composeRule.onNodeWithTag("hygiene_mask_list").assertIsDisplayed()
+
+            composeRule.mainClock.autoAdvance = false
+            composeRule.runOnIdle {
+                report = MaskHygieneAnalyzer.analyze(emptyList(), now)
+                Snapshot.sendApplyNotifications()
+            }
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            composeRule.onNodeWithTag("hygiene_mask_list").assertDoesNotExist()
+            composeRule.onNodeWithTag("hygiene_empty_bucket").assertIsDisplayed()
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun hygieneSheetRespectsReducedMotionForBucketSwitchItemUpdateAndFooterVisibility() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val p1 = mask("p1", email = "pending1@fastmail.com", state = EmailState.PENDING, forDomain = "one.com", createdAt = now.minusSeconds(10 * 86_400L))
+        val p2 = mask("p2", email = "pending2@fastmail.com", state = EmailState.PENDING, forDomain = "two.com", createdAt = now.minusSeconds(5 * 86_400L))
+        val d1 = mask("d1", email = "dormant@fastmail.com", state = EmailState.ENABLED, forDomain = "old.com", createdAt = now.minusSeconds(200 * 86_400L))
+        var report by mutableStateOf(MaskHygieneAnalyzer.analyze(listOf(p1, p2, d1), now))
+
+        composeRule.setContent {
+            FastMaskTheme {
+                CompositionLocalProvider(LocalReducedMotion provides true) {
+                    MaskHygieneSheetContent(
+                        report = report,
+                        isBulkUpdating = false,
+                        isOffline = false,
+                        onOpenMask = {},
+                        onBulkDisable = {},
+                        onBulkArchive = {},
+                        onClose = {},
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_row_p1").assertIsDisplayed()
+        composeRule.onNodeWithTag("hygiene_row_p2").assertIsDisplayed()
+        composeRule.onNodeWithTag("hygiene_bulk_bar").assertDoesNotExist()
+
+        try {
+            composeRule.mainClock.autoAdvance = false
+
+            // Footer visibility snaps in and out without intermediate exit frames under reduced motion.
+            composeRule.onNodeWithTag("hygiene_checkbox_p1").performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.onNodeWithTag("hygiene_bulk_bar").assertIsDisplayed()
+
+            composeRule.onNodeWithTag("hygiene_checkbox_p1").performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.onNodeWithTag("hygiene_bulk_bar").assertDoesNotExist()
+
+            // Removing one item from the list updates immediately without leaving a fading-out row behind.
+            composeRule.runOnIdle {
+                report = MaskHygieneAnalyzer.analyze(listOf(p2, d1), now)
+            }
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.onNodeWithTag("hygiene_row_p1").assertDoesNotExist()
+            composeRule.onNodeWithTag("hygiene_row_p2").assertIsDisplayed()
+
+            // Switching buckets settles immediately without keeping the previous bucket mounted.
+            composeRule.onNodeWithTag("hygiene_bucket_dormant").performClick()
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.mainClock.advanceTimeByFrame()
+            composeRule.onNodeWithTag("hygiene_row_p2").assertDoesNotExist()
+            composeRule.onNodeWithTag("hygiene_row_d1").assertIsDisplayed()
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
     }
 }

@@ -3,6 +3,8 @@ package com.fastmask.ui.components.expressive
 import android.content.Context
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialShapes
@@ -27,6 +29,9 @@ import com.fastmask.ui.theme.FastMaskTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -198,5 +203,58 @@ class MotionReducedUiTest {
 
         assertTrue(reducedState)
         composeRule.onNodeWithTag("live_morph").assertIsDisplayed()
+    }
+
+    @Test
+    fun expressiveMotionHelpersGateSpecsOnLocalReducedMotion() {
+        var reduced by mutableStateOf(false)
+        var listMotion: ExpressiveListItemMotion? = null
+        var bucketMotion: ExpressiveBucketMotion? = null
+        var verticalTransitions: ExpressiveVerticalVisibilityTransitions? = null
+
+        composeRule.setContent {
+            FastMaskTheme {
+                CompositionLocalProvider(LocalReducedMotion provides reduced) {
+                    listMotion = rememberExpressiveListItemMotion()
+                    bucketMotion = rememberExpressiveBucketMotion()
+                    verticalTransitions = rememberExpressiveVerticalVisibilityTransitions()
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Motion enabled: specs are populated and transitions are animated.
+        assertNotNull(listMotion?.fadeInSpec)
+        assertNotNull(listMotion?.placementSpec)
+        assertNotNull(listMotion?.fadeOutSpec)
+        assertFalse(bucketMotion!!.reducedMotion)
+        val animatedSlide = bucketMotion!!.slideTransform(direction = 1)
+        assertNotEquals(EnterTransition.None, animatedSlide.targetContentEnter)
+        assertNotEquals(ExitTransition.None, animatedSlide.initialContentExit)
+        assertNotNull(animatedSlide.sizeTransform)
+        val animatedCrossfade = bucketMotion!!.crossfadeTransform()
+        assertNotEquals(EnterTransition.None, animatedCrossfade.targetContentEnter)
+        assertNotEquals(ExitTransition.None, animatedCrossfade.initialContentExit)
+        assertNotEquals(EnterTransition.None, verticalTransitions?.enter)
+        assertNotEquals(ExitTransition.None, verticalTransitions?.exit)
+
+        // Reduced motion enabled: list specs become null and transitions snap immediately.
+        composeRule.runOnIdle { reduced = true }
+        composeRule.waitForIdle()
+
+        assertNull(listMotion?.fadeInSpec)
+        assertNull(listMotion?.placementSpec)
+        assertNull(listMotion?.fadeOutSpec)
+        assertTrue(bucketMotion!!.reducedMotion)
+        val reducedSlide = bucketMotion!!.slideTransform(direction = 1)
+        assertEquals(EnterTransition.None, reducedSlide.targetContentEnter)
+        assertEquals(ExitTransition.None, reducedSlide.initialContentExit)
+        assertNull(reducedSlide.sizeTransform)
+        val reducedCrossfade = bucketMotion!!.crossfadeTransform()
+        assertEquals(EnterTransition.None, reducedCrossfade.targetContentEnter)
+        assertEquals(ExitTransition.None, reducedCrossfade.initialContentExit)
+        assertNull(reducedCrossfade.sizeTransform)
+        assertEquals(EnterTransition.None, verticalTransitions?.enter)
+        assertEquals(ExitTransition.None, verticalTransitions?.exit)
     }
 }
