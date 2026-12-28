@@ -70,7 +70,7 @@ class LoginScreenGuideUiTest {
     }
 
     @Test
-    fun firstRunStartsWithCollapsedGuideSignInLabelAndNoBackButton() {
+    fun firstRunStartsWithExpandedGuideScopeCalloutSignInLabelAndNoBackButton() {
         renderContent(isModal = false)
 
         assertEquals("Sign in", str(R.string.login_button))
@@ -84,22 +84,27 @@ class LoginScreenGuideUiTest {
             .assertIsDisplayed()
             .assertIsEnabled()
 
-        // HowToCard is collapsed by default on initial load.
-        composeRule.onNodeWithText(str(R.string.login_instructions_step1)).assertDoesNotExist()
-        composeRule.onNodeWithText(str(R.string.login_try_demo)).performScrollTo().assertIsDisplayed()
-
-        // Expanding HowToCard reveals all five steps.
-        composeRule.onNodeWithText(str(R.string.login_instructions_title)).performScrollTo().performClick()
-        composeRule.waitForIdle()
+        // Inline Masked Email scope callout and HowToCard steps are visible by default without tapping.
+        composeRule.onAllNodesWithText(str(R.string.login_instructions_step4))
+            .assertCountEquals(2)
+            .onFirst()
+            .performScrollTo()
+            .assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.login_instructions_step1)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.login_instructions_step2)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.login_instructions_step3)).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText(str(R.string.login_instructions_step4)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.login_instructions_step5)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.login_try_demo)).performScrollTo().assertIsDisplayed()
+
+        // Collapsing HowToCard hides the numbered steps while keeping the inline scope callout visible.
+        composeRule.onNodeWithText(str(R.string.login_instructions_title)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(str(R.string.login_instructions_step1)).assertDoesNotExist()
+        composeRule.onNodeWithText(str(R.string.login_instructions_step4)).performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun modalModeShowsCloseButtonKeepsGuideCollapsedAndHidesDemo() {
+    fun modalModeShowsCloseButtonKeepsGuideCollapsedShowsScopeCalloutAndHidesDemo() {
         renderContent(isModal = true)
 
         composeRule.onNodeWithContentDescription(str(R.string.action_close)).assertIsDisplayed()
@@ -112,6 +117,8 @@ class LoginScreenGuideUiTest {
             .assertIsDisplayed()
             .assertIsEnabled()
 
+        // Inline scope callout stays visible next to promoted token settings even when HowToCard is collapsed.
+        composeRule.onNodeWithText(str(R.string.login_instructions_step4)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.login_instructions_step1)).assertDoesNotExist()
         composeRule.onNodeWithText(str(R.string.login_instructions_step3)).assertDoesNotExist()
         composeRule.onNodeWithText(str(R.string.login_try_demo)).assertDoesNotExist()
@@ -192,18 +199,32 @@ class LoginScreenGuideUiTest {
         }
         composeRule.waitForIdle()
 
-        // Starts collapsed by default.
-        composeRule.onNodeWithText(str(R.string.login_instructions_step1)).assertDoesNotExist()
+        // Starts expanded by default on non-modal first-run.
+        composeRule.onNodeWithText(str(R.string.login_instructions_step1)).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(str(R.string.login_open_token_settings)).performScrollTo().assertIsDisplayed()
 
-        // Expand HowToCard and verify expanded state survives restoration.
+        // Collapse HowToCard and verify collapsed state survives restoration.
         composeRule.onNodeWithText(str(R.string.login_instructions_title)).performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(str(R.string.login_instructions_step1)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.login_instructions_step1)).assertDoesNotExist()
 
         restorationTester.emulateSavedInstanceStateRestore()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(str(R.string.login_instructions_step1)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.login_instructions_step1)).assertDoesNotExist()
+    }
+
+    @Test
+    fun shapeWarningBannerKeepsSignInEnabled() {
+        renderContent(
+            uiState = LoginUiState(
+                token = "Tr0ub4dor&3",
+                warningRes = R.string.login_token_warning_shape,
+            ),
+            isModal = false,
+        )
+
+        composeRule.onNodeWithText(str(R.string.login_token_warning_shape)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(str(R.string.login_button)).performScrollTo().assertIsEnabled()
     }
 
     @Test

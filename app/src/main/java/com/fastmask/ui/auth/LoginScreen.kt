@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -179,7 +180,7 @@ internal fun LoginContent(
     isModal: Boolean = false,
     heldShare: ShareRequest? = null,
     onDismissHeldShare: () -> Unit = {},
-    initiallyExpanded: Boolean = false,
+    initiallyExpanded: Boolean = !isModal && uiState.token.isBlank(),
 ) {
     val haptic = LocalHapticFeedback.current
     val working = stringResource(R.string.state_working)
@@ -415,13 +416,35 @@ internal fun LoginContent(
             }
 
             SpringVisibility(visible = showPromotedTokenSettings) {
-                FilledTonalButton(
-                    onClick = onOpenTokenSettings,
-                    enabled = !uiState.isLoading,
-                    shapes = ButtonDefaults.shapes(),
+                Column(
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(stringResource(R.string.login_open_token_settings))
+                    FilledTonalButton(
+                        onClick = onOpenTokenSettings,
+                        enabled = !uiState.isLoading,
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.login_open_token_settings))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.login_instructions_step4),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
 
@@ -620,7 +643,7 @@ private fun LoginPreviewHost(
     state: LoginUiState,
     showToken: Boolean = false,
     isModal: Boolean = false,
-    initiallyExpanded: Boolean = false,
+    initiallyExpanded: Boolean = !isModal && state.token.isBlank(),
     settingsOpenFailed: Boolean = false,
     dark: Boolean = false,
 ) {
