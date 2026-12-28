@@ -1,7 +1,23 @@
 package com.fastmask.ui.components.expressive
 
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ProvidableCompositionLocal
+import androidx.compose.runtime.remember
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 
 /**
  * Live reduced-motion state provided at [com.fastmask.ui.theme.FastMaskTheme] from
@@ -17,3 +33,158 @@ val LocalReducedMotion: ProvidableCompositionLocal<Boolean> =
  */
 @Composable
 fun rememberMotionReduced(): Boolean = LocalReducedMotion.current
+
+/**
+ * Reduced-motion-aware specs for `LazyItemScope.animateItem`.
+ * All specs are `null` when reduced motion is active or animation is disabled.
+ */
+@Immutable
+data class ExpressiveListItemMotion(
+    val fadeInSpec: FiniteAnimationSpec<Float>?,
+    val placementSpec: FiniteAnimationSpec<IntOffset>?,
+    val fadeOutSpec: FiniteAnimationSpec<Float>?,
+)
+
+/**
+ * Derives `Modifier.animateItem` fade and placement specs from [MaterialTheme.motionScheme],
+ * returning `null` specs when [LocalReducedMotion] is `true` or [enabled] is `false`.
+ */
+@Composable
+fun rememberExpressiveListItemMotion(enabled: Boolean = true): ExpressiveListItemMotion {
+    val reducedMotion = LocalReducedMotion.current
+    if (!enabled || reducedMotion) {
+        return ExpressiveListItemMotion(
+            fadeInSpec = null,
+            placementSpec = null,
+            fadeOutSpec = null,
+        )
+    }
+    val motion = MaterialTheme.motionScheme
+    val spatial = motion.defaultSpatialSpec<IntOffset>()
+    val effects = motion.defaultEffectsSpec<Float>()
+    return remember(spatial, effects) {
+        ExpressiveListItemMotion(
+            fadeInSpec = effects,
+            placementSpec = spatial,
+            fadeOutSpec = effects,
+        )
+    }
+}
+
+/**
+ * Reduced-motion-aware [ContentTransform] factory for bucket switches and in-place crossfades.
+ */
+@Immutable
+class ExpressiveBucketMotion internal constructor(
+    val reducedMotion: Boolean,
+    private val enterEffects: FiniteAnimationSpec<Float>,
+    private val exitEffects: FiniteAnimationSpec<Float>,
+    private val enterSpatial: FiniteAnimationSpec<IntOffset>,
+    private val exitSpatial: FiniteAnimationSpec<IntOffset>,
+    private val sizeSpec: FiniteAnimationSpec<IntSize>,
+) {
+    /**
+     * Horizontal slide + fade transition for switching between ordered buckets.
+     * [direction] should be `1` for forward movement and `-1` for backward movement.
+     * Snaps immediately when [reducedMotion] is `true`.
+     */
+    fun slideTransform(direction: Int, slideFractionDivisor: Int = 10): ContentTransform {
+        if (reducedMotion) {
+            return ContentTransform(
+                targetContentEnter = EnterTransition.None,
+                initialContentExit = ExitTransition.None,
+                sizeTransform = null,
+            )
+        }
+        val enter = fadeIn(enterEffects) + slideInHorizontally(enterSpatial) { width ->
+            direction * (width / slideFractionDivisor)
+        }
+        val exit = fadeOut(exitEffects) + slideOutHorizontally(exitSpatial) { width ->
+            -direction * (width / slideFractionDivisor)
+        }
+        return ContentTransform(
+            targetContentEnter = enter,
+            initialContentExit = exit,
+            sizeTransform = SizeTransform(clip = false) { _, _ -> sizeSpec },
+        )
+    }
+
+    /**
+     * Crossfade transition for in-place content swaps such as list-to-empty states.
+     * Snaps immediately when [reducedMotion] is `true`.
+     */
+    fun crossfadeTransform(): ContentTransform {
+        if (reducedMotion) {
+            return ContentTransform(
+                targetContentEnter = EnterTransition.None,
+                initialContentExit = ExitTransition.None,
+                sizeTransform = null,
+            )
+        }
+        return ContentTransform(
+            targetContentEnter = fadeIn(enterEffects),
+            initialContentExit = fadeOut(exitEffects),
+            sizeTransform = SizeTransform(clip = false) { _, _ -> sizeSpec },
+        )
+    }
+}
+
+/**
+ * Derives bucket [ContentTransform] specs from [MaterialTheme.motionScheme],
+ * gated on [LocalReducedMotion].
+ */
+@Composable
+fun rememberExpressiveBucketMotion(): ExpressiveBucketMotion {
+    val reducedMotion = LocalReducedMotion.current
+    val motion = MaterialTheme.motionScheme
+    val enterEffects = motion.defaultEffectsSpec<Float>()
+    val exitEffects = motion.fastEffectsSpec<Float>()
+    val enterSpatial = motion.defaultSpatialSpec<IntOffset>()
+    val exitSpatial = motion.fastSpatialSpec<IntOffset>()
+    val sizeSpec = motion.defaultSpatialSpec<IntSize>()
+    return remember(reducedMotion, enterEffects, exitEffects, enterSpatial, exitSpatial, sizeSpec) {
+        ExpressiveBucketMotion(
+            reducedMotion = reducedMotion,
+            enterEffects = enterEffects,
+            exitEffects = exitEffects,
+            enterSpatial = enterSpatial,
+            exitSpatial = exitSpatial,
+            sizeSpec = sizeSpec,
+        )
+    }
+}
+
+/**
+ * Reduced-motion-aware vertical expand/shrink transitions for `AnimatedVisibility`.
+ */
+@Immutable
+data class ExpressiveVerticalVisibilityTransitions(
+    val enter: EnterTransition,
+    val exit: ExitTransition,
+)
+
+/**
+ * Derives vertical expand/shrink + fade transitions from [MaterialTheme.motionScheme],
+ * falling back to [EnterTransition.None] and [ExitTransition.None] when [LocalReducedMotion] is `true`.
+ */
+@Composable
+fun rememberExpressiveVerticalVisibilityTransitions(): ExpressiveVerticalVisibilityTransitions {
+    val reducedMotion = LocalReducedMotion.current
+    if (reducedMotion) {
+        return ExpressiveVerticalVisibilityTransitions(
+            enter = EnterTransition.None,
+            exit = ExitTransition.None,
+        )
+    }
+    val motion = MaterialTheme.motionScheme
+    val expandSpatial = motion.defaultSpatialSpec<IntSize>()
+    val shrinkSpatial = motion.fastSpatialSpec<IntSize>()
+    val enterEffects = motion.defaultEffectsSpec<Float>()
+    val exitEffects = motion.fastEffectsSpec<Float>()
+    return remember(expandSpatial, shrinkSpatial, enterEffects, exitEffects) {
+        ExpressiveVerticalVisibilityTransitions(
+            enter = expandVertically(expandSpatial) + fadeIn(enterEffects),
+            exit = shrinkVertically(shrinkSpatial) + fadeOut(exitEffects),
+        )
+    }
+}

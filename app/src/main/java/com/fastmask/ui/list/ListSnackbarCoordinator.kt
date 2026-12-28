@@ -720,15 +720,16 @@ internal fun rememberListSnackbarCoordinator(
             showingQuickAccess -> quickAccessAction
             else -> null
         }
-        var stayedResumed = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+        // STARTED, not RESUMED: coming back from Create, this effect starts while the
+        // destination is still transitioning and resumes only when the transition ends.
+        var stayedForeground = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         val lifecycleObserver = if (showingQuickAccess) {
-            LifecycleEventObserver { source, event ->
+            LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_PAUSE ||
                     event == Lifecycle.Event.ON_STOP ||
-                    event == Lifecycle.Event.ON_DESTROY ||
-                    !source.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+                    event == Lifecycle.Event.ON_DESTROY
                 ) {
-                    stayedResumed = false
+                    stayedForeground = false
                 }
             }.also { lifecycleOwner.lifecycle.addObserver(it) }
         } else {
@@ -769,7 +770,7 @@ internal fun rememberListSnackbarCoordinator(
                     currentOnNavigateToQuickAccess()
                 }
             }
-        } else if (showingQuickAccess && stayedResumed) {
+        } else if (showingQuickAccess && stayedForeground) {
             guardAnnouncementAction(pending) {
                 viewModel.recordQuickAccessPromptForegroundImpression()
             }

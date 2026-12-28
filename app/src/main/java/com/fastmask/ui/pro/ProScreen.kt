@@ -90,6 +90,7 @@ import com.fastmask.ui.common.readableWidth
 import com.fastmask.domain.model.ProFeature
 import com.fastmask.domain.model.ProStatus
 import com.fastmask.domain.repository.ProProduct
+import com.fastmask.ui.accessibility.politeBusyIndicator
 import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.core.platform.openExternalIntent
 import com.fastmask.ui.components.expressive.SegmentedGroup
@@ -327,7 +328,8 @@ internal fun ProContent(
                         PurchaseArea.LOADING -> Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(ButtonDefaults.LargeContainerHeight),
+                                .height(ButtonDefaults.LargeContainerHeight)
+                                .politeBusyIndicator(stringResource(R.string.state_working)),
                             contentAlignment = Alignment.Center,
                         ) {
                             ContainedLoadingIndicator()

@@ -44,6 +44,7 @@ object MoreApps {
         ),
         MoreApp("BiteNote", "eu.bitenote.app", R.string.more_apps_tagline_bitenote, R.drawable.maker_bitenote),
         MoreApp("Seam", "com.pawelorzech.seam", R.string.more_apps_tagline_seam, R.drawable.maker_seam),
+        MoreApp("Sumac", "com.pawelorzech.sumac", R.string.more_apps_tagline_sumac, R.drawable.maker_sumac),
     )
 
     fun otherThan(ownPackageId: String): List<MoreApp> =

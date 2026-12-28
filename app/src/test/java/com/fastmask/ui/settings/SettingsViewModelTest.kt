@@ -406,6 +406,19 @@ class SettingsViewModelTest {
         assertEquals(2, sessions.signOuts)
     }
 
+    @Test
+    fun `exiting demo mode from settings navigates to sign-in without signing out`() = runTest {
+        val sessions = FakeSessionRepository(initial = Session.DEMO)
+        val vm = viewModel(sessions)
+
+        vm.onAction(SettingsAction.ExitDemoMode)
+        advanceUntilIdle()
+
+        assertEquals(SettingsEvent.GoToSignIn, vm.events.first())
+        assertEquals(0, sessions.signOutCalls)
+        assertEquals(Session.DEMO, sessions.session.value)
+    }
+
     // --- Crash reporting (opt-out) ---
 
     @Test

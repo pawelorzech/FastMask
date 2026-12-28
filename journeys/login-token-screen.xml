@@ -1,6 +1,6 @@
 <journey name="Sign-in screen handles the API token">
   <description>
-    The first-run sign-in screen. The token field hides its value by default and can reveal it, and the instructions expand on tap. No token is submitted and nothing is sent to Fastmail.
+    The first-run sign-in screen. The token field hides its value by default and can reveal it, the instructions start open and collapse on tap. No token is submitted and nothing is sent to Fastmail.
   </description>
   <actions>
     <action>Verify that the heading "A quiet place for masked mail." is visible</action>
@@ -12,8 +12,8 @@
     <action>Tap the eye icon labelled "Show token"</action>
     <action>Verify that the value "abcd-not-a-token" is now readable and the icon is labelled "Hide token"</action>
     <action>Press the system Back key to close the on-screen keyboard</action>
-    <action>Verify that the numbered instructions are collapsed</action>
+    <action>Scroll down if needed and verify that numbered instructions mentioning Fastmail settings and the "Masked Email" scope are visible</action>
     <action>Tap "How to get your API token"</action>
-    <action>Verify that numbered instructions mentioning Fastmail settings and the "Masked Email" scope are visible</action>
+    <action>Verify that the numbered instructions are collapsed</action>
   </actions>
 </journey>

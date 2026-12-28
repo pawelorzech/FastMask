@@ -221,6 +221,72 @@ class MaskRowPerformanceTest {
     }
 
     @Test
+    fun secondaryClickContextMenuDismissesAfterActionWithoutOverflowButton() {
+        val email = mask("1", "quiet.harbor942@fastmail.com", lastActivitySec = 1_750_000_000L)
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = 1_750_000_000L,
+                    highlighted = false,
+                    onOpen = {},
+                    onCopy = { true },
+                    modifier = Modifier.testTag("mask_row_secondary_only"),
+                )
+            }
+        }
+
+        val copyEmailMenuItem = string(R.string.email_detail_copy_email)
+        composeRule.onNodeWithContentDescription(string(R.string.list_more_actions)).assertDoesNotExist()
+        composeRule.onNodeWithText(copyEmailMenuItem).assertDoesNotExist()
+
+        composeRule.onNodeWithTag("mask_row_secondary_only").performMouseInput {
+            press(MouseButton.Secondary)
+            release(MouseButton.Secondary)
+        }
+        composeRule.onNodeWithText(copyEmailMenuItem).assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(copyEmailMenuItem).assertDoesNotExist()
+    }
+
+    @Test
+    fun enteringSelectionModeResetsOpenContextMenuSoItDoesNotReopenOnExit() {
+        val email = mask("1", "quiet.harbor942@fastmail.com", lastActivitySec = 1_750_000_000L)
+        var selectionMode by mutableStateOf(false)
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = 1_750_000_000L,
+                    highlighted = false,
+                    selectionMode = selectionMode,
+                    onOpen = {},
+                    onCopy = { true },
+                    onToggleState = {},
+                    onRequestArchive = {},
+                )
+            }
+        }
+
+        val copyEmailMenuItem = string(R.string.email_detail_copy_email)
+        composeRule.onNodeWithContentDescription(string(R.string.list_more_actions)).performClick()
+        composeRule.onNodeWithText(copyEmailMenuItem).assertIsDisplayed()
+
+        selectionMode = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(copyEmailMenuItem).assertDoesNotExist()
+
+        selectionMode = false
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(copyEmailMenuItem).assertDoesNotExist()
+    }
+
+    @Test
     fun onSecondaryClickUsesLatestCallbackAfterRecomposition() {
         var version by mutableStateOf(1)
         val invokedVersions = mutableListOf<Int>()

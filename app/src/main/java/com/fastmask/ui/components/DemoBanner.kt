@@ -29,17 +29,12 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.fastmask.R
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.model.Session
 import com.fastmask.ui.theme.FastMaskTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
-import com.fastmask.core.QuietWriteFailure
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @Composable
@@ -49,19 +44,15 @@ fun DemoBanner(
     viewModel: DemoBannerViewModel = hiltViewModel(),
 ) {
     val session by viewModel.session.collectAsStateWithLifecycle()
-    val exiting by viewModel.exitInFlight.collectAsStateWithLifecycle()
     if (!session.isDemo) return
 
     val haptic = LocalHapticFeedback.current
     DemoBannerContent(
         onSignInClick = {
             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-            viewModel.exitDemoMode {
-                onSignInClick()
-            }
+            viewModel.exitDemoMode(onSignInClick)
         },
         modifier = modifier,
-        enabled = !exiting,
     )
 }
 
@@ -143,21 +134,9 @@ class DemoBannerViewModel @Inject constructor(
 
     val session: StateFlow<Session> = sessionRepository.session
 
-    /** Observable so the banner's button is disabled while the sign-out runs. */
-    private val _exitInFlight = MutableStateFlow(false)
-    val exitInFlight: StateFlow<Boolean> = _exitInFlight.asStateFlow()
-
     fun exitDemoMode(onDone: () -> Unit) {
-        // compareAndSet: two taps in one frame cannot both pass.
-        if (!_exitInFlight.compareAndSet(false, true)) return
-        viewModelScope.launch(QuietWriteFailure) {
-            try {
-                sessionRepository.signOut()
-                onDone()
-            } finally {
-                _exitInFlight.value = false
-            }
-        }
+        if (!session.value.isDemo) return
+        onDone()
     }
 }
 

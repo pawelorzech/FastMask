@@ -234,6 +234,11 @@ internal fun MaskRow(
         MaterialTheme.colorScheme.surfaceContainer
     }
     var contextMenuExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(selectionMode) {
+        if (selectionMode) {
+            contextMenuExpanded = false
+        }
+    }
     // The copy button says "done": a check for a moment after a copy that the clipboard accepted.
     var justCopied by remember { mutableStateOf(false) }
     LaunchedEffect(justCopied) {
@@ -503,28 +508,26 @@ internal fun MaskRow(
                                     )
                                 }
                             }
-                            if (contextMenuExpanded) {
-                                MaskRowContextMenu(
-                                    expanded = true,
-                                    onDismissRequest = { contextMenuExpanded = false },
-                                    email = email,
-                                    isPinned = effectivePinned,
-                                    isPending = isPending,
-                                    openDetailsLabel = openDetailsLabel,
-                                    onOpen = onOpen,
-                                    selectLabel = selectLabel,
-                                    onSelect = onLongClick,
-                                    onCopy = onCopy,
-                                    presentActionLabel = presentActionLabel,
-                                    onPresent = onPresent,
-                                    pinActionLabel = pinActionLabel,
-                                    onTogglePin = onTogglePin,
-                                    toggleActionLabel = toggleActionLabel,
-                                    onToggleState = onToggleState,
-                                    archiveActionLabel = archiveActionLabel,
-                                    onRequestArchive = onRequestArchive,
-                                )
-                            }
+                            MaskRowContextMenu(
+                                expanded = contextMenuExpanded,
+                                onDismissRequest = { contextMenuExpanded = false },
+                                email = email,
+                                isPinned = effectivePinned,
+                                isPending = isPending,
+                                openDetailsLabel = openDetailsLabel,
+                                onOpen = onOpen,
+                                selectLabel = selectLabel,
+                                onSelect = onLongClick,
+                                onCopy = onCopy,
+                                presentActionLabel = presentActionLabel,
+                                onPresent = onPresent,
+                                pinActionLabel = pinActionLabel,
+                                onTogglePin = onTogglePin,
+                                toggleActionLabel = toggleActionLabel,
+                                onToggleState = onToggleState,
+                                archiveActionLabel = archiveActionLabel,
+                                onRequestArchive = onRequestArchive,
+                            )
                         }
                     }
                 }
@@ -569,9 +572,9 @@ internal fun MaskRow(
         },
     )
 
-    if (!selectionMode && !showOverflowMenu && contextMenuExpanded) {
+    if (!selectionMode && !showOverflowMenu) {
         MaskRowContextMenu(
-            expanded = true,
+            expanded = contextMenuExpanded,
             onDismissRequest = { contextMenuExpanded = false },
             email = email,
             isPinned = effectivePinned,

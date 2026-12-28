@@ -315,6 +315,50 @@ class QuickAccessPromptAndTipCardUiTest {
     }
 
     @Test
+    fun snackbarStartedMidTransitionStillCountsAsForegroundImpression() {
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val email = "transition@fastmail.com"
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("1", email = email, createdAt = Instant.now())),
+        )
+        val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
+        var pendingResult by mutableStateOf<ListResult?>(boundCreated(email, sessionRepo))
+        // A destination popped back to is only STARTED until the transition ends.
+        val testLifecycleOwner = object : LifecycleOwner {
+            val registry = LifecycleRegistry(this).apply {
+                currentState = Lifecycle.State.STARTED
+            }
+            override val lifecycle: Lifecycle get() = registry
+        }
+
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides testLifecycleOwner) {
+                FastMaskTheme {
+                    MaskedEmailListScreen(
+                        onNavigateToCreate = {},
+                        onNavigateToDetail = {},
+                        onNavigateToSettings = {},
+                        onSignInFromBanner = {},
+                        onReauthenticate = {},
+                        pendingResult = pendingResult,
+                        onResultConsumed = { pendingResult = null },
+                        viewModel = viewModel,
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText(appContext.getString(R.string.list_quick_access_action)).assertIsDisplayed()
+        composeRule.runOnUiThread {
+            testLifecycleOwner.registry.currentState = Lifecycle.State.RESUMED
+        }
+        composeRule.mainClock.advanceTimeBy(11_000L)
+        composeRule.waitForIdle()
+
+        assertEquals(1, sessionRepo.accountOnboarding.value.quickAccessPromptImpressions)
+    }
+
+    @Test
     fun demoSessionNeverShowsQuickAccessSnackbarActionOrWorkflowTipCard() {
         val sessionRepo = FakeSessionRepository(initial = Session.DEMO)
         val email = "demo.mask@fastmail.com"
