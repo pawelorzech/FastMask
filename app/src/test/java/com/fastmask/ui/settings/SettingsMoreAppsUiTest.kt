@@ -78,7 +78,7 @@ class SettingsMoreAppsUiTest {
             }
         }
 
-        assertEquals(13, apps.size)
+        assertEquals(14, apps.size)
         composeRule.onNodeWithText(apps.first().name).assertIsDisplayed().performClick()
         composeRule.onNodeWithText(apps.last().name).performScrollTo().assertIsDisplayed().performClick()
         assertEquals(listOf(apps.first(), apps.last()), clicked)
