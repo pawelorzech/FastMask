@@ -1,7 +1,7 @@
 [versions]
 agp = "9.5.3"
 kotlin = "2.2.20"
-ksp = "2.3.13"
+ksp = "2.3.16"
 hilt = "2.60.1"
 googleServices = "4.6.0"
 crashlytics = "3.0.8"
