@@ -11,12 +11,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedback
@@ -471,7 +474,7 @@ class MaskListSwipeUiTest {
     }
 
     @Test
-    fun swipeToggleSpringSettlesBeforeInvokingAction() {
+    fun swipeToggleDispatchesImmediatelyWhileSpringSettling() {
         val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
         val viewModel = createViewModel(repo)
         setListContent(viewModel, reducedMotion = false)
@@ -486,24 +489,31 @@ class MaskListSwipeUiTest {
             composeRule.onNodeWithText("m1@fastmail.com").performTouchInput { swipeRight() }
 
             var peakLeft = initialLeft
-            var observedMidReturnBeforeInvoke = false
+            var dispatchedWhileDisplaced = false
+            var observedMidSpringReturn = false
             repeat(80) {
                 composeRule.mainClock.advanceTimeBy(16L)
                 val currentLeft = composeRule.onNodeWithText("m1@fastmail.com").fetchSemanticsNode().boundsInRoot.left
+                if (repo.updateCalls == 1 && currentLeft > initialLeft + 1f) {
+                    dispatchedWhileDisplaced = true
+                }
                 if (currentLeft > peakLeft) {
                     peakLeft = currentLeft
                 } else if (
                     peakLeft > initialLeft + 10f &&
                     currentLeft < peakLeft - 1f &&
-                    currentLeft > initialLeft + 1f &&
-                    repo.updateCalls == 0
+                    currentLeft > initialLeft + 1f
                 ) {
-                    observedMidReturnBeforeInvoke = true
+                    observedMidSpringReturn = true
                 }
             }
             assertTrue(
-                "Expected row to spring-return over multiple frames before invoking TOGGLE_STATE (peakLeft=$peakLeft, initialLeft=$initialLeft)",
-                observedMidReturnBeforeInvoke,
+                "Expected TOGGLE_STATE to dispatch immediately on commit while row is still displaced",
+                dispatchedWhileDisplaced,
+            )
+            assertTrue(
+                "Expected row to spring-return over multiple frames (peakLeft=$peakLeft, initialLeft=$initialLeft)",
+                observedMidSpringReturn,
             )
         } finally {
             composeRule.mainClock.autoAdvance = true
@@ -519,6 +529,376 @@ class MaskListSwipeUiTest {
             "Expected row settled back at initialLeft=$initialLeft but was $settledLeft",
             abs(settledLeft - initialLeft) <= 1f,
         )
+    }
+
+    @Test
+    fun manualClockCommitThenDisposeMidSpringStillDispatchesToggleAndPinOnce() {
+        var showRow by mutableStateOf(true)
+        var toggleCalls = 0
+        var pinCalls = 0
+        val email = mask("m1", state = EmailState.ENABLED)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                CompositionLocalProvider(LocalReducedMotion provides false) {
+                    if (showRow) {
+                        SwipeableMaskRow(
+                            email = email,
+                            index = 0,
+                            count = 1,
+                            selectionMode = false,
+                            isPinned = false,
+                            swipeStartToEnd = SwipeAction.TOGGLE_STATE,
+                            swipeEndToStart = SwipeAction.PIN_UNPIN,
+                            onTogglePin = { pinCalls++ },
+                            onToggleState = { toggleCalls++ },
+                            onRequestArchive = null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(72.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(72.dp)
+                                    .testTag("dispose_row_content"),
+                            ) {
+                                Text(email.email)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val initialLeft = composeRule.onNodeWithTag("dispose_row_content").fetchSemanticsNode().boundsInRoot.left
+
+        // Commit TOGGLE_STATE then immediately dispose the row while still mid-spring.
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.onNodeWithTag("dispose_row_content").performTouchInput { swipeRight() }
+
+            var disposedMidSpring = false
+            repeat(60) {
+                composeRule.mainClock.advanceTimeBy(16L)
+                if (!disposedMidSpring && toggleCalls == 1) {
+                    val currentLeft = composeRule.onNodeWithTag("dispose_row_content").fetchSemanticsNode().boundsInRoot.left
+                    assertTrue(
+                        "Expected row to still be displaced mid-spring when disposed (currentLeft=$currentLeft, initialLeft=$initialLeft)",
+                        currentLeft > initialLeft + 1f,
+                    )
+                    showRow = false
+                    Snapshot.sendApplyNotifications()
+                    composeRule.mainClock.advanceTimeByFrame()
+                    disposedMidSpring = true
+                    return@repeat
+                }
+            }
+            assertTrue("Expected TOGGLE_STATE to commit and dispose mid-spring", disposedMidSpring)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+        composeRule.waitForIdle()
+        assertEquals("TOGGLE_STATE must fire exactly once even when disposed mid-spring", 1, toggleCalls)
+        assertEquals(0, pinCalls)
+
+        // Re-mount row and repeat for PIN_UNPIN (swipeLeft -> dispose mid-spring).
+        showRow = true
+        composeRule.waitForIdle()
+
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.onNodeWithTag("dispose_row_content").performTouchInput { swipeLeft() }
+
+            var disposedMidSpring = false
+            repeat(60) {
+                composeRule.mainClock.advanceTimeBy(16L)
+                if (!disposedMidSpring && pinCalls == 1) {
+                    val currentLeft = composeRule.onNodeWithTag("dispose_row_content").fetchSemanticsNode().boundsInRoot.left
+                    assertTrue(
+                        "Expected row to still be displaced left mid-spring when disposed (currentLeft=$currentLeft, initialLeft=$initialLeft)",
+                        currentLeft < initialLeft - 1f,
+                    )
+                    showRow = false
+                    Snapshot.sendApplyNotifications()
+                    composeRule.mainClock.advanceTimeByFrame()
+                    disposedMidSpring = true
+                    return@repeat
+                }
+            }
+            assertTrue("Expected PIN_UNPIN to commit and dispose mid-spring", disposedMidSpring)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+        composeRule.waitForIdle()
+        assertEquals("PIN_UNPIN must fire exactly once even when disposed mid-spring", 1, pinCalls)
+        assertEquals(1, toggleCalls)
+    }
+
+    @Test
+    fun restoringRowMidResetWithSaveableStateHolderDoesNotRefireCallback() {
+        var showRow by mutableStateOf(true)
+        var copyCalls = 0
+        var toggleCalls = 0
+        val email = mask("m1", state = EmailState.ENABLED)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                CompositionLocalProvider(LocalReducedMotion provides false) {
+                    val stateHolder = rememberSaveableStateHolder()
+                    if (showRow) {
+                        stateHolder.SaveableStateProvider(key = email.id) {
+                            SwipeableMaskRow(
+                                email = email,
+                                index = 0,
+                                count = 1,
+                                selectionMode = false,
+                                isPinned = false,
+                                swipeStartToEnd = SwipeAction.COPY,
+                                swipeEndToStart = SwipeAction.TOGGLE_STATE,
+                                onCopy = {
+                                    copyCalls++
+                                    true
+                                },
+                                onTogglePin = null,
+                                onToggleState = { toggleCalls++ },
+                                onRequestArchive = null,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(72.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(72.dp)
+                                        .testTag("restore_row_content"),
+                                ) {
+                                    Text(email.email)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val initialLeft = composeRule.onNodeWithTag("restore_row_content").fetchSemanticsNode().boundsInRoot.left
+
+        // Commit COPY, dispose mid-reset while displaced, then restore under the same SaveableStateProvider key.
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.onNodeWithTag("restore_row_content").performTouchInput { swipeRight() }
+
+            var disposedMidReset = false
+            repeat(60) {
+                composeRule.mainClock.advanceTimeBy(16L)
+                if (!disposedMidReset && copyCalls == 1) {
+                    val currentLeft = composeRule.onNodeWithTag("restore_row_content").fetchSemanticsNode().boundsInRoot.left
+                    assertTrue(
+                        "Expected COPY row to be displaced mid-reset before disposal",
+                        currentLeft > initialLeft + 1f,
+                    )
+                    showRow = false
+                    Snapshot.sendApplyNotifications()
+                    composeRule.mainClock.advanceTimeByFrame()
+                    disposedMidReset = true
+                    return@repeat
+                }
+            }
+            assertTrue("Expected COPY to commit and dispose mid-reset", disposedMidReset)
+
+            showRow = true
+            Snapshot.sendApplyNotifications()
+            composeRule.mainClock.advanceTimeByFrame()
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+        composeRule.waitForIdle()
+
+        assertEquals("Restoring row mid-reset must not re-fire COPY", 1, copyCalls)
+        val restoredCopyLeft = composeRule.onNodeWithTag("restore_row_content").fetchSemanticsNode().boundsInRoot.left
+        assertTrue(
+            "Restored row must start settled at initialLeft=$initialLeft but was $restoredCopyLeft",
+            abs(restoredCopyLeft - initialLeft) <= 1f,
+        )
+
+        // Repeat for TOGGLE_STATE (swipeLeft -> dispose mid-reset -> restore under same saveable key).
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.onNodeWithTag("restore_row_content").performTouchInput { swipeLeft() }
+
+            var disposedMidReset = false
+            repeat(60) {
+                composeRule.mainClock.advanceTimeBy(16L)
+                if (!disposedMidReset && toggleCalls == 1) {
+                    val currentLeft = composeRule.onNodeWithTag("restore_row_content").fetchSemanticsNode().boundsInRoot.left
+                    assertTrue(
+                        "Expected TOGGLE_STATE row to be displaced left mid-reset before disposal",
+                        currentLeft < initialLeft - 1f,
+                    )
+                    showRow = false
+                    Snapshot.sendApplyNotifications()
+                    composeRule.mainClock.advanceTimeByFrame()
+                    disposedMidReset = true
+                    return@repeat
+                }
+            }
+            assertTrue("Expected TOGGLE_STATE to commit and dispose mid-reset", disposedMidReset)
+
+            showRow = true
+            Snapshot.sendApplyNotifications()
+            composeRule.mainClock.advanceTimeByFrame()
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+        composeRule.waitForIdle()
+
+        assertEquals("Restoring row mid-reset must not re-fire TOGGLE_STATE", 1, toggleCalls)
+        assertEquals(1, copyCalls)
+        val restoredToggleLeft = composeRule.onNodeWithTag("restore_row_content").fetchSemanticsNode().boundsInRoot.left
+        assertTrue(
+            "Restored row must start settled at initialLeft=$initialLeft but was $restoredToggleLeft",
+            abs(restoredToggleLeft - initialLeft) <= 1f,
+        )
+    }
+
+    @Test
+    fun pendingFlipWhileDisplacedSettlesRowWithoutStickingOrFiring() {
+        var isPending by mutableStateOf(false)
+        var toggleCalls = 0
+        val email = mask("m1", state = EmailState.ENABLED)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                CompositionLocalProvider(LocalReducedMotion provides false) {
+                    SwipeableMaskRow(
+                        email = email,
+                        index = 0,
+                        count = 1,
+                        selectionMode = false,
+                        isPinned = false,
+                        isPending = isPending,
+                        swipeStartToEnd = SwipeAction.TOGGLE_STATE,
+                        swipeEndToStart = SwipeAction.NONE,
+                        onTogglePin = null,
+                        onToggleState = { toggleCalls++ },
+                        onRequestArchive = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(72.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(72.dp)
+                                .testTag("pending_row_content"),
+                        ) {
+                            Text(email.email)
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val initialLeft = composeRule.onNodeWithTag("pending_row_content").fetchSemanticsNode().boundsInRoot.left
+
+        composeRule.mainClock.autoAdvance = false
+        try {
+            // Drag well past threshold, then flip isPending=true before release/commit completes.
+            composeRule.onNodeWithTag("pending_row_content").performTouchInput {
+                down(Offset(24f, centerY))
+                advanceEventTime(16L)
+                moveBy(Offset(width * 0.25f, 0f))
+                advanceEventTime(16L)
+                moveBy(Offset(width * 0.55f, 0f))
+                advanceEventTime(16L)
+            }
+            composeRule.mainClock.advanceTimeByFrame()
+            val draggedLeft = composeRule.onNodeWithTag("pending_row_content").fetchSemanticsNode().boundsInRoot.left
+            assertTrue(
+                "Expected row to be displaced during drag (draggedLeft=$draggedLeft, initialLeft=$initialLeft)",
+                draggedLeft > initialLeft + 10f,
+            )
+
+            isPending = true
+            Snapshot.sendApplyNotifications()
+            composeRule.onNodeWithTag("pending_row_content").performTouchInput { up() }
+            repeat(30) {
+                composeRule.mainClock.advanceTimeBy(16L)
+            }
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+        composeRule.waitForIdle()
+
+        assertEquals("Pending row must not fire swipe callback", 0, toggleCalls)
+        val settledLeft = composeRule.onNodeWithTag("pending_row_content").fetchSemanticsNode().boundsInRoot.left
+        assertTrue(
+            "Expected pending flip to settle row back to initialLeft=$initialLeft instead of sticking at $settledLeft",
+            abs(settledLeft - initialLeft) <= 1f,
+        )
+    }
+
+    @Test
+    fun commitTriggeredPendingTransitionStillSpringSettlesRowAndFiresOnce() {
+        val gate = CompletableDeferred<Unit>()
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        repo.beforeUpdate = { gate.await() }
+        val viewModel = createViewModel(repo)
+        setListContent(viewModel, reducedMotion = false)
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.emails.size == 1 }
+        composeRule.waitForIdle()
+
+        val initialLeft = composeRule.onNodeWithText("m1@fastmail.com").fetchSemanticsNode().boundsInRoot.left
+
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.onNodeWithText("m1@fastmail.com").performTouchInput { swipeRight() }
+
+            var peakLeft = initialLeft
+            var observedSpringReturnWhilePending = false
+            repeat(80) {
+                composeRule.mainClock.advanceTimeBy(16L)
+                val currentLeft = composeRule.onNodeWithText("m1@fastmail.com").fetchSemanticsNode().boundsInRoot.left
+                val isPending = "m1" in viewModel.uiState.value.pendingMutationIds
+                if (currentLeft > peakLeft) {
+                    peakLeft = currentLeft
+                } else if (
+                    isPending &&
+                    peakLeft > initialLeft + 10f &&
+                    currentLeft < peakLeft - 1f &&
+                    currentLeft > initialLeft + 1f
+                ) {
+                    observedSpringReturnWhilePending = true
+                }
+            }
+            assertTrue(
+                "Expected row to spring-return smoothly even after TOGGLE_STATE flips isPending=true",
+                observedSpringReturnWhilePending,
+            )
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+        composeRule.waitForIdle()
+
+        assertTrue("m1" in viewModel.uiState.value.pendingMutationIds)
+        composeRule.onNodeWithTag("mask_row_pending_m1", useUnmergedTree = true).assertIsDisplayed()
+        val settledLeft = composeRule.onNodeWithText("m1@fastmail.com").fetchSemanticsNode().boundsInRoot.left
+        assertTrue(
+            "Expected pending row settled at initialLeft=$initialLeft but was $settledLeft",
+            abs(settledLeft - initialLeft) <= 1f,
+        )
+        assertEquals(1, repo.updateCalls)
+
+        gate.complete(Unit)
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.pendingMutationIds.isEmpty() }
+        composeRule.waitForIdle()
+        assertEquals(1, repo.updateCalls)
+        assertEquals(EmailState.DISABLED, repo.emails.first().state)
     }
 
     @Test

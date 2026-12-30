@@ -18,9 +18,10 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxDefaults
+import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +45,7 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.ui.components.expressive.segmentedShape
 import com.fastmask.ui.theme.LocalReducedMotion
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 internal const val SWIPE_THRESHOLD_ICON_SCALE = 1.18f
@@ -72,9 +74,20 @@ internal fun SwipeableMaskRow(
     val haptic = LocalHapticFeedback.current
     val reducedMotion = LocalReducedMotion.current
     val scope = rememberCoroutineScope()
-    val dismissState = rememberSwipeToDismissBoxState()
-    var thresholdHapticFired by remember { mutableStateOf(false) }
-    var isSettling by remember { mutableStateOf(false) }
+    // Ephemeral swipe state: never persist a dismissed anchor across disposal/restoration
+    // (SaveableStateHolder / LazyColumn recycling / filter or section changes) so a restored row
+    // always starts Settled and cannot re-fire onDismiss.
+    val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
+    val dismissState = remember(email.id, positionalThreshold) {
+        SwipeToDismissBoxState(
+            initialValue = SwipeToDismissBoxValue.Settled,
+            positionalThreshold = positionalThreshold,
+        )
+    }
+    var thresholdHapticFired by remember(email.id) { mutableStateOf(false) }
+    var isSettling by remember(email.id) { mutableStateOf(false) }
+    var settlingDirection by remember(email.id) { mutableStateOf(SwipeToDismissBoxValue.Settled) }
+    var settlingAction by remember(email.id) { mutableStateOf<SwipeAction?>(null) }
 
     LaunchedEffect(dismissState.targetValue) {
         val target = dismissState.targetValue
@@ -88,94 +101,95 @@ internal fun SwipeableMaskRow(
         }
     }
 
+    // If swiping becomes disallowed (e.g. an external mutation flips isPending=true or selection
+    // mode starts) while the row is displaced/dismissed and not running our own settle animation,
+    // snap it back to Settled so it cannot remain stuck off-axis.
+    LaunchedEffect(swipeAllowed, isSettling) {
+        if (!swipeAllowed && !isSettling) {
+            val needsSettle =
+                dismissState.currentValue != SwipeToDismissBoxValue.Settled ||
+                    dismissState.targetValue != SwipeToDismissBoxValue.Settled ||
+                    dismissState.settledValue != SwipeToDismissBoxValue.Settled ||
+                    dismissState.dismissDirection != SwipeToDismissBoxValue.Settled
+            if (needsSettle) {
+                dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+            }
+        }
+    }
+
     val shape = segmentedShape(index, count)
+
+    fun startSettle(
+        direction: SwipeToDismissBoxValue,
+        action: SwipeAction?,
+        snapImmediately: Boolean,
+    ) {
+        isSettling = true
+        settlingDirection = direction
+        settlingAction = action
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                if (snapImmediately) {
+                    dismissState.snapTo(SwipeToDismissBoxValue.Settled)
+                } else {
+                    dismissState.reset()
+                }
+            } finally {
+                isSettling = false
+                settlingDirection = SwipeToDismissBoxValue.Settled
+                settlingAction = null
+            }
+        }
+    }
 
     // SwipeToDismissBox re-runs its effect when the onDismiss instance changes. The action changes
     // `email`, so a lambda that captures it would fire twice: keep one instance for the row's life.
     val latestOnDismiss by rememberUpdatedState<(SwipeToDismissBoxValue) -> Unit> { direction ->
-        if (isSettling || isPending) return@rememberUpdatedState
+        if (direction == SwipeToDismissBoxValue.Settled || isSettling) return@rememberUpdatedState
         val action = when (direction) {
             SwipeToDismissBoxValue.StartToEnd -> swipeStartToEnd.takeIf { canSwipeStartToEnd }
             SwipeToDismissBoxValue.EndToStart -> swipeEndToStart.takeIf { canSwipeEndToStart }
             SwipeToDismissBoxValue.Settled -> null
         }
         if (action == null) {
-            if (direction != SwipeToDismissBoxValue.Settled) {
-                isSettling = true
-                scope.launch {
-                    try {
-                        dismissState.snapTo(SwipeToDismissBoxValue.Settled)
-                    } finally {
-                        isSettling = false
-                    }
-                }
-            }
+            // Even when swiping is currently disabled (e.g. isPending flipped true right at commit),
+            // never leave a dismissed row stuck off-screen.
+            startSettle(direction = direction, action = null, snapImmediately = true)
             return@rememberUpdatedState
         }
         if (!thresholdHapticFired) {
             haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
         }
         thresholdHapticFired = false
-        isSettling = true
-        scope.launch {
-            try {
-                when {
-                    reducedMotion || action == SwipeAction.ARCHIVE -> {
-                        // Snap before invoking when reduced motion is on or archiving so
-                        // dismissed rows do not bounce back before leaving the list.
-                        dismissState.snapTo(SwipeToDismissBoxValue.Settled)
-                        action.invoke(
-                            email = email,
-                            onCopy = onCopy,
-                            onTogglePin = onTogglePin,
-                            onToggleState = onToggleState,
-                            onRequestArchive = onRequestArchive,
-                        )
-                    }
-                    action == SwipeAction.COPY -> {
-                        // Copy immediately while the row springs back in place.
-                        action.invoke(
-                            email = email,
-                            onCopy = onCopy,
-                            onTogglePin = onTogglePin,
-                            onToggleState = onToggleState,
-                            onRequestArchive = onRequestArchive,
-                        )
-                        dismissState.reset()
-                    }
-                    else -> {
-                        // Settle first with spring motion: TOGGLE_STATE or PIN_UNPIN can remove
-                        // or move the row, and a row disposed while dismissed would be restored
-                        // dismissed and fire twice.
-                        dismissState.reset()
-                        action.invoke(
-                            email = email,
-                            onCopy = onCopy,
-                            onTogglePin = onTogglePin,
-                            onToggleState = onToggleState,
-                            onRequestArchive = onRequestArchive,
-                        )
-                    }
-                }
-            } finally {
-                isSettling = false
-            }
-        }
+        val snapImmediately = reducedMotion || action == SwipeAction.ARCHIVE
+        // Start transient row settle (snap for archive/reduced-motion, spring for in-place)
+        // independently of the authoritative action dispatch below, so disposing the row mid-spring
+        // (navigation, filter change, scroll) cancels only the visual return and never drops the action.
+        startSettle(direction = direction, action = action, snapImmediately = snapImmediately)
+        action.invoke(
+            email = email,
+            onCopy = onCopy,
+            onTogglePin = onTogglePin,
+            onToggleState = onToggleState,
+            onRequestArchive = onRequestArchive,
+        )
     }
-    val onDismiss = remember { { direction: SwipeToDismissBoxValue -> latestOnDismiss(direction) } }
+    val onDismiss = remember(email.id) { { direction: SwipeToDismissBoxValue -> latestOnDismiss(direction) } }
 
     SwipeToDismissBox(
         state = dismissState,
         modifier = modifier,
-        enableDismissFromStartToEnd = canSwipeStartToEnd,
-        enableDismissFromEndToStart = canSwipeEndToStart,
+        enableDismissFromStartToEnd = canSwipeStartToEnd || (isSettling && settlingDirection == SwipeToDismissBoxValue.StartToEnd),
+        enableDismissFromEndToStart = canSwipeEndToStart || (isSettling && settlingDirection == SwipeToDismissBoxValue.EndToStart),
         gesturesEnabled = !isSettling && (canSwipeStartToEnd || canSwipeEndToStart),
         onDismiss = onDismiss,
         backgroundContent = {
             val direction = dismissState.dismissDirection
             val action = when (direction) {
-                SwipeToDismissBoxValue.StartToEnd -> swipeStartToEnd.takeIf { canSwipeStartToEnd }
-                SwipeToDismissBoxValue.EndToStart -> swipeEndToStart.takeIf { canSwipeEndToStart }
+                SwipeToDismissBoxValue.StartToEnd ->
+                    if (isSettling && settlingDirection == direction) settlingAction else swipeStartToEnd.takeIf { canSwipeStartToEnd }
+                SwipeToDismissBoxValue.EndToStart ->
+                    if (isSettling && settlingDirection == direction) settlingAction else swipeEndToStart.takeIf { canSwipeEndToStart }
                 SwipeToDismissBoxValue.Settled -> null
             }
             if (action == null) {
