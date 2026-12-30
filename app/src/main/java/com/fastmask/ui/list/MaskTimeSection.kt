@@ -27,19 +27,64 @@ data class MaskListSection(
     val items: List<MaskedEmail>,
 )
 
+private fun timeSectionMomentSec(
+    email: MaskedEmail,
+    field: MaskSortField,
+): Long? = when (field) {
+    MaskSortField.LAST_ACTIVITY -> email.lastActivityAt?.epochSecond
+    MaskSortField.LAST_MESSAGE -> email.lastMessageAt?.epochSecond
+    MaskSortField.CREATED_AT -> email.createdAt?.epochSecond
+    else -> email.lastActivityAt?.epochSecond
+}
+
+private fun safeAddSeconds(momentSec: Long, deltaSec: Long): Long? =
+    if (momentSec > Long.MAX_VALUE - deltaSec) null else momentSec + deltaSec
+
+internal fun nextMomentBoundarySec(momentSec: Long, nowSec: Long): Long? {
+    val dayBoundary = safeAddSeconds(momentSec, RelativeTimeBuckets.DAY_SECONDS) ?: return null
+    if (nowSec < dayBoundary) return dayBoundary
+    val weekBoundary = safeAddSeconds(momentSec, RelativeTimeBuckets.WEEK_SECONDS) ?: return null
+    if (nowSec < weekBoundary) return weekBoundary
+    val monthBoundary = safeAddSeconds(momentSec, RelativeTimeBuckets.MONTH_SECONDS) ?: return null
+    return if (nowSec < monthBoundary) monthBoundary else null
+}
+
+internal fun nextTimeSectionBoundarySec(
+    emails: List<MaskedEmail>,
+    sortField: MaskSortField,
+    nowSec: Long,
+    pinnedIds: Set<String> = emptySet(),
+    selectedFilter: EmailFilter = EmailFilter.ALL,
+): Long? {
+    if (emails.isEmpty()) return null
+    when (sortField) {
+        MaskSortField.LAST_ACTIVITY,
+        MaskSortField.LAST_MESSAGE,
+        MaskSortField.CREATED_AT -> Unit
+        else -> return null
+    }
+    val skipPinned = selectedFilter != EmailFilter.PINNED && pinnedIds.isNotEmpty()
+    var earliest: Long? = null
+    for (email in emails) {
+        if (skipPinned && email.state != EmailState.DELETED && email.id in pinnedIds) continue
+        val moment = timeSectionMomentSec(email, sortField) ?: continue
+        val boundary = nextMomentBoundarySec(moment, nowSec) ?: continue
+        if (earliest == null || boundary < earliest) {
+            earliest = boundary
+        }
+    }
+    return earliest
+}
+
 internal fun maskTimeSection(
     email: MaskedEmail,
     nowSec: Long,
     field: MaskSortField = MaskSortField.LAST_ACTIVITY,
 ): MaskTimeSection {
-    val moment = when (field) {
-        MaskSortField.LAST_ACTIVITY -> email.lastActivityAt?.epochSecond
-        MaskSortField.LAST_MESSAGE -> {
-            val lastMessage = email.lastMessageAt ?: return MaskTimeSection.NEVER_USED
-            lastMessage.epochSecond
-        }
-        MaskSortField.CREATED_AT -> email.createdAt?.epochSecond
-        else -> email.lastActivityAt?.epochSecond
+    val moment = if (field == MaskSortField.LAST_MESSAGE) {
+        email.lastMessageAt?.epochSecond ?: return MaskTimeSection.NEVER_USED
+    } else {
+        timeSectionMomentSec(email, field)
     }
     return when (RelativeTimeBuckets.of(moment, nowSec).unit) {
         RelativeTimeUnit.JUST_NOW,
