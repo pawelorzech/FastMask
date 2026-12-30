@@ -10,6 +10,8 @@ import com.fastmask.domain.repository.ExportOutcome
 import com.fastmask.domain.repository.MaskExporter
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -48,6 +50,7 @@ class ExportCache @Inject constructor(
             if (!guard.isCurrent(generation)) return@withContext ExportOutcome.Cancelled
             runSuspendCatching {
                 val csv = MaskCsv.build(masks)
+                currentCoroutineContext().ensureActive()
                 write(csv, generation)
             }.fold(
                 onSuccess = { ExportOutcome.Written(it) },

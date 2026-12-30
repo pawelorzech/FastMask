@@ -12,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,6 +28,7 @@ import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -227,8 +229,9 @@ class ExportCacheTest {
 
     @Test
     fun `export builds csv on ioDispatcher rather than caller thread`() = runBlocking {
+        val ioThread = AtomicReference<Thread>()
         val ioExecutor = Executors.newSingleThreadExecutor { runnable ->
-            Thread(runnable, "export-io-test")
+            Thread(runnable, "export-io-test").also(ioThread::set)
         }
         try {
             val (cache, _) = cache(ioDispatcher = ioExecutor.asCoroutineDispatcher())
@@ -251,9 +254,10 @@ class ExportCacheTest {
                 "CSV serialization must not run on the caller thread",
                 callerThread in observedThreads,
             )
-            assertTrue(
-                "expected all CSV iterations on export-io-test, saw ${observedThreads.map { it.name }}",
-                observedThreads.all { it.name == "export-io-test" },
+            assertEquals(
+                "expected all CSV iterations on ioDispatcher thread",
+                setOf(ioThread.get()),
+                observedThreads,
             )
         } finally {
             ioExecutor.shutdownNow()
@@ -295,6 +299,48 @@ class ExportCacheTest {
             assertEquals("export cancelled", expected.message)
         }
         assertEquals(0, dir.listFiles()?.size ?: 0)
+    }
+
+    @Test
+    fun `cancelling export during csv serialization skips writing plaintext file`() = runBlocking {
+        val ioExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "export-cancel-test")
+        }
+        val buildEntered = CountDownLatch(1)
+        val releaseBuild = CountDownLatch(1)
+        val fileWriterCalled = AtomicBoolean(false)
+        try {
+            val (cache, dir) = cache(ioDispatcher = ioExecutor.asCoroutineDispatcher())
+            cache.fileWriter = { file, text ->
+                fileWriterCalled.set(true)
+                file.writeText(text)
+            }
+            val backing = listOf(mask("a"))
+            val blockingMasks = object : AbstractList<MaskedEmail>() {
+                override val size: Int get() = backing.size
+                override fun get(index: Int): MaskedEmail {
+                    buildEntered.countDown()
+                    check(releaseBuild.await(5, TimeUnit.SECONDS))
+                    return backing[index]
+                }
+            }
+
+            val job = launch(Dispatchers.Default) {
+                cache.export { Result.success(blockingMasks) }
+            }
+
+            assertTrue(buildEntered.await(5, TimeUnit.SECONDS))
+            job.cancel()
+            releaseBuild.countDown()
+            job.join()
+
+            assertTrue(job.isCancelled)
+            assertFalse("cancelled export must not invoke fileWriter", fileWriterCalled.get())
+            assertEquals("cancelled export must not persist plaintext csv", 0, dir.listFiles()?.size ?: 0)
+        } finally {
+            releaseBuild.countDown()
+            ioExecutor.shutdownNow()
+        }
     }
 
     @Test
