@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -462,7 +463,10 @@ class MaskedEmailDetailScreenUiTest {
 
         composeRule.onNodeWithText(string(R.string.presentation_mode_large)).assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.presentation_mode_phonetic)).performClick()
-        composeRule.onNodeWithText("Alfa").assertIsDisplayed()
+        // The sample address contains four occurrences of 'a'; each renders an Alfa token.
+        val alfaTokens = composeRule.onAllNodesWithText("Alfa")
+        alfaTokens.assertCountEquals(4)
+        alfaTokens[0].assertIsDisplayed()
 
         composeRule.onNodeWithText(string(R.string.presentation_mode_qr)).performClick()
         composeRule.onNodeWithText(string(R.string.presentation_qr_mailto_toggle)).assertIsDisplayed()
