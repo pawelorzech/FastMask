@@ -93,6 +93,7 @@ class MasksWorkspaceExternalShareTest {
             pinnedMasksRepository = pinnedRepo,
             watchedMasksRepository = watchedRepo,
             watchSettings = watchSettings,
+            confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(),
             sessionRepository = sessionRepo,
             notificationPromptSetting = FakeNotificationPromptSetting(),
             notificationStatusProvider = FakeNotificationStatusProvider(),

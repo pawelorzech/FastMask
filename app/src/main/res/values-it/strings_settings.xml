@@ -60,4 +60,6 @@
     <string name="theme_mode_system">Predefinito di sistema</string>
     <string name="theme_mode_light">Chiaro</string>
     <string name="theme_mode_dark">Scuro</string>
+    <string name="settings_confirm_disable">Conferma prima di disattivare</string>
+    <string name="settings_confirm_disable_description">Chiedi conferma prima di disattivare una maschera dai dettagli</string>
 </resources>

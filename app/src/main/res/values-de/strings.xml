@@ -427,4 +427,7 @@
     <string name="login_pending_share_domain">Melde dich an, um eine Maske für %1$s zu erstellen</string>
     <string name="login_pending_share_generic">Melde dich an, um mit dem geteilten Inhalt fortzufahren</string>
     <string name="login_pending_share_dismiss">Schließen</string>
+    <string name="email_detail_disable_dialog_title">Maske ausschalten?</string>
+    <string name="email_detail_disable_dialog_message">E-Mails an diese Adresse werden gestoppt, bis du sie wieder einschaltest.</string>
+    <string name="email_detail_disable_confirm">Ausschalten</string>
 </resources>

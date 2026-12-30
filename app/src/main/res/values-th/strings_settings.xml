@@ -60,4 +60,6 @@
     <string name="theme_mode_system">ค่าเริ่มต้นของระบบ</string>
     <string name="theme_mode_light">สว่าง</string>
     <string name="theme_mode_dark">มืด</string>
+    <string name="settings_confirm_disable">ยืนยันก่อนปิด</string>
+    <string name="settings_confirm_disable_description">ถามก่อนปิดใช้งานมาสก์จากหน้ารายละเอียด</string>
 </resources>

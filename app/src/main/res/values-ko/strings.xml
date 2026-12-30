@@ -414,4 +414,7 @@
     <string name="login_pending_share_domain">로그인하여 %1$s용 마스크 만들기</string>
     <string name="login_pending_share_generic">로그인하여 공유한 항목 계속하기</string>
     <string name="login_pending_share_dismiss">닫기</string>
+    <string name="email_detail_disable_dialog_title">마스크를 끌까요?</string>
+    <string name="email_detail_disable_dialog_message">다시 켤 때까지 이 주소로 오는 메일이 중단됩니다.</string>
+    <string name="email_detail_disable_confirm">끄기</string>
 </resources>

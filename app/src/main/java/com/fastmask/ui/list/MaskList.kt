@@ -19,11 +19,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -51,12 +52,12 @@ internal data class MaskListState(
     val swipeEndToStart: SwipeAction,
     val appliedSearchQuery: String,
     val isSearching: Boolean,
-    val nowSec: Long,
 )
 
 @Composable
 internal fun MaskList(
     state: MaskListState,
+    nowSecProvider: () -> Long,
     listState: LazyListState,
     highlightEmail: String?,
     onRefresh: () -> Unit,
@@ -74,7 +75,6 @@ internal fun MaskList(
     onRowRequestArchive: ((MaskedEmail) -> Unit)? = null,
     onRowPresent: ((MaskedEmail) -> Unit)? = null,
 ) {
-    val nowSec = state.nowSec
     val sections = state.sections
     val pullState = rememberPullToRefreshState()
     // Typing a query re-filters asynchronously: rows then appear, leave and move at once.
@@ -116,7 +116,7 @@ internal fun MaskList(
             modifier = Modifier
                 .fillMaxSize()
                 .onGloballyPositioned { coords ->
-                    onTutorialBounds(TutorialTarget.LIST, coords.boundsInRoot())
+                    coords.boundsOnScreen()?.let { onTutorialBounds(TutorialTarget.LIST, it) }
                 },
         ) {
             item(key = "demo-banner", contentType = "demo-banner") {
@@ -170,10 +170,9 @@ internal fun MaskList(
                     )
                     if (sectionIndex == 0 && index == 0) {
                         rowModifier = rowModifier.onGloballyPositioned { coords ->
-                            onTutorialBounds(TutorialTarget.FIRST_MASK, coords.boundsInRoot())
+                            coords.boundsOnScreen()?.let { onTutorialBounds(TutorialTarget.FIRST_MASK, it) }
                         }
                     }
-                    val timeBucket = RelativeTimeBuckets.of(email.lastActivityAt?.epochSecond, nowSec)
                     val isPinned = email.id in state.pinnedIds
                     val isPending = email.id in state.pendingMutationIds
                     val isChecked = email.id in state.selectedIds
@@ -195,11 +194,11 @@ internal fun MaskList(
                         onRequestArchive = onRowRequestArchive,
                         modifier = rowModifier,
                     ) {
-                        MaskRow(
+                        TimedMaskRow(
                             email = email,
                             index = index,
                             count = sectionSize,
-                            timeBucket = timeBucket,
+                            nowSecProvider = nowSecProvider,
                             highlighted = highlightEmail != null && email.email == highlightEmail,
                             selected = selectedEmailId != null && email.id == selectedEmailId,
                             selectionMode = selectionMode,
@@ -223,6 +222,56 @@ internal fun MaskList(
     }
     }
     }
+}
+
+@Composable
+private fun TimedMaskRow(
+    email: MaskedEmail,
+    index: Int,
+    count: Int,
+    nowSecProvider: () -> Long,
+    highlighted: Boolean,
+    selected: Boolean,
+    selectionMode: Boolean,
+    isChecked: Boolean,
+    isPinned: Boolean,
+    isPending: Boolean,
+    rowTapAction: RowTapAction,
+    onOpen: (MaskedEmail) -> Unit,
+    onCopy: (MaskedEmail) -> Boolean,
+    onLongClick: ((MaskedEmail) -> Unit)?,
+    onToggleSelection: ((MaskedEmail) -> Unit)?,
+    onTogglePin: ((MaskedEmail) -> Unit)?,
+    onToggleState: ((MaskedEmail) -> Unit)?,
+    onRequestArchive: ((MaskedEmail) -> Unit)?,
+    onPresent: ((MaskedEmail) -> Unit)?,
+) {
+    val timeBucket by remember(email.lastActivityAt, nowSecProvider) {
+        derivedStateOf {
+            RelativeTimeBuckets.of(email.lastActivityAt?.epochSecond, nowSecProvider())
+        }
+    }
+    MaskRow(
+        email = email,
+        index = index,
+        count = count,
+        timeBucket = timeBucket,
+        highlighted = highlighted,
+        selected = selected,
+        selectionMode = selectionMode,
+        isChecked = isChecked,
+        isPinned = isPinned,
+        isPending = isPending,
+        rowTapAction = rowTapAction,
+        onOpen = onOpen,
+        onCopy = onCopy,
+        onLongClick = onLongClick,
+        onToggleSelection = onToggleSelection,
+        onTogglePin = onTogglePin,
+        onToggleState = onToggleState,
+        onRequestArchive = onRequestArchive,
+        onPresent = onPresent,
+    )
 }
 
 internal const val MASK_LIST_LEADING_ITEM_COUNT = 2

@@ -60,4 +60,6 @@
     <string name="theme_mode_system">সিস্টেম ডিফল্ট</string>
     <string name="theme_mode_light">হালকা</string>
     <string name="theme_mode_dark">অন্ধকার</string>
+    <string name="settings_confirm_disable">বন্ধ করার আগে নিশ্চিত করুন</string>
+    <string name="settings_confirm_disable_description">বিস্তারিত থেকে মাস্ক নিষ্ক্রিয় করার আগে জিজ্ঞাসা করুন</string>
 </resources>

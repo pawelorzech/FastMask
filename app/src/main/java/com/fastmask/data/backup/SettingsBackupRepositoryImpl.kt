@@ -119,6 +119,7 @@ class SettingsBackupRepositoryImpl internal constructor(
                                 rowTapAction = settings.rowTapAction.name,
                                 swipeStartToEnd = settings.swipeStartToEnd.name,
                                 swipeEndToStart = settings.swipeEndToStart.name,
+                                confirmBeforeDisable = settings.confirmBeforeDisable,
                                 widgetShowAddresses = settings.widgetShowAddresses,
                                 watchCheckInterval = settings.watchCheckInterval.name,
                                 languageCode = language?.code,
@@ -219,6 +220,7 @@ class SettingsBackupRepositoryImpl internal constructor(
                 language = Language.fromCode(payload.preferences.languageCode),
                 themeMode = payload.preferences.themeMode?.let(ThemeMode::fromName),
                 rowTapAction = payload.preferences.rowTapAction?.let(RowTapAction::fromName),
+                confirmBeforeDisable = payload.preferences.confirmBeforeDisable,
                 defaultPrefix = payload.preferences.defaultMaskPrefix?.let {
                     MaskPrefix.sanitize(it).take(MaskPrefix.MAX_LENGTH)
                 },
@@ -230,7 +232,12 @@ class SettingsBackupRepositoryImpl internal constructor(
             val watchedWatermarks = payload.watchedMasks.watermarks
                 .filterKeys { it.isNotBlank() }
 
-            val omittedOptionalPrefs = listOf(prefs.themeMode, prefs.rowTapAction, prefs.defaultPrefix).count { it == null }
+            val omittedOptionalPrefs = listOf(
+                prefs.themeMode,
+                prefs.rowTapAction,
+                prefs.confirmBeforeDisable,
+                prefs.defaultPrefix,
+            ).count { it == null }
             val summary = BackupSummary(
                 createdAtEpochMs = payload.createdAtEpochMs,
                 pinnedCount = pinnedIds.size,
@@ -333,6 +340,7 @@ class SettingsBackupRepositoryImpl internal constructor(
                                 },
                                 themeMode = if (prefs.themeMode != null) oldSettings.themeMode else null,
                                 rowTapAction = if (prefs.rowTapAction != null) oldSettings.rowTapAction else null,
+                                confirmBeforeDisable = if (prefs.confirmBeforeDisable != null) oldSettings.confirmBeforeDisable else null,
                                 defaultPrefix = if (prefs.defaultPrefix != null) oldSettings.defaultPrefix else null,
                             )
                         }
@@ -345,6 +353,7 @@ class SettingsBackupRepositoryImpl internal constructor(
                             widgetShowAddresses = effectiveShowAddresses,
                             themeMode = prefs.themeMode,
                             rowTapAction = prefs.rowTapAction,
+                            confirmBeforeDisable = prefs.confirmBeforeDisable,
                             defaultPrefix = prefs.defaultPrefix,
                         )
 

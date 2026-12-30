@@ -6,6 +6,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -147,6 +152,34 @@ class TutorialOverlaySemanticsTest {
         )
 
         compose.mainClock.autoAdvance = true
+    }
+
+    @Test
+    fun stepTitleExposesHeadingSemantics() {
+        setContent(listOf(STEP_ONE, STEP_TWO))
+
+        val isHeading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
+        compose.onNodeWithText(STEP_ONE.title, useUnmergedTree = true).assert(isHeading)
+
+        compose.onNodeWithText(string(R.string.tutorial_next)).performClick()
+        compose.waitForIdle()
+
+        compose.onNodeWithText(STEP_TWO.title, useUnmergedTree = true).assert(isHeading)
+    }
+
+    @Test
+    fun overlayHostsInModalDialogAndBackdropHasNoOnClickAction() {
+        setContent(listOf(STEP_ONE, STEP_TWO))
+
+        compose.onNode(isDialog()).assertExists()
+
+        val clickableNodes = compose.onAllNodes(hasClickAction() and hasAnyAncestor(isDialog()))
+            .fetchSemanticsNodes()
+        assertEquals(
+            "Only Skip and Next should expose OnClick inside the tutorial dialog",
+            2,
+            clickableNodes.size,
+        )
     }
 
     private fun SemanticsNode.nearestAncestorLiveRegion(): LiveRegionMode? =

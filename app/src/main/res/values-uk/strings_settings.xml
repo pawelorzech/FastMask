@@ -60,4 +60,6 @@
     <string name="theme_mode_system">Системна за замовчуванням</string>
     <string name="theme_mode_light">Світла</string>
     <string name="theme_mode_dark">Темна</string>
+    <string name="settings_confirm_disable">Підтверджувати перед вимкненням</string>
+    <string name="settings_confirm_disable_description">Запитувати перед вимкненням маски в її деталях</string>
 </resources>

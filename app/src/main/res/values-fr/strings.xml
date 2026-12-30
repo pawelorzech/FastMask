@@ -430,4 +430,7 @@
     <string name="login_pending_share_domain">Connectez-vous pour créer un masque pour %1$s</string>
     <string name="login_pending_share_generic">Connectez-vous pour continuer avec l\'élément partagé</string>
     <string name="login_pending_share_dismiss">Ignorer</string>
+    <string name="email_detail_disable_dialog_title">Désactiver le masque ?</string>
+    <string name="email_detail_disable_dialog_message">Les e-mails envoyés à cette adresse seront arrêtés jusqu\'à ce que vous le réactiviez.</string>
+    <string name="email_detail_disable_confirm">Désactiver</string>
 </resources>

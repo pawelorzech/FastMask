@@ -60,4 +60,6 @@
     <string name="theme_mode_system">Systemstandard</string>
     <string name="theme_mode_light">Hell</string>
     <string name="theme_mode_dark">Dunkel</string>
+    <string name="settings_confirm_disable">Vor dem Ausschalten bestätigen</string>
+    <string name="settings_confirm_disable_description">Vor dem Deaktivieren einer Maske in den Details nachfragen</string>
 </resources>

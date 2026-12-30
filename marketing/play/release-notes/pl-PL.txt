@@ -1,7 +1,6 @@
-Nowości w 1.24.0
+Nowości w 1.24.1
 
-• Udostępnisz coś do FastMask bez logowania? Poczeka i ruszy dalej po zalogowaniu
-• Kafelki, skróty i widżet dodasz z jednego miejsca w Ustawieniach
-• Prostsza lista masek, a higiena masek jest teraz w Ustawieniach, w sekcji Dane
-• Maskę przypniesz z górnego paska, reszta akcji czeka w menu
-• Szybkie maski pilnują blokady aplikacji i właściwego konta
+• Podpowiedź po pierwszej masce nie znika, gdy przełączysz aplikację
+• Jak udostępniać do FastMask, sprawdzisz bez wychodzenia z ekranu
+• Długie okna się przewijają, a przyciski mieszczą się przy dużej czcionce
+• Lepsza obsługa czytnika ekranu

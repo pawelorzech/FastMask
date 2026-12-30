@@ -282,6 +282,7 @@ internal fun SettingsContent(
                     rowTapAction = state.rowTapAction,
                     swipeStartToEnd = state.swipeStartToEnd,
                     swipeEndToStart = state.swipeEndToStart,
+                    confirmBeforeDisable = state.confirmBeforeDisable,
                     snackbarHostState = snackbarHostState,
                     onAction = onAction,
                     onOpenDialog = { activeDialog = it },

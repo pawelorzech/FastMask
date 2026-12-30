@@ -60,4 +60,6 @@
     <string name="theme_mode_system">Default sistem</string>
     <string name="theme_mode_light">Terang</string>
     <string name="theme_mode_dark">Gelap</string>
+    <string name="settings_confirm_disable">Konfirmasi sebelum mematikan</string>
+    <string name="settings_confirm_disable_description">Tanyakan sebelum menonaktifkan mask dari detailnya</string>
 </resources>

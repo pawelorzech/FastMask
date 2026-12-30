@@ -427,4 +427,7 @@
     <string name="login_pending_share_domain">%1$s için maske oluşturmak üzere giriş yapın</string>
     <string name="login_pending_share_generic">Paylaşılan öğeyle devam etmek için giriş yapın</string>
     <string name="login_pending_share_dismiss">Kapat</string>
+    <string name="email_detail_disable_dialog_title">Maske kapatılsın mı?</string>
+    <string name="email_detail_disable_dialog_message">Siz tekrar açana kadar bu adrese gönderilen postalar durdurulur.</string>
+    <string name="email_detail_disable_confirm">Kapat</string>
 </resources>

@@ -60,4 +60,6 @@
     <string name="theme_mode_system">Padrão do sistema</string>
     <string name="theme_mode_light">Claro</string>
     <string name="theme_mode_dark">Escuro</string>
+    <string name="settings_confirm_disable">Confirmar antes de desativar</string>
+    <string name="settings_confirm_disable_description">Perguntar antes de desativar uma máscara nos detalhes</string>
 </resources>

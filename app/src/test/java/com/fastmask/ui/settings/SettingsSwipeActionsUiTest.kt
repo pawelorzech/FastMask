@@ -51,7 +51,10 @@ class SettingsSwipeActionsUiTest {
     private fun string(@StringRes id: Int): String =
         ApplicationProvider.getApplicationContext<Context>().getString(id)
 
-    private fun createViewModel(swipeSetting: FakeSwipeActionSetting): SettingsViewModel =
+    private fun createViewModel(
+        swipeSetting: FakeSwipeActionSetting = FakeSwipeActionSetting(),
+        confirmDisableSetting: com.fastmask.testutil.FakeConfirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(),
+    ): SettingsViewModel =
         SettingsViewModel(
             languageSetting = FakeLanguageSetting(null),
             sessionRepository = FakeSessionRepository(),
@@ -67,6 +70,7 @@ class SettingsSwipeActionsUiTest {
             notificationStatusProvider = FakeNotificationStatusProvider(),
             widgetSetting = FakeWidgetSetting(),
             swipeActionSetting = swipeSetting,
+            confirmDisableSetting = confirmDisableSetting,
             watchSettings = com.fastmask.testutil.FakeWatchSettings(),
             defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
             watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
@@ -146,5 +150,40 @@ class SettingsSwipeActionsUiTest {
         assertEquals(SwipeAction.NONE, swipeSetting.endToStartState.value)
         assertEquals(listOf(SwipeAction.NONE), swipeSetting.setEndToStartCalls)
         composeRule.onNodeWithText(string(R.string.swipe_action_none)).assertIsDisplayed()
+    }
+
+    @Test
+    fun confirmBeforeDisableToggleUnderRowActionsPersistsWithoutProGate() {
+        val confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(initial = false)
+        val viewModel = createViewModel(confirmDisableSetting = confirmDisableSetting)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsScreen(
+                    onNavigateBack = {},
+                    onLogout = {},
+                    onSignInFromDemo = {},
+                    onNavigateToPro = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.settings_confirm_disable))
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(true, confirmDisableSetting.state.value)
+        assertEquals(listOf(true), confirmDisableSetting.setCalls)
+
+        composeRule.onNodeWithText(string(R.string.settings_confirm_disable))
+            .performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(false, confirmDisableSetting.state.value)
+        assertEquals(listOf(true, false), confirmDisableSetting.setCalls)
     }
 }

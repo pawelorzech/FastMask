@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.DropdownMenu
@@ -181,7 +182,8 @@ fun MaskedEmailDetailScreen(
     }
 
     val isDirty = uiState.hasChanges
-    val isDeleted = uiState.email?.state == EmailState.DELETED
+    val emailState = uiState.email?.state
+    val isDeleted = emailState == EmailState.DELETED
     val busy = uiState.isUpdating || uiState.isDeleting || uiState.isDestroying || uiState.isRotating
     val effectiveOffline = isOffline || uiState.isOffline
     val onBack = rememberDiscardChangesGuard(isDirty, onLeave = onNavigateBack, isBusy = busy)
@@ -190,13 +192,20 @@ fun MaskedEmailDetailScreen(
     var discardEditsForId by rememberSaveable { mutableStateOf<String?>(null) }
     var discardForRotateId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDestroyForId by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(shownEmailId, isDirty, isDeleted, effectiveOffline, isMutationLocked) {
+    val pendingDisable = uiState.pendingDisableConfirmation
+    LaunchedEffect(shownEmailId, isDirty, isDeleted, effectiveOffline, isMutationLocked, emailState, pendingDisable) {
         if (discardEditsForId != null && (discardEditsForId != shownEmailId || !isDirty)) discardEditsForId = null
         if (discardForRotateId != null && (discardForRotateId != shownEmailId || !isDirty || isDeleted)) {
             discardForRotateId = null
         }
         if (confirmDestroyForId != null && (confirmDestroyForId != shownEmailId || effectiveOffline || isMutationLocked)) {
             confirmDestroyForId = null
+        }
+        if (
+            pendingDisable != null &&
+            (pendingDisable.emailId != shownEmailId || isDeleted || effectiveOffline || isMutationLocked || emailState?.isActive != true)
+        ) {
+            viewModel.dismissDisableConfirmation(pendingDisable)
         }
     }
     if (confirmDestroyForId != null && confirmDestroyForId == shownEmailId) {
@@ -212,6 +221,31 @@ fun MaskedEmailDetailScreen(
             onDismiss = { confirmDestroyForId = null },
             destructive = true,
             icon = Icons.Filled.DeleteForever,
+        )
+    }
+    if (
+        pendingDisable != null &&
+        pendingDisable.emailId == shownEmailId &&
+        emailState?.isActive == true &&
+        !effectiveOffline &&
+        !isMutationLocked
+    ) {
+        ConfirmDialog(
+            title = stringResource(R.string.email_detail_disable_dialog_title),
+            message = stringResource(R.string.email_detail_disable_dialog_message),
+            confirmText = stringResource(R.string.email_detail_disable_confirm),
+            dismissText = stringResource(R.string.action_cancel),
+            onConfirm = {
+                if (!effectiveOffline && !isMutationLocked && pendingDisable.emailId == viewModel.emailId) {
+                    viewModel.confirmDisable(pendingDisable)
+                } else {
+                    viewModel.dismissDisableConfirmation(pendingDisable)
+                }
+            },
+            onDismiss = { viewModel.dismissDisableConfirmation(pendingDisable) },
+            destructive = false,
+            confirmHaptic = true,
+            icon = Icons.Outlined.PauseCircle,
         )
     }
     if (discardEditsForId != null && discardEditsForId == shownEmailId && isDirty) {
@@ -471,7 +505,13 @@ fun MaskedEmailDetailScreen(
         onForDomainChange = viewModel::onForDomainChange,
         onUrlChange = viewModel::onUrlChange,
         onEnable = viewModel::enable,
-        onDisable = viewModel::disable,
+        onDisable = {
+            if (!effectiveOffline && !isMutationLocked) {
+                viewModel.requestDisable()
+            } else if (uiState.confirmBeforeDisable == false) {
+                viewModel.disable()
+            }
+        },
         onTogglePin = viewModel::togglePin,
         onToggleWatch = { viewModel.toggleWatch(shouldShowNotificationRationale(context)) },
         onOpenWatchSettings = onNavigateToSettings,

@@ -60,4 +60,6 @@
     <string name="theme_mode_system">システムの既定</string>
     <string name="theme_mode_light">ライト</string>
     <string name="theme_mode_dark">ダーク</string>
+    <string name="settings_confirm_disable">オフにする前に確認</string>
+    <string name="settings_confirm_disable_description">詳細画面からマスクを無効にする前に確認する</string>
 </resources>

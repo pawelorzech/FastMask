@@ -60,4 +60,6 @@
     <string name="theme_mode_system">Par défaut du système</string>
     <string name="theme_mode_light">Clair</string>
     <string name="theme_mode_dark">Sombre</string>
+    <string name="settings_confirm_disable">Confirmer avant de désactiver</string>
+    <string name="settings_confirm_disable_description">Demander confirmation avant de désactiver un masque depuis ses détails</string>
 </resources>

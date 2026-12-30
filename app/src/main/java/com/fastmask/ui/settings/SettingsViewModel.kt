@@ -18,6 +18,7 @@ import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
+import com.fastmask.domain.repository.ConfirmDisableSetting
 import com.fastmask.domain.repository.DefaultPrefixSetting
 import com.fastmask.domain.repository.ExportOutcome
 import com.fastmask.domain.repository.LanguageSetting
@@ -71,6 +72,7 @@ class SettingsViewModel @Inject constructor(
     private val notificationStatusProvider: NotificationStatusProvider,
     private val widgetSetting: WidgetSetting,
     private val swipeActionSetting: SwipeActionSetting,
+    private val confirmDisableSetting: ConfirmDisableSetting,
     private val watchSettings: WatchSettings,
     private val defaultPrefixSetting: DefaultPrefixSetting,
     private val watchedMasksRepository: WatchedMasksRepository,
@@ -94,7 +96,6 @@ class SettingsViewModel @Inject constructor(
     )
 
     private val initialNotificationStatus = notificationStatusProvider.currentStatus().toSettingsNotificationStatus()
-
     private val _localState = MutableStateFlow(SettingsLocalState(notificationStatus = initialNotificationStatus))
     private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
     val events: Flow<SettingsEvent> = _events.receiveAsFlow()
@@ -106,16 +107,9 @@ class SettingsViewModel @Inject constructor(
         sendEvent = { _events.send(it) },
     )
 
-    override fun onCleared() {
-        backupCoordinator.clear()
-        super.onCleared()
-    }
+    override fun onCleared() = backupCoordinator.clear()
 
-    /**
-     * Null initial values for [SettingsUiState.appLockEnabled], [SettingsUiState.widgetShowAddresses],
-     * and [SettingsUiState.crashReportingEnabled] ensure switches never flash the wrong state
-     * before DataStore emits.
-     */
+    /** Null initial values for boolean toggle prefs ensure switches never flash before DataStore emits. */
     private val preferencesFlow: Flow<PreferencesSnapshot> = combine(
         combine(accentSetting.accent.onStart { emit(Accent.DEFAULT) }, themeModeSetting.themeMode.onStart { emit(ThemeMode.DEFAULT) }, ::Pair),
         appLockSetting.appLockEnabled.map<Boolean, Boolean?> { it }.onStart { emit(null) },
@@ -128,8 +122,8 @@ class SettingsViewModel @Inject constructor(
     private data class InteractionsSnapshot(
         val appLockTimeout: AppLockTimeout,
         val rowActions: Triple<RowTapAction, SwipeAction, SwipeAction>,
-        val watchInterval: WatchInterval,
-        val watchedCount: Int,
+        val confirmBeforeDisable: Boolean?,
+        val watchState: Pair<WatchInterval, Int>,
         val defaultPrefix: String,
     )
 
@@ -143,8 +137,8 @@ class SettingsViewModel @Inject constructor(
     private val interactionsFlow: Flow<InteractionsSnapshot> = combine(
         appLockSetting.appLockTimeout.onStart { emit(AppLockTimeout.DEFAULT) },
         rowActionsFlow,
-        watchSettings.checkInterval.onStart { emit(WatchInterval.DEFAULT) },
-        watchedMasksRepository.watchedIds.map { it.size }.onStart { emit(0) },
+        confirmDisableSetting.confirmBeforeDisable.map<Boolean, Boolean?> { it }.onStart { emit(null) },
+        combine(watchSettings.checkInterval.onStart { emit(WatchInterval.DEFAULT) }, watchedMasksRepository.watchedIds.map { it.size }.onStart { emit(0) }, ::Pair),
         defaultPrefixSetting.defaultPrefix.onStart { emit("") },
         ::InteractionsSnapshot,
     )
@@ -169,8 +163,9 @@ class SettingsViewModel @Inject constructor(
             rowTapAction = interactions.rowActions.first,
             swipeStartToEnd = interactions.rowActions.second,
             swipeEndToStart = interactions.rowActions.third,
-            watchInterval = interactions.watchInterval,
-            watchedCount = interactions.watchedCount,
+            confirmBeforeDisable = interactions.confirmBeforeDisable,
+            watchInterval = interactions.watchState.first,
+            watchedCount = interactions.watchState.second,
             crashReportingEnabled = prefs.crashReportingEnabled,
             notificationStatus = local.notificationStatus,
             selectedLanguage = prefs.selectedLanguage,
@@ -211,6 +206,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsAction.SelectRowTapAction -> writeSetting { swipeActionSetting.setRowTapAction(action.action) }
             is SettingsAction.SelectSwipeStartToEnd -> writeSetting { swipeActionSetting.setSwipeStartToEnd(action.action) }
             is SettingsAction.SelectSwipeEndToStart -> writeSetting { swipeActionSetting.setSwipeEndToStart(action.action) }
+            is SettingsAction.ToggleConfirmBeforeDisable -> writeSetting { confirmDisableSetting.setConfirmBeforeDisable(action.confirm) }
             is SettingsAction.SelectWatchInterval -> onWatchIntervalSelected(action.interval)
             is SettingsAction.NotificationsClicked -> onNotificationsClick(action.shouldShowRationale)
             is SettingsAction.QuickAccessPinned -> onQuickAccessPinned(action.shouldShowRationale)

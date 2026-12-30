@@ -217,6 +217,9 @@
   outline: 3px solid currentColor;
   outline-offset: 5px;
 }
+.pn-actions a.pn-buy:focus-visible {
+  outline-color: var(--pn-accent);
+}
 .pn-gallery .pn-select:has(input:focus-visible),
 .pn-gallery .pn-screen:focus-visible {
   outline: 3px solid currentColor;
@@ -235,6 +238,7 @@
     border-color: Highlight;
     forced-color-adjust: none;
   }
+  .pn-actions a.pn-buy:focus-visible,
   .pn-gallery .pn-select:has(input:focus-visible) {
     outline-color: Highlight;
   }

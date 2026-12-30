@@ -17,6 +17,7 @@ import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.AccentSetting
+import com.fastmask.domain.repository.ConfirmDisableSetting
 import com.fastmask.domain.repository.DefaultPrefixSetting
 import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.NotificationPromptSetting
@@ -59,13 +60,14 @@ data class SettingsBackupSnapshot(
     val swipeEndToStart: SwipeAction,
     val widgetShowAddresses: Boolean,
     val watchCheckInterval: WatchInterval,
+    val confirmBeforeDisable: Boolean = false,
     val defaultPrefix: String = "",
 )
 
 @Singleton
 class SettingsDataStore internal constructor(
     private val dataStore: DataStore<Preferences>,
-) : NotificationPromptSetting, AccentSetting, ThemeModeSetting, MaskSortSetting, WidgetSetting, WidgetPreviewStore, SwipeActionSetting, WatchSettings, DefaultPrefixSetting {
+) : NotificationPromptSetting, AccentSetting, ThemeModeSetting, MaskSortSetting, WidgetSetting, WidgetPreviewStore, SwipeActionSetting, WatchSettings, ConfirmDisableSetting, DefaultPrefixSetting {
 
     @Inject
     constructor(@ApplicationContext context: Context) : this(context.settingsDataStore)
@@ -148,6 +150,18 @@ class SettingsDataStore internal constructor(
     override suspend fun setSwipeEndToStart(action: SwipeAction) {
         dataStore.edit { preferences ->
             preferences[swipeEndToStartKey] = action.name
+        }
+    }
+
+    private val confirmBeforeDisableKey = booleanPreferencesKey("confirm_before_disable")
+
+    override val confirmBeforeDisable: Flow<Boolean> = dataStore.data
+        .map { preferences -> preferences[confirmBeforeDisableKey] ?: false }
+        .distinctUntilChanged()
+
+    override suspend fun setConfirmBeforeDisable(confirm: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[confirmBeforeDisableKey] = confirm
         }
     }
 
@@ -272,6 +286,7 @@ class SettingsDataStore internal constructor(
             ),
             widgetShowAddresses = preferences[widgetShowAddressesKey] ?: false,
             watchCheckInterval = WatchInterval.fromName(preferences[watchCheckIntervalKey]),
+            confirmBeforeDisable = preferences[confirmBeforeDisableKey] ?: false,
             defaultPrefix = sanitizeDefaultPrefix(preferences[defaultMaskPrefixKey]),
         )
     }
@@ -285,6 +300,7 @@ class SettingsDataStore internal constructor(
         widgetShowAddresses: Boolean? = null,
         themeMode: ThemeMode? = null,
         rowTapAction: RowTapAction? = null,
+        confirmBeforeDisable: Boolean? = null,
         defaultPrefix: String? = null,
     ) {
         dataStore.edit { preferences ->
@@ -302,6 +318,9 @@ class SettingsDataStore internal constructor(
             preferences[watchCheckIntervalKey] = watchCheckInterval.name
             if (widgetShowAddresses != null) {
                 preferences[widgetShowAddressesKey] = widgetShowAddresses
+            }
+            if (confirmBeforeDisable != null) {
+                preferences[confirmBeforeDisableKey] = confirmBeforeDisable
             }
             if (defaultPrefix != null) {
                 preferences[defaultMaskPrefixKey] = sanitizeDefaultPrefix(defaultPrefix)

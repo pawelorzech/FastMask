@@ -179,6 +179,7 @@ class SettingsBackupRepositoryImplTest {
             source.settingsDataStore.setRowTapAction(RowTapAction.COPY_EMAIL)
             source.settingsDataStore.setSwipeStartToEnd(SwipeAction.PIN_UNPIN)
             source.settingsDataStore.setSwipeEndToStart(SwipeAction.NONE)
+            source.settingsDataStore.setConfirmBeforeDisable(true)
             source.settingsDataStore.setShowAddresses(true)
             source.settingsDataStore.setCheckInterval(WatchInterval.ONE_HOUR)
             source.settingsDataStore.setDefaultPrefix("mysite_")
@@ -214,6 +215,7 @@ class SettingsBackupRepositoryImplTest {
             assertEquals(RowTapAction.COPY_EMAIL, target.settingsDataStore.rowTapAction.first())
             assertEquals(SwipeAction.PIN_UNPIN, target.settingsDataStore.swipeStartToEnd.first())
             assertEquals(SwipeAction.NONE, target.settingsDataStore.swipeEndToStart.first())
+            assertTrue(target.settingsDataStore.confirmBeforeDisable.first())
             assertEquals(true, target.settingsDataStore.showAddresses.first())
             assertEquals(WatchInterval.ONE_HOUR, target.settingsDataStore.currentCheckInterval())
             assertEquals("mysite_", target.settingsDataStore.currentDefaultPrefix())
@@ -822,6 +824,7 @@ class SettingsBackupRepositoryImplTest {
             val target = createHarness(dispatcher, token = token, accountId = accountId)
             target.settingsDataStore.setThemeMode(ThemeMode.DARK)
             target.settingsDataStore.setRowTapAction(RowTapAction.COPY_EMAIL)
+            target.settingsDataStore.setConfirmBeforeDisable(true)
             target.settingsDataStore.setDefaultPrefix("keep_me_")
 
             val decryptResult = target.repo.decryptBackup(encrypted, "legacy-passphrase".toCharArray())
@@ -831,6 +834,7 @@ class SettingsBackupRepositoryImplTest {
             assertEquals(8, backup.summary.preferencesCount)
             assertNull(backup.preferences.themeMode)
             assertNull(backup.preferences.rowTapAction)
+            assertNull(backup.preferences.confirmBeforeDisable)
             assertNull(backup.preferences.defaultPrefix)
 
             assertEquals(BackupRestoreResult.Restored, target.repo.applyRestore(backup, RestoreMode.REPLACE))
@@ -838,6 +842,7 @@ class SettingsBackupRepositoryImplTest {
             assertEquals(Language.POLISH, target.languageSetting.language.first())
             assertEquals(ThemeMode.DARK, target.settingsDataStore.themeMode.first())
             assertEquals(RowTapAction.COPY_EMAIL, target.settingsDataStore.rowTapAction.first())
+            assertTrue(target.settingsDataStore.confirmBeforeDisable.first())
             assertEquals("keep_me_", target.settingsDataStore.currentDefaultPrefix())
         }
 
@@ -860,6 +865,7 @@ class SettingsBackupRepositoryImplTest {
                 "row_tap_action": "OPEN_DETAILS",
                 "swipe_start_to_end": "TOGGLE_STATE",
                 "swipe_end_to_start": "ARCHIVE",
+                "confirm_before_disable": false,
                 "widget_show_addresses": false,
                 "watch_check_interval": "OFF",
                 "language_code": null,

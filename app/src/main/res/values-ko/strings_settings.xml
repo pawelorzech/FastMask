@@ -60,4 +60,6 @@
     <string name="theme_mode_system">시스템 기본값</string>
     <string name="theme_mode_light">라이트</string>
     <string name="theme_mode_dark">다크</string>
+    <string name="settings_confirm_disable">끄기 전에 확인</string>
+    <string name="settings_confirm_disable_description">세부 정보에서 마스크를 비활성화하기 전에 확인하기</string>
 </resources>

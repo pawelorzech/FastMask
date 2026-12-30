@@ -1,7 +1,6 @@
-What's new in 1.24.0
+What's new in 1.24.1
 
-• Share into FastMask while signed out: it waits and continues after you sign in
-• Add tiles, shortcuts and the widget from one place in Settings
-• Simpler mask list; Mask hygiene is now in Settings, under Data
-• Pin a mask from its top bar, more actions in the menu
-• Quick masks respect app lock and always stay with the right account
+• The Quick Access tip after your first mask stays put when you switch apps
+• See how sharing into FastMask works without leaving the screen
+• Long dialogs scroll and buttons fit with large text
+• Better screen reader support

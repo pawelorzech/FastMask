@@ -132,7 +132,8 @@ internal fun ListContentSwitcher(
             }
 
             ListContentMode.LIST -> {
-                val nowSec by nowSecFlow.collectAsStateWithLifecycle()
+                val nowSecState = nowSecFlow.collectAsStateWithLifecycle()
+                val nowSecProvider = remember(nowSecState) { { nowSecState.value } }
                 val maskListState = remember(
                     uiState.isLoading,
                     uiState.sections,
@@ -144,7 +145,6 @@ internal fun ListContentSwitcher(
                     uiState.swipeStartToEnd,
                     uiState.swipeEndToStart,
                     uiState.appliedSearchQuery,
-                    nowSec,
                 ) {
                     MaskListState(
                         isLoading = uiState.isLoading,
@@ -158,11 +158,11 @@ internal fun ListContentSwitcher(
                         swipeEndToStart = uiState.swipeEndToStart,
                         appliedSearchQuery = uiState.appliedSearchQuery,
                         isSearching = uiState.appliedSearchQuery.isNotBlank(),
-                        nowSec = nowSec,
                     )
                 }
                 MaskList(
                     state = maskListState,
+                    nowSecProvider = nowSecProvider,
                     listState = listState,
                     highlightEmail = displayOptions.highlightEmail,
                     onRefresh = chromeActions.onRefresh,

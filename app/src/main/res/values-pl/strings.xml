@@ -455,4 +455,7 @@
     <string name="login_pending_share_domain">Zaloguj się, aby utworzyć maskę dla %1$s</string>
     <string name="login_pending_share_generic">Zaloguj się, aby kontynuować z udostępnionym elementem</string>
     <string name="login_pending_share_dismiss">Odrzuć</string>
+    <string name="email_detail_disable_dialog_title">Wyłączyć maskę?</string>
+    <string name="email_detail_disable_dialog_message">Poczta wysyłana na ten adres przestanie przychodzić, dopóki nie włączysz jej ponownie.</string>
+    <string name="email_detail_disable_confirm">Wyłącz</string>
 </resources>

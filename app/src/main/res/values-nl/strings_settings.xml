@@ -60,4 +60,6 @@
     <string name="theme_mode_system">Systeemstandaard</string>
     <string name="theme_mode_light">Licht</string>
     <string name="theme_mode_dark">Donker</string>
+    <string name="settings_confirm_disable">Bevestigen voor uitschakelen</string>
+    <string name="settings_confirm_disable_description">Vragen voordat een masker vanuit de details wordt uitgeschakeld</string>
 </resources>

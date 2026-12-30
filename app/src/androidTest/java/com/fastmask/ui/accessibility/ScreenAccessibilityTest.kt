@@ -19,6 +19,7 @@ import androidx.compose.ui.test.isOff
 import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -27,6 +28,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fastmask.R
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.testutil.hasRole
 import com.fastmask.testutil.isHeadingNode
@@ -44,7 +46,8 @@ import com.fastmask.ui.components.EnabledDisabledToggle
 import com.fastmask.ui.create.CreateMaskedEmailContent
 import com.fastmask.ui.create.CreateMaskedEmailUiState
 import com.fastmask.ui.detail.Hero
-import com.fastmask.ui.detail.PinButton
+import com.fastmask.ui.detail.MaskedEmailDetailContent
+import com.fastmask.ui.detail.MaskedEmailDetailUiState
 import com.fastmask.ui.list.BulkActionBar
 import com.fastmask.ui.list.MaskedEmailListContent
 import com.fastmask.ui.list.MaskedEmailListUiState
@@ -286,29 +289,52 @@ class ScreenAccessibilityTest {
 
     @Test
     fun pinButtonAnnouncesPolitelyAndKeepsStableButtonNode() {
+        val email = mask("pin.test@example.com", state = EmailState.ENABLED)
         compose.setContent {
             FastMaskTheme {
                 var pinned by remember { mutableStateOf(false) }
-                PinButton(
-                    pinned = pinned,
-                    enabled = true,
-                    onClick = { pinned = !pinned },
+                MaskedEmailDetailContent(
+                    uiState = MaskedEmailDetailUiState(
+                        email = email,
+                        isPinned = pinned,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    banner = {},
+                    onBack = {},
+                    onRetry = {},
+                    onDismissError = {},
+                    onReauthenticate = {},
+                    onDescriptionChange = {},
+                    onForDomainChange = {},
+                    onUrlChange = {},
+                    onEnable = {},
+                    onDisable = {},
+                    onSaveChanges = {},
+                    onCancelEdits = {},
+                    onCopyEmail = { true },
+                    onArchiveClick = {},
+                    onTogglePin = { pinned = !pinned },
                 )
             }
         }
 
         val pinLabel = string(R.string.action_pin)
         val unpinLabel = string(R.string.action_unpin)
+        val pinnedStateLabel = string(R.string.filter_pinned)
 
-        compose.onAllNodes(hasText(pinLabel) and isPoliteLiveRegion, useUnmergedTree = true)
-            .onFirst().assertExists()
-        val initialButtonId = compose.onNodeWithText(pinLabel).fetchSemanticsNode().id
+        val initialButton = compose.onNode(hasContentDescription(pinLabel) and isPoliteLiveRegion)
+        initialButton.assertExists()
+        val initialButtonId = initialButton.fetchSemanticsNode().id
 
-        compose.onNodeWithText(pinLabel).performClick()
+        compose.onNodeWithContentDescription(pinLabel).performClick()
 
-        compose.onAllNodes(hasText(unpinLabel) and isPoliteLiveRegion, useUnmergedTree = true)
-            .onFirst().assertExists()
-        val updatedButtonId = compose.onNodeWithText(unpinLabel).fetchSemanticsNode().id
+        val updatedButton = compose.onNode(
+            hasContentDescription(unpinLabel) and
+                isPoliteLiveRegion and
+                hasStateDescription(pinnedStateLabel),
+        )
+        updatedButton.assertExists()
+        val updatedButtonId = updatedButton.fetchSemanticsNode().id
         assertEquals(initialButtonId, updatedButtonId)
     }
 

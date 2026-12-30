@@ -430,4 +430,7 @@
     <string name="login_pending_share_domain">Accedi per creare una maschera per %1$s</string>
     <string name="login_pending_share_generic">Accedi per continuare con l\'elemento condiviso</string>
     <string name="login_pending_share_dismiss">Ignora</string>
+    <string name="email_detail_disable_dialog_title">Disattivare la maschera?</string>
+    <string name="email_detail_disable_dialog_message">La posta inviata a questo indirizzo verrà interrotta finché non la riattiverai.</string>
+    <string name="email_detail_disable_confirm">Disattiva</string>
 </resources>
