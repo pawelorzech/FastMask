@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.DeleteForever
-import androidx.compose.material.icons.filled.PushPin
-import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
@@ -29,29 +27,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
-import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.components.ButtonLoadingLabel
-import com.fastmask.ui.components.MediumActionButton
-import com.fastmask.ui.components.MediumActionButtonStyle
-
-@Composable
-internal fun PinButton(
-    pinned: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    MediumActionButton(
-        text = stringResource(if (pinned) R.string.action_unpin else R.string.action_pin),
-        icon = if (pinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
-        onClick = onClick,
-        modifier = modifier,
-        style = if (pinned) MediumActionButtonStyle.Tonal else MediumActionButtonStyle.Outlined,
-        enabled = enabled,
-        fillMaxWidth = false,
-        labelModifier = Modifier.politeLiveRegion(),
-    )
-}
 
 @Composable
 internal fun ArchiveButton(

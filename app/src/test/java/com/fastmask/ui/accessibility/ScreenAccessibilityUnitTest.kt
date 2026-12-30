@@ -54,7 +54,6 @@ import com.fastmask.ui.create.CreateMaskedEmailContent
 import com.fastmask.ui.create.CreateMaskedEmailUiState
 import com.fastmask.ui.detail.MaskedEmailDetailContent
 import com.fastmask.ui.detail.MaskedEmailDetailUiState
-import com.fastmask.ui.detail.PinButton
 import com.fastmask.ui.detail.RotateMaskSheetContent
 import com.fastmask.ui.detail.RotateMaskUiState
 import com.fastmask.ui.list.BulkActionBar
@@ -166,29 +165,52 @@ class ScreenAccessibilityUnitTest {
 
     @Test
     fun pinButtonAnnouncesPolitelyAndKeepsStableButtonNode() {
+        val email = mask("m1", state = EmailState.ENABLED)
         composeRule.setContent {
             FastMaskTheme {
                 var pinned by remember { mutableStateOf(false) }
-                PinButton(
-                    pinned = pinned,
-                    enabled = true,
-                    onClick = { pinned = !pinned },
+                MaskedEmailDetailContent(
+                    uiState = MaskedEmailDetailUiState(
+                        email = email,
+                        isPinned = pinned,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    banner = {},
+                    onBack = {},
+                    onRetry = {},
+                    onDismissError = {},
+                    onReauthenticate = {},
+                    onDescriptionChange = {},
+                    onForDomainChange = {},
+                    onUrlChange = {},
+                    onEnable = {},
+                    onDisable = {},
+                    onSaveChanges = {},
+                    onCancelEdits = {},
+                    onCopyEmail = { true },
+                    onArchiveClick = {},
+                    onTogglePin = { pinned = !pinned },
                 )
             }
         }
 
         val pinLabel = string(R.string.action_pin)
         val unpinLabel = string(R.string.action_unpin)
+        val pinnedStateLabel = string(R.string.filter_pinned)
 
-        composeRule.onAllNodes(hasText(pinLabel) and isPoliteLiveRegion, useUnmergedTree = true)
-            .onFirst().assertExists()
-        val initialButtonId = composeRule.onNodeWithText(pinLabel).fetchSemanticsNode().id
+        val initialButton = composeRule.onNode(hasContentDescription(pinLabel) and isPoliteLiveRegion)
+        initialButton.assertExists()
+        val initialButtonId = initialButton.fetchSemanticsNode().id
 
-        composeRule.onNodeWithText(pinLabel).performClick()
+        composeRule.onNodeWithContentDescription(pinLabel).performClick()
 
-        composeRule.onAllNodes(hasText(unpinLabel) and isPoliteLiveRegion, useUnmergedTree = true)
-            .onFirst().assertExists()
-        val updatedButtonId = composeRule.onNodeWithText(unpinLabel).fetchSemanticsNode().id
+        val updatedButton = composeRule.onNode(
+            hasContentDescription(unpinLabel) and
+                isPoliteLiveRegion and
+                hasStateDescription(pinnedStateLabel),
+        )
+        updatedButton.assertExists()
+        val updatedButtonId = updatedButton.fetchSemanticsNode().id
         assertEquals(initialButtonId, updatedButtonId)
     }
 
