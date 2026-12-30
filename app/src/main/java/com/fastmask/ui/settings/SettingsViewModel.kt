@@ -18,6 +18,7 @@ import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
+import com.fastmask.domain.repository.ConfirmDisableSetting
 import com.fastmask.domain.repository.ExportOutcome
 import com.fastmask.domain.repository.LanguageSetting
 import com.fastmask.domain.repository.MaskExporter
@@ -70,6 +71,7 @@ class SettingsViewModel @Inject constructor(
     private val notificationStatusProvider: NotificationStatusProvider,
     private val widgetSetting: WidgetSetting,
     private val swipeActionSetting: SwipeActionSetting,
+    private val confirmDisableSetting: ConfirmDisableSetting,
     private val watchSettings: WatchSettings,
     private val watchedMasksRepository: WatchedMasksRepository,
     private val watchedMaskSyncScheduler: WatchedMaskSyncScheduler,
@@ -92,11 +94,7 @@ class SettingsViewModel @Inject constructor(
     )
 
     private val initialNotificationStatus = notificationStatusProvider.currentStatus().toSettingsNotificationStatus()
-
-    private val _localState = MutableStateFlow(
-        SettingsLocalState(notificationStatus = initialNotificationStatus),
-    )
-
+    private val _localState = MutableStateFlow(SettingsLocalState(notificationStatus = initialNotificationStatus))
     private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
     val events: Flow<SettingsEvent> = _events.receiveAsFlow()
 
@@ -107,16 +105,9 @@ class SettingsViewModel @Inject constructor(
         sendEvent = { _events.send(it) },
     )
 
-    override fun onCleared() {
-        backupCoordinator.clear()
-        super.onCleared()
-    }
+    override fun onCleared() = backupCoordinator.clear()
 
-    /**
-     * Null initial values for [SettingsUiState.appLockEnabled], [SettingsUiState.widgetShowAddresses],
-     * and [SettingsUiState.crashReportingEnabled] ensure switches never flash the wrong state
-     * before DataStore emits.
-     */
+    /** Null initial values for boolean toggle prefs ensure switches never flash before DataStore emits. */
     private val preferencesFlow: Flow<PreferencesSnapshot> = combine(
         combine(accentSetting.accent.onStart { emit(Accent.DEFAULT) }, themeModeSetting.themeMode.onStart { emit(ThemeMode.DEFAULT) }, ::Pair),
         appLockSetting.appLockEnabled.map<Boolean, Boolean?> { it }.onStart { emit(null) },
@@ -129,6 +120,7 @@ class SettingsViewModel @Inject constructor(
     private data class InteractionsSnapshot(
         val appLockTimeout: AppLockTimeout,
         val rowActions: Triple<RowTapAction, SwipeAction, SwipeAction>,
+        val confirmBeforeDisable: Boolean?,
         val watchInterval: WatchInterval,
         val watchedCount: Int,
     )
@@ -143,6 +135,7 @@ class SettingsViewModel @Inject constructor(
     private val interactionsFlow: Flow<InteractionsSnapshot> = combine(
         appLockSetting.appLockTimeout.onStart { emit(AppLockTimeout.DEFAULT) },
         rowActionsFlow,
+        confirmDisableSetting.confirmBeforeDisable.map<Boolean, Boolean?> { it }.onStart { emit(null) },
         watchSettings.checkInterval.onStart { emit(WatchInterval.DEFAULT) },
         watchedMasksRepository.watchedIds.map { it.size }.onStart { emit(0) },
         ::InteractionsSnapshot,
@@ -167,6 +160,7 @@ class SettingsViewModel @Inject constructor(
             rowTapAction = interactions.rowActions.first,
             swipeStartToEnd = interactions.rowActions.second,
             swipeEndToStart = interactions.rowActions.third,
+            confirmBeforeDisable = interactions.confirmBeforeDisable,
             watchInterval = interactions.watchInterval,
             watchedCount = interactions.watchedCount,
             crashReportingEnabled = prefs.crashReportingEnabled,
@@ -208,6 +202,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsAction.SelectRowTapAction -> writeSetting { swipeActionSetting.setRowTapAction(action.action) }
             is SettingsAction.SelectSwipeStartToEnd -> writeSetting { swipeActionSetting.setSwipeStartToEnd(action.action) }
             is SettingsAction.SelectSwipeEndToStart -> writeSetting { swipeActionSetting.setSwipeEndToStart(action.action) }
+            is SettingsAction.ToggleConfirmBeforeDisable -> writeSetting { confirmDisableSetting.setConfirmBeforeDisable(action.confirm) }
             is SettingsAction.SelectWatchInterval -> onWatchIntervalSelected(action.interval)
             is SettingsAction.NotificationsClicked -> onNotificationsClick(action.shouldShowRationale)
             is SettingsAction.QuickAccessPinned -> onQuickAccessPinned(action.shouldShowRationale)

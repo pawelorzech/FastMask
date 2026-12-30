@@ -12,6 +12,7 @@ import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SessionSnapshot
 import com.fastmask.testutil.FakeAccentSetting
 import com.fastmask.testutil.FakeAppLockSetting
+import com.fastmask.testutil.FakeConfirmDisableSetting
 import com.fastmask.testutil.FakeCrashReportingSetting
 import com.fastmask.testutil.FakeLanguageSetting
 import com.fastmask.testutil.FakeMaskExporter
@@ -68,6 +69,7 @@ class SettingsViewModelTest {
     private var notificationPromptSetting = FakeNotificationPromptSetting()
     private var notificationStatusProvider = FakeNotificationStatusProvider()
     private val widgetSetting = FakeWidgetSetting()
+    private val confirmDisableSetting = FakeConfirmDisableSetting()
 
     private val maskExporter: FakeMaskExporter by lazy {
         val dir = File(temp.newFolder("cache"), "exports")
@@ -90,6 +92,7 @@ class SettingsViewModelTest {
             notificationStatusProvider = notificationStatusProvider,
             widgetSetting = widgetSetting,
             swipeActionSetting = FakeSwipeActionSetting(),
+            confirmDisableSetting = confirmDisableSetting,
             watchSettings = com.fastmask.testutil.FakeWatchSettings(),
             watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
             watchedMaskSyncScheduler = com.fastmask.testutil.FakeWatchedMaskSyncScheduler(),
@@ -901,5 +904,27 @@ class SettingsViewModelTest {
 
         assertEquals(listOf(ThemeMode.DARK, ThemeMode.LIGHT), themeModeSetting.setCalls)
         assertEquals(ThemeMode.LIGHT, vm.uiState.value.themeMode)
+    }
+
+    @Test
+    fun `toggling confirm before disable persists and updates ui state`() = runTest {
+        val vm = viewModel()
+        assertNull(vm.uiState.value.confirmBeforeDisable)
+
+        collectUiState(vm)
+        advanceUntilIdle()
+        assertEquals(false, vm.uiState.value.confirmBeforeDisable)
+
+        vm.onAction(SettingsAction.ToggleConfirmBeforeDisable(true))
+        advanceUntilIdle()
+
+        assertEquals(listOf(true), confirmDisableSetting.setCalls)
+        assertEquals(true, vm.uiState.value.confirmBeforeDisable)
+
+        vm.onAction(SettingsAction.ToggleConfirmBeforeDisable(false))
+        advanceUntilIdle()
+
+        assertEquals(listOf(true, false), confirmDisableSetting.setCalls)
+        assertEquals(false, vm.uiState.value.confirmBeforeDisable)
     }
 }

@@ -81,6 +81,7 @@ class MaskedEmailDetailScreenUiTest {
         emailId: String = "m1",
         pinnedRepo: FakePinnedMasksRepository = FakePinnedMasksRepository(),
         watchedRepo: com.fastmask.testutil.FakeWatchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+        confirmDisableSetting: com.fastmask.testutil.FakeConfirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(),
     ) =
         MaskedEmailDetailViewModel(
             savedStateHandle = SavedStateHandle(mapOf("emailId" to emailId)),
@@ -88,6 +89,7 @@ class MaskedEmailDetailScreenUiTest {
             pinnedMasksRepository = pinnedRepo,
             watchedMasksRepository = watchedRepo,
             watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+            confirmDisableSetting = confirmDisableSetting,
             sessionRepository = com.fastmask.testutil.FakeSessionRepository(initial = com.fastmask.domain.model.Session.ACCOUNT),
             notificationPromptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(),
             notificationStatusProvider = com.fastmask.testutil.FakeNotificationStatusProvider(),
@@ -728,6 +730,7 @@ class MaskedEmailDetailScreenUiTest {
             pinnedMasksRepository = FakePinnedMasksRepository(),
             watchedMasksRepository = watchedRepo,
             watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+            confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(),
             sessionRepository = com.fastmask.testutil.FakeSessionRepository(
                 initial = com.fastmask.domain.model.Session.ACCOUNT,
             ),
@@ -767,6 +770,7 @@ class MaskedEmailDetailScreenUiTest {
             pinnedMasksRepository = FakePinnedMasksRepository(),
             watchedMasksRepository = watchedRepo,
             watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+            confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(),
             sessionRepository = com.fastmask.testutil.FakeSessionRepository(
                 initial = com.fastmask.domain.model.Session.ACCOUNT,
             ),
@@ -791,6 +795,7 @@ class MaskedEmailDetailScreenUiTest {
             pinnedMasksRepository = FakePinnedMasksRepository(),
             watchedMasksRepository = watchedRepo,
             watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+            confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(),
             sessionRepository = com.fastmask.testutil.FakeSessionRepository(
                 initial = com.fastmask.domain.model.Session.DEMO,
             ),
@@ -1611,5 +1616,117 @@ class MaskedEmailDetailScreenUiTest {
         assertFalse(viewModel.uiState.value.isWatched)
         assertEquals(2, watchedRepo.toggleCalls)
         composeRule.onNodeWithText(cadenceCaption).assertDoesNotExist()
+    }
+
+    @Test
+    fun tappingOffDisablesImmediatelyWhenConfirmPreferenceIsOff() {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val viewModel = createViewModel(
+            repo,
+            confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(initial = false),
+        )
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.state_disabled)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.email_detail_disable_dialog_title)).assertDoesNotExist()
+        assertEquals(1, repo.updateCalls)
+        assertEquals(EmailState.DISABLED, repo.lastUpdateParams?.state)
+    }
+
+    @Test
+    fun tappingOffOpensConfirmationDialogWhenPreferenceIsOnAndRespectsCancelAndConfirm() {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val viewModel = createViewModel(
+            repo,
+            confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(initial = true),
+        )
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.state_disabled)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.email_detail_disable_dialog_title)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.email_detail_disable_dialog_message)).assertIsDisplayed()
+        assertEquals(0, repo.updateCalls)
+
+        // Cancelling keeps the mask active.
+        composeRule.onNode(
+            hasAnyAncestor(isDialog()) and hasText(string(R.string.action_cancel)),
+        ).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.email_detail_disable_dialog_title)).assertDoesNotExist()
+        assertEquals(0, repo.updateCalls)
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.email?.state)
+
+        // Re-opening and confirming disables the mask.
+        composeRule.onNodeWithText(string(R.string.state_disabled)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNode(
+            hasAnyAncestor(isDialog()) and hasText(string(R.string.email_detail_disable_confirm)),
+        ).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.email_detail_disable_dialog_title)).assertDoesNotExist()
+        assertEquals(1, repo.updateCalls)
+        assertEquals(EmailState.DISABLED, repo.lastUpdateParams?.state)
+    }
+
+    @Test
+    fun confirmDisableDialogDismissesWhenSwitchingMasksOrGoingOffline() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.ENABLED),
+            ),
+        )
+        val viewModel = createViewModel(
+            repo,
+            emailId = "m1",
+            confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(initial = true),
+        )
+        var offline by mutableStateOf(false)
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailDetailScreen(
+                    onNavigateBack = {},
+                    onArchived = { _, _, _ -> },
+                    onPermanentlyDeleted = {},
+                    onSignInFromBanner = {},
+                    onReauthenticate = {},
+                    onNavigateToSettings = {},
+                    showDemoBanner = false,
+                    isOffline = offline,
+                    viewModel = viewModel,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Open dialog for m1, then switch to m2: dialog must dismiss without disabling either mask.
+        composeRule.onNodeWithText(string(R.string.state_disabled)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.email_detail_disable_dialog_title)).assertIsDisplayed()
+
+        composeRule.runOnIdle { viewModel.openEmail("m2") }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.email_detail_disable_dialog_title)).assertDoesNotExist()
+        assertEquals(0, repo.updateCalls)
+
+        // Open dialog for m2, then go offline: dialog must dismiss.
+        composeRule.onNodeWithText(string(R.string.state_disabled)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.email_detail_disable_dialog_title)).assertIsDisplayed()
+
+        composeRule.runOnIdle { offline = true }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.email_detail_disable_dialog_title)).assertDoesNotExist()
+        assertEquals(0, repo.updateCalls)
     }
 }

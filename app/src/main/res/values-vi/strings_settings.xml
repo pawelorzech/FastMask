@@ -54,4 +54,6 @@
     <string name="theme_mode_system">Mặc định hệ thống</string>
     <string name="theme_mode_light">Sáng</string>
     <string name="theme_mode_dark">Tối</string>
+    <string name="settings_confirm_disable">Xác nhận trước khi tắt</string>
+    <string name="settings_confirm_disable_description">Hỏi trước khi tắt mặt nạ từ trang chi tiết</string>
 </resources>

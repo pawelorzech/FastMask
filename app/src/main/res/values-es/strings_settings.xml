@@ -54,4 +54,6 @@
     <string name="theme_mode_system">Predeterminado del sistema</string>
     <string name="theme_mode_light">Claro</string>
     <string name="theme_mode_dark">Oscuro</string>
+    <string name="settings_confirm_disable">Confirmar antes de desactivar</string>
+    <string name="settings_confirm_disable_description">Preguntar antes de desactivar una máscara desde sus detalles</string>
 </resources>

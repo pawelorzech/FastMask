@@ -20,6 +20,7 @@ import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
+import com.fastmask.domain.repository.ConfirmDisableSetting
 import com.fastmask.domain.repository.ExportOutcome
 import com.fastmask.domain.repository.LanguageSetting
 import com.fastmask.domain.repository.MaskExporter
@@ -524,6 +525,18 @@ class FakeWidgetSetting(show: Boolean = false) : WidgetSetting {
     override suspend fun setShowAddresses(show: Boolean) {
         setCalls += show
         state.value = show
+    }
+}
+
+class FakeConfirmDisableSetting(initial: Boolean = false) : ConfirmDisableSetting {
+    val state = MutableStateFlow(initial)
+    val setCalls = mutableListOf<Boolean>()
+
+    override val confirmBeforeDisable: Flow<Boolean> = state
+
+    override suspend fun setConfirmBeforeDisable(confirm: Boolean) {
+        setCalls += confirm
+        state.value = confirm
     }
 }
 

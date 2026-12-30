@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +41,7 @@ internal fun SettingsAppearanceSection(
     rowTapAction: RowTapAction,
     swipeStartToEnd: SwipeAction,
     swipeEndToStart: SwipeAction,
+    confirmBeforeDisable: Boolean?,
     snackbarHostState: SnackbarHostState,
     onAction: (SettingsAction) -> Unit,
     onOpenDialog: (SettingsDialog) -> Unit,
@@ -146,6 +148,17 @@ internal fun SettingsAppearanceSection(
                 leading = { Icon(swipeDirection.endToStartIcon, contentDescription = null) },
                 trailing = { ChevronIcon() },
                 onClick = { onOpenDialog(SettingsDialog.SWIPE_END_TO_START) },
+            )
+        }
+        add { index, count ->
+            SettingsToggleRow(
+                index = index,
+                count = count,
+                label = stringResource(R.string.settings_confirm_disable),
+                supporting = stringResource(R.string.settings_confirm_disable_description),
+                leading = { Icon(Icons.Outlined.PauseCircle, contentDescription = null) },
+                checked = confirmBeforeDisable,
+                onCheckedChange = { onAction(SettingsAction.ToggleConfirmBeforeDisable(it)) },
             )
         }
     }

@@ -59,6 +59,7 @@ class MaskedEmailDetailViewModelTest {
         pinnedRepo: FakePinnedMasksRepository = FakePinnedMasksRepository(),
         watchedRepo: com.fastmask.testutil.FakeWatchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
         watchSettings: com.fastmask.testutil.FakeWatchSettings = com.fastmask.testutil.FakeWatchSettings(),
+        confirmDisableSetting: com.fastmask.testutil.FakeConfirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(),
         sessionRepo: com.fastmask.testutil.FakeSessionRepository = com.fastmask.testutil.FakeSessionRepository(initial = com.fastmask.domain.model.Session.ACCOUNT),
         notificationPromptSetting: com.fastmask.testutil.FakeNotificationPromptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(),
         notificationStatusProvider: com.fastmask.testutil.FakeNotificationStatusProvider = com.fastmask.testutil.FakeNotificationStatusProvider(),
@@ -69,6 +70,7 @@ class MaskedEmailDetailViewModelTest {
             pinnedMasksRepository = pinnedRepo,
             watchedMasksRepository = watchedRepo,
             watchSettings = watchSettings,
+            confirmDisableSetting = confirmDisableSetting,
             sessionRepository = sessionRepo,
             notificationPromptSetting = notificationPromptSetting,
             notificationStatusProvider = notificationStatusProvider,
@@ -84,6 +86,7 @@ class MaskedEmailDetailViewModelTest {
         pinnedMasksRepository = pinnedRepo,
         watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
         watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+        confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(),
         sessionRepository = com.fastmask.testutil.FakeSessionRepository(initial = com.fastmask.domain.model.Session.ACCOUNT),
         notificationPromptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(),
         notificationStatusProvider = com.fastmask.testutil.FakeNotificationStatusProvider(),
@@ -1444,6 +1447,7 @@ class MaskedEmailDetailViewModelTest {
             pinnedRepo,
             com.fastmask.testutil.FakeWatchedMasksRepository(),
             com.fastmask.testutil.FakeWatchSettings(),
+            com.fastmask.testutil.FakeConfirmDisableSetting(),
             com.fastmask.testutil.FakeSessionRepository(),
             com.fastmask.testutil.FakeNotificationPromptSetting(),
             com.fastmask.testutil.FakeNotificationStatusProvider(),
@@ -1535,6 +1539,7 @@ class MaskedEmailDetailViewModelTest {
             FakePinnedMasksRepository(),
             com.fastmask.testutil.FakeWatchedMasksRepository(),
             com.fastmask.testutil.FakeWatchSettings(),
+            com.fastmask.testutil.FakeConfirmDisableSetting(),
             com.fastmask.testutil.FakeSessionRepository(),
             com.fastmask.testutil.FakeNotificationPromptSetting(),
             com.fastmask.testutil.FakeNotificationStatusProvider(),
@@ -2202,6 +2207,7 @@ class MaskedEmailDetailViewModelTest {
             pinnedMasksRepository = pinnedRepo,
             watchedMasksRepository = watchedRepo,
             watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+            confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(),
             sessionRepository = sessionRepo,
             notificationPromptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(),
             notificationStatusProvider = com.fastmask.testutil.FakeNotificationStatusProvider(),
@@ -2236,6 +2242,30 @@ class MaskedEmailDetailViewModelTest {
         org.junit.Assert.assertFalse("alice-new" in pinnedRepo.pinnedIds.value)
         org.junit.Assert.assertFalse(viewModel.uiState.value.rotation.isRotating)
         assertNull(viewModel.uiState.value.rotation.error)
+    }
+
+    @Test
+    fun `confirmBeforeDisable reflects setting updates and is preserved when switching masks`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.ENABLED),
+            ),
+        )
+        val confirmSetting = com.fastmask.testutil.FakeConfirmDisableSetting(initial = false)
+        val viewModel = vm(repo, emailId = "m1", confirmDisableSetting = confirmSetting)
+        advanceUntilIdle()
+
+        org.junit.Assert.assertFalse(viewModel.uiState.value.confirmBeforeDisable)
+
+        confirmSetting.setConfirmBeforeDisable(true)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.confirmBeforeDisable)
+
+        viewModel.openEmail("m2")
+        assertTrue(viewModel.uiState.value.confirmBeforeDisable)
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.confirmBeforeDisable)
     }
 }
 

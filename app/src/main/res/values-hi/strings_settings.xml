@@ -54,4 +54,6 @@
     <string name="theme_mode_system">सिस्टम डिफ़ॉल्ट</string>
     <string name="theme_mode_light">हल्का</string>
     <string name="theme_mode_dark">गहरा</string>
+    <string name="settings_confirm_disable">बंद करने से पहले पुष्टि करें</string>
+    <string name="settings_confirm_disable_description">विवरण से मास्क अक्षम करने से पहले पूछें</string>
 </resources>

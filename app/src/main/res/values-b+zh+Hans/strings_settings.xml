@@ -54,4 +54,6 @@
     <string name="theme_mode_system">跟随系统</string>
     <string name="theme_mode_light">浅色</string>
     <string name="theme_mode_dark">深色</string>
+    <string name="settings_confirm_disable">关闭前确认</string>
+    <string name="settings_confirm_disable_description">在详情页停用掩码前询问确认</string>
 </resources>

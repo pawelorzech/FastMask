@@ -15,6 +15,7 @@ import com.fastmask.domain.model.MaskedEmailMetadata
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.model.WatchInterval
+import com.fastmask.domain.repository.ConfirmDisableSetting
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.NotificationStatus
@@ -56,6 +57,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
     private val pinnedMasksRepository: PinnedMasksRepository,
     private val watchedMasksRepository: WatchedMasksRepository,
     private val watchSettings: WatchSettings,
+    private val confirmDisableSetting: ConfirmDisableSetting,
     private val sessionRepository: SessionRepository,
     private val notificationPromptSetting: NotificationPromptSetting,
     private val notificationStatusProvider: NotificationStatusProvider,
@@ -136,6 +138,13 @@ class MaskedEmailDetailViewModel @Inject constructor(
         viewModelScope.launch {
             watchSettings.checkInterval.collect { interval ->
                 _uiState.update { if (it.watchInterval == interval) it else it.copy(watchInterval = interval) }
+            }
+        }
+        viewModelScope.launch {
+            confirmDisableSetting.confirmBeforeDisable.collect { confirm ->
+                _uiState.update {
+                    if (it.confirmBeforeDisable == confirm) it else it.copy(confirmBeforeDisable = confirm)
+                }
             }
         }
     }
@@ -226,6 +235,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
             canPostWatchAlerts = notificationStatus.canPostWatchAlerts,
             watchChannelMuted = notificationStatus.watchChannelMuted,
             watchInterval = previous.watchInterval,
+            confirmBeforeDisable = previous.confirmBeforeDisable,
             // Reopening the same mask after a failed load emits no new id, so nothing would restore these.
             isPinned = sameMask && previous.isPinned,
             isWatched = sameMask && previous.isWatched,
@@ -1124,6 +1134,7 @@ data class MaskedEmailDetailUiState(
     val canPostWatchAlerts: Boolean = true,
     val watchChannelMuted: Boolean = false,
     val watchInterval: WatchInterval = WatchInterval.DEFAULT,
+    val confirmBeforeDisable: Boolean = false,
     val pendingNotificationRationale: WatchNotificationRationaleAction? = null,
     val email: MaskedEmail? = null,
     val editedDescription: String = "",

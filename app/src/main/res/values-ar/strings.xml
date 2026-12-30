@@ -479,4 +479,7 @@
     <string name="login_pending_share_domain">سجّل الدخول لإنشاء قناع لـ %1$s</string>
     <string name="login_pending_share_generic">سجّل الدخول للمتابعة مع العنصر المشترك</string>
     <string name="login_pending_share_dismiss">تجاهل</string>
+    <string name="email_detail_disable_dialog_title">إيقاف القناع؟</string>
+    <string name="email_detail_disable_dialog_message">سيتوقف وصول البريد إلى هذا العنوان حتى تعيد تشغيله.</string>
+    <string name="email_detail_disable_confirm">إيقاف</string>
 </resources>

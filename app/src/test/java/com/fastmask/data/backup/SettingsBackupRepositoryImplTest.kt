@@ -179,6 +179,7 @@ class SettingsBackupRepositoryImplTest {
             source.settingsDataStore.setRowTapAction(RowTapAction.COPY_EMAIL)
             source.settingsDataStore.setSwipeStartToEnd(SwipeAction.PIN_UNPIN)
             source.settingsDataStore.setSwipeEndToStart(SwipeAction.NONE)
+            source.settingsDataStore.setConfirmBeforeDisable(true)
             source.settingsDataStore.setShowAddresses(true)
             source.settingsDataStore.setCheckInterval(WatchInterval.ONE_HOUR)
             source.languageSetting.set(Language.POLISH)
@@ -213,6 +214,7 @@ class SettingsBackupRepositoryImplTest {
             assertEquals(RowTapAction.COPY_EMAIL, target.settingsDataStore.rowTapAction.first())
             assertEquals(SwipeAction.PIN_UNPIN, target.settingsDataStore.swipeStartToEnd.first())
             assertEquals(SwipeAction.NONE, target.settingsDataStore.swipeEndToStart.first())
+            assertTrue(target.settingsDataStore.confirmBeforeDisable.first())
             assertEquals(true, target.settingsDataStore.showAddresses.first())
             assertEquals(WatchInterval.ONE_HOUR, target.settingsDataStore.currentCheckInterval())
             assertEquals(Language.POLISH, target.languageSetting.language.first())
@@ -820,6 +822,7 @@ class SettingsBackupRepositoryImplTest {
             val target = createHarness(dispatcher, token = token, accountId = accountId)
             target.settingsDataStore.setThemeMode(ThemeMode.DARK)
             target.settingsDataStore.setRowTapAction(RowTapAction.COPY_EMAIL)
+            target.settingsDataStore.setConfirmBeforeDisable(true)
 
             val decryptResult = target.repo.decryptBackup(encrypted, "legacy-passphrase".toCharArray())
             assertTrue(decryptResult is BackupDecryptResult.Success)
@@ -828,11 +831,13 @@ class SettingsBackupRepositoryImplTest {
             assertEquals(8, backup.summary.preferencesCount)
             assertNull(backup.preferences.themeMode)
             assertNull(backup.preferences.rowTapAction)
+            assertNull(backup.preferences.confirmBeforeDisable)
 
             assertEquals(BackupRestoreResult.Restored, target.repo.applyRestore(backup, RestoreMode.REPLACE))
             assertEquals(Accent.PLUM, target.settingsDataStore.accent.first())
             assertEquals(Language.POLISH, target.languageSetting.language.first())
             assertEquals(ThemeMode.DARK, target.settingsDataStore.themeMode.first())
             assertEquals(RowTapAction.COPY_EMAIL, target.settingsDataStore.rowTapAction.first())
+            assertTrue(target.settingsDataStore.confirmBeforeDisable.first())
         }
 }

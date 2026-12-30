@@ -56,6 +56,7 @@ data class SettingsUiState(
     val rowTapAction: RowTapAction = RowTapAction.DEFAULT,
     val swipeStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
     val swipeEndToStart: SwipeAction = SwipeAction.DEFAULT_END_TO_START,
+    val confirmBeforeDisable: Boolean? = null,
     val watchInterval: WatchInterval = WatchInterval.DEFAULT,
     val watchedCount: Int = 0,
     val crashReportingEnabled: Boolean? = null,
@@ -100,6 +101,7 @@ sealed interface SettingsAction {
     data class SelectRowTapAction(val action: RowTapAction) : SettingsAction
     data class SelectSwipeStartToEnd(val action: SwipeAction) : SettingsAction
     data class SelectSwipeEndToStart(val action: SwipeAction) : SettingsAction
+    data class ToggleConfirmBeforeDisable(val confirm: Boolean) : SettingsAction
     data class SelectWatchInterval(val interval: WatchInterval) : SettingsAction
     data class NotificationsClicked(val shouldShowRationale: Boolean = false) : SettingsAction
     data class QuickAccessPinned(val shouldShowRationale: Boolean = false) : SettingsAction

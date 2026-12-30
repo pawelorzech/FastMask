@@ -50,6 +50,8 @@
     <string name="swipe_action_archive">Archive</string>
     <string name="swipe_action_none">Off</string>
     <string name="swipe_label_pause">Pause</string>
+    <string name="settings_confirm_disable">Confirm before turning off</string>
+    <string name="settings_confirm_disable_description">Ask before disabling a mask from its details</string>
     <string name="settings_theme">Theme</string>
     <string name="theme_mode_system">System default</string>
     <string name="theme_mode_light">Light</string>

@@ -414,4 +414,7 @@
     <string name="login_pending_share_domain">登录以为 %1$s 创建掩码邮箱</string>
     <string name="login_pending_share_generic">登录以继续处理你分享的内容</string>
     <string name="login_pending_share_dismiss">关闭</string>
+    <string name="email_detail_disable_dialog_title">关闭掩码？</string>
+    <string name="email_detail_disable_dialog_message">发往此地址的邮件将停止接收，直到您重新开启。</string>
+    <string name="email_detail_disable_confirm">关闭</string>
 </resources>

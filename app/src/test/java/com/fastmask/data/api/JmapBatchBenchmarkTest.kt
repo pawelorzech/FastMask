@@ -322,6 +322,7 @@ class JmapBatchBenchmarkTest {
                 pinnedMasksRepository = pinnedRepo,
                 watchedMasksRepository = watchedRepo,
                 watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+                confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(),
                 sessionRepository = sessionRepo,
                 notificationPromptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(),
                 notificationStatusProvider = com.fastmask.testutil.FakeNotificationStatusProvider(),
