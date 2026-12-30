@@ -73,21 +73,23 @@ internal fun SettingsNotificationsSection(
                 onClick = { onAction(SettingsAction.NotificationsClicked()) },
             )
         }
-        add { index, count ->
-            SettingsRow(
-                index = index,
-                count = count,
-                label = stringResource(R.string.settings_watch_interval_title),
-                supporting = if (isDemo) {
-                    stringResource(R.string.settings_watch_alerts_demo)
-                } else {
-                    stringResource(watchInterval.labelRes)
-                },
-                leading = { Icon(Icons.Outlined.Schedule, contentDescription = null) },
-                trailing = { ChevronIcon() },
-                enabled = !isDemo,
-                onClick = { onOpenDialog(SettingsDialog.WATCH_INTERVAL) },
-            )
+        if (watchedCount > 0 || watchInterval != WatchInterval.DEFAULT) {
+            add { index, count ->
+                SettingsRow(
+                    index = index,
+                    count = count,
+                    label = stringResource(R.string.settings_watch_interval_title),
+                    supporting = if (isDemo) {
+                        stringResource(R.string.settings_watch_alerts_demo)
+                    } else {
+                        stringResource(watchInterval.labelRes)
+                    },
+                    leading = { Icon(Icons.Outlined.Schedule, contentDescription = null) },
+                    trailing = { ChevronIcon() },
+                    enabled = !isDemo,
+                    onClick = { onOpenDialog(SettingsDialog.WATCH_INTERVAL) },
+                )
+            }
         }
     }
 }
