@@ -36,12 +36,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -290,10 +287,7 @@ fun MaskedEmailListScreen(
                 onNavigateToCreate = onNavigateToCreate,
                 onExitSelectionMode = callbacks.selectionActions.onExitSelectionMode ?: viewModel::exitSelectionMode,
                 onClearSearch = onClearSearch,
-            )
-            .onGloballyPositioned { coords ->
-                dialogsAndTutorial.updateContainerOrigin(coords.boundsInRoot().topLeft)
-            },
+            ),
     ) {
         MaskedEmailListContent(
             uiState = effectiveUiState,
@@ -332,8 +326,6 @@ fun MaskedEmailListScreen(
             ),
             demoBanner = demoBanner,
             workflowTipCard = workflowTipCard,
-            // The scrim blocks touch but not screen readers: hide the subtree from TalkBack while the tutorial is up.
-            modifier = if (dialogsAndTutorial.showTutorial) Modifier.clearAndSetSemantics { } else Modifier,
         )
 
         ListDialogsAndTutorial(

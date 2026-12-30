@@ -23,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -116,7 +115,7 @@ internal fun MaskList(
             modifier = Modifier
                 .fillMaxSize()
                 .onGloballyPositioned { coords ->
-                    onTutorialBounds(TutorialTarget.LIST, coords.boundsInRoot())
+                    coords.boundsOnScreen()?.let { onTutorialBounds(TutorialTarget.LIST, it) }
                 },
         ) {
             item(key = "demo-banner", contentType = "demo-banner") {
@@ -170,7 +169,7 @@ internal fun MaskList(
                     )
                     if (sectionIndex == 0 && index == 0) {
                         rowModifier = rowModifier.onGloballyPositioned { coords ->
-                            onTutorialBounds(TutorialTarget.FIRST_MASK, coords.boundsInRoot())
+                            coords.boundsOnScreen()?.let { onTutorialBounds(TutorialTarget.FIRST_MASK, it) }
                         }
                     }
                     val timeBucket = RelativeTimeBuckets.of(email.lastActivityAt?.epochSecond, nowSec)
