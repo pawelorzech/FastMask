@@ -13,7 +13,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 
@@ -51,7 +50,7 @@ internal fun BoxScope.ListFabAndSortOverlay(
             extended = fabExtended,
             onNewMask = chromeActions.onNavigateToCreate,
             modifier = Modifier.onGloballyPositioned { coords ->
-                chromeActions.onTutorialBounds(TutorialTarget.CREATE_FAB, coords.boundsInRoot())
+                coords.boundsOnScreen()?.let { chromeActions.onTutorialBounds(TutorialTarget.CREATE_FAB, it) }
             },
         )
     }

@@ -13,6 +13,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.isUnspecified
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.fastmask.R
@@ -21,10 +23,17 @@ import com.fastmask.domain.model.Session
 import com.fastmask.ui.components.ConfirmDialog
 import com.fastmask.ui.components.TutorialOverlay
 
+internal fun LayoutCoordinates.boundsOnScreen(): Rect? {
+    if (!isAttached) return null
+    val topLeft = localToScreen(Offset.Zero)
+    val bottomRight = localToScreen(Offset(size.width.toFloat(), size.height.toFloat()))
+    if (topLeft.isUnspecified || bottomRight.isUnspecified) return null
+    return Rect(topLeft, bottomRight)
+}
+
 @Stable
 internal class ListDialogsAndTutorialState(
     val tutorialBounds: SnapshotStateMap<TutorialTarget, Rect>,
-    private val containerOriginState: MutableState<Offset>,
     private val showTutorialState: MutableState<Boolean>,
     private val showBulkArchiveConfirmState: MutableState<Boolean>,
 ) {
@@ -44,12 +53,8 @@ internal class ListDialogsAndTutorialState(
         showBulkArchiveConfirmState.value = true
     }
 
-    fun updateContainerOrigin(origin: Offset) {
-        containerOriginState.value = origin
-    }
-
     fun recordTutorialBounds(target: TutorialTarget, bounds: Rect) {
-        tutorialBounds[target] = bounds.translate(-containerOriginState.value)
+        tutorialBounds[target] = bounds
     }
 }
 
@@ -60,14 +65,12 @@ internal fun rememberListDialogsAndTutorialState(
     tutorialCompleted: Boolean,
 ): ListDialogsAndTutorialState {
     val tutorialBounds = remember { mutableStateMapOf<TutorialTarget, Rect>() }
-    val containerOriginState = remember { mutableStateOf(Offset.Zero) }
     val showTutorialState = rememberSaveable { mutableStateOf(false) }
     val showBulkArchiveConfirmState = rememberSaveable { mutableStateOf(false) }
 
     val state = remember {
         ListDialogsAndTutorialState(
             tutorialBounds = tutorialBounds,
-            containerOriginState = containerOriginState,
             showTutorialState = showTutorialState,
             showBulkArchiveConfirmState = showBulkArchiveConfirmState,
         )

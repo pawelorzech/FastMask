@@ -24,7 +24,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -140,7 +139,7 @@ internal fun ListSearchFilterHeader(
             modifier = Modifier
                 .padding(horizontal = ListGutter)
                 .onGloballyPositioned { coords ->
-                    chromeActions.onTutorialBounds(TutorialTarget.SEARCH, coords.boundsInRoot())
+                    coords.boundsOnScreen()?.let { chromeActions.onTutorialBounds(TutorialTarget.SEARCH, it) }
                 },
         )
 
@@ -151,7 +150,7 @@ internal fun ListSearchFilterHeader(
             hasPinnedMasks = uiState.pinnedCount > 0,
             hasWatchedMasks = uiState.watchedCount > 0,
             modifier = Modifier.onGloballyPositioned { coords ->
-                val full = coords.boundsInRoot()
+                val full = coords.boundsOnScreen() ?: return@onGloballyPositioned
                 chromeActions.onTutorialBounds(
                     TutorialTarget.FILTER,
                     Rect(
