@@ -116,6 +116,58 @@ class QuickMaskNotifier internal constructor(
         // address is on the clipboard — that is where the user picks it up.
         val title = context.getString(R.string.quick_mask_created_title)
         val body = if (copied) context.getString(R.string.quick_mask_created_body) else null
+        return postCreatedNotification(
+            id = id,
+            title = title,
+            body = body,
+            copied = copied,
+            accountGeneration = accountGeneration,
+            allowBackgroundActions = allowBackgroundActions,
+        )
+    }
+
+    /**
+     * Replaces this mask's notification after an inline label attempt so
+     * SystemUI clears the `RemoteInput` progress spinner and reports the
+     * outcome without ever exposing the masked email address.
+     */
+    fun showLabelResult(
+        id: String,
+        outcome: LabelOutcome,
+        copied: Boolean,
+        accountGeneration: Long = 0L,
+        allowBackgroundActions: Boolean = true,
+    ) {
+        val title = when (outcome) {
+            LabelOutcome.SAVED -> context.getString(R.string.quick_mask_label_saved_title)
+            LabelOutcome.FAILED,
+            LabelOutcome.UNCONFIRMED -> context.getString(R.string.quick_mask_created_title)
+        }
+        val body = context.getString(
+            when (outcome) {
+                LabelOutcome.SAVED -> R.string.quick_mask_label_saved_body
+                LabelOutcome.FAILED -> R.string.quick_mask_label_failed
+                LabelOutcome.UNCONFIRMED -> R.string.quick_mask_label_unconfirmed
+            },
+        )
+        postCreatedNotification(
+            id = id,
+            title = title,
+            body = body,
+            copied = copied,
+            accountGeneration = accountGeneration,
+            allowBackgroundActions = allowBackgroundActions,
+        )
+    }
+
+    private fun postCreatedNotification(
+        id: String,
+        title: String,
+        body: String?,
+        copied: Boolean,
+        accountGeneration: Long,
+        allowBackgroundActions: Boolean,
+    ): Boolean {
         val notificationId = createdNotificationId(id)
         trackCreatedNotification(notificationId, accountGeneration)
         val posted = postOrToast(notificationId, fallbackMessage = body ?: title) {
@@ -151,66 +203,6 @@ class QuickMaskNotifier internal constructor(
             untrackCreatedNotificationId(notificationId)
         }
         return posted
-    }
-
-    /**
-     * Replaces this mask's notification after an inline label attempt so
-     * SystemUI clears the `RemoteInput` progress spinner and reports the
-     * outcome without ever exposing the masked email address.
-     */
-    fun showLabelResult(
-        id: String,
-        outcome: LabelOutcome,
-        copied: Boolean,
-        accountGeneration: Long = 0L,
-        allowBackgroundActions: Boolean = true,
-    ) {
-        val title = when (outcome) {
-            LabelOutcome.SAVED -> context.getString(R.string.quick_mask_label_saved_title)
-            LabelOutcome.FAILED,
-            LabelOutcome.UNCONFIRMED -> context.getString(R.string.quick_mask_created_title)
-        }
-        val body = context.getString(
-            when (outcome) {
-                LabelOutcome.SAVED -> R.string.quick_mask_label_saved_body
-                LabelOutcome.FAILED -> R.string.quick_mask_label_failed
-                LabelOutcome.UNCONFIRMED -> R.string.quick_mask_label_unconfirmed
-            },
-        )
-        val notificationId = createdNotificationId(id)
-        trackCreatedNotification(notificationId, accountGeneration)
-        val posted = postOrToast(notificationId, fallbackMessage = body) {
-            val openPendingIntent = createOpenDetailPendingIntent(context, id, nonceStore.issue())
-            val builder = notification(title = title, text = body, contentIntent = openPendingIntent)
-                // Undo destroys the mask for good, so it must not stay reachable once the mask may be in use.
-                .setTimeoutAfter(UNDO_TIMEOUT_MS)
-            if (allowBackgroundActions) {
-                builder.addAction(
-                    labelAction(id = id, copied = copied, accountGeneration = accountGeneration),
-                )
-            }
-            builder.addAction(
-                R.drawable.ic_quick_mask,
-                context.getString(R.string.quick_mask_open),
-                openPendingIntent,
-            )
-            if (allowBackgroundActions) {
-                builder.addAction(
-                    R.drawable.ic_quick_mask,
-                    context.getString(R.string.quick_mask_undo),
-                    createUndoPendingIntent(
-                        context = context,
-                        maskId = id,
-                        accountGeneration = accountGeneration,
-                        processNonce = processNonce,
-                    ),
-                )
-            }
-            builder.build()
-        }
-        if (!posted) {
-            untrackCreatedNotificationId(notificationId)
-        }
     }
 
     private fun labelAction(

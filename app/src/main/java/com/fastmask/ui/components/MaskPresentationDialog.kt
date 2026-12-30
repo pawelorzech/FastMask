@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -73,6 +75,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -95,6 +98,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.fastmask.R
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.ui.accessibility.politeLiveRegion
+import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.common.ContentWidth
 import com.fastmask.ui.common.readableWidth
 import kotlinx.coroutines.delay
@@ -105,6 +109,7 @@ internal const val PRESENTATION_MAX_FONT_SP = 60f
 internal const val PRESENTATION_DEFAULT_FONT_SP = 48f
 private const val PRESENTATION_COPIED_FEEDBACK_MS = 1_800L
 private const val PRESENTATION_SHORT_HEIGHT_DP = 480
+private const val PRESENTATION_LARGE_FONT_SCALE = 1.3f
 private val PRESENTATION_SHORT_STAGE_HEIGHT = 260.dp
 
 /** Light modules around the symbol that the QR spec requires for a reliable scan. */
@@ -138,9 +143,12 @@ fun MaskPresentationDialog(
         }
     }
 
-    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    // Phone landscape: the fixed controls leave the stage no height, so the whole page scrolls.
-    val isShort = isLandscape && LocalConfiguration.current.screenHeightDp < PRESENTATION_SHORT_HEIGHT_DP
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isLargeFont = LocalDensity.current.fontScale >= PRESENTATION_LARGE_FONT_SCALE
+    // Short viewports (any orientation, e.g. phone landscape or portrait split-screen) and large
+    // font scales leave the weighted stage too little height, so the whole page scrolls.
+    val usePageScroll = configuration.screenHeightDp < PRESENTATION_SHORT_HEIGHT_DP || isLargeFont
     val pageScroll = rememberScrollState()
     val motion = MaterialTheme.motionScheme
     val stageEnterEffects = motion.defaultEffectsSpec<Float>()
@@ -165,7 +173,7 @@ fun MaskPresentationDialog(
                 modifier = Modifier
                     .fillMaxSize()
                     .systemBarsPadding()
-                    .then(if (isShort) Modifier.verticalScroll(pageScroll) else Modifier)
+                    .then(if (usePageScroll) Modifier.verticalScroll(pageScroll) else Modifier)
                     .padding(horizontal = 20.dp)
                     .padding(top = 12.dp, bottom = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -188,7 +196,7 @@ fun MaskPresentationDialog(
                 Box(
                     modifier = Modifier
                         .then(
-                            if (isShort) {
+                            if (usePageScroll) {
                                 Modifier.heightIn(min = PRESENTATION_SHORT_STAGE_HEIGHT)
                             } else {
                                 Modifier.weight(1f)
@@ -212,26 +220,26 @@ fun MaskPresentationDialog(
                             )
                         },
                         label = "presentationMode",
-                        modifier = if (isShort) Modifier.fillMaxWidth() else Modifier.fillMaxSize(),
+                        modifier = if (usePageScroll) Modifier.fillMaxWidth() else Modifier.fillMaxSize(),
                     ) { activeMode ->
                         when (activeMode) {
                             PresentationMode.LARGE -> LargeAddressStage(
                                 email = email,
                                 fontSizeSp = fontSizeSp,
                                 isLandscape = isLandscape,
-                                scrollInternally = !isShort,
+                                scrollInternally = !usePageScroll,
                             )
 
                             PresentationMode.PHONETIC -> PhoneticStage(
                                 address = email.email,
-                                scrollInternally = !isShort,
+                                scrollInternally = !usePageScroll,
                             )
 
                             PresentationMode.QR -> QrStage(
                                 address = email.email,
                                 includeMailto = includeMailto,
                                 onToggleMailto = { includeMailto = it },
-                                scrollInternally = !isShort,
+                                scrollInternally = !usePageScroll,
                             )
                         }
                     }
@@ -303,6 +311,7 @@ private fun PresentationTopBar(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.screenHeading(),
             )
         }
         IconButton(
@@ -321,6 +330,7 @@ private fun PresentationTopBar(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PresentationModeSwitcher(
     selectedMode: PresentationMode,
@@ -329,16 +339,19 @@ private fun PresentationModeSwitcher(
 ) {
     val switcherDesc = stringResource(R.string.presentation_mode_label)
     Surface(
-        shape = CircleShape,
+        shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = modifier.semantics { contentDescription = switcherDesc },
+        modifier = modifier
+            .testTag("presentation_mode_switcher")
+            .semantics { contentDescription = switcherDesc },
     ) {
-        Row(
+        FlowRow(
             modifier = Modifier
                 .padding(4.dp)
                 .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             PresentationModeTab(
                 label = stringResource(R.string.presentation_mode_large),
@@ -660,6 +673,7 @@ private fun QrStage(
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(20.dp))
+                    .testTag("presentation_qr_mailto_row")
                     .toggleable(
                         value = includeMailto,
                         role = Role.Switch,
@@ -671,16 +685,18 @@ private fun QrStage(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = if (compact) 6.dp else 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Text(
                         text = stringResource(R.string.presentation_qr_mailto_toggle),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
                     )
                     Switch(
                         checked = includeMailto,
                         onCheckedChange = null,
+                        modifier = Modifier.testTag("presentation_qr_mailto_switch"),
                     )
                 }
             }

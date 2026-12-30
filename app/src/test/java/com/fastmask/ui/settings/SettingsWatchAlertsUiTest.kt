@@ -11,6 +11,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.fastmask.R
+import com.fastmask.domain.model.WatchInterval
+import com.fastmask.ui.common.labelRes
 import com.fastmask.ui.theme.FastMaskTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -89,9 +91,73 @@ class SettingsWatchAlertsUiTest {
         val demoCopy = composeRule.activity.getString(R.string.settings_watch_alerts_demo)
         val intervalTitle = composeRule.activity.getString(R.string.settings_watch_interval_title)
 
-        composeRule.onNodeWithText(intervalTitle).performScrollTo().assertIsDisplayed()
-        composeRule.onAllNodesWithText(demoCopy).assertCountEquals(2)
-        composeRule.onAllNodesWithText(demoCopy)[0].performClick()
+        composeRule.onNodeWithText(intervalTitle).assertDoesNotExist()
+        composeRule.onAllNodesWithText(demoCopy).assertCountEquals(1)
+        composeRule.onAllNodesWithText(demoCopy)[0].performScrollTo().assertIsDisplayed().performClick()
         assertEquals(0, clicks)
+    }
+
+    @Test
+    fun hidesWatchIntervalRowAtDefaultZeroWatchedState() {
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsUiState(
+                        watchedCount = 0,
+                        watchInterval = WatchInterval.DEFAULT,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onAction = {},
+                )
+            }
+        }
+
+        val intervalTitle = composeRule.activity.getString(R.string.settings_watch_interval_title)
+
+        composeRule.onNodeWithText(intervalTitle).assertDoesNotExist()
+    }
+
+    @Test
+    fun showsWatchIntervalRowWhenMasksAreWatched() {
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsUiState(
+                        watchedCount = 1,
+                        watchInterval = WatchInterval.DEFAULT,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onAction = {},
+                )
+            }
+        }
+
+        val intervalTitle = composeRule.activity.getString(R.string.settings_watch_interval_title)
+        val intervalLabel = composeRule.activity.getString(WatchInterval.DEFAULT.labelRes)
+
+        composeRule.onNodeWithText(intervalTitle).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(intervalLabel).assertIsDisplayed()
+    }
+
+    @Test
+    fun showsWatchIntervalRowWhenIntervalIsCustomEvenWithZeroWatchedMasks() {
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsContent(
+                    state = SettingsUiState(
+                        watchedCount = 0,
+                        watchInterval = WatchInterval.ONE_HOUR,
+                    ),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onAction = {},
+                )
+            }
+        }
+
+        val intervalTitle = composeRule.activity.getString(R.string.settings_watch_interval_title)
+        val intervalLabel = composeRule.activity.getString(WatchInterval.ONE_HOUR.labelRes)
+
+        composeRule.onNodeWithText(intervalTitle).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(intervalLabel).assertIsDisplayed()
     }
 }
