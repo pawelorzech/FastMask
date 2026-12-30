@@ -17,9 +17,9 @@ object RelativeTimeBuckets {
 
     private const val MINUTE_SECONDS = 60L
     private const val HOUR_SECONDS = 3_600L
-    private const val DAY_SECONDS = 86_400L
-    private const val WEEK_SECONDS = DAY_SECONDS * 7
-    private const val MONTH_SECONDS = DAY_SECONDS * 30
+    internal const val DAY_SECONDS = 86_400L
+    internal const val WEEK_SECONDS = DAY_SECONDS * 7
+    internal const val MONTH_SECONDS = DAY_SECONDS * 30
     private const val YEAR_SECONDS = DAY_SECONDS * 365
 
     fun of(epochSecond: Long?, nowSec: Long): RelativeTimeBucket {

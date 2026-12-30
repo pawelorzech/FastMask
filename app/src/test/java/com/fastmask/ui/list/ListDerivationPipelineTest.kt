@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
@@ -784,6 +785,176 @@ class ListDerivationPipelineTest {
             assertEquals(emptyList<String>(), uiState.value.filteredEmails.map { it.id })
             assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, uiState.value.hygieneReport)
             assertEquals(1L, pipeline.appliedEmailsVersion.value)
+        }
+    }
+
+    @Test
+    fun `non-boundary minute ticks under date sorts emit zero dispatches and zero uiState updates`() = runTest {
+        withScope { scope ->
+            val base = Instant.parse("2026-06-15T12:00:00Z")
+            var nowMs = base.toEpochMilli()
+            val dispatches = AtomicInteger(0)
+            val countingDispatcher = object : CoroutineDispatcher() {
+                private val delegate = StandardTestDispatcher(testScheduler)
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    dispatches.incrementAndGet()
+                    delegate.dispatch(context, block)
+                }
+            }
+            val emails = List(1_000) { i ->
+                val ageSeconds = when {
+                    i < 250 -> 3 * 3_600L + (i % 10) * 3_600L
+                    i < 500 -> 2 * 86_400L + (i % 4) * 86_400L
+                    i < 750 -> 10 * 86_400L + (i % 15) * 86_400L
+                    else -> 45 * 86_400L + (i % 30) * 86_400L
+                }
+                val moment = base.minusSeconds(ageSeconds)
+                mask("m-$i", createdAt = moment, lastMessageAt = moment)
+            }
+            val emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = emails))
+            val uiState = MutableStateFlow(MaskedEmailListUiState())
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(MaskSort.DEFAULT),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = countingDispatcher,
+                clockMillis = { nowMs },
+            )
+
+            pipeline.start()
+            var uiEmissions = 0
+            val collector = scope.launch { uiState.collect { uiEmissions++ } }
+            runCurrent()
+
+            for (dateField in listOf(MaskSortField.LAST_ACTIVITY, MaskSortField.LAST_MESSAGE, MaskSortField.CREATED_AT)) {
+                pipeline.onSortFieldChange(dateField)
+                runCurrent()
+
+                val stateBeforeTicks = uiState.value
+                dispatches.set(0)
+                uiEmissions = 0
+
+                repeat(10) {
+                    nowMs += MaskedEmailListViewModel.MINUTE_MS
+                    advanceTimeBy(MaskedEmailListViewModel.MINUTE_MS)
+                    pipeline.refreshMinuteEpoch()
+                    runCurrent()
+                }
+
+                assertEquals("Expected zero background dispatches on non-boundary minute ticks for $dateField", 0, dispatches.get())
+                assertEquals("Expected zero uiState emissions on non-boundary minute ticks for $dateField", 0, uiEmissions)
+                assertSame("Expected uiState reference to remain unchanged for $dateField", stateBeforeTicks, uiState.value)
+                assertEquals(
+                    "Expected minuteEpochFlow to keep advancing for row labels under $dateField",
+                    ListDerivationPipeline.minuteFloorSec(nowMs),
+                    pipeline.minuteEpochFlow.value,
+                )
+            }
+
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun `minute tick recomputes at exact section boundaries and on backward clock jumps while preserving selection`() = runTest {
+        withScope { scope ->
+            val base = Instant.parse("2026-06-15T12:00:00Z")
+            var nowMs = base.toEpochMilli()
+            val dispatches = AtomicInteger(0)
+            val countingDispatcher = object : CoroutineDispatcher() {
+                private val delegate = StandardTestDispatcher(testScheduler)
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    dispatches.incrementAndGet()
+                    delegate.dispatch(context, block)
+                }
+            }
+            val emailsFlow = MutableStateFlow(
+                VersionedEmails(
+                    version = 0L,
+                    emails = listOf(mask("m1", createdAt = base, lastMessageAt = base)),
+                ),
+            )
+            val uiState = MutableStateFlow(
+                MaskedEmailListUiState(
+                    isSelectionMode = true,
+                    selectedIds = setOf("m1"),
+                ),
+            )
+            val prunedCounts = mutableListOf<Int>()
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(MaskSort.DEFAULT),
+                savedStateHandle = SavedStateHandle(),
+                defaultDispatcher = countingDispatcher,
+                clockMillis = { nowMs },
+                onSelectionPruned = { count, _ -> prunedCounts.add(count) },
+            )
+
+            pipeline.start()
+            val collector = scope.launch { uiState.collect {} }
+            runCurrent()
+            assertEquals(MaskTimeSection.TODAY.titleRes, uiState.value.sections.first().titleRes)
+            assertEquals(setOf("m1"), uiState.value.selectedIds)
+
+            // Just before 1-day boundary: still TODAY, zero dispatches.
+            dispatches.set(0)
+            nowMs = base.plusSeconds(86_400L - 60L).toEpochMilli()
+            pipeline.refreshMinuteEpoch()
+            runCurrent()
+            assertEquals(0, dispatches.get())
+            assertEquals(MaskTimeSection.TODAY.titleRes, uiState.value.sections.first().titleRes)
+
+            // Exact 1-day boundary: recomputes to THIS_WEEK and preserves selection.
+            nowMs = base.plusSeconds(86_400L).toEpochMilli()
+            pipeline.refreshMinuteEpoch()
+            runCurrent()
+            assertEquals(1, dispatches.get())
+            assertEquals(MaskTimeSection.THIS_WEEK.titleRes, uiState.value.sections.first().titleRes)
+            assertEquals(setOf("m1"), uiState.value.selectedIds)
+            assertEquals(emptyList<Int>(), prunedCounts)
+
+            // Just before 7-day boundary: still THIS_WEEK, zero dispatches.
+            dispatches.set(0)
+            nowMs = base.plusSeconds(7 * 86_400L - 60L).toEpochMilli()
+            pipeline.refreshMinuteEpoch()
+            runCurrent()
+            assertEquals(0, dispatches.get())
+            assertEquals(MaskTimeSection.THIS_WEEK.titleRes, uiState.value.sections.first().titleRes)
+
+            // Exact 7-day boundary: recomputes to THIS_MONTH.
+            nowMs = base.plusSeconds(7 * 86_400L).toEpochMilli()
+            pipeline.refreshMinuteEpoch()
+            runCurrent()
+            assertEquals(1, dispatches.get())
+            assertEquals(MaskTimeSection.THIS_MONTH.titleRes, uiState.value.sections.first().titleRes)
+
+            // Exact 30-day boundary: recomputes to EARLIER.
+            dispatches.set(0)
+            nowMs = base.plusSeconds(30 * 86_400L).toEpochMilli()
+            pipeline.refreshMinuteEpoch()
+            runCurrent()
+            assertEquals(1, dispatches.get())
+            assertEquals(MaskTimeSection.EARLIER.titleRes, uiState.value.sections.first().titleRes)
+
+            // Subsequent ticks when all masks are EARLIER (nextBoundarySec == null): zero dispatches.
+            dispatches.set(0)
+            nowMs = base.plusSeconds(35 * 86_400L).toEpochMilli()
+            pipeline.refreshMinuteEpoch()
+            runCurrent()
+            assertEquals(0, dispatches.get())
+
+            // Backward device clock jump (e.g. NTP adjustment): recomputes back to TODAY.
+            nowMs = base.plusSeconds(12 * 3_600L).toEpochMilli()
+            pipeline.refreshMinuteEpoch()
+            runCurrent()
+            assertEquals(1, dispatches.get())
+            assertEquals(MaskTimeSection.TODAY.titleRes, uiState.value.sections.first().titleRes)
+
+            collector.cancel()
         }
     }
 }

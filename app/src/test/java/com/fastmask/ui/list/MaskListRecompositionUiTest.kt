@@ -361,6 +361,77 @@ class MaskListRecompositionUiTest {
     }
 
     @Test
+    fun minuteBoundaryTickTriggersZeroSectionAndUnchangedRowRecompositionsWhileUpdatingRecentRow() {
+        val base = Instant.parse("2026-06-15T12:00:00Z")
+        var nowMs = base.toEpochMilli()
+        val recentMask = mask("m1", "recent.mask@fastmail.com", "one.example", base.minusSeconds(30))
+        val olderMask1 = mask("m2", "older1.mask@fastmail.com", "two.example", base.minusSeconds(3 * 3_600L))
+        val olderMask2 = mask("m3", "older2.mask@fastmail.com", "three.example", base.minusSeconds(4 * 3_600L))
+        val viewModel = createViewModel(listOf(recentMask, olderMask1, olderMask2)) { nowMs }
+        val baseContext = ApplicationProvider.getApplicationContext<Context>()
+        val countingResources = CountingResources(baseContext.resources)
+        val countingContext = object : ContextWrapper(baseContext) {
+            override fun getResources(): Resources = countingResources
+        }
+
+        composeRule.setContent {
+            FastMaskTheme {
+                CompositionLocalProvider(
+                    LocalContext provides countingContext,
+                    LocalResources provides countingResources,
+                ) {
+                    MaskedEmailListScreen(
+                        onNavigateToCreate = {},
+                        onNavigateToDetail = {},
+                        onNavigateToSettings = {},
+                        onSignInFromBanner = {},
+                        onReauthenticate = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+        }
+        mainDispatcherRule.dispatcher.scheduler.runCurrent()
+        composeRule.waitForIdle()
+        mainDispatcherRule.dispatcher.scheduler.runCurrent()
+        composeRule.waitForIdle()
+
+        val justNowLabel = RelativeTime.format(baseContext, RelativeTimeBucket(RelativeTimeUnit.JUST_NOW, 0))
+        composeRule.onNodeWithText(justNowLabel, substring = true).assertIsDisplayed()
+
+        val initialRowReads = countingResources.copyLabelReads
+        val initialSectionReads = countingResources.todaySectionReads
+        val uiStateBeforeTick = viewModel.uiState.value
+        assertTrue("Expected initial MaskRow compositions, got $initialRowReads", initialRowReads >= 3)
+        assertTrue("Expected initial SectionHeader composition, got $initialSectionReads", initialSectionReads >= 1)
+
+        // Advance clock by 60 seconds: recentMask transitions JUST_NOW -> 1m; older masks keep 3h/4h.
+        nowMs = base.plusSeconds(60L).toEpochMilli()
+        mainDispatcherRule.dispatcher.scheduler.advanceTimeBy(MaskedEmailListViewModel.MINUTE_MS)
+        mainDispatcherRule.dispatcher.scheduler.runCurrent()
+        composeRule.waitForIdle()
+
+        assertEquals(base.epochSecond + 60L, viewModel.nowSec.value)
+        val oneMinAgoLabel = RelativeTime.format(baseContext, RelativeTimeBucket(RelativeTimeUnit.MINUTES, 1))
+        composeRule.onNodeWithText(oneMinAgoLabel, substring = true).assertIsDisplayed()
+        assertSame(
+            "Non-boundary minute tick under date sort must not re-emit uiState",
+            uiStateBeforeTick,
+            viewModel.uiState.value,
+        )
+        assertEquals(
+            "Minute tick must trigger zero SectionHeader recompositions",
+            initialSectionReads,
+            countingResources.todaySectionReads,
+        )
+        assertEquals(
+            "Minute tick must recompose only the one row whose RelativeTimeBucket changed",
+            1,
+            countingResources.copyLabelReads - initialRowReads,
+        )
+    }
+
+    @Test
     fun sourceGuardsVerifyNoDuplicateTimerInMaskListAndNoComposeImportsInViewModel() {
         val cwd = File(System.getProperty("user.dir") ?: ".")
         val appDir = if (File(cwd, "src/main/AndroidManifest.xml").isFile) cwd else File(cwd, "app")

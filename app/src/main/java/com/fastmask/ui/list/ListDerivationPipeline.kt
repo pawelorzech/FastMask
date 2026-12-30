@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -210,10 +211,27 @@ internal class ListDerivationPipeline(
 
         val derivedFlow = filteredFlow.flatMapLatest { filtered ->
             if (filtered.sort.field.directionGroup == MaskSortDirectionGroup.DATE) {
-                _minuteEpochFlow.map { nowSec ->
-                    withContext(defaultDispatcher) {
-                        deriveListData(filtered, nowSec)
+                var lastGroupedNowSec: Long? = null
+                var nextBoundarySec: Long? = null
+                _minuteEpochFlow.transform { nowSec ->
+                    val previousNowSec = lastGroupedNowSec
+                    val boundary = nextBoundarySec
+                    val needsRegroup = previousNowSec == null ||
+                        nowSec < previousNowSec ||
+                        (boundary != null && nowSec >= boundary)
+                    if (!needsRegroup) return@transform
+                    val (derived, nextBoundary) = withContext(defaultDispatcher) {
+                        deriveListData(filtered, nowSec) to nextTimeSectionBoundarySec(
+                            emails = filtered.filteredEmails,
+                            sortField = filtered.sort.field,
+                            nowSec = nowSec,
+                            pinnedIds = filtered.pinnedIds,
+                            selectedFilter = filtered.selectedFilter,
+                        )
                     }
+                    lastGroupedNowSec = nowSec
+                    nextBoundarySec = nextBoundary
+                    emit(derived)
                 }
             } else {
                 flowOf(
@@ -234,7 +252,10 @@ internal class ListDerivationPipeline(
                 }
                 var droppedCount = 0
                 uiState.update { state ->
-                    val prunedSelectedIds = if (state.selectedIds.isEmpty()) {
+                    val prunedSelectedIds = if (
+                        state.selectedIds.isEmpty() ||
+                        (derived.filteredEmails.isNotEmpty() && derived.filteredEmails === state.filteredEmails)
+                    ) {
                         state.selectedIds
                     } else {
                         val validIds = derived.filteredEmails.mapTo(HashSet(derived.filteredEmails.size)) { it.id }

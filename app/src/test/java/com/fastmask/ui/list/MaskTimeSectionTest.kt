@@ -6,8 +6,10 @@ import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskSortField
 import com.fastmask.domain.model.SortDirection
 import com.fastmask.testutil.mask
+import com.fastmask.ui.util.RelativeTimeBuckets
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class MaskTimeSectionTest {
@@ -242,5 +244,134 @@ class MaskTimeSectionTest {
         assertEquals(listOf(R.string.list_section_pinned, null), sections.map { it.titleRes })
         assertEquals(listOf("b"), sections[0].items.map { it.id })
         assertEquals(listOf("a"), sections[1].items.map { it.id })
+    }
+
+    @Test
+    fun `nextTimeSectionBoundarySec returns earliest day week and month boundaries`() {
+        val todayMask = mask("today", createdAt = ago(30))
+        val weekMask = mask("week", createdAt = ago(2 * RelativeTimeBuckets.DAY_SECONDS))
+        val monthMask = mask("month", createdAt = ago(10 * RelativeTimeBuckets.DAY_SECONDS))
+
+        assertEquals(
+            todayMask.createdAt!!.epochSecond + RelativeTimeBuckets.DAY_SECONDS,
+            nextTimeSectionBoundarySec(listOf(todayMask), MaskSortField.LAST_ACTIVITY, nowSec),
+        )
+        assertEquals(
+            weekMask.createdAt!!.epochSecond + RelativeTimeBuckets.WEEK_SECONDS,
+            nextTimeSectionBoundarySec(listOf(weekMask), MaskSortField.LAST_ACTIVITY, nowSec),
+        )
+        assertEquals(
+            monthMask.createdAt!!.epochSecond + RelativeTimeBuckets.MONTH_SECONDS,
+            nextTimeSectionBoundarySec(listOf(monthMask), MaskSortField.LAST_ACTIVITY, nowSec),
+        )
+
+        // Earliest boundary across mixed buckets is the TODAY mask's 1-day boundary.
+        assertEquals(
+            todayMask.createdAt!!.epochSecond + RelativeTimeBuckets.DAY_SECONDS,
+            nextTimeSectionBoundarySec(listOf(monthMask, weekMask, todayMask), MaskSortField.LAST_ACTIVITY, nowSec),
+        )
+    }
+
+    @Test
+    fun `nextTimeSectionBoundarySec returns null for EARLIER NEVER_USED empty and non-date sorts`() {
+        val earlierMask = mask("earlier", createdAt = ago(30 * RelativeTimeBuckets.DAY_SECONDS))
+        val neverUsedMask = mask("never", createdAt = ago(60), lastMessageAt = null)
+        val noTimestampMask = mask("none", createdAt = null, lastMessageAt = null)
+        val todayMask = mask("today", createdAt = ago(60))
+
+        assertNull(nextTimeSectionBoundarySec(emptyList(), MaskSortField.LAST_ACTIVITY, nowSec))
+        assertNull(nextTimeSectionBoundarySec(listOf(earlierMask, noTimestampMask), MaskSortField.LAST_ACTIVITY, nowSec))
+        assertNull(nextTimeSectionBoundarySec(listOf(neverUsedMask), MaskSortField.LAST_MESSAGE, nowSec))
+        assertNull(nextTimeSectionBoundarySec(listOf(todayMask), MaskSortField.STATUS, nowSec))
+        assertNull(nextTimeSectionBoundarySec(listOf(todayMask), MaskSortField.SITE_DOMAIN, nowSec))
+        assertNull(nextTimeSectionBoundarySec(listOf(todayMask), MaskSortField.EMAIL_ADDRESS, nowSec))
+    }
+
+    @Test
+    fun `nextTimeSectionBoundarySec skips pinned non-deleted masks unless PINNED filter is active`() {
+        val pinnedToday = mask("pinnedToday", state = EmailState.ENABLED, createdAt = ago(60))
+        val unpinnedWeek = mask("unpinnedWeek", state = EmailState.ENABLED, createdAt = ago(2 * RelativeTimeBuckets.DAY_SECONDS))
+        val deletedPinnedToday = mask("deletedPinned", state = EmailState.DELETED, createdAt = ago(120))
+
+        // Under ALL, pinned non-deleted mask is skipped so the unpinned week boundary is returned.
+        assertEquals(
+            unpinnedWeek.createdAt!!.epochSecond + RelativeTimeBuckets.WEEK_SECONDS,
+            nextTimeSectionBoundarySec(
+                emails = listOf(pinnedToday, unpinnedWeek),
+                sortField = MaskSortField.LAST_ACTIVITY,
+                nowSec = nowSec,
+                pinnedIds = setOf("pinnedToday"),
+                selectedFilter = EmailFilter.ALL,
+            ),
+        )
+
+        // All-pinned list under ALL has no unpinned time-sectioned masks -> null.
+        assertNull(
+            nextTimeSectionBoundarySec(
+                emails = listOf(pinnedToday),
+                sortField = MaskSortField.LAST_ACTIVITY,
+                nowSec = nowSec,
+                pinnedIds = setOf("pinnedToday"),
+                selectedFilter = EmailFilter.ALL,
+            ),
+        )
+
+        // Under PINNED filter, pinned masks are time-sectioned so their boundary is returned.
+        assertEquals(
+            pinnedToday.createdAt!!.epochSecond + RelativeTimeBuckets.DAY_SECONDS,
+            nextTimeSectionBoundarySec(
+                emails = listOf(pinnedToday),
+                sortField = MaskSortField.LAST_ACTIVITY,
+                nowSec = nowSec,
+                pinnedIds = setOf("pinnedToday"),
+                selectedFilter = EmailFilter.PINNED,
+            ),
+        )
+
+        // Deleted masks are never placed in the Pinned section even if their ID is in pinnedIds.
+        assertEquals(
+            deletedPinnedToday.createdAt!!.epochSecond + RelativeTimeBuckets.DAY_SECONDS,
+            nextTimeSectionBoundarySec(
+                emails = listOf(pinnedToday, deletedPinnedToday),
+                sortField = MaskSortField.LAST_ACTIVITY,
+                nowSec = nowSec,
+                pinnedIds = setOf("pinnedToday", "deletedPinned"),
+                selectedFilter = EmailFilter.ALL,
+            ),
+        )
+    }
+
+    @Test
+    fun `nextTimeSectionBoundarySec handles future timestamps extreme timestamps and sort fields`() {
+        val futureMoment = now.plusSeconds(3_600)
+        val futureMask = mask("future", createdAt = futureMoment)
+        assertEquals(
+            futureMoment.epochSecond + RelativeTimeBuckets.DAY_SECONDS,
+            nextTimeSectionBoundarySec(listOf(futureMask), MaskSortField.LAST_ACTIVITY, nowSec),
+        )
+
+        val maxMask = mask("max", createdAt = Instant.MAX)
+        val minMask = mask("min", createdAt = Instant.MIN)
+        assertEquals(
+            Instant.MAX.epochSecond + RelativeTimeBuckets.DAY_SECONDS,
+            nextTimeSectionBoundarySec(listOf(maxMask, minMask), MaskSortField.LAST_ACTIVITY, nowSec),
+        )
+        assertNull(nextMomentBoundarySec(Long.MAX_VALUE - 10, nowSec))
+        assertNull(nextMomentBoundarySec(Long.MIN_VALUE, nowSec))
+
+        // CREATED_AT uses createdAt even when lastMessageAt is newer.
+        val oldCreatedRecentMsg = mask(
+            "mixed",
+            createdAt = ago(10 * RelativeTimeBuckets.DAY_SECONDS),
+            lastMessageAt = ago(60),
+        )
+        assertEquals(
+            oldCreatedRecentMsg.createdAt!!.epochSecond + RelativeTimeBuckets.MONTH_SECONDS,
+            nextTimeSectionBoundarySec(listOf(oldCreatedRecentMsg), MaskSortField.CREATED_AT, nowSec),
+        )
+        assertEquals(
+            oldCreatedRecentMsg.lastMessageAt!!.epochSecond + RelativeTimeBuckets.DAY_SECONDS,
+            nextTimeSectionBoundarySec(listOf(oldCreatedRecentMsg), MaskSortField.LAST_MESSAGE, nowSec),
+        )
     }
 }
