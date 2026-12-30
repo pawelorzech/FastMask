@@ -60,7 +60,7 @@ class SettingsQuickMaskNotificationsUiTest {
         composeRule.onAllNodesWithText(title).assertCountEquals(1)
         composeRule.onNodeWithText(title).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(offSummary).assertIsDisplayed()
-        composeRule.onNodeWithText(checkInterval).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText(checkInterval).assertDoesNotExist()
 
         composeRule.onNodeWithText(title).performScrollTo().performClick()
         assertEquals(1, clicks)
