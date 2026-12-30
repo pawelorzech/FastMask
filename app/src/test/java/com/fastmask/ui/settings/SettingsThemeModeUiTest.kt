@@ -81,6 +81,7 @@ class SettingsThemeModeUiTest {
             swipeActionSetting = FakeSwipeActionSetting(),
             confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(),
             watchSettings = FakeWatchSettings(),
+            defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
             watchedMasksRepository = FakeWatchedMasksRepository(),
             watchedMaskSyncScheduler = FakeWatchedMaskSyncScheduler(),
             settingsBackupRepository = FakeSettingsBackupRepository(),

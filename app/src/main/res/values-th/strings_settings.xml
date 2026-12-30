@@ -7,6 +7,12 @@
     <string name="settings_data_section">ข้อมูล</string>
     <string name="settings_about_section">เกี่ยวกับ</string>
     <string name="settings_quick_access_section">การเข้าถึงด่วน</string>
+    <string name="settings_default_prefix_title">คำนำหน้าเริ่มต้น</string>
+    <string name="settings_default_prefix_empty">ไม่มี</string>
+    <string name="settings_default_prefix_note">กรอกล่วงหน้าอัตโนมัติสำหรับมาสก์ใหม่และ Quick Mask</string>
+    <string name="settings_default_prefix_clear">ล้าง</string>
+    <string name="settings_default_prefix_save">บันทึก</string>
+    <string name="settings_default_prefix_clear_cd">ล้างคำนำหน้า</string>
     <string name="settings_quick_access_demo_note">การสร้างมาสก์ด่วนต้องใช้บัญชี Fastmail จริง ลงชื่อเข้าใช้เพื่อปักหมุดทางลัดและเปิดการแจ้งเตือนพร้อมปุ่มเลิกทำ</string>
     <string name="settings_quick_access_pin_title">เพิ่มไทล์ ทางลัด และวิดเจ็ต</string>
     <string name="settings_quick_access_pin_description">ปักหมุดไทล์การตั้งค่าด่วน ทางลัดหน้าจอหลัก หรือวิดเจ็ต</string>

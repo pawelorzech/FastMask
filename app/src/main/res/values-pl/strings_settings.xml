@@ -7,6 +7,12 @@
     <string name="settings_data_section">Dane</string>
     <string name="settings_about_section">O aplikacji</string>
     <string name="settings_quick_access_section">Szybki dostęp</string>
+    <string name="settings_default_prefix_title">Domyślny prefiks</string>
+    <string name="settings_default_prefix_empty">Brak</string>
+    <string name="settings_default_prefix_note">Automatycznie wstępnie wypełnia nowe maski i Quick Mask.</string>
+    <string name="settings_default_prefix_clear">Wyczyść</string>
+    <string name="settings_default_prefix_save">Zapisz</string>
+    <string name="settings_default_prefix_clear_cd">Wyczyść prefiks</string>
     <string name="settings_quick_access_demo_note">Szybkie tworzenie masek wymaga prawdziwego konta Fastmail. Zaloguj się, aby przypinać skróty i włączyć powiadomienia z przyciskiem Cofnij.</string>
     <string name="settings_quick_access_pin_title">Dodaj kafelki, skróty i widżet</string>
     <string name="settings_quick_access_pin_description">Przypnij kafelki Szybkich ustawień, skróty na ekranie głównym lub widżet</string>

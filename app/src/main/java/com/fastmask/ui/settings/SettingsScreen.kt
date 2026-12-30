@@ -295,6 +295,7 @@ internal fun SettingsContent(
             ) {
                 SettingsQuickAccessSection(
                     isDemo = state.isDemo,
+                    defaultPrefix = state.defaultPrefix,
                     pinningCapabilities = pinningCapabilities,
                     appLockEnabled = state.appLockEnabled,
                     widgetShowAddresses = state.widgetShowAddresses,

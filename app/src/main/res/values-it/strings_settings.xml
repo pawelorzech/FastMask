@@ -7,6 +7,12 @@
     <string name="settings_data_section">Dati</string>
     <string name="settings_about_section">Informazioni</string>
     <string name="settings_quick_access_section">Accesso rapido</string>
+    <string name="settings_default_prefix_title">Prefisso predefinito</string>
+    <string name="settings_default_prefix_empty">Nessuno</string>
+    <string name="settings_default_prefix_note">Precompila automaticamente le nuove maschere e Quick Mask.</string>
+    <string name="settings_default_prefix_clear">Cancella</string>
+    <string name="settings_default_prefix_save">Salva</string>
+    <string name="settings_default_prefix_clear_cd">Cancella prefisso</string>
     <string name="settings_quick_access_demo_note">Le maschere rapide richiedono un vero account Fastmail. Accedi per fissare le scorciatoie e attivare le notifiche con Annulla.</string>
     <string name="settings_quick_access_pin_title">Aggiungi riquadri, scorciatoie e widget</string>
     <string name="settings_quick_access_pin_description">Aggiungi riquadri delle Impostazioni rapide, scorciatoie o un widget alla schermata Home</string>

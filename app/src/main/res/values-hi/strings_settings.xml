@@ -7,6 +7,12 @@
     <string name="settings_data_section">डेटा</string>
     <string name="settings_about_section">जानकारी</string>
     <string name="settings_quick_access_section">त्वरित पहुँच</string>
+    <string name="settings_default_prefix_title">डिफ़ॉल्ट उपसर्ग</string>
+    <string name="settings_default_prefix_empty">कोई नहीं</string>
+    <string name="settings_default_prefix_note">नए मास्क और Quick Mask को अपने-आप पहले से भरता है।</string>
+    <string name="settings_default_prefix_clear">साफ़ करें</string>
+    <string name="settings_default_prefix_save">सहेजें</string>
+    <string name="settings_default_prefix_clear_cd">उपसर्ग साफ़ करें</string>
     <string name="settings_quick_access_demo_note">त्वरित मास्क बनाने के लिए एक वास्तविक Fastmail खाते की आवश्यकता होती है। शॉर्टकट पिन करने और पूर्ववत सूचनाएँ सक्षम करने के लिए साइन इन करें।</string>
     <string name="settings_quick_access_pin_title">टाइल, शॉर्टकट और विजेट जोड़ें</string>
     <string name="settings_quick_access_pin_description">त्वरित सेटिंग्स टाइल, होम स्क्रीन शॉर्टकट या विजेट पिन करें</string>

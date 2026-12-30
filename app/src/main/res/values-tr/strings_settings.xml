@@ -7,6 +7,12 @@
     <string name="settings_data_section">Veri</string>
     <string name="settings_about_section">Hakkında</string>
     <string name="settings_quick_access_section">Hızlı erişim</string>
+    <string name="settings_default_prefix_title">Varsayılan önek</string>
+    <string name="settings_default_prefix_empty">Yok</string>
+    <string name="settings_default_prefix_note">Yeni maskeleri ve Quick Mask\'ı otomatik olarak önceden doldurur.</string>
+    <string name="settings_default_prefix_clear">Temizle</string>
+    <string name="settings_default_prefix_save">Kaydet</string>
+    <string name="settings_default_prefix_clear_cd">Öneği temizle</string>
     <string name="settings_quick_access_demo_note">Hızlı oluşturulan maskeler gerçek bir Fastmail hesabı gerektirir. Kısayolları sabitlemek ve Geri al bildirimlerini açmak için giriş yapın.</string>
     <string name="settings_quick_access_pin_title">Kare, kısayol ve widget ekle</string>
     <string name="settings_quick_access_pin_description">Hızlı Ayarlar karelerini, ana ekran kısayollarını veya widget\'ı sabitleyin</string>

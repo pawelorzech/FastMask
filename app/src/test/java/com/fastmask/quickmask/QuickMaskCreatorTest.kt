@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package com.fastmask.quickmask
 
 import com.fastmask.R
@@ -6,9 +8,13 @@ import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.EmailState
 import com.fastmask.testutil.FakeAppLockSetting
+import com.fastmask.testutil.FakeDefaultPrefixSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakeSessionRepository
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,10 +39,12 @@ class QuickMaskCreatorTest {
         repo: FakeMaskedEmailRepository = FakeMaskedEmailRepository(),
         session: Session = Session.ACCOUNT,
         lock: FakeAppLockSetting = FakeAppLockSetting(),
+        defaultPrefix: com.fastmask.domain.repository.DefaultPrefixSetting = FakeDefaultPrefixSetting(),
     ) = QuickMaskCreator(
         sessionRepository = FakeSessionRepository(initial = session),
         appLockSetting = lock,
         maskedEmailRepository = repo,
+        defaultPrefixSetting = defaultPrefix,
     )
 
     // --- gates: nothing may be created behind them --------------------------
@@ -175,6 +183,7 @@ class QuickMaskCreatorTest {
             sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
             appLockSetting = brokenLock,
             maskedEmailRepository = repo,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
         )
 
         assertEquals(QuickMaskResult.LockRequired, quickMask.create())
@@ -191,6 +200,7 @@ class QuickMaskCreatorTest {
             sessionRepository = sessionRepo,
             appLockSetting = FakeAppLockSetting(enabled = false),
             maskedEmailRepository = repo,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
         )
 
         val created = quickMask.create() as QuickMaskResult.Created
@@ -223,6 +233,7 @@ class QuickMaskCreatorTest {
             sessionRepository = sessionRepo,
             appLockSetting = switchingLock,
             maskedEmailRepository = repo,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
         )
 
         val result = quickMask.create()
@@ -242,6 +253,7 @@ class QuickMaskCreatorTest {
             sessionRepository = sessionRepo,
             appLockSetting = FakeAppLockSetting(enabled = false),
             maskedEmailRepository = repo,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
         )
 
         val result = quickMask.create() as QuickMaskResult.Created
@@ -289,5 +301,123 @@ class QuickMaskCreatorTest {
         )
         assertEquals(0, signedOutRepo.createCalls)
         assertEquals(0, demoRepo.createCalls)
+    }
+
+    // --- default prefix -----------------------------------------------------
+
+    @Test
+    fun `create passes sanitized default prefix to repository`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+        val rawSetting = object : com.fastmask.domain.repository.DefaultPrefixSetting by FakeDefaultPrefixSetting() {
+            override suspend fun currentDefaultPrefix(): String = "My_Shop-2026!"
+        }
+
+        val result = creator(repo = repo, defaultPrefix = rawSetting).create()
+
+        assertTrue(result is QuickMaskResult.Created)
+        assertEquals("my_shop2026", repo.lastCreateParams?.emailPrefix)
+    }
+
+    @Test
+    fun `create falls back to null prefix when reading default prefix fails`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+        val brokenPrefix = FakeDefaultPrefixSetting(readFailure = IOException("storage error"))
+
+        val result = creator(repo = repo, defaultPrefix = brokenPrefix).create()
+
+        assertTrue(result is QuickMaskResult.Created)
+        assertEquals(1, repo.createCalls)
+        assertNull(repo.lastCreateParams?.emailPrefix)
+    }
+
+    @Test
+    fun `enabling app lock while default prefix read is blocked returns LockRequired without writing`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+        val lock = FakeAppLockSetting(enabled = false)
+        val readEntered = CompletableDeferred<Unit>()
+        val releaseRead = CompletableDeferred<Unit>()
+        val blockingPrefix = object : com.fastmask.domain.repository.DefaultPrefixSetting by FakeDefaultPrefixSetting() {
+            override suspend fun currentDefaultPrefix(): String {
+                readEntered.complete(Unit)
+                releaseRead.await()
+                return "shop_"
+            }
+        }
+        val quickMask = creator(
+            repo = repo,
+            lock = lock,
+            defaultPrefix = blockingPrefix,
+        )
+
+        val deferred = async { quickMask.create() }
+        readEntered.await()
+        runCurrent()
+        assertEquals(0, repo.createCalls)
+
+        lock.setAppLockEnabled(true)
+        releaseRead.complete(Unit)
+
+        assertEquals(QuickMaskResult.LockRequired, deferred.await())
+        assertEquals(0, repo.createCalls)
+    }
+
+    @Test
+    fun `createAfterUnlock still creates with default prefix when app lock is enabled across blocked read`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+        val lock = FakeAppLockSetting(enabled = true)
+        val readEntered = CompletableDeferred<Unit>()
+        val releaseRead = CompletableDeferred<Unit>()
+        val blockingPrefix = object : com.fastmask.domain.repository.DefaultPrefixSetting by FakeDefaultPrefixSetting() {
+            override suspend fun currentDefaultPrefix(): String {
+                readEntered.complete(Unit)
+                releaseRead.await()
+                return "shop_"
+            }
+        }
+        val quickMask = creator(
+            repo = repo,
+            lock = lock,
+            defaultPrefix = blockingPrefix,
+        )
+
+        val deferred = async { quickMask.createAfterUnlock() }
+        readEntered.await()
+        releaseRead.complete(Unit)
+
+        val result = deferred.await()
+        assertTrue("expected Created, got $result", result is QuickMaskResult.Created)
+        assertEquals(1, repo.createCalls)
+        assertEquals("shop_", repo.lastCreateParams?.emailPrefix)
+    }
+
+    @Test
+    fun `account switch while default prefix read is blocked fails closed without writing`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val readEntered = CompletableDeferred<Unit>()
+        val releaseRead = CompletableDeferred<Unit>()
+        val blockingPrefix = object : com.fastmask.domain.repository.DefaultPrefixSetting by FakeDefaultPrefixSetting() {
+            override suspend fun currentDefaultPrefix(): String {
+                readEntered.complete(Unit)
+                releaseRead.await()
+                return "shop_"
+            }
+        }
+        val quickMask = QuickMaskCreator(
+            sessionRepository = sessionRepo,
+            appLockSetting = FakeAppLockSetting(enabled = false),
+            maskedEmailRepository = repo,
+            defaultPrefixSetting = blockingPrefix,
+        )
+
+        val deferred = async { quickMask.create() }
+        readEntered.await()
+        assertTrue(sessionRepo.signIn("token-account-b").isSuccess)
+        releaseRead.complete(Unit)
+
+        val result = deferred.await()
+        assertTrue("expected Failed(StaleAccountException), got $result", result is QuickMaskResult.Failed)
+        assertTrue((result as QuickMaskResult.Failed).cause is StaleAccountException)
+        assertEquals(0, repo.createCalls)
     }
 }

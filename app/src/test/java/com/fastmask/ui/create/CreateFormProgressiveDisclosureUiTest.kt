@@ -271,4 +271,56 @@ class CreateFormProgressiveDisclosureUiTest {
             .assertIsDisplayed()
             .assertIsFocused()
     }
+
+    @Test
+    fun prefilledPrefixAutoExpandsMoreOptionsOnceAndStaysCollapsedAfterManualCollapse() {
+        var state by mutableStateOf(CreateMaskedEmailUiState())
+
+        composeRule.setContent {
+            FastMaskTheme {
+                CreateMaskedEmailContent(
+                    uiState = state,
+                    banner = {},
+                    onClose = {},
+                    onPrefixChange = {},
+                    onDomainChange = {},
+                    onDescriptionChange = {},
+                    onUrlChange = {},
+                    onStateChange = {},
+                    onCreate = {},
+                    onReauthenticate = {},
+                )
+            }
+        }
+
+        val prefixLabel = string(R.string.create_email_prefix_label)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription(prefixLabel).assertDoesNotExist()
+
+        // Loading a persisted default prefix auto-expands More options and shows the prefilled value.
+        composeRule.runOnIdle {
+            state = state.copy(emailPrefix = "mysite_", prefilledPrefix = "mysite_")
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithContentDescription(prefixLabel)
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("mysite_")
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        // Manually collapsing More options keeps it collapsed on subsequent state updates.
+        composeRule.onNodeWithTag("more_options_toggle")
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription(prefixLabel).assertDoesNotExist()
+
+        composeRule.runOnIdle {
+            state = state.copy(forDomain = "example.com")
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription(prefixLabel).assertDoesNotExist()
+    }
 }

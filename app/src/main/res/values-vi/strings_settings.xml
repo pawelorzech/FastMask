@@ -7,6 +7,12 @@
     <string name="settings_data_section">Dữ liệu</string>
     <string name="settings_about_section">Giới thiệu</string>
     <string name="settings_quick_access_section">Truy cập nhanh</string>
+    <string name="settings_default_prefix_title">Tiền tố mặc định</string>
+    <string name="settings_default_prefix_empty">Không có</string>
+    <string name="settings_default_prefix_note">Tự động điền sẵn cho mặt nạ mới và Quick Mask.</string>
+    <string name="settings_default_prefix_clear">Xóa</string>
+    <string name="settings_default_prefix_save">Lưu</string>
+    <string name="settings_default_prefix_clear_cd">Xóa tiền tố</string>
     <string name="settings_quick_access_demo_note">Tạo mặt nạ nhanh cần tài khoản Fastmail thật. Đăng nhập để ghim lối tắt và bật thông báo Hoàn tác.</string>
     <string name="settings_quick_access_pin_title">Thêm ô, lối tắt &amp; tiện ích</string>
     <string name="settings_quick_access_pin_description">Ghim ô Cài đặt nhanh, lối tắt màn hình chính hoặc tiện ích</string>

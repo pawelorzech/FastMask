@@ -4,9 +4,11 @@ import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskPrefix
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.AppLockSetting
+import com.fastmask.domain.repository.DefaultPrefixSetting
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
 import javax.inject.Inject
@@ -38,6 +40,7 @@ class QuickMaskCreator @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val appLockSetting: AppLockSetting,
     private val maskedEmailRepository: MaskedEmailRepository,
+    private val defaultPrefixSetting: DefaultPrefixSetting,
 ) {
 
     suspend fun create(): QuickMaskResult {
@@ -51,7 +54,10 @@ class QuickMaskCreator @Inject constructor(
             return QuickMaskResult.LockRequired
         }
 
-        return createMask(accountGeneration = snapshot.accountGeneration)
+        return createMask(
+            accountGeneration = snapshot.accountGeneration,
+            requireAppLockCheck = true,
+        )
     }
 
     /**
@@ -66,15 +72,41 @@ class QuickMaskCreator @Inject constructor(
             Session.DEMO -> return QuickMaskResult.DemoMode
             Session.ACCOUNT -> Unit
         }
-        return createMask(accountGeneration = snapshot.accountGeneration)
+        return createMask(
+            accountGeneration = snapshot.accountGeneration,
+            requireAppLockCheck = false,
+        )
     }
 
-    private suspend fun createMask(accountGeneration: Long): QuickMaskResult {
+    private suspend fun createMask(
+        accountGeneration: Long,
+        requireAppLockCheck: Boolean,
+    ): QuickMaskResult {
         val stillCurrent = sessionRepository.withCurrentAccount(accountGeneration) { Unit } != null
         if (!stillCurrent) {
             return QuickMaskResult.Failed(cause = StaleAccountException())
         }
-        val params = CreateMaskedEmailParams(state = EmailState.ENABLED)
+        val defaultPrefix = runSuspendCatching {
+            MaskPrefix.sanitize(defaultPrefixSetting.currentDefaultPrefix())
+                .take(MaskPrefix.MAX_LENGTH)
+                .ifEmpty { null }
+        }.getOrNull()
+        if (requireAppLockCheck && isAppLockEnabledFailClosed()) {
+            return QuickMaskResult.LockRequired
+        }
+        val postReadSnapshot = sessionRepository.currentSnapshot()
+        when (postReadSnapshot.session) {
+            Session.SIGNED_OUT -> return QuickMaskResult.NotSignedIn
+            Session.DEMO -> return QuickMaskResult.DemoMode
+            Session.ACCOUNT -> Unit
+        }
+        if (postReadSnapshot.accountGeneration != accountGeneration) {
+            return QuickMaskResult.Failed(cause = StaleAccountException())
+        }
+        val params = CreateMaskedEmailParams(
+            state = EmailState.ENABLED,
+            emailPrefix = defaultPrefix,
+        )
         return maskedEmailRepository.createMaskedEmail(
             params = params,
             expectedGeneration = accountGeneration,

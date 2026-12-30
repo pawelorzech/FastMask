@@ -72,6 +72,7 @@ class QuickMaskLabelingTest {
             sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
             appLockSetting = FakeAppLockSetting(),
             maskedEmailRepository = repo,
+            defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
         )
 
         assertTrue(creator.label(id = "m1", forDomain = "https://example.com", description = null))
@@ -105,6 +106,7 @@ class QuickMaskLabelingTest {
             sessionRepository = FakeSessionRepository(initial = Session.SIGNED_OUT),
             appLockSetting = FakeAppLockSetting(),
             maskedEmailRepository = signedOutRepo,
+            defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
         )
         assertFalse(signedOutCreator.label(id = "m1", forDomain = "https://example.com", description = null))
         assertEquals(0, signedOutRepo.updateCalls)
@@ -114,6 +116,7 @@ class QuickMaskLabelingTest {
             sessionRepository = FakeSessionRepository(initial = Session.DEMO),
             appLockSetting = FakeAppLockSetting(),
             maskedEmailRepository = demoRepo,
+            defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
         )
         assertFalse(demoCreator.label(id = "m1", forDomain = "https://example.com", description = null))
         assertEquals(0, demoRepo.updateCalls)
@@ -126,6 +129,7 @@ class QuickMaskLabelingTest {
             sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
             appLockSetting = FakeAppLockSetting(enabled = true),
             maskedEmailRepository = lockedRepo,
+            defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
         )
         assertFalse(lockedCreator.label(id = "m1", forDomain = "https://example.com", description = null))
         assertEquals(0, lockedRepo.updateCalls)
@@ -138,6 +142,7 @@ class QuickMaskLabelingTest {
             sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
             appLockSetting = brokenLock,
             maskedEmailRepository = errorRepo,
+            defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
         )
         assertFalse(errorCreator.label(id = "m1", forDomain = "https://example.com", description = null))
         assertEquals(0, errorRepo.updateCalls)
@@ -151,6 +156,7 @@ class QuickMaskLabelingTest {
             sessionRepository = sessionRepo,
             appLockSetting = FakeAppLockSetting(enabled = false),
             maskedEmailRepository = repo,
+            defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
         )
         val genA = sessionRepo.accountGeneration
 

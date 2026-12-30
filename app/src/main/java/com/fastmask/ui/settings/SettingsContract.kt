@@ -52,6 +52,7 @@ data class SettingsUiState(
     val themeMode: ThemeMode = ThemeMode.DEFAULT,
     val appLockEnabled: Boolean? = null,
     val appLockTimeout: AppLockTimeout = AppLockTimeout.DEFAULT,
+    val defaultPrefix: String = "",
     val widgetShowAddresses: Boolean? = null,
     val rowTapAction: RowTapAction = RowTapAction.DEFAULT,
     val swipeStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
@@ -97,6 +98,7 @@ sealed interface SettingsAction {
     data class PinShortcut(val onFallbackToManual: () -> Unit) : SettingsAction
     data class PinCustomMaskShortcut(val onFallbackToManual: () -> Unit) : SettingsAction
     data class PinWidget(val onFallbackToManual: () -> Unit) : SettingsAction
+    data class SetDefaultPrefix(val prefix: String) : SettingsAction
     data class ToggleWidgetShowAddresses(val show: Boolean) : SettingsAction
     data class SelectRowTapAction(val action: RowTapAction) : SettingsAction
     data class SelectSwipeStartToEnd(val action: SwipeAction) : SettingsAction

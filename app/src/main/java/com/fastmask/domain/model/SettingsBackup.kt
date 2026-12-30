@@ -33,6 +33,7 @@ data class PortableSettingsSnapshot(
     val themeMode: ThemeMode? = null,
     val rowTapAction: RowTapAction? = null,
     val confirmBeforeDisable: Boolean? = null,
+    val defaultPrefix: String? = null,
 )
 
 /**

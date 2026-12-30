@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.fastmask.domain.model.Accent
+import com.fastmask.domain.model.MaskPrefix
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
@@ -17,6 +18,7 @@ import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.ConfirmDisableSetting
+import com.fastmask.domain.repository.DefaultPrefixSetting
 import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.SwipeActionSetting
@@ -59,12 +61,13 @@ data class SettingsBackupSnapshot(
     val widgetShowAddresses: Boolean,
     val watchCheckInterval: WatchInterval,
     val confirmBeforeDisable: Boolean = false,
+    val defaultPrefix: String = "",
 )
 
 @Singleton
 class SettingsDataStore internal constructor(
     private val dataStore: DataStore<Preferences>,
-) : NotificationPromptSetting, AccentSetting, ThemeModeSetting, MaskSortSetting, WidgetSetting, WidgetPreviewStore, SwipeActionSetting, WatchSettings, ConfirmDisableSetting {
+) : NotificationPromptSetting, AccentSetting, ThemeModeSetting, MaskSortSetting, WidgetSetting, WidgetPreviewStore, SwipeActionSetting, WatchSettings, ConfirmDisableSetting, DefaultPrefixSetting {
 
     @Inject
     constructor(@ApplicationContext context: Context) : this(context.settingsDataStore)
@@ -244,6 +247,25 @@ class SettingsDataStore internal constructor(
         }
     }
 
+    private val defaultMaskPrefixKey = stringPreferencesKey("default_mask_prefix")
+
+    private fun sanitizeDefaultPrefix(raw: String?): String =
+        raw?.let { MaskPrefix.sanitize(it).take(MaskPrefix.MAX_LENGTH) }.orEmpty()
+
+    override val defaultPrefix: Flow<String> = dataStore.data
+        .map { preferences -> sanitizeDefaultPrefix(preferences[defaultMaskPrefixKey]) }
+        .distinctUntilChanged()
+
+    override suspend fun currentDefaultPrefix(): String =
+        sanitizeDefaultPrefix(dataStore.data.first()[defaultMaskPrefixKey])
+
+    override suspend fun setDefaultPrefix(prefix: String) {
+        val sanitized = sanitizeDefaultPrefix(prefix)
+        dataStore.edit { preferences ->
+            preferences[defaultMaskPrefixKey] = sanitized
+        }
+    }
+
     suspend fun readBackupSnapshot(): SettingsBackupSnapshot {
         val preferences = dataStore.data.first()
         return SettingsBackupSnapshot(
@@ -265,6 +287,7 @@ class SettingsDataStore internal constructor(
             widgetShowAddresses = preferences[widgetShowAddressesKey] ?: false,
             watchCheckInterval = WatchInterval.fromName(preferences[watchCheckIntervalKey]),
             confirmBeforeDisable = preferences[confirmBeforeDisableKey] ?: false,
+            defaultPrefix = sanitizeDefaultPrefix(preferences[defaultMaskPrefixKey]),
         )
     }
 
@@ -278,6 +301,7 @@ class SettingsDataStore internal constructor(
         themeMode: ThemeMode? = null,
         rowTapAction: RowTapAction? = null,
         confirmBeforeDisable: Boolean? = null,
+        defaultPrefix: String? = null,
     ) {
         dataStore.edit { preferences ->
             preferences[accentKey] = accent.name
@@ -297,6 +321,9 @@ class SettingsDataStore internal constructor(
             }
             if (confirmBeforeDisable != null) {
                 preferences[confirmBeforeDisableKey] = confirmBeforeDisable
+            }
+            if (defaultPrefix != null) {
+                preferences[defaultMaskPrefixKey] = sanitizeDefaultPrefix(defaultPrefix)
             }
         }
     }

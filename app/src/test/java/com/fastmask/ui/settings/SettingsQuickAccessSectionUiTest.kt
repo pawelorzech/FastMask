@@ -10,8 +10,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
 import com.fastmask.ui.theme.FastMaskTheme
@@ -137,5 +139,73 @@ class SettingsQuickAccessSectionUiTest {
         } finally {
             composeRule.mainClock.autoAdvance = true
         }
+    }
+
+    @Test
+    fun defaultPrefixRowOpensDialogWithPreviewAndDispatchesSaveAndClear() {
+        val actions = mutableListOf<SettingsAction>()
+        var activeDialog by mutableStateOf<SettingsDialog?>(null)
+        var currentPrefix by mutableStateOf("mysite_")
+
+        composeRule.setContent {
+            FastMaskTheme {
+                SettingsQuickAccessSection(
+                    isDemo = false,
+                    defaultPrefix = currentPrefix,
+                    pinningCapabilities = QuickAccessPinningCapabilities(),
+                    appLockEnabled = false,
+                    widgetShowAddresses = false,
+                    onAction = { actions += it },
+                    onOpenDialog = { activeDialog = it },
+                )
+                SettingsDialogHost(
+                    activeDialog = activeDialog,
+                    state = SettingsUiState(defaultPrefix = currentPrefix),
+                    moreApps = emptyList(),
+                    snackbarHostState = remember { SnackbarHostState() },
+                    onDismissDialog = { activeDialog = null },
+                    onAction = { action ->
+                        actions += action
+                        if (action is SettingsAction.SetDefaultPrefix) {
+                            currentPrefix = action.prefix
+                        }
+                    },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.settings_default_prefix_title)).assertIsDisplayed()
+        composeRule.onNodeWithText("mysite_").assertIsDisplayed()
+
+        // Open dialog and verify preview + sanitized input + save.
+        composeRule.onNodeWithText(string(R.string.settings_default_prefix_title)).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("mysite_.xyzw@fastmail.com").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription(string(R.string.create_email_prefix_label))
+            .performTextReplacement("Shop-2026!")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("shop2026.xyzw@fastmail.com").assertIsDisplayed()
+
+        composeRule.onNodeWithText(string(R.string.settings_default_prefix_save)).performClick()
+        composeRule.waitForIdle()
+        assertEquals(listOf(SettingsAction.SetDefaultPrefix("shop2026")), actions)
+        assertEquals("shop2026", currentPrefix)
+
+        // Reopen dialog and clear saved prefix.
+        composeRule.onNodeWithText(string(R.string.settings_default_prefix_title)).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.settings_default_prefix_clear)).performClick()
+        composeRule.waitForIdle()
+        assertEquals(
+            listOf(
+                SettingsAction.SetDefaultPrefix("shop2026"),
+                SettingsAction.SetDefaultPrefix(""),
+            ),
+            actions,
+        )
+        assertEquals("", currentPrefix)
+        composeRule.onNodeWithText(string(R.string.settings_default_prefix_empty)).assertIsDisplayed()
     }
 }

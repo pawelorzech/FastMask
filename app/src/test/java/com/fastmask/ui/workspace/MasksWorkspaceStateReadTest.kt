@@ -117,6 +117,7 @@ class MasksWorkspaceStateReadTest {
             savedStateHandle = SavedStateHandle(),
             maskedEmailRepository = repo,
             sessionRepository = sessionRepo,
+            defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
             defaultDispatcher = Dispatchers.Unconfined,
         )
         val detailVm = MaskedEmailDetailViewModel(
@@ -416,6 +417,7 @@ class MasksWorkspaceStateReadTest {
             savedStateHandle = SavedStateHandle(),
             maskedEmailRepository = repo,
             sessionRepository = sessionRepo,
+            defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
             defaultDispatcher = Dispatchers.Unconfined,
         )
         val detailVm = MaskedEmailDetailViewModel(

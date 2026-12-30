@@ -96,6 +96,7 @@ class NoMatchesCreateFromSearchUiTest {
             savedStateHandle = SavedStateHandle(),
             maskedEmailRepository = FakeMaskedEmailRepository(),
             sessionRepository = com.fastmask.testutil.FakeSessionRepository(initial = com.fastmask.domain.model.Session.ACCOUNT),
+            defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
             defaultDispatcher = Dispatchers.Unconfined,
         )
         val uiState = MaskedEmailListUiState(

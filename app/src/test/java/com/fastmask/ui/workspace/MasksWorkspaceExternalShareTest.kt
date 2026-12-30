@@ -84,6 +84,7 @@ class MasksWorkspaceExternalShareTest {
             savedStateHandle = SavedStateHandle(),
             maskedEmailRepository = repo,
             sessionRepository = sessionRepo,
+            defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
             defaultDispatcher = Dispatchers.Unconfined,
         )
         val detailVm = MaskedEmailDetailViewModel(

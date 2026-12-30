@@ -11,6 +11,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.CachedMasks
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.MaskCsv
+import com.fastmask.domain.model.MaskPrefix
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
@@ -21,6 +22,7 @@ import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
 import com.fastmask.domain.repository.ConfirmDisableSetting
+import com.fastmask.domain.repository.DefaultPrefixSetting
 import com.fastmask.domain.repository.ExportOutcome
 import com.fastmask.domain.repository.LanguageSetting
 import com.fastmask.domain.repository.MaskExporter
@@ -757,5 +759,28 @@ class FakePinnedMasksRepository(
     override suspend fun clear() {
         clearCalls++
         state.value = emptySet()
+    }
+}
+
+class FakeDefaultPrefixSetting(
+    initial: String = "",
+    var readFailure: Throwable? = null,
+    var writeFailure: Throwable? = null,
+) : DefaultPrefixSetting {
+    private val state = MutableStateFlow(MaskPrefix.sanitize(initial).take(MaskPrefix.MAX_LENGTH))
+    override val defaultPrefix: Flow<String> = state
+
+    val writes = mutableListOf<String>()
+
+    override suspend fun currentDefaultPrefix(): String {
+        readFailure?.let { throw it }
+        return state.value
+    }
+
+    override suspend fun setDefaultPrefix(prefix: String) {
+        writeFailure?.let { throw it }
+        val sanitized = MaskPrefix.sanitize(prefix).take(MaskPrefix.MAX_LENGTH)
+        writes += sanitized
+        state.value = sanitized
     }
 }

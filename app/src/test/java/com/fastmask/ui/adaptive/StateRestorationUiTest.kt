@@ -80,7 +80,15 @@ class StateRestorationUiTest {
         val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
 
         restorationTester.setContent {
-            val vm = remember { CreateMaskedEmailViewModel(handle, repo, sessionRepo, Dispatchers.Unconfined) }
+            val vm = remember {
+                CreateMaskedEmailViewModel(
+                    handle,
+                    repo,
+                    sessionRepo,
+                    com.fastmask.testutil.FakeDefaultPrefixSetting(),
+                    Dispatchers.Unconfined,
+                )
+            }
             val state by vm.uiState.collectAsState()
             FastMaskTheme {
                 ProvideFastMaskAdaptiveInfo {
@@ -101,7 +109,13 @@ class StateRestorationUiTest {
         }
 
         // Simulate user edits saved in SavedStateHandle across recreation.
-        val firstVm = CreateMaskedEmailViewModel(handle, repo, sessionRepo, Dispatchers.Unconfined)
+        val firstVm = CreateMaskedEmailViewModel(
+            handle,
+            repo,
+            sessionRepo,
+            com.fastmask.testutil.FakeDefaultPrefixSetting(),
+            Dispatchers.Unconfined,
+        )
         firstVm.onPrefixChange("news")
         firstVm.onDomainChange("example.org")
         firstVm.onDescriptionChange("Weekly digest")
@@ -109,7 +123,13 @@ class StateRestorationUiTest {
 
         restorationTester.emulateSavedInstanceStateRestore()
 
-        val recreated = CreateMaskedEmailViewModel(handle, repo, sessionRepo, Dispatchers.Unconfined)
+        val recreated = CreateMaskedEmailViewModel(
+            handle,
+            repo,
+            sessionRepo,
+            com.fastmask.testutil.FakeDefaultPrefixSetting(),
+            Dispatchers.Unconfined,
+        )
         assertEquals("news", recreated.uiState.value.emailPrefix)
         assertEquals("example.org", recreated.uiState.value.forDomain)
         assertEquals("Weekly digest", recreated.uiState.value.description)

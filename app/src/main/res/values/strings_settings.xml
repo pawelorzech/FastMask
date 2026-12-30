@@ -7,6 +7,12 @@
     <string name="settings_data_section">Data</string>
     <string name="settings_about_section">About</string>
     <string name="settings_quick_access_section">Quick access</string>
+    <string name="settings_default_prefix_title">Default prefix</string>
+    <string name="settings_default_prefix_empty">None</string>
+    <string name="settings_default_prefix_note">Prefills new masks and Quick Mask automatically.</string>
+    <string name="settings_default_prefix_clear">Clear</string>
+    <string name="settings_default_prefix_save">Save</string>
+    <string name="settings_default_prefix_clear_cd">Clear prefix</string>
     <string name="settings_quick_access_demo_note">Quick-created masks require a real Fastmail account. Sign in to pin shortcuts and enable Undo notifications.</string>
     <string name="settings_quick_access_pin_title">Add tiles, shortcuts &amp; widget</string>
     <string name="settings_quick_access_pin_description">Pin Quick Settings tiles, home screen shortcuts, or a widget</string>

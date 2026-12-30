@@ -182,6 +182,7 @@ class SettingsBackupRepositoryImplTest {
             source.settingsDataStore.setConfirmBeforeDisable(true)
             source.settingsDataStore.setShowAddresses(true)
             source.settingsDataStore.setCheckInterval(WatchInterval.ONE_HOUR)
+            source.settingsDataStore.setDefaultPrefix("mysite_")
             source.languageSetting.set(Language.POLISH)
             source.pinnedStore.setPinned(ownerHash, setOf("mask-1", "mask-2"), pinned = true)
             source.watchedStore.replaceWatched(ownerHash, mapOf("mask-2" to 1000L, "mask-3" to 2000L))
@@ -217,6 +218,7 @@ class SettingsBackupRepositoryImplTest {
             assertTrue(target.settingsDataStore.confirmBeforeDisable.first())
             assertEquals(true, target.settingsDataStore.showAddresses.first())
             assertEquals(WatchInterval.ONE_HOUR, target.settingsDataStore.currentCheckInterval())
+            assertEquals("mysite_", target.settingsDataStore.currentDefaultPrefix())
             assertEquals(Language.POLISH, target.languageSetting.language.first())
             assertEquals(setOf("mask-1", "mask-2"), target.pinnedStore.readPinnedIds(ownerHash))
             assertEquals(
@@ -823,6 +825,7 @@ class SettingsBackupRepositoryImplTest {
             target.settingsDataStore.setThemeMode(ThemeMode.DARK)
             target.settingsDataStore.setRowTapAction(RowTapAction.COPY_EMAIL)
             target.settingsDataStore.setConfirmBeforeDisable(true)
+            target.settingsDataStore.setDefaultPrefix("keep_me_")
 
             val decryptResult = target.repo.decryptBackup(encrypted, "legacy-passphrase".toCharArray())
             assertTrue(decryptResult is BackupDecryptResult.Success)
@@ -832,6 +835,7 @@ class SettingsBackupRepositoryImplTest {
             assertNull(backup.preferences.themeMode)
             assertNull(backup.preferences.rowTapAction)
             assertNull(backup.preferences.confirmBeforeDisable)
+            assertNull(backup.preferences.defaultPrefix)
 
             assertEquals(BackupRestoreResult.Restored, target.repo.applyRestore(backup, RestoreMode.REPLACE))
             assertEquals(Accent.PLUM, target.settingsDataStore.accent.first())
@@ -839,5 +843,56 @@ class SettingsBackupRepositoryImplTest {
             assertEquals(ThemeMode.DARK, target.settingsDataStore.themeMode.first())
             assertEquals(RowTapAction.COPY_EMAIL, target.settingsDataStore.rowTapAction.first())
             assertTrue(target.settingsDataStore.confirmBeforeDisable.first())
+            assertEquals("keep_me_", target.settingsDataStore.currentDefaultPrefix())
         }
+
+    @Test
+    fun `backup with unsanitized default_mask_prefix sanitizes on decode and restores cleanly`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val token = "fmu1-sanitize-prefix-token"
+        val accountId = "u-sanitize-prefix"
+        val accountHash = accountId.sha256Hex()
+        val rawPrefix = "My-Prefix!_" + "X".repeat(80)
+        val json = """
+            {
+              "version": 1,
+              "created_at_epoch_ms": 1798099200000,
+              "preferences": {
+                "accent": "AMBER",
+                "theme_mode": "SYSTEM",
+                "sort_field": "CREATED_AT",
+                "sort_direction": "DESCENDING",
+                "row_tap_action": "OPEN_DETAILS",
+                "swipe_start_to_end": "TOGGLE_STATE",
+                "swipe_end_to_start": "ARCHIVE",
+                "confirm_before_disable": false,
+                "widget_show_addresses": false,
+                "watch_check_interval": "OFF",
+                "language_code": null,
+                "default_mask_prefix": "$rawPrefix"
+              },
+              "pinned_masks": {
+                "owner_hash": "$accountHash",
+                "pinned_ids": []
+              },
+              "watched_masks": {
+                "owner_hash": "$accountHash",
+                "watermarks": {}
+              }
+            }
+        """.trimIndent()
+        val crypto = SettingsBackupCrypto(defaultIterations = SettingsBackupCrypto.MIN_KDF_ITERATIONS)
+        val encrypted = crypto.encrypt(json.toByteArray(Charsets.UTF_8), "sanitize-pass".toCharArray())
+
+        val target = createHarness(dispatcher, token = token, accountId = accountId)
+        val backup = (target.repo.decryptBackup(encrypted, "sanitize-pass".toCharArray())
+            as BackupDecryptResult.Success).backup
+
+        val expected = ("myprefix_" + "x".repeat(80)).take(64)
+        assertEquals(SettingsBackupPayload.PORTABLE_PREFERENCES_COUNT, backup.summary.preferencesCount)
+        assertEquals(expected, backup.preferences.defaultPrefix)
+
+        assertEquals(BackupRestoreResult.Restored, target.repo.applyRestore(backup, RestoreMode.REPLACE))
+        assertEquals(expected, target.settingsDataStore.currentDefaultPrefix())
+    }
 }

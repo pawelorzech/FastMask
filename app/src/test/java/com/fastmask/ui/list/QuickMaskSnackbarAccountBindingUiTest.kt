@@ -786,6 +786,7 @@ class QuickMaskSnackbarAccountBindingUiTest {
             savedStateHandle = SavedStateHandle(),
             maskedEmailRepository = repo,
             sessionRepository = sessionRepo,
+            defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
             defaultDispatcher = Dispatchers.Unconfined,
         )
         val delivered = mutableListOf<com.fastmask.ui.create.CreateMaskedEmailEvent.Created>()
@@ -839,6 +840,7 @@ class QuickMaskSnackbarAccountBindingUiTest {
             savedStateHandle = SavedStateHandle(),
             maskedEmailRepository = repo,
             sessionRepository = blockingSession,
+            defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
             defaultDispatcher = Dispatchers.Unconfined,
         )
         val navigatedCreated = mutableListOf<com.fastmask.ui.create.CreateMaskedEmailEvent.Created>()
@@ -972,6 +974,7 @@ class QuickMaskSnackbarAccountBindingUiTest {
             savedStateHandle = SavedStateHandle(),
             maskedEmailRepository = repo,
             sessionRepository = sessionRepo,
+            defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
             defaultDispatcher = Dispatchers.Unconfined,
         )
 

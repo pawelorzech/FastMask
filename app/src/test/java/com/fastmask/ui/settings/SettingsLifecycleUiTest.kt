@@ -79,6 +79,7 @@ class SettingsLifecycleUiTest {
             swipeActionSetting = FakeSwipeActionSetting(),
             confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(),
             watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+            defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
             watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
             watchedMaskSyncScheduler = com.fastmask.testutil.FakeWatchedMaskSyncScheduler(),
             settingsBackupRepository = com.fastmask.testutil.FakeSettingsBackupRepository(),

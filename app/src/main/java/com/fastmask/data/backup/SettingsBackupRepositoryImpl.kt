@@ -15,6 +15,7 @@ import com.fastmask.domain.model.BackupRestoreResult
 import com.fastmask.domain.model.BackupSummary
 import com.fastmask.domain.model.DecryptedBackup
 import com.fastmask.domain.model.Language
+import com.fastmask.domain.model.MaskPrefix
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.PortableSettingsSnapshot
 import com.fastmask.domain.model.RestoreMode
@@ -122,6 +123,7 @@ class SettingsBackupRepositoryImpl internal constructor(
                                 widgetShowAddresses = settings.widgetShowAddresses,
                                 watchCheckInterval = settings.watchCheckInterval.name,
                                 languageCode = language?.code,
+                                defaultMaskPrefix = settings.defaultPrefix,
                             ),
                             pinnedMasks = PinnedMasksBackup(
                                 ownerHash = accountIdentityHash,
@@ -219,6 +221,9 @@ class SettingsBackupRepositoryImpl internal constructor(
                 themeMode = payload.preferences.themeMode?.let(ThemeMode::fromName),
                 rowTapAction = payload.preferences.rowTapAction?.let(RowTapAction::fromName),
                 confirmBeforeDisable = payload.preferences.confirmBeforeDisable,
+                defaultPrefix = payload.preferences.defaultMaskPrefix?.let {
+                    MaskPrefix.sanitize(it).take(MaskPrefix.MAX_LENGTH)
+                },
             )
 
             val pinnedIds = payload.pinnedMasks.pinnedIds
@@ -231,6 +236,7 @@ class SettingsBackupRepositoryImpl internal constructor(
                 prefs.themeMode,
                 prefs.rowTapAction,
                 prefs.confirmBeforeDisable,
+                prefs.defaultPrefix,
             ).count { it == null }
             val summary = BackupSummary(
                 createdAtEpochMs = payload.createdAtEpochMs,
@@ -335,6 +341,7 @@ class SettingsBackupRepositoryImpl internal constructor(
                                 themeMode = if (prefs.themeMode != null) oldSettings.themeMode else null,
                                 rowTapAction = if (prefs.rowTapAction != null) oldSettings.rowTapAction else null,
                                 confirmBeforeDisable = if (prefs.confirmBeforeDisable != null) oldSettings.confirmBeforeDisable else null,
+                                defaultPrefix = if (prefs.defaultPrefix != null) oldSettings.defaultPrefix else null,
                             )
                         }
                         settingsDataStore.applyBackupSnapshot(
@@ -347,6 +354,7 @@ class SettingsBackupRepositoryImpl internal constructor(
                             themeMode = prefs.themeMode,
                             rowTapAction = prefs.rowTapAction,
                             confirmBeforeDisable = prefs.confirmBeforeDisable,
+                            defaultPrefix = prefs.defaultPrefix,
                         )
 
                         // Mail that arrived before this restore is old news: a watch new to this

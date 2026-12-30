@@ -127,6 +127,7 @@ class ReviewCountingIntegrationTest {
             sessionRepository = wiring.sessionRepo,
             appLockSetting = appLock,
             maskedEmailRepository = wiring.repository,
+            defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
         )
 
         repeat(3) {
@@ -175,6 +176,7 @@ class ReviewCountingIntegrationTest {
             savedStateHandle = SavedStateHandle(),
             maskedEmailRepository = wiring.repository,
             sessionRepository = wiring.sessionRepo,
+            defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -192,6 +194,7 @@ class ReviewCountingIntegrationTest {
             savedStateHandle = SavedStateHandle(),
             maskedEmailRepository = wiring.repository,
             sessionRepository = wiring.sessionRepo,
+            defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
         )
 

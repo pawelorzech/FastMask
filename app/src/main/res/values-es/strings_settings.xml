@@ -7,6 +7,12 @@
     <string name="settings_data_section">Datos</string>
     <string name="settings_about_section">Acerca de</string>
     <string name="settings_quick_access_section">Acceso rápido</string>
+    <string name="settings_default_prefix_title">Prefijo predeterminado</string>
+    <string name="settings_default_prefix_empty">Ninguno</string>
+    <string name="settings_default_prefix_note">Rellena automáticamente las nuevas máscaras y Quick Mask.</string>
+    <string name="settings_default_prefix_clear">Borrar</string>
+    <string name="settings_default_prefix_save">Guardar</string>
+    <string name="settings_default_prefix_clear_cd">Borrar prefijo</string>
     <string name="settings_quick_access_demo_note">Las máscaras rápidas requieren una cuenta real de Fastmail. Inicia sesión para fijar accesos directos y activar las notificaciones con Deshacer.</string>
     <string name="settings_quick_access_pin_title">Añadir mosaicos, accesos directos y widget</string>
     <string name="settings_quick_access_pin_description">Fija mosaicos de Ajustes rápidos, accesos directos o un widget en la pantalla de inicio</string>
