@@ -69,6 +69,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
     // Bumped on every switch of the shown mask. A response is applied only if it was requested
     // under the current generation, so A -> B -> A cannot apply the first, older A response.
     private var generation = 0
+    private var nextDisableConfirmationId = 0L
 
     private var lastFailedOperation: FailedOperation? = null
     private val inFlightOldMaskUpdates = mutableSetOf<String>()
@@ -610,6 +611,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
         }
         if (state.confirmBeforeDisable != false && email.state.isActive) {
             val request = PendingDisableConfirmation(
+                requestId = ++nextDisableConfirmationId,
                 emailId = targetId,
                 generation = generation,
                 accountGeneration = sessionRepository.accountGeneration,
@@ -622,12 +624,15 @@ class MaskedEmailDetailViewModel @Inject constructor(
 
     fun confirmDisable(request: PendingDisableConfirmation) {
         val state = _uiState.value
-        val pending = state.pendingDisableConfirmation
+        if (state.pendingDisableConfirmation != request) return
         _uiState.update {
-            if (it.pendingDisableConfirmation == null) it else it.copy(pendingDisableConfirmation = null)
+            if (it.pendingDisableConfirmation == request) {
+                it.copy(pendingDisableConfirmation = null)
+            } else {
+                it
+            }
         }
         if (
-            pending != request ||
             request.emailId.isEmpty() ||
             request.emailId != currentEmailId ||
             request.generation != generation ||
@@ -640,9 +645,13 @@ class MaskedEmailDetailViewModel @Inject constructor(
         updateState(EmailState.DISABLED)
     }
 
-    fun dismissDisableConfirmation() {
+    fun dismissDisableConfirmation(request: PendingDisableConfirmation) {
         _uiState.update {
-            if (it.pendingDisableConfirmation == null) it else it.copy(pendingDisableConfirmation = null)
+            if (it.pendingDisableConfirmation == request) {
+                it.copy(pendingDisableConfirmation = null)
+            } else {
+                it
+            }
         }
     }
 
@@ -1243,6 +1252,7 @@ data class MaskedEmailDetailUiState(
 }
 
 data class PendingDisableConfirmation(
+    val requestId: Long,
     val emailId: String,
     val generation: Int,
     val accountGeneration: Long,

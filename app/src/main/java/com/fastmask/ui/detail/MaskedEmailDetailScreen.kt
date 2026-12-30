@@ -205,7 +205,7 @@ fun MaskedEmailDetailScreen(
             pendingDisable != null &&
             (pendingDisable.emailId != shownEmailId || isDeleted || effectiveOffline || isMutationLocked || emailState?.isActive != true)
         ) {
-            viewModel.dismissDisableConfirmation()
+            viewModel.dismissDisableConfirmation(pendingDisable)
         }
     }
     if (confirmDestroyForId != null && confirmDestroyForId == shownEmailId) {
@@ -239,10 +239,10 @@ fun MaskedEmailDetailScreen(
                 if (!effectiveOffline && !isMutationLocked && pendingDisable.emailId == viewModel.emailId) {
                     viewModel.confirmDisable(pendingDisable)
                 } else {
-                    viewModel.dismissDisableConfirmation()
+                    viewModel.dismissDisableConfirmation(pendingDisable)
                 }
             },
-            onDismiss = viewModel::dismissDisableConfirmation,
+            onDismiss = { viewModel.dismissDisableConfirmation(pendingDisable) },
             destructive = false,
             confirmHaptic = true,
             icon = Icons.Outlined.PauseCircle,

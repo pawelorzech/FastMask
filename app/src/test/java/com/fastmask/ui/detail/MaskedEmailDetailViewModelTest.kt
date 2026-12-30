@@ -2399,6 +2399,99 @@ class MaskedEmailDetailViewModelTest {
         advanceUntilIdle()
         assertNull(viewModel.uiState.value.pendingDisableConfirmation)
     }
+
+    @Test
+    fun `stale same-mask confirmDisable and dismissDisableConfirmation after cancel and reopen do not mutate or clear new dialog`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.ENABLED)),
+        )
+        val viewModel = vm(
+            repo,
+            emailId = "m1",
+            confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(initial = true),
+        )
+        advanceUntilIdle()
+
+        viewModel.requestDisable()
+        val firstRequest = viewModel.uiState.value.pendingDisableConfirmation!!
+        assertEquals("m1", firstRequest.emailId)
+
+        // Cancel and reopen the confirmation dialog for the same mask.
+        viewModel.dismissDisableConfirmation(firstRequest)
+        assertNull(viewModel.uiState.value.pendingDisableConfirmation)
+
+        viewModel.requestDisable()
+        val secondRequest = viewModel.uiState.value.pendingDisableConfirmation!!
+        assertEquals("m1", secondRequest.emailId)
+        assertNotEquals(firstRequest.requestId, secondRequest.requestId)
+        assertNotEquals(firstRequest, secondRequest)
+
+        // Stale positive callback from the cancelled first dialog must neither disable nor clear the new dialog.
+        viewModel.confirmDisable(firstRequest)
+        advanceUntilIdle()
+        assertEquals(0, repo.updateCalls)
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.email?.state)
+        assertEquals(secondRequest, viewModel.uiState.value.pendingDisableConfirmation)
+
+        // Stale dismiss callback from the first dialog must also not clear the new dialog.
+        viewModel.dismissDisableConfirmation(firstRequest)
+        assertEquals(secondRequest, viewModel.uiState.value.pendingDisableConfirmation)
+
+        // Confirming the current dialog succeeds.
+        viewModel.confirmDisable(secondRequest)
+        advanceUntilIdle()
+        assertEquals(1, repo.updateCalls)
+        assertEquals(EmailState.DISABLED, viewModel.uiState.value.email?.state)
+        assertNull(viewModel.uiState.value.pendingDisableConfirmation)
+    }
+
+    @Test
+    fun `stale A confirmDisable and dismissDisableConfirmation when B has pending dialog do not mutate B or clear B dialog`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.ENABLED),
+            ),
+        )
+        val viewModel = vm(
+            repo,
+            emailId = "m1",
+            confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(initial = true),
+        )
+        advanceUntilIdle()
+
+        viewModel.requestDisable()
+        val pendingA = viewModel.uiState.value.pendingDisableConfirmation!!
+        assertEquals("m1", pendingA.emailId)
+
+        // Switch to mask B and open a new disable confirmation dialog for B.
+        viewModel.openEmail("m2")
+        advanceUntilIdle()
+        viewModel.requestDisable()
+        val pendingB = viewModel.uiState.value.pendingDisableConfirmation!!
+        assertEquals("m2", pendingB.emailId)
+        assertNotEquals(pendingA.requestId, pendingB.requestId)
+
+        // Stale A confirmation must neither disable B nor clear B's pending dialog.
+        viewModel.confirmDisable(pendingA)
+        advanceUntilIdle()
+        assertEquals(0, repo.updateCalls)
+        assertEquals("m2", viewModel.uiState.value.email?.id)
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.email?.state)
+        assertEquals(pendingB, viewModel.uiState.value.pendingDisableConfirmation)
+
+        // Stale A dismiss must not clear B's pending dialog either.
+        viewModel.dismissDisableConfirmation(pendingA)
+        assertEquals(pendingB, viewModel.uiState.value.pendingDisableConfirmation)
+
+        // Confirming B's dialog disables B.
+        viewModel.confirmDisable(pendingB)
+        advanceUntilIdle()
+        assertEquals(1, repo.updateCalls)
+        assertEquals("m2", repo.lastUpdateId)
+        assertEquals(EmailState.DISABLED, viewModel.uiState.value.email?.state)
+        assertNull(viewModel.uiState.value.pendingDisableConfirmation)
+    }
 }
 
 private class ArchiveHookRepository(
