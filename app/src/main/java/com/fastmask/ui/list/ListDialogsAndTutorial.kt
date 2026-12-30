@@ -13,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.isUnspecified
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -26,6 +27,7 @@ internal fun LayoutCoordinates.boundsOnScreen(): Rect? {
     if (!isAttached) return null
     val topLeft = localToScreen(Offset.Zero)
     val bottomRight = localToScreen(Offset(size.width.toFloat(), size.height.toFloat()))
+    if (topLeft.isUnspecified || bottomRight.isUnspecified) return null
     return Rect(topLeft, bottomRight)
 }
 

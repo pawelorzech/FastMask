@@ -48,6 +48,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.geometry.isUnspecified
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -93,7 +95,10 @@ private val CutoutPadding = 8.dp
 internal fun toDialogLocalBounds(
     targetScreenBounds: Rect?,
     dialogScreenOrigin: Offset,
-): Rect? = targetScreenBounds?.translate(-dialogScreenOrigin)
+): Rect? {
+    if (targetScreenBounds == null || dialogScreenOrigin.isUnspecified) return null
+    return targetScreenBounds.translate(-dialogScreenOrigin)
+}
 
 /** `BlendMode.Clear` needs `CompositingStrategy.Offscreen` to punch the cutout without bleeding through. */
 @Composable
@@ -148,14 +153,6 @@ fun TutorialOverlay(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .focusRequester(dialogFocusRequester)
-                .focusable()
-                .onGloballyPositioned { coords ->
-                    if (coords.isAttached) {
-                        dialogScreenOrigin = coords.positionOnScreen()
-                    }
-                }
-                .pointerInput(Unit) { detectTapGestures { } }
                 .onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) {
                         onSkip()
@@ -164,6 +161,17 @@ fun TutorialOverlay(
                         false
                     }
                 }
+                .focusRequester(dialogFocusRequester)
+                .focusable()
+                .onGloballyPositioned { coords ->
+                    if (coords.isAttached) {
+                        val screenOrigin = coords.positionOnScreen()
+                        if (screenOrigin.isSpecified) {
+                            dialogScreenOrigin = screenOrigin
+                        }
+                    }
+                }
+                .pointerInput(Unit) { detectTapGestures { } }
                 .semantics { isTraversalGroup = true },
         ) {
             ScrimWithCutout(targetBounds = localTargetBounds)

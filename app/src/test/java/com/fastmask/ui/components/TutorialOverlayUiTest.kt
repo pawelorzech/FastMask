@@ -3,20 +3,26 @@ package com.fastmask.ui.components
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -29,6 +35,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
@@ -44,10 +51,13 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.withKeyDown
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
 import com.fastmask.ui.adaptive.fastMaskKeyShortcuts
 import com.fastmask.ui.list.TutorialTarget
+import com.fastmask.ui.list.boundsOnScreen
 import com.fastmask.ui.theme.FastMaskTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -336,7 +346,7 @@ class TutorialOverlayUiTest {
                                 tutorialSkipCount++
                                 showTutorial = false
                             },
-                            modifier = Modifier.focusable().testTag("tutorial_root"),
+                            modifier = Modifier.testTag("tutorial_root"),
                         )
                     }
                     Box(modifier = Modifier.weight(1f).testTag("detail_pane")) {
@@ -352,8 +362,10 @@ class TutorialOverlayUiTest {
         composeRule.onAllNodes(hasText("List pane action") and hasAnyAncestor(isDialog())).assertCountEquals(0)
         composeRule.onAllNodes(hasText("Detail pane action") and hasAnyAncestor(isDialog())).assertCountEquals(0)
 
-        // Hardware keyboard shortcuts sent while the tutorial dialog is focused do not reach the background workspace.
+        // Production modal root requests focus on launch; Escape and workspace shortcuts must be
+        // exercised directly on that production focus target without adding an extra focusable().
         val dialogRoot = composeRule.onNodeWithTag("tutorial_root")
+        dialogRoot.assertIsFocused()
         dialogRoot.performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.N) } }
         dialogRoot.performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.F) } }
         dialogRoot.performKeyInput { pressKey(Key.Slash) }
@@ -410,6 +422,175 @@ class TutorialOverlayUiTest {
 
         assertEquals(Rect(left = 100f, top = 240f, right = 500f, bottom = 360f), local)
         assertNull(toDialogLocalBounds(null, dialogOrigin))
+        assertNull(toDialogLocalBounds(screenBounds, Offset.Unspecified))
+    }
+
+    @Test
+    fun boundsOnScreenGuardsDetachedAndUnspecifiedLocalToScreenOffsets() {
+        val detached = FakeLayoutCoordinates(
+            isAttached = false,
+            size = IntSize(200, 80),
+            localToScreenFn = { it + Offset(10f, 20f) },
+        )
+        assertNull(detached.boundsOnScreen())
+
+        val unspecifiedTopLeft = FakeLayoutCoordinates(
+            isAttached = true,
+            size = IntSize(200, 80),
+            localToScreenFn = { relative ->
+                if (relative == Offset.Zero) Offset.Unspecified else relative + Offset(10f, 20f)
+            },
+        )
+        assertNull(unspecifiedTopLeft.boundsOnScreen())
+
+        val unspecifiedBottomRight = FakeLayoutCoordinates(
+            isAttached = true,
+            size = IntSize(200, 80),
+            localToScreenFn = { relative ->
+                if (relative == Offset.Zero) Offset(10f, 20f) else Offset.Unspecified
+            },
+        )
+        assertNull(unspecifiedBottomRight.boundsOnScreen())
+
+        val valid = FakeLayoutCoordinates(
+            isAttached = true,
+            size = IntSize(200, 80),
+            localToScreenFn = { relative -> Offset(50f, 120f) + relative },
+        )
+        assertEquals(Rect(left = 50f, top = 120f, right = 250f, bottom = 200f), valid.boundsOnScreen())
+    }
+
+    @Test
+    fun screenToDialogSpotlightOffsetsAlignTargetBoundsAndTooltipPlacement() {
+        var topTargetScreenBounds by mutableStateOf<Rect?>(null)
+        var bottomTargetScreenBounds by mutableStateOf<Rect?>(null)
+        var hostScreenOrigin by mutableStateOf(Offset.Zero)
+        var dialogScreenOrigin by mutableStateOf(Offset.Zero)
+        var dialogHeightPx by mutableStateOf(0f)
+
+        val topStepTitle = string(R.string.tutorial_step_3_title)
+        val bottomStepTitle = string(R.string.tutorial_step_5_title)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("spotlight_host")
+                        .onGloballyPositioned { coords ->
+                            if (coords.isAttached) {
+                                hostScreenOrigin = coords.positionOnScreen()
+                            }
+                        },
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .offset(x = 24.dp, y = 48.dp)
+                            .size(width = 200.dp, height = 56.dp)
+                            .onGloballyPositioned { coords ->
+                                topTargetScreenBounds = coords.boundsOnScreen()
+                            },
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = (-16).dp, y = (-24).dp)
+                            .size(width = 96.dp, height = 56.dp)
+                            .onGloballyPositioned { coords ->
+                                bottomTargetScreenBounds = coords.boundsOnScreen()
+                            },
+                    )
+
+                    val steps = listOf(
+                        TutorialStep(
+                            title = topStepTitle,
+                            description = string(R.string.tutorial_step_3_body),
+                            targetBounds = topTargetScreenBounds,
+                        ),
+                        TutorialStep(
+                            title = bottomStepTitle,
+                            description = string(R.string.tutorial_step_5_body),
+                            targetBounds = bottomTargetScreenBounds,
+                        ),
+                    )
+                    TutorialOverlay(
+                        steps = steps,
+                        visible = topTargetScreenBounds != null && bottomTargetScreenBounds != null,
+                        onComplete = {},
+                        onSkip = {},
+                        modifier = Modifier
+                            .testTag("tutorial_root")
+                            .onGloballyPositioned { coords ->
+                                if (coords.isAttached) {
+                                    dialogScreenOrigin = coords.positionOnScreen()
+                                    dialogHeightPx = coords.size.height.toFloat()
+                                }
+                            },
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val density = composeRule.density
+        val recordedTop = checkNotNull(topTargetScreenBounds) { "Expected top target screen bounds" }
+        val recordedBottom = checkNotNull(bottomTargetScreenBounds) { "Expected bottom target screen bounds" }
+        assertTrue("Expected positive dialog height, got $dialogHeightPx", dialogHeightPx > 0f)
+
+        val localTop = checkNotNull(toDialogLocalBounds(recordedTop, dialogScreenOrigin))
+        val localBottom = checkNotNull(toDialogLocalBounds(recordedBottom, dialogScreenOrigin))
+        val windowDelta = hostScreenOrigin - dialogScreenOrigin
+        val hostSize = composeRule.onNodeWithTag("spotlight_host").fetchSemanticsNode().size
+
+        with(density) {
+            assertEquals(24.dp.toPx() + windowDelta.x, localTop.left, 1f)
+            assertEquals(48.dp.toPx() + windowDelta.y, localTop.top, 1f)
+            assertEquals(200.dp.toPx(), localTop.width, 1f)
+            assertEquals(56.dp.toPx(), localTop.height, 1f)
+
+            assertEquals(hostSize.width - 16.dp.toPx() - 96.dp.toPx() + windowDelta.x, localBottom.left, 1f)
+            assertEquals(hostSize.height - 24.dp.toPx() - 56.dp.toPx() + windowDelta.y, localBottom.top, 1f)
+            assertEquals(96.dp.toPx(), localBottom.width, 1f)
+            assertEquals(56.dp.toPx(), localBottom.height, 1f)
+        }
+
+        // Step 1 targets an upper-half element -> tooltip sits in the bottom half.
+        val topStepTitleBounds = composeRule.onNodeWithText(topStepTitle, useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .boundsInRoot
+        assertTrue(
+            "Expected tooltip for upper target to sit in lower half of dialog (titleBounds=$topStepTitleBounds, h=$dialogHeightPx)",
+            topStepTitleBounds.center.y > dialogHeightPx * 0.5f,
+        )
+
+        // Step 2 targets a compact lower-half element -> tooltip flips to the top half.
+        composeRule.onNodeWithText(string(R.string.tutorial_next)).performClick()
+        composeRule.waitForIdle()
+        val bottomStepTitleBounds = composeRule.onNodeWithText(bottomStepTitle, useUnmergedTree = true)
+            .fetchSemanticsNode()
+            .boundsInRoot
+        assertTrue(
+            "Expected tooltip for lower target to flip to upper half of dialog (titleBounds=$bottomStepTitleBounds, h=$dialogHeightPx)",
+            bottomStepTitleBounds.center.y < dialogHeightPx * 0.5f,
+        )
+    }
+
+    private class FakeLayoutCoordinates(
+        override val isAttached: Boolean,
+        override val size: IntSize,
+        private val localToScreenFn: (Offset) -> Offset,
+    ) : LayoutCoordinates {
+        override val providedAlignmentLines: Set<AlignmentLine> = emptySet()
+        override val parentLayoutCoordinates: LayoutCoordinates? = null
+        override val parentCoordinates: LayoutCoordinates? = null
+        override fun get(alignmentLine: AlignmentLine): Int = AlignmentLine.Unspecified
+        override fun windowToLocal(relativeToWindow: Offset): Offset = Offset.Zero
+        override fun localToWindow(relativeToLocal: Offset): Offset = relativeToLocal
+        override fun localToRoot(relativeToLocal: Offset): Offset = relativeToLocal
+        override fun localToScreen(relativeToLocal: Offset): Offset = localToScreenFn(relativeToLocal)
+        override fun localPositionOf(sourceCoordinates: LayoutCoordinates, relativeToSource: Offset): Offset = Offset.Zero
+        override fun localBoundingBoxOf(sourceCoordinates: LayoutCoordinates, clipBounds: Boolean): Rect = Rect.Zero
     }
 
     private fun SemanticsNode.nearestAncestorLiveRegionNode(): SemanticsNode? {
