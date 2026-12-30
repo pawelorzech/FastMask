@@ -1,17 +1,34 @@
 package com.fastmask.ui.list
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -23,6 +40,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
@@ -37,6 +55,7 @@ import com.fastmask.testutil.FakeSwipeActionSetting
 import com.fastmask.testutil.mask
 import com.fastmask.ui.adaptive.ProvideFastMaskAdaptiveInfo
 import com.fastmask.ui.theme.FastMaskTheme
+import com.fastmask.ui.theme.LocalReducedMotion
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -48,8 +67,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -87,19 +108,22 @@ class MaskListSwipeUiTest {
     private fun setListContent(
         viewModel: MaskedEmailListViewModel,
         haptics: HapticFeedback = RecordingHapticFeedback(),
+        reducedMotion: Boolean = false,
     ) {
         composeRule.setContent {
             CompositionLocalProvider(LocalHapticFeedback provides haptics) {
                 FastMaskTheme {
-                    ProvideFastMaskAdaptiveInfo {
-                        MaskedEmailListScreen(
-                            onNavigateToCreate = {},
-                            onNavigateToDetail = {},
-                            onNavigateToSettings = {},
-                            onSignInFromBanner = {},
-                            onReauthenticate = {},
-                            viewModel = viewModel,
-                        )
+                    CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
+                        ProvideFastMaskAdaptiveInfo {
+                            MaskedEmailListScreen(
+                                onNavigateToCreate = {},
+                                onNavigateToDetail = {},
+                                onNavigateToSettings = {},
+                                onSignInFromBanner = {},
+                                onReauthenticate = {},
+                                viewModel = viewModel,
+                            )
+                        }
                     }
                 }
             }
@@ -440,9 +464,320 @@ class MaskListSwipeUiTest {
         composeRule.waitForIdle()
 
         val clipboard = ApplicationProvider.getApplicationContext<Context>()
-            .getSystemService(android.content.ClipboardManager::class.java)
+            .getSystemService(ClipboardManager::class.java)
         assertEquals("m1@fastmail.com", clipboard?.primaryClip?.getItemAt(0)?.text?.toString())
         assertEquals(0, repo.updateCalls)
         composeRule.onNodeWithText("m1@fastmail.com").assertIsDisplayed()
+    }
+
+    @Test
+    fun swipeToggleSpringSettlesBeforeInvokingAction() {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val viewModel = createViewModel(repo)
+        setListContent(viewModel, reducedMotion = false)
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.emails.size == 1 }
+        composeRule.waitForIdle()
+
+        val initialLeft = composeRule.onNodeWithText("m1@fastmail.com").fetchSemanticsNode().boundsInRoot.left
+
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.onNodeWithText("m1@fastmail.com").performTouchInput { swipeRight() }
+
+            var peakLeft = initialLeft
+            var observedMidReturnBeforeInvoke = false
+            repeat(80) {
+                composeRule.mainClock.advanceTimeBy(16L)
+                val currentLeft = composeRule.onNodeWithText("m1@fastmail.com").fetchSemanticsNode().boundsInRoot.left
+                if (currentLeft > peakLeft) {
+                    peakLeft = currentLeft
+                } else if (
+                    peakLeft > initialLeft + 10f &&
+                    currentLeft < peakLeft - 1f &&
+                    currentLeft > initialLeft + 1f &&
+                    repo.updateCalls == 0
+                ) {
+                    observedMidReturnBeforeInvoke = true
+                }
+            }
+            assertTrue(
+                "Expected row to spring-return over multiple frames before invoking TOGGLE_STATE (peakLeft=$peakLeft, initialLeft=$initialLeft)",
+                observedMidReturnBeforeInvoke,
+            )
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { repo.updateCalls == 1 }
+        composeRule.waitForIdle()
+
+        assertEquals(EmailState.DISABLED, repo.emails.first().state)
+        assertEquals(1, repo.updateCalls)
+        val settledLeft = composeRule.onNodeWithText("m1@fastmail.com").fetchSemanticsNode().boundsInRoot.left
+        assertTrue(
+            "Expected row settled back at initialLeft=$initialLeft but was $settledLeft",
+            abs(settledLeft - initialLeft) <= 1f,
+        )
+    }
+
+    @Test
+    fun swipeCopyInvokesImmediatelyWhileSpringSettling() {
+        val clipboard = ApplicationProvider.getApplicationContext<Context>()
+            .getSystemService(ClipboardManager::class.java)
+        clipboard?.setPrimaryClip(ClipData.newPlainText("clear", ""))
+
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val swipeSetting = FakeSwipeActionSetting(
+            initialStartToEnd = SwipeAction.COPY,
+            initialEndToStart = SwipeAction.ARCHIVE,
+        )
+        val viewModel = createViewModel(repo, swipeSetting = swipeSetting)
+        setListContent(viewModel, reducedMotion = false)
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.emails.size == 1 }
+        composeRule.waitForIdle()
+
+        val initialLeft = composeRule.onNodeWithText("m1@fastmail.com").fetchSemanticsNode().boundsInRoot.left
+
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.onNodeWithText("m1@fastmail.com").performTouchInput { swipeRight() }
+
+            var copiedWhileStillDisplaced = false
+            repeat(60) {
+                composeRule.mainClock.advanceTimeBy(16L)
+                val clipText = clipboard?.primaryClip?.getItemAt(0)?.text?.toString()
+                val currentLeft = composeRule.onNodeWithText("m1@fastmail.com").fetchSemanticsNode().boundsInRoot.left
+                if (clipText == "m1@fastmail.com" && currentLeft > initialLeft + 1f) {
+                    copiedWhileStillDisplaced = true
+                    return@repeat
+                }
+            }
+            assertTrue(
+                "Expected COPY to write clipboard immediately while row is still spring-settling",
+                copiedWhileStillDisplaced,
+            )
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+
+        composeRule.waitForIdle()
+        assertEquals("m1@fastmail.com", clipboard?.primaryClip?.getItemAt(0)?.text?.toString())
+        assertEquals(0, repo.updateCalls)
+        val settledLeft = composeRule.onNodeWithText("m1@fastmail.com").fetchSemanticsNode().boundsInRoot.left
+        assertTrue(
+            "Expected row settled back at initialLeft=$initialLeft but was $settledLeft",
+            abs(settledLeft - initialLeft) <= 1f,
+        )
+    }
+
+    @Test
+    fun reducedMotionSnapsInPlaceSwipeWithoutSpringSettle() {
+        val repo = FakeMaskedEmailRepository(emails = listOf(mask("m1", state = EmailState.ENABLED)))
+        val viewModel = createViewModel(repo)
+        setListContent(viewModel, reducedMotion = true)
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.emails.size == 1 }
+        composeRule.waitForIdle()
+
+        val initialLeft = composeRule.onNodeWithText("m1@fastmail.com").fetchSemanticsNode().boundsInRoot.left
+
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.onNodeWithText("m1@fastmail.com").performTouchInput { swipeRight() }
+
+            var invokeFrameLeft: Float? = null
+            repeat(60) {
+                composeRule.mainClock.advanceTimeBy(16L)
+                if (repo.updateCalls == 1 && invokeFrameLeft == null) {
+                    invokeFrameLeft = composeRule.onNodeWithText("m1@fastmail.com").fetchSemanticsNode().boundsInRoot.left
+                    return@repeat
+                }
+            }
+            assertEquals("Expected reduced-motion swipe to invoke once", 1, repo.updateCalls)
+            assertTrue(
+                "Expected row snapped back to initialLeft=$initialLeft on invoke frame, was $invokeFrameLeft",
+                invokeFrameLeft != null && abs(invokeFrameLeft!! - initialLeft) <= 1f,
+            )
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+
+        composeRule.waitForIdle()
+        assertEquals(EmailState.DISABLED, repo.emails.first().state)
+        assertEquals(1, repo.updateCalls)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun swipeActionBackgroundEmphasizesColorsAndIconScaleAtThreshold() {
+        var thresholdReached by mutableStateOf(false)
+        lateinit var scheme: ColorScheme
+
+        composeRule.setContent {
+            FastMaskTheme {
+                scheme = MaterialTheme.colorScheme
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(72.dp)
+                        .testTag("swipe_bg"),
+                ) {
+                    SwipeActionBackground(
+                        action = SwipeAction.TOGGLE_STATE,
+                        email = mask("m1", state = EmailState.ENABLED),
+                        isPinned = false,
+                        direction = SwipeToDismissBoxValue.StartToEnd,
+                        isThresholdReached = thresholdReached,
+                        reducedMotion = false,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(72.dp),
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val mutedBitmap = composeRule.onNodeWithTag("swipe_bg").captureToImage().asAndroidBitmap()
+        val mutedBg = scheme.surfaceContainerHighest.toArgb()
+        assertEquals(mutedBg, mutedBitmap.getPixel(4, 4))
+        val unscaledIconHeight = measureLeadingIconPixelHeight(mutedBitmap, mutedBg)
+
+        thresholdReached = true
+        composeRule.waitForIdle()
+
+        val activeBitmap = composeRule.onNodeWithTag("swipe_bg").captureToImage().asAndroidBitmap()
+        val activeBg = scheme.primaryContainer.toArgb()
+        assertEquals(activeBg, activeBitmap.getPixel(4, 4))
+        val scaledIconHeight = measureLeadingIconPixelHeight(activeBitmap, activeBg)
+
+        assertTrue(
+            "Expected icon pixel height to grow at threshold (unscaled=$unscaledIconHeight, scaled=$scaledIconHeight)",
+            scaledIconHeight > unscaledIconHeight,
+        )
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun swipeActionBackgroundUnderReducedMotionAppliesTargetColorsImmediatelyWithoutIconScale() {
+        var thresholdReached by mutableStateOf(false)
+        lateinit var scheme: ColorScheme
+
+        composeRule.setContent {
+            FastMaskTheme {
+                scheme = MaterialTheme.colorScheme
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(72.dp)
+                        .testTag("swipe_bg_reduced"),
+                ) {
+                    SwipeActionBackground(
+                        action = SwipeAction.TOGGLE_STATE,
+                        email = mask("m1", state = EmailState.ENABLED),
+                        isPinned = false,
+                        direction = SwipeToDismissBoxValue.StartToEnd,
+                        isThresholdReached = thresholdReached,
+                        reducedMotion = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(72.dp),
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val mutedBitmap = composeRule.onNodeWithTag("swipe_bg_reduced").captureToImage().asAndroidBitmap()
+        val mutedBg = scheme.surfaceContainerHighest.toArgb()
+        assertEquals(mutedBg, mutedBitmap.getPixel(4, 4))
+        val beforeIconHeight = measureLeadingIconPixelHeight(mutedBitmap, mutedBg)
+
+        composeRule.mainClock.autoAdvance = false
+        try {
+            thresholdReached = true
+            Snapshot.sendApplyNotifications()
+            composeRule.mainClock.advanceTimeByFrame()
+
+            val activeBitmap = composeRule.onNodeWithTag("swipe_bg_reduced").captureToImage().asAndroidBitmap()
+            val activeBg = scheme.primaryContainer.toArgb()
+            assertEquals(activeBg, activeBitmap.getPixel(4, 4))
+            val afterIconHeight = measureLeadingIconPixelHeight(activeBitmap, activeBg)
+            assertEquals(
+                "Expected icon scale to remain 1f under reduced motion",
+                beforeIconHeight,
+                afterIconHeight,
+            )
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test
+    fun pinSwipeAcrossSectionsAndFilterRemovedToggleFireExactlyOnce() {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.ENABLED),
+            ),
+        )
+        val pinnedRepo = FakePinnedMasksRepository()
+        val swipeSetting = FakeSwipeActionSetting(
+            initialStartToEnd = SwipeAction.PIN_UNPIN,
+            initialEndToStart = SwipeAction.TOGGLE_STATE,
+        )
+        val viewModel = createViewModel(repo, pinnedRepo = pinnedRepo, swipeSetting = swipeSetting)
+        setListContent(viewModel, reducedMotion = false)
+
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.emails.size == 2 }
+        composeRule.waitForIdle()
+
+        // Swipe m2 right to pin it (moves m2 across sections into Pinned). Must fire once, not unpin.
+        composeRule.onNodeWithText("m2@fastmail.com").performTouchInput { swipeRight() }
+        composeRule.waitUntil(timeoutMillis = 5_000) { "m2" in pinnedRepo.state.value }
+        composeRule.waitForIdle()
+        assertEquals(setOf("m2"), pinnedRepo.state.value)
+        composeRule.onNodeWithText("m2@fastmail.com").assertIsDisplayed()
+
+        // Enable filter and swipe m1 left to pause (removes m1 from filtered list). Must fire once.
+        viewModel.onFilterChange(EmailFilter.ENABLED)
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.selectedFilter == EmailFilter.ENABLED }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("m1@fastmail.com").performTouchInput { swipeLeft() }
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.filteredEmails.size == 1 }
+        composeRule.waitForIdle()
+
+        assertEquals(1, repo.updateCalls)
+        assertEquals(EmailState.DISABLED, repo.emails.first { it.id == "m1" }.state)
+        composeRule.onNodeWithText("m1@fastmail.com").assertDoesNotExist()
+
+        // Undo restores m1 to the list; restored row must not re-fire onDismiss.
+        composeRule.onNodeWithText(string(R.string.list_undo)).assertIsDisplayed().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) { viewModel.uiState.value.filteredEmails.size == 2 }
+        composeRule.waitForIdle()
+
+        assertEquals(2, repo.updateCalls) // 1 pause + 1 undo restore, no spurious extra fire.
+        assertEquals(EmailState.ENABLED, repo.emails.first { it.id == "m1" }.state)
+        composeRule.onNodeWithText("m1@fastmail.com").assertIsDisplayed()
+    }
+
+    private fun measureLeadingIconPixelHeight(bitmap: android.graphics.Bitmap, backgroundArgb: Int): Int {
+        // Leading icon sits within the start 48dp slice (20dp padding + 24dp icon) before the 8dp gap and label.
+        val iconRegionRightPx = (bitmap.width * 48f / 411f).toInt().coerceAtMost(bitmap.width)
+        var minY = Int.MAX_VALUE
+        var maxY = Int.MIN_VALUE
+        for (y in 0 until bitmap.height) {
+            for (x in 0 until iconRegionRightPx) {
+                if (bitmap.getPixel(x, y) != backgroundArgb) {
+                    if (y < minY) minY = y
+                    if (y > maxY) maxY = y
+                }
+            }
+        }
+        assertTrue("Expected non-background icon pixels in leading region", maxY >= minY)
+        return maxY - minY + 1
     }
 }
