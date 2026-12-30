@@ -1729,4 +1729,59 @@ class MaskedEmailDetailScreenUiTest {
         composeRule.onNodeWithText(string(R.string.email_detail_disable_dialog_title)).assertDoesNotExist()
         assertEquals(0, repo.updateCalls)
     }
+
+    @Test
+    fun cachedActiveMaskWithStalledPreferenceFlowPromptsSafelyBeforeEmittingTrue() {
+        val activeMask = mask("m1", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(activeMask)).apply {
+            peeked = activeMask
+        }
+        val stalledFlow = kotlinx.coroutines.flow.MutableSharedFlow<Boolean>(replay = 1, extraBufferCapacity = 1)
+        val stalledSetting = object : com.fastmask.domain.repository.ConfirmDisableSetting {
+            override val confirmBeforeDisable: kotlinx.coroutines.flow.Flow<Boolean> = stalledFlow
+            override suspend fun setConfirmBeforeDisable(confirm: Boolean) = Unit
+        }
+        val viewModel = MaskedEmailDetailViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("emailId" to "m1")),
+            maskedEmailRepository = repo,
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+            confirmDisableSetting = stalledSetting,
+            sessionRepository = com.fastmask.testutil.FakeSessionRepository(
+                initial = com.fastmask.domain.model.Session.ACCOUNT,
+            ),
+            notificationPromptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(),
+            notificationStatusProvider = com.fastmask.testutil.FakeNotificationStatusProvider(),
+        )
+        setDetailScreen(viewModel)
+        composeRule.waitForIdle()
+
+        assertNull(viewModel.uiState.value.confirmBeforeDisable)
+
+        // Tapping Off while preference is still unknown must prompt safely instead of disabling.
+        composeRule.onNodeWithText(string(R.string.state_disabled)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.email_detail_disable_dialog_title)).assertIsDisplayed()
+        assertEquals(0, repo.updateCalls)
+
+        // Emit true on the stalled preference flow; dialog remains open and mask stays active.
+        composeRule.runOnIdle { assertTrue(stalledFlow.tryEmit(true)) }
+        composeRule.waitForIdle()
+
+        assertEquals(true, viewModel.uiState.value.confirmBeforeDisable)
+        composeRule.onNodeWithText(string(R.string.email_detail_disable_dialog_title)).assertIsDisplayed()
+        assertEquals(0, repo.updateCalls)
+
+        // Confirming in the dialog disables the mask.
+        composeRule.onNode(
+            hasAnyAncestor(isDialog()) and hasText(string(R.string.email_detail_disable_confirm)),
+        ).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.email_detail_disable_dialog_title)).assertDoesNotExist()
+        assertEquals(1, repo.updateCalls)
+        assertEquals(EmailState.DISABLED, repo.lastUpdateParams?.state)
+    }
 }

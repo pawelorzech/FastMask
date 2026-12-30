@@ -2256,16 +2256,148 @@ class MaskedEmailDetailViewModelTest {
         val viewModel = vm(repo, emailId = "m1", confirmDisableSetting = confirmSetting)
         advanceUntilIdle()
 
-        org.junit.Assert.assertFalse(viewModel.uiState.value.confirmBeforeDisable)
+        assertEquals(false, viewModel.uiState.value.confirmBeforeDisable)
 
         confirmSetting.setConfirmBeforeDisable(true)
         advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.confirmBeforeDisable)
+        assertEquals(true, viewModel.uiState.value.confirmBeforeDisable)
 
         viewModel.openEmail("m2")
-        assertTrue(viewModel.uiState.value.confirmBeforeDisable)
+        assertEquals(true, viewModel.uiState.value.confirmBeforeDisable)
         advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.confirmBeforeDisable)
+        assertEquals(true, viewModel.uiState.value.confirmBeforeDisable)
+    }
+
+    @Test
+    fun `cached active mask with stalled confirmBeforeDisable flow asks safely before preference emits true`() = runTest {
+        val activeMask = mask("m1", state = EmailState.ENABLED)
+        val repo = FakeMaskedEmailRepository(emails = listOf(activeMask)).apply {
+            peeked = activeMask
+        }
+        val stalledFlow = kotlinx.coroutines.flow.MutableSharedFlow<Boolean>(replay = 0)
+        val confirmSetting = object : com.fastmask.domain.repository.ConfirmDisableSetting {
+            override val confirmBeforeDisable: kotlinx.coroutines.flow.Flow<Boolean> = stalledFlow
+            override suspend fun setConfirmBeforeDisable(confirm: Boolean) = Unit
+        }
+        val viewModel = MaskedEmailDetailViewModel(
+            savedStateHandle = SavedStateHandle(mapOf("emailId" to "m1")),
+            maskedEmailRepository = repo,
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+            confirmDisableSetting = confirmSetting,
+            sessionRepository = com.fastmask.testutil.FakeSessionRepository(
+                initial = com.fastmask.domain.model.Session.ACCOUNT,
+            ),
+            notificationPromptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(),
+            notificationStatusProvider = com.fastmask.testutil.FakeNotificationStatusProvider(),
+        )
+        runCurrent()
+
+        // Cached active mask is already visible while confirmBeforeDisable has not emitted yet.
+        assertEquals("m1", viewModel.uiState.value.email?.id)
+        assertNull(viewModel.uiState.value.confirmBeforeDisable)
+
+        // Requesting disable while preference is unknown must open confirmation, not disable directly.
+        viewModel.requestDisable()
+        runCurrent()
+        assertEquals(0, repo.updateCalls)
+        val pending = viewModel.uiState.value.pendingDisableConfirmation
+        assertNotNull(pending)
+        assertEquals("m1", pending?.emailId)
+
+        // Once DataStore emits true, mask is still not disabled until explicitly confirmed.
+        stalledFlow.emit(true)
+        advanceUntilIdle()
+        assertEquals(true, viewModel.uiState.value.confirmBeforeDisable)
+        assertEquals(0, repo.updateCalls)
+        assertEquals(pending, viewModel.uiState.value.pendingDisableConfirmation)
+
+        // Confirming the matching request disables the mask.
+        viewModel.confirmDisable(pending!!)
+        advanceUntilIdle()
+        assertEquals(1, repo.updateCalls)
+        assertEquals("m1", repo.lastUpdateId)
+        assertEquals(EmailState.DISABLED, repo.lastUpdateParams?.state)
+    }
+
+    @Test
+    fun `stale confirmDisable after retargeting A to B or A to B to A does not disable target mask`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", state = EmailState.ENABLED),
+                mask("m2", state = EmailState.ENABLED),
+            ),
+        )
+        val viewModel = vm(
+            repo,
+            emailId = "m1",
+            confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(initial = true),
+        )
+        advanceUntilIdle()
+
+        viewModel.requestDisable()
+        val pendingA = viewModel.uiState.value.pendingDisableConfirmation
+        assertNotNull(pendingA)
+        assertEquals("m1", pendingA?.emailId)
+
+        // Retarget to mask B: dialog clears and stale confirmation for A must not disable B.
+        viewModel.openEmail("m2")
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.pendingDisableConfirmation)
+
+        viewModel.confirmDisable(pendingA!!)
+        advanceUntilIdle()
+        assertEquals(0, repo.updateCalls)
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.email?.state)
+
+        // Retarget back to A (new generation): stale generation token from first A must still be rejected.
+        viewModel.openEmail("m1")
+        advanceUntilIdle()
+        viewModel.confirmDisable(pendingA)
+        advanceUntilIdle()
+        assertEquals(0, repo.updateCalls)
+        assertEquals(EmailState.ENABLED, viewModel.uiState.value.email?.state)
+    }
+
+    @Test
+    fun `stale confirmDisable after switching accounts with colliding mask id does not disable new account mask`() = runTest {
+        val sessionRepo = com.fastmask.testutil.FakeSessionRepository(
+            initial = com.fastmask.domain.model.Session.ACCOUNT,
+        )
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(mask("m1", state = EmailState.ENABLED)),
+        )
+        val viewModel = vm(
+            repo,
+            emailId = "m1",
+            confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(initial = true),
+            sessionRepo = sessionRepo,
+        )
+        advanceUntilIdle()
+
+        viewModel.requestDisable()
+        val pendingAccountA = viewModel.uiState.value.pendingDisableConfirmation
+        assertNotNull(pendingAccountA)
+
+        // Switch from Account A to Account B (conflated before collector runs), which also has mask id "m1".
+        sessionRepo.signOut()
+        sessionRepo.signIn("token-b")
+        advanceUntilIdle()
+
+        // Even when session StateFlow conflates ACCOUNT -> SIGNED_OUT -> ACCOUNT, confirmDisable must
+        // reject the stale accountGeneration and clear the pending confirmation without updating.
+        viewModel.confirmDisable(pendingAccountA!!)
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.pendingDisableConfirmation)
+        assertEquals(0, repo.updateCalls)
+
+        // When signOut is observed by the session collector, pendingDisableConfirmation clears immediately.
+        viewModel.requestDisable()
+        assertNotNull(viewModel.uiState.value.pendingDisableConfirmation)
+        sessionRepo.signOut()
+        advanceUntilIdle()
+        assertNull(viewModel.uiState.value.pendingDisableConfirmation)
     }
 }
 

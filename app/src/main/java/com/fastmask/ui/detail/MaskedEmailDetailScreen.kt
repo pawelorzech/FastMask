@@ -192,8 +192,8 @@ fun MaskedEmailDetailScreen(
     var discardEditsForId by rememberSaveable { mutableStateOf<String?>(null) }
     var discardForRotateId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDestroyForId by rememberSaveable { mutableStateOf<String?>(null) }
-    var confirmDisableForId by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(shownEmailId, isDirty, isDeleted, effectiveOffline, isMutationLocked, emailState) {
+    val pendingDisable = uiState.pendingDisableConfirmation
+    LaunchedEffect(shownEmailId, isDirty, isDeleted, effectiveOffline, isMutationLocked, emailState, pendingDisable) {
         if (discardEditsForId != null && (discardEditsForId != shownEmailId || !isDirty)) discardEditsForId = null
         if (discardForRotateId != null && (discardForRotateId != shownEmailId || !isDirty || isDeleted)) {
             discardForRotateId = null
@@ -202,10 +202,10 @@ fun MaskedEmailDetailScreen(
             confirmDestroyForId = null
         }
         if (
-            confirmDisableForId != null &&
-            (confirmDisableForId != shownEmailId || isDeleted || effectiveOffline || isMutationLocked || emailState?.isActive != true)
+            pendingDisable != null &&
+            (pendingDisable.emailId != shownEmailId || isDeleted || effectiveOffline || isMutationLocked || emailState?.isActive != true)
         ) {
-            confirmDisableForId = null
+            viewModel.dismissDisableConfirmation()
         }
     }
     if (confirmDestroyForId != null && confirmDestroyForId == shownEmailId) {
@@ -223,17 +223,26 @@ fun MaskedEmailDetailScreen(
             icon = Icons.Filled.DeleteForever,
         )
     }
-    if (confirmDisableForId != null && confirmDisableForId == shownEmailId && emailState?.isActive == true) {
+    if (
+        pendingDisable != null &&
+        pendingDisable.emailId == shownEmailId &&
+        emailState?.isActive == true &&
+        !effectiveOffline &&
+        !isMutationLocked
+    ) {
         ConfirmDialog(
             title = stringResource(R.string.email_detail_disable_dialog_title),
             message = stringResource(R.string.email_detail_disable_dialog_message),
             confirmText = stringResource(R.string.email_detail_disable_confirm),
             dismissText = stringResource(R.string.action_cancel),
             onConfirm = {
-                confirmDisableForId = null
-                viewModel.disable()
+                if (!effectiveOffline && !isMutationLocked && pendingDisable.emailId == viewModel.emailId) {
+                    viewModel.confirmDisable(pendingDisable)
+                } else {
+                    viewModel.dismissDisableConfirmation()
+                }
             },
-            onDismiss = { confirmDisableForId = null },
+            onDismiss = viewModel::dismissDisableConfirmation,
             destructive = false,
             confirmHaptic = true,
             icon = Icons.Outlined.PauseCircle,
@@ -497,9 +506,9 @@ fun MaskedEmailDetailScreen(
         onUrlChange = viewModel::onUrlChange,
         onEnable = viewModel::enable,
         onDisable = {
-            if (uiState.confirmBeforeDisable && emailState?.isActive == true) {
-                confirmDisableForId = viewModel.emailId
-            } else {
+            if (!effectiveOffline && !isMutationLocked) {
+                viewModel.requestDisable()
+            } else if (uiState.confirmBeforeDisable == false) {
                 viewModel.disable()
             }
         },
