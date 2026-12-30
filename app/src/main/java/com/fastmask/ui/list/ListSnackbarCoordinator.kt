@@ -197,32 +197,16 @@ internal fun rememberListSnackbarCoordinator(
     val quickAccessAction = stringResource(R.string.list_quick_access_action)
     val processNonce = LocalAccountSessionProcessNonce.current
     val accountOwner = viewModel.currentAccountOwner()
+    val currentAccountBinding = AccountBindingKey(
+        session = session,
+        accountGeneration = accountGeneration,
+        accountOwner = accountOwner,
+        processNonce = processNonce,
+    )
     var pendingCreated by rememberSaveable { mutableStateOf<PendingCreatedAnnouncement?>(null) }
     var pendingHighlight by rememberSaveable { mutableStateOf<PendingHighlightEmail?>(null) }
-    val activePendingCreated = pendingCreated?.takeIf { pending ->
-        matchesAccountBinding(
-            expectedSession = pending.session,
-            expectedGeneration = pending.accountGeneration,
-            expectedOwner = pending.accountOwner,
-            expectedProcessNonce = pending.processNonce,
-            currentSession = session,
-            currentGeneration = accountGeneration,
-            currentOwner = accountOwner,
-            currentProcessNonce = processNonce,
-        )
-    }
-    val activeHighlightEmail = pendingHighlight?.takeIf { pending ->
-        matchesAccountBinding(
-            expectedSession = pending.session,
-            expectedGeneration = pending.accountGeneration,
-            expectedOwner = pending.accountOwner,
-            expectedProcessNonce = pending.processNonce,
-            currentSession = session,
-            currentGeneration = accountGeneration,
-            currentOwner = accountOwner,
-            currentProcessNonce = processNonce,
-        )
-    }?.email
+    val activePendingCreated = pendingCreated?.takeIf { it.accountBindingKey() == currentAccountBinding }
+    val activeHighlightEmail = pendingHighlight?.takeIf { it.accountBindingKey() == currentAccountBinding }?.email
     val currentOnRandomCreated by rememberUpdatedState(onRandomCreated)
     val currentOnResultConsumed by rememberUpdatedState(onResultConsumed)
     val currentOnMaskArchived by rememberUpdatedState(onMaskArchived)
@@ -301,15 +285,11 @@ internal fun rememberListSnackbarCoordinator(
     )
 
     fun isAnnouncementStillLive(pending: PendingCreatedAnnouncement): Boolean =
-        matchesAccountBinding(
-            expectedSession = pending.session,
-            expectedGeneration = pending.accountGeneration,
-            expectedOwner = pending.accountOwner,
-            expectedProcessNonce = pending.processNonce,
-            currentSession = currentSession,
-            currentGeneration = viewModel.currentAccountGeneration(),
-            currentOwner = viewModel.currentAccountOwner(),
-            currentProcessNonce = currentProcessNonce,
+        pending.accountBindingKey() == AccountBindingKey(
+            session = currentSession,
+            accountGeneration = viewModel.currentAccountGeneration(),
+            accountOwner = viewModel.currentAccountOwner(),
+            processNonce = currentProcessNonce,
         )
 
     suspend fun announceCreated(
@@ -362,25 +342,25 @@ internal fun rememberListSnackbarCoordinator(
     val pruningSnackbar = remember { mutableStateOf<Job?>(null) }
     val copySnackbar = remember { mutableStateOf<Job?>(null) }
     val quickMaskFailedSnackbar = remember { mutableStateOf<Job?>(null) }
+
+    fun clearSupersededMutationSnackbars() {
+        pruningSnackbar.value?.cancel()
+        copySnackbar.value?.cancel()
+        pendingStateUndo = null
+        pendingBulkUndo = null
+        pendingUndo?.let { superseded ->
+            handledUndo = superseded
+            currentOnResultConsumed(superseded)
+            pendingUndo = null
+        }
+    }
+
     var lastObservedAccountBinding by remember {
-        mutableStateOf(
-            AccountBindingKey(
-                session = session,
-                accountGeneration = accountGeneration,
-                accountOwner = accountOwner,
-                processNonce = processNonce,
-            ),
-        )
+        mutableStateOf(currentAccountBinding)
     }
     LaunchedEffect(session, accountGeneration, accountOwner, processNonce) {
-        val currentBinding = AccountBindingKey(
-            session = session,
-            accountGeneration = accountGeneration,
-            accountOwner = accountOwner,
-            processNonce = processNonce,
-        )
-        if (currentBinding != lastObservedAccountBinding) {
-            lastObservedAccountBinding = currentBinding
+        if (currentAccountBinding != lastObservedAccountBinding) {
+            lastObservedAccountBinding = currentAccountBinding
             pruningSnackbar.value?.cancel()
             pruningSnackbar.value = null
             copySnackbar.value?.cancel()
@@ -397,32 +377,12 @@ internal fun rememberListSnackbarCoordinator(
             pendingBulkUndo = null
         } else {
             pendingCreated?.let { pending ->
-                if (!matchesAccountBinding(
-                        expectedSession = pending.session,
-                        expectedGeneration = pending.accountGeneration,
-                        expectedOwner = pending.accountOwner,
-                        expectedProcessNonce = pending.processNonce,
-                        currentSession = session,
-                        currentGeneration = accountGeneration,
-                        currentOwner = accountOwner,
-                        currentProcessNonce = processNonce,
-                    )
-                ) {
+                if (pending.accountBindingKey() != currentAccountBinding) {
                     pendingCreated = null
                 }
             }
             pendingHighlight?.let { pending ->
-                if (!matchesAccountBinding(
-                        expectedSession = pending.session,
-                        expectedGeneration = pending.accountGeneration,
-                        expectedOwner = pending.accountOwner,
-                        expectedProcessNonce = pending.processNonce,
-                        currentSession = session,
-                        currentGeneration = accountGeneration,
-                        currentOwner = accountOwner,
-                        currentProcessNonce = processNonce,
-                    )
-                ) {
+                if (pending.accountBindingKey() != currentAccountBinding) {
                     pendingHighlight = null
                 }
             }
@@ -497,15 +457,7 @@ internal fun rememberListSnackbarCoordinator(
     }
     LaunchedEffect(pendingResult) {
         if (pendingResult is ListResult.PermanentlyDeleted) {
-            pruningSnackbar.value?.cancel()
-            copySnackbar.value?.cancel()
-            pendingStateUndo = null
-            pendingBulkUndo = null
-            pendingUndo?.let { superseded ->
-                handledUndo = superseded
-                currentOnResultConsumed(superseded)
-                pendingUndo = null
-            }
+            clearSupersededMutationSnackbars()
             val targetHostState = if (currentHygieneSheetVisible) hygieneSnackbarHostState else snackbarHostState
             scope.launch {
                 targetHostState.showSnackbar(
@@ -548,26 +500,12 @@ internal fun rememberListSnackbarCoordinator(
                     // A newer archive supersedes the Undo still on screen. Its effect is about
                     // to be cancelled before it can consume the result, and an unconsumed
                     // navigation result would bring that snackbar back after this one.
-                    pruningSnackbar.value?.cancel()
-                    copySnackbar.value?.cancel()
-                    pendingStateUndo = null
-                    pendingBulkUndo = null
-                    pendingUndo?.let { superseded ->
-                        handledUndo = superseded
-                        currentOnResultConsumed(superseded)
-                    }
+                    clearSupersededMutationSnackbars()
                     pendingUndo = event.removedWatch.toArchivedResult(event.id, event.previousState)
                     currentOnMaskArchived?.invoke(event.id)
                 }
                 is MaskedEmailListEvent.MaskStateUpdated -> {
-                    pruningSnackbar.value?.cancel()
-                    copySnackbar.value?.cancel()
-                    pendingBulkUndo = null
-                    pendingUndo?.let { superseded ->
-                        handledUndo = superseded
-                        currentOnResultConsumed(superseded)
-                        pendingUndo = null
-                    }
+                    clearSupersededMutationSnackbars()
                     pendingStateUndo = PendingStateUndo(
                         id = event.id,
                         targetState = event.targetState,
@@ -575,14 +513,7 @@ internal fun rememberListSnackbarCoordinator(
                     )
                 }
                 is MaskedEmailListEvent.MasksBulkArchived -> {
-                    pruningSnackbar.value?.cancel()
-                    copySnackbar.value?.cancel()
-                    pendingStateUndo = null
-                    pendingUndo?.let { superseded ->
-                        handledUndo = superseded
-                        currentOnResultConsumed(superseded)
-                        pendingUndo = null
-                    }
+                    clearSupersededMutationSnackbars()
                     pendingBulkUndo = PendingBulkUndo(
                         kind = BulkUndoKind.ARCHIVED,
                         previousStates = HashMap(event.previousStates),
@@ -593,15 +524,7 @@ internal fun rememberListSnackbarCoordinator(
                     currentOnMasksArchived?.invoke(event.previousStates.keys)
                 }
                 is MaskedEmailListEvent.MasksBulkDestroyed -> {
-                    pruningSnackbar.value?.cancel()
-                    copySnackbar.value?.cancel()
-                    pendingStateUndo = null
-                    pendingBulkUndo = null
-                    pendingUndo?.let { superseded ->
-                        handledUndo = superseded
-                        currentOnResultConsumed(superseded)
-                        pendingUndo = null
-                    }
+                    clearSupersededMutationSnackbars()
                     currentOnMasksArchived?.invoke(event.ids)
                     if (event.failedCount == 0) {
                         val targetHostState = if (currentHygieneSheetVisible) {
@@ -625,14 +548,7 @@ internal fun rememberListSnackbarCoordinator(
                     }
                 }
                 is MaskedEmailListEvent.MasksBulkStateUpdated -> {
-                    pruningSnackbar.value?.cancel()
-                    copySnackbar.value?.cancel()
-                    pendingStateUndo = null
-                    pendingUndo?.let { superseded ->
-                        handledUndo = superseded
-                        currentOnResultConsumed(superseded)
-                        pendingUndo = null
-                    }
+                    clearSupersededMutationSnackbars()
                     val kind = when (event.targetState) {
                         EmailState.ENABLED -> BulkUndoKind.ENABLED
                         EmailState.DISABLED -> BulkUndoKind.DISABLED
@@ -644,14 +560,7 @@ internal fun rememberListSnackbarCoordinator(
                     )
                 }
                 is MaskedEmailListEvent.MasksBulkPinUpdated -> {
-                    pruningSnackbar.value?.cancel()
-                    copySnackbar.value?.cancel()
-                    pendingStateUndo = null
-                    pendingUndo?.let { superseded ->
-                        handledUndo = superseded
-                        currentOnResultConsumed(superseded)
-                        pendingUndo = null
-                    }
+                    clearSupersededMutationSnackbars()
                     pendingBulkUndo = PendingBulkUndo(
                         kind = if (event.pinned) BulkUndoKind.PINNED else BulkUndoKind.UNPINNED,
                         pinnedIds = ArrayList(event.ids),
@@ -827,21 +736,6 @@ internal fun rememberListSnackbarCoordinator(
     }
 }
 
-private fun matchesAccountBinding(
-    expectedSession: Session,
-    expectedGeneration: Long,
-    expectedOwner: String?,
-    expectedProcessNonce: String,
-    currentSession: Session,
-    currentGeneration: Long,
-    currentOwner: String?,
-    currentProcessNonce: String,
-): Boolean =
-    expectedProcessNonce == currentProcessNonce &&
-        expectedSession == currentSession &&
-        expectedGeneration == currentGeneration &&
-        expectedOwner == currentOwner
-
 private data class AccountBindingKey(
     val session: Session,
     val accountGeneration: Long,
@@ -849,23 +743,37 @@ private data class AccountBindingKey(
     val processNonce: String,
 )
 
+private interface AccountBound {
+    val session: Session
+    val accountGeneration: Long
+    val accountOwner: String?
+    val processNonce: String
+
+    fun accountBindingKey(): AccountBindingKey = AccountBindingKey(
+        session = session,
+        accountGeneration = accountGeneration,
+        accountOwner = accountOwner,
+        processNonce = processNonce,
+    )
+}
+
 private data class PendingCreatedAnnouncement(
     val email: String,
     val copied: Boolean,
-    val session: Session,
-    val accountGeneration: Long,
-    val accountOwner: String?,
-    val processNonce: String,
+    override val session: Session,
+    override val accountGeneration: Long,
+    override val accountOwner: String?,
+    override val processNonce: String,
     val delivery: String = UUID.randomUUID().toString(),
-) : Serializable
+) : AccountBound, Serializable
 
 private data class PendingHighlightEmail(
     val email: String,
-    val session: Session,
-    val accountGeneration: Long,
-    val accountOwner: String?,
-    val processNonce: String,
-) : Serializable
+    override val session: Session,
+    override val accountGeneration: Long,
+    override val accountOwner: String?,
+    override val processNonce: String,
+) : AccountBound, Serializable
 
 private enum class BulkUndoKind {
     ARCHIVED,
