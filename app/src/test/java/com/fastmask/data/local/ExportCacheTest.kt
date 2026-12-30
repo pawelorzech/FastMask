@@ -1,21 +1,34 @@
 package com.fastmask.data.local
 
 import android.content.Context
+import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskCsv
+import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.repository.ExportOutcome
 import com.fastmask.testutil.mask
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.lang.management.ManagementFactory
+import java.time.Instant
+import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -29,11 +42,13 @@ class ExportCacheTest {
     @get:Rule
     val temp = TemporaryFolder()
 
-    private fun cache(): Pair<ExportCache, File> {
+    private fun cache(
+        ioDispatcher: CoroutineDispatcher = Dispatchers.Unconfined,
+    ): Pair<ExportCache, File> {
         val cacheDir = temp.newFolder("cache")
         val context = mockk<Context>()
         every { context.cacheDir } returns cacheDir
-        return ExportCache(context, Dispatchers.Unconfined) to File(cacheDir, "exports")
+        return ExportCache(context, ioDispatcher) to File(cacheDir, "exports")
     }
 
     private suspend fun ExportCache.exportMasks(vararg ids: String): ExportOutcome =
@@ -207,6 +222,151 @@ class ExportCacheTest {
         } finally {
             releaseWrite.countDown()
             executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `export builds csv on ioDispatcher rather than caller thread`() = runBlocking {
+        val ioExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "export-io-test")
+        }
+        try {
+            val (cache, _) = cache(ioDispatcher = ioExecutor.asCoroutineDispatcher())
+            val backing = listOf(mask("a"), mask("b"))
+            val observedThreads = Collections.synchronizedSet(mutableSetOf<Thread>())
+            val trackingMasks = object : AbstractList<MaskedEmail>() {
+                override val size: Int get() = backing.size
+                override fun get(index: Int): MaskedEmail {
+                    observedThreads += Thread.currentThread()
+                    return backing[index]
+                }
+            }
+            val callerThread = Thread.currentThread()
+
+            val outcome = cache.export { Result.success(trackingMasks) }
+
+            assertTrue(outcome is ExportOutcome.Written)
+            assertTrue("expected masks to be iterated during CSV build", observedThreads.isNotEmpty())
+            assertFalse(
+                "CSV serialization must not run on the caller thread",
+                callerThread in observedThreads,
+            )
+            assertTrue(
+                "expected all CSV iterations on export-io-test, saw ${observedThreads.map { it.name }}",
+                observedThreads.all { it.name == "export-io-test" },
+            )
+        } finally {
+            ioExecutor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `clear during fetch cancels export without iterating masks`() = runBlocking {
+        val (cache, dir) = cache()
+        val backing = listOf(mask("a"), mask("b"))
+        val elementReads = AtomicInteger(0)
+        val trackingMasks = object : AbstractList<MaskedEmail>() {
+            override val size: Int get() = backing.size
+            override fun get(index: Int): MaskedEmail {
+                elementReads.incrementAndGet()
+                return backing[index]
+            }
+        }
+
+        val outcome = cache.export {
+            cache.clear()
+            Result.success(trackingMasks)
+        }
+
+        assertEquals(ExportOutcome.Cancelled, outcome)
+        assertEquals("abandoned export must skip CSV serialization", 0, elementReads.get())
+        assertEquals(0, dir.listFiles()?.size ?: 0)
+    }
+
+    @Test
+    fun `export propagates CancellationException instead of reporting write failure`() = runBlocking {
+        val (cache, dir) = cache()
+        cache.fileWriter = { _, _ -> throw CancellationException("export cancelled") }
+
+        try {
+            cache.exportMasks("a")
+            fail("Expected CancellationException to propagate")
+        } catch (expected: CancellationException) {
+            assertEquals("export cancelled", expected.message)
+        }
+        assertEquals(0, dir.listFiles()?.size ?: 0)
+    }
+
+    @Test
+    fun `export of 5000 masks keeps caller thread cpu work near zero with identical csv output`() {
+        val callerExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "export-caller-bench")
+        }
+        val ioThreadId = AtomicLong(-1L)
+        val ioExecutor = Executors.newSingleThreadExecutor { runnable ->
+            @Suppress("DEPRECATION")
+            Thread(runnable, "export-io-bench").also { ioThreadId.set(it.id) }
+        }
+        try {
+            val (cache, _) = cache(ioDispatcher = ioExecutor.asCoroutineDispatcher())
+            val baseTime = Instant.parse("2026-01-15T10:30:00Z")
+            val masks = List(5_000) { i ->
+                mask(
+                    id = "mask-$i",
+                    state = if (i % 3 == 0) EmailState.DISABLED else EmailState.ENABLED,
+                    forDomain = "service-$i.example.com",
+                    description = if (i % 10 == 0) "=HYPERLINK(\"https://example.com/$i\",\"note, $i\")" else "Account #$i, \"quoted\" note",
+                    url = "https://service-$i.example.com/signup",
+                    createdAt = baseTime.plusSeconds(i.toLong()),
+                    lastMessageAt = baseTime.plusSeconds(i.toLong() + 60L),
+                )
+            }
+
+            // Warm up JIT and both threads before measuring.
+            callerExecutor.submit {
+                runBlocking { cache.export { Result.success(masks.take(200)) } }
+            }.get(10, TimeUnit.SECONDS)
+
+            val threadBean = ManagementFactory.getThreadMXBean()
+            val measureCpu = threadBean.isThreadCpuTimeSupported && threadBean.isThreadCpuTimeEnabled
+            var callerCpuNs = 0L
+            var ioCpuNs = 0L
+
+            val outcome = callerExecutor.submit<ExportOutcome> {
+                runBlocking {
+                    @Suppress("DEPRECATION")
+                    val callerId = Thread.currentThread().id
+                    val ioId = ioThreadId.get()
+                    val callerStart = if (measureCpu) threadBean.getThreadCpuTime(callerId) else 0L
+                    val ioStart = if (measureCpu && ioId > 0) threadBean.getThreadCpuTime(ioId) else 0L
+
+                    val result = cache.export { Result.success(masks) }
+
+                    if (measureCpu) {
+                        callerCpuNs = threadBean.getThreadCpuTime(callerId) - callerStart
+                        if (ioId > 0) {
+                            ioCpuNs = threadBean.getThreadCpuTime(ioId) - ioStart
+                        }
+                    }
+                    result
+                }
+            }.get(30, TimeUnit.SECONDS)
+
+            val file = (outcome as ExportOutcome.Written).file
+            assertEquals(MaskCsv.build(masks), file.readText())
+            if (measureCpu) {
+                println(
+                    "ExportCache 5000-mask CPU: caller=${"%.2f".format(callerCpuNs / 1_000_000.0)}ms, " +
+                        "io=${"%.2f".format(ioCpuNs / 1_000_000.0)}ms",
+                )
+                assertTrue(
+                    "expected caller CPU (${callerCpuNs}ns) to be far lower than IO CPU (${ioCpuNs}ns)",
+                    callerCpuNs * 5 < ioCpuNs,
+                )
+            }
+        } finally {
+            callerExecutor.shutdownNow()
+            ioExecutor.shutdownNow()
         }
     }
 }

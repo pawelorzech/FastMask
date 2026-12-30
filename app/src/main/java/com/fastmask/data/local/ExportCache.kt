@@ -3,6 +3,7 @@ package com.fastmask.data.local
 import android.content.Context
 import androidx.annotation.VisibleForTesting
 import com.fastmask.core.IoDispatcher
+import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.model.MaskCsv
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.repository.ExportOutcome
@@ -42,13 +43,17 @@ class ExportCache @Inject constructor(
 
     override suspend fun export(fetch: suspend () -> Result<List<MaskedEmail>>): ExportOutcome {
         val generation = guard.current()
-        val csv = fetch().mapCatching { masks -> MaskCsv.build(masks) }
-            .getOrElse { return ExportOutcome.FetchFailed(it) }
-        return withContext(ioDispatcher) { runCatching { write(csv, generation) } }
-            .fold(
+        val masks = fetch().getOrElse { return ExportOutcome.FetchFailed(it) }
+        return withContext(ioDispatcher) {
+            if (!guard.isCurrent(generation)) return@withContext ExportOutcome.Cancelled
+            runSuspendCatching {
+                val csv = MaskCsv.build(masks)
+                write(csv, generation)
+            }.fold(
                 onSuccess = { ExportOutcome.Written(it) },
                 onFailure = { if (it is ExportAbandoned) ExportOutcome.Cancelled else ExportOutcome.WriteFailed },
             )
+        }
     }
 
     private fun write(csv: String, generation: Long): File = synchronized(lock) {
