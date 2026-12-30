@@ -6,6 +6,15 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.24.1] — 2026-12-30
+
+### Changed
+- Learn more about sharing opens right where you are, also from Settings.
+- Long dialogs scroll, and buttons wrap with large text.
+
+### Fixed
+- The Quick Access prompt after your first mask stays when you switch apps.
+
 ## [1.24.0] — 2026-12-27
 
 ### Added
