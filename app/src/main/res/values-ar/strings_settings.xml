@@ -7,6 +7,12 @@
     <string name="settings_data_section">البيانات</string>
     <string name="settings_about_section">حول</string>
     <string name="settings_quick_access_section">الوصول السريع</string>
+    <string name="settings_default_prefix_title">البادئة الافتراضية</string>
+    <string name="settings_default_prefix_empty">لا شيء</string>
+    <string name="settings_default_prefix_note">يملأ الأقنعة الجديدة وQuick Mask تلقائيًا.</string>
+    <string name="settings_default_prefix_clear">مسح</string>
+    <string name="settings_default_prefix_save">حفظ</string>
+    <string name="settings_default_prefix_clear_cd">مسح البادئة</string>
     <string name="settings_quick_access_demo_note">تتطلب الأقنعة السريعة حساب Fastmail حقيقيًا. سجّل الدخول لتثبيت الاختصارات وتفعيل إشعارات التراجع.</string>
     <string name="settings_quick_access_pin_title">إضافة المربعات والاختصارات والأداة</string>
     <string name="settings_quick_access_pin_description">ثبّت مربعات الإعدادات السريعة أو اختصارات الشاشة الرئيسية أو أداة</string>

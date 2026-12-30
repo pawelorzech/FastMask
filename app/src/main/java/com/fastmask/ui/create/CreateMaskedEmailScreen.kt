@@ -290,6 +290,17 @@ internal fun CreateMaskedEmailContent(
                     moreOptionsExpanded = true
                 }
             }
+            var autoExpandedForPrefilledPrefix by rememberSaveable {
+                mutableStateOf(uiState.prefilledPrefix.isNotEmpty())
+            }
+            LaunchedEffect(uiState.prefilledPrefix) {
+                if (uiState.prefilledPrefix.isNotEmpty() && !autoExpandedForPrefilledPrefix) {
+                    autoExpandedForPrefilledPrefix = true
+                    moreOptionsExpanded = true
+                } else if (uiState.prefilledPrefix.isEmpty()) {
+                    autoExpandedForPrefilledPrefix = false
+                }
+            }
 
             val formEnabled = !uiState.isLoading && !uiState.isAccountStale
 

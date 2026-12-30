@@ -7,6 +7,12 @@
     <string name="settings_data_section">Дані</string>
     <string name="settings_about_section">Про застосунок</string>
     <string name="settings_quick_access_section">Швидкий доступ</string>
+    <string name="settings_default_prefix_title">Префікс за замовчуванням</string>
+    <string name="settings_default_prefix_empty">Немає</string>
+    <string name="settings_default_prefix_note">Автоматично підставляється в нові маски та Quick Mask.</string>
+    <string name="settings_default_prefix_clear">Очистити</string>
+    <string name="settings_default_prefix_save">Зберегти</string>
+    <string name="settings_default_prefix_clear_cd">Очистити префікс</string>
     <string name="settings_quick_access_demo_note">Швидке створення масок потребує справжнього облікового запису Fastmail. Увійдіть, щоб закріплювати ярлики та ввімкнути сповіщення зі скасуванням.</string>
     <string name="settings_quick_access_pin_title">Додати плитки, ярлики та віджет</string>
     <string name="settings_quick_access_pin_description">Закріпіть плитки швидких налаштувань, ярлики на головному екрані або віджет</string>

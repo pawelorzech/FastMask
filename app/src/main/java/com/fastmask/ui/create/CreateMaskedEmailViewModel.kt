@@ -13,6 +13,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskPrefix
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.DefaultPrefixSetting
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.share.ShareMaskResolver
@@ -43,6 +44,7 @@ class CreateMaskedEmailViewModel internal constructor(
     private val savedStateHandle: SavedStateHandle,
     private val maskedEmailRepository: MaskedEmailRepository,
     private val sessionRepository: SessionRepository,
+    private val defaultPrefixSetting: DefaultPrefixSetting,
     private val defaultDispatcher: CoroutineDispatcher,
     internal var processNonceProvider: () -> String,
 ) : ViewModel() {
@@ -52,11 +54,13 @@ class CreateMaskedEmailViewModel internal constructor(
         savedStateHandle: SavedStateHandle,
         maskedEmailRepository: MaskedEmailRepository,
         sessionRepository: SessionRepository,
+        defaultPrefixSetting: DefaultPrefixSetting,
         @DefaultDispatcher defaultDispatcher: CoroutineDispatcher,
     ) : this(
         savedStateHandle = savedStateHandle,
         maskedEmailRepository = maskedEmailRepository,
         sessionRepository = sessionRepository,
+        defaultPrefixSetting = defaultPrefixSetting,
         defaultDispatcher = defaultDispatcher,
         processNonceProvider = { QuickMaskProcessSession.nonce },
     )
@@ -83,11 +87,35 @@ class CreateMaskedEmailViewModel internal constructor(
     private var cacheLoadJob: Job? = null
     private var masksApplyJob: Job? = null
     private var backgroundRefreshJob: Job? = null
+    private var defaultPrefixJob: Job? = null
 
     init {
         observeAccountChanges()
         observeCacheUpdates()
         loadCachedMasks()
+        loadDefaultPrefix()
+    }
+
+    private fun loadDefaultPrefix() {
+        defaultPrefixJob?.cancel()
+        if (savedStateHandle.contains(KEY_DRAFT_PREFIX)) return
+        defaultPrefixJob = viewModelScope.launch {
+            val prefix = runSuspendCatching { defaultPrefixSetting.currentDefaultPrefix() }
+                .getOrDefault("")
+            val bounded = MaskPrefix.sanitize(prefix).take(MaskPrefix.MAX_LENGTH)
+            if (bounded.isEmpty()) return@launch
+            _uiState.update { state ->
+                if (state.isAccountStale || savedStateHandle.contains(KEY_DRAFT_PREFIX)) {
+                    state
+                } else {
+                    state.copy(
+                        emailPrefix = bounded,
+                        prefilledPrefix = bounded,
+                        prefixErrorRes = prefixErrorFor(bounded),
+                    )
+                }
+            }
+        }
     }
 
     private fun observeAccountChanges() {
@@ -172,6 +200,7 @@ class CreateMaskedEmailViewModel internal constructor(
 
     fun onPrefixChange(prefix: String) {
         if (!ensureEditableOrigin()) return
+        defaultPrefixJob?.cancel()
         // Validate what is stored, not what was typed: the field keeps the first MAX_LENGTH
         // characters, and an error about the discarded tail would sit on a valid prefix and
         // block Create until the next keystroke.
@@ -222,6 +251,7 @@ class CreateMaskedEmailViewModel internal constructor(
         // neither navigate away from, nor put an error on, the fresh one.
         createJob?.cancel()
         createJob = null
+        defaultPrefixJob?.cancel()
         formOrigin = currentOrigin()
         clearPersistedDraftAndTombstonePrefill()
         if (forDomain.isNotEmpty()) {
@@ -234,6 +264,7 @@ class CreateMaskedEmailViewModel internal constructor(
             duplicateMasks = ShareMaskResolver.findMasksForDomain(forDomain, cachedMasksByHost),
         )
         loadCachedMasks()
+        loadDefaultPrefix()
     }
 
     fun create() {
@@ -470,6 +501,7 @@ class CreateMaskedEmailViewModel internal constructor(
     private fun invalidateStaleForm() {
         createJob?.cancel()
         createJob = null
+        defaultPrefixJob?.cancel()
         clearPersistedDraftAndTombstonePrefill()
         _uiState.value = CreateMaskedEmailUiState(isAccountStale = true)
     }
@@ -554,6 +586,8 @@ data class CreateMaskedEmailUiState(
     val isLoading: Boolean = false,
     val error: UiError? = null,
     val prefixErrorRes: Int? = null,
+    /** The prefix the form opened with from the user's default prefix setting. Opening with it is not an edit worth a discard dialog. */
+    val prefilledPrefix: String = "",
     /** The domain the form opened with (a share). Opening with it is not an edit worth a discard dialog. */
     val prefilledDomain: String = "",
     /** Cached masks matching the current [forDomain], ordered with enabled masks first. */
@@ -562,7 +596,7 @@ data class CreateMaskedEmailUiState(
     val isAccountStale: Boolean = false,
 ) {
     val isDirty: Boolean
-        get() = emailPrefix.isNotEmpty() || forDomain != prefilledDomain ||
+        get() = emailPrefix != prefilledPrefix || forDomain != prefilledDomain ||
             description.isNotEmpty() || url.isNotEmpty() ||
             initialState != EmailState.ENABLED
 }

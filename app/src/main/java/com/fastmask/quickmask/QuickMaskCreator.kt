@@ -4,9 +4,11 @@ import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.EmailState
+import com.fastmask.domain.model.MaskPrefix
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.AppLockSetting
+import com.fastmask.domain.repository.DefaultPrefixSetting
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
 import javax.inject.Inject
@@ -38,6 +40,7 @@ class QuickMaskCreator @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val appLockSetting: AppLockSetting,
     private val maskedEmailRepository: MaskedEmailRepository,
+    private val defaultPrefixSetting: DefaultPrefixSetting,
 ) {
 
     suspend fun create(): QuickMaskResult {
@@ -74,7 +77,15 @@ class QuickMaskCreator @Inject constructor(
         if (!stillCurrent) {
             return QuickMaskResult.Failed(cause = StaleAccountException())
         }
-        val params = CreateMaskedEmailParams(state = EmailState.ENABLED)
+        val defaultPrefix = runSuspendCatching {
+            MaskPrefix.sanitize(defaultPrefixSetting.currentDefaultPrefix())
+                .take(MaskPrefix.MAX_LENGTH)
+                .ifEmpty { null }
+        }.getOrNull()
+        val params = CreateMaskedEmailParams(
+            state = EmailState.ENABLED,
+            emailPrefix = defaultPrefix,
+        )
         return maskedEmailRepository.createMaskedEmail(
             params = params,
             expectedGeneration = accountGeneration,

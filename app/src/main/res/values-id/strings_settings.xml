@@ -7,6 +7,12 @@
     <string name="settings_data_section">Data</string>
     <string name="settings_about_section">Tentang</string>
     <string name="settings_quick_access_section">Akses cepat</string>
+    <string name="settings_default_prefix_title">Awalan default</string>
+    <string name="settings_default_prefix_empty">Tidak ada</string>
+    <string name="settings_default_prefix_note">Mengisi otomatis mask baru dan Quick Mask.</string>
+    <string name="settings_default_prefix_clear">Hapus</string>
+    <string name="settings_default_prefix_save">Simpan</string>
+    <string name="settings_default_prefix_clear_cd">Hapus awalan</string>
     <string name="settings_quick_access_demo_note">Masker cepat memerlukan akun Fastmail asli. Masuk untuk menyematkan pintasan dan mengaktifkan notifikasi Urungkan.</string>
     <string name="settings_quick_access_pin_title">Tambahkan ubin, pintasan &amp; widget</string>
     <string name="settings_quick_access_pin_description">Sematkan ubin Setelan Cepat, pintasan layar utama, atau widget</string>

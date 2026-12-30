@@ -13,6 +13,7 @@ import com.fastmask.domain.repository.SessionSnapshot
 import com.fastmask.testutil.FakeAccentSetting
 import com.fastmask.testutil.FakeAppLockSetting
 import com.fastmask.testutil.FakeCrashReportingSetting
+import com.fastmask.testutil.FakeDefaultPrefixSetting
 import com.fastmask.testutil.FakeLanguageSetting
 import com.fastmask.testutil.FakeMaskExporter
 import com.fastmask.testutil.FakeMaskedEmailRepository
@@ -68,6 +69,7 @@ class SettingsViewModelTest {
     private var notificationPromptSetting = FakeNotificationPromptSetting()
     private var notificationStatusProvider = FakeNotificationStatusProvider()
     private val widgetSetting = FakeWidgetSetting()
+    private val defaultPrefixSetting = FakeDefaultPrefixSetting()
 
     private val maskExporter: FakeMaskExporter by lazy {
         val dir = File(temp.newFolder("cache"), "exports")
@@ -91,6 +93,7 @@ class SettingsViewModelTest {
             widgetSetting = widgetSetting,
             swipeActionSetting = FakeSwipeActionSetting(),
             watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+            defaultPrefixSetting = defaultPrefixSetting,
             watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
             watchedMaskSyncScheduler = com.fastmask.testutil.FakeWatchedMaskSyncScheduler(),
             settingsBackupRepository = com.fastmask.testutil.FakeSettingsBackupRepository(),
@@ -901,5 +904,25 @@ class SettingsViewModelTest {
 
         assertEquals(listOf(ThemeMode.DARK, ThemeMode.LIGHT), themeModeSetting.setCalls)
         assertEquals(ThemeMode.LIGHT, vm.uiState.value.themeMode)
+    }
+
+    @Test
+    fun `setting and clearing default prefix persists and updates ui state`() = runTest {
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+        assertEquals("", vm.uiState.value.defaultPrefix)
+
+        vm.onAction(SettingsAction.SetDefaultPrefix("My_Prefix!"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("my_prefix"), defaultPrefixSetting.writes)
+        assertEquals("my_prefix", vm.uiState.value.defaultPrefix)
+
+        vm.onAction(SettingsAction.SetDefaultPrefix(""))
+        advanceUntilIdle()
+
+        assertEquals(listOf("my_prefix", ""), defaultPrefixSetting.writes)
+        assertEquals("", vm.uiState.value.defaultPrefix)
     }
 }

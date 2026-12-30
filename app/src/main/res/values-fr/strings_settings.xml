@@ -7,6 +7,12 @@
     <string name="settings_data_section">Données</string>
     <string name="settings_about_section">À propos</string>
     <string name="settings_quick_access_section">Accès rapide</string>
+    <string name="settings_default_prefix_title">Préfixe par défaut</string>
+    <string name="settings_default_prefix_empty">Aucun</string>
+    <string name="settings_default_prefix_note">Préremplit automatiquement les nouveaux masques et Quick Mask.</string>
+    <string name="settings_default_prefix_clear">Effacer</string>
+    <string name="settings_default_prefix_save">Enregistrer</string>
+    <string name="settings_default_prefix_clear_cd">Effacer le préfixe</string>
     <string name="settings_quick_access_demo_note">Les masques rapides nécessitent un vrai compte Fastmail. Connectez-vous pour épingler des raccourcis et activer les notifications d\'annulation.</string>
     <string name="settings_quick_access_pin_title">Ajouter des tuiles, raccourcis et widget</string>
     <string name="settings_quick_access_pin_description">Épinglez des tuiles de Paramètres rapides, des raccourcis ou un widget sur l\'écran d\'accueil</string>

@@ -7,6 +7,12 @@
     <string name="settings_data_section">データ</string>
     <string name="settings_about_section">このアプリについて</string>
     <string name="settings_quick_access_section">クイックアクセス</string>
+    <string name="settings_default_prefix_title">デフォルトのプレフィックス</string>
+    <string name="settings_default_prefix_empty">なし</string>
+    <string name="settings_default_prefix_note">新しいマスクと Quick Mask に自動で事前入力します。</string>
+    <string name="settings_default_prefix_clear">クリア</string>
+    <string name="settings_default_prefix_save">保存</string>
+    <string name="settings_default_prefix_clear_cd">プレフィックスをクリア</string>
     <string name="settings_quick_access_demo_note">クイック作成には実際の Fastmail アカウントが必要です。ログインするとショートカットの固定や取り消し通知を有効にできます。</string>
     <string name="settings_quick_access_pin_title">タイル・ショートカット・ウィジェットを追加</string>
     <string name="settings_quick_access_pin_description">クイック設定タイル、ホーム画面のショートカット、またはウィジェットを追加</string>

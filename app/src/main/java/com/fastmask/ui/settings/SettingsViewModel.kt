@@ -18,6 +18,7 @@ import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
+import com.fastmask.domain.repository.DefaultPrefixSetting
 import com.fastmask.domain.repository.ExportOutcome
 import com.fastmask.domain.repository.LanguageSetting
 import com.fastmask.domain.repository.MaskExporter
@@ -71,6 +72,7 @@ class SettingsViewModel @Inject constructor(
     private val widgetSetting: WidgetSetting,
     private val swipeActionSetting: SwipeActionSetting,
     private val watchSettings: WatchSettings,
+    private val defaultPrefixSetting: DefaultPrefixSetting,
     private val watchedMasksRepository: WatchedMasksRepository,
     private val watchedMaskSyncScheduler: WatchedMaskSyncScheduler,
     settingsBackupRepository: SettingsBackupRepository,
@@ -93,10 +95,7 @@ class SettingsViewModel @Inject constructor(
 
     private val initialNotificationStatus = notificationStatusProvider.currentStatus().toSettingsNotificationStatus()
 
-    private val _localState = MutableStateFlow(
-        SettingsLocalState(notificationStatus = initialNotificationStatus),
-    )
-
+    private val _localState = MutableStateFlow(SettingsLocalState(notificationStatus = initialNotificationStatus))
     private val _events = Channel<SettingsEvent>(Channel.BUFFERED)
     val events: Flow<SettingsEvent> = _events.receiveAsFlow()
 
@@ -131,6 +130,7 @@ class SettingsViewModel @Inject constructor(
         val rowActions: Triple<RowTapAction, SwipeAction, SwipeAction>,
         val watchInterval: WatchInterval,
         val watchedCount: Int,
+        val defaultPrefix: String,
     )
 
     private val rowActionsFlow = combine(
@@ -145,6 +145,7 @@ class SettingsViewModel @Inject constructor(
         rowActionsFlow,
         watchSettings.checkInterval.onStart { emit(WatchInterval.DEFAULT) },
         watchedMasksRepository.watchedIds.map { it.size }.onStart { emit(0) },
+        defaultPrefixSetting.defaultPrefix.onStart { emit("") },
         ::InteractionsSnapshot,
     )
 
@@ -163,6 +164,7 @@ class SettingsViewModel @Inject constructor(
             themeMode = prefs.appearance.second,
             appLockEnabled = prefs.appLockEnabled,
             appLockTimeout = interactions.appLockTimeout,
+            defaultPrefix = interactions.defaultPrefix,
             widgetShowAddresses = prefs.widgetShowAddresses,
             rowTapAction = interactions.rowActions.first,
             swipeStartToEnd = interactions.rowActions.second,
@@ -204,6 +206,7 @@ class SettingsViewModel @Inject constructor(
             SettingsAction.ConfirmExport -> onExportConfirmed()
             SettingsAction.DismissExportConfirmation -> onExportConfirmationDismissed()
             is SettingsAction.SelectLanguage -> writeSetting { languageSetting.set(action.language) }
+            is SettingsAction.SetDefaultPrefix -> writeSetting { defaultPrefixSetting.setDefaultPrefix(action.prefix) }
             is SettingsAction.ToggleWidgetShowAddresses -> onWidgetShowAddressesToggled(action.show)
             is SettingsAction.SelectRowTapAction -> writeSetting { swipeActionSetting.setRowTapAction(action.action) }
             is SettingsAction.SelectSwipeStartToEnd -> writeSetting { swipeActionSetting.setSwipeStartToEnd(action.action) }
@@ -382,14 +385,10 @@ class SettingsViewModel @Inject constructor(
                 val outcome = maskExporter.export { maskedEmailRepository.getMaskedEmails() }
                 when (outcome) {
                     is ExportOutcome.Written -> _events.send(SettingsEvent.ShareCsv(outcome.file))
-                    ExportOutcome.WriteFailed -> _events.send(
-                        SettingsEvent.ExportFailed(R.string.settings_export_failed_write),
-                    )
+                    ExportOutcome.WriteFailed -> _events.send(SettingsEvent.ExportFailed(R.string.settings_export_failed_write))
                     ExportOutcome.Cancelled -> Unit // signed out meanwhile: no share sheet, no error
                     is ExportOutcome.FetchFailed -> _events.send(
-                        SettingsEvent.ExportFailed(
-                            UiErrors.messageRes(outcome.error, R.string.settings_export_failed),
-                        ),
+                        SettingsEvent.ExportFailed(UiErrors.messageRes(outcome.error, R.string.settings_export_failed)),
                     )
                 }
             } finally {

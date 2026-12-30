@@ -12,6 +12,7 @@ import com.fastmask.data.repository.WatchedMasksRepositoryImpl
 import com.fastmask.data.session.SessionRepositoryImpl
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
+import com.fastmask.domain.repository.DefaultPrefixSetting
 import com.fastmask.domain.repository.LanguageSetting
 import com.fastmask.domain.repository.MaskExporter
 import com.fastmask.domain.repository.MaskSortSetting
@@ -74,6 +75,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindWatchSettings(impl: SettingsDataStore): WatchSettings
+
+    @Binds
+    abstract fun bindDefaultPrefixSetting(impl: SettingsDataStore): DefaultPrefixSetting
 
     @Binds
     abstract fun bindLanguageSetting(impl: LanguageSettings): LanguageSetting

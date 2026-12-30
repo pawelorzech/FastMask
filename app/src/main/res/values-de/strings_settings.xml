@@ -7,6 +7,12 @@
     <string name="settings_data_section">Daten</string>
     <string name="settings_about_section">Info</string>
     <string name="settings_quick_access_section">Schnellzugriff</string>
+    <string name="settings_default_prefix_title">Standard-Präfix</string>
+    <string name="settings_default_prefix_empty">Keines</string>
+    <string name="settings_default_prefix_note">Füllt neue Masken und Quick Mask automatisch vor.</string>
+    <string name="settings_default_prefix_clear">Leeren</string>
+    <string name="settings_default_prefix_save">Speichern</string>
+    <string name="settings_default_prefix_clear_cd">Präfix leeren</string>
     <string name="settings_quick_access_demo_note">Für schnell erstellte Masken ist ein echtes Fastmail-Konto erforderlich. Melde dich an, um Verknüpfungen anzuheften und Rückgängig-Benachrichtigungen zu aktivieren.</string>
     <string name="settings_quick_access_pin_title">Kacheln, Verknüpfungen &amp; Widget hinzufügen</string>
     <string name="settings_quick_access_pin_description">Schnelleinstellungen-Kacheln, Startbildschirm-Verknüpfungen oder ein Widget anheften</string>

@@ -7,6 +7,12 @@
     <string name="settings_data_section">Dados</string>
     <string name="settings_about_section">Sobre</string>
     <string name="settings_quick_access_section">Acesso rápido</string>
+    <string name="settings_default_prefix_title">Prefixo padrão</string>
+    <string name="settings_default_prefix_empty">Nenhum</string>
+    <string name="settings_default_prefix_note">Preenche automaticamente novas máscaras e o Quick Mask.</string>
+    <string name="settings_default_prefix_clear">Limpar</string>
+    <string name="settings_default_prefix_save">Salvar</string>
+    <string name="settings_default_prefix_clear_cd">Limpar prefixo</string>
     <string name="settings_quick_access_demo_note">Máscaras rápidas exigem uma conta real do Fastmail. Entre para fixar atalhos e ativar notificações com Desfazer.</string>
     <string name="settings_quick_access_pin_title">Adicionar blocos, atalhos e widget</string>
     <string name="settings_quick_access_pin_description">Fixe blocos de Configurações rápidas, atalhos da tela inicial ou um widget</string>

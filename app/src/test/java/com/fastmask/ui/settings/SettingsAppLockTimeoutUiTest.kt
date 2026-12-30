@@ -72,6 +72,7 @@ class SettingsAppLockTimeoutUiTest {
         widgetSetting = FakeWidgetSetting(),
         swipeActionSetting = FakeSwipeActionSetting(),
         watchSettings = FakeWatchSettings(),
+        defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
         watchedMasksRepository = FakeWatchedMasksRepository(),
         watchedMaskSyncScheduler = FakeWatchedMaskSyncScheduler(),
         settingsBackupRepository = FakeSettingsBackupRepository(),

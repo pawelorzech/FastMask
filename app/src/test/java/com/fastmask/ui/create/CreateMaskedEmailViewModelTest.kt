@@ -5,6 +5,7 @@ package com.fastmask.ui.create
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.Session
 import androidx.lifecycle.SavedStateHandle
+import com.fastmask.testutil.FakeDefaultPrefixSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.MainDispatcherRule
@@ -42,6 +43,7 @@ class CreateMaskedEmailViewModelTest {
         repo: FakeMaskedEmailRepository,
         forDomain: String? = null,
         sessionRepo: FakeSessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+        defaultPrefixSetting: com.fastmask.domain.repository.DefaultPrefixSetting = FakeDefaultPrefixSetting(),
         defaultDispatcher: CoroutineDispatcher = mainDispatcherRule.dispatcher,
     ) =
         CreateMaskedEmailViewModel(
@@ -50,6 +52,7 @@ class CreateMaskedEmailViewModelTest {
             ),
             repo,
             sessionRepo,
+            defaultPrefixSetting,
             defaultDispatcher,
         )
 
@@ -97,6 +100,7 @@ class CreateMaskedEmailViewModelTest {
             SavedStateHandle(),
             GatedCreateRepository(repo, gate),
             FakeSessionRepository(initial = Session.ACCOUNT),
+            FakeDefaultPrefixSetting(),
             mainDispatcherRule.dispatcher,
         )
         val events = mutableListOf<CreateMaskedEmailEvent>()
@@ -338,6 +342,7 @@ class CreateMaskedEmailViewModelTest {
             handle,
             repo,
             FakeSessionRepository(initial = Session.ACCOUNT),
+            FakeDefaultPrefixSetting(),
             mainDispatcherRule.dispatcher,
         )
         first.onPrefixChange("shop")
@@ -350,6 +355,7 @@ class CreateMaskedEmailViewModelTest {
             handle,
             repo,
             FakeSessionRepository(initial = Session.ACCOUNT),
+            FakeDefaultPrefixSetting(),
             mainDispatcherRule.dispatcher,
         )
         val state = restored.uiState.value
@@ -606,6 +612,7 @@ class CreateMaskedEmailViewModelTest {
             savedStateHandle = SavedStateHandle(),
             maskedEmailRepository = repo,
             sessionRepository = blockingSession,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
         )
         val events = mutableListOf<CreateMaskedEmailEvent>()
@@ -679,6 +686,7 @@ class CreateMaskedEmailViewModelTest {
             savedStateHandle = handle,
             maskedEmailRepository = repo,
             sessionRepository = sessionRepo,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
         )
         first.onPrefixChange("alice")
@@ -695,6 +703,7 @@ class CreateMaskedEmailViewModelTest {
             savedStateHandle = handle,
             maskedEmailRepository = repo,
             sessionRepository = sessionRepo,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -729,6 +738,7 @@ class CreateMaskedEmailViewModelTest {
             savedStateHandle = handle,
             maskedEmailRepository = repo,
             sessionRepository = sessionA,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
             processNonceProvider = { "process-1" },
         )
@@ -746,6 +756,7 @@ class CreateMaskedEmailViewModelTest {
             savedStateHandle = handle,
             maskedEmailRepository = repo,
             sessionRepository = sessionB,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
             processNonceProvider = { "process-2" },
         )
@@ -777,6 +788,7 @@ class CreateMaskedEmailViewModelTest {
             savedStateHandle = handle,
             maskedEmailRepository = repo,
             sessionRepository = sessionProcess1,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
             processNonceProvider = { "process-1" },
         )
@@ -793,6 +805,7 @@ class CreateMaskedEmailViewModelTest {
             savedStateHandle = handle,
             maskedEmailRepository = repo,
             sessionRepository = sessionProcess2,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
             processNonceProvider = { "process-2" },
         )
@@ -824,6 +837,7 @@ class CreateMaskedEmailViewModelTest {
             savedStateHandle = handle,
             maskedEmailRepository = repo,
             sessionRepository = sessionProcess1,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
             processNonceProvider = { "process-1" },
         )
@@ -835,6 +849,7 @@ class CreateMaskedEmailViewModelTest {
             savedStateHandle = handle,
             maskedEmailRepository = repo,
             sessionRepository = sessionProcess2,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
             processNonceProvider = { "process-2" },
         )
@@ -862,6 +877,7 @@ class CreateMaskedEmailViewModelTest {
             savedStateHandle = legacyHandle,
             maskedEmailRepository = repo,
             sessionRepository = sessionRepo,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
         )
 
@@ -925,6 +941,7 @@ class CreateMaskedEmailViewModelTest {
             savedStateHandle = handle,
             maskedEmailRepository = repo,
             sessionRepository = sessionRepo,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
         )
         assertEquals("sensitive-search.example", first.uiState.value.forDomain)
@@ -944,6 +961,7 @@ class CreateMaskedEmailViewModelTest {
             savedStateHandle = handle,
             maskedEmailRepository = repo,
             sessionRepository = sessionRepo,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
         )
         assertEquals("", recreated.uiState.value.forDomain)
@@ -967,6 +985,7 @@ class CreateMaskedEmailViewModelTest {
             savedStateHandle = reinjectedHandle,
             maskedEmailRepository = repo,
             sessionRepository = sessionRepo,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
         )
         assertEquals("", recreatedWithDefaultArgs.uiState.value.forDomain)
@@ -984,6 +1003,7 @@ class CreateMaskedEmailViewModelTest {
             savedStateHandle = handle,
             maskedEmailRepository = repo,
             sessionRepository = sessionA,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
             processNonceProvider = { "process-1" },
         )
@@ -997,6 +1017,7 @@ class CreateMaskedEmailViewModelTest {
             savedStateHandle = handle,
             maskedEmailRepository = repo,
             sessionRepository = sessionB,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
             processNonceProvider = { "process-2" },
         )
@@ -1022,6 +1043,7 @@ class CreateMaskedEmailViewModelTest {
             savedStateHandle = handle,
             maskedEmailRepository = repo,
             sessionRepository = sessionProcess1,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
             processNonceProvider = { "process-1" },
         )
@@ -1034,6 +1056,7 @@ class CreateMaskedEmailViewModelTest {
             savedStateHandle = handle,
             maskedEmailRepository = repo,
             sessionRepository = sessionProcess1,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
             processNonceProvider = { "process-1" },
         )
@@ -1049,6 +1072,7 @@ class CreateMaskedEmailViewModelTest {
             savedStateHandle = handle,
             maskedEmailRepository = repo,
             sessionRepository = sessionProcess2,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(),
             defaultDispatcher = mainDispatcherRule.dispatcher,
             processNonceProvider = { "process-2" },
         )
@@ -1061,6 +1085,101 @@ class CreateMaskedEmailViewModelTest {
 
         assertEquals(1, repo.createCalls)
         assertEquals("linear.app", repo.lastCreateParams?.forDomain)
+    }
+
+    // --- default prefix prefill ---------------------------------------------
+
+    @Test
+    fun `default prefix prefills fresh form without marking dirty and submits it`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+        val viewModel = vm(
+            repo = repo,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(initial = "mysite_"),
+        )
+        advanceUntilIdle()
+
+        assertEquals("mysite_", viewModel.uiState.value.emailPrefix)
+        assertEquals("mysite_", viewModel.uiState.value.prefilledPrefix)
+        assertFalse(viewModel.uiState.value.isDirty)
+
+        viewModel.create()
+        advanceUntilIdle()
+
+        assertEquals(1, repo.createCalls)
+        assertEquals("mysite_", repo.lastCreateParams?.emailPrefix)
+    }
+
+    @Test
+    fun `clearing prefilled prefix marks form dirty and sends null emailPrefix`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+        val viewModel = vm(
+            repo = repo,
+            defaultPrefixSetting = FakeDefaultPrefixSetting(initial = "mysite_"),
+        )
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.isDirty)
+
+        viewModel.onPrefixChange("")
+
+        assertEquals("", viewModel.uiState.value.emailPrefix)
+        assertEquals("mysite_", viewModel.uiState.value.prefilledPrefix)
+        assertTrue(viewModel.uiState.value.isDirty)
+
+        viewModel.create()
+        advanceUntilIdle()
+
+        assertEquals(1, repo.createCalls)
+        assertNull(repo.lastCreateParams?.emailPrefix)
+    }
+
+    @Test
+    fun `resetForm reloads current default prefix`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+        val defaultPrefixSetting = FakeDefaultPrefixSetting(initial = "first_")
+        val viewModel = vm(repo = repo, defaultPrefixSetting = defaultPrefixSetting)
+        advanceUntilIdle()
+        assertEquals("first_", viewModel.uiState.value.emailPrefix)
+
+        defaultPrefixSetting.setDefaultPrefix("second_")
+        viewModel.resetForm(forDomain = "example.com")
+        advanceUntilIdle()
+
+        assertEquals("second_", viewModel.uiState.value.emailPrefix)
+        assertEquals("second_", viewModel.uiState.value.prefilledPrefix)
+        assertEquals("example.com", viewModel.uiState.value.forDomain)
+        assertFalse(viewModel.uiState.value.isDirty)
+    }
+
+    @Test
+    fun `restored draft prefix including explicitly cleared prefix is not overwritten by default prefix`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val defaultPrefixSetting = FakeDefaultPrefixSetting(initial = "default_")
+        val handle = SavedStateHandle()
+
+        val first = CreateMaskedEmailViewModel(
+            savedStateHandle = handle,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            defaultPrefixSetting = defaultPrefixSetting,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        advanceUntilIdle()
+        assertEquals("default_", first.uiState.value.emailPrefix)
+
+        // User explicitly clears the prefilled prefix before recreation.
+        first.onPrefixChange("")
+
+        val restored = CreateMaskedEmailViewModel(
+            savedStateHandle = handle,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            defaultPrefixSetting = defaultPrefixSetting,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        advanceUntilIdle()
+
+        assertEquals("", restored.uiState.value.emailPrefix)
     }
 }
 

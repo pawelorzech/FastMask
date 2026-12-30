@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.AddToHomeScreen
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Share
@@ -41,6 +42,7 @@ internal fun SettingsQuickAccessSection(
     widgetShowAddresses: Boolean?,
     onAction: (SettingsAction) -> Unit,
     onOpenDialog: (SettingsDialog) -> Unit,
+    defaultPrefix: String = "",
     autoOpenPinningSheet: Boolean = false,
 ) {
     var showPinningSheet by rememberSaveable { mutableStateOf(false) }
@@ -95,6 +97,17 @@ internal fun SettingsQuickAccessSection(
                     )
                 }
             }
+        }
+        add { index, count ->
+            SettingsRow(
+                index = index,
+                count = count,
+                label = stringResource(R.string.settings_default_prefix_title),
+                supporting = defaultPrefix.ifEmpty { stringResource(R.string.settings_default_prefix_empty) },
+                leading = { Icon(Icons.AutoMirrored.Outlined.Label, contentDescription = null) },
+                trailing = { ChevronIcon() },
+                onClick = { onOpenDialog(SettingsDialog.DEFAULT_PREFIX) },
+            )
         }
         add { index, count ->
             SettingsRow(

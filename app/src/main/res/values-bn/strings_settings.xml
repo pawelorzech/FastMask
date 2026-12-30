@@ -7,6 +7,12 @@
     <string name="settings_data_section">ডেটা</string>
     <string name="settings_about_section">সম্পর্কে</string>
     <string name="settings_quick_access_section">দ্রুত অ্যাক্সেস</string>
+    <string name="settings_default_prefix_title">ডিফল্ট উপসর্গ</string>
+    <string name="settings_default_prefix_empty">কোনটিই নয়</string>
+    <string name="settings_default_prefix_note">নতুন মাস্ক এবং Quick Mask স্বয়ংক্রিয়ভাবে পূরণ করে।</string>
+    <string name="settings_default_prefix_clear">মুছুন</string>
+    <string name="settings_default_prefix_save">সংরক্ষণ করুন</string>
+    <string name="settings_default_prefix_clear_cd">উপসর্গ মুছুন</string>
     <string name="settings_quick_access_demo_note">দ্রুত মাস্ক তৈরি করতে একটি আসল Fastmail অ্যাকাউন্ট প্রয়োজন। শর্টকাট পিন করতে এবং পূর্বাবস্থায় ফেরানোর বিজ্ঞপ্তি চালু করতে সাইন ইন করুন।</string>
     <string name="settings_quick_access_pin_title">টাইল, শর্টকাট ও উইজেট যোগ করুন</string>
     <string name="settings_quick_access_pin_description">দ্রুত সেটিংস টাইল, হোম স্ক্রিন শর্টকাট বা উইজেট পিন করুন</string>

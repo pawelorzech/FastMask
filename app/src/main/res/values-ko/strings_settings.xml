@@ -7,6 +7,12 @@
     <string name="settings_data_section">데이터</string>
     <string name="settings_about_section">정보</string>
     <string name="settings_quick_access_section">빠른 실행</string>
+    <string name="settings_default_prefix_title">기본 접두사</string>
+    <string name="settings_default_prefix_empty">없음</string>
+    <string name="settings_default_prefix_note">새 마스크와 Quick Mask에 자동으로 미리 입력됩니다.</string>
+    <string name="settings_default_prefix_clear">지우기</string>
+    <string name="settings_default_prefix_save">저장</string>
+    <string name="settings_default_prefix_clear_cd">접두사 지우기</string>
     <string name="settings_quick_access_demo_note">빠른 마스크 생성에는 실제 Fastmail 계정이 필요합니다. 로그인하여 바로가기를 고정하고 실행 취소 알림을 켜세요.</string>
     <string name="settings_quick_access_pin_title">타일, 바로가기 및 위젯 추가</string>
     <string name="settings_quick_access_pin_description">빠른 설정 타일, 홈 화면 바로가기 또는 위젯을 고정합니다</string>

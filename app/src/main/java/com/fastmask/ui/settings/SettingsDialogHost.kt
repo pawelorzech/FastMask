@@ -57,6 +57,7 @@ import kotlinx.coroutines.launch
 internal enum class SettingsDialog {
     THEME_MODE,
     LANGUAGE,
+    DEFAULT_PREFIX,
     ROW_TAP_ACTION,
     SWIPE_START_TO_END,
     SWIPE_END_TO_START,
@@ -108,6 +109,16 @@ internal fun SettingsDialogHost(
                 selected = state.selectedLanguage,
                 onSelect = {
                     onAction(SettingsAction.SelectLanguage(it))
+                    onDismissDialog()
+                },
+                onDismiss = onDismissDialog,
+            )
+        }
+        SettingsDialog.DEFAULT_PREFIX -> {
+            DefaultPrefixDialog(
+                currentPrefix = state.defaultPrefix,
+                onSave = { prefix ->
+                    onAction(SettingsAction.SetDefaultPrefix(prefix))
                     onDismissDialog()
                 },
                 onDismiss = onDismissDialog,

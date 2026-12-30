@@ -7,6 +7,12 @@
     <string name="settings_data_section">Gegevens</string>
     <string name="settings_about_section">Over</string>
     <string name="settings_quick_access_section">Snelle toegang</string>
+    <string name="settings_default_prefix_title">Standaardvoorvoegsel</string>
+    <string name="settings_default_prefix_empty">Geen</string>
+    <string name="settings_default_prefix_note">Vult nieuwe maskers en Quick Mask automatisch vooraf in.</string>
+    <string name="settings_default_prefix_clear">Wissen</string>
+    <string name="settings_default_prefix_save">Opslaan</string>
+    <string name="settings_default_prefix_clear_cd">Voorvoegsel wissen</string>
     <string name="settings_quick_access_demo_note">Snel aangemaakte maskers vereisen een echt Fastmail-account. Log in om snelkoppelingen vast te zetten en meldingen met Ongedaan maken in te schakelen.</string>
     <string name="settings_quick_access_pin_title">Tegels, snelkoppelingen &amp; widget toevoegen</string>
     <string name="settings_quick_access_pin_description">Zet Snelle instellingen-tegels, snelkoppelingen op het startscherm of een widget vast</string>
