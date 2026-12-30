@@ -98,7 +98,10 @@ class CreateMaskedEmailViewModel internal constructor(
 
     private fun loadDefaultPrefix() {
         defaultPrefixJob?.cancel()
-        if (savedStateHandle.contains(KEY_DRAFT_PREFIX)) return
+        if (savedStateHandle.contains(KEY_DRAFT_PREFIX)) {
+            defaultPrefixJob = null
+            return
+        }
         defaultPrefixJob = viewModelScope.launch {
             val prefix = runSuspendCatching { defaultPrefixSetting.currentDefaultPrefix() }
                 .getOrDefault("")
@@ -201,6 +204,7 @@ class CreateMaskedEmailViewModel internal constructor(
     fun onPrefixChange(prefix: String) {
         if (!ensureEditableOrigin()) return
         defaultPrefixJob?.cancel()
+        defaultPrefixJob = null
         // Validate what is stored, not what was typed: the field keeps the first MAX_LENGTH
         // characters, and an error about the discarded tail would sit on a valid prefix and
         // block Create until the next keystroke.
@@ -252,6 +256,7 @@ class CreateMaskedEmailViewModel internal constructor(
         createJob?.cancel()
         createJob = null
         defaultPrefixJob?.cancel()
+        defaultPrefixJob = null
         formOrigin = currentOrigin()
         clearPersistedDraftAndTombstonePrefill()
         if (forDomain.isNotEmpty()) {
@@ -288,8 +293,10 @@ class CreateMaskedEmailViewModel internal constructor(
             return
         }
 
+        val pendingDefaultPrefixJob = defaultPrefixJob
         _uiState.update { it.copy(isLoading = true, error = null) }
         createJob = viewModelScope.launch {
+            pendingDefaultPrefixJob?.join()
             val snapshot = sessionRepository.currentSnapshot()
             val originSession = snapshot.session
             val originGeneration = snapshot.accountGeneration
@@ -307,12 +314,17 @@ class CreateMaskedEmailViewModel internal constructor(
                 invalidateStaleForm()
                 return@launch
             }
+            val resolvedPrefix = if (savedStateHandle.contains(KEY_DRAFT_PREFIX)) {
+                state.emailPrefix
+            } else {
+                _uiState.value.emailPrefix
+            }
             // An empty field means "not set", not "clear".
             val params = CreateMaskedEmailParams(
                 state = state.initialState,
                 forDomain = state.forDomain.trimToNull(),
                 description = state.description.trimToNull(),
-                emailPrefix = state.emailPrefix.trimToNull(),
+                emailPrefix = resolvedPrefix.trimToNull(),
                 url = state.url.trimToNull(),
             )
 
@@ -502,6 +514,7 @@ class CreateMaskedEmailViewModel internal constructor(
         createJob?.cancel()
         createJob = null
         defaultPrefixJob?.cancel()
+        defaultPrefixJob = null
         clearPersistedDraftAndTombstonePrefill()
         _uiState.value = CreateMaskedEmailUiState(isAccountStale = true)
     }

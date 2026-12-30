@@ -54,7 +54,10 @@ class QuickMaskCreator @Inject constructor(
             return QuickMaskResult.LockRequired
         }
 
-        return createMask(accountGeneration = snapshot.accountGeneration)
+        return createMask(
+            accountGeneration = snapshot.accountGeneration,
+            requireAppLockCheck = true,
+        )
     }
 
     /**
@@ -69,10 +72,16 @@ class QuickMaskCreator @Inject constructor(
             Session.DEMO -> return QuickMaskResult.DemoMode
             Session.ACCOUNT -> Unit
         }
-        return createMask(accountGeneration = snapshot.accountGeneration)
+        return createMask(
+            accountGeneration = snapshot.accountGeneration,
+            requireAppLockCheck = false,
+        )
     }
 
-    private suspend fun createMask(accountGeneration: Long): QuickMaskResult {
+    private suspend fun createMask(
+        accountGeneration: Long,
+        requireAppLockCheck: Boolean,
+    ): QuickMaskResult {
         val stillCurrent = sessionRepository.withCurrentAccount(accountGeneration) { Unit } != null
         if (!stillCurrent) {
             return QuickMaskResult.Failed(cause = StaleAccountException())
@@ -82,6 +91,18 @@ class QuickMaskCreator @Inject constructor(
                 .take(MaskPrefix.MAX_LENGTH)
                 .ifEmpty { null }
         }.getOrNull()
+        if (requireAppLockCheck && isAppLockEnabledFailClosed()) {
+            return QuickMaskResult.LockRequired
+        }
+        val postReadSnapshot = sessionRepository.currentSnapshot()
+        when (postReadSnapshot.session) {
+            Session.SIGNED_OUT -> return QuickMaskResult.NotSignedIn
+            Session.DEMO -> return QuickMaskResult.DemoMode
+            Session.ACCOUNT -> Unit
+        }
+        if (postReadSnapshot.accountGeneration != accountGeneration) {
+            return QuickMaskResult.Failed(cause = StaleAccountException())
+        }
         val params = CreateMaskedEmailParams(
             state = EmailState.ENABLED,
             emailPrefix = defaultPrefix,

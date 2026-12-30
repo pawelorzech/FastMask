@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package com.fastmask.quickmask
 
 import com.fastmask.R
@@ -10,6 +12,9 @@ import com.fastmask.testutil.FakeDefaultPrefixSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakeSessionRepository
 import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -323,5 +328,96 @@ class QuickMaskCreatorTest {
         assertTrue(result is QuickMaskResult.Created)
         assertEquals(1, repo.createCalls)
         assertNull(repo.lastCreateParams?.emailPrefix)
+    }
+
+    @Test
+    fun `enabling app lock while default prefix read is blocked returns LockRequired without writing`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+        val lock = FakeAppLockSetting(enabled = false)
+        val readEntered = CompletableDeferred<Unit>()
+        val releaseRead = CompletableDeferred<Unit>()
+        val blockingPrefix = object : com.fastmask.domain.repository.DefaultPrefixSetting by FakeDefaultPrefixSetting() {
+            override suspend fun currentDefaultPrefix(): String {
+                readEntered.complete(Unit)
+                releaseRead.await()
+                return "shop_"
+            }
+        }
+        val quickMask = creator(
+            repo = repo,
+            lock = lock,
+            defaultPrefix = blockingPrefix,
+        )
+
+        val deferred = async { quickMask.create() }
+        readEntered.await()
+        runCurrent()
+        assertEquals(0, repo.createCalls)
+
+        lock.setAppLockEnabled(true)
+        releaseRead.complete(Unit)
+
+        assertEquals(QuickMaskResult.LockRequired, deferred.await())
+        assertEquals(0, repo.createCalls)
+    }
+
+    @Test
+    fun `createAfterUnlock still creates with default prefix when app lock is enabled across blocked read`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+        val lock = FakeAppLockSetting(enabled = true)
+        val readEntered = CompletableDeferred<Unit>()
+        val releaseRead = CompletableDeferred<Unit>()
+        val blockingPrefix = object : com.fastmask.domain.repository.DefaultPrefixSetting by FakeDefaultPrefixSetting() {
+            override suspend fun currentDefaultPrefix(): String {
+                readEntered.complete(Unit)
+                releaseRead.await()
+                return "shop_"
+            }
+        }
+        val quickMask = creator(
+            repo = repo,
+            lock = lock,
+            defaultPrefix = blockingPrefix,
+        )
+
+        val deferred = async { quickMask.createAfterUnlock() }
+        readEntered.await()
+        releaseRead.complete(Unit)
+
+        val result = deferred.await()
+        assertTrue("expected Created, got $result", result is QuickMaskResult.Created)
+        assertEquals(1, repo.createCalls)
+        assertEquals("shop_", repo.lastCreateParams?.emailPrefix)
+    }
+
+    @Test
+    fun `account switch while default prefix read is blocked fails closed without writing`() = runTest {
+        val repo = FakeMaskedEmailRepository()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val readEntered = CompletableDeferred<Unit>()
+        val releaseRead = CompletableDeferred<Unit>()
+        val blockingPrefix = object : com.fastmask.domain.repository.DefaultPrefixSetting by FakeDefaultPrefixSetting() {
+            override suspend fun currentDefaultPrefix(): String {
+                readEntered.complete(Unit)
+                releaseRead.await()
+                return "shop_"
+            }
+        }
+        val quickMask = QuickMaskCreator(
+            sessionRepository = sessionRepo,
+            appLockSetting = FakeAppLockSetting(enabled = false),
+            maskedEmailRepository = repo,
+            defaultPrefixSetting = blockingPrefix,
+        )
+
+        val deferred = async { quickMask.create() }
+        readEntered.await()
+        assertTrue(sessionRepo.signIn("token-account-b").isSuccess)
+        releaseRead.complete(Unit)
+
+        val result = deferred.await()
+        assertTrue("expected Failed(StaleAccountException), got $result", result is QuickMaskResult.Failed)
+        assertTrue((result as QuickMaskResult.Failed).cause is StaleAccountException)
+        assertEquals(0, repo.createCalls)
     }
 }

@@ -1181,6 +1181,132 @@ class CreateMaskedEmailViewModelTest {
 
         assertEquals("", restored.uiState.value.emailPrefix)
     }
+
+    @Test
+    fun `immediate create while default prefix read is blocked awaits default prefix and submits it`() = runTest {
+        val readEntered = CompletableDeferred<Unit>()
+        val releaseRead = CompletableDeferred<Unit>()
+        val blockingPrefix = BlockingDefaultPrefixSetting(
+            prefixProvider = { "mysite_" },
+            onReadEntered = { readEntered.complete(Unit) },
+            release = { releaseRead.await() },
+        )
+        val repo = FakeMaskedEmailRepository()
+        val viewModel = vm(repo = repo, defaultPrefixSetting = blockingPrefix)
+
+        viewModel.create()
+        readEntered.await()
+        runCurrent()
+
+        assertTrue(viewModel.uiState.value.isLoading)
+        assertEquals(0, repo.createCalls)
+
+        releaseRead.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, repo.createCalls)
+        assertEquals("mysite_", repo.lastCreateParams?.emailPrefix)
+        assertEquals("mysite_", viewModel.uiState.value.emailPrefix)
+        assertEquals("mysite_", viewModel.uiState.value.prefilledPrefix)
+    }
+
+    @Test
+    fun `immediate create after resetForm while default prefix read is blocked awaits fresh default prefix`() = runTest {
+        var currentPrefix = "first_"
+        var readEntered: CompletableDeferred<Unit>? = null
+        var releaseRead: CompletableDeferred<Unit>? = null
+        val blockingPrefix = BlockingDefaultPrefixSetting(
+            prefixProvider = { currentPrefix },
+            onReadEntered = { readEntered?.complete(Unit) },
+            release = { releaseRead?.await() },
+        )
+        val repo = FakeMaskedEmailRepository()
+        val viewModel = vm(repo = repo, defaultPrefixSetting = blockingPrefix)
+        advanceUntilIdle()
+        assertEquals("first_", viewModel.uiState.value.emailPrefix)
+
+        currentPrefix = "second_"
+        val resetReadEntered = CompletableDeferred<Unit>()
+        val resetReleaseRead = CompletableDeferred<Unit>()
+        readEntered = resetReadEntered
+        releaseRead = resetReleaseRead
+
+        viewModel.resetForm(forDomain = "example.com")
+        viewModel.create()
+        resetReadEntered.await()
+        runCurrent()
+
+        assertTrue(viewModel.uiState.value.isLoading)
+        assertEquals(0, repo.createCalls)
+
+        resetReleaseRead.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, repo.createCalls)
+        assertEquals("second_", repo.lastCreateParams?.emailPrefix)
+        assertEquals("example.com", repo.lastCreateParams?.forDomain)
+        assertEquals("second_", viewModel.uiState.value.emailPrefix)
+        assertEquals("second_", viewModel.uiState.value.prefilledPrefix)
+    }
+
+    @Test
+    fun `manual blank edit while default prefix read is blocked overrides pending default and submits null`() = runTest {
+        val readEntered = CompletableDeferred<Unit>()
+        val releaseRead = CompletableDeferred<Unit>()
+        val blockingPrefix = BlockingDefaultPrefixSetting(
+            prefixProvider = { "mysite_" },
+            onReadEntered = { readEntered.complete(Unit) },
+            release = { releaseRead.await() },
+        )
+        val repo = FakeMaskedEmailRepository()
+        val viewModel = vm(repo = repo, defaultPrefixSetting = blockingPrefix)
+        readEntered.await()
+
+        viewModel.onPrefixChange("")
+        viewModel.create()
+        releaseRead.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, repo.createCalls)
+        assertNull(repo.lastCreateParams?.emailPrefix)
+        assertEquals("", viewModel.uiState.value.emailPrefix)
+        assertEquals("", viewModel.uiState.value.prefilledPrefix)
+    }
+
+    @Test
+    fun `manual custom edit while default prefix read is blocked overrides pending default`() = runTest {
+        val readEntered = CompletableDeferred<Unit>()
+        val releaseRead = CompletableDeferred<Unit>()
+        val blockingPrefix = BlockingDefaultPrefixSetting(
+            prefixProvider = { "mysite_" },
+            onReadEntered = { readEntered.complete(Unit) },
+            release = { releaseRead.await() },
+        )
+        val repo = FakeMaskedEmailRepository()
+        val viewModel = vm(repo = repo, defaultPrefixSetting = blockingPrefix)
+        readEntered.await()
+
+        viewModel.onPrefixChange("custom_")
+        viewModel.create()
+        releaseRead.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, repo.createCalls)
+        assertEquals("custom_", repo.lastCreateParams?.emailPrefix)
+        assertEquals("custom_", viewModel.uiState.value.emailPrefix)
+    }
+}
+
+private class BlockingDefaultPrefixSetting(
+    private val prefixProvider: () -> String,
+    private val onReadEntered: () -> Unit,
+    private val release: suspend () -> Unit,
+) : com.fastmask.domain.repository.DefaultPrefixSetting by FakeDefaultPrefixSetting() {
+    override suspend fun currentDefaultPrefix(): String {
+        onReadEntered()
+        release()
+        return prefixProvider()
+    }
 }
 
 /** Blocks the first [currentSnapshot] call until [releaseSnapshot] completes to test mutex-contention races. */
