@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.app.RemoteInput
 import androidx.test.core.app.ApplicationProvider
@@ -50,6 +51,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowToast
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -798,6 +800,91 @@ class QuickMaskLabelingTest {
         assertNull(shadowNm.getNotification(QuickMaskSlot.CREATING.notificationId))
         assertNull(shadowNm.getNotification(QuickMaskSlot.FAILURE.notificationId))
         assertNull(shadowNm.getNotification(QuickMaskSlot.UNDO_RESULT.notificationId))
+    }
+
+    @Test
+    fun `showCreated falls back to Toast, skips nonce issuance, and untracks when POST_NOTIFICATIONS is denied`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        ShadowToast.reset()
+        val notificationManager = context.getSystemService(NotificationManager::class.java)
+        val shadowNm = shadowOf(notificationManager)
+        val nonceStore = mockk<QuickMaskNonceStore>(relaxed = true)
+        val notifier = QuickMaskNotifier(
+            context = context,
+            nonceStore = nonceStore,
+            processNonce = "proc-denied",
+        )
+
+        assertFalse(notifier.showCreated(id = "mask-copied", copied = true, accountGeneration = 5L))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(
+            context.getString(R.string.quick_mask_created_body),
+            ShadowToast.getTextOfLatestToast(),
+        )
+        assertNull(shadowNm.getNotification(createdNotificationId("mask-copied")))
+        assertFalse(
+            "failed showCreated must untrack notification ownership",
+            notifier.cancelCreatedIfOwned("mask-copied", accountGeneration = 5L, processNonce = "proc-denied"),
+        )
+
+        ShadowToast.reset()
+        assertFalse(notifier.showCreated(id = "mask-not-copied", copied = false, accountGeneration = 5L))
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(
+            context.getString(R.string.quick_mask_created_title),
+            ShadowToast.getTextOfLatestToast(),
+        )
+        assertNull(shadowNm.getNotification(createdNotificationId("mask-not-copied")))
+        assertFalse(
+            "failed showCreated (copied=false) must untrack notification ownership",
+            notifier.cancelCreatedIfOwned("mask-not-copied", accountGeneration = 5L, processNonce = "proc-denied"),
+        )
+
+        verify(exactly = 0) { nonceStore.issue() }
+    }
+
+    @Test
+    fun `showLabelResult falls back to Toast, skips nonce issuance, and untracks when POST_NOTIFICATIONS is denied`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        shadowOf(app).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val notificationManager = context.getSystemService(NotificationManager::class.java)
+        val shadowNm = shadowOf(notificationManager)
+        val nonceStore = mockk<QuickMaskNonceStore>(relaxed = true)
+        val notifier = QuickMaskNotifier(
+            context = context,
+            nonceStore = nonceStore,
+            processNonce = "proc-denied",
+        )
+
+        val cases = listOf(
+            LabelOutcome.SAVED to R.string.quick_mask_label_saved_body,
+            LabelOutcome.FAILED to R.string.quick_mask_label_failed,
+            LabelOutcome.UNCONFIRMED to R.string.quick_mask_label_unconfirmed,
+        )
+
+        for ((outcome, expectedToastRes) in cases) {
+            val maskId = "mask-label-${outcome.name}"
+            ShadowToast.reset()
+            notifier.showLabelResult(
+                id = maskId,
+                outcome = outcome,
+                copied = true,
+                accountGeneration = 5L,
+            )
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(
+                context.getString(expectedToastRes),
+                ShadowToast.getTextOfLatestToast(),
+            )
+            assertNull(shadowNm.getNotification(createdNotificationId(maskId)))
+            assertFalse(
+                "failed showLabelResult($outcome) must untrack notification ownership",
+                notifier.cancelCreatedIfOwned(maskId, accountGeneration = 5L, processNonce = "proc-denied"),
+            )
+        }
+
+        verify(exactly = 0) { nonceStore.issue() }
     }
 
     @Test
