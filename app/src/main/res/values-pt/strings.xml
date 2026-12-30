@@ -430,4 +430,7 @@
     <string name="login_pending_share_domain">Entre para criar uma máscara para %1$s</string>
     <string name="login_pending_share_generic">Entre para continuar com o item compartilhado</string>
     <string name="login_pending_share_dismiss">Dispensar</string>
+    <string name="email_detail_disable_dialog_title">Desativar máscara?</string>
+    <string name="email_detail_disable_dialog_message">Os e-mails enviados para este endereço serão interrompidos até que você a reative.</string>
+    <string name="email_detail_disable_confirm">Desativar</string>
 </resources>

@@ -427,4 +427,7 @@
     <string name="login_pending_share_domain">Log in om een masker voor %1$s aan te maken</string>
     <string name="login_pending_share_generic">Log in om verder te gaan met het gedeelde item</string>
     <string name="login_pending_share_dismiss">Sluiten</string>
+    <string name="email_detail_disable_dialog_title">Masker uitschakelen?</string>
+    <string name="email_detail_disable_dialog_message">E-mail naar dit adres wordt gestopt totdat je het weer inschakelt.</string>
+    <string name="email_detail_disable_confirm">Uitschakelen</string>
 </resources>

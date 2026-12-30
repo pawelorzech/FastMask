@@ -54,4 +54,6 @@
     <string name="theme_mode_system">Sistem varsayılanı</string>
     <string name="theme_mode_light">Açık</string>
     <string name="theme_mode_dark">Koyu</string>
+    <string name="settings_confirm_disable">Kapatmadan önce onayla</string>
+    <string name="settings_confirm_disable_description">Ayrıntılardan bir maskeyi devre dışı bırakmadan önce sor</string>
 </resources>

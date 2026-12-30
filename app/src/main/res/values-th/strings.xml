@@ -414,4 +414,7 @@
     <string name="login_pending_share_domain">ลงชื่อเข้าใช้เพื่อสร้างมาสก์สำหรับ %1$s</string>
     <string name="login_pending_share_generic">ลงชื่อเข้าใช้เพื่อดำเนินการต่อกับรายการที่แชร์</string>
     <string name="login_pending_share_dismiss">ปิด</string>
+    <string name="email_detail_disable_dialog_title">ปิดมาสก์หรือไม่?</string>
+    <string name="email_detail_disable_dialog_message">อีเมลที่ส่งมายังที่อยู่นี้จะหยุดลงจนกว่าคุณจะเปิดใช้งานอีกครั้ง</string>
+    <string name="email_detail_disable_confirm">ปิด</string>
 </resources>

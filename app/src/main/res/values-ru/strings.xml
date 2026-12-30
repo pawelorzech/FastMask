@@ -453,4 +453,7 @@
     <string name="login_pending_share_domain">Войдите, чтобы создать маску для %1$s</string>
     <string name="login_pending_share_generic">Войдите, чтобы продолжить с отправленным элементом</string>
     <string name="login_pending_share_dismiss">Скрыть</string>
+    <string name="email_detail_disable_dialog_title">Отключить маску?</string>
+    <string name="email_detail_disable_dialog_message">Письма на этот адрес перестанут приходить, пока вы не включите её снова.</string>
+    <string name="email_detail_disable_confirm">Отключить</string>
 </resources>

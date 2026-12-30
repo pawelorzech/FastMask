@@ -54,4 +54,6 @@
     <string name="theme_mode_system">الافتراضي للنظام</string>
     <string name="theme_mode_light">فاتح</string>
     <string name="theme_mode_dark">داكن</string>
+    <string name="settings_confirm_disable">التأكيد قبل الإيقاف</string>
+    <string name="settings_confirm_disable_description">اطلب التأكيد قبل تعطيل القناع من تفاصيله</string>
 </resources>

@@ -25,10 +25,10 @@ internal data class SettingsBackupPayload(
         /**
          * Number of portable preference fields carried by [SettingsBackupPreferences]:
          * accent, theme mode, sort field, sort direction, row tap action,
-         * swipe start-to-end, swipe end-to-start, widget show-addresses,
-         * watch check interval, and app language.
+         * swipe start-to-end, swipe end-to-start, confirm before disable,
+         * widget show-addresses, watch check interval, and app language.
          */
-        const val PORTABLE_PREFERENCES_COUNT = 10
+        const val PORTABLE_PREFERENCES_COUNT = 11
     }
 }
 
@@ -41,6 +41,7 @@ internal data class SettingsBackupPreferences(
     @SerialName("row_tap_action") val rowTapAction: String? = null,
     @SerialName("swipe_start_to_end") val swipeStartToEnd: String,
     @SerialName("swipe_end_to_start") val swipeEndToStart: String,
+    @SerialName("confirm_before_disable") val confirmBeforeDisable: Boolean? = null,
     @SerialName("widget_show_addresses") val widgetShowAddresses: Boolean,
     @SerialName("watch_check_interval") val watchCheckInterval: String,
     @SerialName("language_code") val languageCode: String? = null,

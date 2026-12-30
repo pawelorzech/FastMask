@@ -77,6 +77,7 @@ class SettingsLifecycleUiTest {
             notificationStatusProvider = FakeNotificationStatusProvider(),
             widgetSetting = FakeWidgetSetting(),
             swipeActionSetting = FakeSwipeActionSetting(),
+            confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(),
             watchSettings = com.fastmask.testutil.FakeWatchSettings(),
             watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
             watchedMaskSyncScheduler = com.fastmask.testutil.FakeWatchedMaskSyncScheduler(),

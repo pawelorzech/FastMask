@@ -39,6 +39,7 @@ class DetailSelectionTest {
             pinnedMasksRepository = FakePinnedMasksRepository(),
             watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
             watchSettings = com.fastmask.testutil.FakeWatchSettings(),
+            confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(),
             sessionRepository = com.fastmask.testutil.FakeSessionRepository(initial = com.fastmask.domain.model.Session.ACCOUNT),
             notificationPromptSetting = com.fastmask.testutil.FakeNotificationPromptSetting(),
             notificationStatusProvider = com.fastmask.testutil.FakeNotificationStatusProvider(),

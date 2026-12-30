@@ -54,4 +54,6 @@
     <string name="theme_mode_system">Systemowy</string>
     <string name="theme_mode_light">Jasny</string>
     <string name="theme_mode_dark">Ciemny</string>
+    <string name="settings_confirm_disable">Potwierdź przed wyłączeniem</string>
+    <string name="settings_confirm_disable_description">Pytaj przed wyłączeniem maski w jej szczegółach</string>
 </resources>

@@ -427,4 +427,7 @@
     <string name="login_pending_share_domain">%1$s-এর জন্য মাস্ক তৈরি করতে সাইন ইন করুন</string>
     <string name="login_pending_share_generic">আপনার শেয়ার করা আইটেম নিয়ে এগোতে সাইন ইন করুন</string>
     <string name="login_pending_share_dismiss">বাতিল করুন</string>
+    <string name="email_detail_disable_dialog_title">মাস্ক বন্ধ করবেন?</string>
+    <string name="email_detail_disable_dialog_message">আপনি আবার চালু না করা পর্যন্ত এই ঠিকানায় মেইল আসা বন্ধ থাকবে।</string>
+    <string name="email_detail_disable_confirm">বন্ধ করুন</string>
 </resources>

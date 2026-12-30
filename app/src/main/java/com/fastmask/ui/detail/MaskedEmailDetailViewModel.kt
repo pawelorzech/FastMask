@@ -15,6 +15,7 @@ import com.fastmask.domain.model.MaskedEmailMetadata
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.model.WatchInterval
+import com.fastmask.domain.repository.ConfirmDisableSetting
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.NotificationStatus
@@ -56,6 +57,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
     private val pinnedMasksRepository: PinnedMasksRepository,
     private val watchedMasksRepository: WatchedMasksRepository,
     private val watchSettings: WatchSettings,
+    private val confirmDisableSetting: ConfirmDisableSetting,
     private val sessionRepository: SessionRepository,
     private val notificationPromptSetting: NotificationPromptSetting,
     private val notificationStatusProvider: NotificationStatusProvider,
@@ -67,6 +69,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
     // Bumped on every switch of the shown mask. A response is applied only if it was requested
     // under the current generation, so A -> B -> A cannot apply the first, older A response.
     private var generation = 0
+    private var nextDisableConfirmationId = 0L
 
     private var lastFailedOperation: FailedOperation? = null
     private val inFlightOldMaskUpdates = mutableSetOf<String>()
@@ -106,7 +109,20 @@ class MaskedEmailDetailViewModel @Inject constructor(
         viewModelScope.launch {
             sessionRepository.session.collect { session ->
                 val isDemo = session.isDemo
-                _uiState.update { if (it.isDemo == isDemo) it else it.copy(isDemo = isDemo) }
+                val accountGen = sessionRepository.accountGeneration
+                _uiState.update { state ->
+                    val staleDisable = state.pendingDisableConfirmation?.let {
+                        it.accountGeneration != accountGen
+                    } == true
+                    if (state.isDemo == isDemo && !staleDisable) {
+                        state
+                    } else {
+                        state.copy(
+                            isDemo = isDemo,
+                            pendingDisableConfirmation = if (staleDisable) null else state.pendingDisableConfirmation,
+                        )
+                    }
+                }
             }
         }
         viewModelScope.launch {
@@ -136,6 +152,13 @@ class MaskedEmailDetailViewModel @Inject constructor(
         viewModelScope.launch {
             watchSettings.checkInterval.collect { interval ->
                 _uiState.update { if (it.watchInterval == interval) it else it.copy(watchInterval = interval) }
+            }
+        }
+        viewModelScope.launch {
+            confirmDisableSetting.confirmBeforeDisable.collect { confirm ->
+                _uiState.update {
+                    if (it.confirmBeforeDisable == confirm) it else it.copy(confirmBeforeDisable = confirm)
+                }
             }
         }
     }
@@ -226,6 +249,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
             canPostWatchAlerts = notificationStatus.canPostWatchAlerts,
             watchChannelMuted = notificationStatus.watchChannelMuted,
             watchInterval = previous.watchInterval,
+            confirmBeforeDisable = previous.confirmBeforeDisable,
             // Reopening the same mask after a failed load emits no new id, so nothing would restore these.
             isPinned = sameMask && previous.isPinned,
             isWatched = sameMask && previous.isWatched,
@@ -372,6 +396,9 @@ class MaskedEmailDetailViewModel @Inject constructor(
                 isLoading = false,
                 updateOperation = if (request.completesUpdate) null else it.updateOperation,
                 email = email,
+                pendingDisableConfirmation = it.pendingDisableConfirmation?.takeIf { pending ->
+                    pending.emailId == email.id && email.state.isActive
+                },
                 editedDescription = refreshedField(
                     it.editedDescription,
                     it.email?.description,
@@ -563,6 +590,71 @@ class MaskedEmailDetailViewModel @Inject constructor(
 
     fun disable() = updateState(EmailState.DISABLED)
 
+    /**
+     * Initiates disabling the currently shown mask. Only skips the confirmation dialog once the
+     * user's preference has loaded and is explicitly `false`; while unknown (`null`) or `true`,
+     * opens a confirmation request bound to the exact mask and account generation.
+     */
+    fun requestDisable() {
+        val targetId = currentEmailId
+        val state = _uiState.value
+        val email = state.email ?: return
+        if (
+            targetId.isEmpty() ||
+            email.id != targetId ||
+            state.isUpdating ||
+            state.isDeleting ||
+            state.isDestroying ||
+            state.isRotating
+        ) {
+            return
+        }
+        if (state.confirmBeforeDisable != false && email.state.isActive) {
+            val request = PendingDisableConfirmation(
+                requestId = ++nextDisableConfirmationId,
+                emailId = targetId,
+                generation = generation,
+                accountGeneration = sessionRepository.accountGeneration,
+            )
+            _uiState.update { it.copy(pendingDisableConfirmation = request) }
+        } else {
+            disable()
+        }
+    }
+
+    fun confirmDisable(request: PendingDisableConfirmation) {
+        val state = _uiState.value
+        if (state.pendingDisableConfirmation != request) return
+        _uiState.update {
+            if (it.pendingDisableConfirmation == request) {
+                it.copy(pendingDisableConfirmation = null)
+            } else {
+                it
+            }
+        }
+        if (
+            request.emailId.isEmpty() ||
+            request.emailId != currentEmailId ||
+            request.generation != generation ||
+            request.accountGeneration != sessionRepository.accountGeneration ||
+            state.email?.id != request.emailId ||
+            !state.email.state.isActive
+        ) {
+            return
+        }
+        updateState(EmailState.DISABLED)
+    }
+
+    fun dismissDisableConfirmation(request: PendingDisableConfirmation) {
+        _uiState.update {
+            if (it.pendingDisableConfirmation == request) {
+                it.copy(pendingDisableConfirmation = null)
+            } else {
+                it
+            }
+        }
+    }
+
     private fun updateState(newState: EmailState) = runUpdate(
         operation = MaskedEmailDetailUpdate.TOGGLE_STATE,
         params = UpdateMaskedEmailParams(state = newState),
@@ -599,7 +691,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
         val requestGeneration = generation
         val accountGeneration = sessionRepository.accountGeneration
         lastFailedOperation = null
-        _uiState.update { it.copy(updateOperation = operation, error = null) }
+        _uiState.update { it.copy(updateOperation = operation, error = null, pendingDisableConfirmation = null) }
         viewModelScope.launch {
             maskedEmailRepository.updateMaskedEmail(targetId, params, expectedGeneration = accountGeneration).fold(
                 onSuccess = { updated ->
@@ -692,7 +784,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
         // turn "was DISABLED" into whatever the screen shows afterwards.
         val previousState = _uiState.value.email?.state ?: EmailState.ENABLED
         lastFailedOperation = null
-        _uiState.update { it.copy(isDeleting = true, error = null) }
+        _uiState.update { it.copy(isDeleting = true, error = null, pendingDisableConfirmation = null) }
         viewModelScope.launch {
             maskedEmailRepository.archiveMaskedEmail(targetId).fold(
                 onSuccess = {
@@ -771,7 +863,7 @@ class MaskedEmailDetailViewModel @Inject constructor(
         val requestGeneration = generation
         val accountGeneration = sessionRepository.accountGeneration
         lastFailedOperation = null
-        _uiState.update { it.copy(isDestroying = true, error = null) }
+        _uiState.update { it.copy(isDestroying = true, error = null, pendingDisableConfirmation = null) }
         viewModelScope.launch {
             maskedEmailRepository.destroyMaskedEmail(
                 id = targetId,
@@ -1124,6 +1216,8 @@ data class MaskedEmailDetailUiState(
     val canPostWatchAlerts: Boolean = true,
     val watchChannelMuted: Boolean = false,
     val watchInterval: WatchInterval = WatchInterval.DEFAULT,
+    val confirmBeforeDisable: Boolean? = null,
+    val pendingDisableConfirmation: PendingDisableConfirmation? = null,
     val pendingNotificationRationale: WatchNotificationRationaleAction? = null,
     val email: MaskedEmail? = null,
     val editedDescription: String = "",
@@ -1156,6 +1250,13 @@ data class MaskedEmailDetailUiState(
             return params.takeIf { it.description != null || it.forDomain != null || it.url != null }
         }
 }
+
+data class PendingDisableConfirmation(
+    val requestId: Long,
+    val emailId: String,
+    val generation: Int,
+    val accountGeneration: Long,
+)
 
 enum class MaskedEmailDetailUpdate {
     TOGGLE_STATE,

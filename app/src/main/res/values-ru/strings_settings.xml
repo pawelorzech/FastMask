@@ -54,4 +54,6 @@
     <string name="theme_mode_system">Системный по умолчанию</string>
     <string name="theme_mode_light">Светлая</string>
     <string name="theme_mode_dark">Тёмная</string>
+    <string name="settings_confirm_disable">Подтверждать перед отключением</string>
+    <string name="settings_confirm_disable_description">Спрашивать перед отключением маски в её деталях</string>
 </resources>

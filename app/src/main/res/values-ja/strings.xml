@@ -414,4 +414,7 @@
     <string name="login_pending_share_domain">サインインして %1$s のマスクを作成</string>
     <string name="login_pending_share_generic">サインインして共有された項目を続行</string>
     <string name="login_pending_share_dismiss">閉じる</string>
+    <string name="email_detail_disable_dialog_title">マスクをオフにしますか？</string>
+    <string name="email_detail_disable_dialog_message">再びオンにするまで、このアドレス宛てのメールは停止します。</string>
+    <string name="email_detail_disable_confirm">オフにする</string>
 </resources>

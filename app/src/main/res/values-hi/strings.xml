@@ -427,4 +427,7 @@
     <string name="login_pending_share_domain">%1$s के लिए मास्क बनाने के लिए साइन इन करें</string>
     <string name="login_pending_share_generic">अपने शेयर किए गए आइटम के साथ आगे बढ़ने के लिए साइन इन करें</string>
     <string name="login_pending_share_dismiss">हटाएँ</string>
+    <string name="email_detail_disable_dialog_title">मास्क बंद करें?</string>
+    <string name="email_detail_disable_dialog_message">जब तक आप इसे वापस चालू नहीं करते, इस पते पर मेल आना बंद हो जाएगा।</string>
+    <string name="email_detail_disable_confirm">बंद करें</string>
 </resources>

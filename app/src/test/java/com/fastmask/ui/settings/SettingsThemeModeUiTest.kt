@@ -79,6 +79,7 @@ class SettingsThemeModeUiTest {
             notificationStatusProvider = FakeNotificationStatusProvider(),
             widgetSetting = FakeWidgetSetting(),
             swipeActionSetting = FakeSwipeActionSetting(),
+            confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(),
             watchSettings = FakeWatchSettings(),
             watchedMasksRepository = FakeWatchedMasksRepository(),
             watchedMaskSyncScheduler = FakeWatchedMaskSyncScheduler(),
