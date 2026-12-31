@@ -10,16 +10,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -600,7 +590,7 @@ internal fun MaskedEmailDetailContent(
     )
     val titleLiftOffsetPx = with(LocalDensity.current) { 8.dp.toPx() }
     val titleLiftPx by animateFloatAsState(
-        targetValue = if (titleVisible) 0f else titleLiftOffsetPx,
+        targetValue = if (titleVisible || motion.reducedMotion) 0f else titleLiftOffsetPx,
         animationSpec = motion.defaultSpatial,
         label = "titleLift",
     )
@@ -674,8 +664,8 @@ internal fun MaskedEmailDetailContent(
                     if (email != null) {
                         AnimatedVisibility(
                             visible = isNotDeleted,
-                            enter = fadeIn(motion.defaultEffects) + expandHorizontally(motion.defaultSpatialSize),
-                            exit = fadeOut(motion.fastEffects) + shrinkHorizontally(motion.fastSpatialSize),
+                            enter = motion.horizontalVisibility.enter,
+                            exit = motion.horizontalVisibility.exit,
                         ) {
                             val pinLabel = stringResource(
                                 if (uiState.isPinned) R.string.action_unpin else R.string.action_pin,
@@ -785,11 +775,7 @@ internal fun MaskedEmailDetailContent(
             AnimatedContent(
                 targetState = loadMode,
                 transitionSpec = {
-                    (fadeIn(motion.defaultEffects) +
-                        slideInVertically(motion.defaultSpatialOffset) { it / 16 } +
-                        scaleIn(motion.defaultSpatial, initialScale = 0.96f)) togetherWith
-                        (fadeOut(motion.fastEffects) +
-                            scaleOut(motion.fastSpatial, targetScale = 0.96f))
+                    motion.transitions.screenSwapTransform()
                 },
                 label = "detailLoadState",
                 modifier = Modifier.fillMaxSize(),
@@ -1013,8 +999,8 @@ private fun DetailBody(
             )
             AnimatedVisibility(
                 visible = isNotDeleted && uiState.isWatched && !uiState.isDemo,
-                enter = fadeIn(motion.fastEffects) + expandVertically(motion.fastSpatialSize),
-                exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+                enter = motion.fastVerticalVisibility.enter,
+                exit = motion.fastVerticalVisibility.exit,
             ) {
                 when {
                     !uiState.canPostWatchAlerts -> {
@@ -1061,8 +1047,8 @@ private fun DetailBody(
         if (uiState.error != null) lastInlineError = uiState.error
         AnimatedVisibility(
             visible = uiState.error != null,
-            enter = fadeIn(motion.defaultEffects) + expandVertically(motion.defaultSpatialSize),
-            exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+            enter = motion.verticalVisibility.enter,
+            exit = motion.verticalVisibility.exit,
         ) {
             lastInlineError?.let { error ->
                 InlineErrorBanner(
@@ -1082,8 +1068,8 @@ private fun DetailBody(
 
         AnimatedVisibility(
             visible = uiState.hasChanges || saving,
-            enter = fadeIn(motion.defaultEffects) + expandVertically(motion.defaultSpatialSize),
-            exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+            enter = motion.verticalVisibility.enter,
+            exit = motion.verticalVisibility.exit,
         ) {
             EditActions(
                 saving = saving,
@@ -1102,8 +1088,8 @@ private fun DetailBody(
 
         AnimatedVisibility(
             visible = isNotDeleted,
-            enter = fadeIn(motion.defaultEffects) + expandVertically(motion.defaultSpatialSize),
-            exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+            enter = motion.verticalVisibility.enter,
+            exit = motion.verticalVisibility.exit,
         ) {
             ArchiveButton(
                 deleting = uiState.isDeleting,
@@ -1118,8 +1104,8 @@ private fun DetailBody(
         val showArchivedWithMailCaption = email.state == EmailState.DELETED && email.lastMessageAt != null
         AnimatedVisibility(
             visible = showDeletePermanently,
-            enter = fadeIn(motion.defaultEffects) + expandVertically(motion.defaultSpatialSize),
-            exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+            enter = motion.verticalVisibility.enter,
+            exit = motion.verticalVisibility.exit,
         ) {
             DeletePermanentlyButton(
                 destroying = uiState.isDestroying,
@@ -1134,8 +1120,8 @@ private fun DetailBody(
         }
         AnimatedVisibility(
             visible = showDeletePermanently && isOffline,
-            enter = fadeIn(motion.fastEffects) + expandVertically(motion.fastSpatialSize),
-            exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+            enter = motion.fastVerticalVisibility.enter,
+            exit = motion.fastVerticalVisibility.exit,
         ) {
             Text(
                 text = stringResource(R.string.email_detail_destroy_offline_caption),
@@ -1151,8 +1137,8 @@ private fun DetailBody(
         }
         AnimatedVisibility(
             visible = showArchivedWithMailCaption,
-            enter = fadeIn(motion.defaultEffects) + expandVertically(motion.defaultSpatialSize),
-            exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+            enter = motion.verticalVisibility.enter,
+            exit = motion.verticalVisibility.exit,
         ) {
             Text(
                 text = stringResource(R.string.email_detail_destroy_archived_has_mail_caption),

@@ -25,6 +25,8 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
+import com.fastmask.LockDisplayState
+import com.fastmask.lockGateTransitionSpec
 import com.fastmask.ui.theme.FastMaskTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -256,5 +258,117 @@ class MotionReducedUiTest {
         assertNull(reducedCrossfade.sizeTransform)
         assertEquals(EnterTransition.None, verticalTransitions?.enter)
         assertEquals(ExitTransition.None, verticalTransitions?.exit)
+    }
+
+    @Test
+    fun expressiveTransitionMotionAndVisibilityFactoriesGateOnLocalReducedMotion() {
+        var reduced by mutableStateOf(false)
+        var transitionMotion: ExpressiveTransitionMotion? = null
+        var fastVertical: ExpressiveVerticalVisibilityTransitions? = null
+        var horizontal: ExpressiveHorizontalVisibilityTransitions? = null
+
+        composeRule.setContent {
+            FastMaskTheme {
+                CompositionLocalProvider(LocalReducedMotion provides reduced) {
+                    transitionMotion = rememberExpressiveTransitionMotion()
+                    fastVertical = rememberExpressiveFastVerticalVisibilityTransitions()
+                    horizontal = rememberExpressiveHorizontalVisibilityTransitions()
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        // Motion enabled: transitions animate with M3 Expressive specs.
+        val animated = transitionMotion!!
+        assertFalse(animated.reducedMotion)
+
+        val animatedScreenSwap = animated.screenSwapTransform()
+        assertNotEquals(EnterTransition.None, animatedScreenSwap.targetContentEnter)
+        assertNotEquals(ExitTransition.None, animatedScreenSwap.initialContentExit)
+
+        val animatedPaneSwap = animated.paneSwapTransform()
+        assertNotEquals(EnterTransition.None, animatedPaneSwap.targetContentEnter)
+        assertNotEquals(ExitTransition.None, animatedPaneSwap.initialContentExit)
+        assertNull(animatedPaneSwap.sizeTransform)
+
+        val animatedBarSwitch = animated.verticalBarSwitchTransform(enterFromTop = true)
+        assertNotEquals(EnterTransition.None, animatedBarSwitch.targetContentEnter)
+        assertNotEquals(ExitTransition.None, animatedBarSwitch.initialContentExit)
+        assertNotNull(animatedBarSwitch.sizeTransform)
+
+        val animatedScaleFade = animated.scaleFadeTransform(initialScale = 0.5f, targetScale = 0.5f)
+        assertNotEquals(EnterTransition.None, animatedScaleFade.targetContentEnter)
+        assertNotEquals(ExitTransition.None, animatedScaleFade.initialContentExit)
+
+        assertNotEquals(EnterTransition.None, fastVertical!!.enter)
+        assertNotEquals(ExitTransition.None, fastVertical!!.exit)
+        assertNotEquals(EnterTransition.None, horizontal!!.enter)
+        assertNotEquals(ExitTransition.None, horizontal!!.exit)
+
+        // Lock gate: unlock animates when motion enabled, while relock/checking stays instant.
+        val animatedUnlock = lockGateTransitionSpec(
+            initialState = LockDisplayState.LOCKED,
+            targetState = LockDisplayState.UNLOCKED,
+            transitionMotion = animated,
+        )
+        assertNotEquals(EnterTransition.None, animatedUnlock.targetContentEnter)
+        assertNotEquals(ExitTransition.None, animatedUnlock.initialContentExit)
+        assertEquals(-1f, animatedUnlock.targetContentZIndex, 0f)
+        assertNull(animatedUnlock.sizeTransform)
+
+        val animatedRelock = lockGateTransitionSpec(
+            initialState = LockDisplayState.UNLOCKED,
+            targetState = LockDisplayState.LOCKED,
+            transitionMotion = animated,
+        )
+        assertEquals(EnterTransition.None, animatedRelock.targetContentEnter)
+        assertEquals(ExitTransition.None, animatedRelock.initialContentExit)
+        assertEquals(1f, animatedRelock.targetContentZIndex, 0f)
+        assertNull(animatedRelock.sizeTransform)
+
+        // Reduced motion enabled: all factories snap with None enter/exit and null sizeTransform.
+        composeRule.runOnIdle { reduced = true }
+        composeRule.waitForIdle()
+
+        val instant = transitionMotion!!
+        assertTrue(instant.reducedMotion)
+
+        listOf(
+            instant.screenSwapTransform(),
+            instant.paneSwapTransform(),
+            instant.verticalBarSwitchTransform(enterFromTop = true),
+            instant.verticalBarSwitchTransform(enterFromTop = false),
+            instant.scaleFadeTransform(initialScale = 0.5f, targetScale = 0.5f),
+            instant.scaleFadeTransform(initialScale = 0.92f, useExpressiveSizeSpec = true),
+        ).forEach { transform ->
+            assertEquals(EnterTransition.None, transform.targetContentEnter)
+            assertEquals(ExitTransition.None, transform.initialContentExit)
+            assertNull(transform.sizeTransform)
+        }
+
+        assertEquals(EnterTransition.None, fastVertical!!.enter)
+        assertEquals(ExitTransition.None, fastVertical!!.exit)
+        assertEquals(EnterTransition.None, horizontal!!.enter)
+        assertEquals(ExitTransition.None, horizontal!!.exit)
+
+        val reducedUnlock = lockGateTransitionSpec(
+            initialState = LockDisplayState.LOCKED,
+            targetState = LockDisplayState.UNLOCKED,
+            transitionMotion = instant,
+        )
+        assertEquals(EnterTransition.None, reducedUnlock.targetContentEnter)
+        assertEquals(ExitTransition.None, reducedUnlock.initialContentExit)
+        assertEquals(-1f, reducedUnlock.targetContentZIndex, 0f)
+        assertNull(reducedUnlock.sizeTransform)
+
+        val reducedChecking = lockGateTransitionSpec(
+            initialState = LockDisplayState.UNLOCKED,
+            targetState = LockDisplayState.CHECKING,
+            transitionMotion = instant,
+        )
+        assertEquals(EnterTransition.None, reducedChecking.targetContentEnter)
+        assertEquals(ExitTransition.None, reducedChecking.initialContentExit)
+        assertEquals(1f, reducedChecking.targetContentZIndex, 0f)
+        assertNull(reducedChecking.sizeTransform)
     }
 }

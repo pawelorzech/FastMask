@@ -30,6 +30,7 @@ import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.fastmask.ui.components.expressive.LocalReducedMotion
 import com.fastmask.ui.theme.LocalDarkTheme
 
 internal fun NavGraphBuilder.screen(
@@ -64,34 +65,37 @@ internal fun NavGraphBuilder.screen(
 }
 
 @Composable
-private fun AnimatedContentScope.ScreenTransitionLayer(
+internal fun AnimatedContentScope.ScreenTransitionLayer(
     entryId: String,
     layerRole: (String) -> TransitionLayerRole,
     content: @Composable () -> Unit,
 ) {
-    val dark = LocalDarkTheme.current
-    val maxScrim = if (dark) 0.28f else 0.12f
-    val outlineColor = MaterialTheme.colorScheme.outlineVariant
-    val progressSpec = remember {
-        spring<Float>(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = 380f,
-        )
-    }
-    val density = LocalDensity.current
-    val modalCornerPx = with(density) { 24.dp.toPx() }
-    val shadowSpanPx = with(density) { 12.dp.toPx() }
-    val borderPx = with(density) { 1.dp.toPx() }
+    val reducedMotion = LocalReducedMotion.current
+    val layerModifier = if (reducedMotion) {
+        Modifier.fillMaxSize()
+    } else {
+        val dark = LocalDarkTheme.current
+        val maxScrim = if (dark) 0.28f else 0.12f
+        val outlineColor = MaterialTheme.colorScheme.outlineVariant
+        val progressSpec = remember {
+            spring<Float>(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = 380f,
+            )
+        }
+        val density = LocalDensity.current
+        val modalCornerPx = with(density) { 24.dp.toPx() }
+        val shadowSpanPx = with(density) { 12.dp.toPx() }
+        val borderPx = with(density) { 1.dp.toPx() }
 
-    val offScreenProgress by transition.animateFloat(
-        transitionSpec = { progressSpec },
-        label = "screenLayerProgress",
-    ) { state ->
-        if (state == EnterExitState.Visible) 0f else 1f
-    }
+        val offScreenProgress by transition.animateFloat(
+            transitionSpec = { progressSpec },
+            label = "screenLayerProgress",
+        ) { state ->
+            if (state == EnterExitState.Visible) 0f else 1f
+        }
 
-    Box(
-        modifier = Modifier
+        Modifier
             .fillMaxSize()
             .graphicsLayer {
                 val role = layerRole(entryId)
@@ -165,8 +169,10 @@ private fun AnimatedContentScope.ScreenTransitionLayer(
                         }
                     }
                 }
-            },
-    ) {
+            }
+    }
+
+    Box(modifier = layerModifier) {
         content()
     }
 }
