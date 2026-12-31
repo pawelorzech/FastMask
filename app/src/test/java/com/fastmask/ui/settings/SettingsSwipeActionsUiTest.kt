@@ -3,13 +3,17 @@ package com.fastmask.ui.settings
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
 import com.fastmask.domain.model.RowTapAction
@@ -79,7 +83,7 @@ class SettingsSwipeActionsUiTest {
         )
 
     @Test
-    fun settingsDisplaysSwipeRowsAndPersistsPickerSelectionsImmediately() {
+    fun settingsDisplaysRowActionsInBottomSheetAndPersistsPickerSelectionsImmediately() {
         val swipeSetting = FakeSwipeActionSetting()
         val viewModel = createViewModel(swipeSetting)
 
@@ -94,29 +98,38 @@ class SettingsSwipeActionsUiTest {
                 )
             }
         }
+        composeRule.waitForIdle()
 
-        // Defaults are displayed under Row actions.
+        // Collapsed state: single Row actions entry under Appearance, no standalone rows on main scroll.
+        val defaultSummary = listOf(
+            string(R.string.row_action_open_details),
+            string(R.string.swipe_action_toggle_state),
+            string(R.string.swipe_action_archive),
+        ).joinToString(" · ")
         composeRule.onNodeWithText(string(R.string.settings_row_actions_section))
             .performScrollTo()
             .assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.settings_tap_mask))
-            .performScrollTo()
-            .assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.row_action_open_details))
-            .assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.settings_swipe_right))
-            .performScrollTo()
-            .assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.swipe_action_toggle_state))
-            .assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.settings_swipe_left))
-            .performScrollTo()
-            .assertIsDisplayed()
-        composeRule.onNodeWithText(string(R.string.swipe_action_archive))
-            .assertIsDisplayed()
+        composeRule.onNodeWithText(defaultSummary).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_tap_mask)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.settings_swipe_right)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.settings_swipe_left)).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.settings_confirm_disable)).assertDoesNotExist()
+
+        // Open RowActionsBottomSheet.
+        composeRule.onNodeWithText(string(R.string.settings_row_actions_section)).performClick()
+        composeRule.waitForIdle()
+
+        // Defaults are displayed inside RowActionsBottomSheet.
+        composeRule.onNodeWithText(string(R.string.settings_tap_mask)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.row_action_open_details)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_swipe_right)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.swipe_action_toggle_state)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_swipe_left)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.swipe_action_archive)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.settings_confirm_disable)).assertIsDisplayed()
 
         // Opt in Tap a mask -> Copy address.
-        composeRule.onNodeWithText(string(R.string.settings_tap_mask)).performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.settings_tap_mask)).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText(string(R.string.row_action_copy_address))
             .assertIsDisplayed()
@@ -128,7 +141,7 @@ class SettingsSwipeActionsUiTest {
         composeRule.onNodeWithText(string(R.string.row_action_copy_address)).assertIsDisplayed()
 
         // Remap Swipe right -> Copy address.
-        composeRule.onNodeWithText(string(R.string.settings_swipe_right)).performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.settings_swipe_right)).performClick()
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText(string(R.string.row_action_copy_address))[1]
             .assertIsDisplayed()
@@ -140,7 +153,7 @@ class SettingsSwipeActionsUiTest {
         composeRule.onAllNodesWithText(string(R.string.row_action_copy_address)).assertCountEquals(2)
 
         // Remap Swipe left -> Off.
-        composeRule.onNodeWithText(string(R.string.settings_swipe_left)).performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.settings_swipe_left)).performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText(string(R.string.swipe_action_none))
             .assertIsDisplayed()
@@ -153,7 +166,7 @@ class SettingsSwipeActionsUiTest {
     }
 
     @Test
-    fun confirmBeforeDisableToggleUnderRowActionsPersistsWithoutProGate() {
+    fun confirmBeforeDisableToggleInsideRowActionsSheetPersistsWithoutProGate() {
         val confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(initial = false)
         val viewModel = createViewModel(confirmDisableSetting = confirmDisableSetting)
 
@@ -170,8 +183,12 @@ class SettingsSwipeActionsUiTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText(string(R.string.settings_confirm_disable))
+        composeRule.onNodeWithText(string(R.string.settings_row_actions_section))
             .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.settings_confirm_disable))
             .assertIsDisplayed()
             .performClick()
         composeRule.waitForIdle()
@@ -179,11 +196,77 @@ class SettingsSwipeActionsUiTest {
         assertEquals(true, confirmDisableSetting.state.value)
         assertEquals(listOf(true), confirmDisableSetting.setCalls)
 
+        // Sheet remains open after toggling.
         composeRule.onNodeWithText(string(R.string.settings_confirm_disable))
+            .assertIsDisplayed()
             .performClick()
         composeRule.waitForIdle()
 
         assertEquals(false, confirmDisableSetting.state.value)
         assertEquals(listOf(true, false), confirmDisableSetting.setCalls)
+    }
+
+    @Test
+    fun rowActionsBottomSheetMirrorsSwipeDirectionsInRtl() {
+        val swipeSetting = FakeSwipeActionSetting()
+        val viewModel = createViewModel(swipeSetting)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    SettingsScreen(
+                        onNavigateBack = {},
+                        onLogout = {},
+                        onSignInFromDemo = {},
+                        onNavigateToPro = {},
+                        viewModel = viewModel,
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.settings_row_actions_section))
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
+
+        // In RTL, start-to-end is Swipe left.
+        composeRule.onNodeWithText(string(R.string.settings_swipe_left)).performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.swipe_action_none)).performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(SwipeAction.NONE, swipeSetting.startToEndState.value)
+        assertEquals(listOf(SwipeAction.NONE), swipeSetting.setStartToEndCalls)
+    }
+
+    @Test
+    fun rowActionsBottomSheetSurvivesConfigurationChange() {
+        val viewModel = createViewModel()
+        val restorationTester = StateRestorationTester(composeRule)
+
+        restorationTester.setContent {
+            FastMaskTheme {
+                SettingsScreen(
+                    onNavigateBack = {},
+                    onLogout = {},
+                    onSignInFromDemo = {},
+                    onNavigateToPro = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.settings_row_actions_section))
+            .performScrollTo()
+            .performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.settings_tap_mask)).assertIsDisplayed()
+
+        restorationTester.emulateSavedInstanceStateRestore()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(string(R.string.settings_tap_mask)).assertIsDisplayed()
     }
 }
