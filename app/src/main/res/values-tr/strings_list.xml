@@ -66,4 +66,10 @@
     <string name="list_tip_qr_title">Yüz yüze paylaşın</string>
     <string name="list_tip_qr_body">Taranabilir QR kodu veya NATO fonetik hecelemesini göstermek için maske menüsünü açın.</string>
     <string name="list_tip_qr_action">Şimdi dene</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="one">İncelenecek %d maske</item>
+        <item quantity="other">İncelenecek %d maske</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">İncele</string>
+    <string name="list_hygiene_banner_dismiss_cd">Temizlik hatırlatıcısını kapat</string>
 </resources>

@@ -66,4 +66,14 @@
     <string name="list_tip_qr_title">شارك وجهًا لوجه</string>
     <string name="list_tip_qr_body">افتح قائمة أي عنوان لعرض رمز QR قابل للمسح أو التهجئة الصوتية بنظام الناتو.</string>
     <string name="list_tip_qr_action">جرّب الآن</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="zero">%d أقنعة للمراجعة</item>
+        <item quantity="one">قناع واحد (%d) للمراجعة</item>
+        <item quantity="two">قناعان (%d) للمراجعة</item>
+        <item quantity="few">%d أقنعة للمراجعة</item>
+        <item quantity="many">%d قناعاً للمراجعة</item>
+        <item quantity="other">%d قناع للمراجعة</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">مراجعة</string>
+    <string name="list_hygiene_banner_dismiss_cd">تجاهل تذكير التنظيف</string>
 </resources>

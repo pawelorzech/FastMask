@@ -41,6 +41,7 @@ internal fun ListContentSwitcher(
     chromeActions: ListChromeActions,
     demoBanner: @Composable () -> Unit,
     workflowTipCard: @Composable () -> Unit = {},
+    hygieneBanner: @Composable () -> Unit = {},
 ) {
     val motion = MaterialTheme.motionScheme
     val enterEffects = motion.defaultEffectsSpec<Float>()
@@ -171,6 +172,7 @@ internal fun ListContentSwitcher(
                     onTutorialBounds = chromeActions.onTutorialBounds,
                     demoBanner = demoBanner,
                     workflowTipCard = workflowTipCard,
+                    hygieneBanner = hygieneBanner,
                     selectedEmailId = displayOptions.selectedEmailId,
                     inPane = displayOptions.inPane,
                     onRowLongClick = rowActions.onLongClick,

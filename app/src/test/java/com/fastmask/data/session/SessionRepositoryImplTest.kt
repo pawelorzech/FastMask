@@ -159,6 +159,17 @@ class SessionRepositoryImplTest {
             storedOnboardingOwner = owner
             storedOnboarding = base.copy(tipsDismissed = true)
         }
+        coEvery { dismissHygieneBanner(any(), any(), any()) } answers {
+            val owner = firstArg<String>()
+            val count = secondArg<Int>().coerceAtLeast(0)
+            val atMillis = thirdArg<Long>()
+            val base = if (storedOnboardingOwner == owner) storedOnboarding else AccountOnboardingState()
+            storedOnboardingOwner = owner
+            storedOnboarding = base.copy(
+                hygieneBannerDismissedCount = count,
+                hygieneBannerDismissedAtMillis = atMillis,
+            )
+        }
         coEvery { resetAccountOnboarding() } answers {
             storedOnboardingOwner = null
             storedOnboarding = AccountOnboardingState()
@@ -1436,6 +1447,54 @@ class SessionRepositoryImplTest {
         )
         assertEquals(expectedB, repository.accountOnboarding.value)
         assertEquals(expectedB, storedOnboarding)
+    }
+
+    @Test
+    fun `hygiene banner snooze persists for account and demo sessions and resets on sign-out, switch, or demo reset`() = runTest {
+        coEvery { jmapApi.getSession("token-a-1") } returns Result.success(jmapSession("acc-a"))
+        coEvery { jmapApi.getSession("token-a-2") } returns Result.success(jmapSession("acc-a"))
+        coEvery { jmapApi.getSession("token-b-1") } returns Result.success(jmapSession("acc-b"))
+        val repository = repository()
+
+        // Signed out rejects snooze writes.
+        assertEquals(Session.SIGNED_OUT, repository.current())
+        assertFalse(repository.dismissHygieneBanner(3, 1_000L, repository.accountGeneration))
+
+        // Account A saves snooze and preserves it across same-account token rotation.
+        assertTrue(repository.signIn("token-a-1").isSuccess)
+        val genA = repository.accountGeneration
+        assertTrue(repository.dismissHygieneBanner(3, 5_000L, genA))
+        assertEquals(3, repository.accountOnboarding.value.hygieneBannerDismissedCount)
+        assertEquals(5_000L, repository.accountOnboarding.value.hygieneBannerDismissedAtMillis)
+
+        assertTrue(repository.signIn("token-a-2").isSuccess)
+        assertEquals(3, repository.accountOnboarding.value.hygieneBannerDismissedCount)
+        assertEquals(5_000L, repository.accountOnboarding.value.hygieneBannerDismissedAtMillis)
+
+        // Switching to Account B resets snooze and blocks stale Account A writes.
+        assertTrue(repository.signIn("token-b-1").isSuccess)
+        assertNull(repository.accountOnboarding.value.hygieneBannerDismissedCount)
+        assertNull(repository.accountOnboarding.value.hygieneBannerDismissedAtMillis)
+        assertFalse(repository.dismissHygieneBanner(5, 9_000L, genA))
+
+        // Demo mode supports snooze, persists across restart, and resets on demo re-entry or sign-out.
+        repository.enterDemo()
+        val demoGen = repository.accountGeneration
+        assertTrue(repository.dismissHygieneBanner(2, 12_000L, demoGen))
+        assertEquals(2, repository.accountOnboarding.value.hygieneBannerDismissedCount)
+        assertEquals(12_000L, repository.accountOnboarding.value.hygieneBannerDismissedAtMillis)
+
+        val restartedDemoRepo = repository()
+        assertEquals(Session.DEMO, restartedDemoRepo.current())
+        assertEquals(2, restartedDemoRepo.accountOnboarding.value.hygieneBannerDismissedCount)
+        assertEquals(12_000L, restartedDemoRepo.accountOnboarding.value.hygieneBannerDismissedAtMillis)
+
+        restartedDemoRepo.enterDemo()
+        assertNull(restartedDemoRepo.accountOnboarding.value.hygieneBannerDismissedCount)
+        assertNull(restartedDemoRepo.accountOnboarding.value.hygieneBannerDismissedAtMillis)
+
+        restartedDemoRepo.signOut()
+        assertNull(restartedDemoRepo.accountOnboarding.value.hygieneBannerDismissedCount)
     }
 
     @Test

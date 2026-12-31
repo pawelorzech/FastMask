@@ -66,4 +66,9 @@
     <string name="list_tip_qr_title">当面分享地址</string>
     <string name="list_tip_qr_body">打开掩码菜单即可展示可扫描的二维码或北约音标拼读。</string>
     <string name="list_tip_qr_action">立即试用</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="other">%d 个掩码待检查</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">检查</string>
+    <string name="list_hygiene_banner_dismiss_cd">关闭整理提醒</string>
 </resources>

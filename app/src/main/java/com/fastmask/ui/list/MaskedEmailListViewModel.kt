@@ -401,6 +401,21 @@ class MaskedEmailListViewModel @Inject constructor(
         }
     }
 
+    fun dismissHygieneBanner() {
+        val generation = sessionRepository.accountGeneration
+        if (sessionRepository.session.value == Session.SIGNED_OUT) return
+        if (_uiState.value.accountGeneration != generation) return
+        val flaggedCount = _uiState.value.hygieneSummary.totalFlaggedCount
+        val dismissedAtMillis = clockMillis()
+        viewModelScope.launch(QuietWriteFailure) {
+            sessionRepository.dismissHygieneBanner(
+                flaggedCount = flaggedCount,
+                dismissedAtMillis = dismissedAtMillis,
+                expectedGeneration = generation,
+            )
+        }
+    }
+
     /** Undo promises the previous state: a DISABLED mask must not come back accepting mail. */
     fun restoreMask(
         id: String,
@@ -756,8 +771,10 @@ class MaskedEmailListViewModel @Inject constructor(
         if (_uiState.value.accountGeneration != generation) return
         refreshHygieneIfDue()
         if (_uiState.value.isSelectionMode) return
-        val bucket = _uiState.value.selectedHygieneBucket
-            ?: _uiState.value.hygieneReport.firstNonEmptyBucket()
+        val report = _uiState.value.hygieneReport
+        val bucket = _uiState.value.selectedHygieneBucket?.takeIf { report.countOf(it) > 0 }
+            ?: report.firstNonEmptyBucket()
+            ?: _uiState.value.selectedHygieneBucket
             ?: MaskHygieneBucket.PENDING
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE] = true
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET] = bucket.name
@@ -806,7 +823,7 @@ class MaskedEmailListViewModel @Inject constructor(
             syncAccountGenerationIfNeeded(currentGeneration)
             return
         }
-        refreshHygieneIfDue()
+        derivationPipeline.refreshMinuteEpoch()
         if (savedStateHandle.get<Boolean>(ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME) == true) {
             savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = false
             if (!_uiState.value.isSelectionMode) {

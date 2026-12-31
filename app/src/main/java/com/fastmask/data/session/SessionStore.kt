@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.fastmask.data.local.settingsDataStore
 import com.fastmask.domain.model.AccountOnboardingState
@@ -133,6 +134,20 @@ class SessionStore internal constructor(
         editAccountOnboarding(owner) { it.copy(tipsDismissed = true) }
     }
 
+    suspend fun dismissHygieneBanner(
+        owner: String,
+        flaggedCount: Int,
+        dismissedAtMillis: Long,
+    ) {
+        val clampedCount = flaggedCount.coerceAtLeast(0)
+        editAccountOnboarding(owner) {
+            it.copy(
+                hygieneBannerDismissedCount = clampedCount,
+                hygieneBannerDismissedAtMillis = dismissedAtMillis,
+            )
+        }
+    }
+
     suspend fun resetAccountOnboarding() {
         dataStore.edit { it.clearAccountOnboarding() }
     }
@@ -149,6 +164,15 @@ class SessionStore internal constructor(
             prefs[QUICK_ACCESS_PROMPT_IMPRESSIONS] = updated.quickAccessPromptImpressions.coerceAtLeast(0)
             prefs[WORKFLOW_TIP_INDEX] = updated.tipIndex.coerceAtLeast(0)
             prefs[WORKFLOW_TIPS_DISMISSED] = updated.tipsDismissed
+            val dismissedCount = updated.hygieneBannerDismissedCount
+            val dismissedAt = updated.hygieneBannerDismissedAtMillis
+            if (dismissedCount != null && dismissedAt != null) {
+                prefs[HYGIENE_BANNER_DISMISSED_COUNT] = dismissedCount.coerceAtLeast(0)
+                prefs[HYGIENE_BANNER_DISMISSED_AT_MILLIS] = dismissedAt
+            } else {
+                prefs.remove(HYGIENE_BANNER_DISMISSED_COUNT)
+                prefs.remove(HYGIENE_BANNER_DISMISSED_AT_MILLIS)
+            }
         }
     }
 
@@ -158,11 +182,16 @@ class SessionStore internal constructor(
         // show dismissed tips again. Every reset zeroes the flags and every write stamps the owner.
         val stored = this[ONBOARDING_OWNER]
         if (stored != null && stored != owner) return AccountOnboardingState()
+        val storedDismissedCount = this[HYGIENE_BANNER_DISMISSED_COUNT]?.coerceAtLeast(0)
+        val storedDismissedAt = this[HYGIENE_BANNER_DISMISSED_AT_MILLIS]
+        val hasSnoozeSnapshot = storedDismissedCount != null && storedDismissedAt != null
         return AccountOnboardingState(
             quickAccessPromptShown = this[QUICK_ACCESS_PROMPT_SHOWN] ?: false,
             tipIndex = (this[WORKFLOW_TIP_INDEX] ?: 0).coerceAtLeast(0),
             tipsDismissed = this[WORKFLOW_TIPS_DISMISSED] ?: false,
             quickAccessPromptImpressions = (this[QUICK_ACCESS_PROMPT_IMPRESSIONS] ?: 0).coerceAtLeast(0),
+            hygieneBannerDismissedCount = if (hasSnoozeSnapshot) storedDismissedCount else null,
+            hygieneBannerDismissedAtMillis = if (hasSnoozeSnapshot) storedDismissedAt else null,
         )
     }
 
@@ -172,6 +201,8 @@ class SessionStore internal constructor(
         this[QUICK_ACCESS_PROMPT_IMPRESSIONS] = 0
         this[WORKFLOW_TIP_INDEX] = 0
         this[WORKFLOW_TIPS_DISMISSED] = false
+        remove(HYGIENE_BANNER_DISMISSED_COUNT)
+        remove(HYGIENE_BANNER_DISMISSED_AT_MILLIS)
     }
 
     private companion object {
@@ -185,6 +216,8 @@ class SessionStore internal constructor(
         val QUICK_ACCESS_PROMPT_IMPRESSIONS = intPreferencesKey("quick_access_prompt_impressions")
         val WORKFLOW_TIP_INDEX = intPreferencesKey("workflow_tip_index")
         val WORKFLOW_TIPS_DISMISSED = booleanPreferencesKey("workflow_tips_dismissed")
+        val HYGIENE_BANNER_DISMISSED_COUNT = intPreferencesKey("hygiene_banner_dismissed_count")
+        val HYGIENE_BANNER_DISMISSED_AT_MILLIS = longPreferencesKey("hygiene_banner_dismissed_at_millis")
         const val DEMO = "DEMO"
         const val REAL = "REAL"
     }

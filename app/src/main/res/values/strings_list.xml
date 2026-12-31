@@ -66,4 +66,10 @@
     <string name="list_tip_qr_title">Share in person</string>
     <string name="list_tip_qr_body">Open a mask\'s menu to show a scannable QR code or NATO phonetic spelling.</string>
     <string name="list_tip_qr_action">Try now</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="one">%d mask to review</item>
+        <item quantity="other">%d masks to review</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">Review</string>
+    <string name="list_hygiene_banner_dismiss_cd">Dismiss hygiene reminder</string>
 </resources>

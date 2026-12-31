@@ -66,6 +66,7 @@ internal fun MaskList(
     onTutorialBounds: (TutorialTarget, Rect) -> Unit,
     demoBanner: @Composable () -> Unit,
     workflowTipCard: @Composable () -> Unit = {},
+    hygieneBanner: @Composable () -> Unit = {},
     selectedEmailId: String? = null,
     inPane: Boolean = false,
     onRowLongClick: ((MaskedEmail) -> Unit)? = null,
@@ -139,6 +140,7 @@ internal fun MaskList(
                     ),
                 ) {
                     workflowTipCard()
+                    hygieneBanner()
                 }
             }
             sections.forEachIndexed { sectionIndex, section ->

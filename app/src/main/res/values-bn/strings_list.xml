@@ -66,4 +66,10 @@
     <string name="list_tip_qr_title">সামনাসামনি শেয়ার করুন</string>
     <string name="list_tip_qr_body">স্ক্যানযোগ্য QR কোড বা NATO ফোনেটিক বানান দেখতে মাস্কের মেনু খুলুন।</string>
     <string name="list_tip_qr_action">এখনই দেখুন</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="one">পর্যালোচনার জন্য %dটি মাস্ক</item>
+        <item quantity="other">পর্যালোচনার জন্য %dটি মাস্ক</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">পর্যালোচনা</string>
+    <string name="list_hygiene_banner_dismiss_cd">হাইজিন অনুস্মারক বাতিল করুন</string>
 </resources>

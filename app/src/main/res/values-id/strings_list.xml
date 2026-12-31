@@ -66,4 +66,9 @@
     <string name="list_tip_qr_title">Bagikan secara langsung</string>
     <string name="list_tip_qr_body">Buka menu mask untuk menampilkan kode QR yang dapat dipindai atau ejaan fonetik NATO.</string>
     <string name="list_tip_qr_action">Coba sekarang</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="other">%d mask untuk ditinjau</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">Tinjau</string>
+    <string name="list_hygiene_banner_dismiss_cd">Tutup pengingat kebersihan</string>
 </resources>

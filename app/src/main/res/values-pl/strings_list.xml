@@ -66,4 +66,12 @@
     <string name="list_tip_qr_title">Udostępnij osobiście</string>
     <string name="list_tip_qr_body">Otwórz menu maski, aby pokazać kod QR do zeskanowania lub literowanie fonetyczne NATO.</string>
     <string name="list_tip_qr_action">Wypróbuj</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="one">%d maska do przejrzenia</item>
+        <item quantity="few">%d maski do przejrzenia</item>
+        <item quantity="many">%d masek do przejrzenia</item>
+        <item quantity="other">%d maski do przejrzenia</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">Przejrzyj</string>
+    <string name="list_hygiene_banner_dismiss_cd">Zamknij przypomnienie o higienie</string>
 </resources>

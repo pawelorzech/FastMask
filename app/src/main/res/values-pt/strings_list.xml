@@ -66,4 +66,11 @@
     <string name="list_tip_qr_title">Compartilhe pessoalmente</string>
     <string name="list_tip_qr_body">Abra o menu de uma máscara para mostrar um código QR escaneável ou a soletração fonética da OTAN.</string>
     <string name="list_tip_qr_action">Testar agora</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="one">%d máscara para revisar</item>
+        <item quantity="many">%d máscaras para revisar</item>
+        <item quantity="other">%d máscaras para revisar</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">Revisar</string>
+    <string name="list_hygiene_banner_dismiss_cd">Dispensar lembrete de higiene</string>
 </resources>

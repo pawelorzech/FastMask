@@ -66,4 +66,9 @@
     <string name="list_tip_qr_title">対面で共有する</string>
     <string name="list_tip_qr_body">マスクのメニューを開いて、スキャン可能なQRコードやNATOフォネティックコードを表示できます。</string>
     <string name="list_tip_qr_action">今すぐ試す</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="other">確認が必要なマスク %d 件</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">確認する</string>
+    <string name="list_hygiene_banner_dismiss_cd">整理のリマインダーを閉じる</string>
 </resources>

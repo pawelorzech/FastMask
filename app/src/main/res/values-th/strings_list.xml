@@ -66,4 +66,9 @@
     <string name="list_tip_qr_title">แชร์แบบต่อหน้า</string>
     <string name="list_tip_qr_body">เปิดเมนูของมาสก์เพื่อแสดงคิวอาร์โค้ดที่สแกนได้หรือการสะกดคำแบบโฟเนติก NATO</string>
     <string name="list_tip_qr_action">ลองเลย</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="other">มีมาสก์ %d รายการที่ควรตรวจสอบ</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">ตรวจสอบ</string>
+    <string name="list_hygiene_banner_dismiss_cd">ปิดการแจ้งเตือนการจัดการมาสก์</string>
 </resources>

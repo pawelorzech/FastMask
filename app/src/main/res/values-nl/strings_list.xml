@@ -66,4 +66,10 @@
     <string name="list_tip_qr_title">Deel persoonlijk</string>
     <string name="list_tip_qr_body">Open het menu van een masker om een scanbare QR-code of NAVO-spelalfabet te tonen.</string>
     <string name="list_tip_qr_action">Probeer nu</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="one">%d masker om te controleren</item>
+        <item quantity="other">%d maskers om te controleren</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">Controleren</string>
+    <string name="list_hygiene_banner_dismiss_cd">Opruimherinnering sluiten</string>
 </resources>

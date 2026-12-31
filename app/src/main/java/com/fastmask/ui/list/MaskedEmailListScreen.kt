@@ -47,13 +47,14 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.fastmask.domain.hygiene.MaskHygieneBucket
+import com.fastmask.domain.hygiene.MaskHygieneSummary
 import com.fastmask.domain.model.AccountOnboardingState
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
 import com.fastmask.quickmask.QuickMaskPostUnlockState
 import com.fastmask.ui.common.isCompactHeight
-import com.fastmask.ui.components.DemoBanner
+import com.fastmask.ui.components.DemoBannerContent
 import com.fastmask.ui.components.MaskPresentationDialog
 import com.fastmask.ui.components.ShareToFastMaskBottomSheet
 import com.fastmask.ui.routes.SettingsSectionFocus
@@ -61,6 +62,7 @@ import com.fastmask.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import java.io.Serializable
 import java.time.Instant
 
@@ -211,10 +213,16 @@ fun MaskedEmailListScreen(
     val onRefresh = remember(viewModel) { viewModel::loadMaskedEmails }
     val onTutorialBounds = remember(dialogsAndTutorial) { dialogsAndTutorial::recordTutorialBounds }
     val isDemo = session.isDemo
-    val demoBanner: @Composable () -> Unit = remember(isDemo, onSignInFromBanner) {
+    val demoBanner: @Composable () -> Unit = remember(isDemo, onSignInFromBanner, haptic) {
         {
             if (isDemo) {
-                DemoBanner(onSignInClick = onSignInFromBanner, modifier = Modifier.padding(horizontal = ListGutter))
+                DemoBannerContent(
+                    onSignInClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                        onSignInFromBanner()
+                    },
+                    modifier = Modifier.padding(horizontal = ListGutter),
+                )
             }
         }
     }
@@ -274,6 +282,54 @@ fun MaskedEmailListScreen(
             )
         }
     }
+    val hygieneBanner: @Composable () -> Unit = {
+        val nowSec by viewModel.nowSec.collectAsStateWithLifecycle()
+        val isSearching by remember(viewModel.searchQuery) {
+            viewModel.searchQuery.map { it.isNotBlank() }
+        }.collectAsStateWithLifecycle(initialValue = effectiveUiState.appliedSearchQuery.isNotBlank())
+        val nowMillis = remember(nowSec, accountOnboarding, effectiveUiState.hygieneSummary) {
+            viewModel.clockMillis()
+        }
+        val showHygieneBanner = shouldShowHygieneBanner(
+            session = session,
+            hygieneSummary = effectiveUiState.hygieneSummary,
+            accountOnboarding = accountOnboarding,
+            showWorkflowTip = showWorkflowTip,
+            isSelectionMode = effectiveUiState.isSelectionMode,
+            isSearching = isSearching || effectiveUiState.appliedSearchQuery.isNotBlank(),
+            nowMillis = nowMillis,
+        )
+        val reducedMotion = LocalReducedMotion.current
+        val motion = MaterialTheme.motionScheme
+        val expandSpatial = motion.defaultSpatialSpec<IntSize>()
+        val shrinkSpatial = motion.fastSpatialSpec<IntSize>()
+        val enterEffects = motion.defaultEffectsSpec<Float>()
+        val exitEffects = motion.fastEffectsSpec<Float>()
+        var lastDisplayedCount by remember { mutableStateOf(effectiveUiState.hygieneSummary.totalFlaggedCount) }
+        if (effectiveUiState.hygieneSummary.totalFlaggedCount > 0) {
+            lastDisplayedCount = effectiveUiState.hygieneSummary.totalFlaggedCount
+        }
+        AnimatedVisibility(
+            visible = showHygieneBanner,
+            enter = if (reducedMotion) {
+                EnterTransition.None
+            } else {
+                expandVertically(expandSpatial) + fadeIn(enterEffects)
+            },
+            exit = if (reducedMotion) {
+                ExitTransition.None
+            } else {
+                shrinkVertically(shrinkSpatial) + fadeOut(exitEffects)
+            },
+            label = "hygieneBannerVisibility",
+        ) {
+            HygieneBanner(
+                totalFlaggedCount = lastDisplayedCount.coerceAtLeast(1),
+                onReview = callbacks.onOpenHygieneSheet,
+                onDismiss = callbacks.onDismissHygieneBanner,
+            )
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -326,6 +382,7 @@ fun MaskedEmailListScreen(
             ),
             demoBanner = demoBanner,
             workflowTipCard = workflowTipCard,
+            hygieneBanner = hygieneBanner,
         )
 
         ListDialogsAndTutorial(
@@ -366,6 +423,7 @@ internal fun MaskedEmailListContent(
     chromeActions: ListChromeActions = ListChromeActions(),
     demoBanner: @Composable () -> Unit = {},
     workflowTipCard: @Composable () -> Unit = {},
+    hygieneBanner: @Composable () -> Unit = {},
 ) {
     // Phones in landscape: a large collapsing bar plus pinned search and filters
     // left ~30% of the height for the list. There the bar is the small one and
@@ -455,6 +513,7 @@ internal fun MaskedEmailListContent(
                         chromeActions = chromeActions,
                         demoBanner = demoBanner,
                         workflowTipCard = workflowTipCard,
+                        hygieneBanner = hygieneBanner,
                     )
                 }
                 if (displayOptions.isCreatingQuickMask) {
@@ -492,6 +551,33 @@ internal fun shouldShowWorkflowTip(
     !accountOnboarding.tipsDismissed &&
     !isSelectionMode
 
+internal fun shouldShowHygieneBanner(
+    session: Session,
+    hygieneSummary: MaskHygieneSummary,
+    accountOnboarding: AccountOnboardingState,
+    showWorkflowTip: Boolean,
+    isSelectionMode: Boolean,
+    isSearching: Boolean,
+    nowMillis: Long,
+): Boolean {
+    if (session == Session.SIGNED_OUT) return false
+    if (!hygieneSummary.hasFindings) return false
+    if (showWorkflowTip) return false
+    if (isSelectionMode) return false
+    if (isSearching) return false
+
+    val dismissedCount = accountOnboarding.hygieneBannerDismissedCount
+    val dismissedAtMillis = accountOnboarding.hygieneBannerDismissedAtMillis
+    if (dismissedCount != null && dismissedAtMillis != null) {
+        val hasNewFindings = hygieneSummary.totalFlaggedCount > dismissedCount
+        val cooldownElapsed = nowMillis - dismissedAtMillis >= AccountOnboardingState.HYGIENE_BANNER_COOLDOWN_MS
+        if (!hasNewFindings && !cooldownElapsed) {
+            return false
+        }
+    }
+    return true
+}
+
 /** Settle margin so the on-resume refetch does not start mid screen transition. */
 private const val RESUME_REFRESH_DELAY_MS = 250L
 
@@ -515,6 +601,7 @@ internal class AccountBoundListCallbacks(
     val onOpenHygieneMask: (MaskedEmail) -> Unit,
     val onNextWorkflowTip: () -> Unit,
     val onDismissWorkflowTips: () -> Unit,
+    val onDismissHygieneBanner: () -> Unit,
     val onDismissError: () -> Unit,
 )
 
@@ -732,6 +819,13 @@ internal fun rememberAccountBoundListCallbacks(
             }
         }
     }
+    val onDismissHygieneBanner = remember(viewModel, canDispatchAccountAction) {
+        {
+            if (canDispatchAccountAction()) {
+                viewModel.dismissHygieneBanner()
+            }
+        }
+    }
     val onDismissError = remember(viewModel, canDispatchAccountAction) {
         {
             if (canDispatchAccountAction()) {
@@ -767,6 +861,7 @@ internal fun rememberAccountBoundListCallbacks(
         onOpenHygieneMask,
         onNextWorkflowTip,
         onDismissWorkflowTips,
+        onDismissHygieneBanner,
         onDismissError,
     ) {
         AccountBoundListCallbacks(
@@ -801,6 +896,7 @@ internal fun rememberAccountBoundListCallbacks(
             onOpenHygieneMask = onOpenHygieneMask,
             onNextWorkflowTip = onNextWorkflowTip,
             onDismissWorkflowTips = onDismissWorkflowTips,
+            onDismissHygieneBanner = onDismissHygieneBanner,
             onDismissError = onDismissError,
         )
     }

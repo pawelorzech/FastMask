@@ -66,4 +66,10 @@
     <string name="list_tip_qr_title">आमने-सामने साझा करें</string>
     <string name="list_tip_qr_body">स्कैन करने योग्य QR कोड या NATO फ़ोनेटिक वर्तनी दिखाने के लिए मास्क का मेनू खोलें।</string>
     <string name="list_tip_qr_action">अभी आज़माएँ</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="one">समीक्षा के लिए %d मास्क</item>
+        <item quantity="other">समीक्षा के लिए %d मास्क</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">समीक्षा करें</string>
+    <string name="list_hygiene_banner_dismiss_cd">सफ़ाई अनुस्मारक हटाएं</string>
 </resources>

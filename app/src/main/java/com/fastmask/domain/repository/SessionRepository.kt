@@ -116,4 +116,10 @@ interface SessionRepository {
     suspend fun setWorkflowTipIndex(index: Int, expectedGeneration: Long): Boolean = false
 
     suspend fun dismissWorkflowTips(expectedGeneration: Long): Boolean = false
+
+    suspend fun dismissHygieneBanner(
+        flaggedCount: Int,
+        dismissedAtMillis: Long,
+        expectedGeneration: Long,
+    ): Boolean = false
 }

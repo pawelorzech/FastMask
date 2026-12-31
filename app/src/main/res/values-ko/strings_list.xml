@@ -66,4 +66,9 @@
     <string name="list_tip_qr_title">직접 만나서 공유하기</string>
     <string name="list_tip_qr_body">마스크 메뉴를 열어 스캔 가능한 QR 코드나 NATO 음성 표기를 표시하세요.</string>
     <string name="list_tip_qr_action">지금 사용해 보기</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="other">검토할 마스크 %d개</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">검토하기</string>
+    <string name="list_hygiene_banner_dismiss_cd">정리 알림 닫기</string>
 </resources>
