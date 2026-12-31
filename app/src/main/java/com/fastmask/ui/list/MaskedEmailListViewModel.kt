@@ -876,6 +876,9 @@ data class MaskedEmailListUiState(
     val inlineError: UiError?
         get() = error?.takeIf { emails.isNotEmpty() }
 
+    val showQueryControls: Boolean
+        get() = emails.isNotEmpty() || appliedSearchQuery.isNotBlank() || selectedFilter != EmailFilter.ALL
+
     val selectedEmails: List<MaskedEmail> by lazy(LazyThreadSafetyMode.NONE) {
         if (selectedIds.isEmpty()) emptyList() else filteredEmails.filter { it.id in selectedIds }
     }

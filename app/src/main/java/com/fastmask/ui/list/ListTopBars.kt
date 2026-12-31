@@ -237,30 +237,32 @@ private fun NormalListTopBar(
                 }
             }
         }
-        val sortTooltip = stringResource(R.string.list_sort_title)
-        val sortDescription = stringResource(
-            R.string.list_sort_action_description,
-            stringResource(uiState.sort.field.labelRes),
-            stringResource(uiState.sort.directionLabelRes()),
-        )
-        ActionTooltip(label = sortTooltip) {
-            IconButton(onClick = onOpenSortSheet) {
-                Box(modifier = Modifier.size(28.dp)) {
-                    Icon(
-                        imageVector = Icons.Filled.SwapVert,
-                        contentDescription = sortDescription,
-                        modifier = Modifier.align(Alignment.Center),
-                    )
-                    if (!uiState.sort.isDefault) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .size(8.dp)
-                                .background(
-                                    color = MaterialTheme.colorScheme.primary,
-                                    shape = CircleShape,
-                                ),
+        if (uiState.showQueryControls) {
+            val sortTooltip = stringResource(R.string.list_sort_title)
+            val sortDescription = stringResource(
+                R.string.list_sort_action_description,
+                stringResource(uiState.sort.field.labelRes),
+                stringResource(uiState.sort.directionLabelRes()),
+            )
+            ActionTooltip(label = sortTooltip) {
+                IconButton(onClick = onOpenSortSheet) {
+                    Box(modifier = Modifier.size(28.dp)) {
+                        Icon(
+                            imageVector = Icons.Filled.SwapVert,
+                            contentDescription = sortDescription,
+                            modifier = Modifier.align(Alignment.Center),
                         )
+                        if (!uiState.sort.isDefault) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(8.dp)
+                                    .background(
+                                        color = MaterialTheme.colorScheme.primary,
+                                        shape = CircleShape,
+                                    ),
+                            )
+                        }
                     }
                 }
             }

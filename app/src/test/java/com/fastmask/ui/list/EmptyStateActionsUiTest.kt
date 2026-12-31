@@ -9,8 +9,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -19,7 +22,10 @@ import com.fastmask.testutil.mask
 import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.ui.theme.FastMaskTheme
+import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,8 +39,36 @@ class EmptyStateActionsUiTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    private fun string(@StringRes id: Int): String =
-        ApplicationProvider.getApplicationContext<Context>().getString(id)
+    private fun string(@StringRes id: Int, vararg args: Any): String =
+        ApplicationProvider.getApplicationContext<Context>().getString(id, *args)
+
+    private fun defaultSortActionDescription(): String = string(
+        R.string.list_sort_action_description,
+        string(R.string.list_sort_last_activity),
+        string(R.string.list_sort_direction_newest),
+    )
+
+    private fun assertQueryControlsHidden() {
+        composeRule.onNodeWithContentDescription(string(R.string.email_list_search_placeholder))
+            .assertDoesNotExist()
+        for (filter in listOf(EmailFilter.ALL, EmailFilter.ENABLED, EmailFilter.DISABLED, EmailFilter.DELETED)) {
+            composeRule.onNode(hasText(string(filter.labelRes)) and hasClickAction())
+                .assertDoesNotExist()
+        }
+        composeRule.onNodeWithContentDescription(defaultSortActionDescription())
+            .assertDoesNotExist()
+    }
+
+    private fun assertQueryControlsDisplayed() {
+        composeRule.onNodeWithContentDescription(string(R.string.email_list_search_placeholder))
+            .assertIsDisplayed()
+        for (filter in listOf(EmailFilter.ALL, EmailFilter.ENABLED, EmailFilter.DISABLED, EmailFilter.DELETED)) {
+            composeRule.onNode(hasText(string(filter.labelRes)) and hasClickAction())
+                .assertIsDisplayed()
+        }
+        composeRule.onNodeWithContentDescription(defaultSortActionDescription())
+            .assertIsDisplayed()
+    }
 
     @Test
     fun emptyBlockRendersPrimaryCreateAndSecondaryRandomButtons() {
@@ -199,5 +233,142 @@ class EmptyStateActionsUiTest {
             ListContentMode.LIST,
             MaskedEmailListUiState(emails = listOf(mask("m-1"))).contentMode(),
         )
+    }
+
+    @Test
+    fun showQueryControlsReflectsEmailsSearchAndFilterState() {
+        assertFalse(MaskedEmailListUiState(emails = emptyList()).showQueryControls)
+        assertFalse(
+            MaskedEmailListUiState(
+                emails = emptyList(),
+                appliedSearchQuery = "   ",
+                selectedFilter = EmailFilter.ALL,
+            ).showQueryControls,
+        )
+        assertTrue(MaskedEmailListUiState(emails = listOf(mask("m-1"))).showQueryControls)
+        assertTrue(
+            MaskedEmailListUiState(
+                emails = emptyList(),
+                appliedSearchQuery = "github",
+            ).showQueryControls,
+        )
+        assertTrue(
+            MaskedEmailListUiState(
+                emails = emptyList(),
+                selectedFilter = EmailFilter.ENABLED,
+            ).showQueryControls,
+        )
+    }
+
+    @Test
+    fun emptyListHidesQueryControlsWhileKeepingTopBarActionsAndOfflineBanner() {
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListContent(
+                    uiState = MaskedEmailListUiState(
+                        emails = emptyList(),
+                        isLoading = false,
+                        error = null,
+                        cachedAt = Instant.now().minusSeconds(120),
+                    ),
+                )
+            }
+        }
+
+        assertQueryControlsHidden()
+        composeRule.onNodeWithTag("random_mask_action").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(string(R.string.email_list_settings))
+            .assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.list_offline_cached, ""), substring = true)
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun initialLoadingStateHidesQueryControls() {
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListContent(
+                    uiState = MaskedEmailListUiState(
+                        emails = emptyList(),
+                        isLoading = true,
+                        error = null,
+                    ),
+                )
+            }
+        }
+
+        assertQueryControlsHidden()
+    }
+
+    @Test
+    fun fullScreenErrorStateHidesQueryControls() {
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListContent(
+                    uiState = MaskedEmailListUiState(
+                        emails = emptyList(),
+                        isLoading = false,
+                        error = UiError(R.string.error_load_emails, UiErrorAction.RETRY),
+                    ),
+                )
+            }
+        }
+
+        assertQueryControlsHidden()
+    }
+
+    @Test
+    fun queryControlsAppearWhenMaskAddedOrSearchOrFilterActive() {
+        var uiState by mutableStateOf(
+            MaskedEmailListUiState(
+                emails = emptyList(),
+                isLoading = false,
+                error = null,
+            ),
+        )
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListContent(uiState = uiState)
+            }
+        }
+
+        assertQueryControlsHidden()
+
+        uiState = MaskedEmailListUiState(emails = listOf(mask("m-1")))
+        composeRule.waitForIdle()
+        assertQueryControlsDisplayed()
+
+        uiState = MaskedEmailListUiState(emails = emptyList(), appliedSearchQuery = "github")
+        composeRule.waitForIdle()
+        assertQueryControlsDisplayed()
+
+        uiState = MaskedEmailListUiState(emails = emptyList(), selectedFilter = EmailFilter.ENABLED)
+        composeRule.waitForIdle()
+        assertQueryControlsDisplayed()
+    }
+
+    @Test
+    fun openSortSheetDismissesWhenListBecomesEmpty() {
+        var uiState by mutableStateOf(
+            MaskedEmailListUiState(emails = listOf(mask("m-1"))),
+        )
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListContent(uiState = uiState)
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(defaultSortActionDescription())
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.onNodeWithText(string(R.string.list_sort_title)).assertIsDisplayed()
+
+        uiState = MaskedEmailListUiState(emails = emptyList())
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.list_sort_title)).assertDoesNotExist()
+        assertQueryControlsHidden()
     }
 }

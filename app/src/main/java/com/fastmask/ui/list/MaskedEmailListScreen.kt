@@ -379,12 +379,12 @@ internal fun MaskedEmailListContent(
     val headerState = remember { CollapsingHeaderState() }
 
     var sortSheetVisible by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(uiState.isSelectionMode) {
-        if (uiState.isSelectionMode) {
+    LaunchedEffect(uiState.isSelectionMode, uiState.showQueryControls) {
+        if (uiState.isSelectionMode || !uiState.showQueryControls) {
             sortSheetVisible = false
-            if (uiState.hygieneSheetVisible) {
-                chromeActions.onDismissHygieneSheet()
-            }
+        }
+        if (uiState.isSelectionMode && uiState.hygieneSheetVisible) {
+            chromeActions.onDismissHygieneSheet()
         }
     }
     BackHandler(enabled = uiState.isSelectionMode) {
