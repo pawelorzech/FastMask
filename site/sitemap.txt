@@ -2,3 +2,5 @@ https://fastmask.pnut.pl/
 https://fastmask.pnut.pl/pl/
 https://fastmask.pnut.pl/fastmail-masked-email-android/
 https://fastmask.pnut.pl/pl/fastmail-maski-email-android/
+https://fastmask.pnut.pl/fastmail-alias-manager-android/
+
