@@ -73,12 +73,13 @@ class QuickAccessPromptAndTipCardUiTest {
     private fun createViewModel(
         repo: FakeMaskedEmailRepository = FakeMaskedEmailRepository(),
         sessionRepo: FakeSessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+        watchedRepo: FakeWatchedMasksRepository = FakeWatchedMasksRepository(),
     ): MaskedEmailListViewModel = MaskedEmailListViewModel(
         maskedEmailRepository = repo,
         sessionRepository = sessionRepo,
         maskSortSetting = FakeMaskSortSetting(),
         pinnedMasksRepository = FakePinnedMasksRepository(),
-        watchedMasksRepository = FakeWatchedMasksRepository(),
+        watchedMasksRepository = watchedRepo,
         swipeActionSetting = FakeSwipeActionSetting(),
         savedStateHandle = SavedStateHandle(),
         defaultDispatcher = Dispatchers.Unconfined,
@@ -492,7 +493,7 @@ class QuickAccessPromptAndTipCardUiTest {
     }
 
     @Test
-    fun workflowTipCardCyclesThroughAllSixTipsTriggersWorkflowsAndDismissesPermanently() {
+    fun workflowTipCardCyclesThroughAllSevenTipsTriggersWorkflowsAndDismissesPermanently() {
         val sessionRepo = FakeSessionRepository(
             initial = Session.ACCOUNT,
             initialOnboarding = AccountOnboardingState(quickAccessPromptShown = true),
@@ -501,12 +502,13 @@ class QuickAccessPromptAndTipCardUiTest {
         val repo = FakeMaskedEmailRepository(emails = listOf(sampleMask))
         val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
         val navigatedSections = mutableListOf<SettingsSectionFocus>()
+        val openedDetailIds = mutableListOf<String>()
 
         composeRule.setContent {
             FastMaskTheme {
                 MaskedEmailListScreen(
                     onNavigateToCreate = {},
-                    onNavigateToDetail = {},
+                    onNavigateToDetail = { openedDetailIds += it },
                     onNavigateToSettings = {},
                     onNavigateToSettingsSection = { navigatedSections += it },
                     onSignInFromBanner = {},
@@ -555,16 +557,24 @@ class QuickAccessPromptAndTipCardUiTest {
         composeRule.runOnIdle { viewModel.dismissHygieneSheet() }
         composeRule.waitForIdle()
 
-        // 5: Watch alerts -> Settings WATCH_ALERTS
+        // 5: Watch alerts with 0 watched masks -> opens first non-deleted mask detail screen
         composeRule.onNodeWithTag("workflow_tip_next").performClick()
         composeRule.onNodeWithText(appContext.getString(R.string.list_tip_watch_title)).assertIsDisplayed()
         composeRule.onNodeWithTag("workflow_tip_action").performClick()
-        assertEquals(SettingsSectionFocus.WATCH_ALERTS, navigatedSections.last())
+        assertEquals(listOf("m1"), openedDetailIds)
+        assertEquals(SettingsSectionFocus.APPEARANCE, navigatedSections.last())
 
         // 6: QR / phonetic presentation -> opens MaskPresentationDialog
         composeRule.onNodeWithTag("workflow_tip_next").performClick()
         composeRule.onNodeWithText(appContext.getString(R.string.list_tip_qr_title)).assertIsDisplayed()
         assertEquals(5, sessionRepo.accountOnboarding.value.tipIndex)
+
+        // 7: Rotate mask -> opens first non-deleted mask detail screen
+        composeRule.onNodeWithTag("workflow_tip_next").performClick()
+        composeRule.onNodeWithText(appContext.getString(R.string.list_tip_rotate_title)).assertIsDisplayed()
+        assertEquals(6, sessionRepo.accountOnboarding.value.tipIndex)
+        composeRule.onNodeWithTag("workflow_tip_action").performClick()
+        assertEquals(listOf("m1", "m1"), openedDetailIds)
 
         // Dismiss permanently in one tap via accessible content description.
         composeRule.onNodeWithContentDescription(appContext.getString(R.string.list_tip_dismiss_cd))
@@ -572,6 +582,87 @@ class QuickAccessPromptAndTipCardUiTest {
         composeRule.waitForIdle()
         assertTrue(sessionRepo.accountOnboarding.value.tipsDismissed)
         composeRule.onNodeWithTag("workflow_tip_card").assertDoesNotExist()
+    }
+
+    @Test
+    fun watchAlertsTipRoutesToSettingsWhenMaskIsAlreadyWatched() {
+        val sessionRepo = FakeSessionRepository(
+            initial = Session.ACCOUNT,
+            initialOnboarding = AccountOnboardingState(
+                quickAccessPromptShown = true,
+                tipIndex = WorkflowTip.WATCH_ALERTS.ordinal,
+            ),
+        )
+        val sampleMask = mask("m1", email = "shop@fastmail.com", createdAt = Instant.now())
+        val repo = FakeMaskedEmailRepository(emails = listOf(sampleMask))
+        val watchedRepo = FakeWatchedMasksRepository(initial = mapOf("m1" to 1000L))
+        val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo, watchedRepo = watchedRepo)
+        val navigatedSections = mutableListOf<SettingsSectionFocus>()
+        val openedDetailIds = mutableListOf<String>()
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListScreen(
+                    onNavigateToCreate = {},
+                    onNavigateToDetail = { openedDetailIds += it },
+                    onNavigateToSettings = {},
+                    onNavigateToSettingsSection = { navigatedSections += it },
+                    onSignInFromBanner = {},
+                    onReauthenticate = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(appContext.getString(R.string.list_tip_watch_title)).assertIsDisplayed()
+        composeRule.onNodeWithTag("workflow_tip_action").performClick()
+
+        assertTrue(openedDetailIds.isEmpty())
+        assertEquals(listOf(SettingsSectionFocus.WATCH_ALERTS), navigatedSections)
+    }
+
+    @Test
+    fun watchAlertsTipRoutesToSettingsAndRotateTipHidesActionWhenNoNonDeletedMaskExists() {
+        val sessionRepo = FakeSessionRepository(
+            initial = Session.ACCOUNT,
+            initialOnboarding = AccountOnboardingState(
+                quickAccessPromptShown = true,
+                tipIndex = WorkflowTip.WATCH_ALERTS.ordinal,
+            ),
+        )
+        val deletedMask = mask("m1", email = "old@fastmail.com", state = EmailState.DELETED, createdAt = Instant.now())
+        val repo = FakeMaskedEmailRepository(emails = listOf(deletedMask))
+        val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
+        val navigatedSections = mutableListOf<SettingsSectionFocus>()
+        val openedDetailIds = mutableListOf<String>()
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListScreen(
+                    onNavigateToCreate = {},
+                    onNavigateToDetail = { openedDetailIds += it },
+                    onNavigateToSettings = {},
+                    onNavigateToSettingsSection = { navigatedSections += it },
+                    onSignInFromBanner = {},
+                    onReauthenticate = {},
+                    viewModel = viewModel,
+                )
+            }
+        }
+
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(appContext.getString(R.string.list_tip_watch_title)).assertIsDisplayed()
+        composeRule.onNodeWithTag("workflow_tip_action").performClick()
+        assertTrue(openedDetailIds.isEmpty())
+        assertEquals(listOf(SettingsSectionFocus.WATCH_ALERTS), navigatedSections)
+
+        // Advance past QR_PRESENTATION to ROTATE_MASK: action is hidden when no non-deleted mask exists.
+        composeRule.onNodeWithTag("workflow_tip_next").performClick()
+        composeRule.onNodeWithTag("workflow_tip_next").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(appContext.getString(R.string.list_tip_rotate_title)).assertIsDisplayed()
+        composeRule.onNodeWithTag("workflow_tip_action").assertDoesNotExist()
     }
 
     @Test

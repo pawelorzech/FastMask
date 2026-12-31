@@ -66,4 +66,7 @@
     <string name="list_tip_qr_title">แชร์แบบต่อหน้า</string>
     <string name="list_tip_qr_body">เปิดเมนูของมาสก์เพื่อแสดงคิวอาร์โค้ดที่สแกนได้หรือการสะกดคำแบบโฟเนติก NATO</string>
     <string name="list_tip_qr_action">ลองเลย</string>
+    <string name="list_tip_rotate_title">เปลี่ยนมาสก์ที่รั่วไหล</string>
+    <string name="list_tip_rotate_body">ได้รับสแปมหรือไม่? เปิดมาสก์แล้วแตะเปลี่ยนมาสก์เพื่อสร้างที่อยู่ใหม่โดยยังคงบันทึกของเว็บไซต์ไว้</string>
+    <string name="list_tip_rotate_action">ลองเลย</string>
 </resources>

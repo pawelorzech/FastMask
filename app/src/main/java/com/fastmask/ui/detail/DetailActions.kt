@@ -3,11 +3,15 @@ package com.fastmask.ui.detail
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
@@ -25,9 +29,62 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
+import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.components.ButtonLoadingLabel
+import com.fastmask.ui.components.MediumActionButton
+import com.fastmask.ui.components.MediumActionButtonStyle
+
+@Composable
+internal fun WatchAndRotateActions(
+    watching: Boolean,
+    canWatch: Boolean,
+    canRotate: Boolean,
+    onToggleWatch: () -> Unit,
+    onRotate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val watchLabel = stringResource(
+        if (watching) R.string.action_stop_watching else R.string.action_watch,
+    )
+    val watchedStateLabel = stringResource(R.string.filter_watched)
+    val rotateLabel = stringResource(R.string.action_rotate_mask)
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MediumActionButton(
+            text = watchLabel,
+            icon = if (watching) Icons.Filled.Notifications else Icons.Outlined.Notifications,
+            onClick = { if (canWatch) onToggleWatch() },
+            style = if (watching) MediumActionButtonStyle.Tonal else MediumActionButtonStyle.Outlined,
+            enabled = canWatch,
+            modifier = Modifier
+                .weight(1f)
+                .politeLiveRegion()
+                .semantics {
+                    contentDescription = watchLabel
+                    if (watching) {
+                        stateDescription = watchedStateLabel
+                    }
+                },
+        )
+        MediumActionButton(
+            text = rotateLabel,
+            icon = Icons.Filled.Autorenew,
+            onClick = { if (canRotate) onRotate() },
+            style = MediumActionButtonStyle.Outlined,
+            enabled = canRotate,
+            modifier = Modifier
+                .weight(1f)
+                .semantics { contentDescription = rotateLabel },
+        )
+    }
+}
 
 @Composable
 internal fun ArchiveButton(

@@ -2,6 +2,7 @@ package com.fastmask.ui.list
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.outlined.DashboardCustomize
 import androidx.compose.material.icons.outlined.Notifications
@@ -52,6 +53,12 @@ internal enum class WorkflowTip(
         titleRes = R.string.list_tip_qr_title,
         bodyRes = R.string.list_tip_qr_body,
         actionLabelRes = R.string.list_tip_qr_action,
+    ),
+    ROTATE_MASK(
+        icon = Icons.Filled.Autorenew,
+        titleRes = R.string.list_tip_rotate_title,
+        bodyRes = R.string.list_tip_rotate_body,
+        actionLabelRes = R.string.list_tip_rotate_action,
     ),
     ;
 

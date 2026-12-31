@@ -420,15 +420,13 @@ class ScreenAccessibilityUnitTest {
         }
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithText(string(R.string.watch_detail_demo_caption))
-            .assertDoesNotExist()
-        composeRule.onNodeWithContentDescription(string(R.string.list_more_actions))
-            .performClick()
-        composeRule.waitForIdle()
-
-        composeRule.onNodeWithText(string(R.string.watch_detail_demo_caption))
+        composeRule.onNodeWithText(string(R.string.action_watch))
+            .performScrollTo()
             .assertIsDisplayed()
             .assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.watch_detail_demo_caption))
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test

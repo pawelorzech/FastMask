@@ -66,4 +66,7 @@
     <string name="list_tip_qr_title">شارك وجهًا لوجه</string>
     <string name="list_tip_qr_body">افتح قائمة أي عنوان لعرض رمز QR قابل للمسح أو التهجئة الصوتية بنظام الناتو.</string>
     <string name="list_tip_qr_action">جرّب الآن</string>
+    <string name="list_tip_rotate_title">تدوير قناع مُخترق</string>
+    <string name="list_tip_rotate_body">هل تصلك رسائل مزعجة؟ افتح قناعاً واضغط على تدوير القناع لإنشاء عنوان جديد مع الاحتفاظ بملاحظات الموقع.</string>
+    <string name="list_tip_rotate_action">جرّب الآن</string>
 </resources>

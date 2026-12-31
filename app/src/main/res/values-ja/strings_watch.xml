@@ -31,4 +31,5 @@
     <string name="watch_detail_channel_muted_caption">監視アラート一時停止中 · チャンネルがミュート中 · タップして有効化</string>
     <string name="watch_detail_demo_caption">監視アラートには Fastmail アカウントが必要です</string>
     <string name="settings_watch_alerts_demo">Fastmail アカウントが必要です</string>
+    <string name="settings_watch_empty_hint">任意のマスクを開いて「監視する」をタップすると、新しいメールが届いたときに通知されます。</string>
 </resources>

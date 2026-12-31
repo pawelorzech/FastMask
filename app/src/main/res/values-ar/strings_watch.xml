@@ -31,4 +31,5 @@
     <string name="watch_detail_channel_muted_caption">تنبيهات المراقبة متوقفة مؤقتًا · القناة مكتومة · اضغط للتفعيل</string>
     <string name="watch_detail_demo_caption">تتطلب تنبيهات المراقبة حساب Fastmail</string>
     <string name="settings_watch_alerts_demo">يتطلب حساب Fastmail</string>
+    <string name="settings_watch_empty_hint">افتح أي قناع واضغط على مراقبة لتلقي تنبيه عند وصول بريد جديد.</string>
 </resources>

@@ -66,4 +66,7 @@
     <string name="list_tip_qr_title">সামনাসামনি শেয়ার করুন</string>
     <string name="list_tip_qr_body">স্ক্যানযোগ্য QR কোড বা NATO ফোনেটিক বানান দেখতে মাস্কের মেনু খুলুন।</string>
     <string name="list_tip_qr_action">এখনই দেখুন</string>
+    <string name="list_tip_rotate_title">ক্ষতিগ্রস্ত মাস্ক পরিবর্তন করুন</string>
+    <string name="list_tip_rotate_body">স্প্যাম পাচ্ছেন? কোনো মাস্ক খুলে সাইটের নোট রেখেই নতুন ঠিকানা তৈরি করতে মাস্ক পরিবর্তন করুন-এ ট্যাপ করুন।</string>
+    <string name="list_tip_rotate_action">এখনই দেখুন</string>
 </resources>

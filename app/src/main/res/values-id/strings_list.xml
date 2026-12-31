@@ -66,4 +66,7 @@
     <string name="list_tip_qr_title">Bagikan secara langsung</string>
     <string name="list_tip_qr_body">Buka menu mask untuk menampilkan kode QR yang dapat dipindai atau ejaan fonetik NATO.</string>
     <string name="list_tip_qr_action">Coba sekarang</string>
+    <string name="list_tip_rotate_title">Putar mask yang bocor</string>
+    <string name="list_tip_rotate_body">Menerima spam? Buka mask lalu ketuk Putar mask untuk membuat alamat baru sambil mempertahankan catatan situs Anda.</string>
+    <string name="list_tip_rotate_action">Coba sekarang</string>
 </resources>

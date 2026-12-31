@@ -66,4 +66,7 @@
     <string name="list_tip_qr_title">Condividi di persona</string>
     <string name="list_tip_qr_body">Apri il menu di una maschera per mostrare un codice QR scansionabile o lo spelling fonetico NATO.</string>
     <string name="list_tip_qr_action">Prova ora</string>
+    <string name="list_tip_rotate_title">Ruota una maschera compromessa</string>
+    <string name="list_tip_rotate_body">Ricevi spam? Apri una maschera e tocca Ruota maschera per creare un nuovo indirizzo mantenendo le note del sito.</string>
+    <string name="list_tip_rotate_action">Prova ora</string>
 </resources>
