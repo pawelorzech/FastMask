@@ -378,9 +378,16 @@ internal fun MaskedEmailListContent(
     }
     val headerState = remember { CollapsingHeaderState() }
 
+    val searchQueryState = searchQueryFlow.collectAsStateWithLifecycle()
+    val showQueryControls by remember(uiState.showQueryControls, searchQueryState) {
+        derivedStateOf {
+            uiState.showQueryControls || searchQueryState.value.isNotBlank()
+        }
+    }
+
     var sortSheetVisible by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(uiState.isSelectionMode, uiState.showQueryControls) {
-        if (uiState.isSelectionMode || !uiState.showQueryControls) {
+    LaunchedEffect(uiState.isSelectionMode, showQueryControls) {
+        if (uiState.isSelectionMode || !showQueryControls) {
             sortSheetVisible = false
         }
         if (uiState.isSelectionMode && uiState.hygieneSheetVisible) {
@@ -413,6 +420,7 @@ internal fun MaskedEmailListContent(
             topBar = {
                 ListTopBar(
                     uiState = uiState,
+                    showQueryControls = showQueryControls,
                     compactHeight = compactHeight,
                     scrollBehavior = scrollBehavior,
                     selectionActions = selectionActions,
@@ -435,6 +443,7 @@ internal fun MaskedEmailListContent(
                 Column(modifier = Modifier.fillMaxSize()) {
                     ListSearchFilterHeader(
                         uiState = uiState,
+                        showQueryControls = showQueryControls,
                         searchQueryFlow = searchQueryFlow,
                         compactHeight = compactHeight,
                         inPane = displayOptions.inPane,

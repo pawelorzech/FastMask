@@ -8,7 +8,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
 import com.fastmask.testutil.mask
@@ -23,6 +26,7 @@ import com.fastmask.ui.common.UiError
 import com.fastmask.ui.common.UiErrorAction
 import com.fastmask.ui.theme.FastMaskTheme
 import java.time.Instant
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -366,6 +370,95 @@ class EmptyStateActionsUiTest {
         composeRule.onNodeWithText(string(R.string.list_sort_title)).assertIsDisplayed()
 
         uiState = MaskedEmailListUiState(emails = emptyList())
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.list_sort_title)).assertDoesNotExist()
+        assertQueryControlsHidden()
+    }
+
+    @Test
+    fun nonBlankRawQueryBeforeDebounceKeepsControlsMountedAndPreservesFocusWhenListEmpties() {
+        var uiState by mutableStateOf(
+            MaskedEmailListUiState(
+                emails = listOf(mask("m-1")),
+                appliedSearchQuery = "",
+            ),
+        )
+        val searchQueryFlow = MutableStateFlow("")
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListContent(
+                    uiState = uiState,
+                    searchQueryFlow = searchQueryFlow,
+                    queryActions = ListQueryActions(
+                        onSearchQueryChange = { searchQueryFlow.value = it },
+                    ),
+                )
+            }
+        }
+
+        val searchField = composeRule.onNodeWithContentDescription(
+            string(R.string.email_list_search_placeholder),
+        )
+        searchField.performClick()
+        searchField.performTextInput("a")
+        composeRule.waitForIdle()
+
+        assertEquals("a", searchQueryFlow.value)
+        searchField.assertIsFocused()
+
+        // Refresh removes the last mask before the search debounce updates appliedSearchQuery.
+        uiState = MaskedEmailListUiState(
+            emails = emptyList(),
+            appliedSearchQuery = "",
+        )
+        composeRule.waitForIdle()
+
+        assertQueryControlsDisplayed()
+        searchField.assertIsFocused()
+        searchField.assertTextContains("a")
+
+        // Clearing the live query while the list is still empty hides controls again.
+        searchQueryFlow.value = ""
+        composeRule.waitForIdle()
+        assertQueryControlsHidden()
+    }
+
+    @Test
+    fun openSortSheetStaysOpenWhenListEmptiesWithLiveRawQueryAndDismissesWhenCleared() {
+        var uiState by mutableStateOf(
+            MaskedEmailListUiState(
+                emails = listOf(mask("m-1")),
+                appliedSearchQuery = "",
+            ),
+        )
+        val searchQueryFlow = MutableStateFlow("a")
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskedEmailListContent(
+                    uiState = uiState,
+                    searchQueryFlow = searchQueryFlow,
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription(defaultSortActionDescription())
+            .assertIsDisplayed()
+            .performClick()
+        composeRule.onNodeWithText(string(R.string.list_sort_title)).assertIsDisplayed()
+
+        uiState = MaskedEmailListUiState(
+            emails = emptyList(),
+            appliedSearchQuery = "",
+        )
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText(string(R.string.list_sort_title)).assertIsDisplayed()
+        assertQueryControlsDisplayed()
+
+        searchQueryFlow.value = ""
         composeRule.waitForIdle()
 
         composeRule.onNodeWithText(string(R.string.list_sort_title)).assertDoesNotExist()

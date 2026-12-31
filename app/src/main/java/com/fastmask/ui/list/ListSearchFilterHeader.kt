@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.StateFlow
 @Composable
 internal fun ListSearchFilterHeader(
     uiState: MaskedEmailListUiState,
+    showQueryControls: Boolean,
     searchQueryFlow: StateFlow<String>,
     compactHeight: Boolean,
     inPane: Boolean,
@@ -104,7 +105,7 @@ internal fun ListSearchFilterHeader(
         }
     }
 
-    if (uiState.showQueryControls) {
+    if (showQueryControls) {
         val filterCounts = uiState.filterCounts
         val allMatchesCount = filterCounts[EmailFilter.ALL] ?: 0
 
