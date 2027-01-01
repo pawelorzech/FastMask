@@ -10,6 +10,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -98,6 +99,67 @@ class RecentSearchesRepositoryImplTest {
         assertEquals(listOf("newsletter"), repo.recentSearches.first())
 
         assertEquals(ClearRecentSearchesResult.CLEARED, repo.clear())
+        assertEquals(emptyList<String>(), repo.recentSearches.first())
+    }
+
+    @Test
+    fun `demo history resets across exit and re-entry even when no collector observes the transition`() = runTest {
+        val session = FakeSessionRepository(initial = Session.DEMO)
+        val repo = RecentSearchesRepositoryImpl(
+            store = store,
+            tokenStorage = tokenStorage,
+            sessionRepository = session,
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+        )
+
+        val firstDemoGen = session.accountGeneration
+        repo.record("newsletter", expectedGeneration = firstDemoGen)
+        assertEquals(listOf("newsletter"), repo.recentSearches.first())
+
+        // Collector is stopped before demo exits and a new demo session starts.
+        session.signOut()
+        session.enterDemo()
+
+        assertEquals(emptyList<String>(), repo.recentSearches.first())
+
+        // Stale writes from the previous demo generation are ignored, and new writes do not inherit old entries.
+        repo.record("stale-demo-query", expectedGeneration = firstDemoGen)
+        assertEquals(emptyList<String>(), repo.recentSearches.first())
+
+        repo.record("stripe")
+        assertEquals(listOf("stripe"), repo.recentSearches.first())
+    }
+
+    @Test
+    fun `repeated enterDemo resets demo history even while session stays DEMO`() = runTest {
+        val session = FakeSessionRepository(initial = Session.DEMO)
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val repo = RecentSearchesRepositoryImpl(
+            store = store,
+            tokenStorage = tokenStorage,
+            sessionRepository = session,
+            ioDispatcher = dispatcher,
+        )
+
+        val emissions = mutableListOf<List<String>>()
+        val collector = backgroundScope.launch(dispatcher) {
+            repo.recentSearches.collect { emissions.add(it) }
+        }
+
+        val firstDemoGen = session.accountGeneration
+        repo.record("newsletter", expectedGeneration = firstDemoGen)
+        assertEquals(listOf("newsletter"), emissions.last())
+
+        // Repeated enterDemo increments generation while enum stays Session.DEMO.
+        session.enterDemo()
+        assertEquals(emptyList<String>(), emissions.last())
+
+        // Stop collecting, record in second demo, re-enter demo again, then read.
+        repo.record("stripe")
+        assertEquals(listOf("stripe"), emissions.last())
+        collector.cancel()
+
+        session.enterDemo()
         assertEquals(emptyList<String>(), repo.recentSearches.first())
     }
 

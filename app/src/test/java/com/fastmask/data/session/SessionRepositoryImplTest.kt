@@ -1504,4 +1504,33 @@ class SessionRepositoryImplTest {
         repository.signOut()
         verify(exactly = 4) { recentSearchesStore.clear() }
     }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun `demo recent searches reset across signOut and repeated enterDemo without an active collector`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val sessionRepository = repository()
+        val recentSearchesRepository = com.fastmask.data.repository.RecentSearchesRepositoryImpl(
+            store = recentSearchesStore,
+            tokenStorage = tokenStorage,
+            sessionRepository = sessionRepository,
+            ioDispatcher = dispatcher,
+        )
+
+        sessionRepository.enterDemo()
+        val firstDemoGen = sessionRepository.accountGeneration
+        recentSearchesRepository.record("newsletter", expectedGeneration = firstDemoGen)
+        assertEquals(listOf("newsletter"), recentSearchesRepository.recentSearches.first())
+
+        // No collector is active while demo ends and a fresh demo session starts.
+        sessionRepository.signOut()
+        sessionRepository.enterDemo()
+        assertEquals(emptyList<String>(), recentSearchesRepository.recentSearches.first())
+
+        // Repeated enterDemo while session remains DEMO also starts empty.
+        recentSearchesRepository.record("stripe")
+        assertEquals(listOf("stripe"), recentSearchesRepository.recentSearches.first())
+        sessionRepository.enterDemo()
+        assertEquals(emptyList<String>(), recentSearchesRepository.recentSearches.first())
+    }
 }
