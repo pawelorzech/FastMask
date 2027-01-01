@@ -1,6 +1,5 @@
 package com.fastmask.ui.components.expressive
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -84,7 +83,6 @@ fun SegmentedGroup(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SegmentedRow(
     index: Int,
