@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicLong
 
 internal class ListDerivationPipeline(
     private val scope: CoroutineScope,
@@ -55,7 +56,10 @@ internal class ListDerivationPipeline(
     val minuteEpochFlow: StateFlow<Long> = _minuteEpochFlow.asStateFlow()
     private val hygieneRefreshTrigger = MutableStateFlow(0L)
     private val nextDormancyDeadlineFlow = MutableStateFlow<Long?>(null)
-    private val hygieneSheetVisibleFlow = MutableStateFlow(uiState.value.hygieneSheetVisible)
+    private val nextHygieneOpenGeneration = AtomicLong(if (uiState.value.hygieneSheetVisible) 1L else 0L)
+    private val hygieneOpenGenerationFlow = MutableStateFlow<Long?>(
+        if (uiState.value.hygieneSheetVisible) nextHygieneOpenGeneration.get() else null,
+    )
 
     private val _appliedEmailsVersion = MutableStateFlow(-1L)
     val appliedEmailsVersion: StateFlow<Long> = _appliedEmailsVersion.asStateFlow()
@@ -75,8 +79,8 @@ internal class ListDerivationPipeline(
     }
 
     fun setHygieneSheetVisible(visible: Boolean) {
-        if (hygieneSheetVisibleFlow.value == visible) return
         if (visible) {
+            if (hygieneOpenGenerationFlow.value != null) return
             uiState.update { state ->
                 if (state.hygieneReport == MaskHygieneReport.EMPTY && state.isHygieneReportLoading) {
                     state
@@ -87,9 +91,11 @@ internal class ListDerivationPipeline(
                     )
                 }
             }
-            hygieneSheetVisibleFlow.value = true
+            hygieneOpenGenerationFlow.value = nextHygieneOpenGeneration.incrementAndGet()
         } else {
-            hygieneSheetVisibleFlow.value = false
+            if (hygieneOpenGenerationFlow.value == null) return
+            hygieneOpenGenerationFlow.value = null
+            nextDormancyDeadlineFlow.value = null
             uiState.update { state ->
                 if (state.hygieneReport == MaskHygieneReport.EMPTY && !state.isHygieneReportLoading) {
                     state
@@ -104,7 +110,7 @@ internal class ListDerivationPipeline(
     }
 
     fun refreshHygieneIfDue() {
-        if (!hygieneSheetVisibleFlow.value) return
+        if (hygieneOpenGenerationFlow.value == null) return
         val deadlineMs = nextDormancyDeadlineFlow.value ?: return
         if (clockMillis() >= deadlineMs) {
             hygieneRefreshTrigger.update { it + 1L }
@@ -324,31 +330,34 @@ internal class ListDerivationPipeline(
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeHygieneReport() {
         scope.launch {
-            hygieneSheetVisibleFlow
-                .flatMapLatest { visible ->
-                    if (visible) {
+            hygieneOpenGenerationFlow
+                .flatMapLatest { openGeneration ->
+                    if (openGeneration != null) {
                         combine(
                             emailsFlow,
                             hygieneRefreshTrigger,
-                        ) { versionedEmails, _ -> versionedEmails }
+                        ) { versionedEmails, _ -> versionedEmails to openGeneration }
                     } else {
                         nextDormancyDeadlineFlow.value = null
                         emptyFlow()
                     }
                 }
-                .collectLatest { versionedEmails ->
+                .collectLatest { (versionedEmails, openGeneration) ->
                     if (versionedEmails.accountGeneration != currentAccountGeneration()) return@collectLatest
+                    if (hygieneOpenGenerationFlow.value != openGeneration) return@collectLatest
                     val (report, nextDeadlineMs) = withContext(defaultDispatcher) {
                         val now = Instant.ofEpochMilli(clockMillis())
                         MaskHygieneAnalyzer.analyze(versionedEmails.emails, now) to
                             MaskHygieneAnalyzer.nextDormancyDeadlineMillis(versionedEmails.emails, now)
                     }
                     if (versionedEmails.accountGeneration != currentAccountGeneration()) return@collectLatest
-                    if (!hygieneSheetVisibleFlow.value) return@collectLatest
+                    if (hygieneOpenGenerationFlow.value != openGeneration) return@collectLatest
                     nextDormancyDeadlineFlow.value = nextDeadlineMs
                     var resolvedInitialBucket: MaskHygieneBucket? = null
                     uiState.update { state ->
-                        if (!state.hygieneSheetVisible) return@update state
+                        if (!state.hygieneSheetVisible || hygieneOpenGenerationFlow.value != openGeneration) {
+                            return@update state
+                        }
                         val nextBucket = state.selectedHygieneBucket
                             ?: report.firstNonEmptyBucket()
                             ?: MaskHygieneBucket.PENDING
@@ -378,7 +387,9 @@ internal class ListDerivationPipeline(
                 uiState.subscriptionCount
                     .map { it > 0 }
                     .distinctUntilChanged(),
-                hygieneSheetVisibleFlow,
+                hygieneOpenGenerationFlow
+                    .map { it != null }
+                    .distinctUntilChanged(),
                 nextDormancyDeadlineFlow,
             ) { hasSubscribers, visible, deadlineMs ->
                 if (hasSubscribers && visible) deadlineMs else null

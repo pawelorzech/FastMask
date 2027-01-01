@@ -4662,4 +4662,52 @@ class MaskedEmailListViewModelTest {
         assertEquals(EmailState.ENABLED, repo.emails.single().state)
     }
 
+    @Test
+    fun `same-turn dismissHygieneSheet and openHygieneSheet recomputes report without extra data or time emissions`() = runTest {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val thresholdSeconds = com.fastmask.domain.hygiene.MaskHygieneAnalyzer.DORMANT_THRESHOLD_DAYS * 86_400L
+        val dormantMask = mask(
+            id = "dormant-1",
+            state = EmailState.ENABLED,
+            forDomain = "shop.example",
+            description = "Shop",
+            createdAt = now.minusSeconds(thresholdSeconds + 86_400L),
+            lastMessageAt = null,
+        )
+        val repo = FakeMaskedEmailRepository(emails = listOf(dormantMask))
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        ).apply {
+            clockMillis = { now.toEpochMilli() }
+        }
+        advanceUntilIdle()
+
+        // First open populates the dormant report.
+        viewModel.openHygieneSheet()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.hygieneSheetVisible)
+        assertFalse(viewModel.uiState.value.isHygieneReportLoading)
+        assertEquals(listOf("dormant-1"), viewModel.uiState.value.hygieneReport.dormant.map { it.id })
+
+        // Close and reopen in the same dispatcher turn without any repository or clock updates.
+        viewModel.dismissHygieneSheet()
+        viewModel.openHygieneSheet()
+        assertTrue(viewModel.uiState.value.hygieneSheetVisible)
+        assertTrue(viewModel.uiState.value.isHygieneReportLoading)
+        assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, viewModel.uiState.value.hygieneReport)
+
+        // Letting the coroutine run must repopulate the report and clear loading.
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.hygieneSheetVisible)
+        assertFalse(viewModel.uiState.value.isHygieneReportLoading)
+        assertEquals(listOf("dormant-1"), viewModel.uiState.value.hygieneReport.dormant.map { it.id })
+    }
+
 }

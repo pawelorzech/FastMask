@@ -1138,4 +1138,142 @@ class ListDerivationPipelineTest {
             collector.cancel()
         }
     }
+
+    @Test
+    fun `closing and reopening hygiene sheet in the same dispatcher turn recomputes without extra data or time emissions`() = runTest {
+        withScope { scope ->
+            val now = Instant.parse("2026-06-15T12:00:00Z")
+            val thresholdSeconds = com.fastmask.domain.hygiene.MaskHygieneAnalyzer.DORMANT_THRESHOLD_DAYS * 86_400L
+            val dormantMask = mask(
+                id = "dormant-1",
+                state = EmailState.ENABLED,
+                forDomain = "example.com",
+                description = "Example",
+                createdAt = now.minusSeconds(thresholdSeconds + 86_400L),
+                lastMessageAt = null,
+            )
+            val handle = SavedStateHandle()
+            val emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = listOf(dormantMask)))
+            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(handle))
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING)),
+                savedStateHandle = handle,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                clockMillis = { now.toEpochMilli() },
+            )
+
+            pipeline.start()
+            val collector = scope.launch { uiState.collect {} }
+            runCurrent()
+
+            // Initial open computes the dormant report.
+            uiState.value = uiState.value.copy(hygieneSheetVisible = true)
+            pipeline.setHygieneSheetVisible(true)
+            runCurrent()
+            assertFalse(uiState.value.isHygieneReportLoading)
+            assertEquals(listOf("dormant-1"), uiState.value.hygieneReport.dormant.map { it.id })
+
+            // Close and reopen within the same dispatcher turn (no runCurrent/yield, no emailsFlow or clock change).
+            uiState.value = uiState.value.copy(hygieneSheetVisible = false)
+            pipeline.setHygieneSheetVisible(false)
+            uiState.value = uiState.value.copy(hygieneSheetVisible = true)
+            pipeline.setHygieneSheetVisible(true)
+
+            assertTrue(uiState.value.isHygieneReportLoading)
+            assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, uiState.value.hygieneReport)
+
+            // Advancing the dispatcher must recompute and clear loading without any independent trigger.
+            runCurrent()
+            assertFalse(uiState.value.isHygieneReportLoading)
+            assertEquals(listOf("dormant-1"), uiState.value.hygieneReport.dormant.map { it.id })
+
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun `older opening generation cannot publish stale report or clear loading for a newer opening`() = runTest {
+        withScope { scope ->
+            val now = Instant.parse("2026-06-15T12:00:00Z")
+            val thresholdSeconds = com.fastmask.domain.hygiene.MaskHygieneAnalyzer.DORMANT_THRESHOLD_DAYS * 86_400L
+            val dormantMask = mask(
+                id = "dormant-1",
+                state = EmailState.ENABLED,
+                forDomain = "example.com",
+                description = "Example",
+                createdAt = now.minusSeconds(thresholdSeconds + 86_400L),
+                lastMessageAt = null,
+            )
+            val queuedBlocks = ArrayDeque<Runnable>()
+            var pauseDefaultDispatcher = false
+            val standardDispatcher = StandardTestDispatcher(testScheduler)
+            val controllableDispatcher = object : CoroutineDispatcher() {
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    if (pauseDefaultDispatcher) {
+                        queuedBlocks.addLast(block)
+                    } else {
+                        standardDispatcher.dispatch(context, block)
+                    }
+                }
+            }
+
+            val handle = SavedStateHandle()
+            val emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = listOf(dormantMask)))
+            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(handle))
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING)),
+                savedStateHandle = handle,
+                defaultDispatcher = controllableDispatcher,
+                clockMillis = { now.toEpochMilli() },
+            )
+
+            pipeline.start()
+            val collector = scope.launch { uiState.collect {} }
+            runCurrent()
+
+            // Start generation 1 while defaultDispatcher is paused so its work is queued.
+            pauseDefaultDispatcher = true
+            uiState.value = uiState.value.copy(hygieneSheetVisible = true)
+            pipeline.setHygieneSheetVisible(true)
+            runCurrent()
+            assertEquals(1, queuedBlocks.size)
+            val gen1Block = queuedBlocks.removeFirst()
+
+            // Update mask so it is no longer dormant, then close + reopen in the same turn (generation 2).
+            emailsFlow.value = VersionedEmails(
+                version = 1L,
+                emails = listOf(dormantMask.copy(lastMessageAt = now.minusSeconds(60L))),
+            )
+            uiState.value = uiState.value.copy(hygieneSheetVisible = false)
+            pipeline.setHygieneSheetVisible(false)
+            uiState.value = uiState.value.copy(hygieneSheetVisible = true)
+            pipeline.setHygieneSheetVisible(true)
+            runCurrent()
+            assertTrue(queuedBlocks.isNotEmpty())
+
+            // Run generation 1's queued block first: it must NOT publish dormant-1 or clear loading.
+            standardDispatcher.dispatch(kotlin.coroutines.EmptyCoroutineContext, gen1Block)
+            runCurrent()
+            assertTrue(uiState.value.isHygieneReportLoading)
+            assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, uiState.value.hygieneReport)
+
+            // Now release generation 2's blocks: fresh empty dormant report is published and loading clears.
+            pauseDefaultDispatcher = false
+            while (queuedBlocks.isNotEmpty()) {
+                standardDispatcher.dispatch(kotlin.coroutines.EmptyCoroutineContext, queuedBlocks.removeFirst())
+            }
+            runCurrent()
+
+            assertFalse(uiState.value.isHygieneReportLoading)
+            assertTrue(uiState.value.hygieneReport.dormant.isEmpty())
+
+            collector.cancel()
+        }
+    }
 }
