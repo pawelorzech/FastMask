@@ -62,4 +62,14 @@
     <string name="theme_mode_dark">Gelap</string>
     <string name="settings_confirm_disable">Konfirmasi sebelum mematikan</string>
     <string name="settings_confirm_disable_description">Tanyakan sebelum menonaktifkan mask dari detailnya</string>
+    <string name="settings_row_metadata">Detail baris</string>
+    <string name="settings_row_metadata_all">Semua detail</string>
+    <string name="settings_row_metadata_address_only">Hanya alamat</string>
+    <string name="settings_row_metadata_domain">Domain</string>
+    <string name="settings_row_metadata_status">Status</string>
+    <string name="settings_row_metadata_time">Waktu</string>
+    <string name="settings_row_metadata_note">Catatan</string>
+    <string name="settings_row_metadata_hint">Hapus semua centang untuk baris alamat saja.</string>
+    <string name="settings_row_metadata_preview_time">2 jam lalu</string>
+    <string name="settings_row_metadata_preview_note">Belanja</string>
 </resources>

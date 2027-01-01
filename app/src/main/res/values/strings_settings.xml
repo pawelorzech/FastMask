@@ -62,4 +62,14 @@
     <string name="theme_mode_system">System default</string>
     <string name="theme_mode_light">Light</string>
     <string name="theme_mode_dark">Dark</string>
+    <string name="settings_row_metadata">Row details</string>
+    <string name="settings_row_metadata_all">All details</string>
+    <string name="settings_row_metadata_address_only">Address only</string>
+    <string name="settings_row_metadata_domain">Domain</string>
+    <string name="settings_row_metadata_status">Status</string>
+    <string name="settings_row_metadata_time">Time</string>
+    <string name="settings_row_metadata_note">Note</string>
+    <string name="settings_row_metadata_hint">Uncheck all for address-only rows.</string>
+    <string name="settings_row_metadata_preview_time">2h ago</string>
+    <string name="settings_row_metadata_preview_note">Shopping</string>
 </resources>

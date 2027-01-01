@@ -62,4 +62,14 @@
     <string name="theme_mode_dark">ダーク</string>
     <string name="settings_confirm_disable">オフにする前に確認</string>
     <string name="settings_confirm_disable_description">詳細画面からマスクを無効にする前に確認する</string>
+    <string name="settings_row_metadata">行の詳細</string>
+    <string name="settings_row_metadata_all">すべての詳細</string>
+    <string name="settings_row_metadata_address_only">アドレスのみ</string>
+    <string name="settings_row_metadata_domain">ドメイン</string>
+    <string name="settings_row_metadata_status">ステータス</string>
+    <string name="settings_row_metadata_time">時刻</string>
+    <string name="settings_row_metadata_note">メモ</string>
+    <string name="settings_row_metadata_hint">すべてオフにするとアドレスのみ表示されます。</string>
+    <string name="settings_row_metadata_preview_time">2時間前</string>
+    <string name="settings_row_metadata_preview_note">買い物</string>
 </resources>

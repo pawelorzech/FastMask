@@ -34,6 +34,7 @@ data class PortableSettingsSnapshot(
     val rowTapAction: RowTapAction? = null,
     val confirmBeforeDisable: Boolean? = null,
     val defaultPrefix: String? = null,
+    val visibleRowMetadata: Set<RowMetadataField>? = null,
 )
 
 /**

@@ -11,6 +11,7 @@ import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.ProFeature
+import com.fastmask.domain.model.RowMetadataField
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.SwipeAction
@@ -28,6 +29,7 @@ import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.ProRepository
+import com.fastmask.domain.repository.RowMetadataSetting
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SettingsBackupRepository
 import com.fastmask.domain.repository.SwipeActionSetting
@@ -62,6 +64,7 @@ class SettingsViewModel @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val accentSetting: AccentSetting,
     private val themeModeSetting: ThemeModeSetting,
+    private val rowMetadataSetting: RowMetadataSetting,
     private val appLockSetting: AppLockSetting,
     private val proRepository: ProRepository,
     private val maskedEmailRepository: MaskedEmailRepository,
@@ -88,7 +91,7 @@ class SettingsViewModel @Inject constructor(
     )
 
     private data class PreferencesSnapshot(
-        val appearance: Pair<Accent, ThemeMode>,
+        val appearance: Triple<Accent, ThemeMode, Set<RowMetadataField>>,
         val appLockEnabled: Boolean?,
         val widgetShowAddresses: Boolean?,
         val crashReportingEnabled: Boolean?,
@@ -111,7 +114,12 @@ class SettingsViewModel @Inject constructor(
 
     /** Null initial values for boolean toggle prefs ensure switches never flash before DataStore emits. */
     private val preferencesFlow: Flow<PreferencesSnapshot> = combine(
-        combine(accentSetting.accent.onStart { emit(Accent.DEFAULT) }, themeModeSetting.themeMode.onStart { emit(ThemeMode.DEFAULT) }, ::Pair),
+        combine(
+            accentSetting.accent.onStart { emit(Accent.DEFAULT) },
+            themeModeSetting.themeMode.onStart { emit(ThemeMode.DEFAULT) },
+            rowMetadataSetting.visibleRowMetadata.onStart { emit(RowMetadataField.DEFAULT) },
+            ::Triple,
+        ),
         appLockSetting.appLockEnabled.map<Boolean, Boolean?> { it }.onStart { emit(null) },
         widgetSetting.showAddresses.map<Boolean, Boolean?> { it }.onStart { emit(null) },
         crashReportingSetting.enabled.map<Boolean, Boolean?> { it }.onStart { emit(null) },
@@ -156,6 +164,7 @@ class SettingsViewModel @Inject constructor(
             isPro = proStatus.isPro,
             accent = prefs.appearance.first.shownFor(proStatus),
             themeMode = prefs.appearance.second,
+            visibleRowMetadata = prefs.appearance.third,
             appLockEnabled = prefs.appLockEnabled,
             appLockTimeout = interactions.appLockTimeout,
             defaultPrefix = interactions.defaultPrefix,
@@ -193,6 +202,7 @@ class SettingsViewModel @Inject constructor(
             SettingsAction.OpenPro -> onProRowClick()
             is SettingsAction.SelectAccent -> onAccentSelected(action.accent)
             is SettingsAction.SelectThemeMode -> writeSetting { themeModeSetting.setThemeMode(action.mode) }
+            is SettingsAction.SetVisibleRowMetadata -> writeSetting { rowMetadataSetting.setVisibleRowMetadata(action.fields) }
             SettingsAction.UnlockColors -> hasPro(ProFeature.ACCENT)
             is SettingsAction.ToggleAppLock -> onAppLockToggled(action.enabled)
             is SettingsAction.SelectAppLockTimeout -> writeSetting { appLockSetting.setAppLockTimeout(action.timeout) }
@@ -256,9 +266,8 @@ class SettingsViewModel @Inject constructor(
                     shouldShowRationale = shouldShowRationale,
                 )
             ) {
-                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION -> _localState.update {
-                    it.copy(pendingNotificationRationale = NotificationRationaleAction.REQUEST_PERMISSION)
-                }
+                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION ->
+                    _localState.update { it.copy(pendingNotificationRationale = NotificationRationaleAction.REQUEST_PERMISSION) }
                 QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
                     _events.send(SettingsEvent.OpenNotificationSettings)
             }
@@ -271,31 +280,16 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             val status = notificationStatusProvider.currentStatus()
             _localState.update { it.copy(notificationStatus = status.toSettingsNotificationStatus()) }
-            if (
-                !QuickMaskPolicy.shouldOfferPostPinNotificationRationale(
-                    sdkInt = status.policySdkInt(),
-                    canPost = status.canPost,
-                    postPermissionGranted = status.postPermissionGranted,
-                    demoMode = isDemo,
-                )
-            ) {
+            if (!QuickMaskPolicy.shouldOfferPostPinNotificationRationale(status.policySdkInt(), status.canPost, status.postPermissionGranted, isDemo)) {
                 return@launch
             }
             val action = when (
-                resolveNotificationPermissionAction(
-                    status = status,
-                    notificationPromptSetting = notificationPromptSetting,
-                    shouldShowRationale = shouldShowRationale,
-                )
+                resolveNotificationPermissionAction(status, notificationPromptSetting, shouldShowRationale)
             ) {
-                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION ->
-                    NotificationRationaleAction.REQUEST_PERMISSION
-                QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
-                    NotificationRationaleAction.OPEN_SETTINGS
+                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION -> NotificationRationaleAction.REQUEST_PERMISSION
+                QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS -> NotificationRationaleAction.OPEN_SETTINGS
             }
-            _localState.update {
-                it.copy(pendingNotificationRationale = action)
-            }
+            _localState.update { it.copy(pendingNotificationRationale = action) }
         }
     }
 

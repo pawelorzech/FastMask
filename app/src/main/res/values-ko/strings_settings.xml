@@ -62,4 +62,14 @@
     <string name="theme_mode_dark">다크</string>
     <string name="settings_confirm_disable">끄기 전에 확인</string>
     <string name="settings_confirm_disable_description">세부 정보에서 마스크를 비활성화하기 전에 확인하기</string>
+    <string name="settings_row_metadata">행 세부정보</string>
+    <string name="settings_row_metadata_all">모든 세부정보</string>
+    <string name="settings_row_metadata_address_only">주소만 표시</string>
+    <string name="settings_row_metadata_domain">도메인</string>
+    <string name="settings_row_metadata_status">상태</string>
+    <string name="settings_row_metadata_time">시간</string>
+    <string name="settings_row_metadata_note">메모</string>
+    <string name="settings_row_metadata_hint">모두 해제하면 주소만 표시됩니다.</string>
+    <string name="settings_row_metadata_preview_time">2시간 전</string>
+    <string name="settings_row_metadata_preview_note">쇼핑</string>
 </resources>

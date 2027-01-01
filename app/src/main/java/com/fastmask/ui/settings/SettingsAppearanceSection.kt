@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PauseCircle
@@ -24,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.Language
+import com.fastmask.domain.model.RowMetadataField
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.ThemeMode
@@ -38,6 +40,7 @@ internal fun SettingsAppearanceSection(
     accent: Accent,
     themeMode: ThemeMode,
     selectedLanguage: Language?,
+    visibleRowMetadata: Set<RowMetadataField> = RowMetadataField.DEFAULT,
     rowTapAction: RowTapAction,
     swipeStartToEnd: SwipeAction,
     swipeEndToStart: SwipeAction,
@@ -112,6 +115,17 @@ internal fun SettingsAppearanceSection(
                 leading = { Icon(Icons.Outlined.Language, contentDescription = null) },
                 trailing = { ChevronIcon() },
                 onClick = { onOpenDialog(SettingsDialog.LANGUAGE) },
+            )
+        }
+        add { index, count ->
+            SettingsRow(
+                index = index,
+                count = count,
+                label = stringResource(R.string.settings_row_metadata),
+                supporting = rowMetadataSummary(visibleRowMetadata),
+                leading = { Icon(Icons.AutoMirrored.Outlined.FormatListBulleted, contentDescription = null) },
+                trailing = { ChevronIcon() },
+                onClick = { onOpenDialog(SettingsDialog.ROW_METADATA) },
             )
         }
     }

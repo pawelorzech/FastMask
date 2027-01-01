@@ -60,6 +60,7 @@ class SettingsSwipeActionsUiTest {
             sessionRepository = FakeSessionRepository(),
             accentSetting = FakeAccentSetting(),
             themeModeSetting = FakeThemeModeSetting(),
+            rowMetadataSetting = com.fastmask.testutil.FakeRowMetadataSetting(),
             appLockSetting = FakeAppLockSetting(enabled = false),
             proRepository = FakeProRepository(),
             maskedEmailRepository = FakeMaskedEmailRepository(),

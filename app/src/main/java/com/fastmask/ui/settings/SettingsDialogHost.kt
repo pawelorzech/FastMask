@@ -57,6 +57,7 @@ import kotlinx.coroutines.launch
 internal enum class SettingsDialog {
     THEME_MODE,
     LANGUAGE,
+    ROW_METADATA,
     DEFAULT_PREFIX,
     ROW_TAP_ACTION,
     SWIPE_START_TO_END,
@@ -104,26 +105,21 @@ internal fun SettingsDialogHost(
                 onDismiss = onDismissDialog,
             )
         }
-        SettingsDialog.LANGUAGE -> {
-            LanguagePickerDialog(
-                selected = state.selectedLanguage,
-                onSelect = {
-                    onAction(SettingsAction.SelectLanguage(it))
-                    onDismissDialog()
-                },
-                onDismiss = onDismissDialog,
-            )
-        }
-        SettingsDialog.DEFAULT_PREFIX -> {
-            DefaultPrefixDialog(
-                currentPrefix = state.defaultPrefix,
-                onSave = { prefix ->
-                    onAction(SettingsAction.SetDefaultPrefix(prefix))
-                    onDismissDialog()
-                },
-                onDismiss = onDismissDialog,
-            )
-        }
+        SettingsDialog.LANGUAGE -> LanguagePickerDialog(
+            selected = state.selectedLanguage,
+            onSelect = { onAction(SettingsAction.SelectLanguage(it)); onDismissDialog() },
+            onDismiss = onDismissDialog,
+        )
+        SettingsDialog.ROW_METADATA -> RowMetadataDialog(
+            selectedFields = state.visibleRowMetadata,
+            onSave = { onAction(SettingsAction.SetVisibleRowMetadata(it)); onDismissDialog() },
+            onDismiss = onDismissDialog,
+        )
+        SettingsDialog.DEFAULT_PREFIX -> DefaultPrefixDialog(
+            currentPrefix = state.defaultPrefix,
+            onSave = { onAction(SettingsAction.SetDefaultPrefix(it)); onDismissDialog() },
+            onDismiss = onDismissDialog,
+        )
         SettingsDialog.ROW_TAP_ACTION -> {
             SettingsRadioPickerDialog(
                 title = stringResource(R.string.settings_tap_mask),

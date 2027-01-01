@@ -69,6 +69,7 @@ class SettingsThemeModeUiTest {
             sessionRepository = FakeSessionRepository(),
             accentSetting = FakeAccentSetting(),
             themeModeSetting = themeModeSetting,
+            rowMetadataSetting = com.fastmask.testutil.FakeRowMetadataSetting(),
             appLockSetting = FakeAppLockSetting(enabled = false),
             proRepository = FakeProRepository(),
             maskedEmailRepository = FakeMaskedEmailRepository(),

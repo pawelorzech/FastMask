@@ -19,6 +19,7 @@ import com.fastmask.domain.model.MaskPrefix
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.PortableSettingsSnapshot
 import com.fastmask.domain.model.RestoreMode
+import com.fastmask.domain.model.RowMetadataField
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.SwipeAction
@@ -124,6 +125,7 @@ class SettingsBackupRepositoryImpl internal constructor(
                                 watchCheckInterval = settings.watchCheckInterval.name,
                                 languageCode = language?.code,
                                 defaultMaskPrefix = settings.defaultPrefix,
+                                rowMetadataFields = RowMetadataField.encode(settings.visibleRowMetadata),
                             ),
                             pinnedMasks = PinnedMasksBackup(
                                 ownerHash = accountIdentityHash,
@@ -224,6 +226,7 @@ class SettingsBackupRepositoryImpl internal constructor(
                 defaultPrefix = payload.preferences.defaultMaskPrefix?.let {
                     MaskPrefix.sanitize(it).take(MaskPrefix.MAX_LENGTH)
                 },
+                visibleRowMetadata = payload.preferences.rowMetadataFields?.let(RowMetadataField::fromStored),
             )
 
             val pinnedIds = payload.pinnedMasks.pinnedIds
@@ -237,6 +240,7 @@ class SettingsBackupRepositoryImpl internal constructor(
                 prefs.rowTapAction,
                 prefs.confirmBeforeDisable,
                 prefs.defaultPrefix,
+                prefs.visibleRowMetadata,
             ).count { it == null }
             val summary = BackupSummary(
                 createdAtEpochMs = payload.createdAtEpochMs,
@@ -342,6 +346,7 @@ class SettingsBackupRepositoryImpl internal constructor(
                                 rowTapAction = if (prefs.rowTapAction != null) oldSettings.rowTapAction else null,
                                 confirmBeforeDisable = if (prefs.confirmBeforeDisable != null) oldSettings.confirmBeforeDisable else null,
                                 defaultPrefix = if (prefs.defaultPrefix != null) oldSettings.defaultPrefix else null,
+                                visibleRowMetadata = if (prefs.visibleRowMetadata != null) oldSettings.visibleRowMetadata else null,
                             )
                         }
                         settingsDataStore.applyBackupSnapshot(
@@ -355,6 +360,7 @@ class SettingsBackupRepositoryImpl internal constructor(
                             rowTapAction = prefs.rowTapAction,
                             confirmBeforeDisable = prefs.confirmBeforeDisable,
                             defaultPrefix = prefs.defaultPrefix,
+                            visibleRowMetadata = prefs.visibleRowMetadata,
                         )
 
                         // Mail that arrived before this restore is old news: a watch new to this

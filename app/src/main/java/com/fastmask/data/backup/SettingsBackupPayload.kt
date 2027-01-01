@@ -26,9 +26,10 @@ internal data class SettingsBackupPayload(
          * Number of portable preference fields carried by [SettingsBackupPreferences]:
          * accent, theme mode, sort field, sort direction, row tap action,
          * swipe start-to-end, swipe end-to-start, confirm before disable,
-         * widget show-addresses, watch check interval, app language, and default mask prefix.
+         * widget show-addresses, watch check interval, app language, default mask prefix,
+         * and visible row metadata fields.
          */
-        const val PORTABLE_PREFERENCES_COUNT = 12
+        const val PORTABLE_PREFERENCES_COUNT = 13
     }
 }
 
@@ -46,6 +47,7 @@ internal data class SettingsBackupPreferences(
     @SerialName("watch_check_interval") val watchCheckInterval: String,
     @SerialName("language_code") val languageCode: String? = null,
     @SerialName("default_mask_prefix") val defaultMaskPrefix: String? = null,
+    @SerialName("row_metadata_fields") val rowMetadataFields: String? = null,
 )
 
 @Serializable

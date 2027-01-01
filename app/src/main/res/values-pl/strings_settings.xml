@@ -62,4 +62,14 @@
     <string name="theme_mode_dark">Ciemny</string>
     <string name="settings_confirm_disable">Potwierdź przed wyłączeniem</string>
     <string name="settings_confirm_disable_description">Pytaj przed wyłączeniem maski w jej szczegółach</string>
+    <string name="settings_row_metadata">Szczegóły wiersza</string>
+    <string name="settings_row_metadata_all">Wszystkie szczegóły</string>
+    <string name="settings_row_metadata_address_only">Tylko adres</string>
+    <string name="settings_row_metadata_domain">Domena</string>
+    <string name="settings_row_metadata_status">Status</string>
+    <string name="settings_row_metadata_time">Czas</string>
+    <string name="settings_row_metadata_note">Notatka</string>
+    <string name="settings_row_metadata_hint">Odznacz wszystko, aby wyświetlać tylko adres.</string>
+    <string name="settings_row_metadata_preview_time">2 godz. temu</string>
+    <string name="settings_row_metadata_preview_note">Zakupy</string>
 </resources>

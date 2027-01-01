@@ -62,4 +62,14 @@
     <string name="theme_mode_dark">Donker</string>
     <string name="settings_confirm_disable">Bevestigen voor uitschakelen</string>
     <string name="settings_confirm_disable_description">Vragen voordat een masker vanuit de details wordt uitgeschakeld</string>
+    <string name="settings_row_metadata">Rijdetails</string>
+    <string name="settings_row_metadata_all">Alle details</string>
+    <string name="settings_row_metadata_address_only">Alleen adres</string>
+    <string name="settings_row_metadata_domain">Domein</string>
+    <string name="settings_row_metadata_status">Status</string>
+    <string name="settings_row_metadata_time">Tijd</string>
+    <string name="settings_row_metadata_note">Notitie</string>
+    <string name="settings_row_metadata_hint">Vink alles uit voor rijen met alleen het adres.</string>
+    <string name="settings_row_metadata_preview_time">2 u geleden</string>
+    <string name="settings_row_metadata_preview_note">Winkelen</string>
 </resources>

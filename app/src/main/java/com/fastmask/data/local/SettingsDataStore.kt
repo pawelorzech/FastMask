@@ -12,6 +12,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.MaskPrefix
 import com.fastmask.domain.model.MaskSort
+import com.fastmask.domain.model.RowMetadataField
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.ThemeMode
@@ -21,6 +22,7 @@ import com.fastmask.domain.repository.ConfirmDisableSetting
 import com.fastmask.domain.repository.DefaultPrefixSetting
 import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.NotificationPromptSetting
+import com.fastmask.domain.repository.RowMetadataSetting
 import com.fastmask.domain.repository.SwipeActionSetting
 import com.fastmask.domain.repository.ThemeModeSetting
 import com.fastmask.domain.repository.WatchSettings
@@ -62,12 +64,13 @@ data class SettingsBackupSnapshot(
     val watchCheckInterval: WatchInterval,
     val confirmBeforeDisable: Boolean = false,
     val defaultPrefix: String = "",
+    val visibleRowMetadata: Set<RowMetadataField> = RowMetadataField.DEFAULT,
 )
 
 @Singleton
 class SettingsDataStore internal constructor(
     private val dataStore: DataStore<Preferences>,
-) : NotificationPromptSetting, AccentSetting, ThemeModeSetting, MaskSortSetting, WidgetSetting, WidgetPreviewStore, SwipeActionSetting, WatchSettings, ConfirmDisableSetting, DefaultPrefixSetting {
+) : NotificationPromptSetting, AccentSetting, ThemeModeSetting, MaskSortSetting, WidgetSetting, WidgetPreviewStore, SwipeActionSetting, WatchSettings, ConfirmDisableSetting, DefaultPrefixSetting, RowMetadataSetting {
 
     @Inject
     constructor(@ApplicationContext context: Context) : this(context.settingsDataStore)
@@ -266,6 +269,19 @@ class SettingsDataStore internal constructor(
         }
     }
 
+    private val rowMetadataFieldsKey = stringPreferencesKey("row_metadata_fields")
+
+    override val visibleRowMetadata: Flow<Set<RowMetadataField>> = dataStore.data
+        .map { preferences -> RowMetadataField.fromStored(preferences[rowMetadataFieldsKey]) }
+        .distinctUntilChanged()
+
+    override suspend fun setVisibleRowMetadata(fields: Set<RowMetadataField>) {
+        val encoded = RowMetadataField.encode(fields)
+        dataStore.edit { preferences ->
+            preferences[rowMetadataFieldsKey] = encoded
+        }
+    }
+
     suspend fun readBackupSnapshot(): SettingsBackupSnapshot {
         val preferences = dataStore.data.first()
         return SettingsBackupSnapshot(
@@ -288,6 +304,7 @@ class SettingsDataStore internal constructor(
             watchCheckInterval = WatchInterval.fromName(preferences[watchCheckIntervalKey]),
             confirmBeforeDisable = preferences[confirmBeforeDisableKey] ?: false,
             defaultPrefix = sanitizeDefaultPrefix(preferences[defaultMaskPrefixKey]),
+            visibleRowMetadata = RowMetadataField.fromStored(preferences[rowMetadataFieldsKey]),
         )
     }
 
@@ -302,6 +319,7 @@ class SettingsDataStore internal constructor(
         rowTapAction: RowTapAction? = null,
         confirmBeforeDisable: Boolean? = null,
         defaultPrefix: String? = null,
+        visibleRowMetadata: Set<RowMetadataField>? = null,
     ) {
         dataStore.edit { preferences ->
             preferences[accentKey] = accent.name
@@ -324,6 +342,9 @@ class SettingsDataStore internal constructor(
             }
             if (defaultPrefix != null) {
                 preferences[defaultMaskPrefixKey] = sanitizeDefaultPrefix(defaultPrefix)
+            }
+            if (visibleRowMetadata != null) {
+                preferences[rowMetadataFieldsKey] = RowMetadataField.encode(visibleRowMetadata)
             }
         }
     }
