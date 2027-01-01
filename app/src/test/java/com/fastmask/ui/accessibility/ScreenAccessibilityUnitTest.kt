@@ -777,6 +777,142 @@ class ScreenAccessibilityUnitTest {
         assertEquals(1, confirmClicks)
     }
 
+    @Test
+    @Config(qualifiers = "de-w320dp-h640dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun watchAndRotateActionsStackWithoutClippingAt200PercentFontScaleOnNarrowGermanPane() {
+        assertWatchAndRotateNarrowGermanRendering(fontScale = 2f)
+    }
+
+    @Test
+    @Config(qualifiers = "de-w320dp-h640dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun watchAndRotateActionsStackWithoutClippingOnNarrow320dpGermanPaneAtDefaultFontScale() {
+        assertWatchAndRotateNarrowGermanRendering(fontScale = 1f)
+    }
+
+    private fun assertWatchAndRotateNarrowGermanRendering(fontScale: Float) {
+        var watchClicks = 0
+        var rotateClicks = 0
+
+        composeRule.setContent {
+            val baseDensity = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(density = baseDensity.density, fontScale = fontScale),
+            ) {
+                FastMaskTheme {
+                    MaskedEmailDetailContent(
+                        uiState = MaskedEmailDetailUiState(
+                            isLoading = false,
+                            email = mask(
+                                id = "m1",
+                                email = "narrow@fastmail.com",
+                                forDomain = "example.com",
+                                state = EmailState.ENABLED,
+                            ),
+                            editedForDomain = "example.com",
+                            isWatched = true,
+                        ),
+                        snackbarHostState = remember { SnackbarHostState() },
+                        banner = {},
+                        onBack = {},
+                        onRetry = {},
+                        onDismissError = {},
+                        onReauthenticate = {},
+                        onDescriptionChange = {},
+                        onForDomainChange = {},
+                        onUrlChange = {},
+                        onEnable = {},
+                        onDisable = {},
+                        onToggleWatch = { watchClicks++ },
+                        onRotateClick = { rotateClicks++ },
+                        onSaveChanges = {},
+                        onCancelEdits = {},
+                        onCopyEmail = { true },
+                        onArchiveClick = {},
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        val watchLabel = string(R.string.action_stop_watching)
+        val rotateLabel = string(R.string.action_rotate_mask)
+        val watchMatcher = hasText(watchLabel) and hasRole(Role.Button)
+        val rotateMatcher = hasText(rotateLabel) and hasRole(Role.Button)
+
+        val watchNode = composeRule.onNode(watchMatcher).performScrollTo()
+        watchNode.assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        val rotateNode = composeRule.onNode(rotateMatcher).performScrollTo()
+        rotateNode.assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+
+        val density = ApplicationProvider.getApplicationContext<Context>().resources.displayMetrics.density
+        val minTouchPx = 48f * density
+        val watchSemantics = watchNode.fetchSemanticsNode()
+        val rotateSemantics = rotateNode.fetchSemanticsNode()
+        val watchBounds = watchSemantics.boundsInRoot
+        val rotateBounds = rotateSemantics.boundsInRoot
+
+        assertTrue(
+            "Watch touch target should be >= 48dp (${watchSemantics.touchBoundsInRoot})",
+            watchSemantics.touchBoundsInRoot.height >= minTouchPx - 1f &&
+                watchSemantics.touchBoundsInRoot.width >= minTouchPx - 1f,
+        )
+        assertTrue(
+            "Rotate touch target should be >= 48dp (${rotateSemantics.touchBoundsInRoot})",
+            rotateSemantics.touchBoundsInRoot.height >= minTouchPx - 1f &&
+                rotateSemantics.touchBoundsInRoot.width >= minTouchPx - 1f,
+        )
+        assertTrue(
+            "Watch and Rotate should stack vertically on narrow German pane at ${fontScale}x " +
+                "(watch=$watchBounds, rotate=$rotateBounds)",
+            rotateBounds.top >= watchBounds.bottom - 1f,
+        )
+        assertTrue(
+            "Stacked Watch and Rotate buttons should share full width " +
+                "(watch=$watchBounds, rotate=$rotateBounds)",
+            kotlin.math.abs(watchBounds.width - rotateBounds.width) < 2f,
+        )
+
+        listOf(
+            watchLabel to watchBounds,
+            rotateLabel to rotateBounds,
+        ).forEach { (label, buttonBounds) ->
+            val textNode = composeRule.onNode(
+                hasText(label) and hasAnyAncestor(hasRole(Role.Button)),
+                useUnmergedTree = true,
+            ).fetchSemanticsNode()
+            val textBounds = textNode.boundsInRoot
+            val layout = textLayoutOf(textNode)
+            val maxLineWidth = (0 until layout.lineCount)
+                .maxOf { line -> layout.getLineRight(line) - layout.getLineLeft(line) }
+            val anyEllipsized = (0 until layout.lineCount).any { line -> layout.isLineEllipsized(line) }
+            val details = "fontScale=$fontScale, size=${layout.size}, lines=${layout.lineCount}, " +
+                "maxLineW=$maxLineWidth, overflowH=${layout.didOverflowHeight}, " +
+                "visualOverflow=${layout.hasVisualOverflow}, ellipsized=$anyEllipsized, " +
+                "textBounds=$textBounds, buttonBounds=$buttonBounds"
+            assertTrue(
+                "$label text should stay within button horizontal bounds ($details)",
+                textBounds.left >= buttonBounds.left - 1f && textBounds.right <= buttonBounds.right + 1f,
+            )
+            assertTrue(
+                "$label rendered line width should fit within text layout width ($details)",
+                maxLineWidth <= layout.size.width + 0.5f,
+            )
+            assertTrue(
+                "$label rendered line width should fit within button width ($details)",
+                maxLineWidth <= buttonBounds.width,
+            )
+            assertFalse("$label should not overflow height ($details)", layout.didOverflowHeight)
+            assertFalse("$label should not be ellipsized ($details)", anyEllipsized)
+        }
+
+        composeRule.onNode(watchMatcher).performScrollTo().performClick()
+        composeRule.onNode(rotateMatcher).performScrollTo().performClick()
+        assertEquals(1, watchClicks)
+        assertEquals(1, rotateClicks)
+    }
+
     private fun textLayoutOf(node: SemanticsNode): TextLayoutResult {
         val results = mutableListOf<TextLayoutResult>()
         node.config.getOrNull(SemanticsActions.GetTextLayoutResult)!!.action!!.invoke(results)

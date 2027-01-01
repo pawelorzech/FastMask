@@ -39,6 +39,7 @@ fun MediumActionButton(
     style: MediumActionButtonStyle = MediumActionButtonStyle.Filled,
     enabled: Boolean = true,
     fillMaxWidth: Boolean = true,
+    maxLines: Int = 1,
     labelModifier: Modifier = Modifier,
 ) {
     val height = ButtonDefaults.MediumContainerHeight
@@ -61,8 +62,8 @@ fun MediumActionButton(
             Text(
                 text = text,
                 style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                maxLines = maxLines,
+                overflow = if (maxLines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis,
                 modifier = labelModifier,
             )
         }
