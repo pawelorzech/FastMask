@@ -24,7 +24,9 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.Instant
@@ -784,7 +786,74 @@ class ListDerivationPipelineTest {
             assertEquals(emptyList<String>(), uiState.value.emails.map { it.id })
             assertEquals(emptyList<String>(), uiState.value.filteredEmails.map { it.id })
             assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, uiState.value.hygieneReport)
+            assertEquals(com.fastmask.domain.hygiene.MaskHygieneSummary.EMPTY, uiState.value.hygieneSummary)
             assertEquals(1L, pipeline.appliedEmailsVersion.value)
+        }
+    }
+
+    @Test
+    fun `hygieneSummary remains populated when hygieneReport is cleared while sheet is closed and resets on account switch`() = runTest {
+        withScope { scope ->
+            var generation = 1L
+            val now = Instant.parse("2026-06-15T12:00:00Z")
+            val handle = SavedStateHandle()
+            val pending1 = mask("p1", state = EmailState.PENDING, forDomain = "a.com", description = "A", createdAt = now)
+            val emailsFlow = MutableStateFlow(
+                VersionedEmails(
+                    version = 0L,
+                    emails = listOf(pending1),
+                    accountGeneration = 1L,
+                ),
+            )
+            val uiState = MutableStateFlow(
+                ListDerivationPipeline.initialUiState(
+                    savedStateHandle = handle,
+                    accountGeneration = 1L,
+                ),
+            )
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(),
+                savedStateHandle = handle,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                clockMillis = { now.toEpochMilli() },
+                currentAccountGeneration = { generation },
+            )
+
+            pipeline.start()
+            advanceUntilIdle()
+            assertEquals(1, uiState.value.hygieneSummary.totalFlaggedCount)
+            assertTrue(uiState.value.hygieneSummary.hasFindings)
+
+            // Simulating #319 clearing the expensive full report while the sheet is closed must preserve hygieneSummary.
+            uiState.value = uiState.value.copy(
+                hygieneSheetVisible = false,
+                hygieneReport = com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY,
+            )
+            assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, uiState.value.hygieneReport)
+            assertEquals(1, uiState.value.hygieneSummary.totalFlaggedCount)
+            assertTrue(uiState.value.hygieneSummary.hasFindings)
+
+            // Adding a new finding while the sheet is closed updates hygieneSummary reactively.
+            emailsFlow.value = VersionedEmails(
+                version = 1L,
+                emails = listOf(
+                    pending1,
+                    mask("u1", state = EmailState.ENABLED, forDomain = null, description = null, createdAt = now),
+                ),
+                accountGeneration = 1L,
+            )
+            advanceUntilIdle()
+            assertEquals(2, uiState.value.hygieneSummary.totalFlaggedCount)
+
+            // Account switch resets both hygieneReport and hygieneSummary atomically.
+            generation = 2L
+            uiState.value = uiState.value.resetForGeneration(generation = 2L)
+            assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, uiState.value.hygieneReport)
+            assertEquals(com.fastmask.domain.hygiene.MaskHygieneSummary.EMPTY, uiState.value.hygieneSummary)
+            assertFalse(uiState.value.hygieneSummary.hasFindings)
         }
     }
 

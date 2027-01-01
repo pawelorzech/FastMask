@@ -782,7 +782,11 @@ class MaskedEmailListViewModel @Inject constructor(
         refreshHygieneIfDue()
         if (_uiState.value.isSelectionMode) return
         val report = _uiState.value.hygieneReport
-        val bucket = _uiState.value.selectedHygieneBucket?.takeIf { report.countOf(it) > 0 }
+        val summary = _uiState.value.hygieneSummary
+        val bucket = _uiState.value.selectedHygieneBucket?.takeIf {
+            summary.countOf(it) > 0 || report.countOf(it) > 0
+        }
+            ?: summary.firstNonEmptyBucket()
             ?: report.firstNonEmptyBucket()
             ?: _uiState.value.selectedHygieneBucket
             ?: MaskHygieneBucket.PENDING
@@ -814,6 +818,7 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun openMaskFromHygiene(inPane: Boolean) {
         val bucket = _uiState.value.selectedHygieneBucket
+            ?: _uiState.value.hygieneSummary.firstNonEmptyBucket()
             ?: _uiState.value.hygieneReport.firstNonEmptyBucket()
             ?: MaskHygieneBucket.PENDING
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET] = bucket.name
@@ -893,13 +898,11 @@ data class MaskedEmailListUiState(
     val pinnedCount: Int = emails.count { EmailFilter.PINNED.matches(it, pinnedIds) },
     val watchedCount: Int = emails.count { EmailFilter.WATCHED.matches(it, pinnedIds, watchedIds) },
     val hygieneReport: MaskHygieneReport = MaskHygieneAnalyzer.analyze(emails, Instant.now()),
+    val hygieneSummary: MaskHygieneSummary = hygieneReport.summary,
     val hygieneSheetVisible: Boolean = false,
     val selectedHygieneBucket: MaskHygieneBucket? = null,
     val accountGeneration: Long = 0L,
 ) {
-    val hygieneSummary: MaskHygieneSummary
-        get() = hygieneReport.summary
-
     val inlineError: UiError?
         get() = error?.takeIf { emails.isNotEmpty() }
 

@@ -5,6 +5,7 @@ import com.fastmask.core.QuietWriteFailure
 import com.fastmask.domain.hygiene.MaskHygieneAnalyzer
 import com.fastmask.domain.hygiene.MaskHygieneBucket
 import com.fastmask.domain.hygiene.MaskHygieneReport
+import com.fastmask.domain.hygiene.MaskHygieneSummary
 import com.fastmask.domain.model.MaskSort
 import com.fastmask.domain.model.MaskSortDirectionGroup
 import com.fastmask.domain.model.MaskSortField
@@ -62,6 +63,7 @@ internal class ListDerivationPipeline(
 
     fun start() {
         observeDerivedState()
+        observeHygieneSummary()
         observeHygieneReport()
         observeMinuteTick()
         observeSortSetting()
@@ -289,7 +291,12 @@ internal class ListDerivationPipeline(
         }
     }
 
-    private fun observeHygieneReport() {
+    /**
+     * Keeps the lightweight [MaskHygieneSummary] (used by the closed-sheet list banner) and the
+     * dormancy deadline timer independent from the full [MaskHygieneReport] derivation, so lazily
+     * deriving or clearing the full sheet report while the sheet is closed never hides the banner.
+     */
+    private fun observeHygieneSummary() {
         val hygieneInputFlow = combine(
             emailsFlow,
             hygieneRefreshTrigger,
@@ -298,15 +305,15 @@ internal class ListDerivationPipeline(
         scope.launch {
             hygieneInputFlow.collectLatest { versionedEmails ->
                 if (versionedEmails.accountGeneration != currentAccountGeneration()) return@collectLatest
-                val (report, nextDeadlineMs) = withContext(defaultDispatcher) {
+                val (summary, nextDeadlineMs) = withContext(defaultDispatcher) {
                     val now = Instant.ofEpochMilli(clockMillis())
-                    MaskHygieneAnalyzer.analyze(versionedEmails.emails, now) to
+                    MaskHygieneAnalyzer.summarize(versionedEmails.emails, now) to
                         MaskHygieneAnalyzer.nextDormancyDeadlineMillis(versionedEmails.emails, now)
                 }
                 if (versionedEmails.accountGeneration != currentAccountGeneration()) return@collectLatest
                 nextDormancyDeadlineFlow.value = nextDeadlineMs
                 uiState.update { state ->
-                    if (state.hygieneReport == report) state else state.copy(hygieneReport = report)
+                    if (state.hygieneSummary == summary) state else state.copy(hygieneSummary = summary)
                 }
             }
         }
@@ -344,6 +351,26 @@ internal class ListDerivationPipeline(
                         }
                     }
                 }
+        }
+    }
+
+    private fun observeHygieneReport() {
+        val hygieneInputFlow = combine(
+            emailsFlow,
+            hygieneRefreshTrigger,
+        ) { versionedEmails, _ -> versionedEmails }
+
+        scope.launch {
+            hygieneInputFlow.collectLatest { versionedEmails ->
+                if (versionedEmails.accountGeneration != currentAccountGeneration()) return@collectLatest
+                val report = withContext(defaultDispatcher) {
+                    MaskHygieneAnalyzer.analyze(versionedEmails.emails, Instant.ofEpochMilli(clockMillis()))
+                }
+                if (versionedEmails.accountGeneration != currentAccountGeneration()) return@collectLatest
+                uiState.update { state ->
+                    if (state.hygieneReport == report) state else state.copy(hygieneReport = report)
+                }
+            }
         }
     }
 
@@ -474,6 +501,7 @@ internal class ListDerivationPipeline(
                 sections = emptyList(),
                 filterCounts = EMPTY_FILTER_COUNTS,
                 hygieneReport = MaskHygieneReport.EMPTY,
+                hygieneSummary = MaskHygieneSummary.EMPTY,
                 hygieneSheetVisible = readInitialHygieneSheetVisible(savedStateHandle),
                 selectedHygieneBucket = readInitialHygieneBucket(savedStateHandle),
                 accountGeneration = accountGeneration,

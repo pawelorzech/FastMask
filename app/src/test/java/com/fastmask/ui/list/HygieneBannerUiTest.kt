@@ -542,6 +542,131 @@ class HygieneBannerUiTest {
         assertNull(sessionRepo.accountOnboarding.value.hygieneBannerDismissedCount)
     }
 
+    @Test
+    fun closedSheetBannerPreservesSummaryAcrossSheetReopenDismissNewFindingsAndAccountSwitch() {
+        val now = Instant.ofEpochMilli(BASE_NOW_MILLIS)
+        val unlabeled1 = mask(
+            "u1",
+            email = "unlabeled1@fastmail.com",
+            state = EmailState.ENABLED,
+            forDomain = null,
+            description = null,
+            createdAt = now,
+        )
+        val cleanMask = mask(
+            "clean1",
+            email = "clean@fastmail.com",
+            state = EmailState.ENABLED,
+            forDomain = "example.com",
+            description = "Clean",
+            createdAt = now,
+            lastMessageAt = now,
+        )
+        val repo = FakeMaskedEmailRepository(emails = listOf(unlabeled1, cleanMask))
+        val sessionRepo = FakeSessionRepository(
+            initial = Session.ACCOUNT,
+            initialOnboarding = AccountOnboardingState(tipsDismissed = true),
+        )
+        val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
+        setListScreen(viewModel)
+
+        // 1. Closed-sheet banner is visible with independent summary count = 1.
+        assertFalse(viewModel.uiState.value.hygieneSheetVisible)
+        assertEquals(1, viewModel.uiState.value.hygieneSummary.totalFlaggedCount)
+        // Verify MaskedEmailListUiState keeps hygieneSummary independent even if hygieneReport is cleared on sheet close.
+        val clearedReportState = viewModel.uiState.value.copy(
+            hygieneReport = com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY,
+        )
+        assertEquals(1, clearedReportState.hygieneSummary.totalFlaggedCount)
+        assertTrue(clearedReportState.hygieneSummary.hasFindings)
+        composeRule.onNodeWithTag("hygiene_banner").assertIsDisplayed()
+
+        // 2. Open sheet via Review -> opens on Unlabeled (first non-empty bucket), close, and reopen cleanly.
+        composeRule.onNodeWithTag("hygiene_banner_review").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_audit_sheet").assertIsDisplayed()
+        composeRule.onNodeWithTag("hygiene_bucket_unlabeled").assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription,
+                appContext.getString(R.string.list_hygiene_selected_state),
+            ),
+        )
+
+        composeRule.runOnIdle { viewModel.dismissHygieneSheet() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_audit_sheet").assertDoesNotExist()
+        composeRule.onNodeWithTag("hygiene_banner").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("hygiene_banner_review").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_audit_sheet").assertIsDisplayed()
+        composeRule.runOnIdle { viewModel.dismissHygieneSheet() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_banner").assertIsDisplayed()
+
+        // 3. Dismiss hides the closed-sheet banner and records snooze snapshot.
+        composeRule.onNodeWithTag("hygiene_banner_dismiss").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_banner").assertDoesNotExist()
+        assertEquals(1, sessionRepo.accountOnboarding.value.hygieneBannerDismissedCount)
+
+        // 4. New finding arrives while sheet is closed -> banner resurfaces with count = 2.
+        val pending2 = mask(
+            "p2",
+            email = "pending2@fastmail.com",
+            state = EmailState.PENDING,
+            forDomain = "new.example.com",
+            description = "New",
+            createdAt = now,
+        )
+        composeRule.runOnIdle {
+            repo.emails = listOf(unlabeled1, pending2, cleanMask)
+            viewModel.loadMaskedEmails()
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_banner").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            appContext.resources.getQuantityString(R.plurals.list_hygiene_banner_title, 2, 2),
+        ).assertIsDisplayed()
+
+        // 5. Account switch to a clean account clears hygieneSummary and hides banner without leaking old findings.
+        composeRule.runOnIdle {
+            repo.emails = listOf(cleanMask)
+            kotlinx.coroutines.runBlocking {
+                sessionRepo.signOut()
+                sessionRepo.signIn("account-b-token")
+                sessionRepo.dismissWorkflowTips(expectedGeneration = sessionRepo.accountGeneration)
+            }
+        }
+        composeRule.waitForIdle()
+        assertEquals(0, viewModel.uiState.value.hygieneSummary.totalFlaggedCount)
+        composeRule.onNodeWithTag("hygiene_banner").assertDoesNotExist()
+
+        // 6. Account switch to another account with findings surfaces its own banner immediately (no stale snooze).
+        val accountCPending = mask(
+            "c1",
+            email = "accountc@fastmail.com",
+            state = EmailState.PENDING,
+            forDomain = "c.example.com",
+            description = "C",
+            createdAt = now,
+        )
+        composeRule.runOnIdle {
+            repo.emails = listOf(accountCPending, cleanMask)
+            kotlinx.coroutines.runBlocking {
+                sessionRepo.signOut()
+                sessionRepo.signIn("account-c-token")
+                sessionRepo.dismissWorkflowTips(expectedGeneration = sessionRepo.accountGeneration)
+            }
+        }
+        composeRule.waitForIdle()
+        assertEquals(1, viewModel.uiState.value.hygieneSummary.totalFlaggedCount)
+        composeRule.onNodeWithTag("hygiene_banner").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            appContext.resources.getQuantityString(R.plurals.list_hygiene_banner_title, 1, 1),
+        ).assertIsDisplayed()
+    }
+
     private companion object {
         const val BASE_NOW_MILLIS = 1_780_000_000_000L
     }
