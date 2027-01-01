@@ -73,8 +73,9 @@ class FastMaskWidget : GlanceAppWidget() {
         val entry = widgetEntryPoint(context)
         val loader = entry.widgetStateLoader()
         val updater = entry.widgetUpdater()
-        val initialVersion = updater.refreshVersion.value
-        val initialState = loader.loadState()
+        val initialSnapshot = updater.publishedState.value
+        val initialVersion = initialSnapshot?.version ?: updater.refreshVersion.value
+        val initialState = initialSnapshot?.state ?: loader.loadState()
 
         provideContent {
             val refreshVersion by updater.refreshVersion.collectAsState()
@@ -83,8 +84,14 @@ class FastMaskWidget : GlanceAppWidget() {
 
             LaunchedEffect(refreshVersion) {
                 if (refreshVersion != loadedVersion) {
-                    widgetState = loader.loadState()
-                    loadedVersion = refreshVersion
+                    val published = updater.publishedState.value
+                    if (published != null && published.version >= refreshVersion) {
+                        widgetState = published.state
+                        loadedVersion = published.version
+                    } else {
+                        widgetState = loader.loadState()
+                        loadedVersion = refreshVersion
+                    }
                 }
             }
 

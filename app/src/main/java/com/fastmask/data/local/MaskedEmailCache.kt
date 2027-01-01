@@ -9,6 +9,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.model.applyUpdate
+import com.fastmask.domain.repository.CachedSnapshotUpdate
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -122,6 +123,17 @@ class MaskedEmailCache internal constructor(
     private var pendingFreshnessWrite: PendingFreshnessWrite? = null
     private var writerJob: Job? = null
 
+    private val _snapshotUpdateEvents = MutableSharedFlow<CachedSnapshotUpdate>(
+        extraBufferCapacity = SNAPSHOT_EVENTS_BUFFER_CAPACITY,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    /**
+     * Emits a typed event whenever the cached snapshot changes content ([CachedSnapshotUpdate.CONTENT])
+     * or has its freshness timestamp validated without content changes ([CachedSnapshotUpdate.FRESHNESS]).
+     */
+    val snapshotUpdateEvents: Flow<CachedSnapshotUpdate> = _snapshotUpdateEvents.asSharedFlow()
+
     private val _snapshotUpdates = MutableSharedFlow<Unit>(
         extraBufferCapacity = 1,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
@@ -129,6 +141,11 @@ class MaskedEmailCache internal constructor(
 
     /** Emits whenever the cached snapshot is refreshed, patched, or cleared. */
     val snapshotUpdates: Flow<Unit> = _snapshotUpdates.asSharedFlow()
+
+    private fun emitSnapshotUpdate(event: CachedSnapshotUpdate) {
+        _snapshotUpdateEvents.tryEmit(event)
+        _snapshotUpdates.tryEmit(Unit)
+    }
 
     suspend fun refresh(
         owner: String,
@@ -208,7 +225,7 @@ class MaskedEmailCache internal constructor(
             true
         }
         if (updated) {
-            _snapshotUpdates.tryEmit(Unit)
+            emitSnapshotUpdate(CachedSnapshotUpdate.FRESHNESS)
         }
     }
 
@@ -280,7 +297,7 @@ class MaskedEmailCache internal constructor(
         )
         pendingFreshnessWrite = null
         ensureWriterScheduledLocked()
-        _snapshotUpdates.tryEmit(Unit)
+        emitSnapshotUpdate(CachedSnapshotUpdate.CONTENT)
     }
 
     /**
@@ -781,7 +798,7 @@ class MaskedEmailCache internal constructor(
             }
         }
         jobToCancel?.cancel()
-        _snapshotUpdates.tryEmit(Unit)
+        emitSnapshotUpdate(CachedSnapshotUpdate.CONTENT)
     }
 
     /**
@@ -796,6 +813,7 @@ class MaskedEmailCache internal constructor(
     }
 
     internal companion object {
+        private const val SNAPSHOT_EVENTS_BUFFER_CAPACITY = 64
         const val FILE_NAME = "masked_emails_cache.bin"
         const val TEMP_FILE_NAME = "masked_emails_cache.bin.tmp"
         const val FRESHNESS_FILE_NAME = "masked_emails_cache.freshness.json"
