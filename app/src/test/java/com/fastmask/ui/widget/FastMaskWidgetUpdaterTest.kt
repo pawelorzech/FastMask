@@ -986,4 +986,146 @@ class FastMaskWidgetUpdaterTest {
         assertEquals(3, loadCalls)
         assertEquals(3, widgetUpdates)
     }
+
+    @Test
+    fun `compact widget resized to expanded after skipped cache update publishes fresh state and dispatches without another event`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val baseTime = Instant.parse("2026-10-01T12:00:00Z")
+        val initialMask = mask(
+            id = "m-1",
+            email = "old@fastmail.com",
+            state = EmailState.ENABLED,
+            forDomain = "old.example",
+            createdAt = baseTime,
+            lastMessageAt = baseTime,
+        )
+        val updatedMask = mask(
+            id = "m-2",
+            email = "new@fastmail.com",
+            state = EmailState.ENABLED,
+            forDomain = "new.example",
+            createdAt = baseTime.plusSeconds(60),
+            lastMessageAt = baseTime.plusSeconds(60),
+        )
+        val repo = FakeMaskedEmailRepository(
+            cached = CachedMasks(masks = listOf(initialMask), cachedAt = baseTime),
+        )
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val appLockSetting = FakeAppLockSetting()
+        val widgetSetting = FakeWidgetSetting(show = true)
+        val pinnedRepo = FakePinnedMasksRepository()
+
+        val w1 = TestGlanceId(1)
+        var placed = listOf(PlacedWidget(w1, WidgetSizeClass.COMPACT))
+        var loadCalls = 0
+        val updatedIds = mutableListOf<GlanceId>()
+        lateinit var updater: FastMaskWidgetUpdater
+        val loader = FastMaskWidgetStateLoader(
+            appLockSetting = appLockSetting,
+            sessionRepository = sessionRepo,
+            maskedEmailRepository = repo,
+            widgetSetting = widgetSetting,
+            pinnedMasksRepository = pinnedRepo,
+            refreshStatusProvider = { updater.currentRefreshStatus() },
+        )
+        updater = FastMaskWidgetUpdater(
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            appLockSetting = appLockSetting,
+            widgetSetting = widgetSetting,
+            pinnedMasksRepository = pinnedRepo,
+            loadState = {
+                loadCalls++
+                loader.loadState()
+            },
+            placedWidgets = { placed },
+            updateWidget = { updatedIds += it },
+            formatUpdatedLabel = { "Updated ${it.epochSecond}" },
+        )
+
+        updater.startObserving()
+        advanceTimeBy(FastMaskWidgetUpdater.DEFAULT_DEBOUNCE_WINDOW_MS)
+        runCurrent()
+        assertEquals(1, loadCalls)
+        assertEquals(listOf(w1), updatedIds)
+        assertEquals(1L, updater.refreshVersion.value)
+
+        // Cache changes expanded entries while only a compact widget is placed -> compact dispatch skipped.
+        loadCalls = 0
+        updatedIds.clear()
+        repo.cached = CachedMasks(masks = listOf(updatedMask), cachedAt = baseTime.plusSeconds(60))
+        repo.emitCachedSnapshotUpdate(CachedSnapshotUpdate.CONTENT)
+        advanceTimeBy(FastMaskWidgetUpdater.DEFAULT_DEBOUNCE_WINDOW_MS)
+        runCurrent()
+
+        assertEquals(1, loadCalls)
+        assertTrue("Compact dispatch must remain skipped when READY projection is unchanged", updatedIds.isEmpty())
+        assertEquals(1L, updater.refreshVersion.value)
+        val silentPublished = updater.publishedState.value?.state as FastMaskWidgetState.Populated
+        assertEquals(listOf("new.example"), silentPublished.masks.map { it.label })
+
+        // Resize compact -> expanded without any further cache/repository events.
+        loadCalls = 0
+        updatedIds.clear()
+        placed = listOf(PlacedWidget(w1, WidgetSizeClass.EXPANDED))
+        updater.onWidgetTopologyChanged()
+        assertEquals(null, updater.publishedState.value)
+
+        advanceTimeBy(FastMaskWidgetUpdater.DEFAULT_DEBOUNCE_WINDOW_MS)
+        runCurrent()
+
+        assertEquals(1, loadCalls)
+        assertEquals(listOf(w1), updatedIds)
+        assertEquals(2L, updater.refreshVersion.value)
+        val expandedPublished = updater.publishedState.value
+        assertEquals(2L, expandedPublished?.version)
+        val populated = expandedPublished?.state as FastMaskWidgetState.Populated
+        assertEquals(listOf("new.example"), populated.masks.map { it.label })
+    }
+
+    @Test
+    fun `widget deletion invalidates topology without scheduling a spurious refresh`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val repo = FakeMaskedEmailRepository()
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val appLockSetting = FakeAppLockSetting()
+        val widgetSetting = FakeWidgetSetting(show = false)
+        val pinnedRepo = FakePinnedMasksRepository()
+
+        val w1 = TestGlanceId(1)
+        var loadCalls = 0
+        var widgetUpdates = 0
+        val updater = FastMaskWidgetUpdater(
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            appLockSetting = appLockSetting,
+            widgetSetting = widgetSetting,
+            pinnedMasksRepository = pinnedRepo,
+            loadState = {
+                loadCalls++
+                FastMaskWidgetState.CreateOnly
+            },
+            placedWidgets = { listOf(PlacedWidget(w1, WidgetSizeClass.EXPANDED)) },
+            updateWidget = { widgetUpdates++ },
+            formatUpdatedLabel = { "Updated just now" },
+        )
+
+        updater.startObserving()
+        advanceTimeBy(FastMaskWidgetUpdater.DEFAULT_DEBOUNCE_WINDOW_MS)
+        runCurrent()
+        assertEquals(1, loadCalls)
+        assertEquals(1, widgetUpdates)
+
+        updater.onWidgetTopologyChanged(scheduleRefresh = false)
+        assertEquals(null, updater.publishedState.value)
+
+        advanceTimeBy(FastMaskWidgetUpdater.DEFAULT_DEBOUNCE_WINDOW_MS * 4)
+        runCurrent()
+        assertEquals(1, loadCalls)
+        assertEquals(1, widgetUpdates)
+    }
 }

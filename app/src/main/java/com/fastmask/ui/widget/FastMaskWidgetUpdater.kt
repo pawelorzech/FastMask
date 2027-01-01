@@ -269,10 +269,17 @@ class FastMaskWidgetUpdater internal constructor(
     /**
      * Called when a widget is added, resized, or deleted so the next Glance composition and
      * refresh pass reload fresh state and reset cached per-widget diff projections.
+     *
+     * When [scheduleRefresh] is true (e.g. widget add or resize), also schedules a forced refresh
+     * pass so an active Glance session whose options were updated in place receives a fresh
+     * snapshot and version without waiting for an unrelated event.
      */
-    internal fun onWidgetTopologyChanged() {
+    internal fun onWidgetTopologyChanged(scheduleRefresh: Boolean = true) {
         topologyInvalidated.set(true)
         _publishedState.value = null
+        if (scheduleRefresh) {
+            scheduleObserverRefresh(RefreshReason.FORCE)
+        }
     }
 
     internal suspend fun tryBeginRefresh(): Boolean {
@@ -440,12 +447,10 @@ class FastMaskWidgetUpdater internal constructor(
             }
 
             if (widgetsToUpdate.isEmpty()) {
-                if (_publishedState.value == null) {
-                    _publishedState.value = PublishedWidgetState(
-                        version = _refreshVersion.value,
-                        state = state,
-                    )
-                }
+                _publishedState.value = PublishedWidgetState(
+                    version = _refreshVersion.value,
+                    state = state,
+                )
                 return
             }
 

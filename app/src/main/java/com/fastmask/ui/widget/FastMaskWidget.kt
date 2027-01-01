@@ -51,6 +51,7 @@ import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import kotlinx.coroutines.flow.StateFlow
 import com.fastmask.R
 import com.fastmask.quickmask.ACTION_QUICK_MASK
 import com.fastmask.quickmask.QuickMaskActivity
@@ -78,26 +79,13 @@ class FastMaskWidget : GlanceAppWidget() {
         val initialState = initialSnapshot?.state ?: loader.loadState()
 
         provideContent {
-            val refreshVersion by updater.refreshVersion.collectAsState()
-            var widgetState by remember { mutableStateOf(initialState) }
-            var loadedVersion by remember { mutableLongStateOf(initialVersion) }
-
-            LaunchedEffect(refreshVersion) {
-                if (refreshVersion != loadedVersion) {
-                    val published = updater.publishedState.value
-                    if (published != null && published.version >= refreshVersion) {
-                        widgetState = published.state
-                        loadedVersion = published.version
-                    } else {
-                        widgetState = loader.loadState()
-                        loadedVersion = refreshVersion
-                    }
-                }
-            }
-
-            FastMaskWidgetTheme {
-                FastMaskWidgetContent(state = widgetState)
-            }
+            FastMaskWidgetSessionContent(
+                initialState = initialState,
+                initialVersion = initialVersion,
+                refreshVersionFlow = updater.refreshVersion,
+                publishedStateProvider = { updater.publishedState.value },
+                loadState = loader::loadState,
+            )
         }
     }
 
@@ -124,12 +112,53 @@ private const val MIN_HEADER_TITLE_WIDTH_DP: Float = 80f
 private const val NEW_MASK_PILL_CHROME_DP: Float = 44f
 private const val NEW_MASK_PILL_CHAR_WIDTH_DP: Float = 8.5f
 
+internal fun isExpandedWidgetSize(size: DpSize): Boolean =
+    size.width >= FastMaskWidget.EXPANDED_SIZE.width &&
+        size.height >= FastMaskWidget.EXPANDED_SIZE.height
+
+@Composable
+internal fun FastMaskWidgetSessionContent(
+    initialState: FastMaskWidgetState,
+    initialVersion: Long,
+    refreshVersionFlow: StateFlow<Long>,
+    publishedStateProvider: () -> PublishedWidgetState?,
+    loadState: suspend () -> FastMaskWidgetState,
+    content: @Composable (FastMaskWidgetState) -> Unit = { state ->
+        FastMaskWidgetTheme {
+            FastMaskWidgetContent(state = state)
+        }
+    },
+) {
+    val refreshVersion by refreshVersionFlow.collectAsState()
+    val isExpanded = isExpandedWidgetSize(LocalSize.current)
+    var widgetState by remember { mutableStateOf(initialState) }
+    var loadedVersion by remember { mutableLongStateOf(initialVersion) }
+    var lastLoadedExpanded by remember { mutableStateOf(isExpanded) }
+
+    LaunchedEffect(refreshVersion, isExpanded) {
+        val becameExpanded = isExpanded && !lastLoadedExpanded
+        if (refreshVersion != loadedVersion || becameExpanded) {
+            val published = publishedStateProvider()
+            if (published != null &&
+                published.version >= refreshVersion &&
+                (!becameExpanded || published.version > loadedVersion)
+            ) {
+                widgetState = published.state
+                loadedVersion = published.version
+            } else {
+                widgetState = loadState()
+                loadedVersion = refreshVersion
+            }
+        }
+        lastLoadedExpanded = isExpanded
+    }
+
+    content(widgetState)
+}
+
 @Composable
 internal fun FastMaskWidgetContent(state: FastMaskWidgetState) {
-    val size = LocalSize.current
-    val isExpanded = size.width >= FastMaskWidget.EXPANDED_SIZE.width &&
-        size.height >= FastMaskWidget.EXPANDED_SIZE.height
-    if (isExpanded) {
+    if (isExpandedWidgetSize(LocalSize.current)) {
         ExpandedWidgetContent(state = state)
     } else {
         CompactWidgetContent(state = state)

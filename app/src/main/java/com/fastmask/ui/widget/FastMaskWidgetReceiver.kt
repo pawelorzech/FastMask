@@ -29,7 +29,9 @@ class FastMaskWidgetReceiver : GlanceAppWidgetReceiver() {
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
-        runCatching { widgetEntryPoint(context).widgetUpdater().onWidgetTopologyChanged() }
+        runCatching {
+            widgetEntryPoint(context).widgetUpdater().onWidgetTopologyChanged(scheduleRefresh = false)
+        }
         super.onDeleted(context, appWidgetIds)
     }
 }
