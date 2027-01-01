@@ -423,4 +423,5 @@
     <string name="settings_clear_search_history">Xóa lịch sử tìm kiếm</string>
     <string name="settings_clear_search_history_description">Xóa các tìm kiếm bí danh gần đây được lưu trên thiết bị này</string>
     <string name="settings_clear_search_history_done">Đã xóa lịch sử tìm kiếm</string>
+    <string name="settings_clear_search_history_failed">Không thể xóa lịch sử tìm kiếm. Hãy thử lại.</string>
 </resources>

@@ -4,6 +4,7 @@ import com.fastmask.data.local.AesGcmEnvelopeCipher
 import com.fastmask.data.local.RecentSearchesStore
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.ClearRecentSearchesResult
 import com.fastmask.testutil.FakeSessionRepository
 import io.mockk.every
 import io.mockk.mockk
@@ -14,6 +15,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.io.File
@@ -95,7 +97,50 @@ class RecentSearchesRepositoryImplTest {
         repo.remove("stripe")
         assertEquals(listOf("newsletter"), repo.recentSearches.first())
 
-        repo.clear()
+        assertEquals(ClearRecentSearchesResult.CLEARED, repo.clear())
+        assertEquals(emptyList<String>(), repo.recentSearches.first())
+    }
+
+    @Test
+    fun `clear returns STALE for stale generation and FAILED until durable deletion succeeds`() = runTest {
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        var allowDelete = false
+        val failingStore = RecentSearchesStore(
+            filesDirProvider = { tempDir },
+            crypto = AesGcmEnvelopeCipher(keyProvider = { key }),
+            deleteFile = { file -> if (allowDelete) file.delete() else false },
+        )
+        val session = FakeSessionRepository(initial = Session.ACCOUNT)
+        val repo = RecentSearchesRepositoryImpl(
+            store = failingStore,
+            tokenStorage = tokenStorage,
+            sessionRepository = session,
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+        )
+
+        val gen1 = session.accountGeneration
+        repo.record("amazon.com", expectedGeneration = gen1)
+        assertEquals(listOf("amazon.com"), repo.recentSearches.first())
+
+        assertEquals(
+            ClearRecentSearchesResult.STALE,
+            repo.clear(expectedGeneration = gen1 - 1L),
+        )
+        assertEquals(listOf("amazon.com"), repo.recentSearches.first())
+
+        assertEquals(
+            ClearRecentSearchesResult.FAILED,
+            repo.clear(expectedGeneration = gen1),
+        )
+        assertTrue(File(tempDir, RecentSearchesStore.FILE_NAME).exists())
+        assertEquals(listOf("amazon.com"), repo.recentSearches.first())
+
+        allowDelete = true
+        assertEquals(
+            ClearRecentSearchesResult.CLEARED,
+            repo.clear(expectedGeneration = gen1),
+        )
+        assertFalse(File(tempDir, RecentSearchesStore.FILE_NAME).exists())
         assertEquals(emptyList<String>(), repo.recentSearches.first())
     }
 
@@ -112,5 +157,6 @@ class RecentSearchesRepositoryImplTest {
         repo.record("should-not-save")
         assertEquals(emptyList<String>(), repo.recentSearches.first())
         assertFalse(File(tempDir, RecentSearchesStore.FILE_NAME).exists())
+        assertEquals(ClearRecentSearchesResult.STALE, repo.clear())
     }
 }

@@ -439,4 +439,5 @@
     <string name="settings_clear_search_history">Limpar histórico de pesquisa</string>
     <string name="settings_clear_search_history_description">Remover pesquisas recentes de aliases armazenadas neste dispositivo</string>
     <string name="settings_clear_search_history_done">Histórico de pesquisa limpo</string>
+    <string name="settings_clear_search_history_failed">Não foi possível limpar o histórico de pesquisa. Tente novamente.</string>
 </resources>

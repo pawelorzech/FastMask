@@ -5,6 +5,7 @@ import com.fastmask.core.sha256Hex
 import com.fastmask.data.local.RecentSearchesStore
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.ClearRecentSearchesResult
 import com.fastmask.domain.repository.RecentSearchesRepository
 import com.fastmask.domain.repository.SessionRepository
 import kotlinx.coroutines.CoroutineDispatcher
@@ -87,23 +88,28 @@ class RecentSearchesRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun clear(expectedGeneration: Long?) {
-        when (sessionRepository.current()) {
+    override suspend fun clear(expectedGeneration: Long?): ClearRecentSearchesResult {
+        val snapshot = sessionRepository.currentSnapshot()
+        if (expectedGeneration != null && snapshot.accountGeneration != expectedGeneration) {
+            return ClearRecentSearchesResult.STALE
+        }
+        return when (snapshot.session) {
             Session.DEMO -> {
-                if (expectedGeneration != null && sessionRepository.accountGeneration != expectedGeneration) return
                 demoRecentSearches.value = emptyList()
+                ClearRecentSearchesResult.CLEARED
             }
             Session.ACCOUNT -> {
-                val generation = expectedGeneration ?: sessionRepository.accountGeneration
-                sessionRepository.runIfCurrentAccount(generation) {
-                    withContext(ioDispatcher) {
-                        store.clear()
-                    }
+                val generation = expectedGeneration ?: snapshot.accountGeneration
+                val cleared = sessionRepository.withCurrentAccount(generation) {
+                    withContext(ioDispatcher) { store.clear() }
+                }
+                when (cleared) {
+                    true -> ClearRecentSearchesResult.CLEARED
+                    false -> ClearRecentSearchesResult.FAILED
+                    null -> ClearRecentSearchesResult.STALE
                 }
             }
-            Session.SIGNED_OUT -> {
-                demoRecentSearches.value = emptyList()
-            }
+            Session.SIGNED_OUT -> ClearRecentSearchesResult.STALE
         }
     }
 

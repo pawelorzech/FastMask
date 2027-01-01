@@ -436,4 +436,5 @@
     <string name="settings_clear_search_history">Zoekgeschiedenis wissen</string>
     <string name="settings_clear_search_history_description">Recente alias-zoekopdrachten op dit apparaat verwijderen</string>
     <string name="settings_clear_search_history_done">Zoekgeschiedenis gewist</string>
+    <string name="settings_clear_search_history_failed">Kan zoekgeschiedenis niet wissen. Probeer het opnieuw.</string>
 </resources>

@@ -488,4 +488,5 @@
     <string name="settings_clear_search_history">مسح سجل البحث</string>
     <string name="settings_clear_search_history_description">إزالة عمليات البحث الأخيرة عن الأسماء المستعارة المخزنة على هذا الجهاز</string>
     <string name="settings_clear_search_history_done">تم مسح سجل البحث</string>
+    <string name="settings_clear_search_history_failed">تعذّر مسح سجل البحث. يُرجى المحاولة مرة أخرى.</string>
 </resources>

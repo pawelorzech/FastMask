@@ -145,8 +145,64 @@ class RecentSearchesStoreTest {
         store.remove(ownerA, "GITHUB")
         assertEquals(listOf("amazon.com"), store.recentSearches { ownerA }.first())
 
-        store.clear()
+        assertTrue(store.clear())
         assertEquals(emptyList<String>(), store.recentSearches { ownerA }.first())
         assertFalse(File(tempDir, RecentSearchesStore.FILE_NAME).exists())
+    }
+
+    @Test
+    fun `clear returns false and retains persisted history when filesystem deletion fails until retry succeeds`() = runTest {
+        val crypto = testCrypto()
+        var allowDelete = false
+        val store = RecentSearchesStore(
+            filesDirProvider = { tempDir },
+            crypto = crypto,
+            deleteFile = { file -> if (allowDelete) file.delete() else false },
+        )
+
+        store.record(ownerA, "amazon.com")
+        store.record(ownerA, "github")
+        val persistedFile = File(tempDir, RecentSearchesStore.FILE_NAME)
+        assertTrue(persistedFile.exists())
+
+        assertFalse("clear must report failure when file deletion returns false", store.clear())
+        assertTrue("Persisted file still exists after failed deletion", persistedFile.exists())
+        assertEquals(listOf("github", "amazon.com"), store.read(ownerA))
+        assertEquals(listOf("github", "amazon.com"), store.recentSearches { ownerA }.first())
+
+        allowDelete = true
+        assertTrue("clear must succeed once filesystem deletion succeeds", store.clear())
+        assertFalse(persistedFile.exists())
+        assertEquals(emptyList<String>(), store.read(ownerA))
+        assertEquals(emptyList<String>(), store.recentSearches { ownerA }.first())
+    }
+
+    @Test
+    fun `removing last query does not claim removal when filesystem deletion fails or throws`() = runTest {
+        val crypto = testCrypto()
+        var throwOnDelete = true
+        val store = RecentSearchesStore(
+            filesDirProvider = { tempDir },
+            crypto = crypto,
+            deleteFile = { file ->
+                if (throwOnDelete) throw SecurityException("delete denied") else file.delete()
+            },
+        )
+
+        store.record(ownerA, "amazon.com")
+        val persistedFile = File(tempDir, RecentSearchesStore.FILE_NAME)
+        assertTrue(persistedFile.exists())
+
+        val afterFailedRemove = store.remove(ownerA, "amazon.com")
+        assertEquals(listOf("amazon.com"), afterFailedRemove)
+        assertTrue(persistedFile.exists())
+        assertEquals(listOf("amazon.com"), store.read(ownerA))
+        assertEquals(listOf("amazon.com"), store.recentSearches { ownerA }.first())
+
+        throwOnDelete = false
+        val afterRetryRemove = store.remove(ownerA, "amazon.com")
+        assertEquals(emptyList<String>(), afterRetryRemove)
+        assertFalse(persistedFile.exists())
+        assertEquals(emptyList<String>(), store.recentSearches { ownerA }.first())
     }
 }

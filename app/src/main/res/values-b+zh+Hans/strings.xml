@@ -423,4 +423,5 @@
     <string name="settings_clear_search_history">清除搜索历史</string>
     <string name="settings_clear_search_history_description">移除存储在此设备上的最近别名搜索记录</string>
     <string name="settings_clear_search_history_done">已清除搜索历史</string>
+    <string name="settings_clear_search_history_failed">无法清除搜索历史记录，请重试。</string>
 </resources>

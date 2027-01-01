@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fastmask.R
 import com.fastmask.core.QuietWriteFailure
+import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.analytics.MonetizationAnalytics
 import com.fastmask.domain.analytics.MonetizationEvent
 import com.fastmask.domain.crash.CrashReportingSetting
@@ -18,6 +19,7 @@ import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
+import com.fastmask.domain.repository.ClearRecentSearchesResult
 import com.fastmask.domain.repository.ConfirmDisableSetting
 import com.fastmask.domain.repository.DefaultPrefixSetting
 import com.fastmask.domain.repository.ExportOutcome
@@ -227,9 +229,16 @@ class SettingsViewModel @Inject constructor(
 
     private fun onClearSearchHistory() {
         val generation = sessionRepository.accountGeneration
-        writeSetting {
-            recentSearchesRepository.clear(expectedGeneration = generation)
-            _events.send(SettingsEvent.ShowSnackbar(R.string.settings_clear_search_history_done))
+        viewModelScope.launch {
+            val result = runSuspendCatching { recentSearchesRepository.clear(expectedGeneration = generation) }
+                .getOrDefault(ClearRecentSearchesResult.FAILED)
+            when (result) {
+                ClearRecentSearchesResult.CLEARED -> _events.send(SettingsEvent.ShowSnackbar(R.string.settings_clear_search_history_done))
+                ClearRecentSearchesResult.FAILED -> _events.send(
+                    SettingsEvent.ShowSnackbar(R.string.settings_clear_search_history_failed, SettingsAction.ClearSearchHistory),
+                )
+                ClearRecentSearchesResult.STALE -> Unit
+            }
         }
     }
 
@@ -295,20 +304,12 @@ class SettingsViewModel @Inject constructor(
                 return@launch
             }
             val action = when (
-                resolveNotificationPermissionAction(
-                    status = status,
-                    notificationPromptSetting = notificationPromptSetting,
-                    shouldShowRationale = shouldShowRationale,
-                )
+                resolveNotificationPermissionAction(status, notificationPromptSetting, shouldShowRationale)
             ) {
-                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION ->
-                    NotificationRationaleAction.REQUEST_PERMISSION
-                QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
-                    NotificationRationaleAction.OPEN_SETTINGS
+                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION -> NotificationRationaleAction.REQUEST_PERMISSION
+                QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS -> NotificationRationaleAction.OPEN_SETTINGS
             }
-            _localState.update {
-                it.copy(pendingNotificationRationale = action)
-            }
+            _localState.update { it.copy(pendingNotificationRationale = action) }
         }
     }
 
@@ -324,12 +325,11 @@ class SettingsViewModel @Inject constructor(
         val action = _localState.value.pendingNotificationRationale ?: return
         _localState.update { it.copy(pendingNotificationRationale = null) }
         viewModelScope.launch {
-            when (action) {
-                NotificationRationaleAction.REQUEST_PERMISSION ->
-                    _events.send(SettingsEvent.RequestNotificationPermission)
-                NotificationRationaleAction.OPEN_SETTINGS ->
-                    _events.send(SettingsEvent.OpenNotificationSettings)
+            val event = when (action) {
+                NotificationRationaleAction.REQUEST_PERMISSION -> SettingsEvent.RequestNotificationPermission
+                NotificationRationaleAction.OPEN_SETTINGS -> SettingsEvent.OpenNotificationSettings
             }
+            _events.send(event)
         }
     }
 

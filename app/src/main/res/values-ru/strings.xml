@@ -462,4 +462,5 @@
     <string name="settings_clear_search_history">Очистить историю поиска</string>
     <string name="settings_clear_search_history_description">Удалить недавние поиски псевдонимов, сохранённые на этом устройстве</string>
     <string name="settings_clear_search_history_done">История поиска очищена</string>
+    <string name="settings_clear_search_history_failed">Не удалось очистить историю поиска. Попробуйте ещё раз.</string>
 </resources>

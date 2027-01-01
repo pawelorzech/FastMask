@@ -32,6 +32,7 @@ import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.NotificationStatusProvider
+import com.fastmask.domain.repository.ClearRecentSearchesResult
 import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.RecentSearchesRepository
 import com.fastmask.domain.repository.SessionRepository
@@ -796,6 +797,7 @@ class FakeRecentSearchesRepository(
     val removeCalls = mutableListOf<Pair<String, Long?>>()
     val clearGenerations = mutableListOf<Long?>()
     var writeFailure: Throwable? = null
+    var clearResult: ClearRecentSearchesResult = ClearRecentSearchesResult.CLEARED
 
     fun setQueries(queries: List<String>) {
         state.value = queries
@@ -817,9 +819,12 @@ class FakeRecentSearchesRepository(
         state.value = state.value.filterNot { it.equals(trimmed, ignoreCase = true) }
     }
 
-    override suspend fun clear(expectedGeneration: Long?) {
+    override suspend fun clear(expectedGeneration: Long?): ClearRecentSearchesResult {
         writeFailure?.let { throw it }
         clearGenerations += expectedGeneration
-        state.value = emptyList()
+        if (clearResult == ClearRecentSearchesResult.CLEARED) {
+            state.value = emptyList()
+        }
+        return clearResult
     }
 }

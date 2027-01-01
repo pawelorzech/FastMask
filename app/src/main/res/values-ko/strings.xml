@@ -423,4 +423,5 @@
     <string name="settings_clear_search_history">검색 기록 지우기</string>
     <string name="settings_clear_search_history_description">이 기기에 저장된 최근 별칭 검색 기록을 삭제합니다</string>
     <string name="settings_clear_search_history_done">검색 기록이 지워졌습니다</string>
+    <string name="settings_clear_search_history_failed">검색 기록을 지울 수 없습니다. 다시 시도하세요.</string>
 </resources>

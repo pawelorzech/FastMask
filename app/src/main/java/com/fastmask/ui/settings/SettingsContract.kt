@@ -147,5 +147,8 @@ sealed class SettingsEvent {
     data object OpenNotificationSettings : SettingsEvent()
     data class LaunchCreateBackupFile(val suggestedFileName: String) : SettingsEvent()
     data object LaunchOpenBackupFile : SettingsEvent()
-    data class ShowSnackbar(@param:StringRes val messageRes: Int) : SettingsEvent()
+    data class ShowSnackbar(
+        @param:StringRes val messageRes: Int,
+        val retryAction: SettingsAction? = null,
+    ) : SettingsEvent()
 }

@@ -439,4 +439,5 @@
     <string name="settings_clear_search_history">Cancella cronologia ricerche</string>
     <string name="settings_clear_search_history_description">Rimuovi le ricerche recenti di alias salvate su questo dispositivo</string>
     <string name="settings_clear_search_history_done">Cronologia ricerche cancellata</string>
+    <string name="settings_clear_search_history_failed">Impossibile cancellare la cronologia delle ricerche. Riprova.</string>
 </resources>

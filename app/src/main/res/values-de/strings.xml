@@ -436,4 +436,5 @@
     <string name="settings_clear_search_history">Suchverlauf löschen</string>
     <string name="settings_clear_search_history_description">Auf diesem Gerät gespeicherte letzte Alias-Suchanfragen entfernen</string>
     <string name="settings_clear_search_history_done">Suchverlauf gelöscht</string>
+    <string name="settings_clear_search_history_failed">Suchverlauf konnte nicht gelöscht werden. Versuche es erneut.</string>
 </resources>

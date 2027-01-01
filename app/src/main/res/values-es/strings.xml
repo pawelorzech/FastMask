@@ -439,4 +439,5 @@
     <string name="settings_clear_search_history">Borrar historial de búsqueda</string>
     <string name="settings_clear_search_history_description">Eliminar las búsquedas recientes de alias guardadas en este dispositivo</string>
     <string name="settings_clear_search_history_done">Historial de búsqueda borrado</string>
+    <string name="settings_clear_search_history_failed">No se pudo borrar el historial de búsqueda. Inténtalo de nuevo.</string>
 </resources>

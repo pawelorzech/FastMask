@@ -24,11 +24,13 @@ import javax.inject.Singleton
 class RecentSearchesStore internal constructor(
     private val filesDirProvider: () -> File?,
     private val crypto: AesGcmCrypto = KeystoreAesGcm,
+    private val deleteFile: (File) -> Boolean = File::delete,
 ) {
     @Inject
     constructor(@ApplicationContext context: Context) : this(
         filesDirProvider = { context.filesDir },
         crypto = KeystoreAesGcm,
+        deleteFile = File::delete,
     )
 
     private val diskLock = Any()
@@ -60,7 +62,9 @@ class RecentSearchesStore internal constructor(
         if (updated == existing && memoryCache?.owner == owner) {
             return@synchronized updated
         }
-        persistLocked(owner, updated)
+        if (!persistLocked(owner, updated)) {
+            return@synchronized existing
+        }
         revision.value = revision.value + 1L
         updated
     }
@@ -71,23 +75,35 @@ class RecentSearchesStore internal constructor(
         if (updated == existing) {
             return@synchronized existing
         }
-        persistLocked(owner, updated)
+        if (!persistLocked(owner, updated)) {
+            return@synchronized existing
+        }
         revision.value = revision.value + 1L
         updated
     }
 
-    fun clear() {
-        synchronized(diskLock) {
+    fun clear(): Boolean = synchronized(diskLock) {
+        val dir = filesDirProvider()
+        if (dir == null) {
             memoryCache = null
-            filesDirProvider()?.let { dir ->
-                runCatching {
-                    File(dir, FILE_NAME).delete()
-                    File(dir, TEMP_FILE_NAME).delete()
-                }
-            }
             revision.value = revision.value + 1L
+            return@synchronized true
+        }
+        val targetDeleted = deleteIfExists(File(dir, FILE_NAME))
+        val tempDeleted = deleteIfExists(File(dir, TEMP_FILE_NAME))
+        if (targetDeleted && tempDeleted) {
+            memoryCache = null
+            revision.value = revision.value + 1L
+            true
+        } else {
+            false
         }
     }
+
+    private fun deleteIfExists(file: File): Boolean = runCatching {
+        if (!file.exists()) return@runCatching true
+        deleteFile(file) && !file.exists()
+    }.getOrDefault(false)
 
     private fun readLocked(owner: String): List<String> {
         val dir = filesDirProvider() ?: return emptyList()
@@ -129,17 +145,18 @@ class RecentSearchesStore internal constructor(
         return normalized
     }
 
-    private fun persistLocked(owner: String, queries: List<String>) {
-        val dir = filesDirProvider() ?: return
+    private fun persistLocked(owner: String, queries: List<String>): Boolean {
+        val dir = filesDirProvider() ?: return false
         val target = File(dir, FILE_NAME)
         val temp = File(dir, TEMP_FILE_NAME)
         if (queries.isEmpty()) {
-            memoryCache = null
-            runCatching {
-                target.delete()
-                temp.delete()
+            val targetDeleted = deleteIfExists(target)
+            val tempDeleted = deleteIfExists(temp)
+            if (targetDeleted && tempDeleted) {
+                memoryCache = null
+                return true
             }
-            return
+            return false
         }
         val written = runCatching {
             val payload = RecentSearchesPayload(
@@ -161,6 +178,7 @@ class RecentSearchesStore internal constructor(
                 queries = queries,
             )
         }
+        return written
     }
 
     @Serializable
