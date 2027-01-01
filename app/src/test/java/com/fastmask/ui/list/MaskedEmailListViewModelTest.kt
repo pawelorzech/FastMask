@@ -89,7 +89,8 @@ class MaskedEmailListViewModelTest {
         watchedRepo: com.fastmask.testutil.FakeWatchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
         swipeSetting: SwipeActionSetting = FakeSwipeActionSetting(),
         defaultDispatcher: CoroutineDispatcher = mainDispatcherRule.dispatcher,
-    ) = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, watchedRepo, swipeSetting, savedStateHandle, defaultDispatcher)
+        recentSearchesRepo: com.fastmask.testutil.FakeRecentSearchesRepository = com.fastmask.testutil.FakeRecentSearchesRepository(),
+    ) = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, watchedRepo, swipeSetting, savedStateHandle, defaultDispatcher, recentSearchesRepo)
 
     private val t1: Instant = Instant.parse("2026-01-01T10:00:00Z")
     private val t2: Instant = Instant.parse("2026-02-01T10:00:00Z")
@@ -4540,6 +4541,57 @@ class MaskedEmailListViewModelTest {
             events.filterIsInstance<MaskedEmailListEvent.MasksBulkStateUpdated>(),
         )
         collectJob.cancel()
+    }
+
+    @Test
+    fun `recent searches record only on explicit submit, replay chip, remove single, and clear all`() = runTest {
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("m1", forDomain = "amazon.com", description = "Amazon"),
+                mask("m2", forDomain = "github.com", description = "GitHub"),
+            ),
+        )
+        val recentRepo = com.fastmask.testutil.FakeRecentSearchesRepository()
+        val viewModel = vm(repo = repo, recentSearchesRepo = recentRepo)
+        advanceUntilIdle()
+
+        // Debounced typing must NOT record to recent searches.
+        viewModel.onSearchQueryChange("amazon")
+        advanceTimeBy(MaskedEmailListViewModel.SEARCH_DEBOUNCE_MS + 50L)
+        advanceUntilIdle()
+        assertTrue("Typing must not persist recent searches", recentRepo.recordCalls.isEmpty())
+        assertTrue(viewModel.uiState.value.recentSearches.isEmpty())
+
+        // Explicit submit records trimmed query with current account generation.
+        viewModel.onSearchQueryChange("  amazon.com  ")
+        viewModel.recordRecentSearch()
+        advanceUntilIdle()
+        assertEquals(listOf("amazon.com"), viewModel.uiState.value.recentSearches)
+        assertEquals(listOf("amazon.com" to session.accountGeneration), recentRepo.recordCalls)
+
+        // Blank query is ignored.
+        viewModel.recordRecentSearch("   ")
+        advanceUntilIdle()
+        assertEquals(1, recentRepo.recordCalls.size)
+
+        // Selecting a chip replays it into searchQuery and promotes it to the top.
+        recentRepo.setQueries(listOf("github", "amazon.com"))
+        advanceUntilIdle()
+        viewModel.selectRecentSearch("amazon.com")
+        advanceUntilIdle()
+        assertEquals("amazon.com", viewModel.searchQuery.value)
+        assertEquals(listOf("amazon.com", "github"), viewModel.uiState.value.recentSearches)
+
+        // Removing a single chip drops only that entry.
+        viewModel.removeRecentSearch("github")
+        advanceUntilIdle()
+        assertEquals(listOf("amazon.com"), viewModel.uiState.value.recentSearches)
+
+        // Clearing removes all entries.
+        viewModel.clearRecentSearches()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.recentSearches.isEmpty())
+        assertEquals(listOf(session.accountGeneration), recentRepo.clearGenerations)
     }
 
 }

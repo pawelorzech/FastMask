@@ -166,6 +166,7 @@ class SessionRepositoryImplTest {
     }
     private val maskCache = mockk<MaskedEmailCache>(relaxed = true)
     private val pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true)
+    private val recentSearchesStore = mockk<com.fastmask.data.local.RecentSearchesStore>(relaxed = true)
     private val watchedMasksStore = mockk<com.fastmask.data.local.WatchedMasksStore>(relaxed = true)
     private val watchedMaskSyncScheduler = com.fastmask.testutil.FakeWatchedMaskSyncScheduler()
     private val watchedMaskAlertNotifier = com.fastmask.testutil.FakeWatchedMaskAlertNotifier()
@@ -202,6 +203,7 @@ class SessionRepositoryImplTest {
         widgetSetting = widgetSetting,
         ioDispatcher = UnconfinedTestDispatcher(),
         quickMaskNotificationCleaner = quickMaskNotificationCleaner,
+        recentSearchesStore = recentSearchesStore,
     )
 
     @Test
@@ -1473,5 +1475,33 @@ class SessionRepositoryImplTest {
         repository.signOut()
         verify(exactly = 4) { quickMaskNotificationCleaner.cancelAll() }
         assertTrue(repository.accountGenerationFlow.value > genDemo)
+    }
+
+    @Test
+    fun `signOut, enterDemo, and account switch clear recentSearchesStore while same-account rotation preserves it`() = runTest {
+        coEvery { jmapApi.getSession("token-a-1") } returns Result.success(jmapSession("acc-a"))
+        coEvery { jmapApi.getSession("token-a-2") } returns Result.success(jmapSession("acc-a"))
+        coEvery { jmapApi.getSession("token-b-1") } returns Result.success(jmapSession("acc-b"))
+        val repository = repository()
+
+        // Initial sign-in from signed-out clears any stale search history.
+        assertTrue(repository.signIn("token-a-1").isSuccess)
+        verify(exactly = 1) { recentSearchesStore.clear() }
+
+        // Same-account token rotation preserves search history.
+        assertTrue(repository.signIn("token-a-2").isSuccess)
+        verify(exactly = 1) { recentSearchesStore.clear() }
+
+        // Switching to a different account clears search history.
+        assertTrue(repository.signIn("token-b-1").isSuccess)
+        verify(exactly = 2) { recentSearchesStore.clear() }
+
+        // Entering demo mode clears account search history.
+        repository.enterDemo()
+        verify(exactly = 3) { recentSearchesStore.clear() }
+
+        // Signing out clears search history.
+        repository.signOut()
+        verify(exactly = 4) { recentSearchesStore.clear() }
     }
 }

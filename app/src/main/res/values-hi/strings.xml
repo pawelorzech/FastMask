@@ -430,4 +430,10 @@
     <string name="email_detail_disable_dialog_title">मास्क बंद करें?</string>
     <string name="email_detail_disable_dialog_message">जब तक आप इसे वापस चालू नहीं करते, इस पते पर मेल आना बंद हो जाएगा।</string>
     <string name="email_detail_disable_confirm">बंद करें</string>
+    <string name="email_list_recent_searches">हाल की खोजें</string>
+    <string name="email_list_recent_searches_clear">साफ़ करें</string>
+    <string name="email_list_remove_recent_search">हाल की खोजों से %1$s हटाएँ</string>
+    <string name="settings_clear_search_history">खोज इतिहास साफ़ करें</string>
+    <string name="settings_clear_search_history_description">इस डिवाइस पर सहेजी गई हाल की उपनाम खोजें हटाएँ</string>
+    <string name="settings_clear_search_history_done">खोज इतिहास साफ़ किया गया</string>
 </resources>

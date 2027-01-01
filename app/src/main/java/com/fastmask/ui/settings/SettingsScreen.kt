@@ -328,6 +328,7 @@ internal fun SettingsContent(
                 appLockEnabled = state.appLockEnabled,
                 appLockTimeout = state.appLockTimeout,
                 crashReportingEnabled = state.crashReportingEnabled,
+                hasRecentSearches = state.hasRecentSearches,
                 exportInFlight = state.exportInFlight,
                 backupInFlight = state.backupRestore.backupInFlight,
                 restoreInFlight = state.backupRestore.restoreInFlight,

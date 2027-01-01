@@ -456,4 +456,10 @@
     <string name="email_detail_disable_dialog_title">Вимкнути маску?</string>
     <string name="email_detail_disable_dialog_message">Листи на цю адресу перестануть надходити, доки ви не увімкнете її знову.</string>
     <string name="email_detail_disable_confirm">Вимкнути</string>
+    <string name="email_list_recent_searches">Останні пошуки</string>
+    <string name="email_list_recent_searches_clear">Очистити</string>
+    <string name="email_list_remove_recent_search">Видалити %1$s з останніх пошуків</string>
+    <string name="settings_clear_search_history">Очистити історію пошуку</string>
+    <string name="settings_clear_search_history_description">Видалити останні пошуки псевдонімів, збережені на цьому пристрої</string>
+    <string name="settings_clear_search_history_done">Історію пошуку очищено</string>
 </resources>

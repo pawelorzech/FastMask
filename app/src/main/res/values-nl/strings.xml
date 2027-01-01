@@ -430,4 +430,10 @@
     <string name="email_detail_disable_dialog_title">Masker uitschakelen?</string>
     <string name="email_detail_disable_dialog_message">E-mail naar dit adres wordt gestopt totdat je het weer inschakelt.</string>
     <string name="email_detail_disable_confirm">Uitschakelen</string>
+    <string name="email_list_recent_searches">Recente zoekopdrachten</string>
+    <string name="email_list_recent_searches_clear">Wissen</string>
+    <string name="email_list_remove_recent_search">%1$s verwijderen uit recente zoekopdrachten</string>
+    <string name="settings_clear_search_history">Zoekgeschiedenis wissen</string>
+    <string name="settings_clear_search_history_description">Recente alias-zoekopdrachten op dit apparaat verwijderen</string>
+    <string name="settings_clear_search_history_done">Zoekgeschiedenis gewist</string>
 </resources>

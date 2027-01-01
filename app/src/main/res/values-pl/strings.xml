@@ -458,4 +458,10 @@
     <string name="email_detail_disable_dialog_title">Wyłączyć maskę?</string>
     <string name="email_detail_disable_dialog_message">Poczta wysyłana na ten adres przestanie przychodzić, dopóki nie włączysz jej ponownie.</string>
     <string name="email_detail_disable_confirm">Wyłącz</string>
+    <string name="email_list_recent_searches">Ostatnie wyszukiwania</string>
+    <string name="email_list_recent_searches_clear">Wyczyść</string>
+    <string name="email_list_remove_recent_search">Usuń %1$s z ostatnich wyszukiwań</string>
+    <string name="settings_clear_search_history">Wyczyść historię wyszukiwania</string>
+    <string name="settings_clear_search_history_description">Usuń ostatnie wyszukiwania aliasów zapisane na tym urządzeniu</string>
+    <string name="settings_clear_search_history_done">Historia wyszukiwania została wyczyszczona</string>
 </resources>

@@ -433,4 +433,10 @@
     <string name="email_detail_disable_dialog_title">Désactiver le masque ?</string>
     <string name="email_detail_disable_dialog_message">Les e-mails envoyés à cette adresse seront arrêtés jusqu\'à ce que vous le réactiviez.</string>
     <string name="email_detail_disable_confirm">Désactiver</string>
+    <string name="email_list_recent_searches">Recherches récentes</string>
+    <string name="email_list_recent_searches_clear">Effacer</string>
+    <string name="email_list_remove_recent_search">Supprimer %1$s des recherches récentes</string>
+    <string name="settings_clear_search_history">Effacer l\'historique de recherche</string>
+    <string name="settings_clear_search_history_description">Supprimer les recherches récentes d\'alias stockées sur cet appareil</string>
+    <string name="settings_clear_search_history_done">Historique de recherche effacé</string>
 </resources>

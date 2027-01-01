@@ -72,6 +72,7 @@ class SettingsViewModelTest {
     private val widgetSetting = FakeWidgetSetting()
     private val confirmDisableSetting = FakeConfirmDisableSetting()
     private val defaultPrefixSetting = FakeDefaultPrefixSetting()
+    private val recentSearchesRepository = com.fastmask.testutil.FakeRecentSearchesRepository()
 
     private val maskExporter: FakeMaskExporter by lazy {
         val dir = File(temp.newFolder("cache"), "exports")
@@ -100,6 +101,7 @@ class SettingsViewModelTest {
             watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
             watchedMaskSyncScheduler = com.fastmask.testutil.FakeWatchedMaskSyncScheduler(),
             settingsBackupRepository = com.fastmask.testutil.FakeSettingsBackupRepository(),
+            recentSearchesRepository = recentSearchesRepository,
         )
 
     private fun TestScope.collectUiState(vm: SettingsViewModel) {
@@ -949,5 +951,28 @@ class SettingsViewModelTest {
 
         assertEquals(listOf(true, false), confirmDisableSetting.setCalls)
         assertEquals(false, vm.uiState.value.confirmBeforeDisable)
+    }
+
+    @Test
+    fun `clearing search history clears repository, updates state, and emits snackbar`() = runTest {
+        recentSearchesRepository.setQueries(listOf("amazon.com", "github"))
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.hasRecentSearches)
+
+        val events = mutableListOf<SettingsEvent>()
+        val job = backgroundScope.launch { vm.events.collect { events += it } }
+
+        vm.onAction(SettingsAction.ClearSearchHistory)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.hasRecentSearches)
+        assertEquals(1, recentSearchesRepository.clearGenerations.size)
+        assertEquals(
+            listOf(SettingsEvent.ShowSnackbar(R.string.settings_clear_search_history_done)),
+            events,
+        )
+        job.cancel()
     }
 }

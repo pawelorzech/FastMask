@@ -25,7 +25,9 @@ import com.fastmask.domain.model.SwipeAction
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.repository.MaskSortSetting
 import com.fastmask.domain.repository.MaskedEmailRepository
+import com.fastmask.domain.repository.NoOpRecentSearchesRepository
 import com.fastmask.domain.repository.PinnedMasksRepository
+import com.fastmask.domain.repository.RecentSearchesRepository
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SwipeActionSetting
@@ -62,6 +64,7 @@ class MaskedEmailListViewModel @Inject constructor(
     private val swipeActionSetting: SwipeActionSetting,
     private val savedStateHandle: SavedStateHandle,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
+    private val recentSearchesRepository: RecentSearchesRepository = NoOpRecentSearchesRepository,
 ) : ViewModel() {
 
     private data class AccountStampedListEvent(
@@ -219,6 +222,17 @@ class MaskedEmailListViewModel @Inject constructor(
         syncCoordinator.start()
         observeAccountGeneration()
         observeSwipeActions()
+        observeRecentSearches()
+    }
+
+    private fun observeRecentSearches() {
+        viewModelScope.launch {
+            recentSearchesRepository.recentSearches.collect { queries ->
+                _uiState.update { state ->
+                    if (state.recentSearches == queries) state else state.copy(recentSearches = queries)
+                }
+            }
+        }
     }
 
     private fun observeAccountGeneration() {
@@ -820,6 +834,36 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun onSearchQueryChange(query: String) = derivationPipeline.onSearchQueryChange(query)
 
+    fun recordRecentSearch(query: String = searchQuery.value) {
+        val trimmed = query.trim().take(MAX_SEARCH_QUERY_LENGTH)
+        if (trimmed.isEmpty()) return
+        val generation = sessionRepository.accountGeneration
+        viewModelScope.launch(QuietWriteFailure) {
+            recentSearchesRepository.record(trimmed, expectedGeneration = generation)
+        }
+    }
+
+    fun selectRecentSearch(query: String) {
+        val trimmed = query.trim().take(MAX_SEARCH_QUERY_LENGTH)
+        if (trimmed.isEmpty()) return
+        derivationPipeline.onSearchQueryChange(trimmed)
+        recordRecentSearch(trimmed)
+    }
+
+    fun removeRecentSearch(query: String) {
+        val generation = sessionRepository.accountGeneration
+        viewModelScope.launch(QuietWriteFailure) {
+            recentSearchesRepository.remove(query, expectedGeneration = generation)
+        }
+    }
+
+    fun clearRecentSearches() {
+        val generation = sessionRepository.accountGeneration
+        viewModelScope.launch(QuietWriteFailure) {
+            recentSearchesRepository.clear(expectedGeneration = generation)
+        }
+    }
+
     fun onFilterChange(filter: EmailFilter) = derivationPipeline.onFilterChange(filter)
 
     fun onSortFieldChange(field: MaskSortField) = derivationPipeline.onSortFieldChange(field)
@@ -852,6 +896,7 @@ data class MaskedEmailListUiState(
     val swipeStartToEnd: SwipeAction = SwipeAction.DEFAULT_START_TO_END,
     val swipeEndToStart: SwipeAction = SwipeAction.DEFAULT_END_TO_START,
     val appliedSearchQuery: String = "",
+    val recentSearches: List<String> = emptyList(),
     val filteredEmails: List<MaskedEmail> = filterMasks(emails, appliedSearchQuery, selectedFilter, pinnedIds, watchedIds)
         .sortedWith(sort.comparator()),
     val sections: List<MaskListSection> = groupMasksForSort(
