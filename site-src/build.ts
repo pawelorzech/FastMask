@@ -15,10 +15,12 @@ function relatedApp(lang: "en" | "pl") {
 // Same rules as ~/.claude/skills/ship/Tools/UmamiTag.ts (production host only, Do Not Track honoured, no SRI).
 const UMAMI = "https://analityka.tri.ovh";
 const UMAMI_TAG = `<script defer src="${UMAMI}/script.js" data-website-id="dce8542c-5a4e-4d0c-a2ca-ca88deea0b4d" data-domains="fastmask.pnut.pl" data-do-not-track="true"></script>`;
-const withUmami = (rel: string, s: string) =>
-  rel.endsWith(".html")
-    ? s.replace("</head>", `${UMAMI_TAG}\n</head>`).replace(/<a (?=[^>]*href="https:\/\/play\.google\.com\/)/g, '<a data-umami-event="play-click" ')
-    : s;
+const withUmami = (rel: string, s: string, jsonldAfterUmami?: unknown[]) => {
+  if (!rel.endsWith(".html")) return s;
+  const tagged = s.replace(/<a (?=[^>]*href="https:\/\/play\.google\.com\/)/g, '<a data-umami-event="play-click" ');
+  const ldAfter = (jsonldAfterUmami ?? []).map((j) => `<script type="application/ld+json">${JSON.stringify(j)}</script>`).join("\n");
+  return tagged.replace("</head>", ldAfter ? `${UMAMI_TAG}\n${ldAfter}\n</head>` : `${UMAMI_TAG}\n</head>`);
+};
 
 
 const ROOT = join(import.meta.dir, "..");
@@ -176,8 +178,10 @@ type Meta = {
   title: string;
   desc: string;
   alt?: string;
+  hreflangSelf?: boolean;
   jsonld?: unknown[];
   jsonldAfterBlank?: boolean;
+  jsonldAfterUmami?: boolean;
   langSwitch?: boolean;
   footLead?: string;
   compactMain?: boolean;
@@ -188,9 +192,13 @@ type Meta = {
 function shell(m: Meta): string {
   const t = T[m.lang];
   const url = ORIGIN + m.path;
-  const alt = m.alt ? `<link rel="alternate" hreflang="${t.otherLang}" href="${ORIGIN}${m.alt}">\n<link rel="alternate" hreflang="${m.lang}" href="${url}">\n<link rel="alternate" hreflang="x-default" href="${ORIGIN}${m.lang === "en" ? m.path : m.alt}">\n` : "";
+  const alt = m.alt
+    ? `<link rel="alternate" hreflang="${t.otherLang}" href="${ORIGIN}${m.alt}">\n<link rel="alternate" hreflang="${m.lang}" href="${url}">\n<link rel="alternate" hreflang="x-default" href="${ORIGIN}${m.lang === "en" ? m.path : m.alt}">\n`
+    : m.hreflangSelf
+      ? `<link rel="alternate" hreflang="${m.lang}" href="${url}">\n<link rel="alternate" hreflang="x-default" href="${url}">\n`
+      : "";
   const ldScripts = (m.jsonld ?? []).map((j) => `<script type="application/ld+json">${JSON.stringify(j)}</script>`).join("\n");
-  const ld = ldScripts ? `${m.jsonldAfterBlank ? "\n" : ""}${ldScripts}\n` : "\n";
+  const ld = m.jsonldAfterUmami ? "\n" : ldScripts ? `${m.jsonldAfterBlank ? "\n" : ""}${ldScripts}\n` : "\n";
   const switchHref = m.alt ?? (m.langSwitch ? t.other : undefined);
   const switchLink = switchHref ? `<a href="${switchHref}" hreflang="${t.otherLang}" lang="${t.otherLang}">${t.otherName}</a>` : "";
   const footLead = m.footLead ? `${m.footLead} ` : "";
@@ -521,6 +529,64 @@ const guideLd = {
   ],
 };
 
+const guideLdPl = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://fastmask.pnut.pl/#app",
+      name: "FastMask",
+      operatingSystem: "Android",
+      applicationCategory: "UtilitiesApplication",
+      url: "https://fastmask.pnut.pl/pl/",
+      downloadUrl: "https://play.google.com/store/apps/details?id=com.fastmask",
+      installUrl: "https://play.google.com/store/apps/details?id=com.fastmask",
+      description:
+        "Niezależna aplikacja z otwartym kodem (MIT) na Androida do tworzenia i zarządzania maskami e-mail Fastmail przez oficjalny token API Fastmaila. Niepowiązana z Fastmail Pty Ltd.",
+      inLanguage: ["en", "pl"],
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+        availability: "https://schema.org/InStock",
+        url: "https://play.google.com/store/apps/details?id=com.fastmask",
+        description:
+          "Podstawowe funkcje są darmowe i bez reklam. Opcjonalny, jednorazowy zakup FastMask Pro w Google Play odblokowuje dodatkowe motywy, blokadę aplikacji i eksport do CSV. Bez subskrypcji.",
+      },
+      author: { "@type": "Person", "@id": "https://pnut.pl/#author", name: "Paweł Orzech", url: "https://pawel.orzech.me" },
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: [
+        {
+          "@type": "Question",
+          name: "Jak połączyć FastMask z kontem Fastmail na Androidzie?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Utwórz w ustawieniach Fastmaila nowy token API z uprawnieniem Masked Email i wklej go w FastMask. Token jest zapisywany zaszyfrowany w Android Keystore i wysyłany wyłącznie bezpośrednio do API Fastmaila przez HTTPS.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Czy FastMask wysyła moje maski e-mail na zewnętrzny serwer?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Nie. FastMask nie ma własnego serwera, analityki ani identyfikatora reklamowego. Aplikacja komunikuje się wyłącznie z API Fastmaila, a pobrana lista masek jest zapisywana na urządzeniu jako zaszyfrowana migawka do odczytu offline.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Czy FastMask jest darmowy i otwartoźródłowy?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Tak. Podstawowe funkcje FastMask są darmowe i bez reklam, a kod źródłowy jest dostępny na licencji MIT na GitHubie. Opcjonalny, jednorazowy zakup FastMask Pro w Google Play dodaje pięć motywów kolorystycznych, blokadę aplikacji i eksport do CSV.",
+          },
+        },
+      ],
+    },
+  ],
+};
+
 const aliasFaq: Faq[] = [
   {
     q: "Can I use Fastmail Masked Email on Android without 1Password?",
@@ -702,8 +768,9 @@ function intent(lang: Lang): string {
     title,
     desc,
     alt: en ? "/pl/fastmail-maski-email-android/" : "/fastmail-masked-email-android/",
-    jsonld: en ? [guideLd] : undefined,
+    jsonld: en ? [guideLd] : [guideLdPl],
     jsonldAfterBlank: en,
+    jsonldAfterUmami: !en,
     trailingBlankLine: en,
     body,
   });
@@ -769,6 +836,7 @@ function aliasManager(): string {
     title: "Fastmail alias manager for Android (no 1Password needed) | FastMask",
     desc: "Manage Fastmail Masked Email aliases natively on Android without 1Password or opening the web app. Home screen widget, Quick Settings tile, watch alerts, offline NATO/QR display. Free, open source (MIT).",
     jsonld: [aliasLd],
+    hreflangSelf: true,
     langSwitch: true,
     compactMain: true,
     trailingBlankLine: true,
@@ -777,16 +845,16 @@ function aliasManager(): string {
 }
 
 // ---------- static files ----------
-function write(rel: string, content: string) {
+function write(rel: string, content: string, jsonldAfterUmami?: unknown[]) {
   const f = join(SITE, rel);
   mkdirSync(dirname(f), { recursive: true });
-  writeFileSync(f, withUmami(f, content));
+  writeFileSync(f, withUmami(f, content, jsonldAfterUmami));
 }
 
 write("index.html", home("en"));
 write("pl/index.html", home("pl"));
 write("fastmail-masked-email-android/index.html", intent("en"));
-write("pl/fastmail-maski-email-android/index.html", intent("pl"));
+write("pl/fastmail-maski-email-android/index.html", intent("pl"), [guideLdPl]);
 write("fastmail-alias-manager-android/index.html", aliasManager());
 
 write(
@@ -879,6 +947,42 @@ write(
 /assets/*.css
   ! Cache-Control
   Cache-Control: no-cache
+
+/
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+
+/fastmail-alias-manager-android/
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+
+/fastmail-masked-email-android/
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+
+/pl/
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+
+/pl/fastmail-maski-email-android/
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+
+/ef85ca1822bd38c7b82c2a3892a3e389.txt
+  ! Content-Type
+  Content-Type: text/plain; charset=utf-8
+
+/llms.txt
+  ! Content-Type
+  Content-Type: text/plain; charset=utf-8
+
+/robots.txt
+  ! Content-Type
+  Content-Type: text/plain; charset=utf-8
+
+/sitemap.txt
+  ! Content-Type
+  Content-Type: text/plain; charset=utf-8
 `,
 );
 
