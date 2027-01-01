@@ -21,6 +21,9 @@ on:
       - 'LICENSE'
       - '.github/ISSUE_TEMPLATE/**'
       - 'marketing/**'
+      - 'site/**'
+      - 'site-src/**'
+      - 'wrangler.jsonc'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore:
@@ -29,6 +32,9 @@ on:
       - 'LICENSE'
       - '.github/ISSUE_TEMPLATE/**'
       - 'marketing/**'
+      - 'site/**'
+      - 'site-src/**'
+      - 'wrangler.jsonc'
 
 # A newer run on the same PR (or branch) cancels the older one.
 concurrency:
