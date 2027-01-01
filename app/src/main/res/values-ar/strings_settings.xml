@@ -62,4 +62,14 @@
     <string name="theme_mode_dark">داكن</string>
     <string name="settings_confirm_disable">التأكيد قبل الإيقاف</string>
     <string name="settings_confirm_disable_description">اطلب التأكيد قبل تعطيل القناع من تفاصيله</string>
+    <string name="settings_row_metadata">تفاصيل الصف</string>
+    <string name="settings_row_metadata_all">كل التفاصيل</string>
+    <string name="settings_row_metadata_address_only">العنوان فقط</string>
+    <string name="settings_row_metadata_domain">النطاق</string>
+    <string name="settings_row_metadata_state">الحالة</string>
+    <string name="settings_row_metadata_time">الوقت</string>
+    <string name="settings_row_metadata_note">ملاحظة</string>
+    <string name="settings_row_metadata_hint">ألغِ تحديد الكل لعرض العنوان فقط.</string>
+    <string name="settings_row_metadata_preview_time">منذ ساعتين</string>
+    <string name="settings_row_metadata_preview_note">التسوق</string>
 </resources>

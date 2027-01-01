@@ -31,6 +31,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.RowMetadataField
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.SwipeAction
 import com.fastmask.ui.common.ContentWidth
@@ -50,6 +51,7 @@ internal data class MaskListState(
     val rowTapAction: RowTapAction = RowTapAction.DEFAULT,
     val swipeStartToEnd: SwipeAction,
     val swipeEndToStart: SwipeAction,
+    val visibleRowMetadata: Set<RowMetadataField> = RowMetadataField.DEFAULT,
     val appliedSearchQuery: String,
     val isSearching: Boolean,
 )
@@ -206,6 +208,7 @@ internal fun MaskList(
                             isPinned = isPinned,
                             isPending = isPending,
                             rowTapAction = effectiveRowTapAction,
+                            visibleRowMetadata = state.visibleRowMetadata,
                             onOpen = onRowOpen,
                             onCopy = onRowCopy,
                             onLongClick = onRowLongClick,
@@ -237,6 +240,7 @@ private fun TimedMaskRow(
     isPinned: Boolean,
     isPending: Boolean,
     rowTapAction: RowTapAction,
+    visibleRowMetadata: Set<RowMetadataField>,
     onOpen: (MaskedEmail) -> Unit,
     onCopy: (MaskedEmail) -> Boolean,
     onLongClick: ((MaskedEmail) -> Unit)?,
@@ -263,6 +267,7 @@ private fun TimedMaskRow(
         isPinned = isPinned,
         isPending = isPending,
         rowTapAction = rowTapAction,
+        visibleRowMetadata = visibleRowMetadata,
         onOpen = onOpen,
         onCopy = onCopy,
         onLongClick = onLongClick,

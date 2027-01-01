@@ -279,6 +279,7 @@ internal fun SettingsContent(
                     accent = state.accent,
                     themeMode = state.themeMode,
                     selectedLanguage = state.selectedLanguage,
+                    visibleRowMetadata = state.visibleRowMetadata,
                     rowTapAction = state.rowTapAction,
                     swipeStartToEnd = state.swipeStartToEnd,
                     swipeEndToStart = state.swipeEndToStart,

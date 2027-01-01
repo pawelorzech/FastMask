@@ -62,4 +62,14 @@
     <string name="theme_mode_dark">深色</string>
     <string name="settings_confirm_disable">关闭前确认</string>
     <string name="settings_confirm_disable_description">在详情页停用掩码前询问确认</string>
+    <string name="settings_row_metadata">行详情</string>
+    <string name="settings_row_metadata_all">全部详情</string>
+    <string name="settings_row_metadata_address_only">仅地址</string>
+    <string name="settings_row_metadata_domain">域名</string>
+    <string name="settings_row_metadata_state">状态</string>
+    <string name="settings_row_metadata_time">时间</string>
+    <string name="settings_row_metadata_note">备注</string>
+    <string name="settings_row_metadata_hint">取消全部勾选以仅显示地址。</string>
+    <string name="settings_row_metadata_preview_time">2小时前</string>
+    <string name="settings_row_metadata_preview_note">购物</string>
 </resources>

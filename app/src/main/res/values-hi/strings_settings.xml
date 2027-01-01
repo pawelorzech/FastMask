@@ -62,4 +62,14 @@
     <string name="theme_mode_dark">गहरा</string>
     <string name="settings_confirm_disable">बंद करने से पहले पुष्टि करें</string>
     <string name="settings_confirm_disable_description">विवरण से मास्क अक्षम करने से पहले पूछें</string>
+    <string name="settings_row_metadata">पंक्ति विवरण</string>
+    <string name="settings_row_metadata_all">सभी विवरण</string>
+    <string name="settings_row_metadata_address_only">केवल पता</string>
+    <string name="settings_row_metadata_domain">डोमेन</string>
+    <string name="settings_row_metadata_state">स्थिति</string>
+    <string name="settings_row_metadata_time">समय</string>
+    <string name="settings_row_metadata_note">नोट</string>
+    <string name="settings_row_metadata_hint">केवल पता दिखाने के लिए सभी को अनचेक करें।</string>
+    <string name="settings_row_metadata_preview_time">2 घंटे पहले</string>
+    <string name="settings_row_metadata_preview_note">खरीदारी</string>
 </resources>

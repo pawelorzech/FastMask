@@ -62,4 +62,14 @@
     <string name="theme_mode_dark">มืด</string>
     <string name="settings_confirm_disable">ยืนยันก่อนปิด</string>
     <string name="settings_confirm_disable_description">ถามก่อนปิดใช้งานมาสก์จากหน้ารายละเอียด</string>
+    <string name="settings_row_metadata">รายละเอียดแถว</string>
+    <string name="settings_row_metadata_all">รายละเอียดทั้งหมด</string>
+    <string name="settings_row_metadata_address_only">ที่อยู่เท่านั้น</string>
+    <string name="settings_row_metadata_domain">โดเมน</string>
+    <string name="settings_row_metadata_state">สถานะ</string>
+    <string name="settings_row_metadata_time">เวลา</string>
+    <string name="settings_row_metadata_note">บันทึก</string>
+    <string name="settings_row_metadata_hint">ยกเลิกการเลือกทั้งหมดเพื่อแสดงเฉพาะที่อยู่</string>
+    <string name="settings_row_metadata_preview_time">2 ชม. ที่แล้ว</string>
+    <string name="settings_row_metadata_preview_note">ช้อปปิ้ง</string>
 </resources>

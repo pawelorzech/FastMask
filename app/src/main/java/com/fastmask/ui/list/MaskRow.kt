@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.RowMetadataField
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.adaptive.maskAddressDragSource
@@ -114,6 +115,7 @@ internal fun MaskRow(
     isPinned: Boolean = false,
     isPending: Boolean = false,
     rowTapAction: RowTapAction = RowTapAction.DEFAULT,
+    visibleRowMetadata: Set<RowMetadataField> = RowMetadataField.DEFAULT,
     onLongClick: ((MaskedEmail) -> Unit)? = null,
     onToggleSelection: ((MaskedEmail) -> Unit)? = null,
     onTogglePin: ((MaskedEmail) -> Unit)? = null,
@@ -140,6 +142,7 @@ internal fun MaskRow(
         isPinned = isPinned,
         isPending = isPending,
         rowTapAction = rowTapAction,
+        visibleRowMetadata = visibleRowMetadata,
         onLongClick = onLongClick,
         onToggleSelection = onToggleSelection,
         onTogglePin = onTogglePin,
@@ -165,6 +168,7 @@ internal fun MaskRow(
     isPinned: Boolean = false,
     isPending: Boolean = false,
     rowTapAction: RowTapAction = RowTapAction.DEFAULT,
+    visibleRowMetadata: Set<RowMetadataField> = RowMetadataField.DEFAULT,
     onLongClick: ((MaskedEmail) -> Unit)? = null,
     onToggleSelection: ((MaskedEmail) -> Unit)? = null,
     onTogglePin: ((MaskedEmail) -> Unit)? = null,
@@ -253,11 +257,15 @@ internal fun MaskRow(
     // chip of another width on the next made the same address wrap differently from row to row. The domain comes
     // first: it says more about the mask than a free-text note, and a long note is the part that gets cut.
     val supporting = listOfNotNull(
-        domain,
-        stateLabel.takeIf { email.state != EmailState.ENABLED },
+        domain.takeIf { RowMetadataField.DOMAIN in visibleRowMetadata },
+        stateLabel.takeIf { RowMetadataField.STATE in visibleRowMetadata && email.state != EmailState.ENABLED },
         // A mask that never received mail has no "last message": the time shown is its creation, and says so.
-        if (email.lastMessageAt == null) stringResource(R.string.create_email_created, timeLabel) else timeLabel,
-        note,
+        if (RowMetadataField.TIME in visibleRowMetadata) {
+            if (email.lastMessageAt == null) stringResource(R.string.create_email_created, timeLabel) else timeLabel
+        } else {
+            null
+        },
+        note.takeIf { RowMetadataField.NOTE in visibleRowMetadata },
     ).joinToString(" · ")
     SegmentedRow(
         index = index,

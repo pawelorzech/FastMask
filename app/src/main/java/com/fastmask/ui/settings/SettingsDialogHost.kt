@@ -57,6 +57,7 @@ import kotlinx.coroutines.launch
 internal enum class SettingsDialog {
     THEME_MODE,
     LANGUAGE,
+    ROW_METADATA,
     DEFAULT_PREFIX,
     ROW_TAP_ACTION,
     SWIPE_START_TO_END,
@@ -109,6 +110,16 @@ internal fun SettingsDialogHost(
                 selected = state.selectedLanguage,
                 onSelect = {
                     onAction(SettingsAction.SelectLanguage(it))
+                    onDismissDialog()
+                },
+                onDismiss = onDismissDialog,
+            )
+        }
+        SettingsDialog.ROW_METADATA -> {
+            RowMetadataDialog(
+                selected = state.visibleRowMetadata,
+                onSave = { fields ->
+                    onAction(SettingsAction.SetVisibleRowMetadata(fields))
                     onDismissDialog()
                 },
                 onDismiss = onDismissDialog,

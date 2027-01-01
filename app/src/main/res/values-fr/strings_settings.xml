@@ -62,4 +62,14 @@
     <string name="theme_mode_dark">Sombre</string>
     <string name="settings_confirm_disable">Confirmer avant de désactiver</string>
     <string name="settings_confirm_disable_description">Demander confirmation avant de désactiver un masque depuis ses détails</string>
+    <string name="settings_row_metadata">Détails des lignes</string>
+    <string name="settings_row_metadata_all">Tous les détails</string>
+    <string name="settings_row_metadata_address_only">Adresse uniquement</string>
+    <string name="settings_row_metadata_domain">Domaine</string>
+    <string name="settings_row_metadata_state">Statut</string>
+    <string name="settings_row_metadata_time">Heure</string>
+    <string name="settings_row_metadata_note">Note</string>
+    <string name="settings_row_metadata_hint">Tout décocher pour n\'afficher que l\'adresse.</string>
+    <string name="settings_row_metadata_preview_time">il y a 2 h</string>
+    <string name="settings_row_metadata_preview_note">Achats</string>
 </resources>

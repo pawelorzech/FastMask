@@ -62,4 +62,14 @@
     <string name="theme_mode_dark">Dunkel</string>
     <string name="settings_confirm_disable">Vor dem Ausschalten bestätigen</string>
     <string name="settings_confirm_disable_description">Vor dem Deaktivieren einer Maske in den Details nachfragen</string>
+    <string name="settings_row_metadata">Zeilendetails</string>
+    <string name="settings_row_metadata_all">Alle Details</string>
+    <string name="settings_row_metadata_address_only">Nur Adresse</string>
+    <string name="settings_row_metadata_domain">Domain</string>
+    <string name="settings_row_metadata_state">Status</string>
+    <string name="settings_row_metadata_time">Zeit</string>
+    <string name="settings_row_metadata_note">Notiz</string>
+    <string name="settings_row_metadata_hint">Alles abwählen für Zeilen mit nur der Adresse.</string>
+    <string name="settings_row_metadata_preview_time">vor 2 Std.</string>
+    <string name="settings_row_metadata_preview_note">Einkaufen</string>
 </resources>

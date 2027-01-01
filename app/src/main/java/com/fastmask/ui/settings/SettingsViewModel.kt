@@ -11,6 +11,7 @@ import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.Language
 import com.fastmask.domain.model.ProFeature
+import com.fastmask.domain.model.RowMetadataField
 import com.fastmask.domain.model.RowTapAction
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.SwipeAction
@@ -28,6 +29,7 @@ import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.ProRepository
+import com.fastmask.domain.repository.RowMetadataSetting
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SettingsBackupRepository
 import com.fastmask.domain.repository.SwipeActionSetting
@@ -48,6 +50,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -55,6 +58,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+private object DefaultSettingsRowMetadataSetting : RowMetadataSetting {
+    override val visibleRowMetadata: Flow<Set<RowMetadataField>> = flowOf(RowMetadataField.DEFAULT)
+    override suspend fun setVisibleRowMetadata(fields: Set<RowMetadataField>) = Unit
+}
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -78,6 +86,7 @@ class SettingsViewModel @Inject constructor(
     private val watchedMasksRepository: WatchedMasksRepository,
     private val watchedMaskSyncScheduler: WatchedMaskSyncScheduler,
     settingsBackupRepository: SettingsBackupRepository,
+    private val rowMetadataSetting: RowMetadataSetting = DefaultSettingsRowMetadataSetting,
 ) : ViewModel() {
 
     private data class SettingsLocalState(
@@ -88,7 +97,7 @@ class SettingsViewModel @Inject constructor(
     )
 
     private data class PreferencesSnapshot(
-        val appearance: Pair<Accent, ThemeMode>,
+        val appearance: Triple<Accent, ThemeMode, Set<RowMetadataField>>,
         val appLockEnabled: Boolean?,
         val widgetShowAddresses: Boolean?,
         val crashReportingEnabled: Boolean?,
@@ -111,7 +120,12 @@ class SettingsViewModel @Inject constructor(
 
     /** Null initial values for boolean toggle prefs ensure switches never flash before DataStore emits. */
     private val preferencesFlow: Flow<PreferencesSnapshot> = combine(
-        combine(accentSetting.accent.onStart { emit(Accent.DEFAULT) }, themeModeSetting.themeMode.onStart { emit(ThemeMode.DEFAULT) }, ::Pair),
+        combine(
+            accentSetting.accent.onStart { emit(Accent.DEFAULT) },
+            themeModeSetting.themeMode.onStart { emit(ThemeMode.DEFAULT) },
+            rowMetadataSetting.visibleRowMetadata.onStart { emit(RowMetadataField.DEFAULT) },
+            ::Triple,
+        ),
         appLockSetting.appLockEnabled.map<Boolean, Boolean?> { it }.onStart { emit(null) },
         widgetSetting.showAddresses.map<Boolean, Boolean?> { it }.onStart { emit(null) },
         crashReportingSetting.enabled.map<Boolean, Boolean?> { it }.onStart { emit(null) },
@@ -156,6 +170,7 @@ class SettingsViewModel @Inject constructor(
             isPro = proStatus.isPro,
             accent = prefs.appearance.first.shownFor(proStatus),
             themeMode = prefs.appearance.second,
+            visibleRowMetadata = prefs.appearance.third,
             appLockEnabled = prefs.appLockEnabled,
             appLockTimeout = interactions.appLockTimeout,
             defaultPrefix = interactions.defaultPrefix,
@@ -193,6 +208,7 @@ class SettingsViewModel @Inject constructor(
             SettingsAction.OpenPro -> onProRowClick()
             is SettingsAction.SelectAccent -> onAccentSelected(action.accent)
             is SettingsAction.SelectThemeMode -> writeSetting { themeModeSetting.setThemeMode(action.mode) }
+            is SettingsAction.SetVisibleRowMetadata -> writeSetting { rowMetadataSetting.setVisibleRowMetadata(action.fields) }
             SettingsAction.UnlockColors -> hasPro(ProFeature.ACCENT)
             is SettingsAction.ToggleAppLock -> onAppLockToggled(action.enabled)
             is SettingsAction.SelectAppLockTimeout -> writeSetting { appLockSetting.setAppLockTimeout(action.timeout) }
