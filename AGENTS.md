@@ -64,9 +64,10 @@ gitleaks git --staged --redact --no-banner --config .gitleaks.toml
 gitleaks git --no-banner --redact --config .gitleaks.toml
 ```
 
-Run the secret-scanning workflow regression tests locally after editing `.github/workflows/gitleaks.yml` or files under `tools/tests/`:
+Run the CI workflow policy and secret-scanning regression tests locally after editing `.github/workflows/` or files under `tools/tests/`:
 
 ```bash
 python3 -m unittest discover -s tools/tests -p 'test_*.py' -v
+python3 -m unittest tools/tests/test_upload_artifact_workflow.py -v
 ```
 

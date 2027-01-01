@@ -74,11 +74,25 @@ jobs:
         run: ./gradlew bundleRelease
 
       - name: Upload test and lint reports
-        if: always()
+        if: failure()
+        continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reports
           path: |
             app/build/reports/
             app/build/test-results/
-          retention-days: 7
+          retention-days: 3
+
+  tools-tests:
+    if: github.event_name != 'pull_request' || (github.event.pull_request.draft != true && github.event.pull_request.user.login != 'google-labs-stitch[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run Python workflow policy tests
+        run: python3 -m unittest discover -s tools/tests -p 'test_*.py' -v
