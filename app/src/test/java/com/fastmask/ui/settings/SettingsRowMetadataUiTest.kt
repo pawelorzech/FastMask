@@ -118,10 +118,10 @@ class SettingsRowMetadataUiTest {
         composeRule.onNodeWithText(string(R.string.settings_row_metadata)).performClick()
         composeRule.waitForIdle()
 
-        // Preview initially displays all 4 fields
+        // Preview initially displays all 4 fields for the disabled sample row
         val previewTime = string(R.string.settings_row_metadata_preview_time)
         val previewNote = string(R.string.settings_row_metadata_preview_note)
-        val previewState = string(R.string.state_enabled)
+        val previewState = string(R.string.state_disabled)
         composeRule.onNodeWithTag("row_metadata_preview")
             .assertIsDisplayed()
             .assert(hasText("acme.com · $previewState · $previewTime · $previewNote"))
@@ -230,5 +230,29 @@ class SettingsRowMetadataUiTest {
             .performScrollTo()
             .assertIsDisplayed()
         composeRule.onNodeWithText(string(R.string.settings_row_metadata_address_only)).assertIsDisplayed()
+    }
+
+    @Test
+    fun statusOnlyPreviewDisplaysDisabledStateConsistentWithListRow() {
+        composeRule.setContent {
+            FastMaskTheme {
+                RowMetadataDialog(
+                    selectedFields = setOf(RowMetadataField.STATE),
+                    onSave = {},
+                    onDismiss = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("row_metadata_preview")
+            .assertIsDisplayed()
+            .assert(hasText("shop.a7k2@fastmail.com"))
+            .assert(hasText(string(R.string.state_disabled)))
+        composeRule.onNode(
+            hasTestTag("row_metadata_preview") and hasText(string(R.string.state_enabled), substring = true),
+        ).assertDoesNotExist()
+        composeRule.onNode(
+            hasTestTag("row_metadata_preview") and hasText("acme.com", substring = true),
+        ).assertDoesNotExist()
     }
 }

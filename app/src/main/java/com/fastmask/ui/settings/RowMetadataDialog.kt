@@ -36,13 +36,16 @@ import com.fastmask.R
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.RowMetadataField
 import com.fastmask.ui.adaptive.HingeAwareAlertDialog
+import com.fastmask.ui.common.formatRowMetadataSupporting
 import com.fastmask.ui.common.labelRes
 import com.fastmask.ui.components.DialogTextButton
 import com.fastmask.ui.components.expressive.MaskAvatar
 import com.fastmask.ui.components.expressive.SegmentedRow
+import com.fastmask.ui.components.expressive.labelRes
 
 private const val PREVIEW_EMAIL = "shop.a7k2@fastmail.com"
 private const val PREVIEW_DOMAIN = "acme.com"
+private val PREVIEW_STATE = EmailState.DISABLED
 
 @Composable
 internal fun rowMetadataSummary(fields: Set<RowMetadataField>): String = when {
@@ -66,15 +69,17 @@ internal fun RowMetadataDialog(
     val draft = RowMetadataField.fromStored(encodedDraft)
     val haptic = LocalHapticFeedback.current
 
-    val previewState = stringResource(R.string.state_enabled)
+    val previewState = stringResource(PREVIEW_STATE.labelRes)
     val previewTime = stringResource(R.string.settings_row_metadata_preview_time)
     val previewNote = stringResource(R.string.settings_row_metadata_preview_note)
-    val previewSupporting = listOfNotNull(
-        PREVIEW_DOMAIN.takeIf { RowMetadataField.DOMAIN in draft },
-        previewState.takeIf { RowMetadataField.STATE in draft },
-        previewTime.takeIf { RowMetadataField.TIME in draft },
-        previewNote.takeIf { RowMetadataField.NOTE in draft },
-    ).joinToString(" · ")
+    val previewSupporting = formatRowMetadataSupporting(
+        visibleRowMetadata = draft,
+        domain = PREVIEW_DOMAIN,
+        state = PREVIEW_STATE,
+        stateLabel = previewState,
+        timeText = previewTime,
+        note = previewNote,
+    )
 
     HingeAwareAlertDialog(
         onDismissRequest = onDismiss,
@@ -99,7 +104,7 @@ internal fun RowMetadataDialog(
                         leading = {
                             MaskAvatar(
                                 seedText = PREVIEW_EMAIL,
-                                state = EmailState.ENABLED,
+                                state = PREVIEW_STATE,
                                 size = 40.dp,
                             )
                         },

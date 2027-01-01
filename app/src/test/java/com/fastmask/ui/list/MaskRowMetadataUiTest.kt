@@ -100,4 +100,92 @@ class MaskRowMetadataUiTest {
         val expectedStateDesc = "${string(R.string.filter_pinned)}, ${string(R.string.state_disabled)}"
         assertEquals(expectedStateDesc, rowNode.config.getOrNull(SemanticsProperties.StateDescription))
     }
+
+    @Test
+    fun enabledRowOmitsStatusLabelWhenAllFieldsSelected() {
+        val email = sampleMask(state = EmailState.ENABLED, forDomain = "https://acme.com", note = "Shopping")
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = 1_700_000_000L,
+                    highlighted = false,
+                    visibleRowMetadata = RowMetadataField.DEFAULT,
+                    onOpen = {},
+                    onCopy = { true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("acme.com", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Shopping", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.state_enabled), substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun enabledRowWithOnlyStatusSelectedRendersNoSupportingLineAndPreservesStateDescription() {
+        val email = sampleMask(state = EmailState.ENABLED, forDomain = "https://acme.com", note = "Shopping")
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = 1_700_000_000L,
+                    highlighted = false,
+                    visibleRowMetadata = setOf(RowMetadataField.STATE),
+                    onOpen = {},
+                    onCopy = { true },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("shop.a7k2@fastmail.com").assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.state_enabled), substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("acme.com", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Shopping", substring = true).assertDoesNotExist()
+
+        val rowNode = composeRule.onNodeWithText("shop.a7k2@fastmail.com").fetchSemanticsNode()
+        assertEquals(string(R.string.state_enabled), rowNode.config.getOrNull(SemanticsProperties.StateDescription))
+    }
+
+    @Test
+    fun nonEnabledRowsWithOnlyStatusSelectedRenderStatusSupportingLine() {
+        val disabled = sampleMask(state = EmailState.DISABLED, forDomain = "https://acme.com", note = "Shopping")
+        val pending = sampleMask(state = EmailState.PENDING, forDomain = "https://acme.com", note = "Shopping")
+            .copy(id = "m-2", email = "pending.a7k2@fastmail.com")
+        composeRule.setContent {
+            FastMaskTheme {
+                androidx.compose.foundation.layout.Column {
+                    MaskRow(
+                        email = disabled,
+                        index = 0,
+                        count = 2,
+                        nowSec = 1_700_000_000L,
+                        highlighted = false,
+                        visibleRowMetadata = setOf(RowMetadataField.STATE),
+                        onOpen = {},
+                        onCopy = { true },
+                    )
+                    MaskRow(
+                        email = pending,
+                        index = 1,
+                        count = 2,
+                        nowSec = 1_700_000_000L,
+                        highlighted = false,
+                        visibleRowMetadata = setOf(RowMetadataField.STATE),
+                        onOpen = {},
+                        onCopy = { true },
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithText(string(R.string.state_disabled)).assertIsDisplayed()
+        composeRule.onNodeWithText(string(R.string.state_pending)).assertIsDisplayed()
+        composeRule.onNodeWithText("acme.com", substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText("Shopping", substring = true).assertDoesNotExist()
+    }
 }
