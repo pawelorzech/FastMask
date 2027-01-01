@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -293,7 +292,6 @@ fun HingeAwareDialog(
  * Material 3 styled alert dialog rendered inside [HingeAwareDialog] so every confirmation and
  * picker dialog avoids foldable creases without losing Material 3 dialog visuals.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HingeAwareAlertDialog(
     onDismissRequest: () -> Unit,
