@@ -83,6 +83,8 @@ class CreateMaskedEmailViewModel internal constructor(
             sessionRepository.accountGeneration == event.accountGeneration &&
             sessionRepository.accountOwner == event.accountOwner
 
+    private var isActive: Boolean = true
+    private var lastIndexedSnapshot: IndexedSnapshot? = null
     private var cachedMasksByHost: Map<String, List<MaskedEmail>> = emptyMap()
     private var cacheLoadJob: Job? = null
     private var masksApplyJob: Job? = null
@@ -134,28 +136,62 @@ class CreateMaskedEmailViewModel internal constructor(
         }
     }
 
+    fun setActive(active: Boolean) {
+        if (isActive == active) return
+        isActive = active
+        if (active) {
+            loadCachedMasks()
+        } else {
+            cacheLoadJob?.cancel()
+            cacheLoadJob = null
+            masksApplyJob?.cancel()
+            masksApplyJob = null
+            backgroundRefreshJob?.cancel()
+            backgroundRefreshJob = null
+        }
+    }
+
     private fun observeCacheUpdates() {
         viewModelScope.launch {
             maskedEmailRepository.cachedSnapshotUpdates.collectLatest {
+                if (!isActive) return@collectLatest
                 val cached = maskedEmailRepository.cachedMaskedEmails()
-                updateMasksIndex(cached?.masks.orEmpty())
+                applyCachedSnapshotIfChanged(cached)
             }
         }
     }
 
     private fun loadCachedMasks() {
+        if (!isActive) return
         cacheLoadJob?.cancel()
         cacheLoadJob = viewModelScope.launch {
+            if (!isActive) return@launch
             val cached = maskedEmailRepository.cachedMaskedEmails()
-            if (cached != null) {
-                updateMasksIndex(cached.masks)
-            } else if (cachedMasksByHost.isNotEmpty()) {
-                updateMasksIndex(emptyList())
-            }
+            if (!isActive) return@launch
+            applyCachedSnapshotIfChanged(cached)
             if (isCacheMissingOrStale(cached)) {
                 refreshMasksInBackground()
             }
         }
+    }
+
+    private fun applyCachedSnapshotIfChanged(cached: CachedMasks?) {
+        if (!isActive) return
+        if (isSameAsLastIndexed(cached)) return
+        if (cached != null) {
+            updateMasksIndex(cached.masks, contentUpdatedAt = cached.contentUpdatedAt)
+        } else {
+            updateMasksIndex(emptyList(), contentUpdatedAt = null)
+        }
+    }
+
+    private fun isSameAsLastIndexed(cached: CachedMasks?): Boolean {
+        val last = lastIndexedSnapshot ?: return false
+        if (cached == null) {
+            return last.contentUpdatedAt == null && last.masks.isEmpty()
+        }
+        if (last.contentUpdatedAt != cached.contentUpdatedAt) return false
+        return last.masks === cached.masks || last.masks == cached.masks
     }
 
     private fun isCacheMissingOrStale(cached: CachedMasks?): Boolean {
@@ -164,17 +200,28 @@ class CreateMaskedEmailViewModel internal constructor(
     }
 
     private fun refreshMasksInBackground() {
+        if (!isActive) return
         if (backgroundRefreshJob?.isActive == true) return
         backgroundRefreshJob = viewModelScope.launch {
             runSuspendCatching { maskedEmailRepository.getMaskedEmails() }
                 .getOrNull()
-                ?.onSuccess { masks -> updateMasksIndex(masks) }
+                ?.onSuccess { masks ->
+                    if (!isActive) return@onSuccess
+                    val cached = maskedEmailRepository.cachedMaskedEmails()
+                    if (cached != null && (cached.masks === masks || cached.masks == masks)) {
+                        applyCachedSnapshotIfChanged(cached)
+                    } else if (lastIndexedSnapshot == null || lastIndexedSnapshot?.masks != masks) {
+                        updateMasksIndex(masks, contentUpdatedAt = cached?.contentUpdatedAt)
+                    }
+                }
         }
     }
 
-    private fun updateMasksIndex(masks: List<MaskedEmail>) {
+    private fun updateMasksIndex(masks: List<MaskedEmail>, contentUpdatedAt: Instant?) {
+        if (!isActive) return
         masksApplyJob?.cancel()
         masksApplyJob = viewModelScope.launch {
+            if (!isActive) return@launch
             val indexed = if (masks.isEmpty()) {
                 emptyMap()
             } else {
@@ -182,7 +229,12 @@ class CreateMaskedEmailViewModel internal constructor(
                     ShareMaskResolver.indexMasksByHost(masks)
                 }
             }
+            if (!isActive) return@launch
             cachedMasksByHost = indexed
+            lastIndexedSnapshot = IndexedSnapshot(
+                contentUpdatedAt = contentUpdatedAt,
+                masks = masks,
+            )
             _uiState.update { state ->
                 if (state.isAccountStale) {
                     state.copy(duplicateMasks = emptyList())
@@ -268,7 +320,9 @@ class CreateMaskedEmailViewModel internal constructor(
             prefilledDomain = forDomain,
             duplicateMasks = ShareMaskResolver.findMasksForDomain(forDomain, cachedMasksByHost),
         )
-        loadCachedMasks()
+        if (isActive) {
+            loadCachedMasks()
+        }
         loadDefaultPrefix()
     }
 
@@ -515,6 +569,8 @@ class CreateMaskedEmailViewModel internal constructor(
         createJob = null
         defaultPrefixJob?.cancel()
         defaultPrefixJob = null
+        cachedMasksByHost = emptyMap()
+        lastIndexedSnapshot = null
         clearPersistedDraftAndTombstonePrefill()
         _uiState.value = CreateMaskedEmailUiState(isAccountStale = true)
     }
@@ -577,6 +633,11 @@ class CreateMaskedEmailViewModel internal constructor(
         savedStateHandle[KEY_PREFILL_TOMBSTONED] = true
         activePrefilledDomain = ""
     }
+
+    private data class IndexedSnapshot(
+        val contentUpdatedAt: Instant?,
+        val masks: List<MaskedEmail>,
+    )
 
     private data class FormOrigin(
         val session: Session,

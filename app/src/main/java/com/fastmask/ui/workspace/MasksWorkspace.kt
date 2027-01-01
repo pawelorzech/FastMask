@@ -122,6 +122,10 @@ fun MasksWorkspace(
     val focusManager = LocalFocusManager.current
     val searchFocusRequester = remember { FocusRequester() }
     val createVm = createViewModel
+    val isCreatePaneActive = detailPane is WorkspaceDetailPane.Create
+    LaunchedEffect(createVm, isCreatePaneActive) {
+        createVm.setActive(isCreatePaneActive)
+    }
     // Same instance the detail pane uses (same key and owner); read here so a switch to another
     // mask can ask whether the open one holds unsaved edits.
     val detailVm = detailViewModel

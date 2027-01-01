@@ -4542,4 +4542,41 @@ class MaskedEmailListViewModelTest {
         collectJob.cancel()
     }
 
+    @Test
+    fun `openHygieneSheet computes report on demand and selects firstNonEmptyBucket instead of locking onto PENDING`() = runTest {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val dup1 = mask("dup-1", state = EmailState.ENABLED, forDomain = "https://shop.example", description = "Shop 1", createdAt = now)
+        val dup2 = mask("dup-2", state = EmailState.ENABLED, forDomain = "http://www.shop.example", description = "Shop 2", createdAt = now)
+        val repo = FakeMaskedEmailRepository(emails = listOf(dup1, dup2))
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        ).apply {
+            clockMillis = { now.toEpochMilli() }
+        }
+        advanceUntilIdle()
+
+        // While closed, hygiene report has not been computed yet.
+        assertFalse(viewModel.uiState.value.hygieneSheetVisible)
+        assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, viewModel.uiState.value.hygieneReport)
+        org.junit.Assert.assertNull(viewModel.uiState.value.selectedHygieneBucket)
+
+        // Opening the sheet computes the full report and picks DUPLICATE_DOMAINS (the first non-empty bucket).
+        viewModel.openHygieneSheet()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.hygieneSheetVisible)
+        assertEquals(1, viewModel.uiState.value.hygieneReport.duplicateDomains.size)
+        assertEquals(
+            com.fastmask.domain.hygiene.MaskHygieneBucket.DUPLICATE_DOMAINS,
+            viewModel.uiState.value.selectedHygieneBucket,
+        )
+    }
+
 }
