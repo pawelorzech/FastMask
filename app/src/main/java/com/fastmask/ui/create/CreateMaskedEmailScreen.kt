@@ -608,7 +608,7 @@ private fun PreviewCard(prefix: String) {
     val address = remember(prefix, onContainer, randomText, suffix) {
         buildAnnotatedString {
             if (prefix.isEmpty()) {
-                withStyle(SpanStyle(color = onContainer.copy(alpha = 0.55f), fontStyle = FontStyle.Italic)) {
+                withStyle(SpanStyle(color = onContainer, fontStyle = FontStyle.Italic)) {
                     append(randomText)
                 }
             } else {
@@ -644,7 +644,7 @@ private fun PreviewCard(prefix: String) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
-                color = onContainer.copy(alpha = 0.8f),
+                color = onContainer,
             )
             // The local part may break anywhere (it has no spaces); the @domain stays whole on its own line,
             // so "@fastmail / .com" is never split in the middle of the domain.
