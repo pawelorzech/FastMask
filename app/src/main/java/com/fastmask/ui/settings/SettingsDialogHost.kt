@@ -91,197 +91,161 @@ internal fun SettingsDialogHost(
     val noAppForLinkMessage = stringResource(R.string.error_no_app_for_link)
 
     when (activeDialog) {
-        SettingsDialog.THEME_MODE -> {
-            SettingsRadioPickerDialog(
-                title = stringResource(R.string.settings_theme),
-                icon = Icons.Outlined.Contrast,
-                options = ThemeMode.entries,
-                selected = state.themeMode,
-                labelOf = { stringResource(it.labelRes) },
-                onSelect = {
-                    onAction(SettingsAction.SelectThemeMode(it))
+        SettingsDialog.THEME_MODE -> SettingsRadioPickerDialog(
+            title = stringResource(R.string.settings_theme),
+            icon = Icons.Outlined.Contrast,
+            options = ThemeMode.entries,
+            selected = state.themeMode,
+            labelOf = { stringResource(it.labelRes) },
+            onSelect = {
+                onAction(SettingsAction.SelectThemeMode(it))
+                onDismissDialog()
+            },
+            onDismiss = onDismissDialog,
+        )
+        SettingsDialog.LANGUAGE -> LanguagePickerDialog(
+            selected = state.selectedLanguage,
+            onSelect = {
+                onAction(SettingsAction.SelectLanguage(it))
+                onDismissDialog()
+            },
+            onDismiss = onDismissDialog,
+        )
+        SettingsDialog.ROW_METADATA -> RowMetadataDialog(
+            selected = state.visibleRowMetadata,
+            onSave = { fields ->
+                onAction(SettingsAction.SetVisibleRowMetadata(fields))
+                onDismissDialog()
+            },
+            onDismiss = onDismissDialog,
+        )
+        SettingsDialog.DEFAULT_PREFIX -> DefaultPrefixDialog(
+            currentPrefix = state.defaultPrefix,
+            onSave = { prefix ->
+                onAction(SettingsAction.SetDefaultPrefix(prefix))
+                onDismissDialog()
+            },
+            onDismiss = onDismissDialog,
+        )
+        SettingsDialog.ROW_TAP_ACTION -> SettingsRadioPickerDialog(
+            title = stringResource(R.string.settings_tap_mask),
+            icon = Icons.Outlined.TouchApp,
+            options = RowTapAction.entries,
+            selected = state.rowTapAction,
+            labelOf = { stringResource(it.labelRes) },
+            onSelect = {
+                onAction(SettingsAction.SelectRowTapAction(it))
+                onDismissDialog()
+            },
+            onDismiss = onDismissDialog,
+        )
+        SettingsDialog.SWIPE_START_TO_END -> SettingsRadioPickerDialog(
+            title = stringResource(swipeDirection.startToEndTitle),
+            icon = swipeDirection.startToEndIcon,
+            options = SwipeAction.entries,
+            selected = state.swipeStartToEnd,
+            labelOf = { stringResource(it.labelRes) },
+            onSelect = {
+                onAction(SettingsAction.SelectSwipeStartToEnd(it))
+                onDismissDialog()
+            },
+            onDismiss = onDismissDialog,
+        )
+        SettingsDialog.SWIPE_END_TO_START -> SettingsRadioPickerDialog(
+            title = stringResource(swipeDirection.endToStartTitle),
+            icon = swipeDirection.endToStartIcon,
+            options = SwipeAction.entries,
+            selected = state.swipeEndToStart,
+            labelOf = { stringResource(it.labelRes) },
+            onSelect = {
+                onAction(SettingsAction.SelectSwipeEndToStart(it))
+                onDismissDialog()
+            },
+            onDismiss = onDismissDialog,
+        )
+        SettingsDialog.WATCH_INTERVAL -> SettingsRadioPickerDialog(
+            title = stringResource(R.string.settings_watch_interval_title),
+            icon = Icons.Outlined.Schedule,
+            options = WatchInterval.entries,
+            selected = state.watchInterval,
+            labelOf = { stringResource(it.labelRes) },
+            onSelect = {
+                onAction(SettingsAction.SelectWatchInterval(it))
+                onDismissDialog()
+            },
+            onDismiss = onDismissDialog,
+        )
+        SettingsDialog.APP_LOCK_TIMEOUT -> SettingsRadioPickerDialog(
+            title = stringResource(R.string.settings_app_lock_timeout),
+            icon = Icons.Outlined.Timer,
+            options = AppLockTimeout.entries,
+            selected = state.appLockTimeout,
+            labelOf = { stringResource(it.labelRes) },
+            onSelect = {
+                onAction(SettingsAction.SelectAppLockTimeout(it))
+                onDismissDialog()
+            },
+            onDismiss = onDismissDialog,
+        )
+        SettingsDialog.LICENSES -> LicensesDialog(onDismiss = onDismissDialog)
+        SettingsDialog.MORE_APPS -> MoreAppsDialog(
+            apps = moreApps,
+            onOpenApp = { app ->
+                if (!MoreApps.open(context, app.packageId)) {
                     onDismissDialog()
-                },
-                onDismiss = onDismissDialog,
-            )
-        }
-        SettingsDialog.LANGUAGE -> {
-            LanguagePickerDialog(
-                selected = state.selectedLanguage,
-                onSelect = {
-                    onAction(SettingsAction.SelectLanguage(it))
-                    onDismissDialog()
-                },
-                onDismiss = onDismissDialog,
-            )
-        }
-        SettingsDialog.ROW_METADATA -> {
-            RowMetadataDialog(
-                selected = state.visibleRowMetadata,
-                onSave = { fields ->
-                    onAction(SettingsAction.SetVisibleRowMetadata(fields))
-                    onDismissDialog()
-                },
-                onDismiss = onDismissDialog,
-            )
-        }
-        SettingsDialog.DEFAULT_PREFIX -> {
-            DefaultPrefixDialog(
-                currentPrefix = state.defaultPrefix,
-                onSave = { prefix ->
-                    onAction(SettingsAction.SetDefaultPrefix(prefix))
-                    onDismissDialog()
-                },
-                onDismiss = onDismissDialog,
-            )
-        }
-        SettingsDialog.ROW_TAP_ACTION -> {
-            SettingsRadioPickerDialog(
-                title = stringResource(R.string.settings_tap_mask),
-                icon = Icons.Outlined.TouchApp,
-                options = RowTapAction.entries,
-                selected = state.rowTapAction,
-                labelOf = { stringResource(it.labelRes) },
-                onSelect = {
-                    onAction(SettingsAction.SelectRowTapAction(it))
-                    onDismissDialog()
-                },
-                onDismiss = onDismissDialog,
-            )
-        }
-        SettingsDialog.SWIPE_START_TO_END -> {
-            SettingsRadioPickerDialog(
-                title = stringResource(swipeDirection.startToEndTitle),
-                icon = swipeDirection.startToEndIcon,
-                options = SwipeAction.entries,
-                selected = state.swipeStartToEnd,
-                labelOf = { stringResource(it.labelRes) },
-                onSelect = {
-                    onAction(SettingsAction.SelectSwipeStartToEnd(it))
-                    onDismissDialog()
-                },
-                onDismiss = onDismissDialog,
-            )
-        }
-        SettingsDialog.SWIPE_END_TO_START -> {
-            SettingsRadioPickerDialog(
-                title = stringResource(swipeDirection.endToStartTitle),
-                icon = swipeDirection.endToStartIcon,
-                options = SwipeAction.entries,
-                selected = state.swipeEndToStart,
-                labelOf = { stringResource(it.labelRes) },
-                onSelect = {
-                    onAction(SettingsAction.SelectSwipeEndToStart(it))
-                    onDismissDialog()
-                },
-                onDismiss = onDismissDialog,
-            )
-        }
-        SettingsDialog.WATCH_INTERVAL -> {
-            SettingsRadioPickerDialog(
-                title = stringResource(R.string.settings_watch_interval_title),
-                icon = Icons.Outlined.Schedule,
-                options = WatchInterval.entries,
-                selected = state.watchInterval,
-                labelOf = { stringResource(it.labelRes) },
-                onSelect = {
-                    onAction(SettingsAction.SelectWatchInterval(it))
-                    onDismissDialog()
-                },
-                onDismiss = onDismissDialog,
-            )
-        }
-        SettingsDialog.APP_LOCK_TIMEOUT -> {
-            SettingsRadioPickerDialog(
-                title = stringResource(R.string.settings_app_lock_timeout),
-                icon = Icons.Outlined.Timer,
-                options = AppLockTimeout.entries,
-                selected = state.appLockTimeout,
-                labelOf = { stringResource(it.labelRes) },
-                onSelect = {
-                    onAction(SettingsAction.SelectAppLockTimeout(it))
-                    onDismissDialog()
-                },
-                onDismiss = onDismissDialog,
-            )
-        }
-        SettingsDialog.LICENSES -> {
-            LicensesDialog(onDismiss = onDismissDialog)
-        }
-        SettingsDialog.MORE_APPS -> {
-            MoreAppsDialog(
-                apps = moreApps,
-                onOpenApp = { app ->
-                    if (!MoreApps.open(context, app.packageId)) {
-                        onDismissDialog()
-                        scope.launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
-                    }
-                },
-                onDismiss = onDismissDialog,
-            )
-        }
-        SettingsDialog.LOGOUT -> {
-            ConfirmDialog(
-                title = stringResource(R.string.logout_confirm_title),
-                message = stringResource(R.string.logout_confirm_message),
-                confirmText = stringResource(R.string.settings_logout),
-                dismissText = stringResource(R.string.action_cancel),
-                onConfirm = {
-                    onDismissDialog()
-                    onAction(SettingsAction.SignOut)
-                },
-                onDismiss = onDismissDialog,
-                icon = Icons.AutoMirrored.Filled.Logout,
-            )
-        }
-        SettingsDialog.LOCK_UNAVAILABLE -> {
-            SettingsInfoDialog(
-                icon = ProFeature.APP_LOCK.style.icon,
-                titleRes = R.string.settings_app_lock,
-                messageRes = R.string.settings_app_lock_unavailable,
-                onDismiss = onDismissDialog,
-            )
-        }
-        SettingsDialog.TILE_MANUAL -> {
-            SettingsInfoDialog(
-                icon = Icons.Outlined.DashboardCustomize,
-                titleRes = R.string.settings_quick_access_tile_title,
-                messageRes = R.string.settings_quick_access_tile_manual_instructions,
-                onDismiss = onDismissDialog,
-            )
-        }
-        SettingsDialog.CUSTOM_TILE_MANUAL -> {
-            SettingsInfoDialog(
-                icon = Icons.Outlined.DashboardCustomize,
-                titleRes = R.string.settings_quick_access_custom_tile_title,
-                messageRes = R.string.settings_quick_access_custom_tile_manual_instructions,
-                onDismiss = onDismissDialog,
-            )
-        }
-        SettingsDialog.SHORTCUT_MANUAL -> {
-            SettingsInfoDialog(
-                icon = Icons.AutoMirrored.Outlined.AddToHomeScreen,
-                titleRes = R.string.settings_quick_access_shortcut_title,
-                messageRes = R.string.settings_quick_access_shortcut_manual_instructions,
-                onDismiss = onDismissDialog,
-            )
-        }
-        SettingsDialog.CUSTOM_SHORTCUT_MANUAL -> {
-            SettingsInfoDialog(
-                icon = Icons.AutoMirrored.Outlined.AddToHomeScreen,
-                titleRes = R.string.settings_quick_access_custom_shortcut_title,
-                messageRes = R.string.settings_quick_access_custom_shortcut_manual_instructions,
-                onDismiss = onDismissDialog,
-            )
-        }
-        SettingsDialog.WIDGET_MANUAL -> {
-            SettingsInfoDialog(
-                icon = Icons.Outlined.Widgets,
-                titleRes = R.string.settings_quick_access_widget_title,
-                messageRes = R.string.settings_quick_access_widget_manual_instructions,
-                onDismiss = onDismissDialog,
-            )
-        }
+                    scope.launch { snackbarHostState.showSnackbar(noAppForLinkMessage) }
+                }
+            },
+            onDismiss = onDismissDialog,
+        )
+        SettingsDialog.LOGOUT -> ConfirmDialog(
+            title = stringResource(R.string.logout_confirm_title),
+            message = stringResource(R.string.logout_confirm_message),
+            confirmText = stringResource(R.string.settings_logout),
+            dismissText = stringResource(R.string.action_cancel),
+            onConfirm = {
+                onDismissDialog()
+                onAction(SettingsAction.SignOut)
+            },
+            onDismiss = onDismissDialog,
+            icon = Icons.AutoMirrored.Filled.Logout,
+        )
+        SettingsDialog.LOCK_UNAVAILABLE -> SettingsInfoDialog(
+            icon = ProFeature.APP_LOCK.style.icon,
+            titleRes = R.string.settings_app_lock,
+            messageRes = R.string.settings_app_lock_unavailable,
+            onDismiss = onDismissDialog,
+        )
+        SettingsDialog.TILE_MANUAL -> SettingsInfoDialog(
+            icon = Icons.Outlined.DashboardCustomize,
+            titleRes = R.string.settings_quick_access_tile_title,
+            messageRes = R.string.settings_quick_access_tile_manual_instructions,
+            onDismiss = onDismissDialog,
+        )
+        SettingsDialog.CUSTOM_TILE_MANUAL -> SettingsInfoDialog(
+            icon = Icons.Outlined.DashboardCustomize,
+            titleRes = R.string.settings_quick_access_custom_tile_title,
+            messageRes = R.string.settings_quick_access_custom_tile_manual_instructions,
+            onDismiss = onDismissDialog,
+        )
+        SettingsDialog.SHORTCUT_MANUAL -> SettingsInfoDialog(
+            icon = Icons.AutoMirrored.Outlined.AddToHomeScreen,
+            titleRes = R.string.settings_quick_access_shortcut_title,
+            messageRes = R.string.settings_quick_access_shortcut_manual_instructions,
+            onDismiss = onDismissDialog,
+        )
+        SettingsDialog.CUSTOM_SHORTCUT_MANUAL -> SettingsInfoDialog(
+            icon = Icons.AutoMirrored.Outlined.AddToHomeScreen,
+            titleRes = R.string.settings_quick_access_custom_shortcut_title,
+            messageRes = R.string.settings_quick_access_custom_shortcut_manual_instructions,
+            onDismiss = onDismissDialog,
+        )
+        SettingsDialog.WIDGET_MANUAL -> SettingsInfoDialog(
+            icon = Icons.Outlined.Widgets,
+            titleRes = R.string.settings_quick_access_widget_title,
+            messageRes = R.string.settings_quick_access_widget_manual_instructions,
+            onDismiss = onDismissDialog,
+        )
         null -> Unit
     }
 

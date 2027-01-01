@@ -265,16 +265,9 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             val status = notificationStatusProvider.currentStatus()
             _localState.update { it.copy(notificationStatus = status.toSettingsNotificationStatus()) }
-            when (
-                resolveNotificationPermissionAction(
-                    status = status,
-                    notificationPromptSetting = notificationPromptSetting,
-                    shouldShowRationale = shouldShowRationale,
-                )
-            ) {
-                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION -> _localState.update {
-                    it.copy(pendingNotificationRationale = NotificationRationaleAction.REQUEST_PERMISSION)
-                }
+            when (resolveNotificationPermissionAction(status, notificationPromptSetting, shouldShowRationale)) {
+                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION ->
+                    _localState.update { it.copy(pendingNotificationRationale = NotificationRationaleAction.REQUEST_PERMISSION) }
                 QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
                     _events.send(SettingsEvent.OpenNotificationSettings)
             }
@@ -287,31 +280,18 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             val status = notificationStatusProvider.currentStatus()
             _localState.update { it.copy(notificationStatus = status.toSettingsNotificationStatus()) }
-            if (
-                !QuickMaskPolicy.shouldOfferPostPinNotificationRationale(
+            if (!QuickMaskPolicy.shouldOfferPostPinNotificationRationale(
                     sdkInt = status.policySdkInt(),
                     canPost = status.canPost,
                     postPermissionGranted = status.postPermissionGranted,
                     demoMode = isDemo,
                 )
-            ) {
-                return@launch
+            ) return@launch
+            val action = when (resolveNotificationPermissionAction(status, notificationPromptSetting, shouldShowRationale)) {
+                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION -> NotificationRationaleAction.REQUEST_PERMISSION
+                QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS -> NotificationRationaleAction.OPEN_SETTINGS
             }
-            val action = when (
-                resolveNotificationPermissionAction(
-                    status = status,
-                    notificationPromptSetting = notificationPromptSetting,
-                    shouldShowRationale = shouldShowRationale,
-                )
-            ) {
-                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION ->
-                    NotificationRationaleAction.REQUEST_PERMISSION
-                QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
-                    NotificationRationaleAction.OPEN_SETTINGS
-            }
-            _localState.update {
-                it.copy(pendingNotificationRationale = action)
-            }
+            _localState.update { it.copy(pendingNotificationRationale = action) }
         }
     }
 

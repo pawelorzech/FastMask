@@ -78,6 +78,31 @@ class MaskRowMetadataUiTest {
     }
 
     @Test
+    fun enabledMaskOmitsStateLabelEvenWhenStateFieldIsSelected() {
+        val email = sampleMask(state = EmailState.ENABLED)
+        val nowSec = 1_700_000_000L
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskRow(
+                    email = email,
+                    index = 0,
+                    count = 1,
+                    nowSec = nowSec,
+                    highlighted = false,
+                    visibleRowMetadata = RowMetadataField.DEFAULT,
+                    onOpen = {},
+                    onCopy = { true },
+                )
+            }
+        }
+
+        composeRule.onNode(hasText("acme.com", substring = true)).assertIsDisplayed()
+        composeRule.onNode(hasText(string(R.string.state_enabled), substring = true)).assertDoesNotExist()
+        composeRule.onNode(hasText("Shopping account", substring = true)).assertIsDisplayed()
+    }
+
+    @Test
     fun subsetRendersOnlySelectedFields() {
         val email = sampleMask(state = EmailState.DISABLED)
         val nowSec = 1_700_000_000L

@@ -1,6 +1,5 @@
 package com.fastmask.ui.settings
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,22 +37,17 @@ import com.fastmask.R
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.RowMetadataField
 import com.fastmask.ui.adaptive.HingeAwareAlertDialog
+import com.fastmask.ui.common.formatRowMetadataSupporting
+import com.fastmask.ui.common.labelRes
 import com.fastmask.ui.components.DialogTextButton
 import com.fastmask.ui.components.expressive.MaskAvatar
 import com.fastmask.ui.components.expressive.SegmentedRow
+import com.fastmask.ui.components.expressive.labelRes
 
 internal const val ROW_METADATA_PREVIEW_TAG = "row_metadata_preview"
-private const val SAMPLE_PREVIEW_EMAIL = "shop.a7k2@fastmail.com"
-private const val SAMPLE_PREVIEW_DOMAIN = "acme.com"
-
-@get:StringRes
-internal val RowMetadataField.labelRes: Int
-    get() = when (this) {
-        RowMetadataField.DOMAIN -> R.string.settings_row_metadata_domain
-        RowMetadataField.STATE -> R.string.settings_row_metadata_state
-        RowMetadataField.TIME -> R.string.settings_row_metadata_time
-        RowMetadataField.NOTE -> R.string.settings_row_metadata_note
-    }
+internal const val SAMPLE_PREVIEW_EMAIL = "shop.a7k2@fastmail.com"
+internal const val SAMPLE_PREVIEW_DOMAIN = "acme.com"
+internal val SAMPLE_PREVIEW_STATE = EmailState.DISABLED
 
 @Composable
 internal fun rowMetadataSummary(fields: Set<RowMetadataField>): String = when {
@@ -77,16 +71,18 @@ internal fun RowMetadataDialog(
     }
     val draft = remember(draftSerialized) { RowMetadataField.parseStored(draftSerialized) }
 
-    val previewStatus = stringResource(R.string.state_enabled)
+    val previewStatus = stringResource(SAMPLE_PREVIEW_STATE.labelRes)
     val previewTime = stringResource(R.string.settings_row_metadata_preview_time)
     val previewNote = stringResource(R.string.settings_row_metadata_preview_note)
     val previewSupporting = remember(draft, previewStatus, previewTime, previewNote) {
-        listOfNotNull(
-            SAMPLE_PREVIEW_DOMAIN.takeIf { RowMetadataField.DOMAIN in draft },
-            previewStatus.takeIf { RowMetadataField.STATE in draft },
-            previewTime.takeIf { RowMetadataField.TIME in draft },
-            previewNote.takeIf { RowMetadataField.NOTE in draft },
-        ).joinToString(" · ")
+        formatRowMetadataSupporting(
+            visibleRowMetadata = draft,
+            domain = SAMPLE_PREVIEW_DOMAIN,
+            state = SAMPLE_PREVIEW_STATE,
+            stateLabel = previewStatus,
+            timeText = previewTime,
+            note = previewNote,
+        )
     }
 
     HingeAwareAlertDialog(
@@ -110,7 +106,7 @@ internal fun RowMetadataDialog(
                         leading = {
                             MaskAvatar(
                                 seedText = SAMPLE_PREVIEW_EMAIL,
-                                state = EmailState.ENABLED,
+                                state = SAMPLE_PREVIEW_STATE,
                                 size = 40.dp,
                             )
                         },

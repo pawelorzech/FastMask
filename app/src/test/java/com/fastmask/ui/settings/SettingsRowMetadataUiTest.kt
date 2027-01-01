@@ -3,6 +3,12 @@ package com.fastmask.ui.settings
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -14,11 +20,13 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.fastmask.R
+import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.RowMetadataField
 import com.fastmask.testutil.FakeAccentSetting
 import com.fastmask.testutil.FakeAppLockSetting
@@ -41,8 +49,13 @@ import com.fastmask.testutil.FakeWatchSettings
 import com.fastmask.testutil.FakeWatchedMaskSyncScheduler
 import com.fastmask.testutil.FakeWatchedMasksRepository
 import com.fastmask.testutil.FakeWidgetSetting
+import com.fastmask.ui.list.MaskRow
 import com.fastmask.ui.theme.FastMaskTheme
+import com.fastmask.ui.util.RelativeTime
+import com.fastmask.ui.util.RelativeTimeBucket
+import com.fastmask.ui.util.RelativeTimeUnit
 import java.io.File
+import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -129,7 +142,7 @@ class SettingsRowMetadataUiTest {
 
         val allPreview = listOf(
             "acme.com",
-            string(R.string.state_enabled),
+            string(R.string.state_disabled),
             string(R.string.settings_row_metadata_preview_time),
             string(R.string.settings_row_metadata_preview_note),
         ).joinToString(" · ")
@@ -212,5 +225,89 @@ class SettingsRowMetadataUiTest {
         assertEquals(RowMetadataField.DEFAULT, setting.state.value)
         assertEquals(emptyList<Set<RowMetadataField>>(), setting.setCalls)
         composeRule.onNodeWithText(string(R.string.settings_row_metadata_all)).assertIsDisplayed()
+    }
+
+    @Test
+    fun previewMatchesRealMaskRowSupportingTextAcrossSelections() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val nowSec = 1_700_000_000L
+        val twoHoursAgo = Instant.ofEpochSecond(nowSec - 7_200L)
+        val previewTime = string(R.string.settings_row_metadata_preview_time)
+        val realTime = RelativeTime.format(context, RelativeTimeBucket(RelativeTimeUnit.HOURS, 2))
+        val previewNote = string(R.string.settings_row_metadata_preview_note)
+        val sampleMask = MaskedEmail(
+            id = "preview-parity",
+            email = SAMPLE_PREVIEW_EMAIL,
+            state = SAMPLE_PREVIEW_STATE,
+            forDomain = "https://$SAMPLE_PREVIEW_DOMAIN",
+            description = previewNote,
+            createdBy = null,
+            url = null,
+            emailPrefix = "shop",
+            createdAt = twoHoursAgo,
+            lastMessageAt = twoHoursAgo,
+        )
+        var selectedFields by mutableStateOf(RowMetadataField.DEFAULT)
+
+        composeRule.setContent {
+            FastMaskTheme {
+                Column {
+                    MaskRow(
+                        email = sampleMask,
+                        index = 0,
+                        count = 1,
+                        nowSec = nowSec,
+                        highlighted = false,
+                        visibleRowMetadata = selectedFields,
+                        onOpen = {},
+                        onCopy = { true },
+                        modifier = Modifier.testTag("real_mask_row"),
+                    )
+                    RowMetadataDialog(
+                        selected = selectedFields,
+                        onSave = {},
+                        onDismiss = {},
+                    )
+                }
+            }
+        }
+
+        val selections = listOf(
+            RowMetadataField.DEFAULT,
+            setOf(RowMetadataField.DOMAIN, RowMetadataField.TIME),
+            setOf(RowMetadataField.STATE),
+            emptySet(),
+        )
+
+        selections.forEach { selection ->
+            composeRule.runOnIdle { selectedFields = selection }
+            composeRule.waitForIdle()
+
+            val previewTexts = composeRule.onNodeWithTag(ROW_METADATA_PREVIEW_TAG)
+                .fetchSemanticsNode()
+                .config[SemanticsProperties.Text]
+                .map { it.text }
+            val realRowTexts = composeRule.onNode(
+                hasAnyAncestor(hasTestTag("real_mask_row")) and hasText(SAMPLE_PREVIEW_EMAIL),
+            ).let {
+                composeRule.onNodeWithTag("real_mask_row")
+                    .fetchSemanticsNode()
+                    .let { container ->
+                        container.children.flatMap { child ->
+                            if (SemanticsProperties.Text in child.config) {
+                                child.config[SemanticsProperties.Text].map { it.text }
+                            } else {
+                                emptyList()
+                            }
+                        }
+                    }
+            }
+
+            val previewSupporting = previewTexts.drop(1).firstOrNull().orEmpty()
+            val realSupporting = realRowTexts.drop(1).firstOrNull().orEmpty()
+                .replace(realTime, previewTime)
+
+            assertEquals("Mismatch for selection $selection", realSupporting, previewSupporting)
+        }
     }
 }

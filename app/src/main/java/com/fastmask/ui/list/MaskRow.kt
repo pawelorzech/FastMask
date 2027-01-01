@@ -78,6 +78,7 @@ import com.fastmask.domain.model.RowTapAction
 import com.fastmask.ui.adaptive.ActionTooltip
 import com.fastmask.ui.adaptive.maskAddressDragSource
 import com.fastmask.ui.adaptive.onSecondaryClick
+import com.fastmask.ui.common.formatRowMetadataSupporting
 import com.fastmask.ui.components.expressive.MaskAvatar
 import com.fastmask.ui.components.expressive.SegmentedRow
 import com.fastmask.ui.components.expressive.segmentedShape
@@ -256,17 +257,20 @@ internal fun MaskRow(
     // State and time always sit under the address, never beside it: a trailing slot that is a time on one row and a
     // chip of another width on the next made the same address wrap differently from row to row. The domain comes
     // first: it says more about the mask than a free-text note, and a long note is the part that gets cut.
-    val supporting = listOfNotNull(
-        domain.takeIf { RowMetadataField.DOMAIN in visibleRowMetadata },
-        stateLabel.takeIf { RowMetadataField.STATE in visibleRowMetadata && email.state != EmailState.ENABLED },
-        // A mask that never received mail has no "last message": the time shown is its creation, and says so.
-        if (RowMetadataField.TIME in visibleRowMetadata) {
-            if (email.lastMessageAt == null) stringResource(R.string.create_email_created, timeLabel) else timeLabel
-        } else {
-            null
-        },
-        note.takeIf { RowMetadataField.NOTE in visibleRowMetadata },
-    ).joinToString(" · ")
+    // A mask that never received mail has no "last message": the time shown is its creation, and says so.
+    val formattedTime = if (RowMetadataField.TIME in visibleRowMetadata) {
+        if (email.lastMessageAt == null) stringResource(R.string.create_email_created, timeLabel) else timeLabel
+    } else {
+        null
+    }
+    val supporting = formatRowMetadataSupporting(
+        visibleRowMetadata = visibleRowMetadata,
+        domain = domain,
+        state = email.state,
+        stateLabel = stateLabel,
+        timeText = formattedTime,
+        note = note,
+    )
     SegmentedRow(
         index = index,
         count = count,
