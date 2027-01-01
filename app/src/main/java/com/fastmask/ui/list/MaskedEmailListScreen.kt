@@ -189,6 +189,7 @@ fun MaskedEmailListScreen(
         onNavigateToDetail = onNavigateToDetail,
         inPane = inPane,
         onPresentMask = { binding -> presentedMask = binding },
+        renderedAppliedSearchQuery = effectiveUiState.appliedSearchQuery,
     )
     LaunchedEffect(pendingHygieneAudit, uiStateMatchesAccount) {
         if (pendingHygieneAudit && uiStateMatchesAccount) {
@@ -545,6 +546,7 @@ internal fun rememberAccountBoundListCallbacks(
     onNavigateToDetail: (String) -> Unit,
     inPane: Boolean,
     onPresentMask: (PresentedMaskBinding) -> Unit,
+    renderedAppliedSearchQuery: String = "",
 ): AccountBoundListCallbacks {
     // Capture immutable render-time binding values (not delegated Compose State) so stale
     // callbacks invoked after an account switch cannot read the new account's generation/session.
@@ -563,25 +565,32 @@ internal fun rememberAccountBoundListCallbacks(
                 viewModel.uiState.value.accountGeneration == renderedBinding.accountGeneration
         }
     }
-    val onRowOpen = remember(viewModel, canDispatchAccountAction) {
+    val recordMatchedSearch = remember(viewModel, renderedBinding, renderedAppliedSearchQuery) {
+        { email: MaskedEmail ->
+            if (renderedAppliedSearchQuery.isNotBlank() && email.matchesQuery(renderedAppliedSearchQuery)) {
+                viewModel.recordRecentSearch(
+                    query = renderedAppliedSearchQuery,
+                    expectedGeneration = renderedBinding.accountGeneration,
+                )
+            }
+        }
+    }
+    val onRowOpen = remember(canDispatchAccountAction, recordMatchedSearch) {
         { email: MaskedEmail ->
             if (canDispatchAccountAction()) {
-                val activeQuery = viewModel.searchQuery.value
-                if (activeQuery.isNotBlank()) {
-                    viewModel.recordRecentSearch(activeQuery)
-                }
+                recordMatchedSearch(email)
                 currentOnNavigateToDetail(email.id)
             }
         }
     }
-    val onRowCopy = remember(viewModel, canDispatchAccountAction, snackbarCoordinator) {
+    val onRowCopy = remember(canDispatchAccountAction, snackbarCoordinator, recordMatchedSearch) {
         { email: MaskedEmail ->
             if (canDispatchAccountAction()) {
-                val activeQuery = viewModel.searchQuery.value
-                if (activeQuery.isNotBlank()) {
-                    viewModel.recordRecentSearch(activeQuery)
+                val copied = snackbarCoordinator.onRowCopy(email)
+                if (copied) {
+                    recordMatchedSearch(email)
                 }
-                snackbarCoordinator.onRowCopy(email)
+                copied
             } else {
                 false
             }
@@ -735,11 +744,11 @@ internal fun rememberAccountBoundListCallbacks(
             }
         }
     }
-    val onOpenHygieneMask = remember(viewModel, canDispatchAccountAction, onRowOpen) {
+    val onOpenHygieneMask = remember(viewModel, canDispatchAccountAction) {
         { email: MaskedEmail ->
             if (canDispatchAccountAction()) {
                 viewModel.openMaskFromHygiene(inPane = currentInPane)
-                onRowOpen(email)
+                currentOnNavigateToDetail(email.id)
             }
         }
     }
