@@ -198,6 +198,10 @@ fun MaskedEmailListScreen(
     }
 
     val onSearchQueryChange = remember(viewModel) { viewModel::onSearchQueryChange }
+    val onSearchSubmit = remember(viewModel) { { viewModel.recordRecentSearch() } }
+    val onSelectRecentSearch = remember(viewModel) { viewModel::selectRecentSearch }
+    val onRemoveRecentSearch = remember(viewModel) { viewModel::removeRecentSearch }
+    val onClearRecentSearches = remember(viewModel) { viewModel::clearRecentSearches }
     val onClearSearch = remember(viewModel) { { viewModel.onSearchQueryChange("") } }
     val onFilterSelect = remember(viewModel, haptic) {
         { filter: EmailFilter ->
@@ -305,6 +309,10 @@ fun MaskedEmailListScreen(
             ),
             queryActions = ListQueryActions(
                 onSearchQueryChange = onSearchQueryChange,
+                onSearchSubmit = onSearchSubmit,
+                onSelectRecentSearch = onSelectRecentSearch,
+                onRemoveRecentSearch = onRemoveRecentSearch,
+                onClearRecentSearches = onClearRecentSearches,
                 onFilterSelect = onFilterSelect,
                 onSortFieldSelect = onSortFieldSelect,
                 onSortDirectionSelect = onSortDirectionSelect,
@@ -555,17 +563,24 @@ internal fun rememberAccountBoundListCallbacks(
                 viewModel.uiState.value.accountGeneration == renderedBinding.accountGeneration
         }
     }
-    val onRowOpen = remember(canDispatchAccountAction) {
+    val onRowOpen = remember(viewModel, canDispatchAccountAction) {
         { email: MaskedEmail ->
             if (canDispatchAccountAction()) {
+                if (viewModel.searchQuery.value.isNotBlank()) {
+                    viewModel.recordRecentSearch()
+                }
                 currentOnNavigateToDetail(email.id)
             }
         }
     }
-    val onRowCopy = remember(canDispatchAccountAction, snackbarCoordinator) {
+    val onRowCopy = remember(viewModel, canDispatchAccountAction, snackbarCoordinator) {
         { email: MaskedEmail ->
             if (canDispatchAccountAction()) {
-                snackbarCoordinator.onRowCopy(email)
+                val copied = snackbarCoordinator.onRowCopy(email)
+                if (copied && viewModel.searchQuery.value.isNotBlank()) {
+                    viewModel.recordRecentSearch()
+                }
+                copied
             } else {
                 false
             }

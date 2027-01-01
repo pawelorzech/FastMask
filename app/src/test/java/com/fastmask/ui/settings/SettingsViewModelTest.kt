@@ -22,6 +22,7 @@ import com.fastmask.testutil.FakeMonetizationAnalytics
 import com.fastmask.testutil.FakeNotificationPromptSetting
 import com.fastmask.testutil.FakeNotificationStatusProvider
 import com.fastmask.testutil.FakeProRepository
+import com.fastmask.testutil.FakeRecentSearchesRepository
 import com.fastmask.testutil.FakeSessionRepository
 import com.fastmask.testutil.FakeSwipeActionSetting
 import com.fastmask.testutil.FakeThemeModeSetting
@@ -72,6 +73,7 @@ class SettingsViewModelTest {
     private val widgetSetting = FakeWidgetSetting()
     private val confirmDisableSetting = FakeConfirmDisableSetting()
     private val defaultPrefixSetting = FakeDefaultPrefixSetting()
+    private val recentSearchesRepository = FakeRecentSearchesRepository()
 
     private val maskExporter: FakeMaskExporter by lazy {
         val dir = File(temp.newFolder("cache"), "exports")
@@ -100,6 +102,7 @@ class SettingsViewModelTest {
             watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
             watchedMaskSyncScheduler = com.fastmask.testutil.FakeWatchedMaskSyncScheduler(),
             settingsBackupRepository = com.fastmask.testutil.FakeSettingsBackupRepository(),
+            recentSearchesRepository = recentSearchesRepository,
         )
 
     private fun TestScope.collectUiState(vm: SettingsViewModel) {
@@ -949,5 +952,21 @@ class SettingsViewModelTest {
 
         assertEquals(listOf(true, false), confirmDisableSetting.setCalls)
         assertEquals(false, vm.uiState.value.confirmBeforeDisable)
+    }
+
+    @Test
+    fun `clearing search history clears repository and emits confirmation snackbar`() = runTest {
+        recentSearchesRepository.record("amazon.com")
+        val vm = viewModel()
+
+        vm.onAction(SettingsAction.ClearSearchHistory)
+        advanceUntilIdle()
+
+        assertEquals(emptyList<String>(), recentSearchesRepository.current)
+        assertEquals(1, recentSearchesRepository.clearCalls)
+        assertEquals(
+            SettingsEvent.ShowSnackbar(R.string.settings_search_history_cleared),
+            vm.events.first(),
+        )
     }
 }

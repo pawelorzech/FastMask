@@ -50,6 +50,7 @@ import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.testutil.FakeMaskSortSetting
 import com.fastmask.testutil.FakeMaskedEmailRepository
 import com.fastmask.testutil.FakePinnedMasksRepository
+import com.fastmask.testutil.FakeRecentSearchesRepository
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.mask
 import java.io.IOException
@@ -89,7 +90,8 @@ class MaskedEmailListViewModelTest {
         watchedRepo: com.fastmask.testutil.FakeWatchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
         swipeSetting: SwipeActionSetting = FakeSwipeActionSetting(),
         defaultDispatcher: CoroutineDispatcher = mainDispatcherRule.dispatcher,
-    ) = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, watchedRepo, swipeSetting, savedStateHandle, defaultDispatcher)
+        recentRepo: FakeRecentSearchesRepository = FakeRecentSearchesRepository(),
+    ) = MaskedEmailListViewModel(repo, session, sortSetting, pinnedRepo, watchedRepo, swipeSetting, savedStateHandle, defaultDispatcher, recentRepo)
 
     private val t1: Instant = Instant.parse("2026-01-01T10:00:00Z")
     private val t2: Instant = Instant.parse("2026-02-01T10:00:00Z")
@@ -4540,6 +4542,48 @@ class MaskedEmailListViewModelTest {
             events.filterIsInstance<MaskedEmailListEvent.MasksBulkStateUpdated>(),
         )
         collectJob.cancel()
+    }
+
+    @Test
+    fun `recent searches record only on explicit submit and support replay, remove, and clear`() = runTest {
+        val recentRepo = FakeRecentSearchesRepository()
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(
+                mask("1", email = "shop@fastmail.com", forDomain = "amazon.com"),
+                mask("2", email = "dev@fastmail.com", forDomain = "github.com"),
+            ),
+        )
+        val viewModel = vm(repo, recentRepo = recentRepo)
+        advanceUntilIdle()
+
+        // Debounced keystrokes alone must NOT record recent searches.
+        viewModel.onSearchQueryChange("amazon")
+        advanceTimeBy(MaskedEmailListViewModel.SEARCH_DEBOUNCE_MS + 50L)
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), viewModel.uiState.value.recentSearches)
+
+        // Explicit submit records trimmed query.
+        viewModel.recordRecentSearch("  amazon  ")
+        viewModel.recordRecentSearch("github")
+        viewModel.recordRecentSearch("   ")
+        advanceUntilIdle()
+        assertEquals(listOf("github", "amazon"), viewModel.uiState.value.recentSearches)
+
+        // Chip replay updates searchQuery and moves the replayed query to the front.
+        viewModel.selectRecentSearch("amazon")
+        advanceUntilIdle()
+        assertEquals("amazon", viewModel.searchQuery.value)
+        assertEquals(listOf("amazon", "github"), viewModel.uiState.value.recentSearches)
+
+        // Single removal removes only that entry.
+        viewModel.removeRecentSearch("github")
+        advanceUntilIdle()
+        assertEquals(listOf("amazon"), viewModel.uiState.value.recentSearches)
+
+        // Clear removes all entries.
+        viewModel.clearRecentSearches()
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), viewModel.uiState.value.recentSearches)
     }
 
 }

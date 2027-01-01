@@ -59,11 +59,18 @@ internal fun SearchField(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
+    onSearchSubmit: () -> Unit = {},
+    onFocusChange: (Boolean) -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    val currentOnSearchSubmit by rememberUpdatedState(onSearchSubmit)
+    val currentOnFocusChange by rememberUpdatedState(onFocusChange)
+    LaunchedEffect(focused) {
+        currentOnFocusChange(focused)
+    }
     val corner by animateDpAsState(
         targetValue = if (focused) 16.dp else 28.dp,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
@@ -136,7 +143,10 @@ internal fun SearchField(
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                onKeyboardAction = { focusManager.clearFocus() },
+                onKeyboardAction = {
+                    currentOnSearchSubmit()
+                    focusManager.clearFocus()
+                },
                 // Visual-only placeholder gives TalkBack nothing to announce for
                 // this field — label it explicitly.
                 modifier = Modifier

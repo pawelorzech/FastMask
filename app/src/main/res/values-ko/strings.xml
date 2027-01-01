@@ -417,4 +417,10 @@
     <string name="email_detail_disable_dialog_title">마스크를 끌까요?</string>
     <string name="email_detail_disable_dialog_message">다시 켤 때까지 이 주소로 오는 메일이 중단됩니다.</string>
     <string name="email_detail_disable_confirm">끄기</string>
+    <string name="email_list_recent_searches">최근 검색</string>
+    <string name="email_list_clear_recent_searches">지우기</string>
+    <string name="email_list_remove_recent_search">최근 검색에서 %1$s 삭제</string>
+    <string name="settings_clear_search_history">검색 기록 지우기</string>
+    <string name="settings_clear_search_history_description">이 기기에 저장된 최근 별칭 검색 기록을 삭제합니다</string>
+    <string name="settings_search_history_cleared">검색 기록을 지웠습니다</string>
 </resources>

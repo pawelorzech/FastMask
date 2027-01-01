@@ -89,6 +89,7 @@ sealed interface SettingsAction {
     data class ToggleAppLock(val enabled: Boolean) : SettingsAction
     data class SelectAppLockTimeout(val timeout: AppLockTimeout) : SettingsAction
     data class ToggleCrashReporting(val enabled: Boolean) : SettingsAction
+    data object ClearSearchHistory : SettingsAction
     data object RequestExport : SettingsAction
     data object ConfirmExport : SettingsAction
     data object DismissExportConfirmation : SettingsAction

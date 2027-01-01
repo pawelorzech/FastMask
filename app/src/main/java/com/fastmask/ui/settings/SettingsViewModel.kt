@@ -24,10 +24,12 @@ import com.fastmask.domain.repository.ExportOutcome
 import com.fastmask.domain.repository.LanguageSetting
 import com.fastmask.domain.repository.MaskExporter
 import com.fastmask.domain.repository.MaskedEmailRepository
+import com.fastmask.domain.repository.NoOpRecentSearchesRepository
 import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.ProRepository
+import com.fastmask.domain.repository.RecentSearchesRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SettingsBackupRepository
 import com.fastmask.domain.repository.SwipeActionSetting
@@ -78,6 +80,7 @@ class SettingsViewModel @Inject constructor(
     private val watchedMasksRepository: WatchedMasksRepository,
     private val watchedMaskSyncScheduler: WatchedMaskSyncScheduler,
     settingsBackupRepository: SettingsBackupRepository,
+    private val recentSearchesRepository: RecentSearchesRepository = NoOpRecentSearchesRepository,
 ) : ViewModel() {
 
     private data class SettingsLocalState(
@@ -197,6 +200,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsAction.ToggleAppLock -> onAppLockToggled(action.enabled)
             is SettingsAction.SelectAppLockTimeout -> writeSetting { appLockSetting.setAppLockTimeout(action.timeout) }
             is SettingsAction.ToggleCrashReporting -> writeSetting { crashReportingSetting.setEnabled(action.enabled) }
+            SettingsAction.ClearSearchHistory -> onClearSearchHistory()
             SettingsAction.RequestExport -> onExportClick()
             SettingsAction.ConfirmExport -> onExportConfirmed()
             SettingsAction.DismissExportConfirmation -> onExportConfirmationDismissed()
@@ -221,17 +225,20 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun onQuickAccessPinningOpened() {
-        val generation = sessionRepository.accountGeneration // read now, so a later account switch rejects the write
+        val gen = sessionRepository.accountGeneration
         if (sessionRepository.session.value == Session.ACCOUNT && !sessionRepository.accountOnboarding.value.quickAccessPromptShown) {
-            writeSetting { sessionRepository.markQuickAccessPromptShown(expectedGeneration = generation) }
+            writeSetting { sessionRepository.markQuickAccessPromptShown(expectedGeneration = gen) }
         }
     }
 
     private fun writeSetting(block: suspend () -> Unit) { viewModelScope.launch(QuietWriteFailure) { block() } }
 
-    private fun onWidgetShowAddressesToggled(show: Boolean) {
-        if (uiState.value.appLockEnabled == false) writeSetting { widgetSetting.setShowAddresses(show) }
+    private fun onClearSearchHistory() {
+        val generation = sessionRepository.accountGeneration
+        writeSetting { recentSearchesRepository.clear(generation); _events.send(SettingsEvent.ShowSnackbar(R.string.settings_search_history_cleared)) }
     }
+
+    private fun onWidgetShowAddressesToggled(show: Boolean) { if (uiState.value.appLockEnabled == false) writeSetting { widgetSetting.setShowAddresses(show) } }
 
     private fun onWatchIntervalSelected(interval: WatchInterval) = writeSetting {
         watchSettings.setCheckInterval(interval)
@@ -240,9 +247,7 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun refreshNotifications() = _localState.update {
-        it.copy(notificationStatus = notificationStatusProvider.currentStatus().toSettingsNotificationStatus())
-    }
+    private fun refreshNotifications() = _localState.update { it.copy(notificationStatus = notificationStatusProvider.currentStatus().toSettingsNotificationStatus()) }
 
     private fun onNotificationsClick(shouldShowRationale: Boolean) {
         if (sessionRepository.session.value.isDemo) return
@@ -349,19 +354,9 @@ class SettingsViewModel @Inject constructor(
         return false
     }
 
-    private fun onAccentSelected(accent: Accent) {
-        // The picker locks Pro seeds, so a tap on one never reaches here without Pro.
-        if (!accent.isLockedFor(proRepository.proStatus.value.isPro)) writeSetting { accentSetting.setAccent(accent) }
-    }
-
-    private fun onAppLockToggled(enabled: Boolean) {
-        if (!enabled || hasPro(ProFeature.APP_LOCK)) writeSetting { appLockSetting.setAppLockEnabled(enabled) }
-    }
-
-    private fun onExportClick() {
-        if (!hasPro(ProFeature.EXPORT) || _localState.value.exportInFlight) return
-        _localState.update { it.copy(showExportConfirmation = true) }
-    }
+    private fun onAccentSelected(accent: Accent) { if (!accent.isLockedFor(proRepository.proStatus.value.isPro)) writeSetting { accentSetting.setAccent(accent) } }
+    private fun onAppLockToggled(enabled: Boolean) { if (!enabled || hasPro(ProFeature.APP_LOCK)) writeSetting { appLockSetting.setAppLockEnabled(enabled) } }
+    private fun onExportClick() { if (hasPro(ProFeature.EXPORT) && !_localState.value.exportInFlight) _localState.update { it.copy(showExportConfirmation = true) } }
 
     private fun onExportConfirmationDismissed() = _localState.update { it.copy(showExportConfirmation = false) }
 

@@ -417,4 +417,10 @@
     <string name="email_detail_disable_dialog_title">Tắt mặt nạ?</string>
     <string name="email_detail_disable_dialog_message">Thư gửi đến địa chỉ này sẽ ngừng lại cho đến khi bạn bật lại.</string>
     <string name="email_detail_disable_confirm">Tắt</string>
+    <string name="email_list_recent_searches">Tìm kiếm gần đây</string>
+    <string name="email_list_clear_recent_searches">Xóa</string>
+    <string name="email_list_remove_recent_search">Xóa %1$s khỏi tìm kiếm gần đây</string>
+    <string name="settings_clear_search_history">Xóa lịch sử tìm kiếm</string>
+    <string name="settings_clear_search_history_description">Xóa các tìm kiếm bí danh gần đây đã lưu trên thiết bị này</string>
+    <string name="settings_search_history_cleared">Đã xóa lịch sử tìm kiếm</string>
 </resources>

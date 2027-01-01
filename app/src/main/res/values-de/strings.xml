@@ -430,4 +430,10 @@
     <string name="email_detail_disable_dialog_title">Maske ausschalten?</string>
     <string name="email_detail_disable_dialog_message">E-Mails an diese Adresse werden gestoppt, bis du sie wieder einschaltest.</string>
     <string name="email_detail_disable_confirm">Ausschalten</string>
+    <string name="email_list_recent_searches">Letzte Suchen</string>
+    <string name="email_list_clear_recent_searches">Löschen</string>
+    <string name="email_list_remove_recent_search">%1$s aus den letzten Suchen entfernen</string>
+    <string name="settings_clear_search_history">Suchverlauf löschen</string>
+    <string name="settings_clear_search_history_description">Gespeicherte letzte Alias-Suchen auf diesem Gerät entfernen</string>
+    <string name="settings_search_history_cleared">Suchverlauf gelöscht</string>
 </resources>

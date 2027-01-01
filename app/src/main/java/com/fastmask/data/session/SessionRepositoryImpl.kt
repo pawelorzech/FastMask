@@ -8,6 +8,7 @@ import com.fastmask.data.api.MaskedEmailScope
 import com.fastmask.data.local.ExportCache
 import com.fastmask.data.local.MaskedEmailCache
 import com.fastmask.data.local.PinnedMasksStore
+import com.fastmask.data.local.RecentSearchesStore
 import com.fastmask.data.local.TokenStorage
 import com.fastmask.data.local.WatchedMasksStore
 import com.fastmask.data.repository.DemoMaskedEmailRepositoryImpl
@@ -48,6 +49,7 @@ class SessionRepositoryImpl @Inject constructor(
     private val widgetSetting: WidgetSetting,
     @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     private val quickMaskNotificationCleaner: QuickMaskNotificationCleaner,
+    private val recentSearchesStore: RecentSearchesStore = RecentSearchesStore.noOp(),
 ) : SessionRepository {
 
     internal constructor(
@@ -63,6 +65,7 @@ class SessionRepositoryImpl @Inject constructor(
         watchedMaskAlertNotifier: WatchedMaskAlertNotifier,
         widgetSetting: WidgetSetting,
         ioDispatcher: CoroutineDispatcher,
+        recentSearchesStore: RecentSearchesStore = RecentSearchesStore.noOp(),
     ) : this(
         tokenStorage = tokenStorage,
         jmapApi = jmapApi,
@@ -77,6 +80,7 @@ class SessionRepositoryImpl @Inject constructor(
         widgetSetting = widgetSetting,
         ioDispatcher = ioDispatcher,
         quickMaskNotificationCleaner = QuickMaskNotificationCleaner {},
+        recentSearchesStore = recentSearchesStore,
     )
 
     private val mutex = Mutex()
@@ -343,6 +347,7 @@ class SessionRepositoryImpl @Inject constructor(
         maskCache.clear()
         runSuspendCatching { pinnedMasksStore.clear() }
         runSuspendCatching { watchedMasksStore.clear() }
+        runSuspendCatching { recentSearchesStore.clear() }
         runSuspendCatching { watchedMaskSyncScheduler.cancel() }
         runSuspendCatching { watchedMaskAlertNotifier.cancelAllAlerts() }
         runSuspendCatching { quickMaskNotificationCleaner.cancelAll() }
