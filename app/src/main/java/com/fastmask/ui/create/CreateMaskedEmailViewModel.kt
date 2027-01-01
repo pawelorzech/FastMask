@@ -84,6 +84,7 @@ class CreateMaskedEmailViewModel internal constructor(
             sessionRepository.accountOwner == event.accountOwner
 
     private var isActive: Boolean = true
+    private var isHostIndexFresh: Boolean = false
     private var lastIndexedSnapshot: IndexedSnapshot? = null
     private var cachedMasksByHost: Map<String, List<MaskedEmail>> = emptyMap()
     private var cacheLoadJob: Job? = null
@@ -140,14 +141,32 @@ class CreateMaskedEmailViewModel internal constructor(
         if (isActive == active) return
         isActive = active
         if (active) {
+            isHostIndexFresh = false
+            _uiState.update { state ->
+                state.copy(
+                    duplicateMasks = emptyList(),
+                    isCheckingDuplicates = !state.isAccountStale && state.forDomain.isNotBlank(),
+                )
+            }
             loadCachedMasks()
         } else {
+            isHostIndexFresh = false
             cacheLoadJob?.cancel()
             cacheLoadJob = null
             masksApplyJob?.cancel()
             masksApplyJob = null
             backgroundRefreshJob?.cancel()
             backgroundRefreshJob = null
+            _uiState.update { state ->
+                if (state.duplicateMasks.isEmpty() && !state.isCheckingDuplicates) {
+                    state
+                } else {
+                    state.copy(
+                        duplicateMasks = emptyList(),
+                        isCheckingDuplicates = false,
+                    )
+                }
+            }
         }
     }
 
@@ -177,11 +196,40 @@ class CreateMaskedEmailViewModel internal constructor(
 
     private fun applyCachedSnapshotIfChanged(cached: CachedMasks?) {
         if (!isActive) return
-        if (isSameAsLastIndexed(cached)) return
+        if (isSameAsLastIndexed(cached)) {
+            if (!isHostIndexFresh) {
+                isHostIndexFresh = true
+                publishDuplicateMasks(cachedMasksByHost)
+            }
+            return
+        }
+        isHostIndexFresh = false
+        _uiState.update { state ->
+            state.copy(
+                duplicateMasks = emptyList(),
+                isCheckingDuplicates = !state.isAccountStale && state.forDomain.isNotBlank(),
+            )
+        }
         if (cached != null) {
             updateMasksIndex(cached.masks, contentUpdatedAt = cached.contentUpdatedAt)
         } else {
             updateMasksIndex(emptyList(), contentUpdatedAt = null)
+        }
+    }
+
+    private fun publishDuplicateMasks(indexed: Map<String, List<MaskedEmail>>) {
+        _uiState.update { state ->
+            if (state.isAccountStale) {
+                state.copy(
+                    duplicateMasks = emptyList(),
+                    isCheckingDuplicates = false,
+                )
+            } else {
+                state.copy(
+                    duplicateMasks = ShareMaskResolver.findMasksForDomain(state.forDomain, indexed),
+                    isCheckingDuplicates = false,
+                )
+            }
         }
     }
 
@@ -219,6 +267,7 @@ class CreateMaskedEmailViewModel internal constructor(
 
     private fun updateMasksIndex(masks: List<MaskedEmail>, contentUpdatedAt: Instant?) {
         if (!isActive) return
+        isHostIndexFresh = false
         masksApplyJob?.cancel()
         masksApplyJob = viewModelScope.launch {
             if (!isActive) return@launch
@@ -235,15 +284,8 @@ class CreateMaskedEmailViewModel internal constructor(
                 contentUpdatedAt = contentUpdatedAt,
                 masks = masks,
             )
-            _uiState.update { state ->
-                if (state.isAccountStale) {
-                    state.copy(duplicateMasks = emptyList())
-                } else {
-                    state.copy(
-                        duplicateMasks = ShareMaskResolver.findMasksForDomain(state.forDomain, indexed),
-                    )
-                }
-            }
+            isHostIndexFresh = true
+            publishDuplicateMasks(indexed)
         }
     }
 
@@ -271,10 +313,16 @@ class CreateMaskedEmailViewModel internal constructor(
         if (!ensureEditableOrigin()) return
         savedStateHandle[KEY_DRAFT_DOMAIN] = domain
         persistFormOrigin(formOrigin)
+        val canLookup = isActive && isHostIndexFresh
         _uiState.update {
             it.copy(
                 forDomain = domain,
-                duplicateMasks = ShareMaskResolver.findMasksForDomain(domain, cachedMasksByHost),
+                duplicateMasks = if (canLookup) {
+                    ShareMaskResolver.findMasksForDomain(domain, cachedMasksByHost)
+                } else {
+                    emptyList()
+                },
+                isCheckingDuplicates = isActive && !isHostIndexFresh && domain.isNotBlank(),
             )
         }
     }
@@ -315,10 +363,16 @@ class CreateMaskedEmailViewModel internal constructor(
             savedStateHandle[KEY_DRAFT_DOMAIN] = forDomain
             persistFormOrigin(formOrigin)
         }
+        val canLookup = isActive && isHostIndexFresh
         _uiState.value = CreateMaskedEmailUiState(
             forDomain = forDomain,
             prefilledDomain = forDomain,
-            duplicateMasks = ShareMaskResolver.findMasksForDomain(forDomain, cachedMasksByHost),
+            duplicateMasks = if (canLookup) {
+                ShareMaskResolver.findMasksForDomain(forDomain, cachedMasksByHost)
+            } else {
+                emptyList()
+            },
+            isCheckingDuplicates = isActive && !isHostIndexFresh && forDomain.isNotBlank(),
         )
         if (isActive) {
             loadCachedMasks()
@@ -569,6 +623,7 @@ class CreateMaskedEmailViewModel internal constructor(
         createJob = null
         defaultPrefixJob?.cancel()
         defaultPrefixJob = null
+        isHostIndexFresh = false
         cachedMasksByHost = emptyMap()
         lastIndexedSnapshot = null
         clearPersistedDraftAndTombstonePrefill()
@@ -666,6 +721,8 @@ data class CreateMaskedEmailUiState(
     val prefilledDomain: String = "",
     /** Cached masks matching the current [forDomain], ordered with enabled masks first. */
     val duplicateMasks: List<MaskedEmail> = emptyList(),
+    /** True while refreshing the host index after reopening or a cache update before fresh duplicate actions are available. */
+    val isCheckingDuplicates: Boolean = false,
     /** True after the active account changed away from the form's bound origin; clears drafts and disables submit. */
     val isAccountStale: Boolean = false,
 ) {

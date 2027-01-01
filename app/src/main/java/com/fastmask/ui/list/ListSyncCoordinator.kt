@@ -588,6 +588,7 @@ internal fun MaskedEmailListUiState.resetForGeneration(
     pinnedCount = 0,
     watchedCount = 0,
     hygieneReport = MaskHygieneReport.EMPTY,
+    isHygieneReportLoading = false,
     hygieneSheetVisible = false,
     selectedHygieneBucket = null,
     accountGeneration = generation,

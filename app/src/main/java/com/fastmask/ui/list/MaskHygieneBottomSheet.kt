@@ -109,6 +109,7 @@ internal fun MaskHygieneBottomSheet(
     report: MaskHygieneReport,
     isBulkUpdating: Boolean,
     isOffline: Boolean,
+    isLoading: Boolean = false,
     selectedBucket: MaskHygieneBucket? = null,
     onSelectBucket: ((MaskHygieneBucket) -> Unit)? = null,
     snackbarHostState: SnackbarHostState? = null,
@@ -128,14 +129,15 @@ internal fun MaskHygieneBottomSheet(
             report = report,
             isBulkUpdating = isBulkUpdating,
             isOffline = isOffline,
+            isLoading = isLoading,
             selectedBucket = selectedBucket,
-            onSelectBucket = onSelectBucket?.let { callback -> { bucket -> if (isActive) callback(bucket) } },
+            onSelectBucket = onSelectBucket?.let { callback -> { bucket -> if (isActive && !isLoading) callback(bucket) } },
             snackbarHostState = snackbarHostState,
             pendingMutationIds = pendingMutationIds,
-            onOpenMask = { mask -> if (isActive) onOpenMask(mask) },
-            onBulkDisable = { ids -> if (isActive) onBulkDisable(ids) },
-            onBulkArchive = { ids -> if (isActive) onBulkArchive(ids) },
-            onBulkDelete = { ids -> if (isActive) onBulkDelete(ids) },
+            onOpenMask = { mask -> if (isActive && !isLoading) onOpenMask(mask) },
+            onBulkDisable = { ids -> if (isActive && !isLoading) onBulkDisable(ids) },
+            onBulkArchive = { ids -> if (isActive && !isLoading) onBulkArchive(ids) },
+            onBulkDelete = { ids -> if (isActive && !isLoading) onBulkDelete(ids) },
             onClose = requestDismiss,
             interactive = isActive,
         )
@@ -152,6 +154,7 @@ internal fun MaskHygieneSheetContent(
     onBulkArchive: (Set<String>) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
     onBulkDelete: (Set<String>) -> Unit = {},
     selectedBucket: MaskHygieneBucket? = null,
     onSelectBucket: ((MaskHygieneBucket) -> Unit)? = null,
@@ -159,6 +162,7 @@ internal fun MaskHygieneSheetContent(
     pendingMutationIds: Set<String> = emptySet(),
     interactive: Boolean = true,
 ) {
+    val actionsInteractive = interactive && !isLoading
     val haptic = LocalHapticFeedback.current
     var localSelectedBucketName by rememberSaveable {
         mutableStateOf((selectedBucket ?: report.firstNonEmptyBucket() ?: MaskHygieneBucket.PENDING).name)
@@ -224,11 +228,19 @@ internal fun MaskHygieneSheetContent(
     val canDeletePermanently = remember(selectedMasks, allSelectedDeletable, pendingMutationIds) {
         allSelectedDeletable && selectedMasks.none { it.id in pendingMutationIds }
     }
-    LaunchedEffect(interactive, canArchive, hasActiveArchivable, isOffline) {
-        if (!interactive || !canArchive || !hasActiveArchivable || isOffline) showArchiveConfirm = false
+    LaunchedEffect(isLoading) {
+        if (isLoading) {
+            selectedIds = emptySet()
+            showArchiveConfirm = false
+            showDeleteConfirm = false
+        }
     }
-    LaunchedEffect(interactive, canDeletePermanently, isOffline) {
-        if (!interactive || !canDeletePermanently || isOffline) showDeleteConfirm = false
+
+    LaunchedEffect(actionsInteractive, canArchive, hasActiveArchivable, isOffline) {
+        if (!actionsInteractive || !canArchive || !hasActiveArchivable || isOffline) showArchiveConfirm = false
+    }
+    LaunchedEffect(actionsInteractive, canDeletePermanently, isOffline) {
+        if (!actionsInteractive || !canDeletePermanently || isOffline) showDeleteConfirm = false
     }
 
     val closeLabel = stringResource(R.string.action_close)
@@ -289,7 +301,7 @@ internal fun MaskHygieneSheetContent(
                 val isSelected = bucket == activeBucket
                 FilterChip(
                     selected = isSelected,
-                    enabled = interactive,
+                    enabled = actionsInteractive,
                     onClick = {
                         if (activeBucket != bucket) {
                             haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
@@ -314,6 +326,29 @@ internal fun MaskHygieneSheetContent(
             }
         }
 
+        if (isLoading) {
+            val workingDescription = stringResource(R.string.state_working)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = ListGutter, vertical = 32.dp)
+                    .testTag("hygiene_loading_state"),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .politeBusyIndicator(workingDescription),
+                )
+                Text(
+                    text = workingDescription,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        } else {
         AnimatedContent(
             targetState = activeBucket,
             transitionSpec = {
@@ -379,7 +414,7 @@ internal fun MaskHygieneSheetContent(
                                     selectedIds = if (bucketAllSelected) emptySet() else bucketIds
                                 }
                             },
-                            enabled = interactive && !isBulkUpdating && isCurrentBucket,
+                            enabled = actionsInteractive && !isBulkUpdating && isCurrentBucket,
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .testTag("hygiene_select_all")
@@ -429,7 +464,7 @@ internal fun MaskHygieneSheetContent(
                         } else {
                             retainedDuplicateDomains
                         }
-                        val rowInteractive = interactive && isCurrentBucket && bucketMasks.isNotEmpty()
+                        val rowInteractive = actionsInteractive && isCurrentBucket && bucketMasks.isNotEmpty()
                         val renderMaskRow: @Composable (MaskedEmail, Modifier) -> Unit = { mask, rowModifier ->
                             HygieneMaskRow(
                                 email = mask,
@@ -518,6 +553,7 @@ internal fun MaskHygieneSheetContent(
                 }
             }
         }
+        }
 
         if (snackbarHostState != null) {
             SnackbarHost(
@@ -529,27 +565,27 @@ internal fun MaskHygieneSheetContent(
         }
 
         AnimatedVisibility(
-            visible = activeSelectedIds.isNotEmpty(),
+            visible = !isLoading && activeSelectedIds.isNotEmpty(),
             enter = footerVisibility.enter,
             exit = footerVisibility.exit,
             label = "hygieneBulkFooter",
         ) {
             HygieneBulkFooter(
-                canDisable = interactive && canDisable,
-                canArchive = interactive && canArchive,
+                canDisable = actionsInteractive && canDisable,
+                canArchive = actionsInteractive && canArchive,
                 showDelete = allSelectedDeletable,
-                canDelete = interactive && canDeletePermanently,
+                canDelete = actionsInteractive && canDeletePermanently,
                 isUpdating = isBulkUpdating,
                 isOffline = isOffline,
                 onDisable = {
                     val targetIds = selectedIds.filterTo(LinkedHashSet()) { it in activeBucketIds }
-                    if (targetIds.isNotEmpty()) {
+                    if (actionsInteractive && targetIds.isNotEmpty()) {
                         onBulkDisable(targetIds)
                     }
                 },
                 onRequestArchive = {
                     val targetIds = selectedIds.filterTo(LinkedHashSet()) { it in activeBucketIds }
-                    if (targetIds.isNotEmpty()) {
+                    if (actionsInteractive && targetIds.isNotEmpty()) {
                         if (hasActiveArchivable) {
                             showArchiveConfirm = true
                         } else {
@@ -558,7 +594,7 @@ internal fun MaskHygieneSheetContent(
                     }
                 },
                 onRequestDelete = {
-                    if (interactive && canDeletePermanently && !isOffline) {
+                    if (actionsInteractive && canDeletePermanently && !isOffline) {
                         showDeleteConfirm = true
                     }
                 },
@@ -566,7 +602,7 @@ internal fun MaskHygieneSheetContent(
         }
     }
 
-    if (interactive && showArchiveConfirm && activeSelectedIds.isNotEmpty() && hasActiveArchivable) {
+    if (actionsInteractive && showArchiveConfirm && activeSelectedIds.isNotEmpty() && hasActiveArchivable) {
         val archiveCount = selectedMasks.count { it.state != EmailState.DELETED }
         if (archiveCount > 0) {
             ConfirmDialog(
@@ -578,7 +614,7 @@ internal fun MaskHygieneSheetContent(
                 onConfirm = {
                     showArchiveConfirm = false
                     val targetIds = selectedIds.filterTo(LinkedHashSet()) { it in activeBucketIds }
-                    if (targetIds.isNotEmpty()) {
+                    if (actionsInteractive && targetIds.isNotEmpty()) {
                         onBulkArchive(targetIds)
                     }
                 },
@@ -587,7 +623,7 @@ internal fun MaskHygieneSheetContent(
         }
     }
 
-    if (interactive && showDeleteConfirm && activeSelectedIds.isNotEmpty() && canDeletePermanently && !isOffline) {
+    if (actionsInteractive && showDeleteConfirm && activeSelectedIds.isNotEmpty() && canDeletePermanently && !isOffline) {
         val deleteCount = selectedMasks.size
         if (deleteCount > 0) {
             ConfirmDialog(
@@ -600,7 +636,7 @@ internal fun MaskHygieneSheetContent(
                 onConfirm = {
                     showDeleteConfirm = false
                     val targetIds = selectedIds.filterTo(LinkedHashSet()) { it in activeBucketIds }
-                    if (targetIds.isNotEmpty()) {
+                    if (actionsInteractive && targetIds.isNotEmpty()) {
                         onBulkDelete(targetIds)
                     }
                 },

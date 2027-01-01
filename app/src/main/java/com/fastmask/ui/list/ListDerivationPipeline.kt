@@ -75,8 +75,31 @@ internal class ListDerivationPipeline(
     }
 
     fun setHygieneSheetVisible(visible: Boolean) {
-        if (hygieneSheetVisibleFlow.value != visible) {
-            hygieneSheetVisibleFlow.value = visible
+        if (hygieneSheetVisibleFlow.value == visible) return
+        if (visible) {
+            uiState.update { state ->
+                if (state.hygieneReport == MaskHygieneReport.EMPTY && state.isHygieneReportLoading) {
+                    state
+                } else {
+                    state.copy(
+                        hygieneReport = MaskHygieneReport.EMPTY,
+                        isHygieneReportLoading = true,
+                    )
+                }
+            }
+            hygieneSheetVisibleFlow.value = true
+        } else {
+            hygieneSheetVisibleFlow.value = false
+            uiState.update { state ->
+                if (state.hygieneReport == MaskHygieneReport.EMPTY && !state.isHygieneReportLoading) {
+                    state
+                } else {
+                    state.copy(
+                        hygieneReport = MaskHygieneReport.EMPTY,
+                        isHygieneReportLoading = false,
+                    )
+                }
+            }
         }
     }
 
@@ -330,12 +353,17 @@ internal class ListDerivationPipeline(
                             ?: report.firstNonEmptyBucket()
                             ?: MaskHygieneBucket.PENDING
                         resolvedInitialBucket = if (state.selectedHygieneBucket == null) nextBucket else null
-                        if (state.hygieneReport == report && state.selectedHygieneBucket == nextBucket) {
+                        if (
+                            state.hygieneReport == report &&
+                            state.selectedHygieneBucket == nextBucket &&
+                            !state.isHygieneReportLoading
+                        ) {
                             state
                         } else {
                             state.copy(
                                 hygieneReport = report,
                                 selectedHygieneBucket = nextBucket,
+                                isHygieneReportLoading = false,
                             )
                         }
                     }
@@ -502,6 +530,7 @@ internal class ListDerivationPipeline(
         ): MaskedEmailListUiState {
             val initialQuery = readInitialSearchQuery(savedStateHandle)
             val initialFilter = readInitialSelectedFilter(savedStateHandle)
+            val initialHygieneSheetVisible = readInitialHygieneSheetVisible(savedStateHandle)
             return MaskedEmailListUiState(
                 selectedFilter = initialFilter,
                 appliedSearchQuery = initialQuery,
@@ -509,7 +538,8 @@ internal class ListDerivationPipeline(
                 sections = emptyList(),
                 filterCounts = EMPTY_FILTER_COUNTS,
                 hygieneReport = MaskHygieneReport.EMPTY,
-                hygieneSheetVisible = readInitialHygieneSheetVisible(savedStateHandle),
+                isHygieneReportLoading = initialHygieneSheetVisible,
+                hygieneSheetVisible = initialHygieneSheetVisible,
                 selectedHygieneBucket = readInitialHygieneBucket(savedStateHandle),
                 accountGeneration = accountGeneration,
             )

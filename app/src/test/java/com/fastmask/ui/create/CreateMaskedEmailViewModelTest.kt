@@ -1418,6 +1418,91 @@ class CreateMaskedEmailViewModelTest {
         assertEquals(1, defaultDispatches)
         assertEquals(listOf("m-figma", "m-figma-2"), viewModel.uiState.value.duplicateMasks.map { it.id })
     }
+
+    @Test
+    fun `dismiss change cached data and reopen with delayed dispatcher does not expose stale duplicateMasks via resetForm or onDomainChange`() = runTest {
+        val base = java.time.Instant.parse("2026-06-15T12:00:00Z")
+        val oldFigmaMask = com.fastmask.testutil.mask(
+            id = "m-figma-old",
+            state = EmailState.ENABLED,
+            forDomain = "https://figma.com",
+        )
+        val repo = FakeMaskedEmailRepository(
+            cached = com.fastmask.domain.model.CachedMasks(
+                masks = listOf(oldFigmaMask),
+                cachedAt = base,
+                contentUpdatedAt = base,
+            ),
+        )
+        val queuedBlocks = ArrayDeque<Runnable>()
+        var pauseDefaultDispatcher = false
+        val controllableDispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                if (pauseDefaultDispatcher) {
+                    queuedBlocks.addLast(block)
+                } else {
+                    mainDispatcherRule.dispatcher.dispatch(context, block)
+                }
+            }
+        }
+
+        val viewModel = vm(repo, forDomain = "figma.com", defaultDispatcher = controllableDispatcher).apply {
+            nowProvider = { base }
+        }
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.isCheckingDuplicates)
+        assertEquals(listOf("m-figma-old"), viewModel.uiState.value.duplicateMasks.map { it.id })
+
+        // Close Create pane -> duplicateMasks cleared and host index invalidated.
+        viewModel.setActive(false)
+        assertTrue(viewModel.uiState.value.duplicateMasks.isEmpty())
+        assertFalse(viewModel.uiState.value.isCheckingDuplicates)
+
+        // While inactive, cached data changes: oldFigmaMask is removed and replaced by a different mask.
+        val replacementMask = com.fastmask.testutil.mask(
+            id = "m-figma-new",
+            state = EmailState.ENABLED,
+            forDomain = "https://www.figma.com",
+        )
+        repo.cached = com.fastmask.domain.model.CachedMasks(
+            masks = listOf(replacementMask),
+            cachedAt = base.plusSeconds(5),
+            contentUpdatedAt = base.plusSeconds(5),
+        )
+        repo.emitCachedSnapshotUpdate()
+        advanceUntilIdle()
+
+        // MasksWorkspace may call resetForm(forDomain) before setActive(true) runs.
+        viewModel.resetForm(forDomain = "figma.com")
+        assertTrue(
+            "resetForm while inactive must not expose stale duplicateMasks",
+            viewModel.uiState.value.duplicateMasks.isEmpty(),
+        )
+
+        // Pause defaultDispatcher and reopen: stale m-figma-old must stay hidden and loading must be active.
+        pauseDefaultDispatcher = true
+        viewModel.setActive(true)
+        runCurrent()
+
+        assertTrue(viewModel.uiState.value.duplicateMasks.isEmpty())
+        assertTrue(viewModel.uiState.value.isCheckingDuplicates)
+        assertTrue(queuedBlocks.isNotEmpty())
+
+        // Typing the domain again while the fresh index is still computing must NOT expose stale duplicates.
+        viewModel.onDomainChange("https://figma.com")
+        assertTrue(viewModel.uiState.value.duplicateMasks.isEmpty())
+        assertTrue(viewModel.uiState.value.isCheckingDuplicates)
+
+        // Release delayed dispatcher: only the fresh replacement mask is exposed and loading clears.
+        pauseDefaultDispatcher = false
+        while (queuedBlocks.isNotEmpty()) {
+            mainDispatcherRule.dispatcher.dispatch(kotlin.coroutines.EmptyCoroutineContext, queuedBlocks.removeFirst())
+        }
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isCheckingDuplicates)
+        assertEquals(listOf("m-figma-new"), viewModel.uiState.value.duplicateMasks.map { it.id })
+    }
 }
 
 private class BlockingDefaultPrefixSetting(
