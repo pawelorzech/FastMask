@@ -132,19 +132,93 @@ class VerticalHingeSheetPlacementTest {
     }
 
     @Test
-    fun narrowPanesFallBackToCenteredPlacement() {
-        // 420dp window with hinge [200dp, 220dp]:
-        // Left pane: [16dp, 188dp] (172dp < 200dp)
-        // Right pane: [232dp, 404dp] (172dp < 200dp)
-        val placement = computeVerticalHingeSheetPlacement(
-            windowWidthPx = 420,
+    fun narrowBookPostureStaysInsideHingeFreePaneInLtrAndRtl() {
+        // 390dp window with centered 10dp hinge [190dp, 200dp]:
+        // Both physical panes (190dp) and padded panes (162dp) are below 200dp,
+        // but placement must still stay strictly inside one hinge-free pane.
+        val hinge = Rect(190f, 0f, 200f, 800f)
+
+        val ltr = computeVerticalHingeSheetPlacement(
+            windowWidthPx = 390,
             density = density1x,
             layoutDirection = LayoutDirection.Ltr,
-            separatingVerticalHinges = listOf(Rect(200f, 0f, 220f, 800f)),
+            separatingVerticalHinges = listOf(hinge),
+        )
+        assertEquals(162.dp, ltr.sheetMaxWidth)
+        assertEquals(98.dp, ltr.horizontalOffset)
+        val ltrLeft = (390f - ltr.sheetMaxWidth.value) / 2f + ltr.horizontalOffset.value
+        val ltrRight = ltrLeft + ltr.sheetMaxWidth.value
+        assertEquals(212f, ltrLeft, 0.01f)
+        assertEquals(374f, ltrRight, 0.01f)
+
+        val rtl = computeVerticalHingeSheetPlacement(
+            windowWidthPx = 390,
+            density = density1x,
+            layoutDirection = LayoutDirection.Rtl,
+            separatingVerticalHinges = listOf(hinge),
+        )
+        assertEquals(162.dp, rtl.sheetMaxWidth)
+        assertEquals((-98).dp, rtl.horizontalOffset)
+        val rtlLeft = (390f - rtl.sheetMaxWidth.value) / 2f + rtl.horizontalOffset.value
+        val rtlRight = rtlLeft + rtl.sheetMaxWidth.value
+        assertEquals(16f, rtlLeft, 0.01f)
+        assertEquals(178f, rtlRight, 0.01f)
+    }
+
+    @Test
+    fun ultraNarrowPanesFallBackToLargestPositivePhysicalPane() {
+        // 48dp window with hinge [26dp, 32dp]:
+        // Padded panes ([16, 14] and [44, 32]) are non-positive, so fall back to raw physical
+        // hinge-free panes [0, 26] (26dp) and [32, 48] (16dp) and pick the larger left pane.
+        val placement = computeVerticalHingeSheetPlacement(
+            windowWidthPx = 48,
+            density = density1x,
+            layoutDirection = LayoutDirection.Ltr,
+            separatingVerticalHinges = listOf(Rect(26f, 0f, 32f, 400f)),
+        )
+
+        assertEquals(26.dp, placement.sheetMaxWidth)
+        assertEquals((-11).dp, placement.horizontalOffset)
+        val placedLeft = (48f - placement.sheetMaxWidth.value) / 2f + placement.horizontalOffset.value
+        val placedRight = placedLeft + placement.sheetMaxWidth.value
+        assertEquals(0f, placedLeft, 0.01f)
+        assertEquals(26f, placedRight, 0.01f)
+    }
+
+    @Test
+    fun fullWidthHingeWithNoPositivePaneFallsBackToDefaultCentered() {
+        val placement = computeVerticalHingeSheetPlacement(
+            windowWidthPx = 390,
+            density = density1x,
+            layoutDirection = LayoutDirection.Ltr,
+            separatingVerticalHinges = listOf(Rect(0f, 0f, 390f, 800f)),
         )
 
         assertEquals(640.dp, placement.sheetMaxWidth)
         assertEquals(0.dp, placement.horizontalOffset)
+    }
+
+    @Test
+    fun multipleVerticalHingesInNarrowWindowSelectsWidestHingeFreePane() {
+        // 480dp window, hinges at [150dp, 160dp] and [330dp, 340dp]:
+        // Left: [16, 138] (122dp), Middle: [172, 318] (146dp), Right: [352, 464] (112dp).
+        // All panes are < 200dp, so the widest positive padded middle pane is selected.
+        val placement = computeVerticalHingeSheetPlacement(
+            windowWidthPx = 480,
+            density = density1x,
+            layoutDirection = LayoutDirection.Ltr,
+            separatingVerticalHinges = listOf(
+                Rect(330f, 0f, 340f, 800f),
+                Rect(150f, 0f, 160f, 800f),
+            ),
+        )
+
+        assertEquals(146.dp, placement.sheetMaxWidth)
+        assertEquals(5.dp, placement.horizontalOffset)
+        val placedLeft = (480f - placement.sheetMaxWidth.value) / 2f + placement.horizontalOffset.value
+        val placedRight = placedLeft + placement.sheetMaxWidth.value
+        assertEquals(172f, placedLeft, 0.01f)
+        assertEquals(318f, placedRight, 0.01f)
     }
 
     @Test

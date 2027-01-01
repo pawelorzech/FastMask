@@ -732,4 +732,122 @@ class ExpressiveModalBottomSheetUiTest {
         assertEquals(1, dismissCalls)
         assertEquals(1, hiddenCalls)
     }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w390dp-h800dp")
+    fun narrowBookPostureVerticalHingePlacesSheetInRightPaneWithoutCrossingHinge() {
+        var visible by mutableStateOf(true)
+        var dismissCalls = 0
+        var hiddenCalls = 0
+        var observedSeparatingVertical = false
+
+        composeRule.setContent {
+            FastMaskTheme {
+                ProvideFastMaskAdaptiveInfo {
+                    observedSeparatingVertical =
+                        currentFastMaskAdaptiveInfo().posture.hasSeparatingVerticalHinge
+                    ExpressiveModalBottomSheet(
+                        visible = visible,
+                        onDismissRequest = {
+                            dismissCalls++
+                            visible = false
+                        },
+                        onHidden = { hiddenCalls++ },
+                    ) {
+                        val dismissSheet = requestDismiss
+                        Column(modifier = Modifier.fillMaxWidth().testTag("hinge_sheet_content")) {
+                            Text("Narrow book sheet", modifier = Modifier.testTag("sheet_body"))
+                            Button(
+                                onClick = dismissSheet,
+                                modifier = Modifier.testTag("sheet_close"),
+                            ) {
+                                Text("Close")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val narrowBookFeature = FoldingFeature(
+            activity = composeRule.activity,
+            size = 10,
+            state = FoldingFeature.State.HALF_OPENED,
+            orientation = FoldingFeature.Orientation.VERTICAL,
+        )
+        publisherRule.overrideWindowLayoutInfo(WindowLayoutInfo(listOf(narrowBookFeature)))
+        composeRule.waitForIdle()
+
+        assertTrue(observedSeparatingVertical)
+        val hingeBounds = narrowBookFeature.bounds
+        val contentBounds = composeRule.onNodeWithTag("hinge_sheet_content")
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+            .boundsInRoot
+        assertTrue(
+            "Sheet in narrow book posture must stay strictly right of vertical hinge ($hingeBounds): $contentBounds",
+            contentBounds.left >= hingeBounds.right && contentBounds.width > 0f,
+        )
+
+        composeRule.onNodeWithTag("sheet_close").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("sheet_body").assertDoesNotExist()
+        assertEquals(1, dismissCalls)
+        assertEquals(1, hiddenCalls)
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w480dp-h800dp")
+    fun multipleVerticalHingesInNarrowWindowPlacesSheetInWidestMiddlePane() {
+        var visible by mutableStateOf(true)
+        var observedSeparatingVertical = false
+
+        composeRule.setContent {
+            FastMaskTheme {
+                ProvideFastMaskAdaptiveInfo {
+                    observedSeparatingVertical =
+                        currentFastMaskAdaptiveInfo().posture.hasSeparatingVerticalHinge
+                    ExpressiveModalBottomSheet(
+                        visible = visible,
+                        onDismissRequest = { visible = false },
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth().testTag("hinge_sheet_content")) {
+                            Text("Multi-hinge sheet", modifier = Modifier.testTag("sheet_body"))
+                        }
+                    }
+                }
+            }
+        }
+
+        val density = composeRule.activity.resources.displayMetrics.density
+        val leftHinge = FoldingFeature(
+            activity = composeRule.activity,
+            center = (155f * density).toInt(),
+            size = (10f * density).toInt(),
+            state = FoldingFeature.State.HALF_OPENED,
+            orientation = FoldingFeature.Orientation.VERTICAL,
+        )
+        val rightHinge = FoldingFeature(
+            activity = composeRule.activity,
+            center = (335f * density).toInt(),
+            size = (10f * density).toInt(),
+            state = FoldingFeature.State.HALF_OPENED,
+            orientation = FoldingFeature.Orientation.VERTICAL,
+        )
+        publisherRule.overrideWindowLayoutInfo(WindowLayoutInfo(listOf(leftHinge, rightHinge)))
+        composeRule.waitForIdle()
+
+        assertTrue(observedSeparatingVertical)
+        val contentBounds = composeRule.onNodeWithTag("hinge_sheet_content")
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+            .boundsInRoot
+        assertTrue(
+            "Sheet with multiple vertical hinges must stay inside widest middle pane (${leftHinge.bounds}, ${rightHinge.bounds}): $contentBounds",
+            contentBounds.left >= leftHinge.bounds.right &&
+                contentBounds.right <= rightHinge.bounds.left &&
+                contentBounds.width > 0f,
+        )
+    }
 }

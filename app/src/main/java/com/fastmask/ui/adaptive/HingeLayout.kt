@@ -65,8 +65,12 @@ private val SHEET_EQUAL_SPLIT_TOLERANCE = 1.dp
  *
  * Picks the widest hinge-free pane using the same 12dp hinge clearance and 16dp outer edge
  * margins as [HingeAwareDialog]. On an equal split (within 1dp), picks the right pane in LTR
- * and the left pane in RTL. Falls back to centered placement ([defaultMaxWidth], `0.dp` offset)
- * when no separating vertical hinge splits the window or when no pane meets [minPaneWidth].
+ * and the left pane in RTL. When no padded pane reaches [minPaneWidth] (for example, narrow
+ * book posture), falls back to the widest positive padded pane, or to the widest positive raw
+ * physical hinge-free pane if margins collapse every pane to non-positive width—never centering
+ * across a valid separating hinge. Falls back to centered placement ([defaultMaxWidth], `0.dp`
+ * offset) only when no separating vertical hinge splits the window or hinges span the entire
+ * window width with no positive hinge-free pane.
  */
 fun computeVerticalHingeSheetPlacement(
     windowWidthPx: Int,
@@ -111,7 +115,7 @@ fun computeVerticalHingeSheetPlacement(
         }
     }
 
-    val candidatePanes = buildList {
+    val paddedPanes = buildList {
         // Leftmost pane: outer edge -> first hinge
         add(outerMargin to (mergedHinges.first().first - hingeClearance))
         // Intermediate panes between adjacent vertical hinges
@@ -120,7 +124,28 @@ fun computeVerticalHingeSheetPlacement(
         }
         // Rightmost pane: last hinge -> outer edge
         add((mergedHinges.last().second + hingeClearance) to (windowWidthDp - outerMargin))
-    }.filter { (left, right) -> right - left >= minPaneWidth }
+    }
+
+    val preferredPanes = paddedPanes.filter { (left, right) -> right - left >= minPaneWidth }
+    val candidatePanes = when {
+        preferredPanes.isNotEmpty() -> preferredPanes
+        else -> {
+            val positivePaddedPanes = paddedPanes.filter { (left, right) -> right - left > 0.dp }
+            if (positivePaddedPanes.isNotEmpty()) {
+                positivePaddedPanes
+            } else {
+                // Ultra-narrow window or wide hinge where margins/clearance collapse every padded pane:
+                // fall back to raw physical hinge-free panes rather than centering across the hinge.
+                buildList {
+                    add(0.dp to mergedHinges.first().first)
+                    for (index in 0 until mergedHinges.lastIndex) {
+                        add(mergedHinges[index].second to mergedHinges[index + 1].first)
+                    }
+                    add(mergedHinges.last().second to windowWidthDp)
+                }.filter { (left, right) -> right - left > 0.dp }
+            }
+        }
+    }
 
     if (candidatePanes.isEmpty()) return defaultPlacement
 
