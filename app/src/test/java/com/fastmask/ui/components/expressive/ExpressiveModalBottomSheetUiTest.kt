@@ -2,6 +2,7 @@ package com.fastmask.ui.components.expressive
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -9,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -17,11 +19,21 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.window.layout.FoldingFeature
+import androidx.window.layout.WindowLayoutInfo
+import androidx.window.testing.layout.FoldingFeature
+import androidx.window.testing.layout.WindowLayoutInfoPublisherRule
+import com.fastmask.ui.adaptive.ProvideFastMaskAdaptiveInfo
+import com.fastmask.ui.adaptive.currentFastMaskAdaptiveInfo
 import com.fastmask.ui.theme.FastMaskTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -31,8 +43,11 @@ import org.robolectric.shadows.ShadowDialog
 @Config(sdk = [35], qualifiers = "w411dp-h891dp")
 class ExpressiveModalBottomSheetUiTest {
 
+    private val publisherRule = WindowLayoutInfoPublisherRule()
+    private val composeRule = createAndroidComposeRule<ComponentActivity>()
+
     @get:Rule
-    val composeRule = createAndroidComposeRule<ComponentActivity>()
+    val testRule: TestRule = RuleChain.outerRule(publisherRule).around(composeRule)
 
     @Test
     fun programmaticHideKeepsSheetMountedDuringAnimationThenCallsOnHidden() {
@@ -591,5 +606,130 @@ class ExpressiveModalBottomSheetUiTest {
         } finally {
             composeRule.mainClock.autoAdvance = true
         }
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w840dp-h800dp")
+    fun bookPostureVerticalHingeLtrPlacesSheetInRightPaneAndSupportsDismiss() {
+        var visible by mutableStateOf(true)
+        var dismissCalls = 0
+        var hiddenCalls = 0
+        var observedSeparatingVertical = false
+
+        composeRule.setContent {
+            FastMaskTheme {
+                ProvideFastMaskAdaptiveInfo {
+                    observedSeparatingVertical =
+                        currentFastMaskAdaptiveInfo().posture.hasSeparatingVerticalHinge
+                    ExpressiveModalBottomSheet(
+                        visible = visible,
+                        onDismissRequest = {
+                            dismissCalls++
+                            visible = false
+                        },
+                        onHidden = { hiddenCalls++ },
+                    ) {
+                        val dismissSheet = requestDismiss
+                        Column(modifier = Modifier.fillMaxWidth().testTag("hinge_sheet_content")) {
+                            Text("Book posture sheet", modifier = Modifier.testTag("sheet_body"))
+                            Button(
+                                onClick = dismissSheet,
+                                modifier = Modifier.testTag("sheet_close"),
+                            ) {
+                                Text("Close")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val bookFeature = FoldingFeature(
+            activity = composeRule.activity,
+            size = 24,
+            state = FoldingFeature.State.HALF_OPENED,
+            orientation = FoldingFeature.Orientation.VERTICAL,
+        )
+        publisherRule.overrideWindowLayoutInfo(WindowLayoutInfo(listOf(bookFeature)))
+        composeRule.waitForIdle()
+
+        assertTrue(observedSeparatingVertical)
+        val hingeBounds = bookFeature.bounds
+        val contentBounds = composeRule.onNodeWithTag("hinge_sheet_content")
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+            .boundsInRoot
+        assertTrue(
+            "Sheet in LTR book posture must stay strictly right of vertical hinge ($hingeBounds): $contentBounds",
+            contentBounds.left >= hingeBounds.right && contentBounds.width > 0f,
+        )
+
+        composeRule.onNodeWithTag("sheet_close").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("sheet_body").assertDoesNotExist()
+        assertEquals(1, dismissCalls)
+        assertEquals(1, hiddenCalls)
+    }
+
+    @Test
+    @Config(sdk = [35], qualifiers = "w840dp-h800dp")
+    fun bookPostureVerticalHingeRtlPlacesSheetInLeftPaneAndSupportsBackDismiss() {
+        var visible by mutableStateOf(true)
+        var dismissCalls = 0
+        var hiddenCalls = 0
+        var observedSeparatingVertical = false
+
+        composeRule.setContent {
+            FastMaskTheme {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    ProvideFastMaskAdaptiveInfo {
+                        observedSeparatingVertical =
+                            currentFastMaskAdaptiveInfo().posture.hasSeparatingVerticalHinge
+                        ExpressiveModalBottomSheet(
+                            visible = visible,
+                            onDismissRequest = {
+                                dismissCalls++
+                                visible = false
+                            },
+                            onHidden = { hiddenCalls++ },
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth().testTag("hinge_sheet_content")) {
+                                Text("RTL book posture sheet", modifier = Modifier.testTag("sheet_body"))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        val bookFeature = FoldingFeature(
+            activity = composeRule.activity,
+            size = 24,
+            state = FoldingFeature.State.HALF_OPENED,
+            orientation = FoldingFeature.Orientation.VERTICAL,
+        )
+        publisherRule.overrideWindowLayoutInfo(WindowLayoutInfo(listOf(bookFeature)))
+        composeRule.waitForIdle()
+
+        assertTrue(observedSeparatingVertical)
+        val hingeBounds = bookFeature.bounds
+        val contentBounds = composeRule.onNodeWithTag("hinge_sheet_content")
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+            .boundsInRoot
+        assertTrue(
+            "Sheet in RTL book posture must stay strictly left of vertical hinge ($hingeBounds): $contentBounds",
+            contentBounds.right <= hingeBounds.left && contentBounds.left >= 0f && contentBounds.width > 0f,
+        )
+
+        val sheetDialog = ShadowDialog.getLatestDialog()
+        assertNotNull(sheetDialog)
+        composeRule.runOnIdle { sheetDialog.onBackPressed() }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("sheet_body").assertDoesNotExist()
+        assertEquals(1, dismissCalls)
+        assertEquals(1, hiddenCalls)
     }
 }
