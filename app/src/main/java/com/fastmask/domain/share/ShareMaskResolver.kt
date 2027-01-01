@@ -3,7 +3,6 @@ package com.fastmask.domain.share
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.MaskedEmailMetadata
-import java.net.URI
 import java.util.Locale
 
 /**
@@ -68,22 +67,11 @@ object ShareMaskResolver {
     }
 
     /**
-     * Normalizes [raw] with [MaskedEmailMetadata.normalizeForDomain] and extracts a
+     * Normalizes [raw] with [MaskedEmailMetadata.canonicalHost] and extracts a
      * canonical lowercase host with any leading `www.` stripped, so `http`, `https`,
      * and `www.` variants compare equal.
      */
-    fun canonicalHost(raw: String?): String? {
-        val value = raw?.takeIf { it.isNotBlank() } ?: return null
-        val normalizedOrigin = MaskedEmailMetadata.normalizeForDomain(value)
-            ?.takeIf { it.isNotBlank() }
-            ?: return null
-        val host = runCatching { URI(normalizedOrigin).host }.getOrNull()
-            ?.lowercase(Locale.ROOT)
-            ?.removePrefix("www.")
-            ?.takeIf { it.isNotEmpty() }
-            ?: return null
-        return host
-    }
+    fun canonicalHost(raw: String?): String? = MaskedEmailMetadata.canonicalHost(raw)
 
     /**
      * Groups [cachedMasks] by [canonicalHost] and sorts each host bucket once by
@@ -94,7 +82,7 @@ object ShareMaskResolver {
         if (cachedMasks.isEmpty()) return emptyMap()
         val grouped = HashMap<String, MutableList<MaskedEmail>>()
         for (mask in cachedMasks) {
-            val host = canonicalHost(mask.forDomain) ?: continue
+            val host = mask.canonicalHost ?: continue
             grouped.getOrPut(host) { mutableListOf() }.add(mask)
         }
         for (bucket in grouped.values) {
@@ -127,7 +115,7 @@ object ShareMaskResolver {
         val targetHost = canonicalHost(forDomain) ?: return emptyList()
 
         return cachedMasks
-            .filter { mask -> canonicalHost(mask.forDomain) == targetHost }
+            .filter { mask -> mask.canonicalHost == targetHost }
             .sortedBy { statePriority(it.state) }
     }
 

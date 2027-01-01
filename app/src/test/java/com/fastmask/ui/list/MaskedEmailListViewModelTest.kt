@@ -3637,6 +3637,46 @@ class MaskedEmailListViewModelTest {
     }
 
     @Test
+    fun `openHygieneSheet resolves firstNonEmptyBucket once fresh report arrives instead of locking onto PENDING`() = runTest {
+        val unlabeled = mask(
+            id = "u-1",
+            state = EmailState.ENABLED,
+            forDomain = null,
+            description = null,
+        )
+        val repo = FakeMaskedEmailRepository(emails = listOf(unlabeled))
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        val handle = SavedStateHandle()
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = handle,
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        )
+        advanceUntilIdle()
+
+        // While closed, hygiene report stays empty and no bucket is locked.
+        assertFalse(viewModel.uiState.value.hygieneSheetVisible)
+        assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, viewModel.uiState.value.hygieneReport)
+        assertEquals(null, viewModel.uiState.value.selectedHygieneBucket)
+
+        // Opening the sheet computes the fresh report and selects UNLABELED (the first non-empty bucket).
+        viewModel.openHygieneSheet()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.hygieneSheetVisible)
+        assertEquals(listOf("u-1"), viewModel.uiState.value.hygieneReport.unlabeled.map { it.id })
+        assertEquals(
+            com.fastmask.domain.hygiene.MaskHygieneBucket.UNLABELED,
+            viewModel.uiState.value.selectedHygieneBucket,
+        )
+    }
+
+    @Test
     fun `SIGNED_OUT to ACCOUNT with delayed SessionRepositoryImpl publish still reloads once finalized`() = runTest(mainDispatcherRule.dispatcher) {
         val tempDir = Files.createTempDirectory("delayed-signin-publish").toFile()
         try {

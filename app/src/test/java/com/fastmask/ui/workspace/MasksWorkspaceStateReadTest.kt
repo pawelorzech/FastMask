@@ -548,4 +548,123 @@ class MasksWorkspaceStateReadTest {
             .performScrollTo()
             .assertIsEnabled()
     }
+
+    @Test
+    fun createViewModelSkipsIndexRebuildsWhileWorkspaceShowsNoneOrDetailAndRefreshesOnCreate() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val initialMask = mask(
+            id = "m-1",
+            state = EmailState.ENABLED,
+            forDomain = "https://github.com",
+            createdAt = now,
+        )
+        val repo = FakeMaskedEmailRepository(
+            emails = listOf(initialMask),
+            cached = CachedMasks(masks = listOf(initialMask), cachedAt = now, contentUpdatedAt = now),
+            singleResult = Result.success(initialMask),
+        )
+        val sessionRepo = FakeSessionRepository(initial = Session.ACCOUNT)
+        runBlocking { sessionRepo.completeTutorial() }
+        val pinnedRepo = FakePinnedMasksRepository()
+        val watchedRepo = FakeWatchedMasksRepository()
+        val workspaceVm = WorkspaceViewModel(SavedStateHandle())
+        val listVm = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = pinnedRepo,
+            watchedMasksRepository = watchedRepo,
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = Dispatchers.Unconfined,
+        )
+        val createIndexDispatches = java.util.concurrent.atomic.AtomicInteger(0)
+        val countingCreateDispatcher = object : kotlinx.coroutines.CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) {
+                createIndexDispatches.incrementAndGet()
+                block.run()
+            }
+        }
+        val createVm = CreateMaskedEmailViewModel(
+            savedStateHandle = SavedStateHandle(),
+            maskedEmailRepository = repo,
+            sessionRepository = sessionRepo,
+            defaultPrefixSetting = com.fastmask.testutil.FakeDefaultPrefixSetting(),
+            defaultDispatcher = countingCreateDispatcher,
+        ).apply {
+            nowProvider = { now }
+        }
+        val detailVm = MaskedEmailDetailViewModel(
+            savedStateHandle = SavedStateHandle(),
+            maskedEmailRepository = repo,
+            pinnedMasksRepository = pinnedRepo,
+            watchedMasksRepository = watchedRepo,
+            watchSettings = FakeWatchSettings(),
+            confirmDisableSetting = com.fastmask.testutil.FakeConfirmDisableSetting(),
+            sessionRepository = sessionRepo,
+            notificationPromptSetting = FakeNotificationPromptSetting(),
+            notificationStatusProvider = FakeNotificationStatusProvider(),
+        )
+        repo.peeked = initialMask
+        val fixture = WorkspaceFixture(
+            repo = repo,
+            workspaceVm = workspaceVm,
+            listVm = listVm,
+            createVm = createVm,
+            detailVm = detailVm,
+            tracker = WorkspaceRecompositionTracker(),
+        )
+        renderWorkspace(fixture)
+        composeRule.waitForIdle()
+
+        // Workspace starts on None: cachedSnapshotUpdates must trigger zero Create host index rebuilds.
+        createIndexDispatches.set(0)
+        val linearMask = mask(
+            id = "m-linear",
+            state = EmailState.ENABLED,
+            forDomain = "https://www.linear.app",
+            createdAt = now.plusSeconds(10),
+        )
+        composeRule.runOnIdle {
+            repo.cached = CachedMasks(
+                masks = listOf(initialMask, linearMask),
+                cachedAt = now.plusSeconds(10),
+                contentUpdatedAt = now.plusSeconds(10),
+            )
+            repo.emitCachedSnapshotUpdate()
+        }
+        composeRule.waitForIdle()
+        assertEquals(0, createIndexDispatches.get())
+
+        // Switch to Detail pane: cachedSnapshotUpdates must still trigger zero Create host index rebuilds.
+        composeRule.runOnIdle {
+            workspaceVm.selectEmail("m-1")
+        }
+        composeRule.waitForIdle()
+        val figmaMask = mask(
+            id = "m-figma",
+            state = EmailState.ENABLED,
+            forDomain = "https://figma.com",
+            createdAt = now.plusSeconds(20),
+        )
+        composeRule.runOnIdle {
+            repo.cached = CachedMasks(
+                masks = listOf(initialMask, linearMask, figmaMask),
+                cachedAt = now.plusSeconds(20),
+                contentUpdatedAt = now.plusSeconds(20),
+            )
+            repo.emitCachedSnapshotUpdate()
+        }
+        composeRule.waitForIdle()
+        assertEquals(0, createIndexDispatches.get())
+
+        // Open Create pane: CreateMaskedEmailViewModel activates, indexes the updated cache, and matches figma.com.
+        composeRule.runOnIdle {
+            workspaceVm.requestOpenCreate(hasUnsavedChanges = false, forDomain = "figma.com")
+            createVm.resetForm(forDomain = "figma.com")
+        }
+        composeRule.waitForIdle()
+        assertEquals(1, createIndexDispatches.get())
+        assertEquals(listOf("m-figma"), createVm.uiState.value.duplicateMasks.map { it.id })
+    }
 }

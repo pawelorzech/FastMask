@@ -596,6 +596,134 @@ class CreateMaskedEmailViewModelTest {
     }
 
     @Test
+    fun `inactive pane skips host index rebuilds on cachedSnapshotUpdates and refreshes when opened`() = runTest {
+        val now = java.time.Instant.parse("2026-06-15T12:00:00Z")
+        val initialMask = com.fastmask.testutil.mask(
+            id = "m-github",
+            state = EmailState.ENABLED,
+            forDomain = "https://github.com",
+        )
+        val repo = FakeMaskedEmailRepository(
+            cached = com.fastmask.domain.model.CachedMasks(
+                masks = listOf(initialMask),
+                cachedAt = now,
+                contentUpdatedAt = now,
+            ),
+        )
+        var defaultDispatches = 0
+        val trackingDispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                defaultDispatches++
+                mainDispatcherRule.dispatcher.dispatch(context, block)
+            }
+        }
+
+        val viewModel = vm(repo, forDomain = "linear.app", defaultDispatcher = trackingDispatcher).apply {
+            nowProvider = { now }
+        }
+        advanceUntilIdle()
+        viewModel.setPaneActive(false)
+        val dispatchesWhenClosed = defaultDispatches
+
+        // Cache changes while Create pane is closed: must trigger zero host index rebuilds.
+        val linearMask = com.fastmask.testutil.mask(
+            id = "m-linear",
+            state = EmailState.ENABLED,
+            forDomain = "https://www.linear.app",
+        )
+        repo.cached = com.fastmask.domain.model.CachedMasks(
+            masks = listOf(initialMask, linearMask),
+            cachedAt = now.plusSeconds(10),
+            contentUpdatedAt = now.plusSeconds(10),
+        )
+        repo.emitCachedSnapshotUpdate()
+        advanceUntilIdle()
+
+        assertEquals(
+            "Closed Create pane must not rebuild host index on cachedSnapshotUpdates",
+            dispatchesWhenClosed,
+            defaultDispatches,
+        )
+        assertTrue(viewModel.uiState.value.duplicateMasks.isEmpty())
+
+        // Opening the Create pane detects the changed snapshot and refreshes duplicateMasks.
+        viewModel.setPaneActive(true)
+        advanceUntilIdle()
+
+        assertEquals(dispatchesWhenClosed + 1, defaultDispatches)
+        assertEquals(listOf("m-linear"), viewModel.uiState.value.duplicateMasks.map { it.id })
+    }
+
+    @Test
+    fun `unchanged delta sync updating only cachedAt triggers zero host index rebuilds while open`() = runTest {
+        val now = java.time.Instant.parse("2026-06-15T12:00:00Z")
+        val initialMask = com.fastmask.testutil.mask(
+            id = "m-github",
+            state = EmailState.ENABLED,
+            forDomain = "https://github.com",
+        )
+        val repo = FakeMaskedEmailRepository(
+            cached = com.fastmask.domain.model.CachedMasks(
+                masks = listOf(initialMask),
+                cachedAt = now,
+                contentUpdatedAt = now,
+            ),
+        )
+        var defaultDispatches = 0
+        val trackingDispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) {
+                defaultDispatches++
+                mainDispatcherRule.dispatcher.dispatch(context, block)
+            }
+        }
+
+        val viewModel = vm(repo, forDomain = "https://linear.app", defaultDispatcher = trackingDispatcher).apply {
+            nowProvider = { now }
+        }
+        advanceUntilIdle()
+        val dispatchesAfterInit = defaultDispatches
+
+        // Unchanged JMAP delta sync advances cachedAt but leaves contentUpdatedAt and masks unchanged.
+        repeat(5) { step ->
+            repo.cached = com.fastmask.domain.model.CachedMasks(
+                masks = listOf(initialMask),
+                cachedAt = now.plusSeconds((step + 1).toLong()),
+                contentUpdatedAt = now,
+            )
+            repo.emitCachedSnapshotUpdate()
+            advanceUntilIdle()
+        }
+        assertEquals(
+            "Unchanged delta syncs must not trigger host index rebuilds",
+            dispatchesAfterInit,
+            defaultDispatches,
+        )
+
+        // Closing and reopening with unchanged cache also triggers zero rebuilds.
+        viewModel.setPaneActive(false)
+        viewModel.setPaneActive(true)
+        advanceUntilIdle()
+        assertEquals(dispatchesAfterInit, defaultDispatches)
+
+        // A changed snapshot updates duplicateMasks live.
+        val linearMask = com.fastmask.testutil.mask(
+            id = "m-linear",
+            state = EmailState.ENABLED,
+            forDomain = "https://linear.app",
+        )
+        repo.cached = com.fastmask.domain.model.CachedMasks(
+            masks = listOf(initialMask, linearMask),
+            cachedAt = now.plusSeconds(20),
+            contentUpdatedAt = now.plusSeconds(20),
+        )
+        repo.emitCachedSnapshotUpdate()
+        advanceUntilIdle()
+
+        assertEquals(dispatchesAfterInit + 1, defaultDispatches)
+        assertEquals(listOf("m-linear"), viewModel.uiState.value.duplicateMasks.map { it.id })
+    }
+
+    @Test
     fun `account switch while currentSnapshot is blocked during create rejects Account A form without write or event`() = runTest {
         val sessionDelegate = FakeSessionRepository(initial = Session.ACCOUNT).apply {
             accountOwner = "account:a"

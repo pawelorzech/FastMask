@@ -235,6 +235,7 @@ class MaskedEmailListViewModel @Inject constructor(
         if (generation == lastObservedGeneration || generation != sessionRepository.accountGeneration) return
         lastObservedGeneration = generation
         derivationPipeline.clearSearchQuery()
+        derivationPipeline.setHygieneSheetVisible(false)
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE] = false
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = false
         savedStateHandle.remove<String>(ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET)
@@ -754,25 +755,27 @@ class MaskedEmailListViewModel @Inject constructor(
     fun openHygieneSheet() {
         val generation = sessionRepository.accountGeneration
         if (_uiState.value.accountGeneration != generation) return
-        refreshHygieneIfDue()
         if (_uiState.value.isSelectionMode) return
-        val bucket = _uiState.value.selectedHygieneBucket
-            ?: _uiState.value.hygieneReport.firstNonEmptyBucket()
-            ?: MaskHygieneBucket.PENDING
+        val existingBucket = _uiState.value.selectedHygieneBucket
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE] = true
-        savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET] = bucket.name
+        if (existingBucket != null) {
+            savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET] = existingBucket.name
+        }
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = false
         _uiState.update { state ->
             state.copy(
                 hygieneSheetVisible = true,
-                selectedHygieneBucket = bucket,
+                selectedHygieneBucket = existingBucket,
             )
         }
+        derivationPipeline.setHygieneSheetVisible(true)
+        refreshHygieneIfDue()
     }
 
     fun dismissHygieneSheet() {
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE] = false
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = false
+        derivationPipeline.setHygieneSheetVisible(false)
         _uiState.update { state ->
             if (!state.hygieneSheetVisible) state else state.copy(hygieneSheetVisible = false)
         }
@@ -792,6 +795,7 @@ class MaskedEmailListViewModel @Inject constructor(
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET] = bucket.name
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE] = false
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = !inPane
+        derivationPipeline.setHygieneSheetVisible(false)
         _uiState.update { state ->
             state.copy(
                 hygieneSheetVisible = false,
@@ -814,6 +818,7 @@ class MaskedEmailListViewModel @Inject constructor(
                 _uiState.update { state ->
                     if (state.hygieneSheetVisible) state else state.copy(hygieneSheetVisible = true)
                 }
+                derivationPipeline.setHygieneSheetVisible(true)
             }
         }
     }

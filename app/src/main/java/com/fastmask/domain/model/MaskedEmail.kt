@@ -48,6 +48,14 @@ data class MaskedEmail(
         }
     }
 
+    /**
+     * Normalized lowercase host with leading `www.` stripped for matching and deduplication,
+     * parsed once per instance using [MaskedEmailMetadata.canonicalHost].
+     */
+    val canonicalHost: String? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        MaskedEmailMetadata.canonicalHost(forDomain)
+    }
+
     val avatarSeed: String
         get() = siteHost ?: email
 }

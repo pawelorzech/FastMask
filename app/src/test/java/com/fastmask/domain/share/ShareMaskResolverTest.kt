@@ -2,9 +2,13 @@ package com.fastmask.domain.share
 
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.domain.model.MaskedEmailMetadata
 import com.fastmask.testutil.mask
+import java.net.URI
+import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -215,5 +219,71 @@ class ShareMaskResolverTest {
         assertEquals(ShareMaskResolver.findMasksForDomain(target, cached), lastResult)
         assertEquals(5, lastResult.size)
         assertTrue("Expected 15 indexed lookups over 1000 masks under 500ms, took ${elapsedMs}ms", elapsedMs < 500)
+    }
+
+    @Test
+    fun `canonicalHost and cached MaskedEmail canonicalHost match baseline normalizeForDomain pipeline across variants`() {
+        fun baselineCanonicalHost(raw: String?): String? {
+            val value = raw?.takeIf { it.isNotBlank() } ?: return null
+            val normalizedOrigin = MaskedEmailMetadata.normalizeForDomain(value)
+                ?.takeIf { it.isNotBlank() }
+                ?: return null
+            return runCatching { URI(normalizedOrigin).host }.getOrNull()
+                ?.lowercase(Locale.ROOT)
+                ?.removePrefix("www.")
+                ?.takeIf { it.isNotEmpty() }
+        }
+
+        val inputs = listOf(
+            null,
+            "",
+            "   ",
+            "example.com",
+            "www.example.com",
+            "WWW.EXAMPLE.COM",
+            "www.",
+            "https://www.",
+            "http://example.com",
+            "HTTPS://WWW.Example.COM:8443/path/to/page?q=a|b{c}^d#frag|1",
+            "http://shop.example.org:8080/items/{id}^1?sort=asc|desc",
+            "example.com:8080/login",
+            "https://example.com:",
+            "żółć.example",
+            "https://WWW.ŻÓŁĆ.example:8443/path/{1}?q=a|b^c",
+            "https://münchen.de/test",
+            "https://[::1]:8080/status",
+            "https://[2001:db8::1]",
+            "ftp://example.com/file",
+            "mailto:user@example.com",
+            "https://user@example.com",
+            "https://user:pass@example.com/login",
+            "not a host",
+            "https://exa mple.com/a",
+            "https://example.com\\path",
+            "https://my_site.example.com",
+        )
+
+        for (raw in inputs) {
+            val expected = baselineCanonicalHost(raw)
+            assertEquals("ShareMaskResolver.canonicalHost mismatch for '$raw'", expected, ShareMaskResolver.canonicalHost(raw))
+            assertEquals("MaskedEmailMetadata.canonicalHost mismatch for '$raw'", expected, MaskedEmailMetadata.canonicalHost(raw))
+            val emailMask = maskWith(id = "m", forDomain = raw)
+            assertEquals("MaskedEmail.canonicalHost mismatch for '$raw'", expected, emailMask.canonicalHost)
+        }
+    }
+
+    @Test
+    fun `MaskedEmail caches canonicalHost lazily per instance and recomputes on copy`() {
+        val original = maskWith(id = "m-1", forDomain = "https://WWW.Example.COM:8443/account")
+        val first = original.canonicalHost
+        val second = original.canonicalHost
+        assertEquals("example.com", first)
+        assertSame("Expected repeated canonicalHost reads to return the same cached instance", first, second)
+
+        val indexed = ShareMaskResolver.indexMasksByHost(listOf(original))
+        assertEquals(listOf(original), indexed["example.com"])
+
+        val copied = original.copy(forDomain = "https://www.github.com")
+        assertEquals("github.com", copied.canonicalHost)
     }
 }

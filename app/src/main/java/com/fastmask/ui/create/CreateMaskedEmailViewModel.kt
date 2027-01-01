@@ -84,6 +84,8 @@ class CreateMaskedEmailViewModel internal constructor(
             sessionRepository.accountOwner == event.accountOwner
 
     private var cachedMasksByHost: Map<String, List<MaskedEmail>> = emptyMap()
+    private var lastIndexedSnapshot: IndexedCacheSnapshot? = null
+    private var isPaneActive: Boolean = true
     private var cacheLoadJob: Job? = null
     private var masksApplyJob: Job? = null
     private var backgroundRefreshJob: Job? = null
@@ -94,6 +96,24 @@ class CreateMaskedEmailViewModel internal constructor(
         observeCacheUpdates()
         loadCachedMasks()
         loadDefaultPrefix()
+    }
+
+    /**
+     * Controls whether this ViewModel should actively maintain its host index on cache updates.
+     * Standalone routes stay active by default; [MasksWorkspace] toggles this as the Create pane
+     * opens and closes so background syncs while hidden do not rebuild the host index.
+     */
+    fun setPaneActive(active: Boolean) {
+        if (isPaneActive == active) return
+        isPaneActive = active
+        if (!active) {
+            cacheLoadJob?.cancel()
+            cacheLoadJob = null
+            masksApplyJob?.cancel()
+            masksApplyJob = null
+        } else {
+            loadCachedMasks()
+        }
     }
 
     private fun loadDefaultPrefix() {
@@ -137,25 +157,41 @@ class CreateMaskedEmailViewModel internal constructor(
     private fun observeCacheUpdates() {
         viewModelScope.launch {
             maskedEmailRepository.cachedSnapshotUpdates.collectLatest {
+                if (!isPaneActive) return@collectLatest
                 val cached = maskedEmailRepository.cachedMaskedEmails()
-                updateMasksIndex(cached?.masks.orEmpty())
+                applyCachedSnapshotIfChanged(cached)
             }
         }
     }
 
     private fun loadCachedMasks() {
+        if (!isPaneActive) return
         cacheLoadJob?.cancel()
         cacheLoadJob = viewModelScope.launch {
             val cached = maskedEmailRepository.cachedMaskedEmails()
+            if (!isPaneActive) return@launch
             if (cached != null) {
-                updateMasksIndex(cached.masks)
-            } else if (cachedMasksByHost.isNotEmpty()) {
-                updateMasksIndex(emptyList())
+                applyCachedSnapshotIfChanged(cached)
+            } else if (cachedMasksByHost.isNotEmpty() || lastIndexedSnapshot?.masks?.isNotEmpty() == true) {
+                updateMasksIndex(emptyList(), contentUpdatedAt = null)
             }
             if (isCacheMissingOrStale(cached)) {
                 refreshMasksInBackground()
             }
         }
+    }
+
+    private fun applyCachedSnapshotIfChanged(cached: CachedMasks?) {
+        val targetMasks = cached?.masks.orEmpty()
+        val targetContentUpdatedAt = cached?.contentUpdatedAt
+        val previous = lastIndexedSnapshot
+        if (previous != null &&
+            previous.contentUpdatedAt == targetContentUpdatedAt &&
+            (previous.masks === targetMasks || previous.masks == targetMasks)
+        ) {
+            return
+        }
+        updateMasksIndex(targetMasks, contentUpdatedAt = targetContentUpdatedAt)
     }
 
     private fun isCacheMissingOrStale(cached: CachedMasks?): Boolean {
@@ -164,15 +200,35 @@ class CreateMaskedEmailViewModel internal constructor(
     }
 
     private fun refreshMasksInBackground() {
+        if (!isPaneActive) return
         if (backgroundRefreshJob?.isActive == true) return
         backgroundRefreshJob = viewModelScope.launch {
             runSuspendCatching { maskedEmailRepository.getMaskedEmails() }
                 .getOrNull()
-                ?.onSuccess { masks -> updateMasksIndex(masks) }
+                ?.onSuccess { masks ->
+                    if (!isPaneActive) return@onSuccess
+                    val cached = maskedEmailRepository.cachedMaskedEmails()
+                    val matchingContentUpdatedAt = cached
+                        ?.takeIf { it.masks === masks || it.masks == masks }
+                        ?.contentUpdatedAt
+                    val previous = lastIndexedSnapshot
+                    if (previous != null &&
+                        matchingContentUpdatedAt != null &&
+                        previous.contentUpdatedAt == matchingContentUpdatedAt &&
+                        (previous.masks === masks || previous.masks == masks)
+                    ) {
+                        return@onSuccess
+                    }
+                    updateMasksIndex(masks, contentUpdatedAt = matchingContentUpdatedAt)
+                }
         }
     }
 
-    private fun updateMasksIndex(masks: List<MaskedEmail>) {
+    private fun updateMasksIndex(
+        masks: List<MaskedEmail>,
+        contentUpdatedAt: Instant?,
+    ) {
+        if (!isPaneActive) return
         masksApplyJob?.cancel()
         masksApplyJob = viewModelScope.launch {
             val indexed = if (masks.isEmpty()) {
@@ -182,7 +238,12 @@ class CreateMaskedEmailViewModel internal constructor(
                     ShareMaskResolver.indexMasksByHost(masks)
                 }
             }
+            if (!isPaneActive) return@launch
             cachedMasksByHost = indexed
+            lastIndexedSnapshot = IndexedCacheSnapshot(
+                contentUpdatedAt = contentUpdatedAt,
+                masks = masks,
+            )
             _uiState.update { state ->
                 if (state.isAccountStale) {
                     state.copy(duplicateMasks = emptyList())
@@ -268,7 +329,9 @@ class CreateMaskedEmailViewModel internal constructor(
             prefilledDomain = forDomain,
             duplicateMasks = ShareMaskResolver.findMasksForDomain(forDomain, cachedMasksByHost),
         )
-        loadCachedMasks()
+        if (isPaneActive) {
+            loadCachedMasks()
+        }
         loadDefaultPrefix()
     }
 
@@ -515,6 +578,12 @@ class CreateMaskedEmailViewModel internal constructor(
         createJob = null
         defaultPrefixJob?.cancel()
         defaultPrefixJob = null
+        cacheLoadJob?.cancel()
+        cacheLoadJob = null
+        masksApplyJob?.cancel()
+        masksApplyJob = null
+        cachedMasksByHost = emptyMap()
+        lastIndexedSnapshot = null
         clearPersistedDraftAndTombstonePrefill()
         _uiState.value = CreateMaskedEmailUiState(isAccountStale = true)
     }
@@ -577,6 +646,11 @@ class CreateMaskedEmailViewModel internal constructor(
         savedStateHandle[KEY_PREFILL_TOMBSTONED] = true
         activePrefilledDomain = ""
     }
+
+    private data class IndexedCacheSnapshot(
+        val contentUpdatedAt: Instant?,
+        val masks: List<MaskedEmail>,
+    )
 
     private data class FormOrigin(
         val session: Session,

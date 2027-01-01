@@ -14,17 +14,37 @@ object MaskedEmailMetadata {
         val value = raw.trim()
         if (value.isEmpty()) return ""
 
-        val withScheme = if (SCHEME.matchesAt(value, 0)) value else "https://$value"
+        val origin = parseOrigin(value) ?: return null
+        return runCatching {
+            URI(origin.scheme, null, origin.host, origin.port, null, null, null).toASCIIString()
+        }.getOrNull()
+    }
+
+    /**
+     * Extracts a canonical lowercase host with any leading `www.` stripped in a single
+     * `java.net.URI` parse, preserving [normalizeForDomain] validation rules.
+     */
+    fun canonicalHost(raw: String?): String? {
+        val value = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val host = parseOrigin(value)?.host ?: return null
+        return host.removePrefix("www.").takeIf { it.isNotEmpty() }
+    }
+
+    private data class ParsedOrigin(
+        val scheme: String,
+        val host: String,
+        val port: Int,
+    )
+
+    private fun parseOrigin(trimmed: String): ParsedOrigin? {
+        val withScheme = if (SCHEME.matchesAt(trimmed, 0)) trimmed else "https://$trimmed"
         val candidate = withAsciiHost(stripPathQueryAndFragment(withScheme))
         val uri = runCatching { URI(candidate) }.getOrNull() ?: return null
         val scheme = uri.scheme?.lowercase(Locale.ROOT)
         if (scheme != "http" && scheme != "https") return null
         if (uri.userInfo != null) return null
         val host = uri.host?.lowercase(Locale.ROOT) ?: return null
-
-        return runCatching {
-            URI(scheme, null, host, uri.port, null, null, null).toASCIIString()
-        }.getOrNull()
+        return ParsedOrigin(scheme = scheme, host = host, port = uri.port)
     }
 
     private val SCHEME = Regex("^[A-Za-z][A-Za-z0-9+.-]*://")
@@ -49,6 +69,7 @@ object MaskedEmailMetadata {
      * converted stays as typed and is refused by the parse that follows.
      */
     private fun withAsciiHost(candidate: String): String {
+        if (candidate.all { it.code < 128 }) return candidate
         val match = AUTHORITY.find(candidate) ?: return candidate
         val authority = match.groupValues[2]
         if (authority.all { it.code < 128 }) return candidate

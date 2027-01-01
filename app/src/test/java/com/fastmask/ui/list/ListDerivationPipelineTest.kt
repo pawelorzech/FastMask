@@ -403,13 +403,14 @@ class ListDerivationPipelineTest {
                     ),
                 ),
             )
-            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(SavedStateHandle()))
+            val handle = SavedStateHandle(mapOf(ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE to true))
+            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(handle))
             val pipeline = ListDerivationPipeline(
                 scope = scope,
                 emailsFlow = emailsFlow,
                 uiState = uiState,
                 maskSortSetting = FakeMaskSortSetting(),
-                savedStateHandle = SavedStateHandle(),
+                savedStateHandle = handle,
                 defaultDispatcher = mainDispatcherRule.dispatcher,
                 clockMillis = { now.toEpochMilli() },
             )
@@ -538,13 +539,14 @@ class ListDerivationPipelineTest {
                     lastMessageAt = null,
                 )
                 val emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = listOf(nearDormant)))
-                val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(SavedStateHandle()))
+                val handle = SavedStateHandle(mapOf(ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE to true))
+                val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(handle))
                 val pipeline = ListDerivationPipeline(
                     scope = scope,
                     emailsFlow = emailsFlow,
                     uiState = uiState,
                     maskSortSetting = FakeMaskSortSetting(MaskSort(sortField, sortField.defaultDirection)),
-                    savedStateHandle = SavedStateHandle(),
+                    savedStateHandle = handle,
                     defaultDispatcher = mainDispatcherRule.dispatcher,
                     clockMillis = clockMillis,
                 )
@@ -597,13 +599,14 @@ class ListDerivationPipelineTest {
                 lastMessageAt = null,
             )
             val emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = listOf(nearDormant)))
-            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(SavedStateHandle()))
+            val handle = SavedStateHandle(mapOf(ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE to true))
+            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(handle))
             val pipeline = ListDerivationPipeline(
                 scope = scope,
                 emailsFlow = emailsFlow,
                 uiState = uiState,
                 maskSortSetting = FakeMaskSortSetting(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING)),
-                savedStateHandle = SavedStateHandle(),
+                savedStateHandle = handle,
                 defaultDispatcher = countingDispatcher,
                 clockMillis = { nowMs },
             )
@@ -645,13 +648,14 @@ class ListDerivationPipelineTest {
                 lastMessageAt = null,
             )
             val emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = listOf(nearDormant)))
-            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(SavedStateHandle()))
+            val handle = SavedStateHandle(mapOf(ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE to true))
+            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(handle))
             val pipeline = ListDerivationPipeline(
                 scope = scope,
                 emailsFlow = emailsFlow,
                 uiState = uiState,
                 maskSortSetting = FakeMaskSortSetting(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING)),
-                savedStateHandle = SavedStateHandle(),
+                savedStateHandle = handle,
                 defaultDispatcher = mainDispatcherRule.dispatcher,
                 clockMillis = clockMillis,
             )
@@ -701,13 +705,14 @@ class ListDerivationPipelineTest {
                 lastMessageAt = null,
             )
             val emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = listOf(nearDormant)))
-            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(SavedStateHandle()))
+            val handle = SavedStateHandle(mapOf(ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE to true))
+            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(handle))
             val pipeline = ListDerivationPipeline(
                 scope = scope,
                 emailsFlow = emailsFlow,
                 uiState = uiState,
                 maskSortSetting = FakeMaskSortSetting(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING)),
-                savedStateHandle = SavedStateHandle(),
+                savedStateHandle = handle,
                 defaultDispatcher = mainDispatcherRule.dispatcher,
                 clockMillis = {
                     clockCalls++
@@ -955,6 +960,120 @@ class ListDerivationPipelineTest {
             assertEquals(MaskTimeSection.TODAY.titleRes, uiState.value.sections.first().titleRes)
 
             collector.cancel()
+        }
+    }
+
+    @Test
+    fun `hygiene analysis and dormancy timers run zero times while hygieneSheetVisible is false`() = runTest {
+        withScope { scope ->
+            val base = Instant.parse("2026-06-15T12:00:00Z")
+            val startTime = testScheduler.currentTime
+            val clockMillis = { base.toEpochMilli() + (testScheduler.currentTime - startTime) }
+            val thresholdSeconds = com.fastmask.domain.hygiene.MaskHygieneAnalyzer.DORMANT_THRESHOLD_DAYS * 86_400L
+            val nearDormant = mask(
+                id = "near-dormant",
+                state = EmailState.ENABLED,
+                forDomain = "example.com",
+                createdAt = base.minusSeconds(thresholdSeconds - 10L),
+                lastMessageAt = null,
+            )
+            val unlabeled = mask(
+                id = "u1",
+                state = EmailState.ENABLED,
+                forDomain = null,
+                description = null,
+                createdAt = base.minusSeconds(60L),
+            )
+            val dispatches = AtomicInteger(0)
+            val countingDispatcher = object : CoroutineDispatcher() {
+                private val delegate = StandardTestDispatcher(testScheduler)
+                override fun dispatch(context: CoroutineContext, block: Runnable) {
+                    dispatches.incrementAndGet()
+                    delegate.dispatch(context, block)
+                }
+            }
+            val handle = SavedStateHandle()
+            val emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = listOf(nearDormant, unlabeled)))
+            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(handle))
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING)),
+                savedStateHandle = handle,
+                defaultDispatcher = countingDispatcher,
+                clockMillis = clockMillis,
+            )
+
+            pipeline.start()
+            val collector = scope.launch { uiState.collect {} }
+            runCurrent()
+
+            // Hygiene report stays empty while hidden.
+            assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, uiState.value.hygieneReport)
+
+            // Advancing across dormancy boundary while hidden dispatches zero hygiene work.
+            dispatches.set(0)
+            advanceTimeBy(20_000L)
+            pipeline.refreshHygieneIfDue()
+            runCurrent()
+            assertEquals(0, dispatches.get())
+            assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, uiState.value.hygieneReport)
+
+            // Mutating emailsFlow while hidden only runs list derivation (3 dispatches), not hygiene (which would be 4).
+            emailsFlow.value = VersionedEmails(
+                version = 1L,
+                emails = listOf(nearDormant, unlabeled, mask("p1", state = EmailState.PENDING, forDomain = "a.com")),
+            )
+            runCurrent()
+            assertEquals(3, dispatches.get())
+            assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, uiState.value.hygieneReport)
+
+            collector.cancel()
+        }
+    }
+
+    @Test
+    fun `opening hygiene sheet computes full report, resolves firstNonEmptyBucket, and updates live`() = runTest {
+        withScope { scope ->
+            val now = Instant.parse("2026-06-15T12:00:00Z")
+            val handle = SavedStateHandle()
+            val unlabeled = mask("u1", state = EmailState.ENABLED, forDomain = null, description = null, createdAt = now)
+            val emailsFlow = MutableStateFlow(VersionedEmails(version = 0L, emails = listOf(unlabeled)))
+            val uiState = MutableStateFlow(ListDerivationPipeline.initialUiState(handle))
+            val pipeline = ListDerivationPipeline(
+                scope = scope,
+                emailsFlow = emailsFlow,
+                uiState = uiState,
+                maskSortSetting = FakeMaskSortSetting(MaskSort(MaskSortField.SITE_DOMAIN, SortDirection.ASCENDING)),
+                savedStateHandle = handle,
+                defaultDispatcher = mainDispatcherRule.dispatcher,
+                clockMillis = { now.toEpochMilli() },
+            )
+
+            pipeline.start()
+            runCurrent()
+            assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, uiState.value.hygieneReport)
+            assertEquals(null, uiState.value.selectedHygieneBucket)
+
+            // Open hygiene sheet: immediately computes report and resolves UNLABELED (not PENDING).
+            uiState.value = uiState.value.copy(hygieneSheetVisible = true)
+            pipeline.setHygieneSheetVisible(true)
+            runCurrent()
+            assertEquals(listOf("u1"), uiState.value.hygieneReport.unlabeled.map { it.id })
+            assertEquals(com.fastmask.domain.hygiene.MaskHygieneBucket.UNLABELED, uiState.value.selectedHygieneBucket)
+            assertEquals(
+                com.fastmask.domain.hygiene.MaskHygieneBucket.UNLABELED.name,
+                handle.get<String>(ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET),
+            )
+
+            // Live edit while open updates hygieneReport immediately.
+            emailsFlow.value = VersionedEmails(
+                version = 1L,
+                emails = listOf(unlabeled.copy(forDomain = "https://labeled.example")),
+            )
+            runCurrent()
+            assertEquals(0, uiState.value.hygieneSummary.unlabeledCount)
         }
     }
 }
