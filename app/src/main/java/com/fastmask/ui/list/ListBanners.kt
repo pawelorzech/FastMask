@@ -254,6 +254,7 @@ internal fun HygieneBanner(
     onReview: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val title = pluralStringResource(
         R.plurals.list_hygiene_banner_title,
@@ -269,7 +270,7 @@ internal fun HygieneBanner(
         .padding(horizontal = ListGutter, vertical = 4.dp)
         .clip(MaterialTheme.shapes.large)
         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-        .testTag("hygiene_banner")
+        .then(if (enabled) Modifier.testTag("hygiene_banner") else Modifier.clearAndSetSemantics { })
 
     if (stacked) {
         Column(
@@ -297,7 +298,12 @@ internal fun HygieneBanner(
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(
-                    onClick = onDismiss,
+                    onClick = {
+                        if (enabled) {
+                            onDismiss()
+                        }
+                    },
+                    enabled = enabled,
                     modifier = Modifier
                         .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .testTag("hygiene_banner_dismiss"),
@@ -311,7 +317,12 @@ internal fun HygieneBanner(
                 }
             }
             FilledTonalButton(
-                onClick = onReview,
+                onClick = {
+                    if (enabled) {
+                        onReview()
+                    }
+                },
+                enabled = enabled,
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
@@ -348,7 +359,12 @@ internal fun HygieneBanner(
                     .padding(horizontal = 4.dp),
             )
             FilledTonalButton(
-                onClick = onReview,
+                onClick = {
+                    if (enabled) {
+                        onReview()
+                    }
+                },
+                enabled = enabled,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
@@ -362,7 +378,12 @@ internal fun HygieneBanner(
                 )
             }
             IconButton(
-                onClick = onDismiss,
+                onClick = {
+                    if (enabled) {
+                        onDismiss()
+                    }
+                },
+                enabled = enabled,
                 modifier = Modifier
                     .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                     .testTag("hygiene_banner_dismiss"),

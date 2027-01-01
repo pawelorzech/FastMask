@@ -9,11 +9,14 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
@@ -35,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -345,6 +349,197 @@ class HygieneBannerUiTest {
                 nowMillis = now + 1_000L,
             ),
         )
+    }
+
+    @Test
+    fun outgoingBannerIsDisabledAndHiddenDuringAnimatedExit() {
+        val now = Instant.ofEpochMilli(BASE_NOW_MILLIS)
+        val pendingMask = mask("p1", email = "pending@fastmail.com", state = EmailState.PENDING, forDomain = "a.com", description = "A", createdAt = now)
+        val cleanMask = mask("ok", email = "clean@fastmail.com", state = EmailState.ENABLED, forDomain = "b.com", description = "B", createdAt = now, lastMessageAt = now)
+        val repo = FakeMaskedEmailRepository(emails = listOf(pendingMask, cleanMask))
+        val sessionRepo = FakeSessionRepository(
+            initial = Session.ACCOUNT,
+            initialOnboarding = AccountOnboardingState(tipsDismissed = true),
+        )
+        val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
+        setListScreen(viewModel, reducedMotion = false)
+
+        // 1. Trigger AnimatedVisibility exit via selection mode and verify controls are disabled/hidden mid-exit.
+        val reviewCenter = composeRule.onNodeWithTag("hygiene_banner_review").fetchSemanticsNode().boundsInRoot.center
+        val dismissCenter = composeRule.onNodeWithTag("hygiene_banner_dismiss").fetchSemanticsNode().boundsInRoot.center
+
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.runOnUiThread { viewModel.enterSelectionMode(cleanMask.id) }
+            composeRule.mainClock.advanceTimeBy(48L)
+
+            composeRule.onNodeWithTag("hygiene_banner").assertDoesNotExist()
+            composeRule.onNodeWithTag("hygiene_banner_review").assertDoesNotExist()
+            composeRule.onNodeWithTag("hygiene_banner_dismiss").assertDoesNotExist()
+
+            composeRule.onRoot().performTouchInput { click(dismissCenter) }
+            composeRule.onRoot().performTouchInput { click(reviewCenter) }
+            composeRule.mainClock.advanceTimeBy(500L)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+        composeRule.waitForIdle()
+        assertNull(sessionRepo.accountOnboarding.value.hygieneBannerDismissedCount)
+        composeRule.onNodeWithTag("hygiene_audit_sheet").assertDoesNotExist()
+
+        // Restore banner after exiting selection mode.
+        composeRule.runOnIdle { viewModel.exitSelectionMode() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_banner").assertIsDisplayed()
+
+        // 2. Trigger AnimatedVisibility exit via search and verify outgoing controls ignore taps mid-exit.
+        val searchReviewCenter = composeRule.onNodeWithTag("hygiene_banner_review").fetchSemanticsNode().boundsInRoot.center
+        val searchDismissCenter = composeRule.onNodeWithTag("hygiene_banner_dismiss").fetchSemanticsNode().boundsInRoot.center
+
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.runOnUiThread { viewModel.onSearchQueryChange("clean") }
+            composeRule.mainClock.advanceTimeBy(48L)
+
+            composeRule.onNodeWithTag("hygiene_banner").assertDoesNotExist()
+            composeRule.onNodeWithTag("hygiene_banner_review").assertDoesNotExist()
+            composeRule.onNodeWithTag("hygiene_banner_dismiss").assertDoesNotExist()
+
+            composeRule.onRoot().performTouchInput { click(searchDismissCenter) }
+            composeRule.onRoot().performTouchInput { click(searchReviewCenter) }
+            composeRule.mainClock.advanceTimeBy(500L)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+        composeRule.waitForIdle()
+        assertNull(sessionRepo.accountOnboarding.value.hygieneBannerDismissedCount)
+        composeRule.onNodeWithTag("hygiene_audit_sheet").assertDoesNotExist()
+
+        // Restore banner after clearing search.
+        composeRule.runOnIdle { viewModel.onSearchQueryChange("") }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("hygiene_banner").assertIsDisplayed()
+
+        // 3. Trigger AnimatedVisibility exit via dismiss; tapping outgoing controls mid-exit cannot open sheet or snooze newer findings.
+        val dismissExitReviewCenter = composeRule.onNodeWithTag("hygiene_banner_review").fetchSemanticsNode().boundsInRoot.center
+        val dismissExitDismissCenter = composeRule.onNodeWithTag("hygiene_banner_dismiss").fetchSemanticsNode().boundsInRoot.center
+
+        composeRule.mainClock.autoAdvance = false
+        try {
+            composeRule.onNodeWithTag("hygiene_banner_dismiss").performClick()
+            composeRule.mainClock.advanceTimeBy(16L)
+
+            composeRule.onNodeWithTag("hygiene_banner").assertDoesNotExist()
+            composeRule.onNodeWithTag("hygiene_banner_review").assertDoesNotExist()
+            composeRule.onNodeWithTag("hygiene_banner_dismiss").assertDoesNotExist()
+
+            composeRule.onRoot().performTouchInput { click(dismissExitReviewCenter) }
+            composeRule.onRoot().performTouchInput { click(dismissExitDismissCenter) }
+            composeRule.mainClock.advanceTimeBy(500L)
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
+        composeRule.waitForIdle()
+        assertEquals(1, sessionRepo.accountOnboarding.value.hygieneBannerDismissedCount)
+        composeRule.onNodeWithTag("hygiene_audit_sheet").assertDoesNotExist()
+    }
+
+    @Test
+    fun staleDismissBoundToRenderedCountDoesNotSnoozeNewlyArrivedFindings() {
+        val now = Instant.ofEpochMilli(BASE_NOW_MILLIS)
+        val firstPending = mask("p1", email = "pending1@fastmail.com", state = EmailState.PENDING, forDomain = "a.com", description = "A", createdAt = now)
+        val secondPending = mask("p2", email = "pending2@fastmail.com", state = EmailState.PENDING, forDomain = "b.com", description = "B", createdAt = now)
+        val repo = FakeMaskedEmailRepository(emails = listOf(firstPending))
+        val sessionRepo = FakeSessionRepository(
+            initial = Session.ACCOUNT,
+            initialOnboarding = AccountOnboardingState(tipsDismissed = true),
+        )
+        val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
+        setListScreen(viewModel)
+
+        composeRule.onNodeWithText(
+            appContext.resources.getQuantityString(R.plurals.list_hygiene_banner_title, 1, 1),
+        ).assertIsDisplayed()
+
+        // A second finding arrives before a stale dismiss bound to the previously rendered count (1) runs.
+        composeRule.runOnIdle {
+            repo.emails = listOf(firstPending, secondPending)
+            viewModel.loadMaskedEmails()
+            viewModel.dismissHygieneBanner(
+                flaggedCount = 1,
+                expectedGeneration = sessionRepo.accountGeneration,
+            )
+        }
+        composeRule.waitForIdle()
+
+        // Snooze records only the rendered count (1), so the newly arrived 2nd finding remains visible.
+        assertEquals(1, sessionRepo.accountOnboarding.value.hygieneBannerDismissedCount)
+        composeRule.onNodeWithTag("hygiene_banner").assertIsDisplayed()
+        composeRule.onNodeWithText(
+            appContext.resources.getQuantityString(R.plurals.list_hygiene_banner_title, 2, 2),
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    fun dismissRejectsStaleGenerationSelectionSearchAndZeroFindings() {
+        val now = Instant.ofEpochMilli(BASE_NOW_MILLIS)
+        val pendingMask = mask("p1", email = "pending@fastmail.com", state = EmailState.PENDING, forDomain = "a.com", description = "A", createdAt = now)
+        val cleanMask = mask("ok", email = "clean@fastmail.com", state = EmailState.ENABLED, forDomain = "b.com", description = "B", createdAt = now, lastMessageAt = now)
+        val repo = FakeMaskedEmailRepository(emails = listOf(pendingMask, cleanMask))
+        val sessionRepo = FakeSessionRepository(
+            initial = Session.ACCOUNT,
+            initialOnboarding = AccountOnboardingState(tipsDismissed = true),
+        )
+        val viewModel = createViewModel(repo = repo, sessionRepo = sessionRepo)
+        setListScreen(viewModel)
+
+        // Stale generation is rejected.
+        composeRule.runOnIdle {
+            viewModel.dismissHygieneBanner(
+                flaggedCount = 1,
+                expectedGeneration = sessionRepo.accountGeneration + 99L,
+            )
+        }
+        composeRule.waitForIdle()
+        assertNull(sessionRepo.accountOnboarding.value.hygieneBannerDismissedCount)
+
+        // Dismissal during selection mode is rejected.
+        composeRule.runOnIdle {
+            viewModel.enterSelectionMode(cleanMask.id)
+            viewModel.dismissHygieneBanner(
+                flaggedCount = 1,
+                expectedGeneration = sessionRepo.accountGeneration,
+            )
+        }
+        composeRule.waitForIdle()
+        assertNull(sessionRepo.accountOnboarding.value.hygieneBannerDismissedCount)
+        composeRule.runOnIdle { viewModel.exitSelectionMode() }
+        composeRule.waitForIdle()
+
+        // Dismissal during active search is rejected.
+        composeRule.runOnIdle {
+            viewModel.onSearchQueryChange("clean")
+            viewModel.dismissHygieneBanner(
+                flaggedCount = 1,
+                expectedGeneration = sessionRepo.accountGeneration,
+            )
+        }
+        composeRule.waitForIdle()
+        assertNull(sessionRepo.accountOnboarding.value.hygieneBannerDismissedCount)
+        composeRule.runOnIdle { viewModel.onSearchQueryChange("") }
+        composeRule.waitForIdle()
+
+        // Dismissal after findings drop to 0 is rejected so future findings are not suppressed.
+        composeRule.runOnIdle {
+            repo.emails = listOf(cleanMask)
+            viewModel.loadMaskedEmails()
+            viewModel.dismissHygieneBanner(
+                flaggedCount = 1,
+                expectedGeneration = sessionRepo.accountGeneration,
+            )
+        }
+        composeRule.waitForIdle()
+        assertNull(sessionRepo.accountOnboarding.value.hygieneBannerDismissedCount)
     }
 
     private companion object {

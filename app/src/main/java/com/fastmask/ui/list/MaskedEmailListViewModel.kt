@@ -401,17 +401,27 @@ class MaskedEmailListViewModel @Inject constructor(
         }
     }
 
-    fun dismissHygieneBanner() {
-        val generation = sessionRepository.accountGeneration
+    fun dismissHygieneBanner(
+        flaggedCount: Int,
+        expectedGeneration: Long = sessionRepository.accountGeneration,
+    ) {
+        if (flaggedCount <= 0) return
         if (sessionRepository.session.value == Session.SIGNED_OUT) return
-        if (_uiState.value.accountGeneration != generation) return
-        val flaggedCount = _uiState.value.hygieneSummary.totalFlaggedCount
+        if (sessionRepository.accountGeneration != expectedGeneration) return
+        if (_uiState.value.accountGeneration != expectedGeneration) return
+        if (_uiState.value.isSelectionMode) return
+        if (searchQuery.value.isNotBlank() || _uiState.value.appliedSearchQuery.isNotBlank()) return
+        val effectiveFlaggedCount = minOf(
+            flaggedCount,
+            _uiState.value.hygieneSummary.totalFlaggedCount,
+        )
+        if (effectiveFlaggedCount <= 0) return
         val dismissedAtMillis = clockMillis()
         viewModelScope.launch(QuietWriteFailure) {
             sessionRepository.dismissHygieneBanner(
-                flaggedCount = flaggedCount,
+                flaggedCount = effectiveFlaggedCount,
                 dismissedAtMillis = dismissedAtMillis,
-                expectedGeneration = generation,
+                expectedGeneration = expectedGeneration,
             )
         }
     }
@@ -766,9 +776,9 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun refreshHygieneIfDue() = derivationPipeline.refreshHygieneIfDue()
 
-    fun openHygieneSheet() {
-        val generation = sessionRepository.accountGeneration
-        if (_uiState.value.accountGeneration != generation) return
+    fun openHygieneSheet(expectedGeneration: Long = sessionRepository.accountGeneration) {
+        if (sessionRepository.accountGeneration != expectedGeneration) return
+        if (_uiState.value.accountGeneration != expectedGeneration) return
         refreshHygieneIfDue()
         if (_uiState.value.isSelectionMode) return
         val report = _uiState.value.hygieneReport

@@ -2,6 +2,7 @@ package com.fastmask.ui.list
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.expandVertically
@@ -26,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -305,8 +307,8 @@ fun MaskedEmailListScreen(
         val shrinkSpatial = motion.fastSpatialSpec<IntSize>()
         val enterEffects = motion.defaultEffectsSpec<Float>()
         val exitEffects = motion.fastEffectsSpec<Float>()
-        var lastDisplayedCount by remember { mutableStateOf(effectiveUiState.hygieneSummary.totalFlaggedCount) }
-        if (effectiveUiState.hygieneSummary.totalFlaggedCount > 0) {
+        var lastDisplayedCount by remember { mutableIntStateOf(effectiveUiState.hygieneSummary.totalFlaggedCount) }
+        if (showHygieneBanner && effectiveUiState.hygieneSummary.totalFlaggedCount > 0) {
             lastDisplayedCount = effectiveUiState.hygieneSummary.totalFlaggedCount
         }
         AnimatedVisibility(
@@ -323,10 +325,27 @@ fun MaskedEmailListScreen(
             },
             label = "hygieneBannerVisibility",
         ) {
+            val isInteractive = showHygieneBanner && transition.targetState == EnterExitState.Visible
+            val displayedCount = lastDisplayedCount.coerceAtLeast(1)
+            val onReview = remember(callbacks, isInteractive) {
+                {
+                    if (isInteractive) {
+                        callbacks.onOpenHygieneSheet()
+                    }
+                }
+            }
+            val onDismiss = remember(callbacks, isInteractive, displayedCount) {
+                {
+                    if (isInteractive) {
+                        callbacks.onDismissHygieneBanner(displayedCount)
+                    }
+                }
+            }
             HygieneBanner(
-                totalFlaggedCount = lastDisplayedCount.coerceAtLeast(1),
-                onReview = callbacks.onOpenHygieneSheet,
-                onDismiss = callbacks.onDismissHygieneBanner,
+                totalFlaggedCount = displayedCount,
+                onReview = onReview,
+                onDismiss = onDismiss,
+                enabled = isInteractive,
             )
         }
     }
@@ -601,7 +620,7 @@ internal class AccountBoundListCallbacks(
     val onOpenHygieneMask: (MaskedEmail) -> Unit,
     val onNextWorkflowTip: () -> Unit,
     val onDismissWorkflowTips: () -> Unit,
-    val onDismissHygieneBanner: () -> Unit,
+    val onDismissHygieneBanner: (Int) -> Unit,
     val onDismissError: () -> Unit,
 )
 
@@ -782,10 +801,10 @@ internal fun rememberAccountBoundListCallbacks(
             }
         }
     }
-    val onOpenHygieneSheet = remember(viewModel, canDispatchAccountAction) {
+    val onOpenHygieneSheet = remember(viewModel, renderedBinding, canDispatchAccountAction) {
         {
             if (canDispatchAccountAction()) {
-                viewModel.openHygieneSheet()
+                viewModel.openHygieneSheet(expectedGeneration = renderedBinding.accountGeneration)
             }
         }
     }
@@ -819,10 +838,13 @@ internal fun rememberAccountBoundListCallbacks(
             }
         }
     }
-    val onDismissHygieneBanner = remember(viewModel, canDispatchAccountAction) {
-        {
+    val onDismissHygieneBanner = remember(viewModel, renderedBinding, canDispatchAccountAction) {
+        { renderedFlaggedCount: Int ->
             if (canDispatchAccountAction()) {
-                viewModel.dismissHygieneBanner()
+                viewModel.dismissHygieneBanner(
+                    flaggedCount = renderedFlaggedCount,
+                    expectedGeneration = renderedBinding.accountGeneration,
+                )
             }
         }
     }
