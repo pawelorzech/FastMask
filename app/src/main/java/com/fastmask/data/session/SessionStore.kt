@@ -124,15 +124,6 @@ class SessionStore internal constructor(
         }
     }
 
-    suspend fun setWorkflowTipIndex(owner: String, index: Int) {
-        val clamped = index.coerceAtLeast(0)
-        editAccountOnboarding(owner) { it.copy(tipIndex = clamped) }
-    }
-
-    suspend fun dismissWorkflowTips(owner: String) {
-        editAccountOnboarding(owner) { it.copy(tipsDismissed = true) }
-    }
-
     suspend fun resetAccountOnboarding() {
         dataStore.edit { it.clearAccountOnboarding() }
     }
@@ -147,21 +138,18 @@ class SessionStore internal constructor(
             prefs[ONBOARDING_OWNER] = owner
             prefs[QUICK_ACCESS_PROMPT_SHOWN] = updated.quickAccessPromptShown
             prefs[QUICK_ACCESS_PROMPT_IMPRESSIONS] = updated.quickAccessPromptImpressions.coerceAtLeast(0)
-            prefs[WORKFLOW_TIP_INDEX] = updated.tipIndex.coerceAtLeast(0)
-            prefs[WORKFLOW_TIPS_DISMISSED] = updated.tipsDismissed
         }
     }
 
     private fun Preferences.accountOnboardingFor(owner: String?): AccountOnboardingState {
         if (owner.isNullOrBlank()) return AccountOnboardingState()
         // Records written before the owner was stored have none: they stay, so an update does not
-        // show dismissed tips again. Every reset zeroes the flags and every write stamps the owner.
+        // re-show dismissed prompts. Legacy workflow tip keys are ignored safely. Every reset
+        // zeroes the flags and every write stamps the owner.
         val stored = this[ONBOARDING_OWNER]
         if (stored != null && stored != owner) return AccountOnboardingState()
         return AccountOnboardingState(
             quickAccessPromptShown = this[QUICK_ACCESS_PROMPT_SHOWN] ?: false,
-            tipIndex = (this[WORKFLOW_TIP_INDEX] ?: 0).coerceAtLeast(0),
-            tipsDismissed = this[WORKFLOW_TIPS_DISMISSED] ?: false,
             quickAccessPromptImpressions = (this[QUICK_ACCESS_PROMPT_IMPRESSIONS] ?: 0).coerceAtLeast(0),
         )
     }
@@ -170,8 +158,8 @@ class SessionStore internal constructor(
         remove(ONBOARDING_OWNER)
         this[QUICK_ACCESS_PROMPT_SHOWN] = false
         this[QUICK_ACCESS_PROMPT_IMPRESSIONS] = 0
-        this[WORKFLOW_TIP_INDEX] = 0
-        this[WORKFLOW_TIPS_DISMISSED] = false
+        remove(LEGACY_WORKFLOW_TIP_INDEX)
+        remove(LEGACY_WORKFLOW_TIPS_DISMISSED)
     }
 
     private companion object {
@@ -183,8 +171,8 @@ class SessionStore internal constructor(
         val ONBOARDING_OWNER = stringPreferencesKey("account_onboarding_owner")
         val QUICK_ACCESS_PROMPT_SHOWN = booleanPreferencesKey("quick_access_prompt_shown")
         val QUICK_ACCESS_PROMPT_IMPRESSIONS = intPreferencesKey("quick_access_prompt_impressions")
-        val WORKFLOW_TIP_INDEX = intPreferencesKey("workflow_tip_index")
-        val WORKFLOW_TIPS_DISMISSED = booleanPreferencesKey("workflow_tips_dismissed")
+        val LEGACY_WORKFLOW_TIP_INDEX = intPreferencesKey("workflow_tip_index")
+        val LEGACY_WORKFLOW_TIPS_DISMISSED = booleanPreferencesKey("workflow_tips_dismissed")
         const val DEMO = "DEMO"
         const val REAL = "REAL"
     }

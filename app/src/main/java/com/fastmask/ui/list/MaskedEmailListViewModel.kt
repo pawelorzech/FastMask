@@ -383,24 +383,6 @@ class MaskedEmailListViewModel @Inject constructor(
         }
     }
 
-    fun nextWorkflowTip(totalTips: Int = WorkflowTip.entries.size) {
-        if (totalTips <= 0) return
-        val generation = sessionRepository.accountGeneration
-        if (sessionRepository.session.value != Session.ACCOUNT) return
-        val nextIndex = (accountOnboarding.value.tipIndex + 1) % totalTips
-        viewModelScope.launch(QuietWriteFailure) {
-            sessionRepository.setWorkflowTipIndex(nextIndex, expectedGeneration = generation)
-        }
-    }
-
-    fun dismissWorkflowTips() {
-        val generation = sessionRepository.accountGeneration
-        if (sessionRepository.session.value != Session.ACCOUNT) return
-        viewModelScope.launch(QuietWriteFailure) {
-            sessionRepository.dismissWorkflowTips(expectedGeneration = generation)
-        }
-    }
-
     /** Undo promises the previous state: a DISABLED mask must not come back accepting mail. */
     fun restoreMask(
         id: String,

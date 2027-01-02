@@ -471,16 +471,6 @@ class FakeSessionRepository(
                     nextImpressions >= AccountOnboardingState.MAX_QUICK_ACCESS_FOREGROUND_IMPRESSIONS,
             )
         }
-
-    override suspend fun setWorkflowTipIndex(index: Int, expectedGeneration: Long): Boolean =
-        runIfCurrentAccount(expectedGeneration) {
-            onboarding.value = onboarding.value.copy(tipIndex = index.coerceAtLeast(0))
-        }
-
-    override suspend fun dismissWorkflowTips(expectedGeneration: Long): Boolean =
-        runIfCurrentAccount(expectedGeneration) {
-            onboarding.value = onboarding.value.copy(tipsDismissed = true)
-        }
 }
 
 class FakeAppLockSetting(
