@@ -1439,4 +1439,43 @@ class MaskHygieneBottomSheetUiTest {
             composeRule.mainClock.autoAdvance = true
         }
     }
+
+    @Test
+    fun hygieneSheetLoadingStateHidesStaleRowsDisablesBucketChipsAndKeepsCloseEnabled() {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val dormant = mask(
+            id = "d1",
+            email = "dormant@fastmail.com",
+            state = EmailState.ENABLED,
+            forDomain = "old.com",
+            createdAt = now.minusSeconds(200 * 86_400L),
+        )
+        val staleReport = MaskHygieneAnalyzer.analyze(listOf(dormant), now)
+        var closeClicked = false
+
+        composeRule.setContent {
+            FastMaskTheme {
+                MaskHygieneSheetContent(
+                    report = staleReport,
+                    isBulkUpdating = false,
+                    isOffline = false,
+                    isLoading = true,
+                    onOpenMask = {},
+                    onBulkDisable = {},
+                    onBulkArchive = {},
+                    onClose = { closeClicked = true },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("hygiene_loading_state").assertIsDisplayed()
+        composeRule.onNodeWithTag("hygiene_row_d1").assertDoesNotExist()
+        composeRule.onNodeWithTag("hygiene_mask_list").assertDoesNotExist()
+        composeRule.onNodeWithTag("hygiene_empty_bucket").assertDoesNotExist()
+        composeRule.onNodeWithTag("hygiene_bulk_bar").assertDoesNotExist()
+        composeRule.onNodeWithTag("hygiene_bucket_dormant").assertIsNotEnabled()
+        composeRule.onNodeWithTag("hygiene_close_button").assertIsEnabled().performClick()
+        assertTrue(closeClicked)
+    }
 }

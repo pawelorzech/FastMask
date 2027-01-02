@@ -188,22 +188,22 @@ fun FastMaskNavHost(
         modifier = modifier,
         enterTransition = {
             val style = resolveStyle(isPop = false)
-            layerRoles[targetState.id] = style.enterLayerRole()
+            layerRoles[targetState.id] = style.enterLayerRole(specs.reducedMotion)
             enterTransitionFor(style, specs)
         },
         exitTransition = {
             val style = resolveStyle(isPop = false)
-            layerRoles[initialState.id] = style.exitLayerRole()
+            layerRoles[initialState.id] = style.exitLayerRole(specs.reducedMotion)
             exitTransitionFor(style, specs)
         },
         popEnterTransition = {
             val style = resolveStyle(isPop = true)
-            layerRoles[targetState.id] = style.enterLayerRole()
+            layerRoles[targetState.id] = style.enterLayerRole(specs.reducedMotion)
             enterTransitionFor(style, specs)
         },
         popExitTransition = {
             val style = resolveStyle(isPop = true)
-            layerRoles[initialState.id] = style.exitLayerRole()
+            layerRoles[initialState.id] = style.exitLayerRole(specs.reducedMotion)
             exitTransitionFor(style, specs)
         },
     ) {

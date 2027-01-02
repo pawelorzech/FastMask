@@ -216,4 +216,65 @@ class ShareMaskResolverTest {
         assertEquals(5, lastResult.size)
         assertTrue("Expected 15 indexed lookups over 1000 masks under 500ms, took ${elapsedMs}ms", elapsedMs < 500)
     }
+
+    @Test
+    fun `canonicalHost and cached MaskedEmail canonicalHost match baseline normalizeForDomain across all variants`() {
+        fun baselineCanonicalHost(raw: String?): String? {
+            val value = raw?.takeIf { it.isNotBlank() } ?: return null
+            val normalizedOrigin = com.fastmask.domain.model.MaskedEmailMetadata.normalizeForDomain(value)
+                ?.takeIf { it.isNotBlank() }
+                ?: return null
+            return runCatching { java.net.URI(normalizedOrigin).host }.getOrNull()
+                ?.lowercase(java.util.Locale.ROOT)
+                ?.removePrefix("www.")
+                ?.takeIf { it.isNotEmpty() }
+        }
+
+        val inputs = listOf(
+            null,
+            "",
+            "   ",
+            "example.com",
+            "www.example.com",
+            "www.www.example.com",
+            "www.",
+            "WWW.EXAMPLE.COM",
+            "http://example.com",
+            "https://example.com",
+            "HTTP://WWW.Example.COM:8080/path/to/page?a=1|2&b={c}^d#frag|1",
+            "https://example.com:8443/account",
+            "  https://sub.domain.co.uk/login  ",
+            "żółć.example",
+            "https://żółć.example:8443/path/{1}?q=a|b^c",
+            "https://WWW.ŻÓŁĆ.example/home",
+            "mailto:user@example.com",
+            "ftp://example.com/file",
+            "https://user@example.com",
+            "https://user:pass@example.com/login",
+            "https://user@example.com/a?x=1|2",
+            "not a host",
+            "https://exa mple.com/a?x=1|2",
+            "https://example.com\\path",
+            "://example.com",
+            "https://",
+        )
+
+        for (input in inputs) {
+            val expected = baselineCanonicalHost(input)
+            assertEquals("canonicalHost mismatch for '$input'", expected, ShareMaskResolver.canonicalHost(input))
+            val m = maskWith(id = "m", forDomain = input)
+            assertEquals("MaskedEmail.canonicalHost mismatch for '$input'", expected, m.canonicalHost)
+            // Calling again returns the same cached result.
+            assertEquals("Repeated MaskedEmail.canonicalHost mismatch for '$input'", expected, m.canonicalHost)
+        }
+
+        // Verify siteHost stays display-oriented while canonicalHost normalizes/rejects properly.
+        val upperPortMask = maskWith(id = "m-up", forDomain = "https://WWW.Example.COM:8443/path")
+        assertEquals("WWW.Example.COM:8443", upperPortMask.siteHost)
+        assertEquals("example.com", upperPortMask.canonicalHost)
+
+        val invalidUserInfoMask = maskWith(id = "m-bad", forDomain = "https://user@example.com")
+        assertEquals("user@example.com", invalidUserInfoMask.siteHost)
+        assertNull(invalidUserInfoMask.canonicalHost)
+    }
 }

@@ -90,15 +90,17 @@ class SettingsWatchAlertsUiTest {
 
         val demoCopy = composeRule.activity.getString(R.string.settings_watch_alerts_demo)
         val intervalTitle = composeRule.activity.getString(R.string.settings_watch_interval_title)
+        val emptyHint = composeRule.activity.getString(R.string.settings_watch_empty_hint)
 
         composeRule.onNodeWithText(intervalTitle).assertDoesNotExist()
+        composeRule.onNodeWithText(emptyHint).assertDoesNotExist()
         composeRule.onAllNodesWithText(demoCopy).assertCountEquals(1)
         composeRule.onAllNodesWithText(demoCopy)[0].performScrollTo().assertIsDisplayed().performClick()
         assertEquals(0, clicks)
     }
 
     @Test
-    fun hidesWatchIntervalRowAtDefaultZeroWatchedState() {
+    fun hidesWatchIntervalRowAndShowsWatchGuidanceAtDefaultZeroWatchedState() {
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
@@ -113,12 +115,14 @@ class SettingsWatchAlertsUiTest {
         }
 
         val intervalTitle = composeRule.activity.getString(R.string.settings_watch_interval_title)
+        val emptyHint = composeRule.activity.getString(R.string.settings_watch_empty_hint)
 
         composeRule.onNodeWithText(intervalTitle).assertDoesNotExist()
+        composeRule.onNodeWithText(emptyHint).performScrollTo().assertIsDisplayed()
     }
 
     @Test
-    fun showsWatchIntervalRowWhenMasksAreWatched() {
+    fun showsWatchIntervalRowAndHidesWatchGuidanceWhenMasksAreWatched() {
         composeRule.setContent {
             FastMaskTheme {
                 SettingsContent(
@@ -134,9 +138,11 @@ class SettingsWatchAlertsUiTest {
 
         val intervalTitle = composeRule.activity.getString(R.string.settings_watch_interval_title)
         val intervalLabel = composeRule.activity.getString(WatchInterval.DEFAULT.labelRes)
+        val emptyHint = composeRule.activity.getString(R.string.settings_watch_empty_hint)
 
         composeRule.onNodeWithText(intervalTitle).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText(intervalLabel).assertIsDisplayed()
+        composeRule.onNodeWithText(emptyHint).assertDoesNotExist()
     }
 
     @Test

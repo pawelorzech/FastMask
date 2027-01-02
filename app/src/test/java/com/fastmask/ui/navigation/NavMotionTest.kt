@@ -325,4 +325,20 @@ class NavMotionTest {
             assertEquals("exitRole for $case", case.expectedExitRole, style.exitLayerRole())
         }
     }
+
+    @Test
+    fun `every transition style resolves to NONE layer roles when reduced motion is enabled`() {
+        NavTransitionStyle.entries.forEach { style ->
+            assertEquals(
+                "enterLayerRole(reducedMotion = true) for $style",
+                TransitionLayerRole.NONE,
+                style.enterLayerRole(reducedMotion = true),
+            )
+            assertEquals(
+                "exitLayerRole(reducedMotion = true) for $style",
+                TransitionLayerRole.NONE,
+                style.exitLayerRole(reducedMotion = true),
+            )
+        }
+    }
 }

@@ -31,4 +31,5 @@
     <string name="watch_notification_rationale_message">Allow notifications so FastMask can alert you when a watched mask receives new mail.</string>
     <string name="settings_watch_alerts_demo">Requires a Fastmail account</string>
     <string name="settings_watch_interval_title">Check interval</string>
+    <string name="settings_watch_empty_hint">Open any mask and tap Watch to get alerted when new mail arrives.</string>
 </resources>

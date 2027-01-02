@@ -148,6 +148,9 @@ class SessionRepositoryImpl @Inject constructor(
             _accountBinding = null
             _tutorialCompleted.value = runSuspendCatching { store.tutorialCompleted.first() }
                 .getOrDefault(true)
+            _accountOnboarding.value = runSuspendCatching {
+                store.readAccountOnboarding(DEMO_ONBOARDING_OWNER)
+            }.getOrDefault(AccountOnboardingState())
             Session.DEMO
         }
         tokenStorage.hasToken() -> {
@@ -311,22 +314,35 @@ class SessionRepositoryImpl @Inject constructor(
             )
         }
 
-    override suspend fun setWorkflowTipIndex(index: Int, expectedGeneration: Long): Boolean =
-        runIfCurrentAccount(expectedGeneration) {
-            val clamped = index.coerceAtLeast(0)
-            currentOnboardingOwner()?.let { owner ->
-                store.setWorkflowTipIndex(owner, clamped)
-            }
-            _accountOnboarding.value = _accountOnboarding.value.copy(tipIndex = clamped)
+    override suspend fun dismissHygieneBanner(
+        flaggedCount: Int,
+        dismissedAtMillis: Long,
+        expectedGeneration: Long,
+    ): Boolean = mutex.withLock {
+        if (!loaded) publish(withContext(ioDispatcher) { read() })
+        val currentSession = _session.value
+        if (currentSession == Session.SIGNED_OUT || _accountGeneration.value != expectedGeneration) {
+            return@withLock false
         }
-
-    override suspend fun dismissWorkflowTips(expectedGeneration: Long): Boolean =
-        runIfCurrentAccount(expectedGeneration) {
-            currentOnboardingOwner()?.let { owner ->
-                store.dismissWorkflowTips(owner)
-            }
-            _accountOnboarding.value = _accountOnboarding.value.copy(tipsDismissed = true)
+        val clampedCount = flaggedCount.coerceAtLeast(0)
+        val owner = when (currentSession) {
+            Session.ACCOUNT -> currentOnboardingOwner()
+            Session.DEMO -> DEMO_ONBOARDING_OWNER
+            Session.SIGNED_OUT -> null
         }
+        owner?.let {
+            store.dismissHygieneBanner(
+                owner = it,
+                flaggedCount = clampedCount,
+                dismissedAtMillis = dismissedAtMillis,
+            )
+        }
+        _accountOnboarding.value = _accountOnboarding.value.copy(
+            hygieneBannerDismissedCount = clampedCount,
+            hygieneBannerDismissedAtMillis = dismissedAtMillis,
+        )
+        true
+    }
 
     private fun currentOnboardingOwner(
         token: String? = runCatching { tokenStorage.getToken() }.getOrNull(),
@@ -367,6 +383,7 @@ class SessionRepositoryImpl @Inject constructor(
     }
 
     private companion object {
+        const val DEMO_ONBOARDING_OWNER = "demo"
         fun accountOwnerKey(accountId: String): String = "$ACCOUNT_OWNER_PREFIX${accountId.sha256Hex()}"
     }
 }

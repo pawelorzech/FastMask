@@ -1,52 +1,64 @@
-# Build and test gate.
-#
-# The repository had no build workflow at all: the only two were Claude review
-# bots, so nothing ever compiled a pull request. Dependabot is configured for
-# both gradle and github-actions on a weekly schedule (.github/dependabot.yml),
-# which meant dependency bumps arrived with no evidence they even compiled.
-#
-# This could not have existed before 2026-08-01: app/google-services.json is not
-# in the repository, and the Firebase plugins were applied unconditionally, so
-# any CI checkout failed at processDebugGoogleServices. The plugins are now
-# skipped when the file is absent, which is exactly the shape a CI runner sees —
-# so this job also keeps that path from silently regressing.
 name: Build
 
 on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, labeled, unlabeled]
   push:
     branches: [main]
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - 'LICENSE'
-      - '.github/ISSUE_TEMPLATE/**'
-      - 'marketing/**'
-      - 'site/**'
-      - 'site-src/**'
-      - 'wrangler.jsonc'
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths-ignore:
-      - '**/*.md'
-      - 'docs/**'
-      - 'LICENSE'
-      - '.github/ISSUE_TEMPLATE/**'
-      - 'marketing/**'
-      - 'site/**'
-      - 'site-src/**'
-      - 'wrangler.jsonc'
 
-# A newer run on the same PR (or branch) cancels the older one.
+# Group pushes before change detection. A delayed detector for an older
+# push must never replace a newer build waiting for the same slot.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ (github.event_name == 'push' && github.ref) || ((!github.event.label || github.event.label.name == 'ci:full') && github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
+  changes:
+    permissions:
+      contents: read
+      actions: read
+    if: github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.pull_request.user.login != 'google-labs-stitch[bot]' && (!github.event.label || github.event.label.name == 'ci:full'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      full: ${{ steps.policy.outputs.full }}
+    steps:
+      - name: Checkout history for the complete diff
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select Android checks and review test edits
+        id: policy
+        shell: bash
+        env:
+          ACTIONS_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          OWNER_PR: ${{ github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          set -euo pipefail
+          # A PR cannot decide its own coverage. Bootstrap on the owner's
+          # initial policy PR only, before this file exists on the base.
+          if [[ -n "$BASE" ]] && git cat-file -e "$BASE:.github/ci/policy.py"; then
+            git show "$BASE:.github/ci/policy.py" | python3 -I -
+          elif [[ -z "$BASE" || "$OWNER_PR" == true ]]; then
+            python3 -I .github/ci/policy.py
+          else
+            echo "full=true" >> "$GITHUB_OUTPUT"
+            echo "::warning::Base has no policy. Running the full suite."
+          fi
+
+      - name: Test selection and advisory rules
+        run: python3 -B -m unittest discover -s .github/ci -v
+
   build:
-    if: github.event.pull_request.draft != true && github.event.pull_request.user.login != 'google-labs-stitch[bot]'
+    needs: changes
+    if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -66,18 +78,8 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
-      - name: Unit tests
-        run: ./gradlew testDebugUnitTest
-
-      - name: Lint
-        run: ./gradlew lintDebug
-
-      # Release compilation covers what debug does not: R8 shrinking, the
-      # ProGuard keep rules for kotlinx.serialization / Retrofit / Tink, and the
-      # task-graph guard that refuses a signed release with no Play licence key.
-      # Unsigned here, which that guard deliberately still allows.
-      - name: Release bundle
-        run: ./gradlew bundleRelease
+      - name: Unit tests, lint and unsigned release bundle (R8)
+        run: ./gradlew testDebugUnitTest lintDebug bundleRelease --continue --console=plain
 
       - name: Upload test and lint reports
         if: failure()
@@ -91,7 +93,7 @@ jobs:
           retention-days: 3
 
   tools-tests:
-    if: github.event_name != 'pull_request' || (github.event.pull_request.draft != true && github.event.pull_request.user.login != 'google-labs-stitch[bot]')
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -102,3 +104,27 @@ jobs:
 
       - name: Run Python workflow policy tests
         run: python3 -m unittest discover -s tools/tests -p 'test_*.py' -v
+
+  android-gate:
+    needs: [changes, build, tools-tests]
+    if: always() && (github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.pull_request.user.login != 'google-labs-stitch[bot]' && (!github.event.label || github.event.label.name == 'ci:full')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require each selected result
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        shell: python3 {0}
+        run: |
+          import json, os, sys
+          jobs = json.loads(os.environ["RESULTS"])
+          policy = jobs.pop("changes")
+          full = policy["outputs"].get("full")
+          if policy["result"] != "success" or full not in ("true", "false"):
+              sys.exit("Missing or failed change selection")
+          heavy = ['build']
+          for name, job in jobs.items():
+              expected = "skipped" if name in heavy and full == "false" else "success"
+              print(name, job["result"], "expected", expected)
+              if job["result"] != expected:
+                  sys.exit(f"Unexpected result for {name}")

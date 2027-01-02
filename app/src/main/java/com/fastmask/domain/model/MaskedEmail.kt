@@ -48,6 +48,15 @@ data class MaskedEmail(
         }
     }
 
+    /**
+     * Canonical lowercase host derived from [forDomain] with leading `www.` stripped and full
+     * origin validation applied (see [MaskedEmailMetadata.canonicalHost]). Cached lazily with
+     * thread-safe publication so host indexing and duplicate lookups do not re-parse unchanged masks.
+     */
+    val canonicalHost: String? by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        MaskedEmailMetadata.canonicalHost(forDomain)
+    }
+
     val avatarSeed: String
         get() = siteHost ?: email
 }

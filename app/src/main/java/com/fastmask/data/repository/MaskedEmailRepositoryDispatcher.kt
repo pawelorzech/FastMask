@@ -7,6 +7,7 @@ import com.fastmask.domain.model.CreateMaskedEmailParams
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.UpdateMaskedEmailParams
+import com.fastmask.domain.repository.CachedSnapshotUpdate
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
@@ -32,6 +33,12 @@ class MaskedEmailRepositoryDispatcher @Inject constructor(
     private data class TaggedSnapshotUpdate(
         val fromDemo: Boolean,
         val generation: Long,
+    )
+
+    private data class TaggedSnapshotUpdateEvent(
+        val fromDemo: Boolean,
+        val generation: Long,
+        val event: CachedSnapshotUpdate,
     )
 
     override val changes: Flow<MaskedEmailChange> = merge(
@@ -100,6 +107,39 @@ class MaskedEmailRepositoryDispatcher @Inject constructor(
         val session = sessionRepository.session.value
         val sessionMatches = if (tagged.fromDemo) session.isDemo else session == Session.ACCOUNT
         if (sessionMatches && tagged.generation == sessionRepository.accountGeneration) Unit else null
+    }
+
+    override val cachedSnapshotUpdateEvents: Flow<CachedSnapshotUpdate> = merge(
+        realRepo.cachedSnapshotUpdateEvents.mapNotNull { event ->
+            if (sessionRepository.session.value == Session.ACCOUNT) {
+                TaggedSnapshotUpdateEvent(
+                    fromDemo = false,
+                    generation = sessionRepository.accountGeneration,
+                    event = event,
+                )
+            } else {
+                null
+            }
+        },
+        demoRepo.cachedSnapshotUpdateEvents.mapNotNull { event ->
+            if (sessionRepository.session.value.isDemo) {
+                TaggedSnapshotUpdateEvent(
+                    fromDemo = true,
+                    generation = sessionRepository.accountGeneration,
+                    event = event,
+                )
+            } else {
+                null
+            }
+        },
+    ).mapNotNull { tagged ->
+        val session = sessionRepository.session.value
+        val sessionMatches = if (tagged.fromDemo) session.isDemo else session == Session.ACCOUNT
+        if (sessionMatches && tagged.generation == sessionRepository.accountGeneration) {
+            tagged.event
+        } else {
+            null
+        }
     }
 
     private suspend fun current(): MaskedEmailRepository =
