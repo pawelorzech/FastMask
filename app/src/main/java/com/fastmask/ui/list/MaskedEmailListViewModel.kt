@@ -383,6 +383,31 @@ class MaskedEmailListViewModel @Inject constructor(
         }
     }
 
+    fun dismissHygieneBanner(
+        flaggedCount: Int,
+        expectedGeneration: Long = sessionRepository.accountGeneration,
+    ) {
+        if (flaggedCount <= 0) return
+        if (sessionRepository.session.value == Session.SIGNED_OUT) return
+        if (sessionRepository.accountGeneration != expectedGeneration) return
+        if (_uiState.value.accountGeneration != expectedGeneration) return
+        if (_uiState.value.isSelectionMode) return
+        if (searchQuery.value.isNotBlank() || _uiState.value.appliedSearchQuery.isNotBlank()) return
+        val effectiveFlaggedCount = minOf(
+            flaggedCount,
+            _uiState.value.hygieneSummary.totalFlaggedCount,
+        )
+        if (effectiveFlaggedCount <= 0) return
+        val dismissedAtMillis = clockMillis()
+        viewModelScope.launch(QuietWriteFailure) {
+            sessionRepository.dismissHygieneBanner(
+                flaggedCount = effectiveFlaggedCount,
+                dismissedAtMillis = dismissedAtMillis,
+                expectedGeneration = expectedGeneration,
+            )
+        }
+    }
+
     /** Undo promises the previous state: a DISABLED mask must not come back accepting mail. */
     fun restoreMask(
         id: String,
@@ -715,13 +740,19 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun refreshHygieneIfDue() = derivationPipeline.refreshHygieneIfDue()
 
-    fun openHygieneSheet() {
-        val generation = sessionRepository.accountGeneration
-        if (_uiState.value.accountGeneration != generation) return
+    fun openHygieneSheet(expectedGeneration: Long = sessionRepository.accountGeneration) {
+        if (sessionRepository.accountGeneration != expectedGeneration) return
+        if (_uiState.value.accountGeneration != expectedGeneration) return
         refreshHygieneIfDue()
         if (_uiState.value.isSelectionMode) return
-        val bucket = _uiState.value.selectedHygieneBucket
-            ?: _uiState.value.hygieneReport.firstNonEmptyBucket()
+        val report = _uiState.value.hygieneReport
+        val summary = _uiState.value.hygieneSummary
+        val bucket = _uiState.value.selectedHygieneBucket?.takeIf {
+            summary.countOf(it) > 0 || report.countOf(it) > 0
+        }
+            ?: summary.firstNonEmptyBucket()
+            ?: report.firstNonEmptyBucket()
+            ?: _uiState.value.selectedHygieneBucket
             ?: MaskHygieneBucket.PENDING
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SHEET_VISIBLE] = true
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET] = bucket.name
@@ -751,6 +782,7 @@ class MaskedEmailListViewModel @Inject constructor(
 
     fun openMaskFromHygiene(inPane: Boolean) {
         val bucket = _uiState.value.selectedHygieneBucket
+            ?: _uiState.value.hygieneSummary.firstNonEmptyBucket()
             ?: _uiState.value.hygieneReport.firstNonEmptyBucket()
             ?: MaskHygieneBucket.PENDING
         savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_SELECTED_BUCKET] = bucket.name
@@ -770,7 +802,7 @@ class MaskedEmailListViewModel @Inject constructor(
             syncAccountGenerationIfNeeded(currentGeneration)
             return
         }
-        refreshHygieneIfDue()
+        derivationPipeline.refreshMinuteEpoch()
         if (savedStateHandle.get<Boolean>(ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME) == true) {
             savedStateHandle[ListDerivationPipeline.KEY_HYGIENE_REOPEN_ON_RESUME] = false
             if (!_uiState.value.isSelectionMode) {
@@ -830,13 +862,11 @@ data class MaskedEmailListUiState(
     val pinnedCount: Int = emails.count { EmailFilter.PINNED.matches(it, pinnedIds) },
     val watchedCount: Int = emails.count { EmailFilter.WATCHED.matches(it, pinnedIds, watchedIds) },
     val hygieneReport: MaskHygieneReport = MaskHygieneAnalyzer.analyze(emails, Instant.now()),
+    val hygieneSummary: MaskHygieneSummary = hygieneReport.summary,
     val hygieneSheetVisible: Boolean = false,
     val selectedHygieneBucket: MaskHygieneBucket? = null,
     val accountGeneration: Long = 0L,
 ) {
-    val hygieneSummary: MaskHygieneSummary
-        get() = hygieneReport.summary
-
     val inlineError: UiError?
         get() = error?.takeIf { emails.isNotEmpty() }
 

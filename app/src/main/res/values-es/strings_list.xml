@@ -45,4 +45,11 @@
     <string name="list_hygiene_selected_state">Seleccionada</string>
     <string name="list_hygiene_not_selected_state">No seleccionada</string>
     <string name="list_quick_access_action">Acceso rápido</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="one">%d máscara para revisar</item>
+        <item quantity="many">%d máscaras para revisar</item>
+        <item quantity="other">%d máscaras para revisar</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">Revisar</string>
+    <string name="list_hygiene_banner_dismiss_cd">Descartar aviso de higiene</string>
 </resources>

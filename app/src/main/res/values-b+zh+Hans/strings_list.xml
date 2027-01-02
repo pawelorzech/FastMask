@@ -45,4 +45,9 @@
     <string name="list_hygiene_selected_state">已选择</string>
     <string name="list_hygiene_not_selected_state">未选择</string>
     <string name="list_quick_access_action">快速访问</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="other">%d 个掩码待检查</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">检查</string>
+    <string name="list_hygiene_banner_dismiss_cd">关闭整理提醒</string>
 </resources>

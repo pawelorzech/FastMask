@@ -5,6 +5,7 @@ import com.fastmask.core.SingleFlight
 import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.error.StaleAccountException
 import com.fastmask.domain.hygiene.MaskHygieneReport
+import com.fastmask.domain.hygiene.MaskHygieneSummary
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
@@ -588,6 +589,7 @@ internal fun MaskedEmailListUiState.resetForGeneration(
     pinnedCount = 0,
     watchedCount = 0,
     hygieneReport = MaskHygieneReport.EMPTY,
+    hygieneSummary = MaskHygieneSummary.EMPTY,
     hygieneSheetVisible = false,
     selectedHygieneBucket = null,
     accountGeneration = generation,

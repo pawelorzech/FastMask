@@ -45,4 +45,9 @@
     <string name="list_hygiene_selected_state">선택됨</string>
     <string name="list_hygiene_not_selected_state">선택되지 않음</string>
     <string name="list_quick_access_action">빠른 액세스</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="other">검토할 마스크 %d개</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">검토하기</string>
+    <string name="list_hygiene_banner_dismiss_cd">정리 알림 닫기</string>
 </resources>

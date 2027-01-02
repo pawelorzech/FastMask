@@ -45,4 +45,9 @@
     <string name="list_hygiene_selected_state">選択済み</string>
     <string name="list_hygiene_not_selected_state">未選択</string>
     <string name="list_quick_access_action">クイックアクセス</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="other">確認が必要なマスク %d 件</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">確認する</string>
+    <string name="list_hygiene_banner_dismiss_cd">整理のリマインダーを閉じる</string>
 </resources>

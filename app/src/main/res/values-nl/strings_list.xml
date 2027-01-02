@@ -45,4 +45,10 @@
     <string name="list_hygiene_selected_state">Geselecteerd</string>
     <string name="list_hygiene_not_selected_state">Niet geselecteerd</string>
     <string name="list_quick_access_action">Snelle toegang</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="one">%d masker om te controleren</item>
+        <item quantity="other">%d maskers om te controleren</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">Controleren</string>
+    <string name="list_hygiene_banner_dismiss_cd">Opruimherinnering sluiten</string>
 </resources>

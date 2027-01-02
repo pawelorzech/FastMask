@@ -199,6 +199,38 @@ class SessionStoreOnboardingTest {
         assertEquals(0, store.readAccountOnboarding(OWNER_B).quickAccessPromptImpressions)
     }
 
+    @Test
+    fun hygieneBannerSnoozePersistsPerOwnerAndResetsOnAccountOrDemoTransitions() = runTest {
+        val dismissedAt = 1_770_000_000_000L
+        store.dismissHygieneBanner(OWNER_A, flaggedCount = 4, dismissedAtMillis = dismissedAt)
+
+        val reopened = SessionStore(context)
+        assertEquals(
+            AccountOnboardingState(
+                hygieneBannerDismissedCount = 4,
+                hygieneBannerDismissedAtMillis = dismissedAt,
+            ),
+            reopened.readAccountOnboarding(OWNER_A),
+        )
+        assertEquals(AccountOnboardingState(), reopened.readAccountOnboarding(OWNER_B))
+
+        // Same-account completeSignIn preserves snooze snapshot.
+        reopened.completeSignIn(AccountOwnerBinding(OWNER_A, "fp-a"), resetOnboarding = false)
+        assertEquals(4, SessionStore(context).readAccountOnboarding(OWNER_A).hygieneBannerDismissedCount)
+        assertEquals(dismissedAt, SessionStore(context).readAccountOnboarding(OWNER_A).hygieneBannerDismissedAtMillis)
+
+        // Cross-account switch clears snooze snapshot.
+        reopened.completeSignIn(AccountOwnerBinding(OWNER_B, "fp-b"), resetOnboarding = true)
+        assertEquals(AccountOnboardingState(), SessionStore(context).readAccountOnboarding(OWNER_A))
+        assertEquals(AccountOnboardingState(), SessionStore(context).readAccountOnboarding(OWNER_B))
+
+        // Demo snooze persists under demo owner and clears on startDemo / endDemo.
+        reopened.dismissHygieneBanner("demo", flaggedCount = 2, dismissedAtMillis = dismissedAt + 1000L)
+        assertEquals(2, SessionStore(context).readAccountOnboarding("demo").hygieneBannerDismissedCount)
+        reopened.startDemo()
+        assertEquals(AccountOnboardingState(), SessionStore(context).readAccountOnboarding("demo"))
+    }
+
     private companion object {
         const val OWNER_A = "account:owner-a"
         const val OWNER_B = "account:owner-b"

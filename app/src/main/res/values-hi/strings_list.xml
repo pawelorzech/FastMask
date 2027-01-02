@@ -45,4 +45,10 @@
     <string name="list_hygiene_selected_state">चयनित</string>
     <string name="list_hygiene_not_selected_state">चयनित नहीं</string>
     <string name="list_quick_access_action">त्वरित पहुँच</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="one">समीक्षा के लिए %d मास्क</item>
+        <item quantity="other">समीक्षा के लिए %d मास्क</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">समीक्षा करें</string>
+    <string name="list_hygiene_banner_dismiss_cd">सफ़ाई अनुस्मारक हटाएं</string>
 </resources>

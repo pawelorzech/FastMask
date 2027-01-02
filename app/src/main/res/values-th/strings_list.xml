@@ -45,4 +45,9 @@
     <string name="list_hygiene_selected_state">เลือกแล้ว</string>
     <string name="list_hygiene_not_selected_state">ไม่ได้เลือก</string>
     <string name="list_quick_access_action">เข้าถึงด่วน</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="other">มีมาสก์ %d รายการที่ควรตรวจสอบ</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">ตรวจสอบ</string>
+    <string name="list_hygiene_banner_dismiss_cd">ปิดการแจ้งเตือนการจัดการมาสก์</string>
 </resources>

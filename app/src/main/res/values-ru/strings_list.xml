@@ -45,4 +45,12 @@
     <string name="list_hygiene_selected_state">Выбрано</string>
     <string name="list_hygiene_not_selected_state">Не выбрано</string>
     <string name="list_quick_access_action">Быстрый доступ</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="one">%d маска для проверки</item>
+        <item quantity="few">%d маски для проверки</item>
+        <item quantity="many">%d масок для проверки</item>
+        <item quantity="other">%d маски для проверки</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">Проверить</string>
+    <string name="list_hygiene_banner_dismiss_cd">Скрыть напоминание о проверке</string>
 </resources>

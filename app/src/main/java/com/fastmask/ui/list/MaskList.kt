@@ -1,8 +1,8 @@
 package com.fastmask.ui.list
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -65,6 +65,7 @@ internal fun MaskList(
     onRowCopy: (MaskedEmail) -> Boolean,
     onTutorialBounds: (TutorialTarget, Rect) -> Unit,
     demoBanner: @Composable () -> Unit,
+    hygieneBanner: @Composable () -> Unit = {},
     selectedEmailId: String? = null,
     inPane: Boolean = false,
     onRowLongClick: ((MaskedEmail) -> Unit)? = null,
@@ -119,7 +120,7 @@ internal fun MaskList(
                 },
         ) {
             item(key = "demo-banner", contentType = "demo-banner") {
-                Box(
+                Column(
                     Modifier.animateItem(
                         fadeInSpec = effects,
                         placementSpec = spatial,
@@ -127,6 +128,7 @@ internal fun MaskList(
                     ),
                 ) {
                     demoBanner()
+                    hygieneBanner()
                 }
             }
             sections.forEachIndexed { sectionIndex, section ->

@@ -112,4 +112,9 @@ interface SessionRepository {
     suspend fun markQuickAccessPromptShown(expectedGeneration: Long): Boolean = false
 
     suspend fun recordQuickAccessPromptForegroundImpression(expectedGeneration: Long): Boolean = false
+    suspend fun dismissHygieneBanner(
+        flaggedCount: Int,
+        dismissedAtMillis: Long,
+        expectedGeneration: Long,
+    ): Boolean = false
 }

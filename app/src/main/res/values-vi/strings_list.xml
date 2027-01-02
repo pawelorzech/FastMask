@@ -45,4 +45,9 @@
     <string name="list_hygiene_selected_state">Đã chọn</string>
     <string name="list_hygiene_not_selected_state">Chưa chọn</string>
     <string name="list_quick_access_action">Truy cập nhanh</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="other">%d mặt nạ cần xem lại</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">Xem lại</string>
+    <string name="list_hygiene_banner_dismiss_cd">Đóng lời nhắc dọn dẹp</string>
 </resources>

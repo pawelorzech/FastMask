@@ -45,4 +45,10 @@
     <string name="list_hygiene_selected_state">Seçili</string>
     <string name="list_hygiene_not_selected_state">Seçili değil</string>
     <string name="list_quick_access_action">Hızlı Erişim</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="one">İncelenecek %d maske</item>
+        <item quantity="other">İncelenecek %d maske</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">İncele</string>
+    <string name="list_hygiene_banner_dismiss_cd">Temizlik hatırlatıcısını kapat</string>
 </resources>

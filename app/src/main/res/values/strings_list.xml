@@ -45,4 +45,10 @@
     <string name="list_hygiene_selected_state">Selected</string>
     <string name="list_hygiene_not_selected_state">Not selected</string>
     <string name="list_quick_access_action">Quick Access</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="one">%d mask to review</item>
+        <item quantity="other">%d masks to review</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">Review</string>
+    <string name="list_hygiene_banner_dismiss_cd">Dismiss hygiene reminder</string>
 </resources>

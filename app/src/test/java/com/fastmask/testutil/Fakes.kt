@@ -471,6 +471,20 @@ class FakeSessionRepository(
                     nextImpressions >= AccountOnboardingState.MAX_QUICK_ACCESS_FOREGROUND_IMPRESSIONS,
             )
         }
+    override suspend fun dismissHygieneBanner(
+        flaggedCount: Int,
+        dismissedAtMillis: Long,
+        expectedGeneration: Long,
+    ): Boolean = mutex.withLock {
+        if (_session.value == Session.SIGNED_OUT || _accountGeneration.value != expectedGeneration) {
+            return@withLock false
+        }
+        onboarding.value = onboarding.value.copy(
+            hygieneBannerDismissedCount = flaggedCount.coerceAtLeast(0),
+            hygieneBannerDismissedAtMillis = dismissedAtMillis,
+        )
+        true
+    }
 }
 
 class FakeAppLockSetting(

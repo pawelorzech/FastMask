@@ -45,4 +45,9 @@
     <string name="list_hygiene_selected_state">Dipilih</string>
     <string name="list_hygiene_not_selected_state">Tidak dipilih</string>
     <string name="list_quick_access_action">Akses Cepat</string>
+    <plurals name="list_hygiene_banner_title">
+        <item quantity="other">%d mask untuk ditinjau</item>
+    </plurals>
+    <string name="list_hygiene_banner_review">Tinjau</string>
+    <string name="list_hygiene_banner_dismiss_cd">Tutup pengingat kebersihan</string>
 </resources>

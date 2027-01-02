@@ -29,6 +29,7 @@ internal fun ListContentSwitcher(
     rowActions: ListRowActions,
     chromeActions: ListChromeActions,
     demoBanner: @Composable () -> Unit,
+    hygieneBanner: @Composable () -> Unit = {},
 ) {
     val transitionMotion = rememberExpressiveTransitionMotion()
 
@@ -145,6 +146,7 @@ internal fun ListContentSwitcher(
                     onRowCopy = rowActions.onCopy,
                     onTutorialBounds = chromeActions.onTutorialBounds,
                     demoBanner = demoBanner,
+                    hygieneBanner = hygieneBanner,
                     selectedEmailId = displayOptions.selectedEmailId,
                     inPane = displayOptions.inPane,
                     onRowLongClick = rowActions.onLongClick,
