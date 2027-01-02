@@ -20,6 +20,7 @@ import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.UpdateMaskedEmailParams
 import com.fastmask.domain.model.normalized
+import com.fastmask.domain.repository.CachedSnapshotUpdate
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
@@ -66,6 +67,8 @@ class MaskedEmailRepositoryImpl @Inject constructor(
     override val changes: Flow<MaskedEmailChange> = _changes.asSharedFlow()
 
     override val cachedSnapshotUpdates: Flow<Unit> = cache.snapshotUpdates
+
+    override val cachedSnapshotUpdateEvents: Flow<CachedSnapshotUpdate> = cache.snapshotUpdateEvents
 
     private data class AcceptedAccount(
         val generation: Long,

@@ -31,4 +31,5 @@
     <string name="watch_detail_channel_muted_caption">निगरानी अलर्ट रुके हुए हैं · चैनल म्यूट है · चालू करने के लिए टैप करें</string>
     <string name="watch_detail_demo_caption">निगरानी अलर्ट के लिए Fastmail खाता आवश्यक है</string>
     <string name="settings_watch_alerts_demo">Fastmail खाता आवश्यक है</string>
+    <string name="settings_watch_empty_hint">नया मेल आने पर अलर्ट पाने के लिए कोई भी मास्क खोलें और निगरानी करें पर टैप करें।</string>
 </resources>

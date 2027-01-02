@@ -65,12 +65,13 @@ class QuickAccessPromptAndTipCardUiTest {
     private fun createViewModel(
         repo: FakeMaskedEmailRepository = FakeMaskedEmailRepository(),
         sessionRepo: FakeSessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+        watchedRepo: FakeWatchedMasksRepository = FakeWatchedMasksRepository(),
     ): MaskedEmailListViewModel = MaskedEmailListViewModel(
         maskedEmailRepository = repo,
         sessionRepository = sessionRepo,
         maskSortSetting = FakeMaskSortSetting(),
         pinnedMasksRepository = FakePinnedMasksRepository(),
-        watchedMasksRepository = FakeWatchedMasksRepository(),
+        watchedMasksRepository = watchedRepo,
         swipeActionSetting = FakeSwipeActionSetting(),
         savedStateHandle = SavedStateHandle(),
         defaultDispatcher = Dispatchers.Unconfined,

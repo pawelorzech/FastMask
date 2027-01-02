@@ -31,4 +31,5 @@
     <string name="watch_detail_channel_muted_caption">নজরদারি সতর্কতা স্থগিত · চ্যানেল নিঃশব্দ · চালু করতে ট্যাপ করুন</string>
     <string name="watch_detail_demo_caption">নজরদারি সতর্কতার জন্য Fastmail অ্যাকাউন্ট প্রয়োজন</string>
     <string name="settings_watch_alerts_demo">Fastmail অ্যাকাউন্ট প্রয়োজন</string>
+    <string name="settings_watch_empty_hint">নতুন মেইল এলে সতর্কবার্তা পেতে যেকোনো মাস্ক খুলে নজর রাখুন-এ ট্যাপ করুন।</string>
 </resources>

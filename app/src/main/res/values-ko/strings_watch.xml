@@ -31,4 +31,5 @@
     <string name="watch_detail_channel_muted_caption">감시 알림 일시중지됨 · 채널 음소거됨 · 탭하여 켜기</string>
     <string name="watch_detail_demo_caption">감시 알림을 사용하려면 Fastmail 계정이 필요합니다</string>
     <string name="settings_watch_alerts_demo">Fastmail 계정이 필요합니다</string>
+    <string name="settings_watch_empty_hint">아무 마스크나 열고 주시를 탭하면 새 메일이 도착할 때 알림을 받을 수 있습니다.</string>
 </resources>

@@ -1910,4 +1910,92 @@ class MaskedEmailCacheUnitTest {
             afterScope.cancel()
         }
     }
+
+    @Test
+    fun `snapshotUpdateEvents distinguishes freshness validations from publish, patch, and clear while preserving timestamps`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val cache = MaskedEmailCache(
+            filesDirProvider = { tempDir },
+            appScope = backgroundScope,
+            ioDispatcher = dispatcher,
+            crypto = defaultTestCrypto(),
+            legacyReader = failingLegacyReader,
+        )
+        val typedEvents = mutableListOf<com.fastmask.domain.repository.CachedSnapshotUpdate>()
+        val untypedCount = AtomicInteger(0)
+        val typedCollector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            cache.snapshotUpdateEvents.collect { typedEvents += it }
+        }
+        val untypedCollector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            cache.snapshotUpdates.collect { untypedCount.incrementAndGet() }
+        }
+        try {
+            val m1 = mask("m1", EmailState.ENABLED)
+            val m2 = mask("m2", EmailState.ENABLED)
+
+            // 1. Initial publishAndEnqueue -> CONTENT
+            cache.refreshWithState(owner, takenAt) {
+                Result.success(SyncedMasks(masks = listOf(m1), jmapState = "state-1"))
+            }
+            testScheduler.advanceUntilIdle()
+            cache.awaitPendingWrites()
+
+            // 2. Unchanged refresh -> recordValidated -> FRESHNESS
+            val validatedAt = takenAt.plusSeconds(900)
+            cache.refreshWithState(owner, validatedAt) { current ->
+                Result.success(
+                    SyncedMasks(
+                        masks = current!!.masks.masks,
+                        jmapState = current.jmapState,
+                        unchanged = true,
+                    ),
+                )
+            }
+            testScheduler.advanceUntilIdle()
+            cache.awaitPendingWrites()
+
+            val afterValidation = cache.read(owner)
+            assertEquals(validatedAt, afterValidation?.cachedAt)
+            assertEquals(takenAt, afterValidation?.contentUpdatedAt)
+
+            // 3. patch via upsert -> CONTENT (preserves cachedAt and contentUpdatedAt)
+            cache.upsert(owner, m2)
+            testScheduler.advanceUntilIdle()
+            cache.awaitPendingWrites()
+
+            val afterUpsert = cache.read(owner)
+            assertEquals(validatedAt, afterUpsert?.cachedAt)
+            assertEquals(takenAt, afterUpsert?.contentUpdatedAt)
+
+            // 4. patch via patchAll -> CONTENT
+            cache.patchAll(owner, mapOf("m2" to UpdateMaskedEmailParams(description = "Updated")))
+            testScheduler.advanceUntilIdle()
+            cache.awaitPendingWrites()
+
+            // 5. patch via remove -> CONTENT
+            cache.remove(owner, "m2")
+            testScheduler.advanceUntilIdle()
+            cache.awaitPendingWrites()
+
+            // 6. clear -> CONTENT
+            cache.clear()
+            testScheduler.advanceUntilIdle()
+
+            assertEquals(
+                listOf(
+                    com.fastmask.domain.repository.CachedSnapshotUpdate.CONTENT,
+                    com.fastmask.domain.repository.CachedSnapshotUpdate.FRESHNESS,
+                    com.fastmask.domain.repository.CachedSnapshotUpdate.CONTENT,
+                    com.fastmask.domain.repository.CachedSnapshotUpdate.CONTENT,
+                    com.fastmask.domain.repository.CachedSnapshotUpdate.CONTENT,
+                    com.fastmask.domain.repository.CachedSnapshotUpdate.CONTENT,
+                ),
+                typedEvents,
+            )
+            assertEquals(6, untypedCount.get())
+        } finally {
+            typedCollector.cancel()
+            untypedCollector.cancel()
+        }
+    }
 }
