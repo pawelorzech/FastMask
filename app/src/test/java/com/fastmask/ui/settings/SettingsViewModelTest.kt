@@ -1,13 +1,19 @@
 package com.fastmask.ui.settings
 
 import com.fastmask.R
+import com.fastmask.data.local.AesGcmEnvelopeCipher
+import com.fastmask.data.local.RecentSearchesStore
+import com.fastmask.data.local.TokenStorage
+import com.fastmask.data.repository.RecentSearchesRepositoryImpl
 import com.fastmask.domain.analytics.MonetizationEvent
 import com.fastmask.domain.model.Accent
 import com.fastmask.domain.model.AppLockTimeout
 import com.fastmask.domain.model.ProStatus
 import com.fastmask.domain.model.Session
 import com.fastmask.domain.model.ThemeMode
+import com.fastmask.domain.repository.ClearRecentSearchesResult
 import com.fastmask.domain.repository.NotificationStatus
+import com.fastmask.domain.repository.RecentSearchesRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SessionSnapshot
 import com.fastmask.testutil.FakeAccentSetting
@@ -29,6 +35,8 @@ import com.fastmask.testutil.FakeWidgetSetting
 import com.fastmask.testutil.MainDispatcherRule
 import com.fastmask.testutil.failureForStatus
 import com.fastmask.testutil.mask
+import io.mockk.every
+import io.mockk.mockk
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -49,6 +57,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
+import javax.crypto.KeyGenerator
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
@@ -72,13 +81,17 @@ class SettingsViewModelTest {
     private val widgetSetting = FakeWidgetSetting()
     private val confirmDisableSetting = FakeConfirmDisableSetting()
     private val defaultPrefixSetting = FakeDefaultPrefixSetting()
+    private val recentSearchesRepository = com.fastmask.testutil.FakeRecentSearchesRepository()
 
     private val maskExporter: FakeMaskExporter by lazy {
         val dir = File(temp.newFolder("cache"), "exports")
         FakeMaskExporter { dir }
     }
 
-    private fun viewModel(sessionRepository: SessionRepository = FakeSessionRepository()): SettingsViewModel =
+    private fun viewModel(
+        sessionRepository: SessionRepository = FakeSessionRepository(),
+        recentSearches: RecentSearchesRepository = recentSearchesRepository,
+    ): SettingsViewModel =
         SettingsViewModel(
             languageSetting = languageSetting,
             sessionRepository = sessionRepository,
@@ -100,6 +113,7 @@ class SettingsViewModelTest {
             watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
             watchedMaskSyncScheduler = com.fastmask.testutil.FakeWatchedMaskSyncScheduler(),
             settingsBackupRepository = com.fastmask.testutil.FakeSettingsBackupRepository(),
+            recentSearchesRepository = recentSearches,
         )
 
     private fun TestScope.collectUiState(vm: SettingsViewModel) {
@@ -949,5 +963,97 @@ class SettingsViewModelTest {
 
         assertEquals(listOf(true, false), confirmDisableSetting.setCalls)
         assertEquals(false, vm.uiState.value.confirmBeforeDisable)
+    }
+
+    @Test
+    fun `clearing search history clears repository, updates state, and emits snackbar`() = runTest {
+        recentSearchesRepository.setQueries(listOf("amazon.com", "github"))
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.hasRecentSearches)
+
+        val events = mutableListOf<SettingsEvent>()
+        val job = backgroundScope.launch { vm.events.collect { events += it } }
+
+        vm.onAction(SettingsAction.ClearSearchHistory)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.hasRecentSearches)
+        assertEquals(1, recentSearchesRepository.clearGenerations.size)
+        assertEquals(
+            listOf(SettingsEvent.ShowSnackbar(R.string.settings_clear_search_history_done)),
+            events,
+        )
+        job.cancel()
+    }
+
+    @Test
+    fun `stale-generation clear search history does not announce success`() = runTest {
+        recentSearchesRepository.setQueries(listOf("amazon.com"))
+        recentSearchesRepository.clearResult = ClearRecentSearchesResult.STALE
+        val vm = viewModel()
+        collectUiState(vm)
+        advanceUntilIdle()
+
+        vm.onAction(SettingsAction.ClearSearchHistory)
+        advanceUntilIdle()
+
+        assertNull(withTimeoutOrNull(1) { vm.events.first() })
+        assertTrue(vm.uiState.value.hasRecentSearches)
+    }
+
+    @Test
+    fun `filesystem deletion failure does not claim history cleared and allows retry once deletion succeeds`() = runTest {
+        val dir = temp.newFolder("recent-searches-clear-failure")
+        val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        var allowDelete = false
+        val store = RecentSearchesStore(
+            filesDirProvider = { dir },
+            crypto = AesGcmEnvelopeCipher(keyProvider = { key }),
+            deleteFile = { file -> if (allowDelete) file.delete() else false },
+        )
+        val session = FakeSessionRepository(initial = Session.ACCOUNT)
+        val tokenStorage = mockk<TokenStorage>(relaxed = true) {
+            every { getToken() } returns "token-a"
+        }
+        val repo = RecentSearchesRepositoryImpl(
+            store = store,
+            tokenStorage = tokenStorage,
+            sessionRepository = session,
+            ioDispatcher = mainDispatcherRule.dispatcher,
+        )
+        repo.record("amazon.com", expectedGeneration = session.accountGeneration)
+        val persistedFile = File(dir, RecentSearchesStore.FILE_NAME)
+        assertTrue(persistedFile.exists())
+
+        val vm = viewModel(sessionRepository = session, recentSearches = repo)
+        collectUiState(vm)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.hasRecentSearches)
+
+        vm.onAction(SettingsAction.ClearSearchHistory)
+        advanceUntilIdle()
+
+        assertTrue("Persisted history file must remain on disk after failed deletion", persistedFile.exists())
+        assertTrue("Row must remain enabled for retry when durable clear fails", vm.uiState.value.hasRecentSearches)
+        assertEquals(
+            SettingsEvent.ShowSnackbar(
+                messageRes = R.string.settings_clear_search_history_failed,
+                retryAction = SettingsAction.ClearSearchHistory,
+            ),
+            vm.events.first(),
+        )
+
+        allowDelete = true
+        vm.onAction(SettingsAction.ClearSearchHistory)
+        advanceUntilIdle()
+
+        assertFalse(persistedFile.exists())
+        assertFalse(vm.uiState.value.hasRecentSearches)
+        assertEquals(
+            SettingsEvent.ShowSnackbar(R.string.settings_clear_search_history_done),
+            vm.events.first(),
+        )
     }
 }

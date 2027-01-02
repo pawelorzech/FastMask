@@ -34,6 +34,9 @@
     <string name="email_list_title">Masked</string>
     <string name="email_list_search_placeholder">Search masks, domains, notes…</string>
     <string name="email_list_clear_search">Clear search</string>
+    <string name="email_list_recent_searches">Recent searches</string>
+    <string name="email_list_recent_searches_clear">Clear</string>
+    <string name="email_list_remove_recent_search">Remove %1$s from recent searches</string>
     <string name="email_list_create_fab">New mask</string>
     <string name="email_list_create_description">Create new masked address</string>
     <string name="email_list_empty">Nothing here yet.</string>
@@ -434,4 +437,8 @@
     <string name="login_pending_share_domain">Sign in to create a mask for %1$s</string>
     <string name="login_pending_share_generic">Sign in to continue with your shared item</string>
     <string name="login_pending_share_dismiss">Dismiss</string>
+    <string name="settings_clear_search_history">Clear search history</string>
+    <string name="settings_clear_search_history_description">Remove saved recent searches from this device</string>
+    <string name="settings_clear_search_history_done">Search history cleared</string>
+    <string name="settings_clear_search_history_failed">Could not clear search history. Try again.</string>
 </resources>

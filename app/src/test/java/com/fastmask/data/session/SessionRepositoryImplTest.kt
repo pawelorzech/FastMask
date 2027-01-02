@@ -165,6 +165,7 @@ class SessionRepositoryImplTest {
     }
     private val maskCache = mockk<MaskedEmailCache>(relaxed = true)
     private val pinnedMasksStore = mockk<PinnedMasksStore>(relaxed = true)
+    private val recentSearchesStore = mockk<com.fastmask.data.local.RecentSearchesStore>(relaxed = true)
     private val watchedMasksStore = mockk<com.fastmask.data.local.WatchedMasksStore>(relaxed = true)
     private val watchedMaskSyncScheduler = com.fastmask.testutil.FakeWatchedMaskSyncScheduler()
     private val watchedMaskAlertNotifier = com.fastmask.testutil.FakeWatchedMaskAlertNotifier()
@@ -201,6 +202,7 @@ class SessionRepositoryImplTest {
         widgetSetting = widgetSetting,
         ioDispatcher = UnconfinedTestDispatcher(),
         quickMaskNotificationCleaner = quickMaskNotificationCleaner,
+        recentSearchesStore = recentSearchesStore,
     )
 
     @Test
@@ -1495,5 +1497,62 @@ class SessionRepositoryImplTest {
         repository.signOut()
         verify(exactly = 4) { quickMaskNotificationCleaner.cancelAll() }
         assertTrue(repository.accountGenerationFlow.value > genDemo)
+    }
+
+    @Test
+    fun `signOut, enterDemo, and account switch clear recentSearchesStore while same-account rotation preserves it`() = runTest {
+        coEvery { jmapApi.getSession("token-a-1") } returns Result.success(jmapSession("acc-a"))
+        coEvery { jmapApi.getSession("token-a-2") } returns Result.success(jmapSession("acc-a"))
+        coEvery { jmapApi.getSession("token-b-1") } returns Result.success(jmapSession("acc-b"))
+        val repository = repository()
+
+        // Initial sign-in from signed-out clears any stale search history.
+        assertTrue(repository.signIn("token-a-1").isSuccess)
+        verify(exactly = 1) { recentSearchesStore.clear() }
+
+        // Same-account token rotation preserves search history.
+        assertTrue(repository.signIn("token-a-2").isSuccess)
+        verify(exactly = 1) { recentSearchesStore.clear() }
+
+        // Switching to a different account clears search history.
+        assertTrue(repository.signIn("token-b-1").isSuccess)
+        verify(exactly = 2) { recentSearchesStore.clear() }
+
+        // Entering demo mode clears account search history.
+        repository.enterDemo()
+        verify(exactly = 3) { recentSearchesStore.clear() }
+
+        // Signing out clears search history.
+        repository.signOut()
+        verify(exactly = 4) { recentSearchesStore.clear() }
+    }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun `demo recent searches reset across signOut and repeated enterDemo without an active collector`() = runTest {
+        val dispatcher = UnconfinedTestDispatcher(testScheduler)
+        val sessionRepository = repository()
+        val recentSearchesRepository = com.fastmask.data.repository.RecentSearchesRepositoryImpl(
+            store = recentSearchesStore,
+            tokenStorage = tokenStorage,
+            sessionRepository = sessionRepository,
+            ioDispatcher = dispatcher,
+        )
+
+        sessionRepository.enterDemo()
+        val firstDemoGen = sessionRepository.accountGeneration
+        recentSearchesRepository.record("newsletter", expectedGeneration = firstDemoGen)
+        assertEquals(listOf("newsletter"), recentSearchesRepository.recentSearches.first())
+
+        // No collector is active while demo ends and a fresh demo session starts.
+        sessionRepository.signOut()
+        sessionRepository.enterDemo()
+        assertEquals(emptyList<String>(), recentSearchesRepository.recentSearches.first())
+
+        // Repeated enterDemo while session remains DEMO also starts empty.
+        recentSearchesRepository.record("stripe")
+        assertEquals(listOf("stripe"), recentSearchesRepository.recentSearches.first())
+        sessionRepository.enterDemo()
+        assertEquals(emptyList<String>(), recentSearchesRepository.recentSearches.first())
     }
 }

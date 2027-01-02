@@ -482,4 +482,11 @@
     <string name="email_detail_disable_dialog_title">إيقاف القناع؟</string>
     <string name="email_detail_disable_dialog_message">سيتوقف وصول البريد إلى هذا العنوان حتى تعيد تشغيله.</string>
     <string name="email_detail_disable_confirm">إيقاف</string>
+    <string name="email_list_recent_searches">عمليات البحث الأخيرة</string>
+    <string name="email_list_recent_searches_clear">مسح</string>
+    <string name="email_list_remove_recent_search">إزالة %1$s من عمليات البحث الأخيرة</string>
+    <string name="settings_clear_search_history">مسح سجل البحث</string>
+    <string name="settings_clear_search_history_description">إزالة عمليات البحث الأخيرة عن الأسماء المستعارة المخزنة على هذا الجهاز</string>
+    <string name="settings_clear_search_history_done">تم مسح سجل البحث</string>
+    <string name="settings_clear_search_history_failed">تعذّر مسح سجل البحث. يُرجى المحاولة مرة أخرى.</string>
 </resources>

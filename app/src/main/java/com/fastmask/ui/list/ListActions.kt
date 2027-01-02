@@ -48,6 +48,10 @@ internal fun Modifier.listKeyShortcuts(
 @Immutable
 internal data class ListQueryActions(
     val onSearchQueryChange: (String) -> Unit = {},
+    val onSearchSubmit: () -> Unit = {},
+    val onSelectRecentSearch: (String) -> Unit = {},
+    val onRemoveRecentSearch: (String) -> Unit = {},
+    val onClearRecentSearches: () -> Unit = {},
     val onFilterSelect: (EmailFilter) -> Unit = {},
     val onSortFieldSelect: (MaskSortField) -> Unit = {},
     val onSortDirectionSelect: (SortDirection) -> Unit = {},

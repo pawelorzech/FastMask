@@ -33,7 +33,9 @@ import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.NotificationStatusProvider
+import com.fastmask.domain.repository.ClearRecentSearchesResult
 import com.fastmask.domain.repository.PinnedMasksRepository
+import com.fastmask.domain.repository.RecentSearchesRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SessionSnapshot
 import com.fastmask.domain.repository.SwipeActionSetting
@@ -791,5 +793,47 @@ class FakeDefaultPrefixSetting(
         val sanitized = MaskPrefix.sanitize(prefix).take(MaskPrefix.MAX_LENGTH)
         writes += sanitized
         state.value = sanitized
+    }
+}
+
+class FakeRecentSearchesRepository(
+    initial: List<String> = emptyList(),
+) : RecentSearchesRepository {
+    private val state = MutableStateFlow(initial)
+    override val recentSearches: Flow<List<String>> = state
+
+    val recordCalls = mutableListOf<Pair<String, Long?>>()
+    val removeCalls = mutableListOf<Pair<String, Long?>>()
+    val clearGenerations = mutableListOf<Long?>()
+    var writeFailure: Throwable? = null
+    var clearResult: ClearRecentSearchesResult = ClearRecentSearchesResult.CLEARED
+
+    fun setQueries(queries: List<String>) {
+        state.value = queries
+    }
+
+    override suspend fun record(query: String, expectedGeneration: Long?) {
+        writeFailure?.let { throw it }
+        val trimmed = query.trim().take(256)
+        if (trimmed.isEmpty()) return
+        recordCalls += trimmed to expectedGeneration
+        val deduplicated = state.value.filterNot { it.equals(trimmed, ignoreCase = true) }
+        state.value = (listOf(trimmed) + deduplicated).take(25)
+    }
+
+    override suspend fun remove(query: String, expectedGeneration: Long?) {
+        writeFailure?.let { throw it }
+        removeCalls += query to expectedGeneration
+        val trimmed = query.trim()
+        state.value = state.value.filterNot { it.equals(trimmed, ignoreCase = true) }
+    }
+
+    override suspend fun clear(expectedGeneration: Long?): ClearRecentSearchesResult {
+        writeFailure?.let { throw it }
+        clearGenerations += expectedGeneration
+        if (clearResult == ClearRecentSearchesResult.CLEARED) {
+            state.value = emptyList()
+        }
+        return clearResult
     }
 }

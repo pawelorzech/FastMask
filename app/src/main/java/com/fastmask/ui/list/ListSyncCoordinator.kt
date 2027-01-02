@@ -582,6 +582,7 @@ internal fun MaskedEmailListUiState.resetForGeneration(
     pinnedIds = emptySet(),
     watchedIds = emptySet(),
     appliedSearchQuery = "",
+    recentSearches = emptyList(),
     filteredEmails = emptyList(),
     sections = emptyList(),
     filterCounts = ListDerivationPipeline.EMPTY_FILTER_COUNTS,

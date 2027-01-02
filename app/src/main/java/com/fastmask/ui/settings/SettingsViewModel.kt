@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fastmask.R
 import com.fastmask.core.QuietWriteFailure
+import com.fastmask.core.runSuspendCatching
 import com.fastmask.domain.analytics.MonetizationAnalytics
 import com.fastmask.domain.analytics.MonetizationEvent
 import com.fastmask.domain.crash.CrashReportingSetting
@@ -18,16 +19,19 @@ import com.fastmask.domain.model.ThemeMode
 import com.fastmask.domain.model.WatchInterval
 import com.fastmask.domain.repository.AccentSetting
 import com.fastmask.domain.repository.AppLockSetting
+import com.fastmask.domain.repository.ClearRecentSearchesResult
 import com.fastmask.domain.repository.ConfirmDisableSetting
 import com.fastmask.domain.repository.DefaultPrefixSetting
 import com.fastmask.domain.repository.ExportOutcome
 import com.fastmask.domain.repository.LanguageSetting
 import com.fastmask.domain.repository.MaskExporter
 import com.fastmask.domain.repository.MaskedEmailRepository
+import com.fastmask.domain.repository.NoOpRecentSearchesRepository
 import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.NotificationStatus
 import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.ProRepository
+import com.fastmask.domain.repository.RecentSearchesRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SettingsBackupRepository
 import com.fastmask.domain.repository.SwipeActionSetting
@@ -78,6 +82,7 @@ class SettingsViewModel @Inject constructor(
     private val watchedMasksRepository: WatchedMasksRepository,
     private val watchedMaskSyncScheduler: WatchedMaskSyncScheduler,
     settingsBackupRepository: SettingsBackupRepository,
+    private val recentSearchesRepository: RecentSearchesRepository = NoOpRecentSearchesRepository,
 ) : ViewModel() {
 
     private data class SettingsLocalState(
@@ -124,7 +129,7 @@ class SettingsViewModel @Inject constructor(
         val rowActions: Triple<RowTapAction, SwipeAction, SwipeAction>,
         val confirmBeforeDisable: Boolean?,
         val watchState: Pair<WatchInterval, Int>,
-        val defaultPrefix: String,
+        val searchState: Pair<String, Boolean>,
     )
 
     private val rowActionsFlow = combine(
@@ -139,7 +144,7 @@ class SettingsViewModel @Inject constructor(
         rowActionsFlow,
         confirmDisableSetting.confirmBeforeDisable.map<Boolean, Boolean?> { it }.onStart { emit(null) },
         combine(watchSettings.checkInterval.onStart { emit(WatchInterval.DEFAULT) }, watchedMasksRepository.watchedIds.map { it.size }.onStart { emit(0) }, ::Pair),
-        defaultPrefixSetting.defaultPrefix.onStart { emit("") },
+        combine(defaultPrefixSetting.defaultPrefix.onStart { emit("") }, recentSearchesRepository.recentSearches.map { it.isNotEmpty() }.onStart { emit(false) }, ::Pair),
         ::InteractionsSnapshot,
     )
 
@@ -158,7 +163,7 @@ class SettingsViewModel @Inject constructor(
             themeMode = prefs.appearance.second,
             appLockEnabled = prefs.appLockEnabled,
             appLockTimeout = interactions.appLockTimeout,
-            defaultPrefix = interactions.defaultPrefix,
+            defaultPrefix = interactions.searchState.first,
             widgetShowAddresses = prefs.widgetShowAddresses,
             rowTapAction = interactions.rowActions.first,
             swipeStartToEnd = interactions.rowActions.second,
@@ -167,6 +172,7 @@ class SettingsViewModel @Inject constructor(
             watchInterval = interactions.watchState.first,
             watchedCount = interactions.watchState.second,
             crashReportingEnabled = prefs.crashReportingEnabled,
+            hasRecentSearches = interactions.searchState.second,
             notificationStatus = local.notificationStatus,
             selectedLanguage = prefs.selectedLanguage,
             showExportConfirmation = local.showExportConfirmation,
@@ -197,6 +203,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsAction.ToggleAppLock -> onAppLockToggled(action.enabled)
             is SettingsAction.SelectAppLockTimeout -> writeSetting { appLockSetting.setAppLockTimeout(action.timeout) }
             is SettingsAction.ToggleCrashReporting -> writeSetting { crashReportingSetting.setEnabled(action.enabled) }
+            SettingsAction.ClearSearchHistory -> onClearSearchHistory()
             SettingsAction.RequestExport -> onExportClick()
             SettingsAction.ConfirmExport -> onExportConfirmed()
             SettingsAction.DismissExportConfirmation -> onExportConfirmationDismissed()
@@ -217,6 +224,21 @@ class SettingsViewModel @Inject constructor(
             SettingsAction.NotificationPermissionLaunched -> writeSetting { notificationPromptSetting.setNotificationPromptShown(true) }
             SettingsAction.NotificationPermissionResult -> refreshNotifications()
             else -> Unit // handled by backupCoordinator or SettingsScreen
+        }
+    }
+
+    private fun onClearSearchHistory() {
+        val generation = sessionRepository.accountGeneration
+        viewModelScope.launch {
+            val result = runSuspendCatching { recentSearchesRepository.clear(expectedGeneration = generation) }
+                .getOrDefault(ClearRecentSearchesResult.FAILED)
+            when (result) {
+                ClearRecentSearchesResult.CLEARED -> _events.send(SettingsEvent.ShowSnackbar(R.string.settings_clear_search_history_done))
+                ClearRecentSearchesResult.FAILED -> _events.send(
+                    SettingsEvent.ShowSnackbar(R.string.settings_clear_search_history_failed, SettingsAction.ClearSearchHistory),
+                )
+                ClearRecentSearchesResult.STALE -> Unit
+            }
         }
     }
 
@@ -282,20 +304,12 @@ class SettingsViewModel @Inject constructor(
                 return@launch
             }
             val action = when (
-                resolveNotificationPermissionAction(
-                    status = status,
-                    notificationPromptSetting = notificationPromptSetting,
-                    shouldShowRationale = shouldShowRationale,
-                )
+                resolveNotificationPermissionAction(status, notificationPromptSetting, shouldShowRationale)
             ) {
-                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION ->
-                    NotificationRationaleAction.REQUEST_PERMISSION
-                QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS ->
-                    NotificationRationaleAction.OPEN_SETTINGS
+                QuickMaskPolicy.SettingsNotificationAction.REQUEST_PERMISSION -> NotificationRationaleAction.REQUEST_PERMISSION
+                QuickMaskPolicy.SettingsNotificationAction.OPEN_SETTINGS -> NotificationRationaleAction.OPEN_SETTINGS
             }
-            _localState.update {
-                it.copy(pendingNotificationRationale = action)
-            }
+            _localState.update { it.copy(pendingNotificationRationale = action) }
         }
     }
 
@@ -311,12 +325,11 @@ class SettingsViewModel @Inject constructor(
         val action = _localState.value.pendingNotificationRationale ?: return
         _localState.update { it.copy(pendingNotificationRationale = null) }
         viewModelScope.launch {
-            when (action) {
-                NotificationRationaleAction.REQUEST_PERMISSION ->
-                    _events.send(SettingsEvent.RequestNotificationPermission)
-                NotificationRationaleAction.OPEN_SETTINGS ->
-                    _events.send(SettingsEvent.OpenNotificationSettings)
+            val event = when (action) {
+                NotificationRationaleAction.REQUEST_PERMISSION -> SettingsEvent.RequestNotificationPermission
+                NotificationRationaleAction.OPEN_SETTINGS -> SettingsEvent.OpenNotificationSettings
             }
+            _events.send(event)
         }
     }
 
@@ -364,28 +377,19 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun onExportConfirmationDismissed() = _localState.update { it.copy(showExportConfirmation = false) }
-
     private fun onExportConfirmed() {
         if (!_localState.value.showExportConfirmation) return
         _localState.update { it.copy(showExportConfirmation = false) }
-
-        // Entitlement can change while the confirmation dialog is open. Do not
-        // let a stale Pro snapshot bypass the same gate as the original tap.
-        if (!hasPro(ProFeature.EXPORT)) return
-
-        if (_localState.value.exportInFlight) return
+        // Entitlement can change while the confirmation dialog is open.
+        if (!hasPro(ProFeature.EXPORT) || _localState.value.exportInFlight) return
         _localState.update { it.copy(exportInFlight = true) }
         viewModelScope.launch {
-            // finally: a throw or cancellation inside export must not leave the row spinning for good.
             try {
-                val outcome = maskExporter.export { maskedEmailRepository.getMaskedEmails() }
-                when (outcome) {
+                when (val outcome = maskExporter.export { maskedEmailRepository.getMaskedEmails() }) {
                     is ExportOutcome.Written -> _events.send(SettingsEvent.ShareCsv(outcome.file))
                     ExportOutcome.WriteFailed -> _events.send(SettingsEvent.ExportFailed(R.string.settings_export_failed_write))
                     ExportOutcome.Cancelled -> Unit // signed out meanwhile: no share sheet, no error
-                    is ExportOutcome.FetchFailed -> _events.send(
-                        SettingsEvent.ExportFailed(UiErrors.messageRes(outcome.error, R.string.settings_export_failed)),
-                    )
+                    is ExportOutcome.FetchFailed -> _events.send(SettingsEvent.ExportFailed(UiErrors.messageRes(outcome.error, R.string.settings_export_failed)))
                 }
             } finally {
                 _localState.update { it.copy(exportInFlight = false) }

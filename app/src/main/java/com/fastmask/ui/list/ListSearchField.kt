@@ -2,6 +2,7 @@ package com.fastmask.ui.list
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
@@ -59,11 +60,18 @@ internal fun SearchField(
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
+    onSearchSubmit: () -> Unit = {},
+    onFocusChanged: (Boolean) -> Unit = {},
 ) {
     val haptic = LocalHapticFeedback.current
     val focusManager = LocalFocusManager.current
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
+    val currentOnSearchSubmit by rememberUpdatedState(onSearchSubmit)
+    val currentOnFocusChanged by rememberUpdatedState(onFocusChanged)
+    LaunchedEffect(focused) {
+        currentOnFocusChanged(focused)
+    }
     val corner by animateDpAsState(
         targetValue = if (focused) 16.dp else 28.dp,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
@@ -116,13 +124,28 @@ internal fun SearchField(
             .heightIn(min = 56.dp)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .then(
+                if (focused) {
+                    Modifier.border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                        shape = shape,
+                    )
+                } else {
+                    Modifier
+                },
+            )
             .padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = Icons.Filled.Search,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = if (focused) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
         )
         Spacer(Modifier.width(12.dp))
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -136,7 +159,10 @@ internal fun SearchField(
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                onKeyboardAction = { focusManager.clearFocus() },
+                onKeyboardAction = {
+                    currentOnSearchSubmit()
+                    focusManager.clearFocus()
+                },
                 // Visual-only placeholder gives TalkBack nothing to announce for
                 // this field — label it explicitly.
                 modifier = Modifier

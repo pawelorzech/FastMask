@@ -188,6 +188,7 @@ fun MaskedEmailListScreen(
         onNavigateToDetail = onNavigateToDetail,
         inPane = inPane,
         onPresentMask = { binding -> presentedMask = binding },
+        renderedAppliedSearchQuery = effectiveUiState.appliedSearchQuery,
     )
     LaunchedEffect(pendingHygieneAudit, uiStateMatchesAccount) {
         if (pendingHygieneAudit && uiStateMatchesAccount) {
@@ -197,6 +198,10 @@ fun MaskedEmailListScreen(
     }
 
     val onSearchQueryChange = remember(viewModel) { viewModel::onSearchQueryChange }
+    val onSearchSubmit = remember(viewModel) { { viewModel.recordRecentSearch() } }
+    val onSelectRecentSearch = remember(viewModel) { viewModel::selectRecentSearch }
+    val onRemoveRecentSearch = remember(viewModel) { viewModel::removeRecentSearch }
+    val onClearRecentSearches = remember(viewModel) { viewModel::clearRecentSearches }
     val onClearSearch = remember(viewModel) { { viewModel.onSearchQueryChange("") } }
     val onFilterSelect = remember(viewModel, haptic) {
         { filter: EmailFilter ->
@@ -318,6 +323,10 @@ fun MaskedEmailListScreen(
             ),
             queryActions = ListQueryActions(
                 onSearchQueryChange = onSearchQueryChange,
+                onSearchSubmit = onSearchSubmit,
+                onSelectRecentSearch = onSelectRecentSearch,
+                onRemoveRecentSearch = onRemoveRecentSearch,
+                onClearRecentSearches = onClearRecentSearches,
                 onFilterSelect = onFilterSelect,
                 onSortFieldSelect = onSortFieldSelect,
                 onSortDirectionSelect = onSortDirectionSelect,
@@ -561,6 +570,7 @@ internal fun rememberAccountBoundListCallbacks(
     onNavigateToDetail: (String) -> Unit,
     inPane: Boolean,
     onPresentMask: (PresentedMaskBinding) -> Unit,
+    renderedAppliedSearchQuery: String = "",
 ): AccountBoundListCallbacks {
     // Capture immutable render-time binding values (not delegated Compose State) so stale
     // callbacks invoked after an account switch cannot read the new account's generation/session.
@@ -579,17 +589,32 @@ internal fun rememberAccountBoundListCallbacks(
                 viewModel.uiState.value.accountGeneration == renderedBinding.accountGeneration
         }
     }
-    val onRowOpen = remember(canDispatchAccountAction) {
+    val recordMatchedSearch = remember(viewModel, renderedBinding, renderedAppliedSearchQuery) {
+        { email: MaskedEmail ->
+            if (renderedAppliedSearchQuery.isNotBlank() && email.matchesQuery(renderedAppliedSearchQuery)) {
+                viewModel.recordRecentSearch(
+                    query = renderedAppliedSearchQuery,
+                    expectedGeneration = renderedBinding.accountGeneration,
+                )
+            }
+        }
+    }
+    val onRowOpen = remember(canDispatchAccountAction, recordMatchedSearch) {
         { email: MaskedEmail ->
             if (canDispatchAccountAction()) {
+                recordMatchedSearch(email)
                 currentOnNavigateToDetail(email.id)
             }
         }
     }
-    val onRowCopy = remember(canDispatchAccountAction, snackbarCoordinator) {
+    val onRowCopy = remember(canDispatchAccountAction, snackbarCoordinator, recordMatchedSearch) {
         { email: MaskedEmail ->
             if (canDispatchAccountAction()) {
-                snackbarCoordinator.onRowCopy(email)
+                val copied = snackbarCoordinator.onRowCopy(email)
+                if (copied) {
+                    recordMatchedSearch(email)
+                }
+                copied
             } else {
                 false
             }
@@ -743,11 +768,11 @@ internal fun rememberAccountBoundListCallbacks(
             }
         }
     }
-    val onOpenHygieneMask = remember(viewModel, canDispatchAccountAction, onRowOpen) {
+    val onOpenHygieneMask = remember(viewModel, canDispatchAccountAction) {
         { email: MaskedEmail ->
             if (canDispatchAccountAction()) {
                 viewModel.openMaskFromHygiene(inPane = currentInPane)
-                onRowOpen(email)
+                currentOnNavigateToDetail(email.id)
             }
         }
     }

@@ -8,6 +8,7 @@ import com.fastmask.data.local.SettingsDataStore
 import com.fastmask.data.local.SystemNotificationStatusProvider
 import com.fastmask.data.repository.MaskedEmailRepositoryDispatcher
 import com.fastmask.data.repository.PinnedMasksRepositoryImpl
+import com.fastmask.data.repository.RecentSearchesRepositoryImpl
 import com.fastmask.data.repository.WatchedMasksRepositoryImpl
 import com.fastmask.data.session.SessionRepositoryImpl
 import com.fastmask.domain.repository.AccentSetting
@@ -22,6 +23,7 @@ import com.fastmask.domain.repository.NotificationPromptSetting
 import com.fastmask.domain.repository.NotificationStatusProvider
 import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.QuickMaskNotificationCleaner
+import com.fastmask.domain.repository.RecentSearchesRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.SettingsBackupRepository
 import com.fastmask.domain.repository.SwipeActionSetting
@@ -94,6 +96,9 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindPinnedMasksRepository(impl: PinnedMasksRepositoryImpl): PinnedMasksRepository
+
+    @Binds
+    abstract fun bindRecentSearchesRepository(impl: RecentSearchesRepositoryImpl): RecentSearchesRepository
 
     @Binds
     abstract fun bindWatchedMasksRepository(impl: WatchedMasksRepositoryImpl): WatchedMasksRepository

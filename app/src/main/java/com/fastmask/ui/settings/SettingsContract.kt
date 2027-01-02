@@ -61,6 +61,7 @@ data class SettingsUiState(
     val watchInterval: WatchInterval = WatchInterval.DEFAULT,
     val watchedCount: Int = 0,
     val crashReportingEnabled: Boolean? = null,
+    val hasRecentSearches: Boolean = false,
     val notificationStatus: SettingsNotificationStatus = SettingsNotificationStatus.ALL_ON,
     val selectedLanguage: Language? = null,
     val showExportConfirmation: Boolean = false,
@@ -89,6 +90,7 @@ sealed interface SettingsAction {
     data class ToggleAppLock(val enabled: Boolean) : SettingsAction
     data class SelectAppLockTimeout(val timeout: AppLockTimeout) : SettingsAction
     data class ToggleCrashReporting(val enabled: Boolean) : SettingsAction
+    data object ClearSearchHistory : SettingsAction
     data object RequestExport : SettingsAction
     data object ConfirmExport : SettingsAction
     data object DismissExportConfirmation : SettingsAction
@@ -145,5 +147,8 @@ sealed class SettingsEvent {
     data object OpenNotificationSettings : SettingsEvent()
     data class LaunchCreateBackupFile(val suggestedFileName: String) : SettingsEvent()
     data object LaunchOpenBackupFile : SettingsEvent()
-    data class ShowSnackbar(@param:StringRes val messageRes: Int) : SettingsEvent()
+    data class ShowSnackbar(
+        @param:StringRes val messageRes: Int,
+        val retryAction: SettingsAction? = null,
+    ) : SettingsEvent()
 }
