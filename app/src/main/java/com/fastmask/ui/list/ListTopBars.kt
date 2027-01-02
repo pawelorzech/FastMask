@@ -1,14 +1,6 @@
 package com.fastmask.ui.list
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
@@ -40,13 +32,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.fastmask.R
 import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.accessibility.screenHeading
 import com.fastmask.ui.adaptive.ActionTooltip
+import com.fastmask.ui.components.expressive.rememberExpressiveTransitionMotion
 
 @Composable
 internal fun ListTopBar(
@@ -59,25 +50,12 @@ internal fun ListTopBar(
     onOpenSortSheet: () -> Unit,
     onNavigateToSettings: () -> Unit,
 ) {
-    val motion = MaterialTheme.motionScheme
-    val enterEffects = motion.defaultEffectsSpec<Float>()
-    val exitEffects = motion.fastEffectsSpec<Float>()
-    val enterSpatial = motion.defaultSpatialSpec<IntOffset>()
-    val exitSpatial = motion.fastSpatialSpec<IntOffset>()
-    val sizeSpec = motion.defaultSpatialSpec<IntSize>()
+    val transitionMotion = rememberExpressiveTransitionMotion()
 
     AnimatedContent(
         targetState = uiState.isSelectionMode,
         transitionSpec = {
-            val enter = fadeIn(enterEffects) + slideInVertically(enterSpatial) { height ->
-                if (targetState) -height / 4 else height / 4
-            }
-            val exit = fadeOut(exitEffects) + slideOutVertically(exitSpatial) { height ->
-                if (targetState) height / 4 else -height / 4
-            }
-            (enter togetherWith exit).using(
-                SizeTransform(clip = false) { _, _ -> sizeSpec },
-            )
+            transitionMotion.verticalBarSwitchTransform(enterFromTop = targetState)
         },
         label = "listTopBar",
     ) { isSelectionMode ->
@@ -174,7 +152,7 @@ private fun NormalListTopBar(
 ) {
     val totalCount = uiState.emails.size
     val activeCount = uiState.activeCount
-    val motion = MaterialTheme.motionScheme
+    val transitionMotion = rememberExpressiveTransitionMotion()
     val barTitle: @Composable () -> Unit = {
         Text(
             text = stringResource(R.string.email_list_title),
@@ -201,10 +179,6 @@ private fun NormalListTopBar(
     val barActions: @Composable RowScope.() -> Unit = {
         val randomLabel = stringResource(R.string.list_random_mask)
         val workingDescription = stringResource(R.string.state_working)
-        val randomFadeIn = motion.fastEffectsSpec<Float>()
-        val randomScaleIn = motion.fastSpatialSpec<Float>()
-        val randomFadeOut = motion.fastEffectsSpec<Float>()
-        val randomScaleOut = motion.fastSpatialSpec<Float>()
         ActionTooltip(label = randomLabel) {
             IconButton(
                 onClick = onRandomMask,
@@ -221,8 +195,11 @@ private fun NormalListTopBar(
                 AnimatedContent(
                     targetState = uiState.isCreatingRandom,
                     transitionSpec = {
-                        (fadeIn(randomFadeIn) + scaleIn(randomScaleIn, initialScale = 0.9f)) togetherWith
-                            (fadeOut(randomFadeOut) + scaleOut(randomScaleOut, targetScale = 0.9f))
+                        transitionMotion.scaleFadeTransform(
+                            initialScale = 0.9f,
+                            targetScale = 0.9f,
+                            fastEnter = true,
+                        )
                     },
                     label = "randomMaskActionIcon",
                 ) { loading ->

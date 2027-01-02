@@ -2342,6 +2342,55 @@ class MaskedEmailRepositoryImplTest {
         assertEquals(BatchMutationResult(emptySet(), emptySet()), archiveResult.getOrThrow())
         assertEquals(BatchMutationResult(emptySet(), emptySet()), destroyResult.getOrThrow())
     }
+
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test
+    fun `dispatcher forwards and session-filters typed cachedSnapshotUpdateEvents`() = runTest {
+        val typedUpdates = kotlinx.coroutines.flow.MutableSharedFlow<com.fastmask.domain.repository.CachedSnapshotUpdate>(
+            extraBufferCapacity = 4,
+        )
+        every { cache.snapshotUpdateEvents } returns typedUpdates
+        val demoRepo = DemoMaskedEmailRepositoryImpl()
+        val realRepo = MaskedEmailRepositoryImpl(
+            jmapApi = jmapApi,
+            tokenStorage = tokenStorage,
+            cache = cache,
+            ioDispatcher = UnconfinedTestDispatcher(testScheduler),
+            appScope = appScope,
+            reviewTrigger = reviewTrigger,
+            sessionRepository = sessionRepository,
+        )
+        val dispatcher = MaskedEmailRepositoryDispatcher(
+            realRepo = realRepo,
+            demoRepo = demoRepo,
+            sessionRepository = sessionRepository,
+        )
+
+        val received = mutableListOf<com.fastmask.domain.repository.CachedSnapshotUpdate>()
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            dispatcher.cachedSnapshotUpdateEvents.collect { received += it }
+        }
+        try {
+            assertTrue(typedUpdates.tryEmit(com.fastmask.domain.repository.CachedSnapshotUpdate.FRESHNESS))
+            assertTrue(typedUpdates.tryEmit(com.fastmask.domain.repository.CachedSnapshotUpdate.CONTENT))
+            assertEquals(
+                listOf(
+                    com.fastmask.domain.repository.CachedSnapshotUpdate.FRESHNESS,
+                    com.fastmask.domain.repository.CachedSnapshotUpdate.CONTENT,
+                ),
+                received,
+            )
+
+            // Switching to Demo or SignedOut filters out real cache events.
+            sessionRepository.enterDemo()
+            assertTrue(typedUpdates.tryEmit(com.fastmask.domain.repository.CachedSnapshotUpdate.CONTENT))
+            sessionRepository.signOut()
+            assertTrue(typedUpdates.tryEmit(com.fastmask.domain.repository.CachedSnapshotUpdate.FRESHNESS))
+            assertEquals(2, received.size)
+        } finally {
+            collector.cancel()
+        }
+    }
 }
 
 private typealias FetchMasksWithState = suspend (CachedSnapshotState?) -> Result<SyncedMasks>

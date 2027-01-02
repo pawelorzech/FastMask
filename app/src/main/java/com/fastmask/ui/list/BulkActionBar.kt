@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ButtonGroupScope
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -38,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -167,209 +169,111 @@ internal fun BulkActionBar(
                     },
                     horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                 ) {
-                if (canPin || !canUnpin) {
-                    customItem(
-                        buttonGroupContent = {
-                            val source = remember { MutableInteractionSource() }
-                            TextButton(
-                                onClick = onPin,
-                                enabled = pinEnabled,
-                                interactionSource = source,
-                                contentPadding = buttonContentPadding,
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .animateWidth(source),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.PushPin,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(pinText, maxLines = 1, softWrap = false)
-                            }
-                        },
-                        menuContent = { state ->
-                            DropdownMenuItem(
-                                text = { Text(pinText) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Filled.PushPin,
-                                        contentDescription = null,
-                                    )
-                                },
-                                enabled = pinEnabled,
-                                onClick = {
-                                    state.dismiss()
-                                    onPin()
-                                },
-                            )
-                        },
+                    if (canPin || !canUnpin) {
+                        bulkActionItem(
+                            label = pinText,
+                            icon = Icons.Filled.PushPin,
+                            enabled = pinEnabled,
+                            onClick = onPin,
+                            contentPadding = buttonContentPadding,
+                        )
+                    }
+                    if (canUnpin) {
+                        bulkActionItem(
+                            label = unpinText,
+                            icon = Icons.Outlined.PushPin,
+                            enabled = unpinEnabled,
+                            onClick = onUnpin,
+                            contentPadding = buttonContentPadding,
+                        )
+                    }
+                    bulkActionItem(
+                        label = enableText,
+                        icon = Icons.Filled.CheckCircle,
+                        enabled = enableEnabled,
+                        onClick = onEnable,
+                        contentPadding = buttonContentPadding,
                     )
-                }
-                if (canUnpin) {
-                    customItem(
-                        buttonGroupContent = {
-                            val source = remember { MutableInteractionSource() }
-                            TextButton(
-                                onClick = onUnpin,
-                                enabled = unpinEnabled,
-                                interactionSource = source,
-                                contentPadding = buttonContentPadding,
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .animateWidth(source),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.PushPin,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                                Spacer(Modifier.width(6.dp))
-                                Text(unpinText, maxLines = 1, softWrap = false)
-                            }
-                        },
-                        menuContent = { state ->
-                            DropdownMenuItem(
-                                text = { Text(unpinText) },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.PushPin,
-                                        contentDescription = null,
-                                    )
-                                },
-                                enabled = unpinEnabled,
-                                onClick = {
-                                    state.dismiss()
-                                    onUnpin()
-                                },
-                            )
-                        },
+                    bulkActionItem(
+                        label = disableText,
+                        icon = Icons.Filled.Block,
+                        enabled = disableEnabled,
+                        onClick = onDisable,
+                        contentPadding = buttonContentPadding,
                     )
-                }
-                customItem(
-                    buttonGroupContent = {
-                        val source = remember { MutableInteractionSource() }
-                        TextButton(
-                            onClick = onEnable,
-                            enabled = enableEnabled,
-                            interactionSource = source,
-                            contentPadding = buttonContentPadding,
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .animateWidth(source),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.CheckCircle,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(enableText, maxLines = 1, softWrap = false)
-                        }
-                    },
-                    menuContent = { state ->
-                        DropdownMenuItem(
-                            text = { Text(enableText) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.CheckCircle,
-                                    contentDescription = null,
-                                )
-                            },
-                            enabled = enableEnabled,
-                            onClick = {
-                                state.dismiss()
-                                onEnable()
-                            },
-                        )
-                    },
-                )
-                customItem(
-                    buttonGroupContent = {
-                        val source = remember { MutableInteractionSource() }
-                        TextButton(
-                            onClick = onDisable,
-                            enabled = disableEnabled,
-                            interactionSource = source,
-                            contentPadding = buttonContentPadding,
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .animateWidth(source),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Block,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(disableText, maxLines = 1, softWrap = false)
-                        }
-                    },
-                    menuContent = { state ->
-                        DropdownMenuItem(
-                            text = { Text(disableText) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.Block,
-                                    contentDescription = null,
-                                )
-                            },
-                            enabled = disableEnabled,
-                            onClick = {
-                                state.dismiss()
-                                onDisable()
-                            },
-                        )
-                    },
-                )
-                customItem(
-                    buttonGroupContent = {
-                        val source = remember { MutableInteractionSource() }
-                        TextButton(
-                            onClick = onArchive,
-                            enabled = archiveEnabled,
-                            interactionSource = source,
-                            contentPadding = buttonContentPadding,
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error,
-                            ),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .animateWidth(source),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Archive,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(archiveText, maxLines = 1, softWrap = false)
-                        }
-                    },
-                    menuContent = { state ->
-                        DropdownMenuItem(
-                            text = { Text(archiveText) },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Filled.Archive,
-                                    contentDescription = null,
-                                )
-                            },
-                            colors = MenuDefaults.itemColors(
-                                textColor = MaterialTheme.colorScheme.error,
-                                leadingIconColor = MaterialTheme.colorScheme.error,
-                            ),
-                            enabled = archiveEnabled,
-                            onClick = {
-                                state.dismiss()
-                                onArchive()
-                            },
-                        )
-                    },
-                )
+                    bulkActionItem(
+                        label = archiveText,
+                        icon = Icons.Filled.Archive,
+                        enabled = archiveEnabled,
+                        onClick = onArchive,
+                        contentPadding = buttonContentPadding,
+                        destructive = true,
+                    )
                 }
             }
         }
     }
+}
+
+private fun ButtonGroupScope.bulkActionItem(
+    label: String,
+    icon: ImageVector,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    contentPadding: PaddingValues,
+    destructive: Boolean = false,
+) {
+    customItem(
+        buttonGroupContent = {
+            val source = remember { MutableInteractionSource() }
+            TextButton(
+                onClick = onClick,
+                enabled = enabled,
+                interactionSource = source,
+                contentPadding = contentPadding,
+                colors = if (destructive) {
+                    ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    )
+                } else {
+                    ButtonDefaults.textButtonColors()
+                },
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .animateWidth(source),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(label, maxLines = 1, softWrap = false)
+            }
+        },
+        menuContent = { state ->
+            DropdownMenuItem(
+                text = { Text(label) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                    )
+                },
+                colors = if (destructive) {
+                    MenuDefaults.itemColors(
+                        textColor = MaterialTheme.colorScheme.error,
+                        leadingIconColor = MaterialTheme.colorScheme.error,
+                    )
+                } else {
+                    MenuDefaults.itemColors()
+                },
+                enabled = enabled,
+                onClick = {
+                    state.dismiss()
+                    onClick()
+                },
+            )
+        },
+    )
 }

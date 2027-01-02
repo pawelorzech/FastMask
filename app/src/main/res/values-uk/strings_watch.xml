@@ -31,4 +31,5 @@
     <string name="watch_detail_channel_muted_caption">Сповіщення відстеження призупинено · Канал вимкнено · Натисніть, щоб увімкнути</string>
     <string name="watch_detail_demo_caption">Для сповіщень відстеження потрібен обліковий запис Fastmail</string>
     <string name="settings_watch_alerts_demo">Потрібен обліковий запис Fastmail</string>
+    <string name="settings_watch_empty_hint">Відкрийте будь-яку маску й торкніться «Відстежувати», щоб отримувати сповіщення про нові листи.</string>
 </resources>

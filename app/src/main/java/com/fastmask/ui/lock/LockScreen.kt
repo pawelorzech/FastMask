@@ -1,15 +1,12 @@
 package com.fastmask.ui.lock
 
 import com.fastmask.ui.components.expressive.MorphingShape
+import com.fastmask.ui.components.expressive.rememberExpressiveTransitionMotion
 import com.fastmask.ui.components.expressive.rememberMotionReduced
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -95,20 +92,22 @@ internal fun LockContent(
     val idle = remember { listOf(MaterialShapes.Cookie9Sided, MaterialShapes.Cookie6Sided) }
     val success = remember { listOf(MaterialShapes.Burst) }
 
+    val reduced = rememberMotionReduced()
+    val transitionMotion = rememberExpressiveTransitionMotion()
     val motion = MaterialTheme.motionScheme
     val container by animateColorAsState(
         targetValue = if (unlocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
-        animationSpec = motion.defaultEffectsSpec(),
+        animationSpec = if (reduced) snap() else motion.defaultEffectsSpec(),
         label = "lockContainer",
     )
     val content by animateColorAsState(
         targetValue = if (unlocked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
-        animationSpec = motion.defaultEffectsSpec(),
+        animationSpec = if (reduced) snap() else motion.defaultEffectsSpec(),
         label = "lockContent",
     )
     val swell by animateFloatAsState(
-        targetValue = if (promptActive && !unlocked) 1.06f else 1f,
-        animationSpec = motion.slowSpatialSpec(),
+        targetValue = if (!reduced && promptActive && !unlocked) 1.06f else 1f,
+        animationSpec = if (reduced) snap() else motion.slowSpatialSpec(),
         label = "lockSwell",
     )
 
@@ -146,8 +145,10 @@ internal fun LockContent(
             AnimatedContent(
                 targetState = unlocked,
                 transitionSpec = {
-                    (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), initialScale = 0.5f)) togetherWith
-                        (fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), targetScale = 0.5f))
+                    transitionMotion.scaleFadeTransform(
+                        initialScale = 0.5f,
+                        targetScale = 0.5f,
+                    )
                 },
                 label = "lockGlyph",
             ) { done ->

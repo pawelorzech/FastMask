@@ -39,6 +39,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.toShape
 import androidx.compose.material3.MaterialTheme
@@ -93,6 +94,7 @@ import com.fastmask.R
 import com.fastmask.core.platform.copyToClipboard
 import com.fastmask.domain.model.MaskPrefix
 import com.fastmask.domain.model.MaskedEmail
+import com.fastmask.ui.accessibility.politeBusyIndicator
 import com.fastmask.ui.accessibility.politeLiveRegion
 import com.fastmask.ui.adaptive.ActionTooltip
 import kotlinx.coroutines.Job
@@ -314,7 +316,21 @@ internal fun CreateMaskedEmailContent(
                     modifier = Modifier.focusRequester(domainFocus),
                 )
                 AnimatedVisibility(
-                    visible = uiState.duplicateMasks.isNotEmpty(),
+                    visible = uiState.isCheckingDuplicates && uiState.forDomain.isNotBlank(),
+                    enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                        expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                    exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                        shrinkVertically(MaterialTheme.motionScheme.fastSpatialSpec()),
+                ) {
+                    LinearProgressIndicator(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("create_duplicate_loading")
+                            .politeBusyIndicator(stringResource(R.string.state_working)),
+                    )
+                }
+                AnimatedVisibility(
+                    visible = !uiState.isCheckingDuplicates && uiState.duplicateMasks.isNotEmpty(),
                     enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
                         expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
                     exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
@@ -326,8 +342,16 @@ internal fun CreateMaskedEmailContent(
                         DuplicateDomainBanner(
                             topMask = topMask,
                             totalMatches = shownMatches.value.size,
-                            onCopy = { onCopyExistingMask(topMask.email) },
-                            onOpen = { onOpenExistingMask(topMask.id) },
+                            onCopy = {
+                                if (!uiState.isCheckingDuplicates && uiState.duplicateMasks.isNotEmpty()) {
+                                    onCopyExistingMask(topMask.email)
+                                }
+                            },
+                            onOpen = {
+                                if (!uiState.isCheckingDuplicates && uiState.duplicateMasks.isNotEmpty()) {
+                                    onOpenExistingMask(topMask.id)
+                                }
+                            },
                         )
                     }
                 }

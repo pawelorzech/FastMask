@@ -134,4 +134,34 @@ class CreateDuplicateBannerUiTest {
 
         composeRule.onNodeWithTag("duplicate_domain_banner").assertDoesNotExist()
     }
+
+    @Test
+    fun duplicateBannerIsHiddenAndLoadingIndicatorShownWhileCheckingDuplicates() {
+        val stale = mask(id = "m-stale", state = EmailState.ENABLED, forDomain = "https://figma.com")
+            .copy(email = "stale.mask@fastmail.com")
+
+        composeRule.setContent {
+            FastMaskTheme {
+                CreateMaskedEmailContent(
+                    uiState = CreateMaskedEmailUiState(
+                        forDomain = "figma.com",
+                        duplicateMasks = listOf(stale),
+                        isCheckingDuplicates = true,
+                    ),
+                    banner = {},
+                    onClose = {},
+                    onPrefixChange = {},
+                    onDomainChange = {},
+                    onDescriptionChange = {},
+                    onUrlChange = {},
+                    onStateChange = {},
+                    onCreate = {},
+                    onReauthenticate = {},
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("create_duplicate_loading").assertIsDisplayed()
+        composeRule.onNodeWithTag("duplicate_domain_banner").assertDoesNotExist()
+    }
 }

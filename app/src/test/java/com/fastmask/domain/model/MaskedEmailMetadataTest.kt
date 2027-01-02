@@ -73,4 +73,16 @@ class MaskedEmailMetadataTest {
         assertNull(MaskedEmailMetadata.normalizeForDomain("https://user@example.com"))
         assertNull(MaskedEmailMetadata.normalizeForDomain("https://user@example.com/a?x=1|2"))
     }
+
+    @Test
+    fun `canonicalHost extracts lowercase host without www in a single pass`() {
+        assertEquals("example.com", MaskedEmailMetadata.canonicalHost("https://WWW.Example.com:8443/account?q=1|2#frag"))
+        assertEquals("example.com", MaskedEmailMetadata.canonicalHost("http://example.com/path"))
+        assertEquals("xn--kda4b0koi.example", MaskedEmailMetadata.canonicalHost("https://www.żółć.example:8443/path"))
+        assertNull(MaskedEmailMetadata.canonicalHost(null))
+        assertNull(MaskedEmailMetadata.canonicalHost("   "))
+        assertNull(MaskedEmailMetadata.canonicalHost("www."))
+        assertNull(MaskedEmailMetadata.canonicalHost("ftp://example.com"))
+        assertNull(MaskedEmailMetadata.canonicalHost("https://user@example.com"))
+    }
 }

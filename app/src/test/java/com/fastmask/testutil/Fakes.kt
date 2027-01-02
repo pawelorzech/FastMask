@@ -27,6 +27,7 @@ import com.fastmask.domain.repository.ExportOutcome
 import com.fastmask.domain.repository.LanguageSetting
 import com.fastmask.domain.repository.MaskExporter
 import com.fastmask.domain.repository.MaskSortSetting
+import com.fastmask.domain.repository.CachedSnapshotUpdate
 import com.fastmask.domain.repository.MaskedEmailChange
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.NotificationPromptSetting
@@ -45,6 +46,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -99,14 +101,17 @@ class FakeMaskedEmailRepository(
         _changes.tryEmit(change)
     }
 
-    private val _cachedSnapshotUpdates = MutableSharedFlow<Unit>(
-        extraBufferCapacity = 1,
+    private val _cachedSnapshotUpdateEvents = MutableSharedFlow<CachedSnapshotUpdate>(
+        extraBufferCapacity = 16,
         onBufferOverflow = BufferOverflow.DROP_OLDEST,
     )
-    override val cachedSnapshotUpdates: Flow<Unit> = _cachedSnapshotUpdates.asSharedFlow()
+    override val cachedSnapshotUpdateEvents: Flow<CachedSnapshotUpdate> =
+        _cachedSnapshotUpdateEvents.asSharedFlow()
 
-    fun emitCachedSnapshotUpdate() {
-        _cachedSnapshotUpdates.tryEmit(Unit)
+    override val cachedSnapshotUpdates: Flow<Unit> = _cachedSnapshotUpdateEvents.map { }
+
+    fun emitCachedSnapshotUpdate(kind: CachedSnapshotUpdate = CachedSnapshotUpdate.CONTENT) {
+        _cachedSnapshotUpdateEvents.tryEmit(kind)
     }
 
     var beforeCachedRead: (suspend () -> Unit)? = null
@@ -468,16 +473,20 @@ class FakeSessionRepository(
                     nextImpressions >= AccountOnboardingState.MAX_QUICK_ACCESS_FOREGROUND_IMPRESSIONS,
             )
         }
-
-    override suspend fun setWorkflowTipIndex(index: Int, expectedGeneration: Long): Boolean =
-        runIfCurrentAccount(expectedGeneration) {
-            onboarding.value = onboarding.value.copy(tipIndex = index.coerceAtLeast(0))
+    override suspend fun dismissHygieneBanner(
+        flaggedCount: Int,
+        dismissedAtMillis: Long,
+        expectedGeneration: Long,
+    ): Boolean = mutex.withLock {
+        if (_session.value == Session.SIGNED_OUT || _accountGeneration.value != expectedGeneration) {
+            return@withLock false
         }
-
-    override suspend fun dismissWorkflowTips(expectedGeneration: Long): Boolean =
-        runIfCurrentAccount(expectedGeneration) {
-            onboarding.value = onboarding.value.copy(tipsDismissed = true)
-        }
+        onboarding.value = onboarding.value.copy(
+            hygieneBannerDismissedCount = flaggedCount.coerceAtLeast(0),
+            hygieneBannerDismissedAtMillis = dismissedAtMillis,
+        )
+        true
+    }
 }
 
 class FakeAppLockSetting(

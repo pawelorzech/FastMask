@@ -1,6 +1,5 @@
-What's new in 1.24.1
+What's new in 1.25.0
 
-• The Quick Access tip after your first mask stays put when you switch apps
-• See how sharing into FastMask works without leaving the screen
-• Long dialogs scroll and buttons fit with large text
-• Better screen reader support
+• Often start addresses with the same word? Set a default prefix and FastMask will fill it in for you, even in Quick Mask
+• Turn on confirmation in Settings to get a prompt before disabling a mask on its details screen
+• On foldable phones, bottom sheets now stay on one side of the hinge

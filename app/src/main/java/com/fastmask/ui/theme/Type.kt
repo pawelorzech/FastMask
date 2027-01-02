@@ -4,7 +4,6 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontVariation
 import com.fastmask.R
@@ -15,7 +14,6 @@ import androidx.compose.ui.unit.sp
  * catalog (the provider silently fell back to Roboto). One variable file serves every
  * weight; [GoogleSansFlexRounded] turns the ROND axis up for the emphasized styles.
  */
-@OptIn(ExperimentalTextApi::class)
 private fun gsf(weight: FontWeight, round: Float) = Font(
     resId = R.font.google_sans_flex,
     weight = weight,

@@ -10,16 +10,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,12 +25,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PauseCircle
@@ -600,7 +588,7 @@ internal fun MaskedEmailDetailContent(
     )
     val titleLiftOffsetPx = with(LocalDensity.current) { 8.dp.toPx() }
     val titleLiftPx by animateFloatAsState(
-        targetValue = if (titleVisible) 0f else titleLiftOffsetPx,
+        targetValue = if (titleVisible || motion.reducedMotion) 0f else titleLiftOffsetPx,
         animationSpec = motion.defaultSpatial,
         label = "titleLift",
     )
@@ -674,8 +662,8 @@ internal fun MaskedEmailDetailContent(
                     if (email != null) {
                         AnimatedVisibility(
                             visible = isNotDeleted,
-                            enter = fadeIn(motion.defaultEffects) + expandHorizontally(motion.defaultSpatialSize),
-                            exit = fadeOut(motion.fastEffects) + shrinkHorizontally(motion.fastSpatialSize),
+                            enter = motion.horizontalVisibility.enter,
+                            exit = motion.horizontalVisibility.exit,
                         ) {
                             val pinLabel = stringResource(
                                 if (uiState.isPinned) R.string.action_unpin else R.string.action_pin,
@@ -739,24 +727,8 @@ internal fun MaskedEmailDetailContent(
                             DetailOverflowMenu(
                                 expanded = moreActionsExpanded,
                                 onDismissRequest = { moreActionsExpanded = false },
-                                isNotDeleted = isNotDeleted,
-                                isDemo = uiState.isDemo,
-                                canRotate = canRotate,
-                                canWatch = canWatch,
-                                watching = uiState.isWatched && !uiState.isDemo,
                                 onPresent = { presentedEmailId = email.id },
                                 onShare = { onShareEmail(email.email) },
-                                onRotate = onRotateClick,
-                                onToggleWatch = {
-                                    haptic.performHapticFeedback(
-                                        if (uiState.isWatched) {
-                                            HapticFeedbackType.ToggleOff
-                                        } else {
-                                            HapticFeedbackType.ToggleOn
-                                        },
-                                    )
-                                    onToggleWatch()
-                                },
                             )
                         }
                     }
@@ -785,11 +757,7 @@ internal fun MaskedEmailDetailContent(
             AnimatedContent(
                 targetState = loadMode,
                 transitionSpec = {
-                    (fadeIn(motion.defaultEffects) +
-                        slideInVertically(motion.defaultSpatialOffset) { it / 16 } +
-                        scaleIn(motion.defaultSpatial, initialScale = 0.96f)) togetherWith
-                        (fadeOut(motion.fastEffects) +
-                            scaleOut(motion.fastSpatial, targetScale = 0.96f))
+                    motion.transitions.screenSwapTransform()
                 },
                 label = "detailLoadState",
                 modifier = Modifier.fillMaxSize(),
@@ -818,11 +786,24 @@ internal fun MaskedEmailDetailContent(
                             uiState = uiState,
                             email = readyEmail,
                             scrollState = scrollState,
+                            canWatch = canWatch,
+                            canRotate = canRotate,
                             onDescriptionChange = onDescriptionChange,
                             onForDomainChange = onForDomainChange,
                             onUrlChange = onUrlChange,
                             onEnable = onEnable,
                             onDisable = onDisable,
+                            onToggleWatch = {
+                                haptic.performHapticFeedback(
+                                    if (uiState.isWatched) {
+                                        HapticFeedbackType.ToggleOff
+                                    } else {
+                                        HapticFeedbackType.ToggleOn
+                                    },
+                                )
+                                onToggleWatch()
+                            },
+                            onRotateClick = onRotateClick,
                             onOpenWatchSettings = onOpenWatchSettings,
                             onFixWatchNotifications = onFixWatchNotifications,
                             onSaveChanges = onSaveChanges,
@@ -848,15 +829,8 @@ internal fun MaskedEmailDetailContent(
 private fun DetailOverflowMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
-    isNotDeleted: Boolean,
-    isDemo: Boolean,
-    canRotate: Boolean,
-    canWatch: Boolean,
-    watching: Boolean,
     onPresent: () -> Unit,
     onShare: () -> Unit,
-    onRotate: () -> Unit,
-    onToggleWatch: () -> Unit,
 ) {
     DropdownMenu(
         expanded = expanded,
@@ -878,55 +852,6 @@ private fun DetailOverflowMenu(
                 onShare()
             },
         )
-        if (isNotDeleted) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.action_rotate_mask)) },
-                enabled = canRotate,
-                leadingIcon = { Icon(Icons.Filled.Autorenew, contentDescription = null) },
-                onClick = {
-                    onDismissRequest()
-                    if (canRotate) onRotate()
-                },
-            )
-            DropdownMenuItem(
-                text = {
-                    Column {
-                        Text(
-                            stringResource(
-                                if (watching) R.string.action_stop_watching else R.string.action_watch,
-                            ),
-                        )
-                        if (isDemo) {
-                            Text(
-                                text = stringResource(R.string.watch_detail_demo_caption),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                },
-                enabled = canWatch,
-                leadingIcon = {
-                    Icon(
-                        imageVector = if (watching) {
-                            Icons.Filled.Notifications
-                        } else {
-                            Icons.Outlined.Notifications
-                        },
-                        contentDescription = null,
-                        tint = if (watching && canWatch) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            LocalContentColor.current
-                        },
-                    )
-                },
-                onClick = {
-                    onDismissRequest()
-                    if (canWatch) onToggleWatch()
-                },
-            )
-        }
     }
 }
 
@@ -935,11 +860,15 @@ private fun DetailBody(
     uiState: MaskedEmailDetailUiState,
     email: MaskedEmail,
     scrollState: ScrollState,
+    canWatch: Boolean,
+    canRotate: Boolean,
     onDescriptionChange: (String) -> Unit,
     onForDomainChange: (String) -> Unit,
     onUrlChange: (String) -> Unit,
     onEnable: () -> Unit,
     onDisable: () -> Unit,
+    onToggleWatch: () -> Unit,
+    onRotateClick: () -> Unit,
     onOpenWatchSettings: () -> Unit,
     onFixWatchNotifications: () -> Unit,
     onSaveChanges: () -> Unit,
@@ -1012,9 +941,35 @@ private fun DetailBody(
                 onDisable = onDisable,
             )
             AnimatedVisibility(
+                visible = isNotDeleted,
+                enter = motion.verticalVisibility.enter,
+                exit = motion.verticalVisibility.exit,
+            ) {
+                WatchAndRotateActions(
+                    watching = uiState.isWatched && !uiState.isDemo,
+                    canWatch = canWatch,
+                    canRotate = canRotate,
+                    onToggleWatch = onToggleWatch,
+                    onRotate = onRotateClick,
+                )
+            }
+            AnimatedVisibility(
+                visible = isNotDeleted && uiState.isDemo,
+                enter = motion.fastVerticalVisibility.enter,
+                exit = motion.fastVerticalVisibility.exit,
+            ) {
+                Text(
+                    text = stringResource(R.string.watch_detail_demo_caption),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            AnimatedVisibility(
                 visible = isNotDeleted && uiState.isWatched && !uiState.isDemo,
-                enter = fadeIn(motion.fastEffects) + expandVertically(motion.fastSpatialSize),
-                exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+                enter = motion.fastVerticalVisibility.enter,
+                exit = motion.fastVerticalVisibility.exit,
             ) {
                 when {
                     !uiState.canPostWatchAlerts -> {
@@ -1061,8 +1016,8 @@ private fun DetailBody(
         if (uiState.error != null) lastInlineError = uiState.error
         AnimatedVisibility(
             visible = uiState.error != null,
-            enter = fadeIn(motion.defaultEffects) + expandVertically(motion.defaultSpatialSize),
-            exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+            enter = motion.verticalVisibility.enter,
+            exit = motion.verticalVisibility.exit,
         ) {
             lastInlineError?.let { error ->
                 InlineErrorBanner(
@@ -1082,8 +1037,8 @@ private fun DetailBody(
 
         AnimatedVisibility(
             visible = uiState.hasChanges || saving,
-            enter = fadeIn(motion.defaultEffects) + expandVertically(motion.defaultSpatialSize),
-            exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+            enter = motion.verticalVisibility.enter,
+            exit = motion.verticalVisibility.exit,
         ) {
             EditActions(
                 saving = saving,
@@ -1102,8 +1057,8 @@ private fun DetailBody(
 
         AnimatedVisibility(
             visible = isNotDeleted,
-            enter = fadeIn(motion.defaultEffects) + expandVertically(motion.defaultSpatialSize),
-            exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+            enter = motion.verticalVisibility.enter,
+            exit = motion.verticalVisibility.exit,
         ) {
             ArchiveButton(
                 deleting = uiState.isDeleting,
@@ -1118,8 +1073,8 @@ private fun DetailBody(
         val showArchivedWithMailCaption = email.state == EmailState.DELETED && email.lastMessageAt != null
         AnimatedVisibility(
             visible = showDeletePermanently,
-            enter = fadeIn(motion.defaultEffects) + expandVertically(motion.defaultSpatialSize),
-            exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+            enter = motion.verticalVisibility.enter,
+            exit = motion.verticalVisibility.exit,
         ) {
             DeletePermanentlyButton(
                 destroying = uiState.isDestroying,
@@ -1134,8 +1089,8 @@ private fun DetailBody(
         }
         AnimatedVisibility(
             visible = showDeletePermanently && isOffline,
-            enter = fadeIn(motion.fastEffects) + expandVertically(motion.fastSpatialSize),
-            exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+            enter = motion.fastVerticalVisibility.enter,
+            exit = motion.fastVerticalVisibility.exit,
         ) {
             Text(
                 text = stringResource(R.string.email_detail_destroy_offline_caption),
@@ -1151,8 +1106,8 @@ private fun DetailBody(
         }
         AnimatedVisibility(
             visible = showArchivedWithMailCaption,
-            enter = fadeIn(motion.defaultEffects) + expandVertically(motion.defaultSpatialSize),
-            exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+            enter = motion.verticalVisibility.enter,
+            exit = motion.verticalVisibility.exit,
         ) {
             Text(
                 text = stringResource(R.string.email_detail_destroy_archived_has_mail_caption),

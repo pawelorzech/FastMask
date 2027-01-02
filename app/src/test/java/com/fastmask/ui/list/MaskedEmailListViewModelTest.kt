@@ -2986,8 +2986,7 @@ class MaskedEmailListViewModelTest {
 
         // Queue Account A onboarding mutations before they execute on Main.
         viewModel.markQuickAccessPromptShown()
-        viewModel.nextWorkflowTip()
-        viewModel.dismissWorkflowTips()
+        viewModel.recordQuickAccessPromptForegroundImpression()
 
         // Account A signs out (resetting onboarding state) and Account B signs in
         // before Account A's queued coroutines run.
@@ -3003,14 +3002,13 @@ class MaskedEmailListViewModelTest {
         )
 
         // Account B's own mutations succeed.
+        viewModel.recordQuickAccessPromptForegroundImpression()
         viewModel.markQuickAccessPromptShown()
-        viewModel.nextWorkflowTip()
         advanceUntilIdle()
         assertEquals(
             com.fastmask.domain.model.AccountOnboardingState(
                 quickAccessPromptShown = true,
-                tipIndex = 1,
-                tipsDismissed = false,
+                quickAccessPromptImpressions = 1,
             ),
             session.accountOnboarding.value,
         )
@@ -4592,6 +4590,177 @@ class MaskedEmailListViewModelTest {
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.recentSearches.isEmpty())
         assertEquals(listOf(session.accountGeneration), recentRepo.clearGenerations)
+    }
+
+    @Test
+    fun `openHygieneSheet computes report on demand and selects firstNonEmptyBucket instead of locking onto PENDING`() = runTest {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val dup1 = mask("dup-1", state = EmailState.ENABLED, forDomain = "https://shop.example", description = "Shop 1", createdAt = now)
+        val dup2 = mask("dup-2", state = EmailState.ENABLED, forDomain = "http://www.shop.example", description = "Shop 2", createdAt = now)
+        val repo = FakeMaskedEmailRepository(emails = listOf(dup1, dup2))
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            recentSearchesRepository = com.fastmask.testutil.FakeRecentSearchesRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        ).apply {
+            clockMillis = { now.toEpochMilli() }
+        }
+        advanceUntilIdle()
+
+        // While closed, hygiene report has not been computed yet.
+        assertFalse(viewModel.uiState.value.hygieneSheetVisible)
+        assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, viewModel.uiState.value.hygieneReport)
+        org.junit.Assert.assertNull(viewModel.uiState.value.selectedHygieneBucket)
+
+        // Opening the sheet computes the full report and picks DUPLICATE_DOMAINS (the first non-empty bucket).
+        viewModel.openHygieneSheet()
+        advanceUntilIdle()
+
+        assertTrue(viewModel.uiState.value.hygieneSheetVisible)
+        assertEquals(1, viewModel.uiState.value.hygieneReport.duplicateDomains.size)
+        assertEquals(
+            com.fastmask.domain.hygiene.MaskHygieneBucket.DUPLICATE_DOMAINS,
+            viewModel.uiState.value.selectedHygieneBucket,
+        )
+    }
+
+    @Test
+    fun `dismiss change cached data and reopen hygiene sheet with delayed dispatcher hides stale report and blocks bulk actions until fresh report arrives`() = runTest {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val thresholdSeconds = com.fastmask.domain.hygiene.MaskHygieneAnalyzer.DORMANT_THRESHOLD_DAYS * 86_400L
+        val dormantMask = mask(
+            id = "dormant-1",
+            state = EmailState.ENABLED,
+            forDomain = "shop.example",
+            description = "Shop",
+            createdAt = now.minusSeconds(thresholdSeconds + 86_400L),
+            lastMessageAt = null,
+        )
+        val repo = FakeMaskedEmailRepository(emails = listOf(dormantMask))
+        val queuedBlocks = ArrayDeque<Runnable>()
+        var pauseDefaultDispatcher = false
+        val controllableDispatcher = object : kotlinx.coroutines.CoroutineDispatcher() {
+            override fun dispatch(context: kotlin.coroutines.CoroutineContext, block: Runnable) {
+                if (pauseDefaultDispatcher) {
+                    queuedBlocks.addLast(block)
+                } else {
+                    mainDispatcherRule.dispatcher.dispatch(context, block)
+                }
+            }
+        }
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            recentSearchesRepository = com.fastmask.testutil.FakeRecentSearchesRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = controllableDispatcher,
+        ).apply {
+            clockMillis = { now.toEpochMilli() }
+        }
+        advanceUntilIdle()
+
+        // Open hygiene sheet -> dormant-1 is shown.
+        viewModel.openHygieneSheet()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.isHygieneReportLoading)
+        assertEquals(listOf("dormant-1"), viewModel.uiState.value.hygieneReport.dormant.map { it.id })
+
+        // Dismiss -> report is cleared.
+        viewModel.dismissHygieneSheet()
+        advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.hygieneSheetVisible)
+        assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, viewModel.uiState.value.hygieneReport)
+
+        // While hidden, dormant-1 receives recent mail (no longer dormant).
+        val updatedMask = dormantMask.copy(lastMessageAt = now.minusSeconds(30L))
+        repo.emails = listOf(updatedMask)
+        repo.emitChange(com.fastmask.domain.repository.MaskedEmailChange.Upserted(updatedMask))
+        advanceUntilIdle()
+
+        // Reopen with delayed defaultDispatcher: stale dormant recommendation is unavailable,
+        // loading state is active, and bulkDisableMasks is blocked while loading.
+        pauseDefaultDispatcher = true
+        viewModel.openHygieneSheet()
+        runCurrent()
+
+        assertTrue(viewModel.uiState.value.hygieneSheetVisible)
+        assertTrue(viewModel.uiState.value.isHygieneReportLoading)
+        assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, viewModel.uiState.value.hygieneReport)
+        assertTrue(queuedBlocks.isNotEmpty())
+
+        viewModel.bulkDisableMasks(setOf("dormant-1"))
+        runCurrent()
+        assertEquals(EmailState.ENABLED, repo.emails.single().state)
+
+        // Release delayed dispatcher: fresh report has no dormant masks and loading clears.
+        pauseDefaultDispatcher = false
+        while (queuedBlocks.isNotEmpty()) {
+            mainDispatcherRule.dispatcher.dispatch(kotlin.coroutines.EmptyCoroutineContext, queuedBlocks.removeFirst())
+        }
+        advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isHygieneReportLoading)
+        assertTrue(viewModel.uiState.value.hygieneReport.dormant.isEmpty())
+        assertEquals(EmailState.ENABLED, repo.emails.single().state)
+    }
+
+    @Test
+    fun `same-turn dismissHygieneSheet and openHygieneSheet recomputes report without extra data or time emissions`() = runTest {
+        val now = Instant.parse("2026-06-15T12:00:00Z")
+        val thresholdSeconds = com.fastmask.domain.hygiene.MaskHygieneAnalyzer.DORMANT_THRESHOLD_DAYS * 86_400L
+        val dormantMask = mask(
+            id = "dormant-1",
+            state = EmailState.ENABLED,
+            forDomain = "shop.example",
+            description = "Shop",
+            createdAt = now.minusSeconds(thresholdSeconds + 86_400L),
+            lastMessageAt = null,
+        )
+        val repo = FakeMaskedEmailRepository(emails = listOf(dormantMask))
+        val viewModel = MaskedEmailListViewModel(
+            maskedEmailRepository = repo,
+            sessionRepository = FakeSessionRepository(initial = Session.ACCOUNT),
+            maskSortSetting = FakeMaskSortSetting(),
+            pinnedMasksRepository = FakePinnedMasksRepository(),
+            watchedMasksRepository = com.fastmask.testutil.FakeWatchedMasksRepository(),
+            recentSearchesRepository = com.fastmask.testutil.FakeRecentSearchesRepository(),
+            swipeActionSetting = FakeSwipeActionSetting(),
+            savedStateHandle = SavedStateHandle(),
+            defaultDispatcher = mainDispatcherRule.dispatcher,
+        ).apply {
+            clockMillis = { now.toEpochMilli() }
+        }
+        advanceUntilIdle()
+
+        // First open populates the dormant report.
+        viewModel.openHygieneSheet()
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.hygieneSheetVisible)
+        assertFalse(viewModel.uiState.value.isHygieneReportLoading)
+        assertEquals(listOf("dormant-1"), viewModel.uiState.value.hygieneReport.dormant.map { it.id })
+
+        // Close and reopen in the same dispatcher turn without any repository or clock updates.
+        viewModel.dismissHygieneSheet()
+        viewModel.openHygieneSheet()
+        assertTrue(viewModel.uiState.value.hygieneSheetVisible)
+        assertTrue(viewModel.uiState.value.isHygieneReportLoading)
+        assertEquals(com.fastmask.domain.hygiene.MaskHygieneReport.EMPTY, viewModel.uiState.value.hygieneReport)
+
+        // Letting the coroutine run must repopulate the report and clear loading.
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.hygieneSheetVisible)
+        assertFalse(viewModel.uiState.value.isHygieneReportLoading)
+        assertEquals(listOf("dormant-1"), viewModel.uiState.value.hygieneReport.dormant.map { it.id })
     }
 
 }

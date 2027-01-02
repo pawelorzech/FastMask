@@ -31,4 +31,5 @@
     <string name="watch_detail_channel_muted_caption">Alertes de suivi en pause · Canal mis en sourdine · Appuyez pour activer</string>
     <string name="watch_detail_demo_caption">Les alertes de suivi nécessitent un compte Fastmail</string>
     <string name="settings_watch_alerts_demo">Nécessite un compte Fastmail</string>
+    <string name="settings_watch_empty_hint">Ouvrez n\'importe quel masque et appuyez sur Suivre pour être alerté à l\'arrivée d\'un nouvel e-mail.</string>
 </resources>

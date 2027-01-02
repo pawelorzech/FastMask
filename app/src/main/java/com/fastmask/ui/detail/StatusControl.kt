@@ -1,12 +1,6 @@
 package com.fastmask.ui.detail
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.Icons
@@ -44,11 +38,11 @@ internal fun StatusControl(
     AnimatedContent(
         targetState = state == EmailState.DELETED,
         transitionSpec = {
-            (fadeIn(motion.defaultEffects) +
-                scaleIn(motion.defaultSpatial, initialScale = 0.92f)) togetherWith
-                (fadeOut(motion.fastEffects) +
-                    scaleOut(motion.fastSpatial, targetScale = 0.92f)) using
-                SizeTransform(clip = false) { _, _ -> motion.defaultSpatialSize }
+            motion.transitions.scaleFadeTransform(
+                initialScale = 0.92f,
+                targetScale = 0.92f,
+                useExpressiveSizeSpec = true,
+            )
         },
         label = "statusControl",
     ) { archived ->

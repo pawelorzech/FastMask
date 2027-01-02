@@ -3,11 +3,6 @@
 package com.fastmask.ui.workspace
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -74,6 +69,7 @@ import com.fastmask.ui.adaptive.currentFastMaskAdaptiveInfo
 import com.fastmask.ui.adaptive.fastMaskKeyShortcuts
 import com.fastmask.ui.components.DiscardChangesDialog
 import com.fastmask.ui.components.expressive.MorphingShape
+import com.fastmask.ui.components.expressive.rememberExpressiveTransitionMotion
 import com.fastmask.ui.create.CreateMaskedEmailScreen
 import com.fastmask.ui.create.CreateMaskedEmailViewModel
 import com.fastmask.ui.detail.MaskedEmailDetailScreen
@@ -122,6 +118,10 @@ fun MasksWorkspace(
     val focusManager = LocalFocusManager.current
     val searchFocusRequester = remember { FocusRequester() }
     val createVm = createViewModel
+    val isCreatePaneActive = detailPane is WorkspaceDetailPane.Create
+    LaunchedEffect(createVm, isCreatePaneActive) {
+        createVm.setActive(isCreatePaneActive)
+    }
     // Same instance the detail pane uses (same key and owner); read here so a switch to another
     // mask can ask whether the open one holds unsaved edits.
     val detailVm = detailViewModel
@@ -399,7 +399,7 @@ fun MasksWorkspace(
         },
         detailPane = {
             AnimatedPane(Modifier.focusGroup().testTag("pane_masks_detail")) {
-                val motion = MaterialTheme.motionScheme
+                val transitionMotion = rememberExpressiveTransitionMotion()
                 val detailSelection = remember(detailVm) { DetailSelection() }
                 (detailPane as? WorkspaceDetailPane.Detail)?.let { detail ->
                     // Hand the selection to the detail ViewModel once per change, in composition,
@@ -409,13 +409,7 @@ fun MasksWorkspace(
                 AnimatedContent(
                     targetState = detailPane,
                     transitionSpec = {
-                        ContentTransform(
-                            targetContentEnter = fadeIn(motion.defaultEffectsSpec()) +
-                                scaleIn(motion.defaultSpatialSpec(), initialScale = 0.96f),
-                            initialContentExit = fadeOut(motion.fastEffectsSpec()) +
-                                scaleOut(motion.fastSpatialSpec(), targetScale = 0.96f),
-                            sizeTransform = null,
-                        )
+                        transitionMotion.paneSwapTransform(scale = 0.96f)
                     },
                     // One screen instance per pane type: two detail screens alive at once would race for the
                     // same ViewModel events and rotation notice.
