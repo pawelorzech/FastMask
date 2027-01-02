@@ -227,6 +227,10 @@ fun MaskedEmailListScreen(
     val presentableMask = remember(effectiveUiState.filteredEmails, effectiveUiState.emails) {
         effectiveUiState.filteredEmails.firstOrNull() ?: effectiveUiState.emails.firstOrNull()
     }
+    val firstNonDeletedMask = remember(effectiveUiState.filteredEmails, effectiveUiState.emails) {
+        effectiveUiState.filteredEmails.firstOrNull { it.state != EmailState.DELETED }
+            ?: effectiveUiState.emails.firstOrNull { it.state != EmailState.DELETED }
+    }
     val workflowTipCard: @Composable () -> Unit = {
         val reducedMotion = LocalReducedMotion.current
         val motion = MaterialTheme.motionScheme
@@ -259,10 +263,13 @@ fun MaskedEmailListScreen(
                     { currentOnNavigateToSettingsSection(SettingsSectionFocus.APPEARANCE) }
                 }
                 WorkflowTip.HYGIENE_AUDIT -> callbacks.onOpenHygieneSheet
-                WorkflowTip.WATCH_ALERTS -> {
+                WorkflowTip.WATCH_ALERTS -> if (effectiveUiState.watchedCount == 0 && firstNonDeletedMask != null) {
+                    { callbacks.rowActions.onOpen(firstNonDeletedMask) }
+                } else {
                     { currentOnNavigateToSettingsSection(SettingsSectionFocus.WATCH_ALERTS) }
                 }
                 WorkflowTip.QR_PRESENTATION -> presentableMask?.let { mask -> { callbacks.rowActions.onPresent?.invoke(mask) } }
+                WorkflowTip.ROTATE_MASK -> firstNonDeletedMask?.let { mask -> { callbacks.rowActions.onOpen(mask) } }
             }
             WorkflowTipCard(
                 tip = currentTip,

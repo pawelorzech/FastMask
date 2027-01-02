@@ -596,6 +596,47 @@ class CreateMaskedEmailViewModelTest {
     }
 
     @Test
+    fun `freshness-only cache updates do not rebuild host index while content updates refresh duplicateMasks`() = runTest {
+        var cachedReads = 0
+        val repo = FakeMaskedEmailRepository(
+            cached = com.fastmask.domain.model.CachedMasks(
+                masks = emptyList(),
+                cachedAt = java.time.Instant.now(),
+            ),
+        ).apply {
+            beforeCachedRead = { cachedReads++ }
+        }
+
+        val viewModel = vm(repo, forDomain = "https://linear.app")
+        advanceUntilIdle()
+        assertEquals(1, cachedReads)
+        assertTrue(viewModel.uiState.value.duplicateMasks.isEmpty())
+
+        // Freshness-only validation must not re-read cache or rebuild the host index.
+        val linearMask = com.fastmask.testutil.mask(
+            id = "m-linear",
+            state = EmailState.ENABLED,
+            forDomain = "https://www.linear.app",
+        )
+        repo.cached = com.fastmask.domain.model.CachedMasks(
+            masks = listOf(linearMask),
+            cachedAt = java.time.Instant.now(),
+        )
+        repo.emitCachedSnapshotUpdate(com.fastmask.domain.repository.CachedSnapshotUpdate.FRESHNESS)
+        advanceUntilIdle()
+
+        assertEquals(1, cachedReads)
+        assertTrue(viewModel.uiState.value.duplicateMasks.isEmpty())
+
+        // Content change event triggers cache read and updates duplicate mask suggestions.
+        repo.emitCachedSnapshotUpdate(com.fastmask.domain.repository.CachedSnapshotUpdate.CONTENT)
+        advanceUntilIdle()
+
+        assertEquals(2, cachedReads)
+        assertEquals(listOf("m-linear"), viewModel.uiState.value.duplicateMasks.map { it.id })
+    }
+
+    @Test
     fun `account switch while currentSnapshot is blocked during create rejects Account A form without write or event`() = runTest {
         val sessionDelegate = FakeSessionRepository(initial = Session.ACCOUNT).apply {
             accountOwner = "account:a"

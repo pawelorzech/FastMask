@@ -66,4 +66,7 @@
     <string name="list_tip_qr_title">Persönlich teilen</string>
     <string name="list_tip_qr_body">Öffne das Menü einer Maske für einen scanbaren QR-Code oder das NATO-Buchstabieralphabet.</string>
     <string name="list_tip_qr_action">Ausprobieren</string>
+    <string name="list_tip_rotate_title">Kompromittierte Maske rotieren</string>
+    <string name="list_tip_rotate_body">Spam erhalten? Öffne eine Maske und tippe auf Maske rotieren, um eine neue Adresse zu erstellen und deine Notizen zu behalten.</string>
+    <string name="list_tip_rotate_action">Ausprobieren</string>
 </resources>

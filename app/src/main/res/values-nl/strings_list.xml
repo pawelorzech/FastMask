@@ -66,4 +66,7 @@
     <string name="list_tip_qr_title">Deel persoonlijk</string>
     <string name="list_tip_qr_body">Open het menu van een masker om een scanbare QR-code of NAVO-spelalfabet te tonen.</string>
     <string name="list_tip_qr_action">Probeer nu</string>
+    <string name="list_tip_rotate_title">Gecompromitteerd masker roteren</string>
+    <string name="list_tip_rotate_body">Ontvang je spam? Open een masker en tik op Masker roteren om een nieuw adres te maken terwijl je sitenotities behouden blijven.</string>
+    <string name="list_tip_rotate_action">Probeer nu</string>
 </resources>

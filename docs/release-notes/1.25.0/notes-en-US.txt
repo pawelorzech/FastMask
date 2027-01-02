@@ -1,0 +1,5 @@
+What's new in 1.25.0
+
+• Often start addresses with the same word? Set a default prefix and FastMask will fill it in for you, even in Quick Mask
+• Turn on confirmation in Settings to get a prompt before disabling a mask on its details screen
+• On foldable phones, bottom sheets now stay on one side of the hinge

@@ -15,3 +15,39 @@
 /assets/*.css
   ! Cache-Control
   Cache-Control: no-cache
+
+/
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+
+/fastmail-alias-manager-android/
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+
+/fastmail-masked-email-android/
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+
+/pl/
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+
+/pl/fastmail-maski-email-android/
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+
+/ef85ca1822bd38c7b82c2a3892a3e389.txt
+  ! Content-Type
+  Content-Type: text/plain; charset=utf-8
+
+/llms.txt
+  ! Content-Type
+  Content-Type: text/plain; charset=utf-8
+
+/robots.txt
+  ! Content-Type
+  Content-Type: text/plain; charset=utf-8
+
+/sitemap.txt
+  ! Content-Type
+  Content-Type: text/plain; charset=utf-8

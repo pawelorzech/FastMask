@@ -6,6 +6,16 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.25.0] — 2027-01-01
+
+### Added
+- Set a default prefix for new masks, including Quick Mask.
+- Ask for confirmation before disabling a mask from its details screen.
+
+### Changed
+- Bottom sheets stay clear of hinges on foldable phones.
+- Search, filter and sort controls stay out of the way when the list is empty.
+
 ## [1.24.1] — 2026-12-30
 
 ### Changed

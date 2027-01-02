@@ -8,6 +8,7 @@ import com.fastmask.domain.repository.PinnedMasksRepository
 import com.fastmask.domain.repository.SessionRepository
 import com.fastmask.domain.repository.WidgetSetting
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.first
 
@@ -34,14 +35,14 @@ class FastMaskWidgetStateLoader internal constructor(
         maskedEmailRepository: MaskedEmailRepository,
         widgetSetting: WidgetSetting,
         pinnedMasksRepository: PinnedMasksRepository,
-        widgetUpdater: FastMaskWidgetUpdater,
+        widgetUpdater: Provider<FastMaskWidgetUpdater>,
     ) : this(
         appLockSetting = appLockSetting,
         sessionRepository = sessionRepository,
         maskedEmailRepository = maskedEmailRepository,
         widgetSetting = widgetSetting,
         pinnedMasksRepository = pinnedMasksRepository,
-        refreshStatusProvider = widgetUpdater::currentRefreshStatus,
+        refreshStatusProvider = { widgetUpdater.get().currentRefreshStatus() },
     )
 
     internal suspend fun loadState(): FastMaskWidgetState {
