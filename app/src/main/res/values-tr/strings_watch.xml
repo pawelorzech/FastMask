@@ -31,4 +31,5 @@
     <string name="watch_detail_channel_muted_caption">İzleme uyarıları duraklatıldı · Kanal sessize alındı · Etkinleştirmek için dokunun</string>
     <string name="watch_detail_demo_caption">İzleme uyarıları için Fastmail hesabı gerekir</string>
     <string name="settings_watch_alerts_demo">Fastmail hesabı gerekir</string>
+    <string name="settings_watch_empty_hint">Yeni posta geldiğinde uyarı almak için herhangi bir maskeyi açıp İzle\'ye dokun.</string>
 </resources>

@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -51,7 +52,7 @@ internal fun DefaultPrefixDialog(
     val previewAddress = remember(draft, onContainer, onSurfaceVariant, randomText, suffix) {
         buildAnnotatedString {
             if (draft.isEmpty()) {
-                withStyle(SpanStyle(color = onContainer.copy(alpha = 0.55f), fontStyle = FontStyle.Italic)) {
+                withStyle(SpanStyle(color = onSurfaceVariant, fontStyle = FontStyle.Italic)) {
                     append(randomText)
                 }
             } else {
@@ -77,11 +78,13 @@ internal fun DefaultPrefixDialog(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .semantics(mergeDescendants = true) {},
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Text(
-                            text = stringResource(R.string.create_email_preview_label).uppercase(),
+                            text = stringResource(R.string.create_email_preview_label),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -128,7 +131,7 @@ internal fun DefaultPrefixDialog(
             DialogTextButton(
                 text = stringResource(R.string.settings_default_prefix_clear),
                 onClick = { onSave("") },
-                enabled = draft.isNotEmpty() || currentPrefix.isNotEmpty(),
+                enabled = currentPrefix.isNotEmpty(),
             )
             DialogTextButton(
                 text = stringResource(R.string.action_cancel),

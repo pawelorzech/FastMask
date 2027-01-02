@@ -1,13 +1,6 @@
 package com.fastmask.ui.list
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,7 +32,6 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -47,7 +39,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.fastmask.domain.hygiene.MaskHygieneBucket
-import com.fastmask.domain.model.AccountOnboardingState
 import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
@@ -55,9 +46,7 @@ import com.fastmask.quickmask.QuickMaskPostUnlockState
 import com.fastmask.ui.common.isCompactHeight
 import com.fastmask.ui.components.DemoBanner
 import com.fastmask.ui.components.MaskPresentationDialog
-import com.fastmask.ui.components.ShareToFastMaskBottomSheet
 import com.fastmask.ui.routes.SettingsSectionFocus
-import com.fastmask.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -142,7 +131,6 @@ fun MaskedEmailListScreen(
     )
 
     var presentedMask by rememberSaveable { mutableStateOf<PresentedMaskBinding?>(null) }
-    var shareGuidanceSheetVisible by rememberSaveable { mutableStateOf(false) }
     val renderedBinding = RenderedAccountBinding(
         session = session,
         accountGeneration = accountGeneration,
@@ -153,9 +141,6 @@ fun MaskedEmailListScreen(
         val current = presentedMask
         if (current != null && !current.matches(renderedBinding)) {
             presentedMask = null
-        }
-        if (renderedBinding.session != Session.ACCOUNT) {
-            shareGuidanceSheetVisible = false
         }
     }
     val activePresentedEmailId = presentedMask
@@ -218,62 +203,6 @@ fun MaskedEmailListScreen(
             }
         }
     }
-    val showWorkflowTip = shouldShowWorkflowTip(
-        session = session,
-        accountOnboarding = accountOnboarding,
-        isSelectionMode = effectiveUiState.isSelectionMode,
-    )
-    val currentTip = WorkflowTip.at(accountOnboarding.tipIndex)
-    val presentableMask = remember(effectiveUiState.filteredEmails, effectiveUiState.emails) {
-        effectiveUiState.filteredEmails.firstOrNull() ?: effectiveUiState.emails.firstOrNull()
-    }
-    val workflowTipCard: @Composable () -> Unit = {
-        val reducedMotion = LocalReducedMotion.current
-        val motion = MaterialTheme.motionScheme
-        val expandSpatial = motion.defaultSpatialSpec<IntSize>()
-        val shrinkSpatial = motion.fastSpatialSpec<IntSize>()
-        val enterEffects = motion.defaultEffectsSpec<Float>()
-        val exitEffects = motion.fastEffectsSpec<Float>()
-        AnimatedVisibility(
-            visible = showWorkflowTip,
-            enter = if (reducedMotion) {
-                EnterTransition.None
-            } else {
-                expandVertically(expandSpatial) + fadeIn(enterEffects)
-            },
-            exit = if (reducedMotion) {
-                ExitTransition.None
-            } else {
-                shrinkVertically(shrinkSpatial) + fadeOut(exitEffects)
-            },
-            label = "workflowTipVisibility",
-        ) {
-            val tipAction: (() -> Unit)? = when (currentTip) {
-                WorkflowTip.QUICK_ACCESS -> {
-                    { currentOnNavigateToSettingsSection(SettingsSectionFocus.QUICK_ACCESS) }
-                }
-                WorkflowTip.SHARE_TO_FASTMASK -> {
-                    { shareGuidanceSheetVisible = true }
-                }
-                WorkflowTip.SWIPE_ACTIONS -> {
-                    { currentOnNavigateToSettingsSection(SettingsSectionFocus.APPEARANCE) }
-                }
-                WorkflowTip.HYGIENE_AUDIT -> callbacks.onOpenHygieneSheet
-                WorkflowTip.WATCH_ALERTS -> {
-                    { currentOnNavigateToSettingsSection(SettingsSectionFocus.WATCH_ALERTS) }
-                }
-                WorkflowTip.QR_PRESENTATION -> presentableMask?.let { mask -> { callbacks.rowActions.onPresent?.invoke(mask) } }
-            }
-            WorkflowTipCard(
-                tip = currentTip,
-                stepNumber = currentTip.ordinal + 1,
-                totalSteps = WorkflowTip.entries.size,
-                onActionClick = tipAction,
-                onNextTip = callbacks.onNextWorkflowTip,
-                onDismiss = callbacks.onDismissWorkflowTips,
-            )
-        }
-    }
 
     Box(
         modifier = Modifier
@@ -325,7 +254,6 @@ fun MaskedEmailListScreen(
                 onTutorialBounds = onTutorialBounds,
             ),
             demoBanner = demoBanner,
-            workflowTipCard = workflowTipCard,
         )
 
         ListDialogsAndTutorial(
@@ -342,11 +270,6 @@ fun MaskedEmailListScreen(
                 onDismiss = { presentedMask = null },
             )
         }
-
-        ShareToFastMaskBottomSheet(
-            visible = shareGuidanceSheetVisible,
-            onDismiss = { shareGuidanceSheetVisible = false },
-        )
     }
 }
 
@@ -365,7 +288,6 @@ internal fun MaskedEmailListContent(
     selectionActions: ListSelectionActions = ListSelectionActions(),
     chromeActions: ListChromeActions = ListChromeActions(),
     demoBanner: @Composable () -> Unit = {},
-    workflowTipCard: @Composable () -> Unit = {},
 ) {
     // Phones in landscape: a large collapsing bar plus pinned search and filters
     // left ~30% of the height for the list. There the bar is the small one and
@@ -378,13 +300,20 @@ internal fun MaskedEmailListContent(
     }
     val headerState = remember { CollapsingHeaderState() }
 
+    val searchQueryState = searchQueryFlow.collectAsStateWithLifecycle()
+    val showQueryControls by remember(uiState.showQueryControls, searchQueryState) {
+        derivedStateOf {
+            uiState.showQueryControls || searchQueryState.value.isNotBlank()
+        }
+    }
+
     var sortSheetVisible by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(uiState.isSelectionMode) {
-        if (uiState.isSelectionMode) {
+    LaunchedEffect(uiState.isSelectionMode, showQueryControls) {
+        if (uiState.isSelectionMode || !showQueryControls) {
             sortSheetVisible = false
-            if (uiState.hygieneSheetVisible) {
-                chromeActions.onDismissHygieneSheet()
-            }
+        }
+        if (uiState.isSelectionMode && uiState.hygieneSheetVisible) {
+            chromeActions.onDismissHygieneSheet()
         }
     }
     BackHandler(enabled = uiState.isSelectionMode) {
@@ -413,6 +342,7 @@ internal fun MaskedEmailListContent(
             topBar = {
                 ListTopBar(
                     uiState = uiState,
+                    showQueryControls = showQueryControls,
                     compactHeight = compactHeight,
                     scrollBehavior = scrollBehavior,
                     selectionActions = selectionActions,
@@ -435,6 +365,7 @@ internal fun MaskedEmailListContent(
                 Column(modifier = Modifier.fillMaxSize()) {
                     ListSearchFilterHeader(
                         uiState = uiState,
+                        showQueryControls = showQueryControls,
                         searchQueryFlow = searchQueryFlow,
                         compactHeight = compactHeight,
                         inPane = displayOptions.inPane,
@@ -454,7 +385,6 @@ internal fun MaskedEmailListContent(
                         rowActions = rowActions,
                         chromeActions = chromeActions,
                         demoBanner = demoBanner,
-                        workflowTipCard = workflowTipCard,
                     )
                 }
                 if (displayOptions.isCreatingQuickMask) {
@@ -484,14 +414,6 @@ internal fun MaskedEmailListContent(
     }
 }
 
-internal fun shouldShowWorkflowTip(
-    session: Session,
-    accountOnboarding: AccountOnboardingState,
-    isSelectionMode: Boolean,
-): Boolean = session == Session.ACCOUNT &&
-    !accountOnboarding.tipsDismissed &&
-    !isSelectionMode
-
 /** Settle margin so the on-resume refetch does not start mid screen transition. */
 private const val RESUME_REFRESH_DELAY_MS = 250L
 
@@ -513,8 +435,6 @@ internal class AccountBoundListCallbacks(
     val onDismissHygieneSheet: () -> Unit,
     val onSelectHygieneBucket: (MaskHygieneBucket) -> Unit,
     val onOpenHygieneMask: (MaskedEmail) -> Unit,
-    val onNextWorkflowTip: () -> Unit,
-    val onDismissWorkflowTips: () -> Unit,
     val onDismissError: () -> Unit,
 )
 
@@ -718,20 +638,6 @@ internal fun rememberAccountBoundListCallbacks(
             }
         }
     }
-    val onNextWorkflowTip = remember(viewModel, canDispatchAccountAction) {
-        {
-            if (canDispatchAccountAction()) {
-                viewModel.nextWorkflowTip()
-            }
-        }
-    }
-    val onDismissWorkflowTips = remember(viewModel, canDispatchAccountAction) {
-        {
-            if (canDispatchAccountAction()) {
-                viewModel.dismissWorkflowTips()
-            }
-        }
-    }
     val onDismissError = remember(viewModel, canDispatchAccountAction) {
         {
             if (canDispatchAccountAction()) {
@@ -765,8 +671,6 @@ internal fun rememberAccountBoundListCallbacks(
         onDismissHygieneSheet,
         onSelectHygieneBucket,
         onOpenHygieneMask,
-        onNextWorkflowTip,
-        onDismissWorkflowTips,
         onDismissError,
     ) {
         AccountBoundListCallbacks(
@@ -799,8 +703,6 @@ internal fun rememberAccountBoundListCallbacks(
             onDismissHygieneSheet = onDismissHygieneSheet,
             onSelectHygieneBucket = onSelectHygieneBucket,
             onOpenHygieneMask = onOpenHygieneMask,
-            onNextWorkflowTip = onNextWorkflowTip,
-            onDismissWorkflowTips = onDismissWorkflowTips,
             onDismissError = onDismissError,
         )
     }

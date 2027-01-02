@@ -15,10 +15,12 @@ function relatedApp(lang: "en" | "pl") {
 // Same rules as ~/.claude/skills/ship/Tools/UmamiTag.ts (production host only, Do Not Track honoured, no SRI).
 const UMAMI = "https://analityka.tri.ovh";
 const UMAMI_TAG = `<script defer src="${UMAMI}/script.js" data-website-id="dce8542c-5a4e-4d0c-a2ca-ca88deea0b4d" data-domains="fastmask.pnut.pl" data-do-not-track="true"></script>`;
-const withUmami = (rel: string, s: string) =>
-  rel.endsWith(".html")
-    ? s.replace("</head>", `${UMAMI_TAG}\n</head>`).replace(/<a (?=[^>]*href="https:\/\/play\.google\.com\/)/g, '<a data-umami-event="play-click" ')
-    : s;
+const withUmami = (rel: string, s: string, jsonldAfterUmami?: unknown[]) => {
+  if (!rel.endsWith(".html")) return s;
+  const tagged = s.replace(/<a (?=[^>]*href="https:\/\/play\.google\.com\/)/g, '<a data-umami-event="play-click" ');
+  const ldAfter = (jsonldAfterUmami ?? []).map((j) => `<script type="application/ld+json">${JSON.stringify(j)}</script>`).join("\n");
+  return tagged.replace("</head>", ldAfter ? `${UMAMI_TAG}\n${ldAfter}\n</head>` : `${UMAMI_TAG}\n</head>`);
+};
 
 
 const ROOT = join(import.meta.dir, "..");
@@ -170,14 +172,37 @@ const shots = (lang: Lang) =>
       ];
 
 // ---------- page shell ----------
-type Meta = { lang: Lang; path: string; title: string; desc: string; alt?: string; jsonld?: unknown[]; body: string };
+type Meta = {
+  lang: Lang;
+  path: string;
+  title: string;
+  desc: string;
+  alt?: string;
+  hreflangSelf?: boolean;
+  jsonld?: unknown[];
+  jsonldAfterBlank?: boolean;
+  jsonldAfterUmami?: boolean;
+  langSwitch?: boolean;
+  footLead?: string;
+  compactMain?: boolean;
+  trailingBlankLine?: boolean;
+  body: string;
+};
 
 function shell(m: Meta): string {
   const t = T[m.lang];
   const url = ORIGIN + m.path;
-  const alt = m.alt ? `<link rel="alternate" hreflang="${t.otherLang}" href="${ORIGIN}${m.alt}">\n<link rel="alternate" hreflang="${m.lang}" href="${url}">\n<link rel="alternate" hreflang="x-default" href="${ORIGIN}${m.lang === "en" ? m.path : m.alt}">` : "";
-  const ld = (m.jsonld ?? []).map((j) => `<script type="application/ld+json">${JSON.stringify(j)}</script>`).join("\n");
-  const switchLink = m.alt ? `<a href="${m.alt}" hreflang="${t.otherLang}" lang="${t.otherLang}">${t.otherName}</a>` : "";
+  const alt = m.alt
+    ? `<link rel="alternate" hreflang="${t.otherLang}" href="${ORIGIN}${m.alt}">\n<link rel="alternate" hreflang="${m.lang}" href="${url}">\n<link rel="alternate" hreflang="x-default" href="${ORIGIN}${m.lang === "en" ? m.path : m.alt}">\n`
+    : m.hreflangSelf
+      ? `<link rel="alternate" hreflang="${m.lang}" href="${url}">\n<link rel="alternate" hreflang="x-default" href="${url}">\n`
+      : "";
+  const ldScripts = (m.jsonld ?? []).map((j) => `<script type="application/ld+json">${JSON.stringify(j)}</script>`).join("\n");
+  const ld = m.jsonldAfterUmami ? "\n" : ldScripts ? `${m.jsonldAfterBlank ? "\n" : ""}${ldScripts}\n` : "\n";
+  const switchHref = m.alt ?? (m.langSwitch ? t.other : undefined);
+  const switchLink = switchHref ? `<a href="${switchHref}" hreflang="${t.otherLang}" lang="${t.otherLang}">${t.otherName}</a>` : "";
+  const footLead = m.footLead ? `${m.footLead} ` : "";
+  const related = m.path === t.home ? `${relatedApp(m.lang)}\n` : m.compactMain ? "" : "\n";
   return `<!doctype html>
 <html lang="${t.htmlLang}">
 <head>
@@ -186,8 +211,7 @@ function shell(m: Meta): string {
 <title>${m.title}</title>
 <meta name="description" content="${m.desc}">
 <link rel="canonical" href="${url}">
-${alt}
-<meta name="theme-color" content="#FFF8F0" media="(prefers-color-scheme: light)">
+${alt}<meta name="theme-color" content="#FFF8F0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1C1008" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon.png">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
@@ -202,8 +226,7 @@ ${alt}
 <link rel="stylesheet" href="/assets/site.css">
 <link rel="stylesheet" href="/assets/showcase.css">
 <link rel="stylesheet" href="/assets/product.css">
-${ld}
-</head>
+${ld}</head>
 <body>
 <a class="skip" href="#main">${t.skip}</a>
 <header class="wrap top">
@@ -218,11 +241,10 @@ ${ld}
 </header>
 <main id="main">
 ${m.body}
-${m.path === t.home ? relatedApp(m.lang) : ""}
-</main>
+${related}</main>
 <footer class="foot">
   <div class="wrap">
-    <p class="links"><a href="${PRIVACY}">${t.footLinks.privacy}</a> <a href="https://pawelorzech.github.io/FastMask/terms.html">${t.footLinks.terms}</a> <a href="${GITHUB}">${t.footLinks.src}</a> <a href="mailto:pawel@orzech.me">${t.footLinks.contact}</a></p>
+    <p class="links">${footLead}<a href="${PRIVACY}">${t.footLinks.privacy}</a> <a href="https://pawelorzech.github.io/FastMask/terms.html">${t.footLinks.terms}</a> <a href="${GITHUB}">${t.footLinks.src}</a> <a href="mailto:pawel@orzech.me">${t.footLinks.contact}</a></p>
     <p class="fine">${t.footDisclaimer}</p>
     <p class="fine">${t.studio} <a href="https://pawel.orzech.me">Paweł Orzech</a></p>
     <p class="fine"><a href="https://pnut.pl/">${m.lang === "en" ? "More apps from pnut" : "Więcej aplikacji od pnut"}</a></p>
@@ -230,7 +252,7 @@ ${m.path === t.home ? relatedApp(m.lang) : ""}
 </footer>
 </body>
 </html>
-`;
+${m.trailingBlankLine ? "\n" : ""}`;
 }
 
 const faqHtml = (faq: Faq[]) =>
@@ -465,9 +487,159 @@ ${faqHtml(faq)}
     desc,
     alt: en ? "/pl/" : "/",
     jsonld: [appLd(lang, ORIGIN + path, desc), faqLd(faq)],
+    footLead: en ? `<a href="/fastmail-masked-email-android/">Setup guide</a> <a href="/fastmail-alias-manager-android/">Alias manager</a>` : undefined,
+    trailingBlankLine: en,
     body,
   });
 }
+
+const guideLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": ["SoftwareApplication", "MobileApplication"],
+      "@id": "https://fastmask.pnut.pl/#app",
+      name: "FastMask",
+      url: "https://fastmask.pnut.pl/",
+      inLanguage: "en",
+      operatingSystem: "Android 8.0 or later",
+      applicationCategory: "UtilitiesApplication",
+      downloadUrl: "https://play.google.com/store/apps/details?id=com.fastmask",
+      license: "https://opensource.org/licenses/MIT",
+      codeRepository: "https://github.com/pawelorzech/FastMask",
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD", description: "Free, no ads. Optional one-time FastMask Pro purchase on Google Play." },
+      author: { "@type": "Person", "@id": "https://pnut.pl/#author", name: "Paweł Orzech", url: "https://pawel.orzech.me" },
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: [
+        {
+          "@type": "Question",
+          name: "What permission does FastMask need on a Fastmail API token?",
+          acceptedAnswer: { "@type": "Answer", text: "Only the Masked Email permission. Nothing else is needed, and FastMask rejects tokens without it." },
+        },
+        {
+          "@type": "Question",
+          name: "Where is my Fastmail API token stored?",
+          acceptedAnswer: { "@type": "Answer", text: "It is stored encrypted on your Android device (Android Keystore-backed) and sent only to Fastmail's JMAP API over HTTPS. There is no FastMask server." },
+        },
+      ],
+    },
+  ],
+};
+
+const guideLdPl = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "@id": "https://fastmask.pnut.pl/#app",
+      name: "FastMask",
+      operatingSystem: "Android",
+      applicationCategory: "UtilitiesApplication",
+      url: "https://fastmask.pnut.pl/pl/",
+      downloadUrl: "https://play.google.com/store/apps/details?id=com.fastmask",
+      installUrl: "https://play.google.com/store/apps/details?id=com.fastmask",
+      description:
+        "Niezależna aplikacja z otwartym kodem (MIT) na Androida do tworzenia i zarządzania maskami e-mail Fastmail przez oficjalny token API Fastmaila. Niepowiązana z Fastmail Pty Ltd.",
+      inLanguage: ["en", "pl"],
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+        availability: "https://schema.org/InStock",
+        url: "https://play.google.com/store/apps/details?id=com.fastmask",
+        description:
+          "Podstawowe funkcje są darmowe i bez reklam. Opcjonalny, jednorazowy zakup FastMask Pro w Google Play odblokowuje dodatkowe motywy, blokadę aplikacji i eksport do CSV. Bez subskrypcji.",
+      },
+      author: { "@type": "Person", "@id": "https://pnut.pl/#author", name: "Paweł Orzech", url: "https://pawel.orzech.me" },
+    },
+    {
+      "@type": "FAQPage",
+      mainEntity: [
+        {
+          "@type": "Question",
+          name: "Jak połączyć FastMask z kontem Fastmail na Androidzie?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Utwórz w ustawieniach Fastmaila nowy token API z uprawnieniem Masked Email i wklej go w FastMask. Token jest zapisywany zaszyfrowany w Android Keystore i wysyłany wyłącznie bezpośrednio do API Fastmaila przez HTTPS.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Czy FastMask wysyła moje maski e-mail na zewnętrzny serwer?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Nie. FastMask nie ma własnego serwera, analityki ani identyfikatora reklamowego. Aplikacja komunikuje się wyłącznie z API Fastmaila, a pobrana lista masek jest zapisywana na urządzeniu jako zaszyfrowana migawka do odczytu offline.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Czy FastMask jest darmowy i otwartoźródłowy?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Tak. Podstawowe funkcje FastMask są darmowe i bez reklam, a kod źródłowy jest dostępny na licencji MIT na GitHubie. Opcjonalny, jednorazowy zakup FastMask Pro w Google Play dodaje pięć motywów kolorystycznych, blokadę aplikacji i eksport do CSV.",
+          },
+        },
+      ],
+    },
+  ],
+};
+
+const aliasFaq: Faq[] = [
+  {
+    q: "Can I use Fastmail Masked Email on Android without 1Password?",
+    a: "Yes. FastMask connects directly to Fastmail's JMAP API using a Masked Email API token you generate in Fastmail Settings. You do not need 1Password, Bitwarden or any third-party relay server.",
+  },
+  {
+    q: "How fast can I create a masked email address on Android?",
+    a: "You can create a new masked email from the home screen widget, a Quick Settings tile, a long-press launcher shortcut, or by sharing a link from your browser to FastMask. The new address is copied automatically, and you can name a Quick Mask right from its notification.",
+  },
+  {
+    q: "Can FastMask notify me when mail arrives on a masked address?",
+    a: "Yes. You can watch any mask in FastMask and receive a notification when new mail arrives on it, checked directly against Fastmail in the background.",
+  },
+  {
+    q: "Can I read my masked email addresses offline or spell one out over the phone?",
+    a: "Yes. FastMask keeps an encrypted offline snapshot of your last downloaded list and includes a full-screen offline view with adjustable large text, NATO phonetic spelling and a QR code (with optional mailto:).",
+  },
+  {
+    q: "What is free and what requires FastMask Pro?",
+    a: "All core alias management features are free with no ads: creating, searching, pinning, swipe actions, bulk actions, widget, Quick Settings tile, watch alerts, offline display and encrypted backup. FastMask Pro is an optional one-time purchase on Google Play that adds five accent themes, an app lock and CSV export.",
+  },
+];
+
+const aliasLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": ["SoftwareApplication", "MobileApplication"],
+      "@id": "https://fastmask.pnut.pl/#app",
+      name: "FastMask",
+      url: "https://fastmask.pnut.pl/",
+      inLanguage: "en",
+      operatingSystem: "Android 8.0 or later",
+      applicationCategory: "UtilitiesApplication",
+      description:
+        "Free, open-source (MIT) Android alias manager for Fastmail Masked Email. Create, search, pin, swipe, watch, switch off and archive masked addresses directly via Fastmail's JMAP API with no 1Password subscription required.",
+      downloadUrl: playRaw("alias-manager"),
+      installUrl: playRaw("alias-manager"),
+      license: "https://opensource.org/licenses/MIT",
+      codeRepository: "https://github.com/pawelorzech/FastMask",
+      isAccessibleForFree: true,
+      image: "https://fastmask.pnut.pl/assets/og.png",
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+        description: "Free, no ads. Optional one-time FastMask Pro purchase on Google Play (five accent themes, app lock, CSV export). No subscription.",
+      },
+      author: { "@type": "Person", "@id": "https://pnut.pl/#author", name: "Paweł Orzech", url: "https://pawel.orzech.me" },
+    },
+    { "@type": "FAQPage", mainEntity: aliasFaq.map((f) => ({ "@type": "Question", name: strip(f.q), acceptedAnswer: { "@type": "Answer", text: strip(f.a) } })) },
+  ],
+};
 
 // ---------- intent page ----------
 function intent(lang: Lang): string {
@@ -532,7 +704,7 @@ function intent(lang: Lang): string {
   <h2>Not affiliated with Fastmail</h2>
   <p>FastMask is an independent, open-source (MIT) project by <a href="https://pawel.orzech.me">Paweł Orzech</a>. It is not affiliated with or endorsed by Fastmail Pty Ltd. Source: <a href="${GITHUB}">${GITHUB.replace("https://", "")}</a>.</p>
 
-  <p><a href="/">Back to FastMask</a></p>
+  <p><a href="/fastmail-alias-manager-android/">Fastmail alias manager for Android (widget, alerts, offline mode)</a> · <a href="/">Back to FastMask</a></p>
 </article>`
     : `<article class="wrap doc">
   <h1>Jak tworzyć maski e-mail Fastmail na Androidzie i nimi zarządzać</h1>
@@ -590,20 +762,100 @@ function intent(lang: Lang): string {
   <p><a href="/pl/">Wróć do FastMask</a></p>
 </article>`;
 
-  return shell({ lang, path, title, desc, alt: en ? "/pl/fastmail-maski-email-android/" : "/fastmail-masked-email-android/", body });
+  return shell({
+    lang,
+    path,
+    title,
+    desc,
+    alt: en ? "/pl/fastmail-maski-email-android/" : "/fastmail-masked-email-android/",
+    jsonld: en ? [guideLd] : [guideLdPl],
+    jsonldAfterBlank: en,
+    jsonldAfterUmami: !en,
+    trailingBlankLine: en,
+    body,
+  });
+}
+
+function aliasManager(): string {
+  const body = `<article class="wrap doc">
+  <h1>Fastmail alias manager for Android, without 1Password or the web app</h1>
+  <p class="answer"><strong>Short answer:</strong> FastMask is a free, open-source (MIT) Android client built specifically for Fastmail Masked Email. It talks directly to Fastmail's JMAP API with a Masked Email-only token, so you can create, search, pause, archive and watch aliases from your phone without a 1Password subscription or opening Fastmail in a browser.</p>
+  <div class="cta">
+    <a class="btn" href="${play("alias-manager")}">Get it on Google Play</a>
+    <a class="plain" href="${GITHUB}/releases/latest">or download the APK from GitHub</a>
+  </div>
+
+  <h2>Why use a dedicated Fastmail alias manager on Android</h2>
+  <p>Fastmail's Masked Email feature works well on the web and inside 1Password, but on Android you often need a fresh address while signing up in another app, checking out in a store, or reading an address aloud at a counter. Opening a browser, signing in and digging into Settings breaks the flow.</p>
+  <p>FastMask keeps your masked addresses one tap away while staying scoped strictly to the Masked Email permission.</p>
+
+  <h2>Create an alias from anywhere on your phone</h2>
+  <ul>
+    <li><strong>Home screen widget:</strong> create a mask or copy a pinned address right from your home screen. Addresses stay hidden by default until you turn the list on, and hide again when the app is locked or signed out.</li>
+    <li><strong>Quick Settings tile &amp; launcher shortcut:</strong> pull down the shade or long-press the app icon to generate a Quick Mask and name it straight from its notification.</li>
+    <li><strong>Share a link:</strong> share a page from your browser to FastMask to prefill the site and URL; if a mask for that site already exists, FastMask warns you and offers Copy and Open buttons.</li>
+    <li><strong>Custom or random:</strong> generate a random address in one tap, or pick a prefix, domain, note, URL and initial state with a live preview.</li>
+  </ul>
+
+  <h2>Manage, filter and watch existing masks</h2>
+  <ul>
+    <li><strong>Pin, filter and sort:</strong> pin frequent masks to the top, filter by Pinned, Active, Off or Archived with live counts, and sort by latest activity, last message, date created, site or address.</li>
+    <li><strong>Swipe &amp; bulk actions:</strong> configure left and right swipe gestures to toggle active/off, pin/unpin or archive, or select several masks to enable, disable or archive together with undo.</li>
+    <li><strong>Watch alerts:</strong> watch a mask and get a notification when new mail arrives on it, checked directly against Fastmail in the background.</li>
+    <li><strong>Offline full-screen display:</strong> read your encrypted offline snapshot with adjustable large text, NATO phonetic spelling and a QR code (with optional <code>mailto:</code>) when giving an address in person or over the phone.</li>
+    <li><strong>Encrypted backup:</strong> back up preferences, pinned and watched masks to a passphrase-encrypted file and restore them on another phone.</li>
+  </ul>
+
+  <h2>Privacy and honest limits</h2>
+  <ul>
+    <li><strong>Direct JMAP connection:</strong> your API token is stored encrypted on the device (Android Keystore-backed) and sent only to Fastmail hosts over HTTPS. There is no FastMask server, no analytics SDK and no ads.</li>
+    <li><strong>Screen protection:</strong> release builds set Android's <code>FLAG_SECURE</code> to block screenshots, screen recording and Recents previews.</li>
+    <li><strong>Requires a paid Fastmail plan:</strong> Masked Email is a Fastmail feature; FastMask is an unofficial, independent client and does not provide email hosting.</li>
+    <li><strong>Android 8.0+ only:</strong> no iOS version. FastMask manages masked addresses only — it is not a full email inbox client.</li>
+    <li><strong>Free vs. Pro:</strong> all core features above are free. An optional one-time FastMask Pro purchase on Google Play adds five accent themes, an app lock and CSV export. No subscription.</li>
+  </ul>
+
+  <h2>Questions</h2>
+  <h3>Can I use Fastmail Masked Email on Android without 1Password?</h3>
+  <p>Yes. FastMask connects directly to Fastmail's JMAP API using a Masked Email API token you generate in Fastmail Settings. You do not need 1Password, Bitwarden or any third-party relay server.</p>
+  <h3>How fast can I create a masked email address on Android?</h3>
+  <p>You can create a new masked email from the home screen widget, a Quick Settings tile, a long-press launcher shortcut, or by sharing a link from your browser to FastMask. The new address is copied automatically, and you can name a Quick Mask right from its notification.</p>
+  <h3>Can FastMask notify me when mail arrives on a masked address?</h3>
+  <p>Yes. You can watch any mask in FastMask and receive a notification when new mail arrives on it, checked directly against Fastmail in the background.</p>
+  <h3>Can I read my masked email addresses offline or spell one out over the phone?</h3>
+  <p>Yes. FastMask keeps an encrypted offline snapshot of your last downloaded list and includes a full-screen offline view with adjustable large text, NATO phonetic spelling and a QR code (with optional <code>mailto:</code>).</p>
+  <h3>What is free and what requires FastMask Pro?</h3>
+  <p>All core alias management features are free with no ads: creating, searching, pinning, swipe actions, bulk actions, widget, Quick Settings tile, watch alerts, offline display and encrypted backup. FastMask Pro is an optional one-time purchase on Google Play that adds five accent themes, an app lock and CSV export.</p>
+
+  <p><a href="/fastmail-masked-email-android/">Step-by-step setup guide</a> · <a href="/">Back to FastMask</a></p>
+</article>`;
+
+  return shell({
+    lang: "en",
+    path: "/fastmail-alias-manager-android/",
+    title: "Fastmail alias manager for Android (no 1Password needed) | FastMask",
+    desc: "Manage Fastmail Masked Email aliases natively on Android without 1Password or opening the web app. Home screen widget, Quick Settings tile, watch alerts, offline NATO/QR display. Free, open source (MIT).",
+    jsonld: [aliasLd],
+    hreflangSelf: true,
+    langSwitch: true,
+    compactMain: true,
+    trailingBlankLine: true,
+    body,
+  });
 }
 
 // ---------- static files ----------
-function write(rel: string, content: string) {
+function write(rel: string, content: string, jsonldAfterUmami?: unknown[]) {
   const f = join(SITE, rel);
   mkdirSync(dirname(f), { recursive: true });
-  writeFileSync(f, withUmami(f, content));
+  writeFileSync(f, withUmami(f, content, jsonldAfterUmami));
 }
 
 write("index.html", home("en"));
 write("pl/index.html", home("pl"));
 write("fastmail-masked-email-android/index.html", intent("en"));
-write("pl/fastmail-maski-email-android/index.html", intent("pl"));
+write("pl/fastmail-maski-email-android/index.html", intent("pl"), [guideLdPl]);
+write("fastmail-alias-manager-android/index.html", aliasManager());
 
 write(
   "404.html",
@@ -628,13 +880,13 @@ write(
 `,
 );
 
-const bots = ["*", "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Google-Extended", "Applebot-Extended"];
+const bots = ["*", "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User", "Google-Extended", "Applebot-Extended"];
 write("ef85ca1822bd38c7b82c2a3892a3e389.txt", "ef85ca1822bd38c7b82c2a3892a3e389\n");
-write("robots.txt", bots.map((b) => `User-agent: ${b}\nAllow: /\n`).join("\n") + `\nSitemap: ${ORIGIN}/sitemap.txt\n`);
+write("robots.txt", bots.map((b) => `User-agent: ${b}\nAllow: /\n`).join("\n") + `\nSitemap: ${ORIGIN}/sitemap.txt\n\n`);
 
 write(
   "sitemap.txt",
-  ["/", "/pl/", "/fastmail-masked-email-android/", "/pl/fastmail-maski-email-android/"].map((p) => ORIGIN + p).join("\n") + "\n",
+  ["/", "/pl/", "/fastmail-masked-email-android/", "/pl/fastmail-maski-email-android/", "/fastmail-alias-manager-android/"].map((p) => ORIGIN + p).join("\n") + "\n\n",
 );
 
 write(
@@ -667,10 +919,12 @@ Free, no ads. Optional one-time FastMask Pro purchase on Google Play (five accen
 - Home (EN): ${ORIGIN}/
 - Home (PL): ${ORIGIN}/pl/
 - Guide, how to create and manage Fastmail masked email on Android: ${ORIGIN}/fastmail-masked-email-android/
+- Fastmail alias manager for Android (widget, watch alerts, offline NATO/QR display, no 1Password): ${ORIGIN}/fastmail-alias-manager-android/
 - Google Play: ${playRaw("llms")}
 - Source code and releases: ${GITHUB}
 - [More apps from the same developer](https://pnut.pl/)
 - Author: https://pawel.orzech.me
+
 `,
 );
 
@@ -693,6 +947,42 @@ write(
 /assets/*.css
   ! Cache-Control
   Cache-Control: no-cache
+
+/
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+
+/fastmail-alias-manager-android/
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+
+/fastmail-masked-email-android/
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+
+/pl/
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+
+/pl/fastmail-maski-email-android/
+  ! Content-Type
+  Content-Type: text/html; charset=utf-8
+
+/ef85ca1822bd38c7b82c2a3892a3e389.txt
+  ! Content-Type
+  Content-Type: text/plain; charset=utf-8
+
+/llms.txt
+  ! Content-Type
+  Content-Type: text/plain; charset=utf-8
+
+/robots.txt
+  ! Content-Type
+  Content-Type: text/plain; charset=utf-8
+
+/sitemap.txt
+  ! Content-Type
+  Content-Type: text/plain; charset=utf-8
 `,
 );
 

@@ -13,6 +13,7 @@ import com.fastmask.domain.model.EmailState
 import com.fastmask.domain.model.MaskPrefix
 import com.fastmask.domain.model.MaskedEmail
 import com.fastmask.domain.model.Session
+import com.fastmask.domain.repository.CachedSnapshotUpdate
 import com.fastmask.domain.repository.DefaultPrefixSetting
 import com.fastmask.domain.repository.MaskedEmailRepository
 import com.fastmask.domain.repository.SessionRepository
@@ -29,6 +30,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -136,10 +138,12 @@ class CreateMaskedEmailViewModel internal constructor(
 
     private fun observeCacheUpdates() {
         viewModelScope.launch {
-            maskedEmailRepository.cachedSnapshotUpdates.collectLatest {
-                val cached = maskedEmailRepository.cachedMaskedEmails()
-                updateMasksIndex(cached?.masks.orEmpty())
-            }
+            maskedEmailRepository.cachedSnapshotUpdateEvents
+                .filter { it == CachedSnapshotUpdate.CONTENT }
+                .collectLatest {
+                    val cached = maskedEmailRepository.cachedMaskedEmails()
+                    updateMasksIndex(cached?.masks.orEmpty())
+                }
         }
     }
 

@@ -2,6 +2,8 @@ package com.fastmask.ui.components.expressive
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
@@ -19,6 +21,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
+import com.fastmask.ui.adaptive.computeVerticalHingeSheetPlacement
+import com.fastmask.ui.adaptive.currentFastMaskAdaptiveInfo
 import com.fastmask.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ensureActive
@@ -211,6 +219,25 @@ fun ExpressiveModalBottomSheet(
         }
     }
 
+    val posture = currentFastMaskAdaptiveInfo().posture
+    val windowWidthPx = LocalWindowInfo.current.containerSize.width
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val sheetPlacement = remember(
+        windowWidthPx,
+        density,
+        layoutDirection,
+        posture.separatingVerticalHinges,
+    ) {
+        computeVerticalHingeSheetPlacement(
+            windowWidthPx = windowWidthPx,
+            density = density,
+            layoutDirection = layoutDirection,
+            separatingVerticalHinges = posture.separatingVerticalHinges,
+            defaultMaxWidth = BottomSheetDefaults.SheetMaxWidth,
+        )
+    }
+
     ModalBottomSheet(
         onDismissRequest = {
             if (!currentDismissEnabled) return@ModalBottomSheet
@@ -231,16 +258,25 @@ fun ExpressiveModalBottomSheet(
                 currentOnHidden?.invoke()
             }
         },
-        modifier = modifier.pointerInput(isActive) {
-            if (!isActive) {
-                awaitPointerEventScope {
-                    while (true) {
-                        awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+        modifier = modifier
+            .then(
+                if (sheetPlacement.horizontalOffset != 0.dp) {
+                    Modifier.absoluteOffset(x = sheetPlacement.horizontalOffset)
+                } else {
+                    Modifier
+                },
+            )
+            .pointerInput(isActive) {
+                if (!isActive) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                        }
                     }
                 }
-            }
-        },
+            },
         sheetState = sheetState,
+        sheetMaxWidth = sheetPlacement.sheetMaxWidth,
         containerColor = containerColor,
         properties = ModalBottomSheetProperties(
             shouldDismissOnBackPress = dismissEnabled,

@@ -3,7 +3,6 @@ package com.fastmask.ui.list
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -41,7 +40,6 @@ import com.fastmask.ui.components.StateBlock
 private val ListStatePadding = PaddingValues(horizontal = 32.dp, vertical = 48.dp)
 
 /** The empty account: offers inline create and random-mask actions while CreateFab is hidden. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun EmptyBlock(
     onCreateMask: () -> Unit,
@@ -97,7 +95,6 @@ internal fun EmptyBlock(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun NoMatchesBlock(
     hasQuery: Boolean,

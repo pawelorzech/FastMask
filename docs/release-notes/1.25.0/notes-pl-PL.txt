@@ -1,0 +1,5 @@
+Nowości w 1.25.0
+
+• Zaczynasz adresy od tego samego słowa? Ustaw domyślny prefiks. FastMask wpisze go za Ciebie także w Quick Mask
+• W ustawieniach możesz włączyć pytanie o potwierdzenie, gdy wyłączasz maskę na ekranie jej szczegółów
+• Na składanym telefonie panele otwierają się po jednej stronie zgięcia

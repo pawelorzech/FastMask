@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fastmail alias manager for Android (no 1Password needed) | FastMask</title>
+<meta name="description" content="Manage Fastmail Masked Email aliases natively on Android without 1Password or opening the web app. Home screen widget, Quick Settings tile, watch alerts, offline NATO/QR display. Free, open source (MIT).">
+<link rel="canonical" href="https://fastmask.pnut.pl/fastmail-alias-manager-android/">
+<link rel="alternate" hreflang="en" href="https://fastmask.pnut.pl/fastmail-alias-manager-android/">
+<link rel="alternate" hreflang="x-default" href="https://fastmask.pnut.pl/fastmail-alias-manager-android/">
+<meta name="theme-color" content="#FFF8F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1C1008" media="(prefers-color-scheme: dark)">
+<link rel="icon" type="image/png" sizes="48x48" href="/assets/favicon.png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="FastMask">
+<meta property="og:title" content="Fastmail alias manager for Android (no 1Password needed) | FastMask">
+<meta property="og:description" content="Manage Fastmail Masked Email aliases natively on Android without 1Password or opening the web app. Home screen widget, Quick Settings tile, watch alerts, offline NATO/QR display. Free, open source (MIT).">
+<meta property="og:url" content="https://fastmask.pnut.pl/fastmail-alias-manager-android/">
+<meta property="og:image" content="https://fastmask.pnut.pl/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="/assets/fonts/google-sans-flex.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/showcase.css">
+<link rel="stylesheet" href="/assets/product.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["SoftwareApplication","MobileApplication"],"@id":"https://fastmask.pnut.pl/#app","name":"FastMask","url":"https://fastmask.pnut.pl/","inLanguage":"en","operatingSystem":"Android 8.0 or later","applicationCategory":"UtilitiesApplication","description":"Free, open-source (MIT) Android alias manager for Fastmail Masked Email. Create, search, pin, swipe, watch, switch off and archive masked addresses directly via Fastmail's JMAP API with no 1Password subscription required.","downloadUrl":"https://play.google.com/store/apps/details?id=com.fastmask&referrer=utm_source%3Dfastmask.pnut.pl%26utm_medium%3Dweb%26utm_campaign%3Dalias-manager","installUrl":"https://play.google.com/store/apps/details?id=com.fastmask&referrer=utm_source%3Dfastmask.pnut.pl%26utm_medium%3Dweb%26utm_campaign%3Dalias-manager","license":"https://opensource.org/licenses/MIT","codeRepository":"https://github.com/pawelorzech/FastMask","isAccessibleForFree":true,"image":"https://fastmask.pnut.pl/assets/og.png","offers":{"@type":"Offer","price":"0","priceCurrency":"USD","description":"Free, no ads. Optional one-time FastMask Pro purchase on Google Play (five accent themes, app lock, CSV export). No subscription."},"author":{"@type":"Person","@id":"https://pnut.pl/#author","name":"Paweł Orzech","url":"https://pawel.orzech.me"}},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Can I use Fastmail Masked Email on Android without 1Password?","acceptedAnswer":{"@type":"Answer","text":"Yes. FastMask connects directly to Fastmail's JMAP API using a Masked Email API token you generate in Fastmail Settings. You do not need 1Password, Bitwarden or any third-party relay server."}},{"@type":"Question","name":"How fast can I create a masked email address on Android?","acceptedAnswer":{"@type":"Answer","text":"You can create a new masked email from the home screen widget, a Quick Settings tile, a long-press launcher shortcut, or by sharing a link from your browser to FastMask. The new address is copied automatically, and you can name a Quick Mask right from its notification."}},{"@type":"Question","name":"Can FastMask notify me when mail arrives on a masked address?","acceptedAnswer":{"@type":"Answer","text":"Yes. You can watch any mask in FastMask and receive a notification when new mail arrives on it, checked directly against Fastmail in the background."}},{"@type":"Question","name":"Can I read my masked email addresses offline or spell one out over the phone?","acceptedAnswer":{"@type":"Answer","text":"Yes. FastMask keeps an encrypted offline snapshot of your last downloaded list and includes a full-screen offline view with adjustable large text, NATO phonetic spelling and a QR code (with optional mailto:)."}},{"@type":"Question","name":"What is free and what requires FastMask Pro?","acceptedAnswer":{"@type":"Answer","text":"All core alias management features are free with no ads: creating, searching, pinning, swipe actions, bulk actions, widget, Quick Settings tile, watch alerts, offline display and encrypted backup. FastMask Pro is an optional one-time purchase on Google Play that adds five accent themes, an app lock and CSV export."}}]}]}</script>
+<script defer src="https://analityka.tri.ovh/script.js" data-website-id="dce8542c-5a4e-4d0c-a2ca-ca88deea0b4d" data-domains="fastmask.pnut.pl" data-do-not-track="true"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap top">
+  <div class="pn-identity"><a class="brand" href="/"><img src="/assets/icon-96.webp" width="36" height="36" alt="">FastMask</a><a class="pn-by" href="https://pnut.pl/">by <b>pnut</b></a></div>
+  <nav aria-label="Main">
+    <a href="/#features">Features</a>
+    <a href="/fastmail-masked-email-android/">Android guide</a>
+    <a class="opt" href="https://pawelorzech.github.io/FastMask/privacy.html">Privacy</a>
+    <a class="opt" href="https://github.com/pawelorzech/FastMask">GitHub</a>
+    <a href="/pl/" hreflang="pl" lang="pl">Polski</a>
+  </nav>
+</header>
+<main id="main">
+<article class="wrap doc">
+  <h1>Fastmail alias manager for Android, without 1Password or the web app</h1>
+  <p class="answer"><strong>Short answer:</strong> FastMask is a free, open-source (MIT) Android client built specifically for Fastmail Masked Email. It talks directly to Fastmail's JMAP API with a Masked Email-only token, so you can create, search, pause, archive and watch aliases from your phone without a 1Password subscription or opening Fastmail in a browser.</p>
+  <div class="cta">
+    <a data-umami-event="play-click" class="btn" href="https://play.google.com/store/apps/details?id=com.fastmask&amp;referrer=utm_source%3Dfastmask.pnut.pl%26utm_medium%3Dweb%26utm_campaign%3Dalias-manager">Get it on Google Play</a>
+    <a class="plain" href="https://github.com/pawelorzech/FastMask/releases/latest">or download the APK from GitHub</a>
+  </div>
+
+  <h2>Why use a dedicated Fastmail alias manager on Android</h2>
+  <p>Fastmail's Masked Email feature works well on the web and inside 1Password, but on Android you often need a fresh address while signing up in another app, checking out in a store, or reading an address aloud at a counter. Opening a browser, signing in and digging into Settings breaks the flow.</p>
+  <p>FastMask keeps your masked addresses one tap away while staying scoped strictly to the Masked Email permission.</p>
+
+  <h2>Create an alias from anywhere on your phone</h2>
+  <ul>
+    <li><strong>Home screen widget:</strong> create a mask or copy a pinned address right from your home screen. Addresses stay hidden by default until you turn the list on, and hide again when the app is locked or signed out.</li>
+    <li><strong>Quick Settings tile &amp; launcher shortcut:</strong> pull down the shade or long-press the app icon to generate a Quick Mask and name it straight from its notification.</li>
+    <li><strong>Share a link:</strong> share a page from your browser to FastMask to prefill the site and URL; if a mask for that site already exists, FastMask warns you and offers Copy and Open buttons.</li>
+    <li><strong>Custom or random:</strong> generate a random address in one tap, or pick a prefix, domain, note, URL and initial state with a live preview.</li>
+  </ul>
+
+  <h2>Manage, filter and watch existing masks</h2>
+  <ul>
+    <li><strong>Pin, filter and sort:</strong> pin frequent masks to the top, filter by Pinned, Active, Off or Archived with live counts, and sort by latest activity, last message, date created, site or address.</li>
+    <li><strong>Swipe &amp; bulk actions:</strong> configure left and right swipe gestures to toggle active/off, pin/unpin or archive, or select several masks to enable, disable or archive together with undo.</li>
+    <li><strong>Watch alerts:</strong> watch a mask and get a notification when new mail arrives on it, checked directly against Fastmail in the background.</li>
+    <li><strong>Offline full-screen display:</strong> read your encrypted offline snapshot with adjustable large text, NATO phonetic spelling and a QR code (with optional <code>mailto:</code>) when giving an address in person or over the phone.</li>
+    <li><strong>Encrypted backup:</strong> back up preferences, pinned and watched masks to a passphrase-encrypted file and restore them on another phone.</li>
+  </ul>
+
+  <h2>Privacy and honest limits</h2>
+  <ul>
+    <li><strong>Direct JMAP connection:</strong> your API token is stored encrypted on the device (Android Keystore-backed) and sent only to Fastmail hosts over HTTPS. There is no FastMask server, no analytics SDK and no ads.</li>
+    <li><strong>Screen protection:</strong> release builds set Android's <code>FLAG_SECURE</code> to block screenshots, screen recording and Recents previews.</li>
+    <li><strong>Requires a paid Fastmail plan:</strong> Masked Email is a Fastmail feature; FastMask is an unofficial, independent client and does not provide email hosting.</li>
+    <li><strong>Android 8.0+ only:</strong> no iOS version. FastMask manages masked addresses only — it is not a full email inbox client.</li>
+    <li><strong>Free vs. Pro:</strong> all core features above are free. An optional one-time FastMask Pro purchase on Google Play adds five accent themes, an app lock and CSV export. No subscription.</li>
+  </ul>
+
+  <h2>Questions</h2>
+  <h3>Can I use Fastmail Masked Email on Android without 1Password?</h3>
+  <p>Yes. FastMask connects directly to Fastmail's JMAP API using a Masked Email API token you generate in Fastmail Settings. You do not need 1Password, Bitwarden or any third-party relay server.</p>
+  <h3>How fast can I create a masked email address on Android?</h3>
+  <p>You can create a new masked email from the home screen widget, a Quick Settings tile, a long-press launcher shortcut, or by sharing a link from your browser to FastMask. The new address is copied automatically, and you can name a Quick Mask right from its notification.</p>
+  <h3>Can FastMask notify me when mail arrives on a masked address?</h3>
+  <p>Yes. You can watch any mask in FastMask and receive a notification when new mail arrives on it, checked directly against Fastmail in the background.</p>
+  <h3>Can I read my masked email addresses offline or spell one out over the phone?</h3>
+  <p>Yes. FastMask keeps an encrypted offline snapshot of your last downloaded list and includes a full-screen offline view with adjustable large text, NATO phonetic spelling and a QR code (with optional <code>mailto:</code>).</p>
+  <h3>What is free and what requires FastMask Pro?</h3>
+  <p>All core alias management features are free with no ads: creating, searching, pinning, swipe actions, bulk actions, widget, Quick Settings tile, watch alerts, offline display and encrypted backup. FastMask Pro is an optional one-time purchase on Google Play that adds five accent themes, an app lock and CSV export.</p>
+
+  <p><a href="/fastmail-masked-email-android/">Step-by-step setup guide</a> · <a href="/">Back to FastMask</a></p>
+</article>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <p class="links"><a href="https://pawelorzech.github.io/FastMask/privacy.html">Privacy policy</a> <a href="https://pawelorzech.github.io/FastMask/terms.html">Terms</a> <a href="https://github.com/pawelorzech/FastMask">Source code (MIT)</a> <a href="mailto:pawel@orzech.me">Contact</a></p>
+    <p class="fine">FastMask is an unofficial, independent client. It is not affiliated with or endorsed by Fastmail Pty Ltd. "Fastmail" is a trademark of Fastmail Pty Ltd, used only to describe the service this app works with. Google Play and the Google Play logo are trademarks of Google LLC.</p>
+    <p class="fine">A pnut app by <a href="https://pawel.orzech.me">Paweł Orzech</a></p>
+    <p class="fine"><a href="https://pnut.pl/">More apps from pnut</a></p>
+  </div>
+</footer>
+</body>
+</html>
+

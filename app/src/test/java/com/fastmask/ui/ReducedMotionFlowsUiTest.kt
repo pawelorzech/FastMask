@@ -126,6 +126,7 @@ class ReducedMotionFlowsUiTest {
                             isSelectionMode = selectionMode,
                             selectedIds = if (selectionMode) setOf("m1") else emptySet(),
                         ),
+                        showQueryControls = true,
                         compactHeight = false,
                         scrollBehavior = scrollBehavior,
                         selectionActions = ListSelectionActions(),

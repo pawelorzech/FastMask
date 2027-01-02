@@ -65,7 +65,6 @@ internal fun MaskList(
     onRowCopy: (MaskedEmail) -> Boolean,
     onTutorialBounds: (TutorialTarget, Rect) -> Unit,
     demoBanner: @Composable () -> Unit,
-    workflowTipCard: @Composable () -> Unit = {},
     selectedEmailId: String? = null,
     inPane: Boolean = false,
     onRowLongClick: ((MaskedEmail) -> Unit)? = null,
@@ -128,17 +127,6 @@ internal fun MaskList(
                     ),
                 ) {
                     demoBanner()
-                }
-            }
-            item(key = "workflow-tip-card", contentType = "workflow-tip-card") {
-                Box(
-                    Modifier.animateItem(
-                        fadeInSpec = effects,
-                        placementSpec = spatial,
-                        fadeOutSpec = effects,
-                    ),
-                ) {
-                    workflowTipCard()
                 }
             }
             sections.forEachIndexed { sectionIndex, section ->
@@ -274,13 +262,13 @@ private fun TimedMaskRow(
     )
 }
 
-internal const val MASK_LIST_LEADING_ITEM_COUNT = 2
+internal const val MASK_LIST_LEADING_ITEM_COUNT = 1
 
 internal fun MaskListSection.hasHeader(): Boolean = titleRes != null
 
 /**
  * Maps [targetEmail] to its rendered item index in [MaskList]'s `LazyColumn`,
- * accounting for the leading demo-banner and workflow-tip-card slots and any section headers.
+ * accounting for the leading demo-banner slot and any section headers.
  * Returns `null` when [targetEmail] is not present in [sections].
  */
 internal fun findMaskListItemIndex(
