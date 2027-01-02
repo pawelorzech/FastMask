@@ -9,7 +9,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
@@ -24,8 +23,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fastmask.R
-import com.fastmask.ui.common.ContentWidth
-import com.fastmask.ui.common.readableWidth
 import com.fastmask.ui.components.ErrorState
 import kotlinx.coroutines.flow.StateFlow
 
@@ -40,7 +37,6 @@ internal fun ListContentSwitcher(
     rowActions: ListRowActions,
     chromeActions: ListChromeActions,
     demoBanner: @Composable () -> Unit,
-    workflowTipCard: @Composable () -> Unit = {},
 ) {
     val motion = MaterialTheme.motionScheme
     val enterEffects = motion.defaultEffectsSpec<Float>()
@@ -99,11 +95,6 @@ internal fun ListContentSwitcher(
                 // Masks exist check handled in listMode; here the account has 0 masks.
                 Column(Modifier.fillMaxSize()) {
                     demoBanner()
-                    Box(
-                        modifier = if (displayOptions.inPane) Modifier else Modifier.readableWidth(ContentWidth.List),
-                    ) {
-                        workflowTipCard()
-                    }
                     EmptyBlock(
                         onCreateMask = chromeActions.onNavigateToCreate,
                         onRandomMask = chromeActions.onRandomMask,
@@ -170,7 +161,6 @@ internal fun ListContentSwitcher(
                     onRowCopy = rowActions.onCopy,
                     onTutorialBounds = chromeActions.onTutorialBounds,
                     demoBanner = demoBanner,
-                    workflowTipCard = workflowTipCard,
                     selectedEmailId = displayOptions.selectedEmailId,
                     inPane = displayOptions.inPane,
                     onRowLongClick = rowActions.onLongClick,

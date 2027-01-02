@@ -147,18 +147,6 @@ class SessionRepositoryImplTest {
                     next >= AccountOnboardingState.MAX_QUICK_ACCESS_FOREGROUND_IMPRESSIONS,
             )
         }
-        coEvery { setWorkflowTipIndex(any(), any()) } answers {
-            val owner = firstArg<String>()
-            val base = if (storedOnboardingOwner == owner) storedOnboarding else AccountOnboardingState()
-            storedOnboardingOwner = owner
-            storedOnboarding = base.copy(tipIndex = secondArg<Int>().coerceAtLeast(0))
-        }
-        coEvery { dismissWorkflowTips(any()) } answers {
-            val owner = firstArg<String>()
-            val base = if (storedOnboardingOwner == owner) storedOnboarding else AccountOnboardingState()
-            storedOnboardingOwner = owner
-            storedOnboarding = base.copy(tipsDismissed = true)
-        }
         coEvery { resetAccountOnboarding() } answers {
             storedOnboardingOwner = null
             storedOnboarding = AccountOnboardingState()
@@ -951,8 +939,7 @@ class SessionRepositoryImplTest {
             assertTrue(initialSessionRepo.signIn(tokenA).isSuccess)
             val genA = initialSessionRepo.accountGeneration
             assertTrue(initialSessionRepo.markQuickAccessPromptShown(genA))
-            assertTrue(initialSessionRepo.setWorkflowTipIndex(4, genA))
-            assertTrue(initialSessionRepo.dismissWorkflowTips(genA))
+            assertTrue(initialSessionRepo.recordQuickAccessPromptForegroundImpression(genA))
             assertTrue(initialMasksRepo.getMaskedEmails().isSuccess)
             initialCache.awaitPendingWrites()
             assertTrue(initialPinsRepo.togglePinned("mask-a1"))
@@ -1090,8 +1077,7 @@ class SessionRepositoryImplTest {
         storedOnboardingOwner = "fmu1-existing-token".sha256Hex()
         storedOnboarding = AccountOnboardingState(
             quickAccessPromptShown = true,
-            tipIndex = 2,
-            tipsDismissed = true,
+            quickAccessPromptImpressions = 1,
         )
         val repository = repository()
 
@@ -1107,13 +1093,11 @@ class SessionRepositoryImplTest {
         val genA = repository.accountGeneration
 
         assertTrue(repository.markQuickAccessPromptShown(genA))
-        assertTrue(repository.setWorkflowTipIndex(4, genA))
-        assertTrue(repository.dismissWorkflowTips(genA))
+        assertTrue(repository.recordQuickAccessPromptForegroundImpression(genA))
 
         val expected = AccountOnboardingState(
             quickAccessPromptShown = true,
-            tipIndex = 4,
-            tipsDismissed = true,
+            quickAccessPromptImpressions = 1,
         )
         assertEquals(expected, repository.accountOnboarding.value)
         assertEquals(expected, storedOnboarding)
@@ -1128,7 +1112,6 @@ class SessionRepositoryImplTest {
         assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
         val genReentered = repository.accountGeneration
         assertTrue(repository.markQuickAccessPromptShown(genReentered))
-        assertTrue(repository.dismissWorkflowTips(genReentered))
 
         // Explicit sign-out also resets onboarding flags.
         repository.signOut()
@@ -1148,12 +1131,10 @@ class SessionRepositoryImplTest {
         val genA = repository.accountGeneration
 
         assertTrue(repository.markQuickAccessPromptShown(genA))
-        assertTrue(repository.setWorkflowTipIndex(3, genA))
-        assertTrue(repository.dismissWorkflowTips(genA))
+        assertTrue(repository.recordQuickAccessPromptForegroundImpression(genA))
         val expectedA = AccountOnboardingState(
             quickAccessPromptShown = true,
-            tipIndex = 3,
-            tipsDismissed = true,
+            quickAccessPromptImpressions = 1,
         )
         assertEquals(expectedA, repository.accountOnboarding.value)
         assertEquals(expectedA, storedOnboarding)
@@ -1177,12 +1158,10 @@ class SessionRepositoryImplTest {
         val genA = repository.accountGeneration
 
         assertTrue(repository.markQuickAccessPromptShown(genA))
-        assertTrue(repository.setWorkflowTipIndex(2, genA))
-        assertTrue(repository.dismissWorkflowTips(genA))
+        assertTrue(repository.recordQuickAccessPromptForegroundImpression(genA))
         val expected = AccountOnboardingState(
             quickAccessPromptShown = true,
-            tipIndex = 2,
-            tipsDismissed = true,
+            quickAccessPromptImpressions = 1,
         )
         assertEquals(expected, repository.accountOnboarding.value)
         assertEquals(expected, storedOnboarding)
@@ -1234,12 +1213,10 @@ class SessionRepositoryImplTest {
         assertTrue(repo.signIn(tokenA).isSuccess)
         val genA = repo.accountGeneration
         assertTrue(repo.markQuickAccessPromptShown(genA))
-        assertTrue(repo.setWorkflowTipIndex(5, genA))
-        assertTrue(repo.dismissWorkflowTips(genA))
+        assertTrue(repo.recordQuickAccessPromptForegroundImpression(genA))
         val staleA = AccountOnboardingState(
             quickAccessPromptShown = true,
-            tipIndex = 5,
-            tipsDismissed = true,
+            quickAccessPromptImpressions = 1,
         )
         assertEquals(staleA, repo.accountOnboarding.value)
 
@@ -1257,20 +1234,18 @@ class SessionRepositoryImplTest {
         // Even if stale A onboarding records remained on disk under A's owner, B restart and writes stay isolated.
         val ownerA = "account:${"account-a".sha256Hex()}"
         realStore.markQuickAccessPromptShown(ownerA)
-        realStore.setWorkflowTipIndex(ownerA, 5)
-        realStore.dismissWorkflowTips(ownerA)
+        realStore.recordQuickAccessPromptForegroundImpression(ownerA)
 
         val restartedWithStaleA = repoWith(realStore)
         assertEquals(Session.ACCOUNT, restartedWithStaleA.current())
         assertEquals(AccountOnboardingState(), restartedWithStaleA.accountOnboarding.value)
 
-        // Subsequent B write must not merge stale A fields (tipIndex=5, tipsDismissed=true).
+        // Subsequent B write must not merge stale A fields (quickAccessPromptImpressions=1).
         val genB = restartedWithStaleA.accountGeneration
         assertTrue(restartedWithStaleA.markQuickAccessPromptShown(genB))
         val expectedB = AccountOnboardingState(
             quickAccessPromptShown = true,
-            tipIndex = 0,
-            tipsDismissed = false,
+            quickAccessPromptImpressions = 0,
         )
         assertEquals(expectedB, restartedWithStaleA.accountOnboarding.value)
 
@@ -1317,8 +1292,7 @@ class SessionRepositoryImplTest {
         assertTrue(repo.signIn(tokenA).isSuccess)
         val genA = repo.accountGeneration
         assertTrue(repo.markQuickAccessPromptShown(genA))
-        assertTrue(repo.setWorkflowTipIndex(5, genA))
-        assertTrue(repo.dismissWorkflowTips(genA))
+        assertTrue(repo.recordQuickAccessPromptForegroundImpression(genA))
 
         // Simulate resetAccountOnboarding() failing during A -> B switch.
         coEvery { spyingStore.resetAccountOnboarding() } throws java.io.IOException("disk full")
@@ -1335,19 +1309,17 @@ class SessionRepositoryImplTest {
         // and subsequent B writes must not merge stale A fields.
         val ownerA = "account:${"account-a".sha256Hex()}"
         realStore.markQuickAccessPromptShown(ownerA)
-        realStore.setWorkflowTipIndex(ownerA, 5)
-        realStore.dismissWorkflowTips(ownerA)
+        realStore.recordQuickAccessPromptForegroundImpression(ownerA)
 
         val freshRepo = repoWith(realStore)
         assertTrue(freshRepo.signIn(tokenB3).isSuccess)
         assertEquals(AccountOnboardingState(), freshRepo.accountOnboarding.value)
 
         val genRotatedB = freshRepo.accountGeneration
-        assertTrue(freshRepo.setWorkflowTipIndex(1, genRotatedB))
+        assertTrue(freshRepo.recordQuickAccessPromptForegroundImpression(genRotatedB))
         val expectedB = AccountOnboardingState(
             quickAccessPromptShown = false,
-            tipIndex = 1,
-            tipsDismissed = false,
+            quickAccessPromptImpressions = 1,
         )
         assertEquals(expectedB, freshRepo.accountOnboarding.value)
 
@@ -1372,16 +1344,14 @@ class SessionRepositoryImplTest {
         val signedOutGen = repository.accountGeneration
 
         assertFalse(repository.markQuickAccessPromptShown(signedOutGen))
-        assertFalse(repository.setWorkflowTipIndex(2, signedOutGen))
-        assertFalse(repository.dismissWorkflowTips(signedOutGen))
+        assertFalse(repository.recordQuickAccessPromptForegroundImpression(signedOutGen))
         assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
         assertEquals(AccountOnboardingState(), storedOnboarding)
 
         repository.enterDemo()
         val demoGen = repository.accountGeneration
         assertFalse(repository.markQuickAccessPromptShown(demoGen))
-        assertFalse(repository.setWorkflowTipIndex(2, demoGen))
-        assertFalse(repository.dismissWorkflowTips(demoGen))
+        assertFalse(repository.recordQuickAccessPromptForegroundImpression(demoGen))
         assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
         assertEquals(AccountOnboardingState(), storedOnboarding)
     }
@@ -1400,8 +1370,7 @@ class SessionRepositoryImplTest {
 
         // Queued Account A mutations arriving while signed out must be rejected.
         assertFalse(repository.markQuickAccessPromptShown(genA))
-        assertFalse(repository.setWorkflowTipIndex(3, genA))
-        assertFalse(repository.dismissWorkflowTips(genA))
+        assertFalse(repository.recordQuickAccessPromptForegroundImpression(genA))
         assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
         assertEquals(AccountOnboardingState(), storedOnboarding)
 
@@ -1414,8 +1383,6 @@ class SessionRepositoryImplTest {
         // Queued Account A mutations arriving after Account B sign-in must be rejected.
         assertFalse(repository.markQuickAccessPromptShown(genA))
         assertFalse(repository.recordQuickAccessPromptForegroundImpression(genA))
-        assertFalse(repository.setWorkflowTipIndex(3, genA))
-        assertFalse(repository.dismissWorkflowTips(genA))
         assertEquals(AccountOnboardingState(), repository.accountOnboarding.value)
         assertEquals(AccountOnboardingState(), storedOnboarding)
 
@@ -1426,12 +1393,8 @@ class SessionRepositoryImplTest {
             repository.accountOnboarding.value,
         )
         assertTrue(repository.recordQuickAccessPromptForegroundImpression(genB))
-        assertTrue(repository.setWorkflowTipIndex(2, genB))
-        assertTrue(repository.dismissWorkflowTips(genB))
         val expectedB = AccountOnboardingState(
             quickAccessPromptShown = true,
-            tipIndex = 2,
-            tipsDismissed = true,
             quickAccessPromptImpressions = 2,
         )
         assertEquals(expectedB, repository.accountOnboarding.value)
