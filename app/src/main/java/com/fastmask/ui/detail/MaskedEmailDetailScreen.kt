@@ -35,12 +35,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PauseCircle
@@ -739,24 +737,8 @@ internal fun MaskedEmailDetailContent(
                             DetailOverflowMenu(
                                 expanded = moreActionsExpanded,
                                 onDismissRequest = { moreActionsExpanded = false },
-                                isNotDeleted = isNotDeleted,
-                                isDemo = uiState.isDemo,
-                                canRotate = canRotate,
-                                canWatch = canWatch,
-                                watching = uiState.isWatched && !uiState.isDemo,
                                 onPresent = { presentedEmailId = email.id },
                                 onShare = { onShareEmail(email.email) },
-                                onRotate = onRotateClick,
-                                onToggleWatch = {
-                                    haptic.performHapticFeedback(
-                                        if (uiState.isWatched) {
-                                            HapticFeedbackType.ToggleOff
-                                        } else {
-                                            HapticFeedbackType.ToggleOn
-                                        },
-                                    )
-                                    onToggleWatch()
-                                },
                             )
                         }
                     }
@@ -818,11 +800,24 @@ internal fun MaskedEmailDetailContent(
                             uiState = uiState,
                             email = readyEmail,
                             scrollState = scrollState,
+                            canWatch = canWatch,
+                            canRotate = canRotate,
                             onDescriptionChange = onDescriptionChange,
                             onForDomainChange = onForDomainChange,
                             onUrlChange = onUrlChange,
                             onEnable = onEnable,
                             onDisable = onDisable,
+                            onToggleWatch = {
+                                haptic.performHapticFeedback(
+                                    if (uiState.isWatched) {
+                                        HapticFeedbackType.ToggleOff
+                                    } else {
+                                        HapticFeedbackType.ToggleOn
+                                    },
+                                )
+                                onToggleWatch()
+                            },
+                            onRotateClick = onRotateClick,
                             onOpenWatchSettings = onOpenWatchSettings,
                             onFixWatchNotifications = onFixWatchNotifications,
                             onSaveChanges = onSaveChanges,
@@ -848,15 +843,8 @@ internal fun MaskedEmailDetailContent(
 private fun DetailOverflowMenu(
     expanded: Boolean,
     onDismissRequest: () -> Unit,
-    isNotDeleted: Boolean,
-    isDemo: Boolean,
-    canRotate: Boolean,
-    canWatch: Boolean,
-    watching: Boolean,
     onPresent: () -> Unit,
     onShare: () -> Unit,
-    onRotate: () -> Unit,
-    onToggleWatch: () -> Unit,
 ) {
     DropdownMenu(
         expanded = expanded,
@@ -878,55 +866,6 @@ private fun DetailOverflowMenu(
                 onShare()
             },
         )
-        if (isNotDeleted) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.action_rotate_mask)) },
-                enabled = canRotate,
-                leadingIcon = { Icon(Icons.Filled.Autorenew, contentDescription = null) },
-                onClick = {
-                    onDismissRequest()
-                    if (canRotate) onRotate()
-                },
-            )
-            DropdownMenuItem(
-                text = {
-                    Column {
-                        Text(
-                            stringResource(
-                                if (watching) R.string.action_stop_watching else R.string.action_watch,
-                            ),
-                        )
-                        if (isDemo) {
-                            Text(
-                                text = stringResource(R.string.watch_detail_demo_caption),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                },
-                enabled = canWatch,
-                leadingIcon = {
-                    Icon(
-                        imageVector = if (watching) {
-                            Icons.Filled.Notifications
-                        } else {
-                            Icons.Outlined.Notifications
-                        },
-                        contentDescription = null,
-                        tint = if (watching && canWatch) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            LocalContentColor.current
-                        },
-                    )
-                },
-                onClick = {
-                    onDismissRequest()
-                    if (canWatch) onToggleWatch()
-                },
-            )
-        }
     }
 }
 
@@ -935,11 +874,15 @@ private fun DetailBody(
     uiState: MaskedEmailDetailUiState,
     email: MaskedEmail,
     scrollState: ScrollState,
+    canWatch: Boolean,
+    canRotate: Boolean,
     onDescriptionChange: (String) -> Unit,
     onForDomainChange: (String) -> Unit,
     onUrlChange: (String) -> Unit,
     onEnable: () -> Unit,
     onDisable: () -> Unit,
+    onToggleWatch: () -> Unit,
+    onRotateClick: () -> Unit,
     onOpenWatchSettings: () -> Unit,
     onFixWatchNotifications: () -> Unit,
     onSaveChanges: () -> Unit,
@@ -1011,6 +954,32 @@ private fun DetailBody(
                 onEnable = onEnable,
                 onDisable = onDisable,
             )
+            AnimatedVisibility(
+                visible = isNotDeleted,
+                enter = fadeIn(motion.defaultEffects) + expandVertically(motion.defaultSpatialSize),
+                exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+            ) {
+                WatchAndRotateActions(
+                    watching = uiState.isWatched && !uiState.isDemo,
+                    canWatch = canWatch,
+                    canRotate = canRotate,
+                    onToggleWatch = onToggleWatch,
+                    onRotate = onRotateClick,
+                )
+            }
+            AnimatedVisibility(
+                visible = isNotDeleted && uiState.isDemo,
+                enter = fadeIn(motion.fastEffects) + expandVertically(motion.fastSpatialSize),
+                exit = fadeOut(motion.fastEffects) + shrinkVertically(motion.fastSpatialSize),
+            ) {
+                Text(
+                    text = stringResource(R.string.watch_detail_demo_caption),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             AnimatedVisibility(
                 visible = isNotDeleted && uiState.isWatched && !uiState.isDemo,
                 enter = fadeIn(motion.fastEffects) + expandVertically(motion.fastSpatialSize),

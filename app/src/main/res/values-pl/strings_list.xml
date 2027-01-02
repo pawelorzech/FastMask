@@ -66,4 +66,7 @@
     <string name="list_tip_qr_title">Udostępnij osobiście</string>
     <string name="list_tip_qr_body">Otwórz menu maski, aby pokazać kod QR do zeskanowania lub literowanie fonetyczne NATO.</string>
     <string name="list_tip_qr_action">Wypróbuj</string>
+    <string name="list_tip_rotate_title">Zamień przejętą maskę</string>
+    <string name="list_tip_rotate_body">Dostajesz spam? Otwórz maskę i stuknij Zamień maskę, aby utworzyć nowy adres bez utraty notatek o stronie.</string>
+    <string name="list_tip_rotate_action">Wypróbuj</string>
 </resources>

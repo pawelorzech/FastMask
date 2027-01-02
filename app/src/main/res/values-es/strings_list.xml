@@ -66,4 +66,7 @@
     <string name="list_tip_qr_title">Comparte en persona</string>
     <string name="list_tip_qr_body">Abre el menú de una máscara para mostrar un código QR escaneable o el deletreo fonético OTAN.</string>
     <string name="list_tip_qr_action">Probar ahora</string>
+    <string name="list_tip_rotate_title">Rotar una máscara comprometida</string>
+    <string name="list_tip_rotate_body">¿Recibes spam? Abre una máscara y toca Rotar máscara para crear una dirección nueva conservando tus notas del sitio.</string>
+    <string name="list_tip_rotate_action">Probar ahora</string>
 </resources>

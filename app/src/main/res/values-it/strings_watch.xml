@@ -31,4 +31,5 @@
     <string name="watch_detail_channel_muted_caption">Avvisi di monitoraggio in pausa · Canale silenziato · Tocca per attivare</string>
     <string name="watch_detail_demo_caption">Gli avvisi di monitoraggio richiedono un account Fastmail</string>
     <string name="settings_watch_alerts_demo">Richiede un account Fastmail</string>
+    <string name="settings_watch_empty_hint">Apri una maschera qualsiasi e tocca Monitora per ricevere un avviso all\'arrivo di nuovi messaggi.</string>
 </resources>

@@ -66,4 +66,7 @@
     <string name="list_tip_qr_title">직접 만나서 공유하기</string>
     <string name="list_tip_qr_body">마스크 메뉴를 열어 스캔 가능한 QR 코드나 NATO 음성 표기를 표시하세요.</string>
     <string name="list_tip_qr_action">지금 사용해 보기</string>
+    <string name="list_tip_rotate_title">유출된 마스크 교체</string>
+    <string name="list_tip_rotate_body">스팸이 오나요? 마스크를 열고 마스크 교체를 탭하면 사이트 메모를 유지한 채 새 주소를 만들 수 있습니다.</string>
+    <string name="list_tip_rotate_action">지금 사용해 보기</string>
 </resources>

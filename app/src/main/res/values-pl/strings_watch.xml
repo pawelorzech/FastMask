@@ -31,4 +31,5 @@
     <string name="watch_detail_channel_muted_caption">Alerty obserwowania wstrzymane · Kanał wyciszony · Dotknij, aby włączyć</string>
     <string name="watch_detail_demo_caption">Alerty obserwowania wymagają konta Fastmail</string>
     <string name="settings_watch_alerts_demo">Wymaga konta Fastmail</string>
+    <string name="settings_watch_empty_hint">Otwórz dowolną maskę i stuknij Obserwuj, aby otrzymać powiadomienie, gdy nadejdzie nowa wiadomość.</string>
 </resources>

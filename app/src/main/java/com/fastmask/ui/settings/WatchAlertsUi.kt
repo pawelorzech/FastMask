@@ -1,12 +1,16 @@
 package com.fastmask.ui.settings
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.NotificationsPaused
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.fastmask.R
 import com.fastmask.domain.model.WatchInterval
@@ -72,6 +76,23 @@ internal fun SettingsNotificationsSection(
                 enabled = !isDemo,
                 onClick = { onAction(SettingsAction.NotificationsClicked()) },
             )
+        }
+        if (watchedCount == 0 && !isDemo) {
+            add { index, count ->
+                StaticSegment(index, count) {
+                    Icon(
+                        imageVector = Icons.Outlined.Info,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_watch_empty_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
         }
         if (watchedCount > 0 || watchInterval != WatchInterval.DEFAULT) {
             add { index, count ->
